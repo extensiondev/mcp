@@ -60,6 +60,7 @@ import type { ReadyContract } from "../lib/types";
 const SAFE_CEILING_MS = 50_000;
 const DEFAULT_TIMEOUT_MS = 45_000;
 const MIN_TIMEOUT_MS = 1_000;
+const READY_POLL_MS = 100;
 
 export const schema = {
   name: "extension_wait",
@@ -132,24 +133,25 @@ export async function handler(args: {
     : null;
 
   while (Date.now() - start < budgetMs) {
+    let readPollMs = READY_POLL_MS;
+
     try {
       const stat = fs.statSync(readyPath);
       const raw = fs.readFileSync(readyPath, "utf8");
       const contract: ReadyContract = JSON.parse(raw);
       const stampedBeforeSession =
         since !== null && stat.mtimeMs < since - CONTRACT_MTIME_GRANULARITY_SLACK_MS;
-      const deadOrphanStamp =
-        since === null &&
-        contract.status !== "ready" &&
-        typeof contract.pid === "number" &&
-        contractPidState(args.projectPath, browser, contract, "engine") === "dead";
+      const orphanPidProbe = since === null && contract.status !== "ready" && typeof contract.pid === "number";
+      const deadOrphanStamp = orphanPidProbe && contractPidState(args.projectPath, browser, contract, "engine") === "dead";
+
+      if (orphanPidProbe) readPollMs = pollInterval;
 
       if (stampedBeforeSession || deadOrphanStamp) {
         staleContractNote = stampedBeforeSession
           ? `A ready.json contract stamped before this session started (status: ${contract.status}) was ignored; it describes the previous run, not this one.`
           : `A ready.json contract whose dev-server pid ${contract.pid} is dead (status: ${contract.status}) was ignored; it describes a session that already exited.`;
 
-        await sleep(pollInterval);
+        await sleep(readPollMs);
         continue;
       }
 
@@ -433,7 +435,7 @@ export async function handler(args: {
         code === "ENOENT" ? null : `${readyPath} exists but could not be read: ${jsonReadFailure(err, readyPath)}`;
     }
 
-    await sleep(pollInterval);
+    await sleep(readPollMs);
   }
 
   if (sawCompiledButUnattached) {

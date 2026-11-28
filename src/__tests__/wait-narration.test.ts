@@ -245,6 +245,28 @@ describe("extension_wait splits compiled from browserAttached", () => {
     targets.mockRestore();
   });
 
+  it("1327: answers within a read tick of the contract turning ready, not on a one second tick", async () => {
+    const targets = vi.spyOn(CDPClient, "discoverTargets").mockRejectedValue(new TypeError("fetch failed"));
+    registerSession({ pid: process.pid, browser: "chrome", projectPath: dir, command: "dev" });
+    writeModernContract(dir, "chrome", { status: "starting", pid: process.pid });
+
+    const answer = handler({ projectPath: dir, browser: "chrome", timeoutMs: 5000 });
+    const readyAt = await new Promise<number>((resolve) =>
+      setTimeout(() => {
+        writeModernContract(dir, "chrome", { command: "dev", pid: process.pid, runtime: "attached", executorAttachedAt: new Date().toISOString() });
+        resolve(Date.now());
+      }, 300),
+    );
+    const result = JSON.parse(await answer);
+    const answeredAfterReadyMs = Date.now() - readyAt;
+
+    expect(result.status).toBe("ready");
+    expect(result.value.browserAttached).toBe(true);
+    expect(answeredAfterReadyMs).toBeLessThan(550);
+
+    targets.mockRestore();
+  }, 10_000);
+
   it("keeps the half-ready state separate when the budget runs out unattached", async () => {
     writeCompiledUnattachedContract(dir, "chrome", { pid: process.pid });
 
