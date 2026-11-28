@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { pendingApproval } from "../lib/approval-outcome";
 import { writeCredentials } from "../lib/credentials";
 import { envelope } from "../lib/envelope";
+import { outcomeClock } from "../lib/outcome-clock";
 import { installPlatformKernelHooks } from "../lib/platform-kernel-hooks";
 import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
 
@@ -182,6 +183,27 @@ describe("ledger 254: an approval still waiting is waited for inside a call that
     expect(out.value.approvalWaitedSeconds).toBe(45);
     expect(out.value.readProblem).toBe(`${API}/api/cli/approvals/${APPROVAL_ID} answered 503; 5 reads of the approval missed over 45 s`);
     expect(out.hint).toContain("waited 45 s for the approval, which nobody has decided yet; the approval itself could not always be read (");
+  });
+
+  it("ledger 1322: says one wait with the real length when the answer it wraps already said its own", async () => {
+    grantAfterPolls = 99;
+    const tool = fakeSubmit();
+
+    tool.handler = async (args) => {
+      calls.push(args);
+      await outcomeClock.sleep(38_000);
+      const inner = JSON.parse(pending());
+
+      return JSON.stringify({ ...inner, hint: `This call waited 38 s for the approval, which nobody has decided yet. ${inner.hint ?? ""}`.trim() });
+    };
+
+    const dispatch = createToolDispatcher({ tools: [tool], options: { features: ["local", "platform"], noShip: false } });
+    const frame = await dispatch({ name: "extension_submit", arguments: { api: API, dryRun: false, approvalId: APPROVAL_ID, waitSeconds: 600 } });
+    const out = JSON.parse(frame.content[0]?.text ?? "{}");
+
+    expect(out.status).toBe("approval-pending");
+    expect(out.value.approvalWaitedSeconds).toBe(600);
+    expect(out.hint.match(/This call waited \d+ s for the approval/g)).toEqual(["This call waited 600 s for the approval"]);
   });
 
   it("answers at once, polling nothing, when the call names no waitSeconds", async () => {

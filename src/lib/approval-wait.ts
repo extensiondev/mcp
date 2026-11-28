@@ -67,6 +67,8 @@ async function pollApproval(approvalId: string, args: Args): Promise<ApprovalPol
   }
 }
 
+const EARLIER_WAIT = /This call waited \d+ s for the approval, (?:which nobody has decided yet(?:; the approval itself could not always be read \([^)]*\))?|then went on once it was decided)\.\s*/g;
+
 function withWaited(answer: string, waitedSeconds: number, pending: boolean, readProblem?: string): string {
   let parsed: unknown;
 
@@ -92,7 +94,7 @@ function withWaited(answer: string, waitedSeconds: number, pending: boolean, rea
     error: frame.error ?? undefined,
     warnings: frame.warnings,
     ...(frame.truncated !== undefined ? { truncated: frame.truncated } : {}),
-    hint: [said, frame.hint].filter(Boolean).join(" "),
+    hint: [said, (frame.hint ?? "").replace(EARLIER_WAIT, "").trim()].filter(Boolean).join(" "),
   });
 }
 
@@ -109,9 +111,12 @@ function withWaited(answer: string, waitedSeconds: number, pending: boolean, rea
  * platform does not answer (a timeout, a refused connection, a 429 or a 5xx)
  * is a miss, not a decision: the wait goes on, and only an answer at the
  * bound names the misses in readProblem. A call with no waitSeconds answers
- * at once, as before.
+ * at once, as before. The waited figure counts from the start of the call,
+ * and a waited sentence the wrapped answer already carries (the hosted
+ * server waits too) is replaced, so the answer states one wait (ledger 1322).
  */
 export async function answerOnceDecided(args: Args, call: (args: Args) => Promise<string>): Promise<string> {
+  const started = outcomeClock.now();
   const first = await call(args);
   const approvalId = text(args.approvalId);
   if (!approvalId || args.waitSeconds === undefined || args.waitSeconds === null) return first;
@@ -120,7 +125,6 @@ export async function answerOnceDecided(args: Args, call: (args: Args) => Promis
   if (retry === null) return first;
 
   const boundMs = waitBound(args.waitSeconds) * 1000;
-  const started = outcomeClock.now();
   let last = first;
   let misses = 0;
   let lastMiss = "";
