@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -93,6 +94,57 @@ describe("the npx fallback takes its version from the pin or the override", () =
       if (prev === undefined) delete process.env.EXTENSION_MCP_CLI_VERSION;
       else process.env.EXTENSION_MCP_CLI_VERSION = prev;
     }
+  });
+});
+
+describe("1326: the pinned engine in the npx cache starts without the registry", () => {
+  function withEnv(vars: Record<string, string>): void {
+    const prev = Object.fromEntries(Object.keys(vars).map((key) => [key, process.env[key]]));
+    Object.assign(process.env, vars);
+    cleanups.push(() => {
+      for (const [key, value] of Object.entries(prev)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    });
+  }
+
+  function npxCache(spec: string, installed: string, finished = true): string {
+    const cache = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-npx-cache-"));
+    cleanups.push(() => fs.rmSync(cache, { recursive: true, force: true }));
+    const folder = path.join(cache, "_npx", createHash("sha512").update(spec).digest("hex").slice(0, 16));
+    const engine = path.join(folder, "node_modules", "extension");
+    fs.mkdirSync(path.join(engine, "bin"), { recursive: true });
+    fs.writeFileSync(path.join(folder, "package.json"), JSON.stringify({ _npx: { packages: [spec] } }));
+
+    if (finished) fs.writeFileSync(path.join(folder, "node_modules", ".package-lock.json"), "{}");
+
+    fs.writeFileSync(path.join(engine, "package.json"), JSON.stringify({ name: "extension", version: installed, bin: { extension: "./bin/extension.cjs" } }));
+    fs.writeFileSync(path.join(engine, "bin", "extension.cjs"), `console.log("cached " + ${JSON.stringify(installed)} + " " + process.argv.slice(2).join(" "))\n`);
+
+    return cache;
+  }
+
+  it("runs the cached engine directly, and npx when the cache does not hold exactly the pin", async () => {
+    withEnv({ EXTENSION_MCP_CLI_VERSION: "9.9.9-offline.1", npm_config_cache: npxCache("extension@9.9.9-offline.1", "9.9.9-offline.1") });
+
+    const invocation = resolveExtensionInvocation();
+    expect(invocation.command).toBe(process.execPath);
+    expect(invocation.pinnedVersion).toBe("9.9.9-offline.1");
+    expect(describeExtensionInvocation()).toContain("extension@9.9.9-offline.1 from the npm cache");
+
+    const result = await runExtensionCli(["--version"]);
+    expect(result.code).toBe(0);
+    expect(result.stdout.trim()).toBe("cached 9.9.9-offline.1 --version");
+
+    process.env.npm_config_cache = npxCache("extension@9.9.9-offline.1", "9.9.8");
+    expect(resolveExtensionInvocation()).toEqual({ command: "npx", prefixArgs: ["extension@9.9.9-offline.1"] });
+
+    process.env.npm_config_cache = npxCache("extension@9.9.9-offline.1", "9.9.9-offline.1", false);
+    expect(resolveExtensionInvocation().command).toBe("npx");
+
+    withEnv({ EXTENSION_MCP_CLI_VERSION: "latest", npm_config_cache: npxCache("extension@latest", "9.9.9-offline.1") });
+    expect(resolveExtensionInvocation()).toEqual({ command: "npx", prefixArgs: ["extension@latest"] });
   });
 });
 

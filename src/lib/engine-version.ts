@@ -182,7 +182,7 @@ function parseCapabilities(stdout: string): EngineFacts | null {
 export async function resolvedEngineFacts(
   projectPath?: string,
 ): Promise<EngineFacts> {
-  const { command, prefixArgs } = resolveExtensionInvocation(projectPath);
+  const { command, prefixArgs, pinnedVersion } = resolveExtensionInvocation(projectPath);
   const key = invocationKey(command, prefixArgs);
   const cached = verdicts.get(key);
 
@@ -198,6 +198,9 @@ export async function resolvedEngineFacts(
 
     return found;
   };
+
+  const cachedPin = pinnedVersion ? parseVersion(pinnedVersion) : null;
+  if (cachedPin) return remember({ version: cachedPin, outputJsonCommands: null });
 
   for (const arg of prefixArgs) {
     const pin = NPX_PIN.exec(arg);

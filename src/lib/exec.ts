@@ -20,6 +20,7 @@ import {
   resolveEngineOverride,
 } from "./engine-override";
 import { envelope } from "./envelope";
+import { cachedPinnedEngineBin } from "./npx-cache";
 import { kernelProcessParents } from "./process-identity";
 
 import { dependencies } from "../../package.json";
@@ -145,7 +146,11 @@ export function describeExtensionInvocation(projectDir?: string): string {
   const override = resolveEngineOverride();
   if (override) return describeEngineOverride(override);
 
-  const { command, prefixArgs } = resolveExtensionInvocation(projectDir);
+  const { command, prefixArgs, pinnedVersion } = resolveExtensionInvocation(projectDir);
+
+  if (pinnedVersion) {
+    return `extension@${pinnedVersion} from the npm cache at ${prefixArgs[0]} (this server's pinned engine; the project has no node_modules/.bin/extension)`;
+  }
 
   return prefixArgs.length
     ? `${command} ${prefixArgs.join(" ")} (this server's pinned engine; the project has no node_modules/.bin/extension)`
@@ -156,6 +161,7 @@ export interface ExtensionInvocation {
   command: string;
   prefixArgs: string[];
   refusal?: string;
+  pinnedVersion?: string;
 }
 
 export function resolveExtensionInvocation(projectDir?: string): ExtensionInvocation {
@@ -183,7 +189,11 @@ export function resolveExtensionInvocation(projectDir?: string): ExtensionInvoca
     }
   }
 
-  return { command: "npx", prefixArgs: [`extension@${pinnedCliVersion()}`] };
+  const version = pinnedCliVersion();
+  const cached = cachedPinnedEngineBin(version);
+  if (cached) return { command: process.execPath, prefixArgs: [cached], pinnedVersion: version };
+
+  return { command: "npx", prefixArgs: [`extension@${version}`] };
 }
 
 export function engineRefusal(): string | null {
