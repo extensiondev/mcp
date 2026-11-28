@@ -269,7 +269,7 @@ function readStoreSettingsRow(store: StoreSettingsStore, raw: Row): StoreSetting
     const bundleId = text(raw.bundleId);
 
     if (!BUNDLE_ID.test(bundleId)) {
-      return { problem: `bundleId must be a reverse-DNS identifier with two or more labels of letters, digits and hyphens, under a domain your Apple team controls, such as com.yourcompany.yourextension; got "${bundleId}".` };
+      return { problem: `bundleId must be a reverse-DNS identifier with two or more labels of letters, digits and hyphens, under a domain your Apple team controls, such as com.yourcompany.yourextension, never dev.extension.*, dev.extensionjs.*, js.extension.*, land.extension.* or center.extension.* (only the extensiondev workspace may use dev.extension.*); got "${bundleId}".` };
     }
 
     patch.bundleId = bundleId;
