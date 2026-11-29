@@ -16,7 +16,7 @@ describe("a token promote and a real submission always ask a human", () => {
   });
 
   it("says a release needs an owner's token and an owner's approval every time", () => {
-    expect(promote.description).toContain("Each needs a workspace owner's approval of that exact act every time, asked with extension_approvals_request");
+    expect(promote.description).toContain("Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it.");
     expect(approvalIdOf(promote)).toContain("every release needs a workspace owner's approval");
   });
 
@@ -27,7 +27,7 @@ describe("a token promote and a real submission always ask a human", () => {
   });
 
   it("says a real submission needs an owner's approval every time", () => {
-    expect(submit.description).toContain("the approvalId of that exact act, which extension_approvals_request asks a workspace owner for, every time");
+    expect(submit.description).toContain("A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time");
     expect(approvalIdOf(submit)).toContain("needs a workspace owner's approval every time");
   });
 

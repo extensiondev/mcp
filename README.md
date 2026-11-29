@@ -154,7 +154,7 @@ Every template builds for Chrome, Edge and Firefox, and the same project ships t
 
   </details>
 
-- **Approvals stay human.** A real submit, a channel promotion, a public visibility or channel, a slug rename and a share revoke are asked for with `extension_approvals_request`, which answers `approval-required`; a workspace owner approves the exact act on extension.dev, the act tool is called with the returned `approvalId`, and the server never approves anything itself. `extension_approvals_request` asks for the approval and runs nothing, annotated non-destructive; `extension_submit` and the other act tools run only the call that carries the approved id, annotated destructive.
+- **Approvals stay human.** A real submit, a channel promotion, a public visibility or channel, a slug rename and a share revoke are asked for by the act tool's own call with no `approvalId` (or ahead of time with `extension_approvals_request`), which answers `approval-required` with the approval link; a workspace owner approves the exact act on extension.dev, the act tool is called with the returned `approvalId`, and the server never approves anything itself. `extension_approvals_request` asks for the approval and runs nothing, annotated non-destructive; `extension_submit` and the other act tools run only the call that carries the approved id, annotated destructive.
 - **Untrusted text** from pages comes back inside an `<untrusted-data-ID>` fence, and every tool carries MCP annotations.
 - **Report a vulnerability.** Use [private vulnerability reporting](https://github.com/extensiondev/mcp/security/advisories/new) on this repository, not a public issue. It reaches the maintainer directly.
 

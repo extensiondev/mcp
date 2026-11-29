@@ -23,13 +23,14 @@ export const APPROVALS_REQUEST_TOOL = "extension_approvals_request";
  * its tool name and arguments alone, so a first call of extension_submit or
  * of a public set-visibility read as the act and was refused before the
  * server saw it, although it only asked for the owner's approval. A request
- * now goes through extension_approvals_request, whose name and arguments say
- * what it is, and the act tool runs only the call that carries the approved
- * id. Each act lists the actions that wait on an approval page; every other
- * action is refused here before anything runs, so a request never performs a
- * plain write. A write the platform asks an approval for that the server did
- * not foresee (a plain verdict, or a gate marked unforeseen) still mints on
- * the act's call, since no request could have known to ask for it.
+ * can go through extension_approvals_request, whose name and arguments say
+ * what it is. An act call that reaches the server with no approvalId opens
+ * the same request itself and answers its link and runWhenApproved (Cezar,
+ * 2026-11-29, ledger 1333), so one call reaches the link either way; the act
+ * runs only on the call that carries the approved id, and only the owner
+ * approves. Each act lists the actions that wait on an approval page; every
+ * other action is refused here before anything runs, so a request never
+ * performs a plain write.
  */
 export const REQUESTABLE_ACTS: Readonly<Record<string, readonly string[]>> = {
   extension_submit: ["submit", ...SUBMIT_SHIP_ACTIONS, ...SUBMIT_SETTING_ACTIONS],
@@ -68,8 +69,8 @@ export function runAsAct<T>(call: ActCall, run: () => Promise<T>): Promise<T> {
 
 /* @invariant A FORWARDER THAT LISTS NO REQUEST TOOL KEEPS ITS INLINE ASK. An
  * 11.3.0 or older forwarder has no extension_approvals_request to call, so
- * the lane runs its calls as asked: a first act call mints the approval as
- * it did, and only a forwarder that serves the request tool is sent to it.
+ * the lane runs its calls as asked: a first act call mints the approval,
+ * and only a forwarder that serves the request tool forwards requests to it.
  */
 export function runWithInlineAsk<T>(run: () => Promise<T>): Promise<T> {
   return acting.run({ act: "", args: {}, requested: true }, run);
@@ -144,33 +145,6 @@ export function approvalsRequestRefused(args: Args): string | null {
   }
 
   return null;
-}
-
-export function requestFirst(command: string, call: ActCall): { blocked: true; envelope: string } {
-  const request = { act: call.act, args: call.args };
-
-  return {
-    blocked: true,
-    envelope: envelope({
-      ok: false,
-      command,
-      status: "approval-not-requested",
-      error: {
-        code: "E_APPROVAL_REQUIRED",
-        name: "ApprovalNotRequested",
-        message: `This act waits on a workspace owner's approval, and this call carried none, so nothing ran and no approval was asked. ${APPROVALS_REQUEST_TOOL} asks for it.`,
-      },
-      value: { requestWith: { tool: APPROVALS_REQUEST_TOOL, arguments: request } },
-      hint: `Call ${APPROVALS_REQUEST_TOOL} ${JSON.stringify(request)}; once the owner approves, call ${call.act} again with the same arguments and the approvalId it answers.`,
-    }),
-  };
-}
-
-export function freshApprovalCall(fallback: string): string {
-  const direct = actCall();
-  if (!direct || direct.requested || askingOnly()) return fallback;
-
-  return `calling ${APPROVALS_REQUEST_TOOL} ${JSON.stringify({ act: direct.act, args: direct.args })}`;
 }
 
 export function directRunWhenApproved(out: string): string {

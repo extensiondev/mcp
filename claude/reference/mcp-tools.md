@@ -493,7 +493,7 @@ Publish and share a build through extension.dev: answers the tester link, a page
 
 ## extension_release_promote
 
-Release a build to a channel on extension.dev, cut a version-bump pull request, or roll a channel back. Each needs a workspace owner's approval of that exact act every time, asked with extension_approvals_request. Preview takes any build; Stable and every other channel take Stable builds. Tokens live 7 days. Stores are extension_submit; extension_release_status answers where things stand.
+Release a build to a channel on extension.dev, cut a version-bump pull request, or roll a channel back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. Preview takes any build; Stable and every other channel take Stable builds. Tokens live 7 days. Stores are extension_submit; extension_release_status answers where things stand.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -664,11 +664,11 @@ Write one key of the extension's storage (chrome.storage or browser.storage) fro
 
 ## extension_submit
 
-Submit an extension.dev build to the Chrome, Firefox, Edge and Safari stores. It runs a call carrying the approvalId of that exact act, which extension_approvals_request asks a workspace owner for, every time; extension_submit_read answers the preflight and dry runs, extension_release_status reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.
+Submit an extension.dev build to the Chrome, Firefox, Edge and Safari stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_submit_read answers the preflight and dry runs, extension_release_status reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `action` | "submit" \| "sync-listing" \| "cancel" \| "rollout" \| "release" \| "publish" \| "review" \| "configure-store" \| "connect" \| "first-submission" \| "mint-signing" | no | `"submit"` | An act with no approvalId runs nothing and names extension_approvals_request, which asks the owner's approval; submit with dryRun true rehearses and extension_submit_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the platform the key. first-submission: a first Chrome, Edge, Firefox or App Store (Safari) listing. mint-signing (Safari): register the bundle id, mint certificates and profiles. |
+| `action` | "submit" \| "sync-listing" \| "cancel" \| "rollout" \| "release" \| "publish" \| "review" \| "configure-store" \| "connect" \| "first-submission" \| "mint-signing" | no | `"submit"` | An act with no approvalId runs nothing and asks the owner's approval, answering its link; submit with dryRun true rehearses and extension_submit_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the platform the key. first-submission: a first Chrome, Edge, Firefox or App Store (Safari) listing. mint-signing (Safari): register the bundle id, mint certificates and profiles. |
 | `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
 | `workspace` | string | no |  | connect: a workspace, for its shared account. |
 | `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Stores; submit, publish and sync-listing take several under one approval. |

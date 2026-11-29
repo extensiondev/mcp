@@ -13,7 +13,7 @@ import { readLines } from "./approval-lines";
 import { loginRefusedBeforeApproval } from "./approval-login";
 import { approvalUrlFor } from "./approval-outcome";
 import { verdictOfAction } from "./approval-policy";
-import { actCall, directRunWhenApproved, requestFirst } from "./approvals-request";
+import { actCall, directRunWhenApproved } from "./approvals-request";
 import { askingOnly } from "./ask-only";
 import { readApprovalSubject } from "./approval-subject";
 import { envelope } from "./envelope";
@@ -342,7 +342,7 @@ async function requestApproval(params: {
     return { blocked: true, envelope: directRunWhenApproved(renewed.envelope) };
   }
 
-  return block(
+  const required = block(
     input.command,
     APPROVAL_REQUIRED_STATUS,
     "E_APPROVAL_REQUIRED",
@@ -367,6 +367,8 @@ async function requestApproval(params: {
       ? `Approve at ${approvalUrl}; then ${nextCallSentence(input, approvalId)} runs it. ${approvalLandedSentence(input, approvalId, data.approverRole)}${lines.length > 1 ? " The page lists one line per store; a store unchecked there is left out." : ""}`
       : undefined,
   );
+
+  return { blocked: true, envelope: directRunWhenApproved(required.envelope) };
 }
 
 export async function evaluateApproval(
@@ -425,11 +427,6 @@ export async function evaluateApproval(
       if (!held.blocked) return { blocked: false, approvalId: standing.approvalId };
       if (statusOf(held.envelope) === APPROVAL_PENDING_STATUS) return held;
     }
-
-    const direct = actCall();
-    const plainAsked = input.platformAsked === true && (verdict === "plain" || input.unforeseen === true);
-
-    if (direct && !direct.requested && !askingOnly() && !plainAsked && !input.renewing) return requestFirst(input.command, direct);
 
     return requestApproval({ base: apiCheck.base, fingerprint, input, doFetch, renewing: input.renewing });
   }

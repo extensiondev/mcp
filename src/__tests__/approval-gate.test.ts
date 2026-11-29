@@ -152,7 +152,7 @@ describe("the approval gate guards irreversible outward actions and cannot self-
       expect(hit("POST /api/cli/approvals")).toBe(true);
     });
 
-    it("1193: a first act call asks nothing and names extension_approvals_request; the request asks, answers the call to run, and refuses an act that needs no page", async () => {
+    it("1333: a first act call opens the approval itself and answers the link and the call to run; the request asks too, and refuses an act that needs no page", async () => {
       global.fetch = router(calls, {
         "POST /api/cli/approvals": () => jsonResponse({ approvalId: "apr_x", approvalUrl: "https://www.extension.dev/a" }),
       });
@@ -163,9 +163,9 @@ describe("the approval gate guards irreversible outward actions and cannot self-
       const direct = await runAsAct({ ...act, requested: false }, () => evaluateApproval(input));
       const body = JSON.parse(direct.blocked ? direct.envelope : "{}");
 
-      expect(body.status).toBe("approval-not-requested");
-      expect(body.value.requestWith).toEqual({ tool: "extension_approvals_request", arguments: act });
-      expect(hit("POST /api/cli/approvals")).toBe(false);
+      expect(body).toMatchObject({ status: "approval-required", value: { approvalId: "apr_x", approvalUrl: "https://www.extension.dev/a", runWhenApproved: { tool: "extension_release_promote", arguments: { ...act.args, approvalId: "apr_x" } } } });
+      expect(hit("POST /api/cli/approvals")).toBe(true);
+      calls.length = 0;
       expect((await runWithInlineAsk(() => evaluateApproval(input))).blocked).toBe(true);
       expect(hit("POST /api/cli/approvals")).toBe(true);
       calls.length = 0;
@@ -190,7 +190,7 @@ describe("the approval gate guards irreversible outward actions and cannot self-
         evaluateApproval({ ...input, command: "extension_workspace", action: "extension_settings.build", scope: { buildCommand: "pnpm build" }, platformAsked: true }),
       );
 
-      expect(platformAsked.blocked && JSON.parse(platformAsked.envelope).status).not.toBe("approval-not-requested");
+      expect(platformAsked.blocked && JSON.parse(platformAsked.envelope).status).toBe("approval-required");
       expect(hit("POST /api/cli/approvals")).toBe(true);
     });
   });
