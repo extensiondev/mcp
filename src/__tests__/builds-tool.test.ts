@@ -162,4 +162,12 @@ describe("extension_builds reads the platform's builds with the project's own to
     expect(TOOL_POLICY.extension_builds).toMatchObject({ group: "platform", untrusted: true });
     expect(TOOL_POLICY.extension_builds.ships).toBeUndefined();
   });
+
+  it("reads a buildId with no action as get and keeps list as the bare default (ledger 1332)", () => {
+    const forward = TOOL_POLICY.extension_builds_read!.actsAs!.args!;
+
+    expect(forward({ project: "acme/widget", buildId: "f10ecc0" })).toMatchObject({ action: "get", buildId: "f10ecc0" });
+    expect(forward({ project: "acme/widget" })).toMatchObject({ action: "list" });
+    expect(forward({ project: "acme/widget", buildId: "f10ecc0", action: "logs" })).toMatchObject({ action: "logs" });
+  });
 });

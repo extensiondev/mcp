@@ -175,7 +175,7 @@ Read builds made on extension.dev: list recent ones, get one, or read its logs. 
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `action` | "list" \| "get" \| "logs" | no | `"list"` | list: recent builds, lastPush; get: one build; logs: its log lines. |
+| `action` | "list" \| "get" \| "logs" | no | `"list"` | list: recent builds, lastPush (default without buildId); get: one build (default with buildId); logs: its log lines. |
 | `buildId` | string | no |  | Commit sha, never the build number; required for get and logs. |
 | `browser` | string | no |  | chrome, edge, firefox or safari. |
 | `projectPath` | string | no |  | Project directory; picks its login. |

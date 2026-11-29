@@ -682,7 +682,7 @@
           "type": "\"list\" | \"get\" | \"logs\"",
           "required": false,
           "default": "list",
-          "description": "list: recent builds, lastPush; get: one build; logs: its log lines."
+          "description": "list: recent builds, lastPush (default without buildId); get: one build (default with buildId); logs: its log lines."
         },
         {
           "name": "buildId",

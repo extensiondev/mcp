@@ -25,7 +25,7 @@ export const schema = {
         type: "string",
         enum: ["list", "get", "logs", "download"],
         default: "list",
-        description: "list: recent builds, lastPush; get: one build; logs; download: a verified package.",
+        description: "list: recent builds, lastPush (default without buildId); get: one build (default with buildId); logs; download: a verified package.",
       },
       buildId: {
         type: "string",

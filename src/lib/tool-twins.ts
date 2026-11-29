@@ -33,6 +33,7 @@ export interface ToolTwin {
   description: string;
   drop?: string[];
   rewrites?: Record<string, Record<string, unknown>>;
+  defaultWhen?: Record<string, string>;
   params: Record<string, Record<string, unknown>>;
 }
 
@@ -206,11 +207,12 @@ export const TOOL_TWINS: ToolTwin[] = [
     drop: ["to"],
     of: "extension_builds",
     actions: ["list", "get", "logs"],
+    defaultWhen: { buildId: "get" },
     group: "platform",
     title: "Read the builds",
     annotations: reads(true),
     description: "Read builds made on extension.dev: list recent ones, get one, or read its logs. Answers rows with env and the channels holding each; extension_builds_download saves a verified package, extension_builds_act rebuilds, extension_build and extension_analyze work on this machine.",
-    params: { action: { description: "list: recent builds, lastPush; get: one build; logs: its log lines." }, buildId: { description: "Commit sha, never the build number; required for get and logs." }, browser: { description: "chrome, edge, firefox or safari." } },
+    params: { action: { description: "list: recent builds, lastPush (default without buildId); get: one build (default with buildId); logs: its log lines." }, buildId: { description: "Commit sha, never the build number; required for get and logs." }, browser: { description: "chrome, edge, firefox or safari." } },
   },
   {
     name: "extension_builds_download",
@@ -252,9 +254,15 @@ export const TWIN_ALIASES: Record<string, string[]> = TOOL_TWINS.reduce<Record<s
   return { ...aliases, [twin.of]: [...(aliases[twin.of] ?? []), twin.name] };
 }, {});
 
+function twinDefaultAction(twin: ToolTwin, args: Record<string, unknown>): string {
+  const implied = Object.entries(twin.defaultWhen ?? {}).find(([param]) => typeof args[param] === "string" && (args[param] as string).trim());
+
+  return implied ? implied[1] : twin.actions[0]!;
+}
+
 export function twinRefusal(twin: ToolTwin): (args: Record<string, unknown>) => string | null {
   return (args) => {
-    const action = typeof args.action === "string" ? args.action : twin.actions[0];
+    const action = typeof args.action === "string" ? args.action : twinDefaultAction(twin, args);
 
     if (twin.actions.includes(action as string)) return null;
 
@@ -276,7 +284,7 @@ export function twinRefusal(twin: ToolTwin): (args: Record<string, unknown>) => 
 }
 
 export function twinArgs(twin: ToolTwin, args: Record<string, unknown>): Record<string, unknown> {
-  const named = typeof args.action === "string" ? args : { ...args, action: twin.actions[0] };
+  const named = typeof args.action === "string" ? args : { ...args, action: twinDefaultAction(twin, args) };
   const rewrite = twin.rewrites?.[named.action as string];
 
   return rewrite ? { ...named, ...rewrite } : named;
