@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { actionFingerprint } from "../lib/approval-gate";
 import { VERSION_ACTION, versionScopeFor } from "../lib/approval-lines";
+import { runAsAct } from "../lib/approvals-request";
 import { openShipApi, runShipAct, shipRefusalHint } from "../lib/ship-act";
 import { TOOL_POLICY } from "../lib/tool-policy";
 import { handler as status } from "../tools/release-status";
@@ -83,6 +84,30 @@ describe("extension_submit withdraws a submission, raises a staged rollout and c
     const plain = await runShipAct(act, opened.api);
 
     expect(JSON.parse(plain.ok ? "{}" : plain.out).value).not.toHaveProperty("supersededApproval");
+  });
+
+  it("1333: an act call with an expired approval answers a fresh approval link and the call that runs it, in that one call", async () => {
+    platform.login();
+    const scope = { store: "safari", act: "mint-signing" };
+    const asked = approvalRequired("extension_store.mint_signing", scope);
+
+    platform.routes[`POST ${PROJECT_ROUTE}/stores/safari/mint-signing`] = (call) => (call.body?.approvalId ? { status: 403, body: { code: "APPROVAL_EXPIRED", message: "This approval has expired. Request a fresh one." } } : asked);
+    platform.routes[`POST ${APPROVALS}`] = () => ({ status: 201, body: { approvalId: "apr_new", approvalUrl: `${API}/device/approve/apr_new`, description: "Mint Safari signing." } });
+
+    const opened = await openShipApi("extension_submit", { api: API }, { action: "mint-signing", store: "safari" });
+    if ("refused" in opened) throw new Error(opened.refused);
+
+    const args = { action: "mint-signing", store: "safari" };
+    const act = { command: "extension_submit", act: "mint-signing", action: "extension_store.mint_signing", route: "stores/safari/mint-signing", body: {}, approvalId: "apr_old", description: "Mint Safari signing.", reason: "Creates certificates.", stateRead: "the store read", scopeFits: () => true, value: { store: "safari" } };
+    const ran = await runAsAct({ act: "extension_submit", args, requested: false }, () => runShipAct(act, opened.api));
+    const out = JSON.parse(ran.ok ? "{}" : ran.out);
+
+    expect(out).toMatchObject({
+      status: "approval-required",
+      value: { approvalId: "apr_new", approvalUrl: `${API}/device/approve/apr_new`, expiredApproval: { approvalId: "apr_old" }, runWhenApproved: { tool: "extension_submit", arguments: { ...args, approvalId: "apr_new" } } },
+    });
+
+    expect(platform.sent("POST", APPROVALS)).toHaveLength(1);
   });
 
   it("610: a Firefox publish off the lane says Firefox has no publish act and AMO reviews a version when it is submitted", () => {

@@ -20,6 +20,7 @@ import { linesSentence, presentableActions, readLines } from "./approval-lines";
 import { readTokenClaims } from "./credential-source";
 import { bearerHeaders } from "./request-fetch";
 import { tokenProjectIdentity } from "./project-identity";
+import { freshApprovalCall } from "./approvals-request";
 import { envelope } from "./envelope";
 import { parseJsonObject } from "./json-object";
 import { platformHoldEnvelope, sawPlatformHold } from "./platform-hold";
@@ -28,6 +29,8 @@ import { dropTrailing } from "./linear-text";
 
 import type { PolicyWrite } from "./approval-policy";
 import type { MintedApproval } from "./approval-record";
+
+const FALLBACK = "calling this tool with no approvalId";
 
 export {
   APPROVAL_DECLINED_STATUS,
@@ -68,6 +71,7 @@ export interface ApprovalGateInput {
   write?: PolicyWrite;
   platformAsked?: boolean;
   unforeseen?: boolean;
+  renewing?: ExpiredApproval;
 }
 
 export type ApprovalGateResult =
@@ -147,7 +151,7 @@ function scopeMismatch(input: ApprovalGateInput, approvalId: string, fingerprint
     APPROVAL_REJECTED_STATUS,
     "E_APPROVAL_REJECTED",
     "ApprovalScopeMismatch",
-    `Approval ${approvalId} was granted for a different action and cannot authorize ${input.action}: ${input.description} Request a fresh approval for this exact action by calling this tool with no approvalId.`,
+    `Approval ${approvalId} was granted for a different action and cannot authorize ${input.action}: ${input.description} Request a fresh approval for this exact action by ${freshApprovalCall(FALLBACK)}.`,
     {
       action: input.action,
       approvalId,
@@ -167,7 +171,7 @@ function expiredBlock(input: ApprovalGateInput, approvalId: string, expiresAt?: 
     APPROVAL_EXPIRED_STATUS,
     "E_APPROVAL_REJECTED",
     "ApprovalExpired",
-    `Approval ${approvalId} expired${when}, so nothing was executed.${cause} Request a fresh approval by calling this tool with no approvalId.`,
+    `Approval ${approvalId} expired${when}, so nothing was executed.${cause} Request a fresh approval by ${freshApprovalCall(FALLBACK)}.`,
     { action: input.action, approvalId, ...(expiresAt ? { expiresAt } : {}) },
   );
 }
@@ -183,7 +187,7 @@ export function revokedBlock(input: Pick<ApprovalGateInput, "command" | "action"
     "ApprovalRevoked",
     `Approval ${approvalId} was revoked${revokedBy ? ` by ${revokedBy}` : " by a workspace owner"}${revokedAt ? ` at ${revokedAt}` : ""}, so nothing was executed and it can never be used.`,
     { action: input.action, approvalId, ...(revokedBy ? { revokedBy } : {}), ...(revokedAt ? { revokedAt } : {}) },
-    "Ask the person whether they still want this before requesting a fresh approval by calling this tool with no approvalId.",
+    `Ask the person whether they still want this before requesting a fresh approval by ${freshApprovalCall(FALLBACK)}.`,
   );
 }
 
@@ -198,6 +202,15 @@ function renewedUrl(result: ApprovalGateResult): { url: string; reason: string }
   } catch {
     return { url: "", reason: "" };
   }
+}
+
+async function renewedOrExpired(input: ApprovalGateInput, approvalId: string, expiresAt: string, renew?: ApprovalRenewer): Promise<ApprovalGateResult> {
+  if (!renew) return expiredBlock(input, approvalId, expiresAt);
+
+  const renewed = await renew({ approvalId, expiresAt });
+  const fresh = renewedUrl(renewed);
+
+  return fresh.url ? renewed : expiredBlock(input, approvalId, expiresAt, fresh.reason);
 }
 
 export async function verifyApproval(params: {
@@ -270,12 +283,7 @@ export async function verifyApproval(params: {
       return scopeMismatch(input, approvalId, fingerprint, expiredFingerprint);
     }
 
-    if (!renew) return expiredBlock(input, approvalId, expiresAt);
-
-    const renewed = await renew({ approvalId, expiresAt });
-    const fresh = renewedUrl(renewed);
-
-    return fresh.url ? renewed : expiredBlock(input, approvalId, expiresAt, fresh.reason);
+    return renewedOrExpired(input, approvalId, expiresAt, renew);
   }
 
   if (platformCode === "APPROVAL_REVOKED") return revokedBlock(input, approvalId, data);
@@ -297,7 +305,7 @@ export async function verifyApproval(params: {
       APPROVAL_REJECTED_STATUS,
       "E_APPROVAL_REJECTED",
       "ApprovalUnknown",
-      `${known} ${sentenceCase(actionPhrase(input))} was refused and nothing was executed. Request a fresh approval by calling this tool with no approvalId.`,
+      `${known} ${sentenceCase(actionPhrase(input))} was refused and nothing was executed. Request a fresh approval by ${freshApprovalCall(FALLBACK)}.`,
       { action: input.action, approvalId, fingerprint, platformCode, ...(mintedFor ? { mintedFor } : {}), ...(mintedFor && resolved ? { resolved } : {}) },
     );
   }
@@ -310,7 +318,7 @@ export async function verifyApproval(params: {
       APPROVAL_REJECTED_STATUS,
       "E_APPROVAL_REJECTED",
       "ApprovalUnverifiable",
-      `The platform did not confirm approval ${approvalId} (${res.status}): ${reason || "no reason given"}. ${sentenceCase(actionPhrase(input))} was refused. Request a fresh approval by calling this tool with no approvalId.`,
+      `The platform did not confirm approval ${approvalId} (${res.status}): ${reason || "no reason given"}. ${sentenceCase(actionPhrase(input))} was refused. Request a fresh approval by ${freshApprovalCall(FALLBACK)}.`,
       { action: input.action, approvalId, fingerprint },
     );
   }
@@ -368,7 +376,7 @@ export async function verifyApproval(params: {
         typeof data.used !== "boolean" ? "its single-use flag" : null,
       ]
         .filter(Boolean)
-        .join(", ")}, so it cannot be matched to this action. ${sentenceCase(actionPhrase(input))} was refused. Request a fresh approval by calling this tool with no approvalId.`,
+        .join(", ")}, so it cannot be matched to this action. ${sentenceCase(actionPhrase(input))} was refused. Request a fresh approval by ${freshApprovalCall(FALLBACK)}.`,
       { action: input.action, approvalId, fingerprint },
     );
   }
@@ -383,9 +391,11 @@ export async function verifyApproval(params: {
       "ApprovalDeclined",
       `Approval ${approvalId} was declined by a workspace owner, so nothing was executed.`,
       { action: input.action, approvalId },
-      "Ask the person whether they still want it before requesting a fresh approval by calling this tool with no approvalId.",
+      `Ask the person whether they still want it before requesting a fresh approval by ${freshApprovalCall(FALLBACK)}.`,
     );
   }
+
+  if (expired && renew) return renewedOrExpired(input, approvalId, typeof data.expiresAt === "string" ? data.expiresAt.trim() : "", renew);
 
   if (expired) {
     return block(
@@ -393,7 +403,7 @@ export async function verifyApproval(params: {
       APPROVAL_EXPIRED_STATUS,
       "E_APPROVAL_REJECTED",
       "ApprovalExpired",
-      `Approval ${approvalId} has expired, so nothing was executed. Request a fresh approval by calling this tool with no approvalId.`,
+      `Approval ${approvalId} has expired, so nothing was executed. Request a fresh approval by ${freshApprovalCall(FALLBACK)}.`,
       { action: input.action, approvalId },
     );
   }
@@ -407,7 +417,7 @@ export async function verifyApproval(params: {
       APPROVAL_REJECTED_STATUS,
       "E_APPROVAL_REJECTED",
       "ApprovalConsumed",
-      `Every line this call asks for already settled (${linesSentence(askedLines)}), so nothing was executed. Read the current state first (${input.stateRead ?? "extension_release_status for a submission"}), and request a fresh approval by calling this tool with no approvalId only if a store did not happen.`,
+      `Every line this call asks for already settled (${linesSentence(askedLines)}), so nothing was executed. Read the current state first (${input.stateRead ?? "extension_release_status for a submission"}), and request a fresh approval by ${freshApprovalCall(FALLBACK)} only if a store did not happen.`,
       { action: input.action, approvalId, lines },
     );
   }
@@ -418,7 +428,7 @@ export async function verifyApproval(params: {
       APPROVAL_REJECTED_STATUS,
       "E_APPROVAL_REJECTED",
       "ApprovalConsumed",
-      `Approval ${approvalId} was already used once and approvals are single-use. This call executed nothing, but the call that used it may already have run the action: ${describedBy(input, minted, data)} Read the current state first (${input.stateRead ?? "extension_release_status for a promote or submission, extension_shares_read for a revoke"}), and request a fresh approval by calling this tool with no approvalId only if the action did not happen.`,
+      `Approval ${approvalId} was already used once and approvals are single-use. This call executed nothing, but the call that used it may already have run the action: ${describedBy(input, minted, data)} Read the current state first (${input.stateRead ?? "extension_release_status for a promote or submission, extension_shares_read for a revoke"}), and request a fresh approval by ${freshApprovalCall(FALLBACK)} only if the action did not happen.`,
       { action: input.action, approvalId },
     );
   }

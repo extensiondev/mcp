@@ -13,7 +13,7 @@ import { readLines } from "./approval-lines";
 import { loginRefusedBeforeApproval } from "./approval-login";
 import { approvalUrlFor } from "./approval-outcome";
 import { verdictOfAction } from "./approval-policy";
-import { actCall, requestFirst } from "./approvals-request";
+import { actCall, directRunWhenApproved, requestFirst } from "./approvals-request";
 import { askingOnly } from "./ask-only";
 import { readApprovalSubject } from "./approval-subject";
 import { envelope } from "./envelope";
@@ -313,15 +313,14 @@ async function requestApproval(params: {
   const replaces = remembered?.replaces?.length ? { replaces: remembered.replaces } : {};
 
   if (renewing) {
-    const expiredAt = renewing.expiresAt || "its expiry";
-    const say = `That approval expired at ${expiredAt}; here is a fresh one: ${approvalUrl}. Click Approve, then tell me.`;
-
-    return block(
+    const expiredAt = renewing.expiresAt ? ` at ${renewing.expiresAt}` : "";
+    const say = `That approval expired${expiredAt}; here is a fresh one: ${approvalUrl}. Click Approve, then tell me.`;
+    const renewed = block(
       input.command,
       APPROVAL_REQUIRED_STATUS,
       "E_APPROVAL_REQUIRED",
       "ApprovalRenewed",
-      `Approval ${renewing.approvalId} expired at ${expiredAt}, so nothing was executed. A fresh approval for the same act was requested: ${named} Open ${approvalUrl} to review and approve, then call ${nextCallSentence(input, approvalId)}. ${approvalLandedSentence(input, approvalId, data.approverRole)}`,
+      `Approval ${renewing.approvalId} expired${expiredAt}, so nothing was executed. A fresh approval for the same act was requested: ${named} Open ${approvalUrl} to review and approve, then call ${nextCallSentence(input, approvalId)}. ${approvalLandedSentence(input, approvalId, data.approverRole)}`,
       {
         action: input.action,
         fingerprint,
@@ -339,6 +338,8 @@ async function requestApproval(params: {
       },
       say,
     );
+
+    return { blocked: true, envelope: directRunWhenApproved(renewed.envelope) };
   }
 
   return block(
@@ -428,9 +429,9 @@ export async function evaluateApproval(
     const direct = actCall();
     const plainAsked = input.platformAsked === true && (verdict === "plain" || input.unforeseen === true);
 
-    if (direct && !direct.requested && !askingOnly() && !plainAsked) return requestFirst(input.command, direct);
+    if (direct && !direct.requested && !askingOnly() && !plainAsked && !input.renewing) return requestFirst(input.command, direct);
 
-    return requestApproval({ base: apiCheck.base, fingerprint, input, doFetch });
+    return requestApproval({ base: apiCheck.base, fingerprint, input, doFetch, renewing: input.renewing });
   }
 
   const minted = await kernelHook("approvalState")().mintedApproval(input.api, String(input.approvalId));

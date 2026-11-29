@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { approvalRoundTrip } from "./approval-outcome";
+import { APPROVAL_REQUIRED_STATUS, approvalOutcomeKind, approvalRoundTrip } from "./approval-outcome";
 import { namedRefusalOf } from "./named-refusal";
 import { billingUrl } from "./console-urls";
 import { envelope, reframed, type ErrorCode, type ParsedFrame } from "./envelope";
@@ -29,6 +29,8 @@ import {
 import { allowanceRefusal, allowanceValue, pricedRefusal } from "./platform-hold";
 import { isRow, text } from "./row";
 import { byHandFields, byHandSentence, offLaneHandOf, offLaneTruthOf } from "./store-act-by-hand";
+
+import type { ExpiredApproval } from "./approval-verify";
 
 export { isRow, text };
 
@@ -365,7 +367,7 @@ function withSupersededApproval(body: unknown, out: string): string {
   return reframed({ ...answer, value: { ...value, supersededApproval: earlier }, hint: hint ? `${said} ${hint}` : said } as ParsedFrame);
 }
 
-async function askForApproval(act: ShipAct, read: ProjectApiRefusal, api: ProjectApi): Promise<string> {
+async function askForApproval(act: ShipAct, read: ProjectApiRefusal, api: ProjectApi, renewing?: ExpiredApproval): Promise<string> {
   const asked = isRow(read.body) && isRow((read.body as Row).approvalRequest) ? ((read.body as Row).approvalRequest as Row) : {};
   const scope = scopeOf(asked.scope);
   const fits =
@@ -401,6 +403,7 @@ async function askForApproval(act: ShipAct, read: ProjectApiRefusal, api: Projec
     reason: act.reason,
     stateRead: act.stateRead,
     irreversible: act.irreversible,
+    ...(renewing ? { renewing } : {}),
   }));
 }
 
@@ -411,7 +414,17 @@ export async function openShipApi(command: string, args: { project?: string; api
   return { api: opened.api };
 }
 
-export async function runShipAct(act: ShipAct, api: ProjectApi): Promise<{ ok: true; json: Row } | { ok: false; out: string }> {
+function answersFreshLink(out: string): boolean {
+  try {
+    const parsed = JSON.parse(out) as Row;
+
+    return text(parsed.status) === APPROVAL_REQUIRED_STATUS && isRow(parsed.value) && Boolean(text((parsed.value as Row).approvalUrl));
+  } catch {
+    return false;
+  }
+}
+
+export async function runShipAct(act: ShipAct, api: ProjectApi, renewing?: ExpiredApproval): Promise<{ ok: true; json: Row } | { ok: false; out: string }> {
   const approvalId = text(act.approvalId);
   const body = { ...act.body, ...(approvalId ? { approvalId } : {}) };
   const sent = act.path ? await platformApiGet<Row>(api, act.path, undefined, { method: act.method ?? "POST", body }) : await projectApiSend<Row>(api, act.method ?? "POST", act.route, body);
@@ -424,7 +437,11 @@ export async function runShipAct(act: ShipAct, api: ProjectApi): Promise<{ ok: t
     return { ok: false, out: projectApiReadFailure(act.command, sent, { api: act.apiHint, name: "Ship", value, context }) };
   }
 
-  if (!approvalId && sent.code === "APPROVAL_REQUIRED") return { ok: false, out: await askForApproval(act, sent, api) };
+  if (!approvalId && sent.code === "APPROVAL_REQUIRED") return { ok: false, out: await askForApproval(act, sent, api, renewing) };
+
+  const renewed = approvalId && !renewing && approvalOutcomeKind(sent.code) === "expired" ? await runShipAct({ ...act, approvalId: undefined }, api, { approvalId, expiresAt: isRow(sent.body) ? text((sent.body as Row).expiresAt) : "" }) : null;
+
+  if (renewed && (renewed.ok || answersFreshLink(renewed.out))) return renewed;
 
   const answered = approvalRoundTrip({
     command: act.command,

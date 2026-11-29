@@ -8,6 +8,7 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
+import { askingOnly } from "./ask-only";
 import { envelope, isEnvelope, reframed } from "./envelope";
 import { SUBMIT_SETTING_ACTIONS, SUBMIT_SHIP_ACTIONS, submitCheckRefusal } from "./submit-action-safety";
 import { TOOL_TWINS } from "./tool-twins";
@@ -163,6 +164,19 @@ export function requestFirst(command: string, call: ActCall): { blocked: true; e
       hint: `Call ${APPROVALS_REQUEST_TOOL} ${JSON.stringify(request)}; once the owner approves, call ${call.act} again with the same arguments and the approvalId it answers.`,
     }),
   };
+}
+
+export function freshApprovalCall(fallback: string): string {
+  const direct = actCall();
+  if (!direct || direct.requested || askingOnly()) return fallback;
+
+  return `calling ${APPROVALS_REQUEST_TOOL} ${JSON.stringify({ act: direct.act, args: direct.args })}`;
+}
+
+export function directRunWhenApproved(out: string): string {
+  const direct = actCall();
+
+  return direct && !direct.requested && !askingOnly() ? withRunWhenApproved(out, direct.act, direct.args) : out;
 }
 
 export function withRunWhenApproved(out: string, act: string, args: Args): string {

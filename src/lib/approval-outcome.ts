@@ -6,6 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { freshApprovalCall } from "./approvals-request";
 import { envelope } from "./envelope";
 import { resolveApiBase } from "./login-flow";
 
@@ -33,29 +34,30 @@ const KIND_OF_CODE: Record<string, ApprovalOutcomeKind> = {
 };
 
 const STATE_READ = "{stateRead}";
+const FRESH_CALL = "{freshCall}";
 
 const OUTCOMES: Record<Exclude<ApprovalOutcomeKind, "pending">, { status: string; name: string; next: string }> = {
   declined: {
     status: APPROVAL_DECLINED_STATUS,
     name: "ApprovalDeclined",
-    next: "A workspace owner declined it, so nothing happened. Ask the person whether they still want it before requesting a fresh approval by calling again with no approvalId.",
+    next: "A workspace owner declined it, so nothing happened. Ask the person whether they still want it before requesting a fresh approval by {freshCall}.",
   },
   revoked: {
     status: APPROVAL_REVOKED_STATUS,
     name: "ApprovalRevoked",
-    next: "A workspace owner revoked this approval before it ran, so nothing happened and it can never be used. Ask the person whether they still want it before requesting a fresh approval by calling again with no approvalId.",
+    next: "A workspace owner revoked this approval before it ran, so nothing happened and it can never be used. Ask the person whether they still want it before requesting a fresh approval by {freshCall}.",
   },
-  expired: { status: APPROVAL_EXPIRED_STATUS, name: "ApprovalExpired", next: "Request a fresh approval by calling again with no approvalId." },
+  expired: { status: APPROVAL_EXPIRED_STATUS, name: "ApprovalExpired", next: "Request a fresh approval by {freshCall}." },
   used: {
     status: APPROVAL_REJECTED_STATUS,
     name: "ApprovalConsumed",
     next: `The call that used it may already have done this: read ${STATE_READ} first, and request a fresh approval only if it did not happen.`,
   },
-  unverifiable: { status: APPROVAL_REJECTED_STATUS, name: "ApprovalUnverifiable", next: "Request a fresh approval by calling again with no approvalId." },
+  unverifiable: { status: APPROVAL_REJECTED_STATUS, name: "ApprovalUnverifiable", next: "Request a fresh approval by {freshCall}." },
   mismatch: {
     status: APPROVAL_REJECTED_STATUS,
     name: "ApprovalScopeMismatch",
-    next: "That approval covers a different act, or what this act would do changed since it was approved; request a fresh one by calling again with no approvalId.",
+    next: "That approval covers a different act, or what this act would do changed since it was approved; request a fresh one by {freshCall}.",
   },
 };
 
@@ -129,7 +131,7 @@ export function approvalRoundTrip(trip: ApprovalRoundTrip): string | undefined {
   }
 
   const outcome = OUTCOMES[kind];
-  const next = (trip.next?.[kind] ?? outcome.next).replace(STATE_READ, trip.stateRead ?? "the current state");
+  const next = (trip.next?.[kind] ?? outcome.next).replace(STATE_READ, trip.stateRead ?? "the current state").replace(FRESH_CALL, freshApprovalCall("calling again with no approvalId"));
 
   return envelope({
     ok: false,
