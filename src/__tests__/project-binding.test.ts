@@ -1179,6 +1179,17 @@ describe("the guided store connect opens the MCP's own browser with extension.de
     const unread = await guided("cezaraugusto", runtime("edge", () => new Response("", { status: 503 })));
     expect(unread).toMatchObject({ status: "workspace-connect-guided", value: { storeAccount: { read: false, reason: "the platform answered 503" } } });
     expect(unread.hint).toContain("The Edge Add-ons account of cezaraugusto could not be read (the platform answered 503), so this connect goes on as if it were not connected.");
+
+    const appStore = { ...account, connectedAs: "7c52befc-issuer", keyId: "8GL39JVQ9S" };
+    const keyed = await guided(
+      "cezaraugusto",
+      runtime("edge", () => Response.json({ workspace: "cezaraugusto", storeAccounts: { safari: appStore } })),
+      "safari",
+    );
+    expect(keyed).toMatchObject({ status: "workspace-store-connected", value: { account: { connectedAs: "7c52befc-issuer", keyId: "8GL39JVQ9S" } } });
+    expect(keyed.value.sayToPerson).toContain("for cezaraugusto as 7c52befc-issuer, key 8GL39JVQ9S since");
+    const unkeyed = await guided("cezaraugusto", runtime("edge", () => Response.json({ storeAccounts: { safari: { ...appStore, keyId: "<b>x</b>" } } })), "safari");
+    expect(unkeyed.value.account).not.toHaveProperty("keyId");
   });
 
   it("launches a visible window in a headless environment, keeping every other browser flag", async () => {

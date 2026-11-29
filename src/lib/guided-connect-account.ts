@@ -28,6 +28,7 @@ export function workspaceToken(workspace: string, api?: string): string {
 
 export interface StoreAccountView {
   connectedAs: string | null;
+  keyId?: string;
   connectedAt: string | null;
   checkedAt: string | null;
   healthy: boolean | null;
@@ -36,6 +37,8 @@ export interface StoreAccountView {
 }
 
 export type StoreAccountRead = { account: StoreAccountView | null } | { unread: string };
+
+const ASC_KEY_ID = /^[A-Z0-9]{10}$/;
 
 function nullableText(value: unknown): string | null {
   return text(value) || null;
@@ -47,10 +50,11 @@ export function storeAccountsUrl(workspace: string, api?: string): string {
 
 /* @invariant A GUIDED CONNECT READS THE WORKSPACE'S STORE ACCOUNTS BEFORE IT
  * OPENS ANYTHING (MCP ledger 1120). A store the workspace already holds is
- * answered with who connected it, since when and its last check, and no
- * window opens, since the console offers no guide panel for a connected
- * store. Only replace: true opens the guided flow over a connected store. A
- * read that fails keeps the guided flow and says the state was not read.
+ * answered with who connected it (and the App Store key's Key ID), since
+ * when and its last check, and no window opens, since the console offers no
+ * guide panel for a connected store. Only replace: true opens the guided
+ * flow over a connected store. A read that fails keeps the guided flow and
+ * says the state was not read.
  */
 export async function readStoreAccount(options: { workspace: string; store: string; api?: string; fetchImpl: typeof fetch }): Promise<StoreAccountRead> {
   const token = workspaceToken(options.workspace, options.api);
@@ -73,6 +77,7 @@ export async function readStoreAccount(options: { workspace: string; store: stri
     return {
       account: {
         connectedAs: nullableText(row.connectedAs),
+        ...(ASC_KEY_ID.test(text(row.keyId)) ? { keyId: text(row.keyId) } : {}),
         connectedAt: nullableText(row.connectedAt),
         checkedAt: nullableText(row.checkedAt),
         healthy: typeof row.healthy === "boolean" ? row.healthy : null,
@@ -83,6 +88,12 @@ export async function readStoreAccount(options: { workspace: string; store: stri
   } catch (err) {
     return { unread: err instanceof Error ? err.message : String(err) };
   }
+}
+
+function connectedWho(account: StoreAccountView): string {
+  const as = account.connectedAs ? ` as ${account.connectedAs}` : "";
+
+  return account.keyId ? `${as}, key ${account.keyId}` : as;
 }
 
 function shownTime(raw: string): string {
@@ -102,7 +113,7 @@ export function replaceCall(workspace: string, store: string): string {
 export function connectedAnswer(command: string, connect: { workspace: string; project: string; store: string; url: string }, account: StoreAccountView): string {
   const { workspace, project, store, url } = connect;
   const name = storeLabel(store);
-  const who = account.connectedAs ? ` as ${account.connectedAs}` : "";
+  const who = connectedWho(account);
   const since = account.connectedAt ? ` since ${shownTime(account.connectedAt)}` : "";
   const why = account.reason ? `: ${account.reason}` : "";
   const check = !account.checkedAt
@@ -137,7 +148,7 @@ export function connectedAnswer(command: string, connect: { workspace: string; p
 export function waitedConnectedAnswer(command: string, connect: { workspace: string; project: string; store: string; url: string; api?: string }, account: StoreAccountView, seconds: number): string {
   const { workspace, project, store, url } = connect;
   const name = storeLabel(store);
-  const who = account.connectedAs ? ` as ${account.connectedAs}` : "";
+  const who = connectedWho(account);
   const readFrom = storeAccountsUrl(workspace, connect.api);
   const failed = account.healthy === false;
   const say = failed
