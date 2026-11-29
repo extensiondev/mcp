@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 import { handler, schema } from "../tools/wait";
 import { CDPClient } from "../lib/cdp";
+import { readyContractPath } from "../lib/session-paths";
 import {
   registerSession,
   removeSession,
@@ -245,26 +246,42 @@ describe("extension_wait splits compiled from browserAttached", () => {
     targets.mockRestore();
   });
 
-  it("1327: answers within a read tick of the contract turning ready, not on a one second tick", async () => {
+  it("1327: reads the contract on a tenth of a second tick while it waits, not once a second", async () => {
     const targets = vi.spyOn(CDPClient, "discoverTargets").mockRejectedValue(new TypeError("fetch failed"));
     registerSession({ pid: process.pid, browser: "chrome", projectPath: dir, command: "dev" });
     writeModernContract(dir, "chrome", { status: "starting", pid: process.pid });
 
+    const readyPath = readyContractPath(dir, "chrome");
+    const readFile = fs.readFileSync.bind(fs);
+    const reads: number[] = [];
+
+    let firstRead: () => void = () => {};
+
+    const firstReadSeen = new Promise<void>((resolve) => {
+      firstRead = resolve;
+    });
+    const spy = vi.spyOn(fs, "readFileSync").mockImplementation(((file: fs.PathOrFileDescriptor, options?: unknown) => {
+      if (file === readyPath) {
+        reads.push(Date.now());
+        firstRead();
+      }
+
+      return readFile(file, options as BufferEncoding);
+    }) as typeof fs.readFileSync);
+
     const answer = handler({ projectPath: dir, browser: "chrome", timeoutMs: 5000 });
-    const readyAt = await new Promise<number>((resolve) =>
-      setTimeout(() => {
-        writeModernContract(dir, "chrome", { command: "dev", pid: process.pid, runtime: "attached", executorAttachedAt: new Date().toISOString() });
-        resolve(Date.now());
-      }, 300),
-    );
+    await firstReadSeen;
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    writeModernContract(dir, "chrome", { command: "dev", pid: process.pid, runtime: "attached", executorAttachedAt: new Date().toISOString() });
     const result = JSON.parse(await answer);
-    const answeredAfterReadyMs = Date.now() - readyAt;
+    spy.mockRestore();
+    targets.mockRestore();
+
+    const readsInFirstSixTenths = reads.filter((at) => at > reads[0] && at - reads[0] <= 600).length;
 
     expect(result.status).toBe("ready");
     expect(result.value.browserAttached).toBe(true);
-    expect(answeredAfterReadyMs).toBeLessThan(550);
-
-    targets.mockRestore();
+    expect(readsInFirstSixTenths).toBeGreaterThanOrEqual(3);
   }, 10_000);
 
   it("keeps the half-ready state separate when the budget runs out unattached", async () => {
