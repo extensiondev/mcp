@@ -1483,7 +1483,7 @@ describe("the guided store connect opens the MCP's own browser with extension.de
         expect(fresh.value).not.toHaveProperty("partnerCenterPage");
         expect(fresh.value.sayToPerson).toContain("presses Create once");
         expect(fresh.value.sayToPerson).toContain("The next step is to press \"Create the App Store app record\" in the panel");
-        expect(fresh.value.sayToPerson).toContain("never presses Publish on App Privacy");
+        expect(fresh.value.sayToPerson).toContain("At Publish on App Privacy it opens a workspace owner's extension.dev approval of that exact act itself");
         expect(fresh.hint).not.toContain("extension_approvals_request {act: \"extension_submit\", args: {action: \"first-submission\"");
         expect(fresh.hint).toContain(`without waiting for their word, call extension_submit {action: "first-submission", store: "safari", project: "${WORKSPACE}/rebeccat", waitSeconds: 300}`);
         expect(fresh.hint).not.toContain("When they say");
@@ -1494,7 +1494,15 @@ describe("the guided store connect opens the MCP's own browser with extension.de
         expect(made.value.sayToPerson).not.toContain("presses Create");
         expect(made.value.sayToPerson).toContain("The next step is to press \"Finish the App Store Connect steps\" in the panel");
         expect(made.hint).toContain("The project already holds the app record 1234567890.");
-        expect(made.hint).not.toContain("waitSeconds");
+        expect(made.hint).not.toContain("it waits until the platform reads the app record");
+        expect(made.hint).toContain(`Once the panel reaches Publish on App Privacy, extension_submit {action: "first-submission", store: "safari", project: "${WORKSPACE}/rebeccat", waitSeconds: 300} names the approval it opened, with the link to hand the owner`);
+        expect(made.hint).not.toContain("Ask the owner's approval of the submit now");
+
+        const approvalUrl = `https://www.extension.dev/device/approve/apr_${"d".repeat(32)}`;
+        const waiting = JSON.parse((await guideFirstListing(firstSubmission("first-submission-waiting", { store: "safari", pageUrl: `https://console.extension.dev/${WORKSPACE}/rebeccat/submissions/safari`, dashboardUrl: "https://appstoreconnect.apple.com/apps/1234567890/distribution/privacy", privacyApproval: { approvalId: `apr_${"d".repeat(32)}`, status: "pending", approvalUrl } }), { api: PROD }, bound([])))!);
+
+        expect(waiting.value.privacyApproval).toMatchObject({ approvalUrl });
+        expect(waiting.hint).toContain(`Publish on App Privacy already waits on approval apr_${"d".repeat(32)}: hand the person ${approvalUrl} to approve`);
       });
 
       it("leaves every other answer as the platform gave it and opens nothing", async () => {

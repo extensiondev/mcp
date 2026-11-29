@@ -42,7 +42,7 @@ export function signInSentence(args: { label: string; slug: string; storeName: s
 export function appRecordSay(args: { label: string; productId: string; slug: string; signedIn?: boolean }): string {
   const create = args.productId ? "" : "opens New App, ticks macOS only, types the App Store name, primary language, the project's bundle ID and an SKU, presses Create once and saves the new app's Apple ID to the project's App Store settings (no paste), then ";
 
-  return `${signInSentence({ label: args.label, slug: args.slug, storeName: "App Store", signedIn: args.signedIn === true })} Once the page loads signed in, it opens ${args.productId ? `App Privacy of the app ${args.productId}` : "Apps"} in App Store Connect with the extension.dev tools panel open on its one button; sign in to App Store Connect there if it asks. The next step is to press ${args.productId ? '"Finish the App Store Connect steps"' : '"Create the App Store app record"'} in the panel: it ${create}answers App Privacy's data collection question only when STORE.md says the app collects no data, and presses Save. It never presses Publish on App Privacy: the person does, once the answers read right. App Store Connect's API cannot create an app or answer App Privacy, so these are the only steps on the website; every version then goes to review through the API. If no panel shows, ask the person what the console page says.`;
+  return `${signInSentence({ label: args.label, slug: args.slug, storeName: "App Store", signedIn: args.signedIn === true })} Once the page loads signed in, it opens ${args.productId ? `App Privacy of the app ${args.productId}` : "Apps"} in App Store Connect with the extension.dev tools panel open on its one button; sign in to App Store Connect there if it asks. The next step is to press ${args.productId ? '"Finish the App Store Connect steps"' : '"Create the App Store app record"'} in the panel: it ${create}answers App Privacy's data collection question only when STORE.md says the app collects no data, and presses Save. At Publish on App Privacy it opens a workspace owner's extension.dev approval of that exact act itself (this app and the answers STORE.md records) and presses Publish once only after it reads approved; when STORE.md records no answer, the person answers and presses Publish. App Store Connect's API cannot create an app or answer App Privacy, so these are the only steps on the website; every version then goes to review through the API. If no panel shows, ask the person what the console page says.`;
 }
 
 export function firstListingStart(dashboardUrl: unknown): { url: string; productId: string } {
@@ -63,11 +63,17 @@ function firstSubmissionWait(store: string, slug: string): string {
 
 function safariNext(slug: string, productId: string): string {
   const submit = `extension_approvals_request {act: "extension_submit", args: {action: "submit", project: "${slug}", browsers: ["safari"], buildSha: "<the build's sha>"}}`;
-  const privacy = "App Privacy's Publish is not readable through any App Store Connect API, so the person approves the submit once they have pressed it.";
+  const privacy = `Once the panel reaches Publish on App Privacy, ${firstSubmissionWait("safari", slug)} names the approval it opened, with the link to hand the owner; never approve it yourself. Only after App Privacy is published, ask the owner's approval of the first version with ${submit}.`;
 
   return productId
-    ? `The project already holds the app record ${productId}. ${privacy} Ask the owner's approval of the submit now with ${submit}.`
-    : `Then, without waiting for their word, call ${firstSubmissionWait("safari", slug)}: it waits until the platform reads the app record New App creates (the app's Apple ID saved to the project) and answers at once when it does. ${privacy} Once the record is read, ask the owner's approval of the submit with ${submit}.`;
+    ? `The project already holds the app record ${productId}. ${privacy}`
+    : `Then, without waiting for their word, call ${firstSubmissionWait("safari", slug)}: it waits until the platform reads the app record New App creates (the app's Apple ID saved to the project) and answers at once when it does. ${privacy}`;
+}
+
+function privacyApprovalSentence(raw: unknown): string {
+  if (!isRow(raw) || text(raw.status) !== "pending" || !text(raw.approvalId) || !text(raw.approvalUrl)) return "";
+
+  return `Publish on App Privacy already waits on approval ${text(raw.approvalId)}: hand the person ${text(raw.approvalUrl)} to approve, and the panel presses Publish once by itself when it reads approved. Never approve it yourself.`;
 }
 
 type UnspentApproval = { approvalId: string; buildSha: string; packageSha256: string; approvalUrl: string };
@@ -167,7 +173,7 @@ export async function guideFirstListing(result: string, args: Args, runtime: Gui
       `${launchWord(opened.launched)} ${opened.choice.why} Profile: ${opened.profileDir}.`,
       opened.extension.source === "bundled" ? opened.extension.note : "",
       ...(apple
-        ? [`Tell the person: "${say}" Never press Create or Publish for them.`, safariNext(slug, start.productId)]
+        ? [`Tell the person: "${say}" Never press Create or Publish for them.`, privacyApprovalSentence(value.privacyApproval), safariNext(slug, start.productId)]
         : unspent
           ? [unspentSentence(unspent),
             `Tell the person: "${say}" Then, without waiting for their word, call ${firstSubmissionWait("edge", slug)}: it waits while the platform reads Partner Center and answers done with the store's own word once the product is in review; while it answers waiting, call it again.`]
