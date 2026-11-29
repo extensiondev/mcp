@@ -3,7 +3,7 @@
   "version": "0.1.4",
   "engine": "extension@4.4.0",
   "sha256": {
-    "chromium": "6ebb1930472b7e80ee1921ceb8f839d80a97f2cc6a15e2f36ff0cf61e5556934",
-    "firefox": "da77887af4101274e156206daaab57ec2d8464a73474c776fd6a426acff0cc63"
+    "chromium": "5ada777fc8216d7276bcb6bbe285866d6c2753eacd8c4570e0683254605e4700",
+    "firefox": "884c7ef6af1134a2c9df3ce0b2b863a9211190f4db5b7c0a01316d866c545298"
   }
 }
