@@ -210,7 +210,7 @@ export async function readStoreSubmissionById(args: {
   id: string;
 }): Promise<SubmissionLookup> {
   const opened = await openProjectApi({
-    command: "extension_release_status",
+    command: "extension_release_read",
     project: args.named ? `${args.ref.workspace}/${args.ref.project}` : undefined,
     api: args.api,
     expect: args.ref,
@@ -258,7 +258,7 @@ export async function readPlatformStoreRecords(args: {
   stores: readonly string[];
 }): Promise<PlatformStoreRecords> {
   const opened = await openProjectApi({
-    command: "extension_release_status",
+    command: "extension_release_read",
     project: args.named ? `${args.ref.workspace}/${args.ref.project}` : undefined,
     api: args.api,
     expect: args.ref,

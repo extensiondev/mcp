@@ -33,7 +33,7 @@ import { readyContractPath } from "../lib/session-paths";
 import { listSafariExtensions } from "../lib/safari-enable-read";
 
 export const schema = {
-  name: "extension_list_extensions",
+  name: "extension_installed_read",
   description:
     "List the extensions installed in a running session's browser, read-only; the project's own row has ownExtension:true. Answers id, name and version per row; extension_doctor diagnoses a session that fails.",
   inputSchema: {
@@ -398,8 +398,8 @@ function listWebkitExtensions(projectPath: string, browser: string): string {
       },
       hint:
         list.why === "not-macos"
-          ? "Call extension_list_extensions from a server on that Mac, or target a Chromium or Firefox session here."
-          : "Run pluginkit -m -v -p com.apple.Safari.web-extension in a terminal to see why it fails, then call extension_list_extensions again.",
+          ? "Call extension_installed_read from a server on that Mac, or target a Chromium or Firefox session here."
+          : "Run pluginkit -m -v -p com.apple.Safari.web-extension in a terminal to see why it fails, then call extension_installed_read again.",
     });
   }
 
@@ -523,7 +523,7 @@ async function listGeckoExtensions(
       },
       warnings: [
         ownEntry?.ownExtensionInferred
-          ? `No installed add-on carries this session's name${own?.name ? ` ("${own.name}")` : ""}, so ${ownEntry.id} is marked ownExtension only because it is the one temporary install. That is an inference: if this project's add-on failed to install, it may be another temporary add-on such as the engine's companion. extension_logs shows whether the install succeeded.`
+          ? `No installed add-on carries this session's name${own?.name ? ` ("${own.name}")` : ""}, so ${ownEntry.id} is marked ownExtension only because it is the one temporary install. That is an inference: if this project's add-on failed to install, it may be another temporary add-on such as the engine's companion. extension_logs_read shows whether the install succeeded.`
           : null,
         "Lists INSTALLED add-ons via the RDP root actor (listAddons), regardless of whether a context is currently live, so entries carry no contexts. temporarilyInstalled marks temporary loads; ownExtension marks the extension this dev session serves, matched from the session's ready contract. Add-ons are never attached to or evaluated in.",
       ],

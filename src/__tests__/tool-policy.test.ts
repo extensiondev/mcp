@@ -13,6 +13,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createServer, tools } from "../index";
 import { envelope } from "../lib/envelope";
 import { createToolDispatcher } from "../lib/tool-dispatch";
+import { TOOL_RENAMES } from "../lib/tool-twins";
 import { DEFAULT_SERVER_OPTIONS, FEATURE_GROUPS, TOOL_POLICY, disabledToolEnvelope, isServerFlag, isToolListed, resolveServerOptions, runsOnPlatform, type ServerOptions, toolTitle } from "../lib/tool-policy";
 
 import type * as ActModule from "../lib/act";
@@ -387,7 +388,7 @@ describe("the server honors the options", () => {
       ["extension_shares", { action: "list" }],
       ["extension_shares", {}],
       ["extension_preview_web", { projectPath: "/nowhere" }],
-      ["extension_release_status", {}],
+      ["extension_release_read", {}],
     ] as const) {
       expect(disabledToolEnvelope(name, args, noShip), name).toBeNull();
     }
@@ -428,8 +429,12 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     expect(refused.body).toMatchObject({ command: "extension_browsers_read", status: "action-not-here", value: { useTool: "extension_browsers_install" } });
   });
 
-  it("answers the old name, unlisted, with a warning that names its twins", async () => {
+  it("answers the old name, unlisted, with a warning that names its twins, and 1106: a renamed tool's old name with one naming the new tool", async () => {
     const client = await connected(ALL);
+    const renamed = await call(client, "extension_add_feature", { projectPath: process.cwd(), feature: "options page" });
+
+    expect((await client.listTools()).tools.map((tool) => tool.name).filter((name) => name in TOOL_RENAMES)).toEqual([]);
+    expect([renamed.body.command, renamed.body.warnings?.filter((warning: string) => warning.includes(" is now "))]).toEqual(["extension_add_feature", ["extension_add_feature is now extension_feature_plan; it still answers here."]]);
     const out = await call(client, "extension_storage", { action: "set", key: "k", value: "v" });
 
     expect(out.body.command).toBe("extension_storage");
@@ -463,19 +468,19 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
 
     expect(actions("extension_submit")).not.toEqual(expect.arrayContaining(["preflight"]));
     expect(actions("extension_submit").filter((action) => action === "preflight" || action === "status")).toEqual([]);
-    expect(actions("extension_submit_read")).toEqual(["preflight", "status", "dry-run"]);
+    expect(actions("extension_submission_read")).toEqual(["preflight", "status", "dry-run"]);
 
     for (const name of ["extension_submit"]) {
       const out = await call(client, name, { action: "preflight", browsers: ["chrome"] });
 
       expect(out.body.error?.code, name).not.toBe("E_INPUT_VALIDATION");
-      expect(out.body.warnings, name).toContain(`${name} action preflight is now extension_submit_read; it still answers here.`);
+      expect(out.body.warnings, name).toContain(`${name} action preflight is now extension_submission_read; it still answers here.`);
     }
 
     const dry = await call(client, "extension_submit", { buildSha: "abc", browsers: ["chrome"] });
-    const read = await call(client, "extension_submit_read", { action: "status" });
+    const read = await call(client, "extension_submission_read", { action: "status" });
 
-    expect(dry.body.warnings).toContain("extension_submit with dryRun true is now extension_submit_read; it still answers here.");
+    expect(dry.body.warnings).toContain("extension_submit with dryRun true is now extension_submission_read; it still answers here.");
     expect(JSON.stringify(read.body.warnings ?? [])).not.toContain("still answers here");
   });
 

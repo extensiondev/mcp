@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { tools } from "../index";
 import { TOOL_POLICY, TOOL_TITLES, toolTitle } from "../lib/tool-policy";
+import { TOOL_RENAMES } from "../lib/tool-twins";
 
 /* @invariant A DESCRIPTION ONLY GETS SHORTER. The reference study of
  * 2026-10-20 found 29 tools carrying 47,938 characters of description, with
@@ -22,7 +23,7 @@ import { TOOL_POLICY, TOOL_TITLES, toolTitle } from "../lib/tool-policy";
  * for the default list; from there they only get shorter again.
  */
 const CEILINGS: Record<string, number> = {
-  extension_add_feature: 380,
+  extension_feature_plan: 380,
   extension_analyze: 330,
   extension_approvals: 250,
   extension_approvals_read: 170,
@@ -49,8 +50,8 @@ const CEILINGS: Record<string, number> = {
   extension_element_read: 200,
   extension_eval: 400,
   extension_inspect: 400,
-  extension_list_extensions: 210,
-  extension_logs: 390,
+  extension_installed_read: 210,
+  extension_logs_read: 390,
   extension_manifest_validate: 290,
   extension_network: 260,
   extension_network_read: 200,
@@ -60,7 +61,7 @@ const CEILINGS: Record<string, number> = {
   extension_project_create: 480,
   extension_publish: 400,
   extension_release_promote: 400,
-  extension_release_status: 290,
+  extension_release_read: 290,
   extension_reload: 300,
   extension_screenshot: 240,
   extension_shares: 310,
@@ -74,8 +75,8 @@ const CEILINGS: Record<string, number> = {
   extension_submit: 500,
   extension_submit_check: 390,
   extension_approvals_request: 395,
-  extension_submit_read: 200,
-  extension_templates: 370,
+  extension_submission_read: 200,
+  extension_templates_read: 370,
   extension_theme_verify: 280,
   extension_try: 280,
   extension_wait: 380,
@@ -89,11 +90,12 @@ const TARGET = 400;
 
 describe("tool descriptions only get shorter", () => {
   it("stays under each tool's ceiling, and the ceiling table names every tool", () => {
-    const names = tools.map((tool) => tool.schema.name).sort();
+    const named = tools.filter((tool) => !(tool.schema.name in TOOL_RENAMES));
+    const names = named.map((tool) => tool.schema.name).sort();
 
     expect(Object.keys(CEILINGS).sort()).toEqual(names);
 
-    for (const tool of tools) {
+    for (const tool of named) {
       const length = tool.schema.description.replace(/\s+/g, " ").trim().length;
 
       expect(length, `${tool.schema.name} is ${length} characters; its ceiling is ${CEILINGS[tool.schema.name]}`).toBeLessThanOrEqual(CEILINGS[tool.schema.name]!);
@@ -133,7 +135,7 @@ describe("every tool carries a title a consent prompt can show", () => {
   });
 
   it("1108: splits every tool that read and wrote into a read-only twin and a write twin, and lists the old name nowhere", () => {
-    const twins = Object.entries(TOOL_POLICY).filter(([, policy]) => policy.actsAs && !policy.actsAs.askingOnly);
+    const twins = Object.entries(TOOL_POLICY).filter(([name, policy]) => policy.actsAs && !policy.actsAs.askingOnly && !(name in TOOL_RENAMES));
     const split = [...new Set(twins.map(([, policy]) => policy.actsAs!.tool))].sort();
 
     expect(split).toEqual(["extension_approvals", "extension_auth", "extension_browsers", "extension_builds", "extension_element", "extension_network", "extension_shares", "extension_storage", "extension_submit", "extension_workspace"]);
@@ -160,7 +162,7 @@ describe("every tool carries a title a consent prompt can show", () => {
           .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line) && prose.test(line))
           .map((line) => `${dir}/${file}: ${line.trim().slice(0, 120)}`)));
 
-    expect(old.length).toBe(10);
+    expect(old.length).toBe(16);
     expect(named).toEqual([]);
   });
 });

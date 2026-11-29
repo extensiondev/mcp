@@ -11,7 +11,7 @@ import { SUBMIT_CHECK_LISTED_ACTIONS } from "../lib/submit-action-safety";
 
 export const schema = {
   name: "extension_submit_check",
-  description: "Check a store submission without sending it: a dry-run submit answers here; any other action records an approval request for the workspace owner and answers value.approvalUrl. extension_submit runs the call carrying that approvalId; extension_submit_read answers the preflight, extension_release_status review history, extension_release_promote channels. Takes extension_submit's inputs.",
+  description: "Check a store submission without sending it: a dry-run submit answers here; any other action records an approval request for the workspace owner and answers value.approvalUrl. extension_submit runs the call carrying that approvalId; extension_submission_read answers the preflight, extension_release_read review history, extension_release_promote channels. Takes extension_submit's inputs.",
   inputSchema: {
     type: "object" as const,
     properties: {

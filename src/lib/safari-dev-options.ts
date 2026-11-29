@@ -157,7 +157,7 @@ export function notAttachedHint(
   if (enableExtension) {
     return (
       "The extension is not enabled in Safari yet. This session was started with enableExtension: true, so Extension.js is turning it on through Safari Settings, which needs a one-time macOS Accessibility grant for the terminal app that runs this server (System Settings > Privacy & Security > Accessibility); without the grant the engine prints the manual steps instead. " +
-      `Read extension_logs for the engine's enable lines, grant Accessibility and call extension_dev again with replace: true, or do ${MANUAL_STEPS}; then call extension_wait again. This is not a transient attach failure.`
+      `Read extension_logs_read for the engine's enable lines, grant Accessibility and call extension_dev again with replace: true, or do ${MANUAL_STEPS}; then call extension_wait again. This is not a transient attach failure.`
     );
   }
 

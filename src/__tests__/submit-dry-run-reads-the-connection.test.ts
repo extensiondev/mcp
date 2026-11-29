@@ -59,7 +59,7 @@ describe("the shared answer guard strips registry and workflow internals", () =>
   it("replaces a registry object link with its console page and drops a bare workflow path", () => {
     const answer = envelope({
       ok: false,
-      command: "extension_release_status",
+      command: "extension_release_read",
       status: "read",
       error: { code: "E_PLATFORM", message: "The store record is missing." },
       value: {

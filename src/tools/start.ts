@@ -50,7 +50,7 @@ import { reportProgress } from "../lib/call-progress";
 export const schema = {
   name: "extension_start",
   description:
-    "Run the PRODUCTION build in a browser, as it ships; no hot reload or extension_logs. Bridge verbs need allowControl:true: extension_open, extension_reload and the readers (Extension.js 4.1.34 or later; older is refused as engine-unsupported). extension_dev runs the dev build; extension_wait follows wait:false; extension_stop ends it. Answers the session's ports.",
+    "Run the PRODUCTION build in a browser, as it ships; no hot reload or extension_logs_read. Bridge verbs need allowControl:true: extension_open, extension_reload and the readers (Extension.js 4.1.34 or later; older is refused as engine-unsupported). extension_dev runs the dev build; extension_wait follows wait:false; extension_stop ends it. Answers the session's ports.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -417,7 +417,7 @@ export async function handler(
           "(the extension may have been rejected or the browser crashed). The session cannot be driven.",
       },
       value: { ...session, ...stamp, output: cleanOutput.slice(0, 2000) },
-      hint: "Read `value.output` above and extension_logs for the cause, then call extension_stop to clean up before retrying.",
+      hint: "Read `value.output` above and extension_logs_read for the cause, then call extension_stop to clean up before retrying.",
       warnings: boot.warnings,
     });
   }

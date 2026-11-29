@@ -20,8 +20,8 @@ describe("v9 tool surface", () => {
     for (const name of [
       "extension_browsers",
       "extension_auth",
-      "extension_templates",
-      "extension_release_status",
+      "extension_templates_read",
+      "extension_release_read",
       "extension_start",
     ]) {
       expect(names).toContain(name);
@@ -47,7 +47,7 @@ describe("v9 tool surface", () => {
     ]);
 
     expect(actions("extension_auth")).toEqual(["status", "login", "logout"]);
-    expect(actions("extension_templates")).toEqual(["list", "source"]);
+    expect(actions("extension_templates_read")).toEqual(["list", "source"]);
   });
 
   it("exports the served tools and the browser tool schemas as @extension.dev/mcp/tools, the same definitions the server lists", async () => {
@@ -129,10 +129,10 @@ describe("extension_auth dispatch", () => {
   });
 });
 
-describe("extension_templates dispatch", () => {
+describe("extension_templates_read dispatch", () => {
   it("refuses source without a slug and points at the list action", async () => {
     const out = JSON.parse(await templates.handler({ action: "source" }));
     expect(out.ok).toBe(false);
-    expect(out.hint).toContain("extension_templates");
+    expect(out.hint).toContain("extension_templates_read");
   });
 });

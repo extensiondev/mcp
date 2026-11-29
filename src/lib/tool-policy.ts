@@ -12,7 +12,7 @@ import { sameStoredProject } from "./project-identity";
 import { submitCheckRefused, submitShips } from "./submit-action-safety";
 import { TOOL_ANNOTATIONS, type ToolAnnotations } from "./tool-annotations";
 import { APPROVALS_REQUEST_TOOL, approvalsRequestRefused, requestedArgs } from "./approvals-request";
-import { TOOL_TWINS, TWIN_ALIASES, twinArgs, twinRefusal } from "./tool-twins";
+import { TOOL_RENAMES, TOOL_TWINS, TWIN_ALIASES, twinArgs, twinRefusal } from "./tool-twins";
 
 export type { ToolAnnotations } from "./tool-annotations";
 
@@ -48,9 +48,9 @@ export interface ToolPolicy {
  */
 export const TOOL_TITLES: Record<string, string> = {
   extension_create: "Create an extension",
-  extension_templates: "List the templates",
+  extension_templates_read: "List the templates",
   extension_docs_search: "Search the docs",
-  extension_add_feature: "Plan a feature",
+  extension_feature_plan: "Plan a feature",
   extension_build: "Build the extension locally",
   extension_dev: "Run the dev session",
   extension_start: "Start a browser",
@@ -65,8 +65,8 @@ export const TOOL_TITLES: Record<string, string> = {
   extension_element: "Act on an element",
   extension_screenshot: "Take a screenshot",
   extension_try: "Try a published extension",
-  extension_list_extensions: "List the loaded extensions",
-  extension_logs: "Read the console",
+  extension_installed_read: "List the loaded extensions",
+  extension_logs_read: "Read the console",
   extension_doctor: "Diagnose the session",
   extension_eval: "Evaluate code in a context",
   extension_storage: "Read or write storage",
@@ -80,7 +80,7 @@ export const TOOL_TITLES: Record<string, string> = {
   extension_preview_web: "Preview on the web",
   extension_shares: "Manage share links",
   extension_publish: "Publish a build link",
-  extension_release_status: "Read the release status",
+  extension_release_read: "Read the release status",
   extension_approvals: "List or revoke approvals",
   extension_builds: "Read and download builds",
   extension_builds_act: "Rebuild and configure builds",
@@ -100,7 +100,7 @@ export function toolTitle(name: string): string {
 /* @invariant A TOOL THAT ACTS ON OR READS A LIVE SESSION SAYS SO HERE, ONCE.
  * `liveSession` is what the dispatcher reads to answer E_SESSION_STARTING
  * before the handler runs, while the dev session the call names exists and
- * has not compiled yet (session-starting.ts, ledger 922). extension_logs is
+ * has not compiled yet (session-starting.ts, ledger 922). extension_logs_read is
  * not marked: a log file that exists is read at any time, and the tool
  * answers the same refusal itself when there is none yet. extension_wait,
  * extension_doctor and extension_stop are what an agent calls in that
@@ -108,9 +108,9 @@ export function toolTitle(name: string): string {
  */
 export const TOOL_POLICY: Record<string, ToolPolicy> = {
   extension_create: { group: "local", annotations: TOOL_ANNOTATIONS.extension_create },
-  extension_templates: { group: "local", annotations: TOOL_ANNOTATIONS.extension_templates },
+  extension_templates_read: { group: "local", annotations: TOOL_ANNOTATIONS.extension_templates_read },
   extension_docs_search: { group: "local", annotations: TOOL_ANNOTATIONS.extension_docs_search },
-  extension_add_feature: { group: "local", annotations: TOOL_ANNOTATIONS.extension_add_feature },
+  extension_feature_plan: { group: "local", annotations: TOOL_ANNOTATIONS.extension_feature_plan },
   extension_build: { group: "local", annotations: TOOL_ANNOTATIONS.extension_build },
   extension_dev: { group: "local", annotations: TOOL_ANNOTATIONS.extension_dev },
   extension_start: { group: "local", annotations: TOOL_ANNOTATIONS.extension_start },
@@ -154,15 +154,15 @@ export const TOOL_POLICY: Record<string, ToolPolicy> = {
     untrusted: true,
     onThisMachine: true,
   },
-  extension_list_extensions: {
+  extension_installed_read: {
     group: "local",
-    annotations: TOOL_ANNOTATIONS.extension_list_extensions,
+    annotations: TOOL_ANNOTATIONS.extension_installed_read,
     untrusted: true,
     liveSession: true,
   },
-  extension_logs: {
+  extension_logs_read: {
     group: "local",
-    annotations: TOOL_ANNOTATIONS.extension_logs,
+    annotations: TOOL_ANNOTATIONS.extension_logs_read,
     untrusted: true,
   },
   extension_doctor: {
@@ -234,7 +234,7 @@ export const TOOL_POLICY: Record<string, ToolPolicy> = {
     untrusted: true,
     ships: "always",
   },
-  extension_release_status: { group: "platform", annotations: TOOL_ANNOTATIONS.extension_release_status, untrusted: true },
+  extension_release_read: { group: "platform", annotations: TOOL_ANNOTATIONS.extension_release_read, untrusted: true },
   extension_approvals: {
     group: "platform",
     annotations: TOOL_ANNOTATIONS.extension_approvals,
@@ -284,7 +284,7 @@ export const TOOL_POLICY: Record<string, ToolPolicy> = {
   extension_source_write: { group: HOSTED_FEATURE_GROUP, annotations: TOOL_ANNOTATIONS.extension_source_write, untrusted: true },
 };
 
-for (const name of ["extension_list_extensions", "extension_reload", "extension_wait", "extension_analyze", "extension_storage", "extension_browsers"]) {
+for (const name of ["extension_installed_read", "extension_reload", "extension_wait", "extension_analyze", "extension_storage", "extension_browsers"]) {
   TOOL_POLICY[name] = { ...TOOL_POLICY[name]!, group: "extras" };
 }
 
@@ -305,6 +305,21 @@ for (const twin of TOOL_TWINS) {
 
 for (const [name, twins] of Object.entries(TWIN_ALIASES)) {
   TOOL_POLICY[name] = { ...TOOL_POLICY[name]!, aliasOf: twins };
+}
+
+for (const [name, renamed] of Object.entries(TOOL_RENAMES)) {
+  const { group, annotations, untrusted, onThisMachine } = TOOL_POLICY[renamed]!;
+
+  TOOL_POLICY[name] = {
+    group,
+    annotations,
+    ...(untrusted ? { untrusted } : {}),
+    ...(onThisMachine ? { onThisMachine } : {}),
+    actsAs: { tool: renamed, refuse: () => null },
+    aliasOf: [renamed],
+  };
+
+  TOOL_TITLES[name] = TOOL_TITLES[renamed]!;
 }
 
 export function runsOnPlatform(name: string): boolean {

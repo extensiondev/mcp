@@ -183,7 +183,7 @@ export function adHocDespiteTeamWarning(requested: string, sessionOutput: string
   const printed = new RegExp(`No Account for Team "?${requested.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"?`).test(sessionOutput);
   const cause = printed
     ? `Xcode has no account for team ${requested}: xcodebuild printed "No Account for Team" in this session's log.`
-    : `the likely cause is that Xcode has no account for team ${requested} (xcodebuild prints "No Account for Team" when that is so; extension_logs does not carry it, the session log does).`;
+    : `the likely cause is that Xcode has no account for team ${requested} (xcodebuild prints "No Account for Team" when that is so; extension_logs_read does not carry it, the session log does).`;
 
   return (
     `developmentTeam ${requested} was requested, but the built app is ad-hoc signed (codesign reads Signature=adhoc): ${cause} ` +

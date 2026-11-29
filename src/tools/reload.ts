@@ -127,7 +127,7 @@ async function reloadOnce(args: ReloadArgs): Promise<string> {
     frame.status = "reloading";
     frame.value = { ...value, detachedAt: watch.detachedAt };
     warnings.push(
-      `The engine answered reloading and ready.json stamped the executor detached at ${watch.detachedAt}, but it had not attached again ${watch.waitedMs} ms later: the new background has not connected to the dev server. Until ready.json reads runtime "attached", extension_assert answers inconclusive and reads refuse; extension_logs (context: ["background"]) shows what the new background wrote meanwhile.`,
+      `The engine answered reloading and ready.json stamped the executor detached at ${watch.detachedAt}, but it had not attached again ${watch.waitedMs} ms later: the new background has not connected to the dev server. Until ready.json reads runtime "attached", extension_assert answers inconclusive and reads refuse; extension_logs_read (context: ["background"]) shows what the new background wrote meanwhile.`,
     );
   } else if (watch.outcome === "unobserved") {
     frame.value = { ...value, reattached: null };

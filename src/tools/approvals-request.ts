@@ -11,7 +11,7 @@ import { hostedOnly } from "../lib/hosted-only";
 
 export const schema = {
   name: APPROVALS_REQUEST_TOOL,
-  description: "Request a workspace owner's approval of one act on extension.dev: a store submit, a release, a public visibility or channel, a slug rename or a share revoke. Nothing runs until the owner approves it. Answers value.approvalId, value.approvalUrl and value.runWhenApproved, the call to make once approved; extension_submit and extension_release_promote run acts, extension_release_status reads.",
+  description: "Request a workspace owner's approval of one act on extension.dev: a store submit, a release, a public visibility or channel, a slug rename or a share revoke. Nothing runs until the owner approves it. Answers value.approvalId, value.approvalUrl and value.runWhenApproved, the call to make once approved; extension_submit and extension_release_promote run acts, extension_release_read reads.",
   inputSchema: {
     type: "object" as const,
     properties: {

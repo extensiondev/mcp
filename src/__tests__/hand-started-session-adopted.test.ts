@@ -26,7 +26,7 @@ describe("the session tools say a run the person started by hand is adopted, sin
   });
 
   it("no session tool says the session must come from extension_dev", () => {
-    expect(sessionTools.map((tool) => tool.schema.name)).toContain("extension_logs");
+    expect(sessionTools.map((tool) => tool.schema.name)).toContain("extension_logs_read");
 
     for (const tool of sessionTools) {
       expect(JSON.stringify(tool.schema), tool.schema.name).not.toMatch(/requires an active extension_dev session/);
@@ -34,8 +34,8 @@ describe("the session tools say a run the person started by hand is adopted, sin
     }
   });
 
-  it("extension_logs, extension_open, extension_eval and extension_screenshot name the run by hand beside the flag their route needs", () => {
-    expect(described("extension_logs")).toContain("a `npx extension dev` run by hand (follow needs --allow-control there)");
+  it("extension_logs_read, extension_open, extension_eval and extension_screenshot name the run by hand beside the flag their route needs", () => {
+    expect(described("extension_logs_read")).toContain("a `npx extension dev` run by hand (follow needs --allow-control there)");
     expect(described("extension_open")).toContain("by hand: --allow-control");
     expect(described("extension_eval")).toContain("by hand: --allow-eval");
     expect(described("extension_screenshot")).toContain("in a live session");

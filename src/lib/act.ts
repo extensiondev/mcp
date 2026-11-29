@@ -66,7 +66,7 @@ export function toMcpSpeak(text: string): string {
       )
       .replace(/`?extension inspect --list-tabs`?/g, "extension_dom_snapshot with listTabs: true")
       .replace(/`?extension inspect\b`?/g, "extension_inspect")
-      .replace(/`?extension logs\b`?/g, "extension_logs")
+      .replace(/`?extension logs\b`?/g, "extension_logs_read")
       .replace(/`extension dev`/g, "extension_dev")
       .replace(/\bextension dev\b/g, "extension_dev")
       .replace(/--tab\b/g, "`tab`")

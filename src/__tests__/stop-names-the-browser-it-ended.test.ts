@@ -368,7 +368,7 @@ describe("a ready contract that dates its own pids is believed before any stamp 
   );
 
   posixOnly(
-    "reads a reused dev server pid as dead on a run this server never registered, and extension_logs says so",
+    "reads a reused dev server pid as dead on a run this server never registered, and extension_logs_read says so",
     async () => {
       const projectPath = tmpProject();
       const serverPid = spawnHolder("someone-else");

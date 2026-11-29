@@ -31,7 +31,7 @@ export const PLATFORM_HOLD_STILL_WORKS = [
   "extension_build",
   "extension_manifest_validate",
   "extension_doctor",
-  "extension_templates",
+  "extension_templates_read",
 ];
 
 export function templatesOrigin(apiHint?: string): string {
@@ -41,7 +41,7 @@ export function templatesOrigin(apiHint?: string): string {
 function holdWayBack(apiHint?: string): string {
   return `Templates stay open while the rest is held: browse ${templatesOrigin(
     apiHint,
-  )}, or run extension_templates here to list and start from the same set without leaving this session.`;
+  )}, or run extension_templates_read here to list and start from the same set without leaving this session.`;
 }
 
 function asRecord(body: unknown): Record<string, unknown> | null {

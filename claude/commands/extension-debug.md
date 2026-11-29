@@ -26,13 +26,13 @@ Debug the currently running extension dev session. The user said: $ARGUMENTS
    If the session has the control channel (`--allow-control` on the CLI; an `extension_dev` session has it unless started with `allowControl: false`), fire the events a user would, without clicking:
    - `extension_open` with `surface: "action"`, triggers the toolbar action (opens its popup, or replays `chrome.action.onClicked`).
    - `extension_open` with `surface: "command"` and `name: "<cmd>"`, replays a `chrome.commands.onCommand` keyboard shortcut.
-   - Then re-inspect or read `extension_logs` to see what the handler did.
+   - Then re-inspect or read `extension_logs_read` to see what the handler did.
 
    **Caveat:** replay carries no user gesture, so `activeTab` is NOT granted. If the handler depends on `activeTab` (e.g. `chrome.scripting.executeScript` on the active tab, `captureVisibleTab`), the result includes `gesture: false` and a `warning`, and behavior differs from a real click. For a genuine-gesture click (activeTab granted), use chrome-devtools-mcp's `trigger_extension_action` (Chromium only) alongside this server.
 
-   To see what else is loaded in the browser (Chromium): `extension_list_extensions`.
+   To see what else is loaded in the browser (Chromium): `extension_installed_read`.
 
-   **Safari sessions** (Extension.js 4.1.21+) have no CDP, but the bridge works once the extension is enabled in Safari: `extension_logs`, `extension_storage_read`, `extension_storage_write`, `extension_reload`, `extension_open` for surfaces, `extension_dom_snapshot` by tab id, and the assertions (`surface-rendered` reads the surface through the relay there). `extension_eval` in `content` or `page` needs a tab the user already opened at the url; `extension_open` with `url` and `extension_eval` in `background` are blocked by Safari's MV3 background CSP. `extension_inspect` has no Safari path. Apple's `safari-mcp` can read a page in its own window beside the dev session; neither it nor this server can open the popup or background page, which stay Web Inspector, attended.
+   **Safari sessions** (Extension.js 4.1.21+) have no CDP, but the bridge works once the extension is enabled in Safari: `extension_logs_read`, `extension_storage_read`, `extension_storage_write`, `extension_reload`, `extension_open` for surfaces, `extension_dom_snapshot` by tab id, and the assertions (`surface-rendered` reads the surface through the relay there). `extension_eval` in `content` or `page` needs a tab the user already opened at the url; `extension_open` with `url` and `extension_eval` in `background` are blocked by Safari's MV3 background CSP. `extension_inspect` has no Safari path. Apple's `safari-mcp` can read a page in its own window beside the dev session; neither it nor this server can open the popup or background page, which stay Web Inspector, attended.
 
 4. **Diagnose common issues**
    Based on what you find, check for:

@@ -4,7 +4,7 @@ import { makeFilter } from "../tools/logs-filter";
 import { validateToolInput } from "../lib/validate-input";
 import { schema as logsSchema } from "../tools/logs";
 
-describe("extension_logs level: off", () => {
+describe("extension_logs_read level: off", () => {
   it("matches zero console events, because off means logging disabled", () => {
     const matches = makeFilter({ projectPath: "/p", level: "off" });
     expect(
@@ -38,7 +38,7 @@ describe("extension_logs level: off", () => {
   });
 });
 
-describe("extension_logs context enum", () => {
+describe("extension_logs_read context enum", () => {
   it("accepts every context the engine emits, including override pages", () => {
     for (const context of ["newtab", "history", "bookmarks"]) {
       expect(

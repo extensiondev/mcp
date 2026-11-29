@@ -129,7 +129,8 @@ export { renderableContentScripts, renderableSurfaces } from "./lib/surface-name
 export { trackFields, trackUrl } from "./lib/track-url";
 export type { InputIssue } from "./lib/validate-input";
 export { readZipEntry, unpackZip } from "./lib/zip-entries";
-export { LAST_VERSION_WITHOUT_TWINS, namedForForwarder, servesTwins } from "./lib/tool-twins";
+export { LAST_VERSION_WITHOUT_RENAMES, LAST_VERSION_WITHOUT_TWINS, TOOL_RENAMES, namedForForwarder, renamedSentence, servesRenames, servesTwins } from "./lib/tool-twins";
+export type { ForwarderNames } from "./lib/tool-twins";
 export { oneItemPerCall } from "./lib/bulk-delete";
 export { APPROVALS_REQUEST_TOOL, REQUESTABLE_ACTS, hostToolOf, requestedArgs, runWithInlineAsk } from "./lib/approvals-request";
 export { schema as approvalsRequestSchema } from "./tools/approvals-request";

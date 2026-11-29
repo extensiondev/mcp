@@ -27,7 +27,7 @@ const callAgain = (command: string): string =>
 
 const RULES: Rule[] = [
   [new RegExp(`Call ${WAIT_TOOL}(?: with ([^,.;]*?))?, then call (\\S+?) again`, "g"), (_command, _match, withPart, next) =>
-    new RegExp(REBUILD).test(withPart ?? "") ? `Call ${next} again once the compile lands (extension_logs shows it)` : `Call ${next} again, which waits for a starting session on its own`],
+    new RegExp(REBUILD).test(withPart ?? "") ? `Call ${next} again once the compile lands (extension_logs_read shows it)` : `Call ${next} again, which waits for a starting session on its own`],
   [new RegExp(`[Cc]all ${WAIT_TOOL} until (?:the session|it) (?:is|answers) ready, then (?:call )?(extension_\\w+) again`, "g"), (_command, match, next) =>
     capitalized(match, `call ${next} again, which waits for a starting session on its own`)],
   [new RegExp(`, then ${WAIT_TOOL} until it is ready, then`, "g"), () => ", then"],
@@ -35,9 +35,9 @@ const RULES: Rule[] = [
   [new RegExp(`(?:,|;)? then use ${WAIT_TOOL} to confirm it is ready`, "g"), () => " and let it answer ready.status: ready"],
   [new RegExp(`(?:, then|; then| and) ${WAIT_TOOL} for ready`, "g"), () => " and let it answer ready.status: ready"],
   [new RegExp(`wait for ${WAIT_TOOL} to answer ready`, "g"), () => "let it answer ready.status: ready"],
-  [new RegExp(`[Cc]all ${WAIT_TOOL} with ${REBUILD}(?: again)?(?: to wait for that compile)?`, "g"), (_command, match) => capitalized(match, "read extension_logs until the compile lands")],
-  [new RegExp(`\\(${WAIT_TOOL} with ${REBUILD}\\)`, "g"), () => "(extension_logs shows the compile)"],
-  [new RegExp(`${WAIT_TOOL} with ${REBUILD}`, "g"), () => "extension_logs"],
+  [new RegExp(`[Cc]all ${WAIT_TOOL} with ${REBUILD}(?: again)?(?: to wait for that compile)?`, "g"), (_command, match) => capitalized(match, "read extension_logs_read until the compile lands")],
+  [new RegExp(`\\(${WAIT_TOOL} with ${REBUILD}\\)`, "g"), () => "(extension_logs_read shows the compile)"],
+  [new RegExp(`${WAIT_TOOL} with ${REBUILD}`, "g"), () => "extension_logs_read"],
   [new RegExp(`[Cc]all ${WAIT_TOOL}(?: with [^,.;]*?)? again`, "g"), (command, match) => capitalized(match, callAgain(command))],
   [new RegExp(`[Cc]all ${WAIT_TOOL} until (?:the session|it) (?:is|answers) ready`, "g"), (command, match) => capitalized(match, callAgain(command))],
   [new RegExp(`\\b${WAIT_TOOL}\\b`, "g"), () => "extension_doctor"],

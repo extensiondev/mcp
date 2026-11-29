@@ -77,7 +77,7 @@ const READ_LESS = 'call extension_dom_snapshot with include: ["elements"] for th
 export const schema = {
   name: "extension_dom_snapshot",
   description:
-    "Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port, listTabs). Answers counts, html or the visible interactive elements with selectors; extension_inspect answers a web page in depth, extension_element_act acts, extension_eval runs code, extension_logs answers console history.",
+    "Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or visible interactive elements with selectors; extension_inspect answers a web page in depth, extension_element_act acts, extension_eval runs code, extension_logs_read has console history.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -266,7 +266,7 @@ async function snapshotExtensionPageOverProtocol(
       warnings: [
         `${url ?? target.label} is a page inside the extension, which Firefox lets no script be injected into, so this snapshot was read over the debugger protocol from the tab showing it.${ 
           consoleAsked
-            ? " Console lines are not collected on this path; read them with extension_logs."
+            ? " Console lines are not collected on this path; read them with extension_logs_read."
             : ""}`,
       ],
     });
@@ -308,7 +308,7 @@ async function snapshotWithoutScripting(
     value: read.value,
     warnings: [
       `${read.note}${args.context === "content" ? ' The DOM is the same document the content scripts see, but context: "content" globals are not in this read.' : ""}`,
-      consoleAsked ? "Console lines are not collected on this path; read them with extension_logs." : null,
+      consoleAsked ? "Console lines are not collected on this path; read them with extension_logs_read." : null,
     ],
   });
 }
@@ -562,7 +562,7 @@ async function snapshot(
     );
   }
 
-  const consoleNote = withConsole != null ? "Console lines are not collected when the page is read by targetId; read them with extension_logs." : null;
+  const consoleNote = withConsole != null ? "Console lines are not collected when the page is read by targetId; read them with extension_logs_read." : null;
 
   if (args.targetId) {
     const { browser } = resolveSessionBrowser(args.projectPath, args.browser);

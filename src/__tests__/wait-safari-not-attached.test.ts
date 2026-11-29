@@ -65,7 +65,7 @@ describe("extension_wait names the Safari enable step when a Safari session neve
     expect(result.hint).toContain("The extension is not enabled in Safari yet");
     expect(result.hint).toContain("started with enableExtension: true");
     expect(result.hint).toContain("System Settings > Privacy & Security > Accessibility");
-    expect(result.hint).toContain("extension_logs");
+    expect(result.hint).toContain("extension_logs_read");
     expect(result.hint).not.toContain("usually transient");
   }, 10_000);
 

@@ -183,7 +183,7 @@ describe("extension_open surface action on Firefox and the user gesture its list
 
     expect(Date.now() - started).toBeLessThan(3_000);
     expect(warnings).toContain("the engine says Firefox did not open its remote debugging port 6000 within 30000ms");
-    expect(warnings).toContain("extension_logs shows the launcher's last lines, and extension_dev with replace: true starts a new session");
+    expect(warnings).toContain("extension_logs_read shows the launcher's last lines, and extension_dev with replace: true starts a new session");
     expect(warnings).not.toContain("records no debugger (RDP) port");
   }, 20_000);
 

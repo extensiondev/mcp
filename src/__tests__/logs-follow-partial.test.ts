@@ -28,7 +28,7 @@ function writeReady(projectPath: string, browser: string, port: number): void {
   );
 }
 
-describe("extension_logs follow: control channel error mid-stream", () => {
+describe("extension_logs_read follow: control channel error mid-stream", () => {
   let tmp: string;
   let wss: WebSocketServer;
 

@@ -29,7 +29,7 @@ const MIRROR_HEAVY: Record<string, WorldCase[]> = {
       },
     },
   ],
-  extension_release_status: [
+  extension_release_read: [
     { name: "history", args: { include: ["history"], api: WORLD_API } },
     { name: "stores", args: { include: ["stores"], api: WORLD_API } },
   ],
@@ -95,7 +95,7 @@ describe("the shared answer guard", () => {
     const rowPage = "https://console.extension.dev/cezaraugusto/pii-shield/builds/b418732";
     const answer = envelope({
       ok: true,
-      command: "extension_release_status",
+      command: "extension_release_read",
       status: "read",
       value: {
         trackUrl: "https://console.extension.dev/cezaraugusto/pii-shield/releases",

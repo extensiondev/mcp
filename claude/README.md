@@ -64,7 +64,7 @@ Claude Code will automatically pick up the instructions and know how to:
 The template catalog is read from the registry at `registry.extension.land/extension-dev/catalog/latest.json` first, refusing any catalog cut at a commit other than the pin, and from the pinned commit of the [examples repo](https://github.com/extension-js/examples) as the fallback, with a bundled snapshot when neither answers. It is the single source of truth for:
 
 - **CLAUDE.md**, references it so Claude knows all available templates
-- **MCP tools**, `extension_templates` fetches and queries it at runtime
+- **MCP tools**, `extension_templates_read` fetches and queries it at runtime
 - **`extension create`**, resolves template slugs to repo URLs via the same naming convention
 
 When a new template is added to the examples repo, all three layers pick it up automatically.

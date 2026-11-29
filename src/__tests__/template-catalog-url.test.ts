@@ -51,7 +51,7 @@ describe("templateCatalogUrl", () => {
   });
 });
 
-describe("extension_templates list emission", () => {
+describe("extension_templates_read list emission", () => {
   it("keeps the per-row URLs behind include: ['urls'], where catalogUrl sits beside repositoryUrl and downloads (ledger 503)", async () => {
     const plain = JSON.parse(await searchTemplates({}));
     expect(plain.ok).toBe(true);
@@ -85,7 +85,7 @@ describe("extension_templates list emission", () => {
 
   it("916: the schema takes details beside urls and refuses any other include before the catalog is read", async () => {
     const dispatch = createToolDispatcher({ tools: [templatesTool as unknown as ToolModule], options: { features: ["local"], noShip: true } });
-    const call = async (include: string[]) => JSON.parse((await dispatch({ name: "extension_templates", arguments: { include } })).content[0]!.text);
+    const call = async (include: string[]) => JSON.parse((await dispatch({ name: "extension_templates_read", arguments: { include } })).content[0]!.text);
 
     expect(Object.keys((await call(["details", "urls"])).value.templates[0])).toEqual(["slug", "description", "frameworkLabel", "surfaces", "tags", "difficulty", "featured", "useCases", "repositoryUrl", "catalogUrl", "downloads"]);
 
@@ -102,7 +102,7 @@ describe("extension_templates list emission", () => {
 
     try {
       const dispatch = createToolDispatcher({ tools: [templatesTool as unknown as ToolModule], options: { features: ["local"], noShip: true } });
-      const call = async (args: Record<string, unknown>) => JSON.parse((await dispatch({ name: "extension_templates", arguments: { include: ["details", "urls"], ...args } })).content[0]!.text);
+      const call = async (args: Record<string, unknown>) => JSON.parse((await dispatch({ name: "extension_templates_read", arguments: { include: ["details", "urls"], ...args } })).content[0]!.text);
       const seen: string[] = [];
       let offset: number | undefined;
 

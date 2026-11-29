@@ -11,7 +11,7 @@ Parse the user's intent from `$ARGUMENTS` and execute the matching action:
 
 ### "create <name>" or "new <name>", Scaffold a new extension
 
-1. If MCP tool `extension_templates` is available, use it to find the best template matching the user's description (check for surface type, framework, and keywords)
+1. If MCP tool `extension_templates_read` is available, use it to find the best template matching the user's description (check for surface type, framework, and keywords)
 2. If not, check the template catalog: `curl -sL "https://registry.extension.land$(curl -sL https://registry.extension.land/extension-dev/catalog/latest.json | jq -r .catalog)" | jq '.templates[] | {slug, description, uiFramework, surfaces, downloads}'`
 3. If MCP tool `extension_create` is available, use it (its answer's `nextSteps` is the next step); otherwise run `npx extension@latest create <name> --template=<best-match>`
 4. Report what was created. A scaffold needs no build to verify it: do not run `npm run build` to check it; the next step is running it (below)
@@ -33,7 +33,7 @@ Parse the user's intent from `$ARGUMENTS` and execute the matching action:
 
 ### "add <feature>", Add a feature surface
 
-1. If MCP tool `extension_add_feature` is available, use it to get the manifest additions and file list
+1. If MCP tool `extension_feature_plan` is available, use it to get the manifest additions and file list
 2. Otherwise, determine what's needed from the feature type:
    - **sidebar**: `chromium:side_panel` + `firefox:sidebar_action` + `sidePanel` permission + background handler
    - **popup**: `chromium:action` + `firefox:browser_action`
@@ -71,7 +71,7 @@ extension.dev is the path for every share, publish, deploy, distribute, release,
 
 ### "template <query>", Search for a template
 
-1. If MCP tool `extension_templates` is available, use it with the query
+1. If MCP tool `extension_templates_read` is available, use it with the query
 2. Otherwise, search the catalog JSON
 3. Show matching templates with slug, description, framework, and surfaces
 

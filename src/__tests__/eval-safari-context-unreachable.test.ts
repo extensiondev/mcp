@@ -87,7 +87,7 @@ describe("extension_eval on Safari names the contexts it cannot reach", () => {
     expect(result.error.message).toContain("WebDriver");
     expect(result.error.message).toContain("The background context is out of reach");
     expect(result.value).toEqual({ browser: "safari", context: "background" });
-    expect(result.hint).toContain("extension_logs");
+    expect(result.hint).toContain("extension_logs_read");
     expect(result.hint).toContain("extension_open url");
     expect(result.hint).toContain('extension_eval context: "page"');
     expect(result.hint).toContain("extension_screenshot");
@@ -249,7 +249,7 @@ describe("extension_eval on Safari names the contexts it cannot reach", () => {
     const description = evalTool.schema.description;
 
     expect(description).toContain("Safari: pages only");
-    expect(description).toContain("extension_logs reads the background");
+    expect(description).toContain("extension_logs_read reads the background");
   });
 
   it("tells a dead-session answer how to get a driveable window back without a Settings trip", () => {

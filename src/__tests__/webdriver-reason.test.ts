@@ -54,7 +54,7 @@ describe("Extension.js 4.1.32 stamps the Safari session into ready.json", () => 
 
     for (const hint of [withReason, without]) {
       expect(hint).not.toMatch(/no Extension\.js release opens one/i);
-      expect(hint).toContain("extension_logs");
+      expect(hint).toContain("extension_logs_read");
     }
   });
 });

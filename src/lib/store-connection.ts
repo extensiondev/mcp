@@ -176,7 +176,7 @@ export const PUBLISH_APPROVAL_SENTENCE = "This sends the item to Chrome's review
 export function dispatchedStep(stores: string[], trackUrl: string): NextStep {
   return nextStep(
     "watch",
-    `The submission to ${storeNames(stores)} is dispatched; the record confirms when the run finishes. Watch ${trackUrl}, or call extension_release_status to read the record; do not submit again before it answers.`,
+    `The submission to ${storeNames(stores)} is dispatched; the record confirms when the run finishes. Watch ${trackUrl}, or call extension_release_read to read the record; do not submit again before it answers.`,
     trackUrl,
   );
 }
@@ -230,7 +230,7 @@ export function runPublishesAfterUpload(store: string, modes: ModeIds = {}): boo
   return DRAFT_STORES.has(store) && !uploadStopsAtDraft(store, modes[store]);
 }
 
-export const STORES_STATUS_READ = "extension_release_status (include: ['stores'])";
+export const STORES_STATUS_READ = "extension_release_read (include: ['stores'])";
 
 function savedModeClause(stores: string[], modes: ModeIds): string {
   return stores.map((store) => `${STORE_NAMES[store] ?? store}'s saved mode "${String(modes[store])}"`).join(" and ");

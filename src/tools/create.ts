@@ -81,7 +81,7 @@ function scaffoldEnginePin(projectPath: string): string | null {
 export const schema = {
   name: "extension_create",
   description:
-    "Create a new extension from a template (extension_templates), plain JavaScript too; it may init git. Answers the project path; it is verified, so the next step is extension_dev, not a build. extension_add_feature adds to an existing project; extension_project_create puts a folder on extension.dev. Sends a draft_seeded event (off: readme Telemetry section).",
+    "Create a new extension from a template (extension_templates_read), plain JavaScript too; it may init git. Answers the project path, verified, so the next step is extension_dev, not a build. extension_feature_plan adds to an existing project; extension_project_create puts a folder on extension.dev. Sends a draft_seeded event (off: readme Telemetry section).",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -344,7 +344,7 @@ export async function handler(args: {
   const sourceCommit = scaffoldSourceCommit(result) ?? requestedRef;
   const corpusWarning =
     sourceCommit !== catalogCommit
-      ? `The scaffold came from extension-js/examples at ${sourceCommit} while extension_templates describes ${catalogCommit}, so what was read there can differ from what was written here. Unset ${TEMPLATE_REF_ENV} to scaffold from the catalog's commit.`
+      ? `The scaffold came from extension-js/examples at ${sourceCommit} while extension_templates_read describes ${catalogCommit}, so what was read there can differ from what was written here. Unset ${TEMPLATE_REF_ENV} to scaffold from the catalog's commit.`
       : undefined;
   const refusal = engineRefusal();
   const overrideEnv = resolveEngineOverride()?.env ?? "EXTENSION_MCP_ENGINE_DIR";
@@ -372,7 +372,7 @@ export async function handler(args: {
         ...(args.template === undefined
           ? {
               template:
-                "typescript (default; call extension_templates to pick another, e.g. javascript for plain JS)",
+                "typescript (default; call extension_templates_read to pick another, e.g. javascript for plain JS)",
             }
           : {}),
         packageManager: `${packageManager} (auto-detected)`,

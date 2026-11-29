@@ -233,7 +233,7 @@ describe("extension_open surface devtools opens the real DevTools and shows the 
     expect(result.ok).toBe(false);
     expect(result.status).toBe("surface-did-not-open");
     expect(result.error.message).toContain("devtools/index.html loaded in it");
-    expect(result.hint).toContain("extension_logs");
+    expect(result.hint).toContain("extension_logs_read");
   }, 15_000);
 
   it("never hands back a frame that was already there when two of the extension's frames sit in DevTools", async () => {

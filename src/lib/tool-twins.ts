@@ -191,7 +191,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     params: { action: { description: "install downloads a managed browser; uninstall removes one." }, browser: { description: "The managed binary." } },
   },
   {
-    name: "extension_submit_read",
+    name: "extension_submission_read",
     drop: ["dryRun", "approvalId", "screenshots", "storeSettings", "buildNumber", "deployPercentage", "connectSession", "replace", "waitSeconds", "workspace", "projectPath", "useBuild", "store", "submissionId"],
     of: "extension_submit",
     actions: ["preflight", "status", "dry-run"],
@@ -243,7 +243,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "local",
     title: "Act on an element",
     annotations: writes(),
-    description: "Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, with no caller code and no allowEval. Answers the element's state after the act; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs read, extension_eval runs code. Chromium only.",
+    description: "Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, with no caller code and no allowEval. Answers the element's state after the act; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only.",
     params: { action: { description: "click (a real mouse press) and fill; move, press, release, type, key and scroll send trusted input." }, timeout: { description: "Timeout ms (default 10000, max 30000)." } },
   },
 ];
@@ -310,7 +310,7 @@ export function twinSchema(twin: ToolTwin, of: { inputSchema: Record<string, unk
 
 /* @invariant A LISTED WRITE TOOL NEVER ADVERTISES A READ ITS TWIN OWNS.
  * extension_submit stays listed, so it cannot become an unlisted alias, yet
- * its reads moved to extension_submit_read (ledger 1139), the dry run with
+ * its reads moved to extension_submission_read (ledger 1139), the dry run with
  * them once extension_approvals_request took the asks (ledger 1193). Their listed
  * schemas name only acts; a saved call that still sends a moved read keeps
  * its answer, validated against the action enum widened here, and every
@@ -324,10 +324,10 @@ export interface MovedRead {
 
 export const MOVED_READS: Record<string, MovedRead[]> = {
   extension_submit: [
-    { actions: ["preflight", "status"], to: "extension_submit_read" },
-    { actions: ["submit"], to: "extension_submit_read", dryRun: true },
+    { actions: ["preflight", "status"], to: "extension_submission_read" },
+    { actions: ["submit"], to: "extension_submission_read", dryRun: true },
   ],
-  extension_submit_check: [{ actions: ["preflight", "status"], to: "extension_submit_read" }],
+  extension_submit_check: [{ actions: ["preflight", "status"], to: "extension_submission_read" }],
 };
 
 const defaultAction = (schema: Record<string, unknown>): string | undefined => {
@@ -370,19 +370,71 @@ export function acceptedSchema(name: string, schema: Record<string, unknown>): R
  */
 export const LAST_VERSION_WITHOUT_TWINS = [11, 3, 0] as const;
 
-export function servesTwins(version: string | null | undefined): boolean {
+function newerThan(version: string | null | undefined, last: readonly [number, number, number]): boolean {
   const parts = String(version ?? "").split(/[.+-]/).slice(0, 3).map(Number);
   if (parts.length < 3 || parts.some((part) => !Number.isInteger(part))) return true;
 
   for (let index = 0; index < 3; index++) {
-    if (parts[index]! !== LAST_VERSION_WITHOUT_TWINS[index]) return parts[index]! > LAST_VERSION_WITHOUT_TWINS[index]!;
+    if (parts[index]! !== last[index]) return parts[index]! > last[index]!;
   }
 
   return false;
 }
 
-const TWIN_NAME = new RegExp(`\\b(${TOOL_TWINS.map((twin) => twin.name).join("|")})\\b`, "g");
-const TWIN_OF = new Map(TOOL_TWINS.map((twin) => [twin.name, twin.of]));
+export function servesTwins(version: string | null | undefined): boolean {
+  return newerThan(version, LAST_VERSION_WITHOUT_TWINS);
+}
+
+/* @invariant A RENAMED TOOL STILL ANSWERS UNDER ITS OLD NAME, UNLISTED.
+ * Cezar ruled on 2026-11-29 (ledger 1106) that six tools take names that
+ * say what they do. Each old name stays callable for two minor releases
+ * after the one that renames it, hidden from tools/list, answered by the
+ * new tool with the same arguments, and every such answer carries one
+ * warning naming the new tool. A forwarder released before the renames
+ * (11.3.0 and older) lists only the old names, so an answer bound for it
+ * names the old tool in each new one's place and drops that warning; one
+ * built from source after the renames still reports 11.3.0 until the next
+ * release, so it sends x-extensiondev-forwarder-renames: 1 and the lane
+ * names the new tools.
+ */
+export const TOOL_RENAMES: Readonly<Record<string, string>> = Object.freeze({
+  extension_logs: "extension_logs_read",
+  extension_templates: "extension_templates_read",
+  extension_list_extensions: "extension_installed_read",
+  extension_add_feature: "extension_feature_plan",
+  extension_release_status: "extension_release_read",
+  extension_submit_read: "extension_submission_read",
+});
+
+export const LAST_VERSION_WITHOUT_RENAMES = [11, 3, 0] as const;
+
+export function servesRenames(version: string | null | undefined): boolean {
+  return newerThan(version, LAST_VERSION_WITHOUT_RENAMES);
+}
+
+export function renamedSentence(name: string): string | null {
+  const renamed = TOOL_RENAMES[name];
+
+  return renamed ? `${name} is now ${renamed}; it still answers here.` : null;
+}
+
+const RENAMED_SENTENCES = new Set(Object.keys(TOOL_RENAMES).map((name) => renamedSentence(name)));
+const RENAMED_NAME = new RegExp(`\\b(${Object.values(TOOL_RENAMES).join("|")})\\b`, "g");
+const RENAMED_FROM = new Map(Object.entries(TOOL_RENAMES).map(([name, renamed]) => [renamed, name]));
+
+function unrenamed(value: unknown): unknown {
+  if (typeof value === "string") return value.replace(RENAMED_NAME, (name) => RENAMED_FROM.get(name) ?? name);
+  if (Array.isArray(value)) return value.filter((item) => typeof item !== "string" || !RENAMED_SENTENCES.has(item)).map(unrenamed);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, unrenamed(inner)]));
+
+  return value;
+}
+
+const TWIN_OF = new Map([
+  ...TOOL_TWINS.map((twin): [string, string] => [twin.name, twin.of]),
+  ...TOOL_TWINS.filter((twin) => RENAMED_FROM.has(twin.name)).map((twin): [string, string] => [RENAMED_FROM.get(twin.name)!, twin.of]),
+]);
+const TWIN_NAME = new RegExp(`\\b(${[...TWIN_OF.keys()].join("|")})\\b`, "g");
 
 function untwinned(value: unknown): unknown {
   if (typeof value === "string") return value.replace(TWIN_NAME, (name) => TWIN_OF.get(name) ?? name);
@@ -392,6 +444,15 @@ function untwinned(value: unknown): unknown {
   return value;
 }
 
-export function namedForForwarder<T>(answer: T, forwarderVersion: string | null | undefined): T {
-  return servesTwins(forwarderVersion) ? answer : oneItemPerCall(untwinned(answer) as T);
+export interface ForwarderNames {
+  twins?: boolean;
+  renames?: boolean;
+}
+
+export function namedForForwarder<T>(answer: T, forwarderVersion: string | null | undefined, sent: ForwarderNames = {}): T {
+  const twins = sent.twins === true || servesTwins(forwarderVersion);
+  const renames = sent.renames === true || servesRenames(forwarderVersion);
+  const named = renames ? answer : unrenamed(answer);
+
+  return (twins ? named : oneItemPerCall(untwinned(named))) as T;
 }

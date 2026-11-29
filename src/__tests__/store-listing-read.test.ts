@@ -43,7 +43,7 @@ const CHROME = {
 
 const FIREFOX = { store: "firefox", listing: {}, media: {}, updatedAt: null };
 
-describe("extension_release_status include listing", () => {
+describe("extension_release_read include listing", () => {
   let tmp: string;
   let saved: Record<string, string | undefined>;
   let prevFetch: typeof fetch;
@@ -124,12 +124,12 @@ describe("extension_release_status include listing", () => {
   });
 
   it("tracks a listing read on the store's console page", () => {
-    const one = trackFields("extension_release_status", {
+    const one = trackFields("extension_release_read", {
       args: { include: ["listing"], store: "firefox", project: "acme/alpha" },
       status: "read",
       value: {},
     });
-    const all = trackFields("extension_release_status", {
+    const all = trackFields("extension_release_read", {
       args: { include: ["listing"], project: "acme/alpha" },
       status: "read",
       value: {},

@@ -273,7 +273,7 @@ export async function handler(
         code: "E_SESSION_EXITED",
         message:
           `The dev server exited during startup (${signal ? `signal ${signal}` : `exit code ${code}`}). ` +
-          "No session is running, so extension_logs/wait/eval and the control verbs have nothing to attach to.",
+          "No session is running, so extension_logs_read/wait/eval and the control verbs have nothing to attach to.",
       },
       value: {
         ...session,
@@ -396,7 +396,7 @@ export async function handler(
         ...(cleanOutput.length > 2000 ? { outputTruncated: { shown: 2000, total: cleanOutput.length, kept: "head" } } : {}),
       },
       hint:
-        "The browser process ended before the session attached; a locked profile is answered as profile-locked, not here. Read value.output and extension_logs for the browser's own last words; a binary that refuses the launch flags, a crash at startup or a browser killed from outside are the common causes. " +
+        "The browser process ended before the session attached; a locked profile is answered as profile-locked, not here. Read value.output and extension_logs_read for the browser's own last words; a binary that refuses the launch flags, a crash at startup or a browser killed from outside are the common causes. " +
         `Call extension_dev again; ${profileAdvice}`,
       warnings: boot.warnings,
     });
@@ -600,7 +600,7 @@ export async function handler(
         : safariEnableFrame(args.projectPath, browser, Boolean(args.enableExtension), { identity: signingFrame?.signing.identity })
       : null;
   const nextStep = sessionReady
-    ? "The session is ready (ready.status: ready) and the first log lines are in firstLogs, so no extension_wait is needed: extension_inspect reads the live state and extension_logs the console."
+    ? "The session is ready (ready.status: ready) and the first log lines are in firstLogs, so no extension_wait is needed: extension_inspect reads the live state and extension_logs_read the console."
     : stillStarting
       ? `The session is still starting (ready.status: starting, waiting on ${String((readiness?.ready as Record<string, unknown>).waitingOn)}), not ready: ${toolListed("extension_wait") ? `call extension_wait until it answers ready, and call it again if it runs out. ${FIRST_RUN_NOTE} Until then the session tools answer E_SESSION_STARTING` : `call the session tool you need next (extension_open, extension_eval, extension_dom_snapshot and the rest): each waits for the session to be ready within its own timeout before it runs. ${FIRST_RUN_NOTE} A call that still finds it starting answers E_SESSION_STARTING and is safe to repeat`}; do not start or replace the session.`
     : readiness

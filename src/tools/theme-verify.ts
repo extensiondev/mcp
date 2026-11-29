@@ -352,7 +352,7 @@ export async function handler(args: {
     {
       leg: "chrome-accepts (live)",
       proves: "real Chrome loads the theme with no errors or warnings",
-      how: "a Chrome theme is an unpacked extension: extension_dev then extension_logs on the exported theme dir (headless, focus-safe)",
+      how: "a Chrome theme is an unpacked extension: extension_dev then extension_logs_read on the exported theme dir (headless, focus-safe)",
     },
   ];
 

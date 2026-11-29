@@ -4,16 +4,6 @@ Generated from the schemas the server registers (`src/index.ts`); do not edit by
 
 51 tools.
 
-## extension_add_feature
-
-Plan the surface before adding an options page, a popup, a side panel, a content script, a devtools panel, a new tab page or a background script. It lists manifest additions and new files and changes nothing; then validate the manifest, extension_build, extension_dev. New project: extension_create; templates: extension_templates; extension.dev: extension_project_create.
-
-| input | type | required | default | description |
-| --- | --- | --- | --- | --- |
-| `projectPath` | string | yes |  | The extension's folder (manifest.json or package.json). |
-| `feature` | "sidebar" \| "popup" \| "options" \| "content-script" \| "background" \| "newtab" \| "devtools" | yes |  | Surface to plan; decides the manifest keys and files listed. |
-| `framework` | "react" \| "vue" \| "svelte" \| "preact" \| "vanilla" | no | `"react"` | UI framework the planned files use. |
-
 ## extension_analyze
 
 Analyze a built extension in dist/<browser>: total and shippable size, entry points, permissions and store checks. Answers sizes, reviewRisks and storeReadiness for what extension_build wrote; extension_builds_read and extension_builds_act cover builds on extension.dev. On a dev build it adds a note to run extension_build first.
@@ -37,7 +27,7 @@ List the open approvals this login asked for on extension.dev, or read one. Answ
 
 ## extension_approvals_request
 
-Request a workspace owner's approval of one act on extension.dev: a store submit, a release, a public visibility or channel, a slug rename or a share revoke. Nothing runs until the owner approves it. Answers value.approvalId, value.approvalUrl and value.runWhenApproved, the call to make once approved; extension_submit and extension_release_promote run acts, extension_release_status reads.
+Request a workspace owner's approval of one act on extension.dev: a store submit, a release, a public visibility or channel, a slug rename or a share revoke. Nothing runs until the owner approves it. Answers value.approvalId, value.approvalUrl and value.runWhenApproved, the call to make once approved; extension_submit and extension_release_promote run acts, extension_release_read reads.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -57,7 +47,7 @@ Revoke an approval granted by mistake on extension.dev (owner token). Answers th
 
 ## extension_assert
 
-Run a test stage on an extension_dev or extension_start session: pass, fail, not ready (a precondition) or inconclusive per expectation, in one call; extension_dom_snapshot and extension_logs answer raw state instead. Debug-port checks: extension_start allowControl:true; content-script-injected and console-errors-empty: extension_dev only.
+Run a test stage on an extension_dev or extension_start session: pass, fail, not ready (a precondition) or inconclusive per expectation, in one call; extension_dom_snapshot and extension_logs_read answer raw state instead. Debug-port checks: extension_start allowControl:true; content-script-injected and console-errors-empty: extension_dev only.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -186,7 +176,7 @@ Read builds made on extension.dev: list recent ones, get one, or read its logs. 
 
 ## extension_create
 
-Create a new extension from a template (extension_templates), plain JavaScript too; it may init git. Answers the project path; it is verified, so the next step is extension_dev, not a build. extension_add_feature adds to an existing project; extension_project_create puts a folder on extension.dev. Sends a draft_seeded event (off: readme Telemetry section).
+Create a new extension from a template (extension_templates_read), plain JavaScript too; it may init git. Answers the project path, verified, so the next step is extension_dev, not a build. extension_feature_plan adds to an existing project; extension_project_create puts a folder on extension.dev. Sends a draft_seeded event (off: readme Telemetry section).
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -228,7 +218,7 @@ Run the extension in a browser with a dev build and hot reload while it is edite
 
 ## extension_docs_search
 
-Search the Extension.js and extension.dev docs (free) for a WebExtension API, a manifest key, a permission or a browser difference. Answers matching pages with URLs and snippets to cite; extension_templates answers code to start from. An empty answer means the docs hold no match.
+Search the Extension.js and extension.dev docs (free) for a WebExtension API, a manifest key, a permission or a browser difference. Answers matching pages with URLs and snippets to cite; extension_templates_read has starter code. An empty answer means the docs hold no match.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -238,7 +228,7 @@ Search the Extension.js and extension.dev docs (free) for a WebExtension API, a 
 
 ## extension_doctor
 
-Diagnose a dev session leg by leg, each with its remediation. Answers each check and value.capabilities (WebGPU, cross-origin isolation); with no projectPath it checks Node.js, the Extension.js CLI and the template cache. extension_logs answers the extension's own console instead.
+Diagnose a dev session leg by leg, each with its remediation. Answers each check and value.capabilities (WebGPU, cross-origin isolation); with no projectPath it checks Node.js, the Extension.js CLI and the template cache. extension_logs_read answers the extension's own console instead.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -247,7 +237,7 @@ Diagnose a dev session leg by leg, each with its remediation. Answers each check
 
 ## extension_dom_snapshot
 
-Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port, listTabs). Answers counts, html or the visible interactive elements with selectors; extension_inspect answers a web page in depth, extension_element_act acts, extension_eval runs code, extension_logs answers console history.
+Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or visible interactive elements with selectors; extension_inspect answers a web page in depth, extension_element_act acts, extension_eval runs code, extension_logs_read has console history.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -267,7 +257,7 @@ Take a DOM snapshot of one open extension surface or targetId, or list what is o
 
 ## extension_element_act
 
-Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, with no caller code and no allowEval. Answers the element's state after the act; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs read, extension_eval runs code. Chromium only.
+Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, with no caller code and no allowEval. Answers the element's state after the act; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -307,7 +297,7 @@ Read one element's text by CSS selector, or wait until it is visible, in a surfa
 
 ## extension_eval
 
-Evaluate JavaScript in an extension's background, surface, content script, page or targetId. Answers the value; extension_element_act acts, extension_dom_snapshot and extension_inspect read, without code; extension_logs answers logs. Needs allowEval:true at launch (by hand: --allow-eval), the debug port included; runs carry a user gesture. Safari: pages only; extension_logs reads the background.
+Evaluate JavaScript in an extension's background, surface, content script, page or targetId. Answers the value; extension_element_act acts, extension_dom_snapshot, extension_inspect and extension_logs_read read without code. Needs allowEval:true at launch (by hand: --allow-eval), the debug port included; runs carry a user gesture. Safari: pages only; extension_logs_read reads the background.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -322,9 +312,19 @@ Evaluate JavaScript in an extension's background, surface, content script, page 
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 | `until` | object | no |  | Re-run until the value is truthy; {} for the default interval and limit. |
 
+## extension_feature_plan
+
+Plan the surface before adding an options page, a popup, a side panel, a content script, a devtools panel, a new tab page or a background script. It lists manifest additions and new files and changes nothing; then validate the manifest, extension_build, extension_dev. New project: extension_create; templates: extension_templates_read; extension.dev: extension_project_create.
+
+| input | type | required | default | description |
+| --- | --- | --- | --- | --- |
+| `projectPath` | string | yes |  | The extension's folder (manifest.json or package.json). |
+| `feature` | "sidebar" \| "popup" \| "options" \| "content-script" \| "background" \| "newtab" \| "devtools" | yes |  | Surface to plan; decides the manifest keys and files listed. |
+| `framework` | "react" \| "vue" \| "svelte" \| "preact" \| "vanilla" | no | `"react"` | UI framework the planned files use. |
+
 ## extension_inspect
 
-Inspect a web page or targetId in a running session, first navigating a tab to url when given: its HTML, DOM, console and CSS selector counts, closed shadow roots included. Answers html, dom and console; extension_dom_snapshot answers an extension surface, extension_element_act acts on one element, extension_eval runs code, extension_logs answers console history. Firefox: agent bridge, allowEval.
+Inspect a web page or targetId in a running session, first navigating a tab to url when given: its HTML, DOM, console and CSS selector counts, closed shadow roots too. Answers html, dom and console; extension_dom_snapshot answers an extension surface, extension_element_act acts on one element, extension_eval runs code, extension_logs_read answers console history. Firefox: agent bridge, allowEval.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -337,7 +337,7 @@ Inspect a web page or targetId in a running session, first navigating a tab to u
 | `maxBytes` | number | no | `32768` | HTML byte cap (0 = none). |
 | `deepDom` | boolean | no | `false` | Pierce closed shadow roots; other open roots are not crossed. |
 
-## extension_list_extensions
+## extension_installed_read
 
 List the extensions installed in a running session's browser, read-only; the project's own row has ownExtension:true. Answers id, name and version per row; extension_doctor diagnoses a session that fails.
 
@@ -346,7 +346,7 @@ List the extensions installed in a running session's browser, read-only; the pro
 | `projectPath` | string | yes |  | Project root of a running session: extension_dev, extension_start, or `npx extension dev\|start` by hand |
 | `browser` | string | no |  | Running session's browser; needed when several run. |
 
-## extension_logs
+## extension_logs_read
 
 Read a dev session's console from every context in one timeline, or follow:true for live lines after the replayed ones. Answers past events with a seq to poll; extension_inspect and extension_dom_snapshot answer what shows now, extension_element_act acts, extension_eval runs code. Works on a `npx extension dev` run by hand (follow needs --allow-control there); not on extension_start.
 
@@ -448,7 +448,7 @@ Preview a build in the web emulator; share:true returns a link that needs no ins
 
 ## extension_project_create
 
-Create an extension.dev project from a folder (projectPath, uploaded, no push; again: re-seed and rebuild) or a GitHub repo, BEFORE extension_auth_login. The first call answers a URL a signed-in workspace member approves; resume with deviceCode and waitSeconds, the login is stored too. The first build spends one build of the workspace's monthly allowance, build command exactly as stored. extension_create, extension_templates and extension_add_feature work on local folders.
+Create an extension.dev project from a folder (projectPath, uploaded, no push; again: re-seed and rebuild) or a GitHub repo, BEFORE extension_auth_login. The first call answers a URL a signed-in workspace member approves; resume with deviceCode and waitSeconds, the login is stored too. The first build spends one build of the workspace's monthly allowance, build command exactly as stored. extension_create, extension_templates_read and extension_feature_plan work locally.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -493,7 +493,7 @@ Publish and share a build through extension.dev: answers the tester link, a page
 
 ## extension_release_promote
 
-Release a build to a channel on extension.dev, cut a version-bump pull request, or roll a channel back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. Preview takes any build; Stable and every other channel take Stable builds. Tokens live 7 days. Stores are extension_submit; extension_release_status answers where things stand.
+Release a build to a channel on extension.dev, cut a version-bump pull request, or roll a channel back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. Preview takes any build; Stable and every other channel take Stable builds. Tokens live 7 days. Stores are extension_submit; extension_release_read answers where things stand.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -510,7 +510,7 @@ Release a build to a channel on extension.dev, cut a version-bump pull request, 
 | `waitSeconds` | number | no |  | Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); the hosted server waits at most 45 and says so in warnings. |
 | `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
 
-## extension_release_status
+## extension_release_read
 
 Read where a project stands on extension.dev: channels, builds, store submissions and reviews, history, rollout and listings. Answers the sections include names. Read-only; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.
 
@@ -594,7 +594,7 @@ List a project's emulator preview links and build links on extension.dev. Answer
 
 ## extension_start
 
-Run the PRODUCTION build in a browser, as it ships; no hot reload or extension_logs. Bridge verbs need allowControl:true: extension_open, extension_reload and the readers (Extension.js 4.1.34 or later; older is refused as engine-unsupported). extension_dev runs the dev build; extension_wait follows wait:false; extension_stop ends it. Answers the session's ports.
+Run the PRODUCTION build in a browser, as it ships; no hot reload or extension_logs_read. Bridge verbs need allowControl:true: extension_open, extension_reload and the readers (Extension.js 4.1.34 or later; older is refused as engine-unsupported). extension_dev runs the dev build; extension_wait follows wait:false; extension_stop ends it. Answers the session's ports.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -662,13 +662,27 @@ Write one key of the extension's storage (chrome.storage or browser.storage) fro
 | `browser` | string | no |  | Running session's browser; needed when several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 
-## extension_submit
+## extension_submission_read
 
-Submit an extension.dev build to the Chrome, Firefox, Edge and Safari stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_submit_read answers the preflight and dry runs, extension_release_status reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.
+Read a project's store state: preflight answers what each store needs, status the submissions, dry-run a rehearsed submit. extension_approvals_request asks approvals; extension_submit runs them.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `action` | "submit" \| "sync-listing" \| "cancel" \| "rollout" \| "release" \| "publish" \| "review" \| "configure-store" \| "connect" \| "first-submission" \| "mint-signing" | no | `"submit"` | An act with no approvalId runs nothing and asks the owner's approval, answering its link; submit with dryRun true rehearses and extension_submit_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the platform the key. first-submission: a first Chrome, Edge, Firefox or App Store (Safari) listing. mint-signing (Safari): register the bundle id, mint certificates and profiles. |
+| `action` | "preflight" \| "status" \| "dry-run" | no | `"preflight"` | preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed. |
+| `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
+| `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | The stores to read. |
+| `buildSha` | string | no |  | Commit sha of a completed platform build (extension_builds_read). |
+| `version` | string | no |  | Label; default the built manifest's version. |
+| `detail` | boolean \| array | no |  | true, or ["chrome", "safari.subtitle"], answers those readiness rows in full. |
+| `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
+
+## extension_submit
+
+Submit an extension.dev build to the Chrome, Firefox, Edge and Safari stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_submission_read answers preflight and dry runs, extension_release_read reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.
+
+| input | type | required | default | description |
+| --- | --- | --- | --- | --- |
+| `action` | "submit" \| "sync-listing" \| "cancel" \| "rollout" \| "release" \| "publish" \| "review" \| "configure-store" \| "connect" \| "first-submission" \| "mint-signing" | no | `"submit"` | An act with no approvalId runs nothing and asks the owner's approval, answering its link; submit with dryRun true rehearses; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the platform the key. first-submission: a first Chrome, Edge, Firefox or App Store (Safari) listing. mint-signing (Safari): register the bundle id, mint certificates and profiles. |
 | `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
 | `workspace` | string | no |  | connect: a workspace, for its shared account. |
 | `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Stores; submit, publish and sync-listing take several under one approval. |
@@ -690,23 +704,9 @@ Submit an extension.dev build to the Chrome, Firefox, Edge and Safari stores. A 
 | `replace` | boolean | no |  | connect: true replaces a working key; only if asked. first-submission: true refills a stopped or finished Chrome fill. |
 | `waitSeconds` | number | no |  | Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval; status, connect, first-submission: 0; a guided connect: 180); the hosted server waits at most 45 and says so in warnings. |
 
-## extension_submit_read
+## extension_templates_read
 
-Read a project's store state: preflight answers what each store needs, status the submissions, dry-run a rehearsed submit. extension_approvals_request asks approvals; extension_submit runs them.
-
-| input | type | required | default | description |
-| --- | --- | --- | --- | --- |
-| `action` | "preflight" \| "status" \| "dry-run" | no | `"preflight"` | preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed. |
-| `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
-| `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | The stores to read. |
-| `buildSha` | string | no |  | Commit sha of a completed platform build (extension_builds_read). |
-| `version` | string | no |  | Label; default the built manifest's version. |
-| `detail` | boolean \| array | no |  | true, or ["chrome", "safari.subtitle"], answers those readiness rows in full. |
-| `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
-
-## extension_templates
-
-Browse the template catalog or read a template's files. Answers slugs with surfaces and framework, or file contents; extension_create makes a project from one, extension_add_feature plans a surface in an existing project, extension_project_create puts a folder on extension.dev. Slugs: 'javascript' (plain), 'typescript', shadcn 'sidebar-shadcn'; AI templates tag 'ai'.
+Browse the template catalog or read a template's files. Answers slugs with surfaces and framework, or file contents; extension_create makes a project from one, extension_feature_plan plans a surface in an existing project, extension_project_create puts a folder on extension.dev. Slugs: 'javascript' (plain), 'typescript', shadcn 'sidebar-shadcn'; AI templates tag 'ai'.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -806,14 +806,20 @@ These names are not listed. A call to one still answers, with a warning that nam
 
 | old name | now |
 | --- | --- |
+| `extension_add_feature` | `extension_feature_plan` |
 | `extension_approvals` | `extension_approvals_read`, `extension_approvals_revoke` |
 | `extension_auth` | `extension_auth_read`, `extension_auth_login` |
 | `extension_browsers` | `extension_browsers_read`, `extension_browsers_install` |
 | `extension_builds` | `extension_builds_read`, `extension_builds_download` |
 | `extension_element` | `extension_element_read`, `extension_element_act` |
+| `extension_list_extensions` | `extension_installed_read` |
+| `extension_logs` | `extension_logs_read` |
 | `extension_network` | `extension_network_read`, `extension_network_stub` |
+| `extension_release_status` | `extension_release_read` |
 | `extension_shares` | `extension_shares_read`, `extension_shares_manage` |
 | `extension_storage` | `extension_storage_read`, `extension_storage_write` |
 | `extension_submit_check` | `extension_approvals_request` |
+| `extension_submit_read` | `extension_submission_read` |
+| `extension_templates` | `extension_templates_read` |
 | `extension_workspace` | `extension_workspace_read`, `extension_workspace_configure` |
 

@@ -134,7 +134,7 @@ describe("492: a template's file tree is read once at the pin", () => {
   });
 });
 
-describe("the registry catalog behind extension_templates", () => {
+describe("the registry catalog behind extension_templates_read", () => {
   it("lists the pinned catalog live, downloads included, and asks raw GitHub for nothing", async () => {
     const { PINNED_COMMIT, listTemplatesWithSource, resolvedTemplateCommit } = await load();
     const seen = serve({

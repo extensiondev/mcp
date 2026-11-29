@@ -36,7 +36,7 @@ describe("the initialize result carries instructions, the one field a search-fir
       "extension_create",
       "extension_manifest_validate",
       "extension_dev",
-      "extension_logs",
+      "extension_logs_read",
       "extension_open",
       "extension_inspect",
       "extension_eval",
@@ -53,8 +53,8 @@ describe("the initialize result carries instructions, the one field a search-fir
     const sentence = SERVER_INSTRUCTIONS.split("\n").find((line) => line.includes("These tools cover creating")) ?? "";
 
     expect(sentence).toMatch(/^These tools cover creating, scaffolding, editing, checking, running, watching, inspecting, driving, testing, debugging and building a browser extension, however small: extension_create /);
-    expect(tools.map((tool) => tool.schema.name)).toEqual(expect.arrayContaining(["extension_create", "extension_templates"]));
-    expect(isToolListed("extension_create", DEFAULT_SERVER_OPTIONS) && isToolListed("extension_templates", DEFAULT_SERVER_OPTIONS)).toBe(true);
+    expect(tools.map((tool) => tool.schema.name)).toEqual(expect.arrayContaining(["extension_create", "extension_templates_read"]));
+    expect(isToolListed("extension_create", DEFAULT_SERVER_OPTIONS) && isToolListed("extension_templates_read", DEFAULT_SERVER_OPTIONS)).toBe(true);
     expect(sentence.length).toBeLessThanOrEqual(770);
     expect(SERVER_INSTRUCTIONS.length).toBeLessThanOrEqual(3_150);
     expect(serverInstructions({ features: ["local", "platform"], noShip: false }).length).toBeLessThan(3 * 4_096);
@@ -300,7 +300,7 @@ describe("the server offers prompts to start from and its own reference to read"
     expect(off).toContain("zip: true");
     expect(off).toContain("--features=local,platform");
     expect(off).not.toContain("extension_submit");
-    expect(on).toContain('extension_submit_read with action: "preflight"');
+    expect(on).toContain('extension_submission_read with action: "preflight"');
     expect(on).toContain("and dryRun: true: it rehearses the submit and sends nothing");
     expect(on).toContain("Nothing goes to review in this task.");
   });

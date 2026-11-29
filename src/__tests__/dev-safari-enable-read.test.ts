@@ -278,7 +278,7 @@ describe("extension_dev / extension_wait on a Safari session the engine could no
     expect(result.hint).toContain("the engine skips the Xcode build and redoes the enable");
     expect(result.hint).toContain("the one step left is Safari > Settings > Extensions > turn on Visionario");
     expect(result.hint).not.toContain("Allow unsigned extensions");
-    expect(result.hint).not.toContain("Read extension_logs");
+    expect(result.hint).not.toContain("Read extension_logs_read");
   }, 10_000);
 
   it("names a Safari that is not running, an appex pluginkit never registered, and a session that never asked for the enable", () => {

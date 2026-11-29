@@ -20,7 +20,7 @@ import { writeModernContract } from "./fixtures/ready-contract";
 describe("CLI recipes are translated into this server's inputs", () => {
   it("rewrites the engine's list-tabs, inspect and logs recipes", () => {
     expect(toMcpSpeak("Run `extension inspect --list-tabs` to see tabs")).toContain("extension_dom_snapshot with listTabs: true");
-    expect(toMcpSpeak("use extension logs --context background")).toContain('extension_logs context: "background"');
+    expect(toMcpSpeak("use extension logs --context background")).toContain('extension_logs_read context: "background"');
     expect(toMcpSpeak("extension inspect --url https://a.test/")).toContain("extension_inspect");
   });
 });
@@ -61,7 +61,7 @@ describe("the Safari recipe names the driver that was found", () => {
     const tp = "/Applications/Safari Technology Preview.app/Contents/MacOS/safaridriver";
     expect(safariMcpAddCommand(tp)).toContain(tp);
     expect(safariAutomationHint({ safaridriver: tp, mcp: true, bidi: true })).toContain(tp);
-    expect(safariAutomationHint({ safaridriver: "/usr/bin/safaridriver", mcp: false, bidi: true })).toMatch(/extension_logs still reads/);
+    expect(safariAutomationHint({ safaridriver: "/usr/bin/safaridriver", mcp: false, bidi: true })).toMatch(/extension_logs_read still reads/);
   });
 });
 

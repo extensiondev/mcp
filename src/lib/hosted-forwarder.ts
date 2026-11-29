@@ -50,6 +50,7 @@ type Args = Record<string, unknown>;
 
 export const FORWARDER_HEADER = "x-extensiondev-forwarder";
 export const FORWARDER_TWINS_HEADER = "x-extensiondev-forwarder-twins";
+export const FORWARDER_RENAMES_HEADER = "x-extensiondev-forwarder-renames";
 export const IDEMPOTENCY_HEADER = "idempotency-key";
 export const LOCAL_FACTS_KEY = "local";
 export { FORWARD_TIMEOUT_MS };
@@ -352,7 +353,7 @@ function refreshes(args: Args): boolean {
 
 export const FORWARDED_TOOLS: Readonly<Record<string, ForwardRule>> = Object.freeze({
   extension_approvals: { reads: reading("status", "status", "list") },
-  extension_release_status: { reads: (args) => !refreshes(args) },
+  extension_release_read: { reads: (args) => !refreshes(args) },
   extension_release_promote: {},
   extension_workspace: { reads: reading("info", "info", "projects", "usage", "settings") },
   extension_shares: {
@@ -537,6 +538,7 @@ async function sendOnce(call: LaneCall, fresh: boolean): Promise<LaneAnswer> {
           "content-type": "application/json",
           [FORWARDER_HEADER]: deps.version ?? packageVersion,
           [FORWARDER_TWINS_HEADER]: "1",
+          [FORWARDER_RENAMES_HEADER]: "1",
           [IDEMPOTENCY_HEADER]: key,
           ...(session.project ? { [PROJECT_HEADER]: session.project } : {}),
           ...identityHeaders(command),

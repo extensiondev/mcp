@@ -41,9 +41,9 @@ const TOOLS: Array<[string, () => Promise<{ handler: (args: any) => Promise<stri
   ["extension_reload", () => import("../tools/reload"), {}],
   ["extension_open", () => import("../tools/open"), { surface: "popup" }],
   ["extension_dom_snapshot", () => import("../tools/dom-snapshot"), {}],
-  ["extension_list_extensions", () => import("../tools/list-extensions"), {}],
+  ["extension_installed_read", () => import("../tools/list-extensions"), {}],
   ["extension_assert", () => import("../tools/assert"), { expect: [{ assert: "background-worker-booted" }] }],
-  ["extension_logs", () => import("../tools/logs"), {}],
+  ["extension_logs_read", () => import("../tools/logs"), {}],
   ["extension_stop", () => import("../tools/stop"), {}],
   ["extension_doctor", () => import("../tools/doctor"), {}],
 ];

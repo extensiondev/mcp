@@ -156,7 +156,7 @@ export function blockerFor(input: SafariBlockerInput, registered: { bundleId: st
     return {
       kind: "app-missing",
       detail: `no Safari app at ${input.appPath}`,
-      fix: "Call extension_dev again with the same arguments so the engine builds the app; extension_logs shows the xcodebuild lines if the build failed.",
+      fix: "Call extension_dev again with the same arguments so the engine builds the app; extension_logs_read shows the xcodebuild lines if the build failed.",
     };
   }
 

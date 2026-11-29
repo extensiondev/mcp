@@ -137,7 +137,7 @@ describe("extension_start confirms only what it read and never points at a temp 
     expect(text).not.toMatch(/session\.log/);
     expect(result.value.extensionLoaded).toBeNull();
     expect(result.hint).toMatch(/cannot confirm/);
-    expect(result.hint).toMatch(/extension_logs/);
+    expect(result.hint).toMatch(/extension_logs_read/);
     expect(result.hint).toMatch(/extension_dev/);
   }, 15_000);
 
@@ -178,7 +178,7 @@ describe("extension_start confirms only what it read and never points at a temp 
     expect(result.status).toBe("build-ready");
     expect(result.value).toMatchObject({ browserPid: process.pid, browserAlive: true, extensionLoaded: null });
     expect(result.hint).toMatch(/not that the browser loaded the extension/);
-    expect(result.hint).toMatch(/extension_logs/);
+    expect(result.hint).toMatch(/extension_logs_read/);
     expect(text).not.toMatch(/session\.log/);
   }, 10_000);
 
@@ -301,6 +301,6 @@ describe("extension_start confirms only what it read and never points at a temp 
 
   it("the description says what a production session cannot do, and that the load is read over the debug port", () => {
     expect(start.schema.description).not.toMatch(/opens no debug port/);
-    expect(start.schema.description).toMatch(/no hot reload or extension_logs\. Bridge verbs need allowControl:true/);
+    expect(start.schema.description).toMatch(/no hot reload or extension_logs_read\. Bridge verbs need allowControl:true/);
   });
 });

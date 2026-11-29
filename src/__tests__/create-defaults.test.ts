@@ -337,7 +337,7 @@ describe("extension_create defaultsApplied", () => {
     expect(process.env.EXTENSION_CREATE_TEMPLATE_REF).toBeUndefined();
     expect(result.value.sourceCommit).toBe(PINNED_COMMIT);
     expect(result.value.template).toBe("content-react");
-    expect(result.warnings.join(" ")).not.toContain("while extension_templates describes");
+    expect(result.warnings.join(" ")).not.toContain("while extension_templates_read describes");
   });
 
   it("493: a scaffold recorded at another commit is named beside the catalog's, and a person's own ref is kept", async () => {
@@ -352,7 +352,7 @@ describe("extension_create defaultsApplied", () => {
     expect(process.env.EXTENSION_CREATE_TEMPLATE_REF).toBe(theirs);
     expect(result.value.sourceCommit).toBe(theirs);
     expect(result.warnings).toContainEqual(
-      expect.stringContaining(`The scaffold came from extension-js/examples at ${theirs} while extension_templates describes ${PINNED_COMMIT}`),
+      expect.stringContaining(`The scaffold came from extension-js/examples at ${theirs} while extension_templates_read describes ${PINNED_COMMIT}`),
     );
   });
 

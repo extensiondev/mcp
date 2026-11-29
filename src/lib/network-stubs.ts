@@ -418,11 +418,11 @@ export const STUBBED_READERS: ReadonlySet<string> = new Set([
   "extension_screenshot",
   "extension_eval",
   "extension_assert",
-  "extension_logs",
+  "extension_logs_read",
   "extension_storage",
   "extension_open",
   "extension_reload",
-  "extension_list_extensions",
+  "extension_installed_read",
 ]);
 
 export function stubbedReadWarning(name: string, args: Record<string, unknown>): string | undefined {

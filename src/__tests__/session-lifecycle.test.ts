@@ -695,7 +695,7 @@ describe("922: a dev session that exists and has not compiled yet is starting, f
       "extension_element",
       "extension_eval",
       "extension_inspect",
-      "extension_list_extensions",
+      "extension_installed_read",
       "extension_network",
       "extension_open",
       "extension_reload",
@@ -789,7 +789,7 @@ describe("922: a dev session that exists and has not compiled yet is starting, f
     }
   });
 
-  it("extension_logs answers starting while no log file exists, and reads the file once there is one", async () => {
+  it("extension_logs_read answers starting while no log file exists, and reads the file once there is one", async () => {
     const project = tmpProject();
     registerSession({ pid: spawnVictim(), browser: "chrome", projectPath: project, command: "dev" });
 
@@ -797,7 +797,7 @@ describe("922: a dev session that exists and has not compiled yet is starting, f
 
     expect(starting.status).toBe("starting");
     expect(starting.error.code).toBe("E_SESSION_STARTING");
-    expect(starting.error.hint).toMatch(/^Call extension_logs again/);
+    expect(starting.error.hint).toMatch(/^Call extension_logs_read again/);
     expect(starting.error.hint).not.toMatch(/Start a dev session/);
 
     const logs = path.join(project, "dist", "extension-js", "chrome", "logs.ndjson");

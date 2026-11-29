@@ -17,7 +17,7 @@ import {
 import { ANSWER_VALUE_CHAR_LIMIT } from "../lib/answer-cap";
 import { envelope, okOrRefusal } from "../lib/envelope";
 
-const COMMAND = "extension_templates";
+const COMMAND = "extension_templates_read";
 
 const SCAFFOLDING_FILES = ["template.meta.json", "template.spec.ts", "screenshot.png"];
 
@@ -54,7 +54,7 @@ export async function readTemplateSource(args: {
         code: "E_TEMPLATE_NOT_FOUND",
         message: `Template '${args.slug}' not found in the catalog`,
       },
-      hint: 'Use extension_templates with action: "list" to see available templates. The catalog this server read may be a cached or bundled copy that predates a rename; the list answer names its source.',
+      hint: 'Use extension_templates_read with action: "list" to see available templates. The catalog this server read may be a cached or bundled copy that predates a rename; the list answer names its source.',
     });
   }
 
@@ -163,14 +163,14 @@ export async function readTemplateSource(args: {
     .filter((filePath) => fileEncodings[filePath] === "base64")
     .sort();
   const notSentHint = filesNotSent.length
-    ? `${filesNotSent.length} file(s) did not fit in one answer and are in filesNotSent; call extension_templates with action: "source", the same slug and files: ${JSON.stringify(filesNotSent)} to read them.`
+    ? `${filesNotSent.length} file(s) did not fit in one answer and are in filesNotSent; call extension_templates_read with action: "source", the same slug and files: ${JSON.stringify(filesNotSent)} to read them.`
     : undefined;
 
   return envelope({
     ...okOrRefusal(errors.length === 0, () => ({
       code: "E_TEMPLATE_FETCH",
       message: `${errors.length} of ${errors.length + Object.keys(fileContents).length} file(s) could not be read from the template.`,
-      hint: "warnings names each file that was not read; call extension_templates with action: \"source\" and the same slug again to read them, and use fileContents for the rest.",
+      hint: "warnings names each file that was not read; call extension_templates_read with action: \"source\" and the same slug again to read them, and use fileContents for the rest.",
     })),
     command: COMMAND,
     status: errors.length ? "partial" : "read",

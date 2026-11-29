@@ -45,7 +45,7 @@ function replayedAnswer(args: MenuItemArgs, outcome: Extract<MenuReplayOutcome, 
     },
     hint:
       `contextMenus.onClicked was dispatched in the extension's service worker with info.menuItemId ${JSON.stringify(args.menuItemId)} for ${tabWords}, so its listeners ran as if the person had picked that item from the toolbar icon's menu. ${NO_GESTURE} ` +
-      "The id was not checked against the registered items, since Chrome lists none: a listener that matches on another id does nothing. Read what the listener did with extension_logs, extension_storage_read or extension_dom_snapshot.",
+      "The id was not checked against the registered items, since Chrome lists none: a listener that matches on another id does nothing. Read what the listener did with extension_logs_read, extension_storage_read or extension_dom_snapshot.",
   });
 }
 
@@ -71,7 +71,7 @@ function outcomeAnswer(args: MenuItemArgs, browser: string, outcome: MenuReplayO
           name: "NoListener",
           message: "The extension's service worker has no contextMenus.onClicked listener registered right now, so there is nothing to replay; nothing was dispatched.",
         },
-        hint: "A listener added at the top level of the service worker is there on every start; one added inside an async callback or after an await is missing when the worker restarts, which is also what Chrome itself would drop. extension_logs shows the worker's startup.",
+        hint: "A listener added at the top level of the service worker is there on every start; one added inside an async callback or after an await is missing when the worker restarts, which is also what Chrome itself would drop. extension_logs_read shows the worker's startup.",
       });
     case "no-api":
       return refuse({
@@ -91,7 +91,7 @@ function outcomeAnswer(args: MenuItemArgs, browser: string, outcome: MenuReplayO
           name: "Unsupported",
           message: `This ${browser} exposes no dispatch on its extension event objects, so contextMenus.onClicked cannot be replayed from the debug port, and the dev session's control channel carries no context menu verb; nothing was done.`,
         },
-        hint: "Exercise the item by hand: open the toolbar icon's menu in the dev browser and pick it, then read extension_logs.",
+        hint: "Exercise the item by hand: open the toolbar icon's menu in the dev browser and pick it, then read extension_logs_read.",
       });
     case "no-tab":
       return refuse({
@@ -109,7 +109,7 @@ function outcomeAnswer(args: MenuItemArgs, browser: string, outcome: MenuReplayO
         error: {
           code: "E_CDP",
           name: outcome.timedOut ? "CdpTimeout" : "CdpError",
-          message: `${outcome.message} The replay may have run in part; read extension_logs before repeating it.`,
+          message: `${outcome.message} The replay may have run in part; read extension_logs_read before repeating it.`,
         },
         hint: "The session's debug port refused the call or the worker went away. extension_doctor names which; a session that ended needs extension_dev again.",
       });
@@ -149,7 +149,7 @@ export async function replayMenuItem(args: MenuItemArgs, browser: string): Promi
         name: "Unsupported",
         message: `Replaying contextMenus.onClicked rides the browser's debug port (CDP), which ${browser} does not expose, and the dev session's control channel carries no context menu verb, so nothing was done.`,
       },
-      hint: 'Run the session in a Chromium browser (extension_dev with browser: "chrome") for this replay, or pick the item by hand in the dev browser and read extension_logs.',
+      hint: 'Run the session in a Chromium browser (extension_dev with browser: "chrome") for this replay, or pick the item by hand in the dev browser and read extension_logs_read.',
     });
   }
 

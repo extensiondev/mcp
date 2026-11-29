@@ -49,8 +49,8 @@ export function productionWaitHint(
   const loaded = launch.extensionLoaded === true ? `and the browser loaded the extension (${launch.loadEvidence})` : "not that the browser loaded the extension";
   const control =
     typeof contract.controlPort === "number"
-      ? `this session carries the control channel (port ${contract.controlPort}), and the extension's background has not connected to it yet, so ${BRIDGE_VERBS} reach it once it does (the contract's executorAttachedAt); extension_logs has no console stream for it.`
-      : `a production launch carries no dev bridge, so extension_logs has no console stream for it, and ${BRIDGE_VERBS} need extension_start again with allowControl: true and replace: true.`;
+      ? `this session carries the control channel (port ${contract.controlPort}), and the extension's background has not connected to it yet, so ${BRIDGE_VERBS} reach it once it does (the contract's executorAttachedAt); extension_logs_read has no console stream for it.`
+      : `a production launch carries no dev bridge, so extension_logs_read has no console stream for it, and ${BRIDGE_VERBS} need extension_start again with allowControl: true and replace: true.`;
 
   return `This is an extension_start session (${what}): the contract says the build landed${browserSeen}, ${loaded}: ${control} ${closing(contract, launch, session.projectPath, session.browser)} ${ARTIFACT}`;
 }

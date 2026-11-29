@@ -11,7 +11,7 @@ const ASKS = [
   "a new tab page",
 ];
 
-describe("extension_add_feature's description is the trigger for a plain add-a-surface ask", () => {
+describe("extension_feature_plan's description is the trigger for a plain add-a-surface ask", () => {
   it("keeps its description short so it costs little context", () => {
     expect(schema.description.split(/\s+/).length).toBeLessThan(70);
   });

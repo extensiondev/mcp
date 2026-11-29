@@ -4,7 +4,7 @@ import { tokenRefusal } from "../lib/project-api";
 import { handler as status, schema } from "../tools/release-status";
 import { API, PROJECT_ROUTE, useProjectRoutes } from "./fixtures/project-routes";
 
-describe("extension_release_status reads the latest release runs, the Chrome rollout and whether a cut could build", () => {
+describe("extension_release_read reads the latest release runs, the Chrome rollout and whether a cut could build", () => {
   const platform = useProjectRoutes("extdev-ship-reads-");
 
   it("offers runs, rollout and cut as sections", () => {

@@ -8,7 +8,7 @@ import { renderPrompt } from "../lib/prompts";
 import { DEFAULT_SERVER_OPTIONS, TOOL_POLICY, isToolListed } from "../lib/tool-policy";
 import { approvalLandedSentence } from "../lib/approval-gate";
 import { bulkDeleteRefusal } from "../lib/bulk-delete";
-import { TOOL_TWINS, namedForForwarder } from "../lib/tool-twins";
+import { TOOL_RENAMES, TOOL_TWINS, namedForForwarder, renamedSentence } from "../lib/tool-twins";
 import { createToolDispatcher, listedTools } from "../lib/tool-dispatch";
 import { withoutUnlistedTools } from "../lib/listed-tools";
 import { REFUSAL_HINTS } from "../lib/refusal-hints";
@@ -262,8 +262,8 @@ describe("917: a description's first sentence says what the tool does and what i
   it.each([
     ["extension_build", "Build an extension into dist/<browser>/ on this machine, one browser a call."],
     ["extension_manifest_validate", "Validate manifest.json against each browser:"],
-    ["extension_create", "Create a new extension from a template (extension_templates), plain JavaScript too;"],
-    ["extension_templates", "Browse the template catalog or read a template's files."],
+    ["extension_create", "Create a new extension from a template (extension_templates_read), plain JavaScript too;"],
+    ["extension_templates_read", "Browse the template catalog or read a template's files."],
   ])("%s opens with %s", (name, opening) => {
     expect(first(name)).toBe(opening);
   });
@@ -274,17 +274,17 @@ describe("917: a description's first sentence says what the tool does and what i
     expect(text("extension_build")).toMatch(/Answers the output path, warnings and store review risks/);
     expect(text("extension_build")).toContain("Local only: extension_builds_read");
     expect(text("extension_manifest_validate")).toMatch(/per-browser errors, permissions the code calls but lacks, and buildBlocking errors/);
-    expect(text("extension_templates")).toContain("'javascript' (plain)");
+    expect(text("extension_templates_read")).toContain("'javascript' (plain)");
   });
 });
 
 const ADJACENT_SETS = [
-  ["extension_inspect", "extension_dom_snapshot", "extension_element_act", "extension_eval", "extension_logs"],
+  ["extension_inspect", "extension_dom_snapshot", "extension_element_act", "extension_eval", "extension_logs_read"],
   ["extension_dev", "extension_start", "extension_open", "extension_reload", "extension_wait", "extension_stop"],
   ["extension_build", "extension_builds_read", "extension_builds_act", "extension_analyze"],
-  ["extension_submit", "extension_approvals_request", "extension_release_promote", "extension_release_status"],
+  ["extension_submit", "extension_approvals_request", "extension_release_promote", "extension_release_read"],
   ["extension_publish", "extension_shares_manage", "extension_preview_web"],
-  ["extension_create", "extension_project_create", "extension_add_feature", "extension_templates"],
+  ["extension_create", "extension_project_create", "extension_feature_plan", "extension_templates_read"],
   ...Object.values(TOOL_TWINS.reduce<Record<string, string[]>>((pairs, twin) => ({ ...pairs, [twin.of]: [...(pairs[twin.of] ?? []), twin.name] }), {})).filter((pair) => pair.length > 1),
 ];
 
@@ -407,7 +407,7 @@ const sources = (dir: string): string[] =>
 
 describe("1198: every tool an answer tells the agent to call is one its reader serves", () => {
   const SERVED = new Set(Object.keys(TOOL_POLICY));
-  const BEFORE_SPLIT = new Set(Object.keys(TOOL_POLICY).filter((name) => !TOOL_TWINS.some((twin) => twin.name === name)));
+  const BEFORE_SPLIT = new Set(Object.keys(TOOL_POLICY).filter((name) => !TOOL_TWINS.some((twin) => twin.name === name) && !Object.values(TOOL_RENAMES).includes(name)));
   const called = (text: string): string[] => [...text.matchAll(/\b(extension_[a-z_]+) [{(]/g)].map((match) => match[1]!);
 
   it("names only served tools wherever a sentence calls one", () => {
@@ -416,13 +416,15 @@ describe("1198: every tool an answer tells the agent to call is one its reader s
     expect(strays).toEqual([]);
   });
 
-  it("names the tool a forwarder from before the split serves, for every twin", () => {
+  it("names the tool a forwarder from before the split serves, for every twin and, 1106, every renamed tool", () => {
     const answer = { hint: approvalLandedSentence({}, "apr_1"), value: { next: TOOL_TWINS.map((twin) => `${twin.name} {action: "${twin.actions[0]}"}`) } };
     const old = JSON.stringify(namedForForwarder(answer, "11.3.0"));
 
     expect(called(old).filter((name) => !BEFORE_SPLIT.has(name))).toEqual([]);
     expect(old).toContain('extension_approvals {action: \\"status\\"');
     expect(namedForForwarder(answer, "11.4.0")).toBe(answer);
+
+    for (const [sent, said] of [[{}, "extension_submit."], [{ twins: true }, "extension_submit_read."]] as const) expect(namedForForwarder({ hint: "Read extension_release_read, then extension_submission_read.", warnings: [renamedSentence("extension_logs")!] }, "11.3.0", sent)).toEqual({ hint: `Read extension_release_status, then ${said}`, warnings: [] });
   });
 
   it("1272: names one item per call, never confirm, to a forwarder whose schema has no confirm", () => {

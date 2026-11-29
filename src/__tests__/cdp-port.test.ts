@@ -97,7 +97,7 @@ describe("resolveRdpPort reads the engine's verdict on the Firefox debug port", 
 
     expect(Date.now() - started).toBeLessThan(1_000);
     expect(resolved).toEqual({ port: null, rdpPortError: "Firefox did not open its remote debugging port 6000 within 30000ms" });
-    expect(rdpPortMissingHint(resolved)).toBe("Firefox opened no debugger (RDP) port on this run: the engine says Firefox did not open its remote debugging port 6000 within 30000ms; extension_logs shows the launcher's last lines, and extension_dev with replace: true starts a new session.");
+    expect(rdpPortMissingHint(resolved)).toBe("Firefox opened no debugger (RDP) port on this run: the engine says Firefox did not open its remote debugging port 6000 within 30000ms; extension_logs_read shows the launcher's last lines, and extension_dev with replace: true starts a new session.");
   });
 
   it("still waits out the grace on a contract with neither field, and the hint names the 4.1.39 floor and both older eras", async () => {

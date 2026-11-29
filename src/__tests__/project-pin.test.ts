@@ -119,7 +119,7 @@ describe("pinProjectArgs", () => {
   const pinned = { features: [...FEATURE_GROUPS], noShip: false, project: "acme/app" };
 
   it("fills the pinned project into a tool that takes one", () => {
-    expect(pinProjectArgs("extension_release_status", {}, schema, pinned)).toEqual({
+    expect(pinProjectArgs("extension_release_read", {}, schema, pinned)).toEqual({
       args: { project: "acme/app" },
     });
   });
@@ -127,7 +127,7 @@ describe("pinProjectArgs", () => {
   it("accepts the pinned project by full ref or by its slug", () => {
     for (const project of ["acme/app", "ACME/App", "app"]) {
       expect(
-        pinProjectArgs("extension_release_status", { project }, schema, pinned),
+        pinProjectArgs("extension_release_read", { project }, schema, pinned),
       ).toEqual({ args: { project } });
     }
   });
@@ -169,7 +169,7 @@ describe("pinProjectArgs", () => {
     await client.connect(clientTransport);
 
     const result = await client.callTool({
-      name: "extension_release_status",
+      name: "extension_release_read",
       arguments: { project: "acme/other" },
     });
     const body = JSON.parse((result.content as Array<{ text: string }>)[0].text);

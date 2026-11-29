@@ -87,7 +87,7 @@ describe("the tools tell an agent which link to send testers", () => {
   });
 });
 
-describe("extension_release_status carries each channel's audience when the platform records it", () => {
+describe("extension_release_read carries each channel's audience when the platform records it", () => {
 
   it("says where a build link's validity is read today", () => {
     expect(releaseStatusSchema.description).toMatch(/channels/);

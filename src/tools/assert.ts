@@ -120,7 +120,7 @@ const STORAGE_CONTEXTS = [
 export const schema = {
   name: COMMAND,
   description:
-    "Run a test stage on an extension_dev or extension_start session: pass, fail, not ready (a precondition) or inconclusive per expectation, in one call; extension_dom_snapshot and extension_logs answer raw state instead. Debug-port checks: extension_start allowControl:true; content-script-injected and console-errors-empty: extension_dev only.",
+    "Run a test stage on an extension_dev or extension_start session: pass, fail, not ready (a precondition) or inconclusive per expectation, in one call; extension_dom_snapshot and extension_logs_read answer raw state instead. Debug-port checks: extension_start allowControl:true; content-script-injected and console-errors-empty: extension_dev only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -638,7 +638,7 @@ async function assertBackgroundWorker(
         id,
         null,
         `The control channel did not answer on ${stage.browser}: ready.json says the bridge executor detached at ${stamp.executorDetachedAt ?? "an unstated time"} and has not attached again, so the background is between generations (a reload or a crash) and could not be asked.`,
-        "Wait until ready.json reads runtime \"attached\" (extension_reload now waits for that itself), then assert again; extension_logs (context: ['background']) shows what the new background wrote meanwhile.",
+        "Wait until ready.json reads runtime \"attached\" (extension_reload now waits for that itself), then assert again; extension_logs_read (context: ['background']) shows what the new background wrote meanwhile.",
         { executorDetachedAt: stamp.executorDetachedAt },
       );
     }
@@ -647,7 +647,7 @@ async function assertBackgroundWorker(
       id,
       null,
       `The control channel did not answer on ${stage.browser}, so the background could not be asked.`,
-      "Start the session with extension_dev (its control channel is on unless allowControl: false) and extension_wait for ready, then assert again; extension_logs (context: ['background']) shows what the background wrote meanwhile.",
+      "Start the session with extension_dev (its control channel is on unless allowControl: false) and extension_wait for ready, then assert again; extension_logs_read (context: ['background']) shows what the background wrote meanwhile.",
     );
   }
 
@@ -1488,7 +1488,7 @@ function assertConsoleErrorsEmpty(
       id,
       subject,
       `The since cursor ${clause.since} is past the newest event in this run (seq ${maxSeq}), so it belongs to another run or process and selects nothing.`,
-      "Read extension_logs to find the current run's seq, then assert with a cursor from it.",
+      "Read extension_logs_read to find the current run's seq, then assert with a cursor from it.",
       { logFile: file, runId, maxSeq },
     );
   }
@@ -1555,7 +1555,7 @@ function assertConsoleErrorsEmpty(
       id,
       subject,
       `No error-level log event${scope} among the ${all.length} event(s) that reached the file in run ${runId || "(unnamed)"}, but the writer dropped ${droppedLines} line(s) when it fell behind, and any of them may have been an error.`,
-      "Read extension_logs with follow: true while driving the extension, which streams lines the file writer dropped, then assert again.",
+      "Read extension_logs_read with follow: true while driving the extension, which streams lines the file writer dropped, then assert again.",
       { events: all.length, dropped: droppedLines, runId },
     );
   }

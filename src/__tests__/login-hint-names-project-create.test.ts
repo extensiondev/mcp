@@ -68,7 +68,7 @@ describe("a missing login names extension_project_create, since an extension wit
   it.each([
     ["extension_publish", publishTool, {}],
     ["extension_shares", sharesTool, { action: "list" }],
-    ["extension_release_status", releaseStatusTool, { include: ["stores"] }],
+    ["extension_release_read", releaseStatusTool, { include: ["stores"] }],
     ["extension_builds", buildsTool, { action: "list" }],
   ] as const)("%s, a tool the hosted lane answers, is answered here and nothing is sent", async (tool, module, args) => {
     const result = JSON.parse(await (forwardable(module as unknown as ToolModule).handler as (args: Record<string, unknown>) => Promise<string>)(args));

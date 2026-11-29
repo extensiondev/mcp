@@ -10,7 +10,7 @@ import { API_BASE, waitSecondsInput } from "../lib/common-schema";
 import { hostedOnly } from "../lib/hosted-only";
 
 export const schema = {
-  name: "extension_release_status",
+  name: "extension_release_read",
   description: "Read where a project stands on extension.dev: channels, builds, store submissions and reviews, history, rollout and listings. Answers the sections include names. Read-only; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.",
   inputSchema: {
     type: "object" as const,

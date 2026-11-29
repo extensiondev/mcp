@@ -253,7 +253,7 @@ export async function handler(args: {
               budgetMs,
               elapsedMs: Date.now() - start,
             },
-            hint: "Call extension_stop for this project, then extension_dev again; extension_logs (level: error) and the session log may say why the browser left.",
+            hint: "Call extension_stop for this project, then extension_dev again; extension_logs_read (level: error) and the session log may say why the browser left.",
           });
         }
 
@@ -344,13 +344,13 @@ export async function handler(args: {
 
         if (runtimeErrors.length) {
           warnings.push(
-            `Compiled and attached, but the extension is throwing at runtime (${runtimeErrors.length} recent error event${runtimeErrors.length === 1 ? "" : "s"} above). Check extension_logs (level: error) or extension_doctor before trusting this session.`,
+            `Compiled and attached, but the extension is throwing at runtime (${runtimeErrors.length} recent error event${runtimeErrors.length === 1 ? "" : "s"} above). Check extension_logs_read (level: error) or extension_doctor before trusting this session.`,
           );
         }
 
         if (guestCheck.checked && !guestCheck.loaded) {
           warnings.push(
-            `The engine reports the runtime attached, but the browser's own target list shows no chrome-extension:// target under your extension's id. ${guestCheck.reason} The control verbs will fail against a guest that is not there. Check the manifest and extension_logs.`,
+            `The engine reports the runtime attached, but the browser's own target list shows no chrome-extension:// target under your extension's id. ${guestCheck.reason} The control verbs will fail against a guest that is not there. Check the manifest and extension_logs_read.`,
           );
         }
 
@@ -423,7 +423,7 @@ export async function handler(args: {
             contract.command === "start" || contract.command === "preview"
               ? productionContractHint(contract.code, contract.command)
               : contract.code === "browser_exited" || contract.code === "browser_launch_failed"
-              ? "The browser is gone and the dev server does not relaunch it: read extension_logs for its last words, then call extension_dev with replace: true."
+              ? "The browser is gone and the dev server does not relaunch it: read extension_logs_read for its last words, then call extension_dev with replace: true."
               : contract.code === "compile_failed"
               ? "The compiler failed outside a module (a plugin hook or extension.config.js threw), which the dev server's watcher does not recover from: fix the cause, then call extension_dev with replace: true."
               : 'Fix the errors in value.errors and save: the dev server recompiles. Call extension_wait with for: "rebuild" to wait for that compile.',
@@ -519,7 +519,7 @@ function productionContractHint(code: unknown, command: "start" | "preview"): st
   const relaunch = command === "preview" ? "extension_start with build: false and replace: true" : "extension_start with replace: true";
 
   if (code === "browser_exited" || code === "browser_launch_failed") {
-    return `The browser is gone and a ${command} session does not relaunch it: read extension_logs for its last words, then call ${relaunch}.`;
+    return `The browser is gone and a ${command} session does not relaunch it: read extension_logs_read for its last words, then call ${relaunch}.`;
   }
 
   return `A ${command} session builds once and does not rebuild after a fix: fix the cause in value.errors, then call ${relaunch}.`;

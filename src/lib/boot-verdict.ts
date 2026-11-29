@@ -169,7 +169,7 @@ function bootFailureCause(code: string | undefined, tool: string): string {
     case "browser_launch_failed":
       return `The browser process could not start. extension_browsers_read (action: detect) says which binaries are usable; pass chromiumBinary or geckoBinary to ${tool} to pick one, then call ${tool} again.`;
     case "extension_load_refused":
-      return `The browser refused to load the built extension. Run extension_manifest_validate and read extension_logs for the browser's reason, fix it, then call ${tool} again.`;
+      return `The browser refused to load the built extension. Run extension_manifest_validate and read extension_logs_read for the browser's reason, fix it, then call ${tool} again.`;
     case "dev_server_start_failed":
       return `The dev server could not start, usually a port already in use. Pass another port, or stop what holds it, then call ${tool} again.`;
     default:

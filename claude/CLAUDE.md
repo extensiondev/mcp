@@ -103,7 +103,7 @@ The framework extends the standard manifest with browser prefixes:
 
 ## Commands
 
-The CLI under the MCP tools, for a session without the server. You run these yourself; never hand one to the person as their next step. With the server, `extension_dev`, `extension_build` and `extension_logs` do the same in one call each.
+The CLI under the MCP tools, for a session without the server. You run these yourself; never hand one to the person as their next step. With the server, `extension_dev`, `extension_build` and `extension_logs_read` do the same in one call each.
 
 ```bash
 # Scaffold a new extension
@@ -239,7 +239,7 @@ The `extension_dom_snapshot` MCP tool wraps this verb one-to-one.
 
 ### Unified logging (`--logs`)
 
-With the server, `extension_logs` streams these; without it, run one of these yourself to stream extension logs from all contexts:
+With the server, `extension_logs_read` streams these; without it, run one of these yourself to stream extension logs from all contexts:
 
 ```bash
 # All contexts at info level
@@ -258,7 +258,7 @@ npm run dev -- --logs info --log-url "example.com"
 ### Other debugging tools
 
 - Use `--browser=firefox` to test cross-browser compatibility
-- **Safari (macOS).** On Extension.js 4.1.21 or newer, `--browser=safari` builds the app, opens it, and after you enable the extension in Safari > Settings > Extensions it reloads on every save through the extension's bridge and streams background and content lines into the session log. Start it with `allowEval: true` and the bridge tools work: `extension_storage_read`, `extension_storage_write`, `extension_reload`, `extension_open` for surfaces, `extension_dom_snapshot` by tab id, `extension_logs`, and the assertions (`surface-rendered` reads the surface through the relay there). `extension_eval` in `content` or `page` needs a tab already open at the url, which you open in Safari by hand: `extension_open` with `url` and `extension_eval` in `background` are blocked by Safari's MV3 background CSP, and the engine says so. Safari has no CDP or RDP, so `extension_inspect` has no Safari path. Apple's Safari MCP server (`claude mcp add safari-mcp -- "/usr/bin/safaridriver" --mcp`, Safari 27+, after enabling Safari > Settings > Developer > "Allow remote automation and external agents") reads a page in its own isolated window with no extension-aware tool, and runs beside a dev session, since this server opens no automation session of its own.
+- **Safari (macOS).** On Extension.js 4.1.21 or newer, `--browser=safari` builds the app, opens it, and after you enable the extension in Safari > Settings > Extensions it reloads on every save through the extension's bridge and streams background and content lines into the session log. Start it with `allowEval: true` and the bridge tools work: `extension_storage_read`, `extension_storage_write`, `extension_reload`, `extension_open` for surfaces, `extension_dom_snapshot` by tab id, `extension_logs_read`, and the assertions (`surface-rendered` reads the surface through the relay there). `extension_eval` in `content` or `page` needs a tab already open at the url, which you open in Safari by hand: `extension_open` with `url` and `extension_eval` in `background` are blocked by Safari's MV3 background CSP, and the engine says so. Safari has no CDP or RDP, so `extension_inspect` has no Safari path. Apple's Safari MCP server (`claude mcp add safari-mcp -- "/usr/bin/safaridriver" --mcp`, Safari 27+, after enabling Safari > Settings > Developer > "Allow remote automation and external agents") reads a page in its own isolated window with no extension-aware tool, and runs beside a dev session, since this server opens no automation session of its own.
 - Read the build output from the path the build answered with (`extension_build` returns it as `outputPath`, `extension build` prints it) instead of assuming a folder name: a plain `npm run build` passes no `--browser`, so the engine targets chromium and writes `dist/chromium/`, while `--browser=chrome` and `extension_build` (chrome by default) write `dist/chrome/`
 - `extension dev --wait` on the CLI blocks until the ready.json contract is stamped; the `extension_dev` tool already does this, so an answer whose `ready.status` is `ready` needs no `extension_wait` after it
 - Test a production build with `extension_start` (it builds first, then launches); without the server, run `npm run start` yourself
@@ -267,7 +267,7 @@ npm run dev -- --logs info --log-url "example.com"
 
 - `extension open action`, fire the toolbar action (opens its popup, or replays `chrome.action.onClicked`).
 - `extension open command --name <cmd>`, replay a `chrome.commands.onCommand` keyboard shortcut.
-- `extension_list_extensions` (MCP tool; no CLI verb), list extensions with a live context in the browser (Chromium, read-only).
+- `extension_installed_read` (MCP tool; no CLI verb), list extensions with a live context in the browser (Chromium, read-only).
 
 These replay your captured listeners, so they work on Chrome and Firefox, but carry **no user gesture**, so `activeTab` is not granted (the result reports `gesture: false`, plus a `warning` when the manifest declares `activeTab`). If you need a genuine-gesture click (activeTab granted), use [chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp)'s `trigger_extension_action` (Chromium only) alongside this server.
 

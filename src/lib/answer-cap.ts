@@ -21,7 +21,7 @@ const SHRINK_STEPS: Array<[number, number]> = [
 const NARROWER_CALLS: Record<string, string> = {
   extension_eval: "Return only what you need from the expression: a path into the object, a slice of an array, or a JSON.stringify of the fields you want.",
   extension_storage: "Read one key with key instead of the whole area.",
-  extension_logs: "Call extension_logs again with a smaller limit or a later since.",
+  extension_logs_read: "Call extension_logs_read again with a smaller limit or a later since.",
 };
 
 /* @invariant AN ANSWER CARRYING WHAT A PAGE OR AN EXTENSION HOLDS NEVER

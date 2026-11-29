@@ -233,7 +233,7 @@ async function collectGeckoDeepDom(
   );
 }
 
-const SAFARI_CONSOLE_NOTE = "Safari serves no page console to this read; extension_logs streams the extension's own console.";
+const SAFARI_CONSOLE_NOTE = "Safari serves no page console to this read; extension_logs_read streams the extension's own console.";
 
 async function collectGeckoConsole(
   args: { projectPath: string },
@@ -242,7 +242,7 @@ async function collectGeckoConsole(
   result: Record<string, unknown>,
   notes: string[],
 ): Promise<void> {
-  const fallbackNote = `Console capture on ${browser} rides the RDP watcher replay and needs a session whose ready contract publishes rdpPort (Extension.js ${RDP_READY_FLOOR} or later carries it at ready); extension_logs streams the extension's own console either way.`;
+  const fallbackNote = `Console capture on ${browser} rides the RDP watcher replay and needs a session whose ready contract publishes rdpPort (Extension.js ${RDP_READY_FLOOR} or later carries it at ready); extension_logs_read streams the extension's own console either way.`;
   const resolved = await resolveRdpPort(args.projectPath, browser, {
     waitMs: 5_000,
   });

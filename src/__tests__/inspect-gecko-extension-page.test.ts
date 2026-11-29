@@ -225,6 +225,6 @@ describe("extension_inspect on Safari carries only notes that apply to Safari", 
     const asked = JSON.parse(await inspect.handler({ projectPath: dir, browser: "safari", include: ["meta", "console"] }));
 
     expect(JSON.stringify(asked)).not.toMatch(/\bRDP\b|rdpPort|Firefox|Gecko/);
-    expect(asked.warnings.join(" ")).toContain("extension_logs");
+    expect(asked.warnings.join(" ")).toContain("extension_logs_read");
   });
 });

@@ -414,7 +414,7 @@ export async function verifyApproval(params: {
       APPROVAL_REJECTED_STATUS,
       "E_APPROVAL_REJECTED",
       "ApprovalConsumed",
-      `Every line this call asks for already settled (${linesSentence(askedLines)}), so nothing was executed. Read the current state first (${input.stateRead ?? "extension_release_status for a submission"}), and request a fresh approval by calling this tool with no approvalId only if a store did not happen.`,
+      `Every line this call asks for already settled (${linesSentence(askedLines)}), so nothing was executed. Read the current state first (${input.stateRead ?? "extension_release_read for a submission"}), and request a fresh approval by calling this tool with no approvalId only if a store did not happen.`,
       { action: input.action, approvalId, lines },
     );
   }
@@ -425,7 +425,7 @@ export async function verifyApproval(params: {
       APPROVAL_REJECTED_STATUS,
       "E_APPROVAL_REJECTED",
       "ApprovalConsumed",
-      `Approval ${approvalId} was already used once and approvals are single-use. This call executed nothing, but the call that used it may already have run the action: ${describedBy(input, minted, data)} Read the current state first (${input.stateRead ?? "extension_release_status for a promote or submission, extension_shares_read for a revoke"}), and request a fresh approval by calling this tool with no approvalId only if the action did not happen.`,
+      `Approval ${approvalId} was already used once and approvals are single-use. This call executed nothing, but the call that used it may already have run the action: ${describedBy(input, minted, data)} Read the current state first (${input.stateRead ?? "extension_release_read for a promote or submission, extension_shares_read for a revoke"}), and request a fresh approval by calling this tool with no approvalId only if the action did not happen.`,
       { action: input.action, approvalId },
     );
   }

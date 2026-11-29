@@ -234,7 +234,7 @@ describe("extension_browsers uninstall reads the per-browser result", () => {
   });
 });
 
-describe("extension_add_feature reads the manifest before saying safe", () => {
+describe("extension_feature_plan reads the manifest before saying safe", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", async () => Response.json(templatesSnapshot));
   });

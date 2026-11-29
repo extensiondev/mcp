@@ -223,7 +223,7 @@ describe("a platform tool called with project is forwarded as that project's log
     ["extension_publish", publishTool, {}],
     ["extension_release_promote", promoteTool, { buildId: "abc1234", channel: "preview" }],
     ["extension_submit", submitTool, { buildSha: "abc1234", browsers: ["chrome"] }],
-    ["extension_release_status", releaseStatusTool, { include: ["releases"] }],
+    ["extension_release_read", releaseStatusTool, { include: ["releases"] }],
   ] as const)("%s asks the lane for the named project with its own login, and names the active one nowhere", async (tool, module, args) => {
     const out = JSON.parse(await forwarded(module)({ project: NAMED, ...args }));
 
@@ -265,7 +265,7 @@ describe("a platform tool called with project is forwarded as that project's log
     const client = new Client({ name: "named-ref-probe", version: "0.0.0" });
     await client.connect(clientTransport);
 
-    await client.callTool({ name: "extension_release_status", arguments: { include: ["releases"] } });
+    await client.callTool({ name: "extension_release_read", arguments: { include: ["releases"] } });
 
     askedAs("refined-github");
     expect(JSON.stringify(lane.lane())).not.toContain("%2F");

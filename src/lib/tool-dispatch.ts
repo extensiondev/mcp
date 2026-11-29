@@ -52,7 +52,7 @@ import { markListStale, reloadedWarning, serverStamp, staleEnvelope, type Server
 import { markStaleLocal, noLocalCarryReason, predatedChecks, predatesCheckEnvelope, type HeldLocal } from "./stale-local";
 import { answeredAs } from "./submit-action-safety";
 import { bulkDeleteRefusal } from "./bulk-delete";
-import { TOOL_TWINS, acceptedSchema, movedReadSentence, twinArgs } from "./tool-twins";
+import { TOOL_RENAMES, TOOL_TWINS, acceptedSchema, movedReadSentence, renamedSentence, twinArgs } from "./tool-twins";
 import { withComposedRefusals } from "./composed-refusal";
 import { annotate, frameText, refusedFrame, toolResultFrame, withStructuredContent } from "./tool-frames";
 import { attachTrack } from "./track-url";
@@ -178,6 +178,10 @@ function isFenced(text: string): boolean {
 }
 
 function movedSentence(call: RebuiltCall, served: (name: string) => boolean, schema: Record<string, unknown> | undefined): string | null {
+  const renamed = TOOL_RENAMES[call.name];
+
+  if (renamed) return served(renamed) ? renamedSentence(call.name) : null;
+
   const aliasOf = TOOL_POLICY[call.name]?.aliasOf?.filter(served);
 
   if (aliasOf?.length) return `${call.name} is now ${aliasOf.join(" and ")}; it still answers under the old name.`;
@@ -437,7 +441,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
      * project is bound, so the refusal is bound the way a valid call is
      * (project-binding.ts): a project it settles is the page it links, and a
      * call whose binding settles none or would be refused links none, never
-     * the stored login's default. On 2026-11-06 an extension_release_status
+     * the stored login's default. On 2026-11-06 an extension_release_read
      * refused for projectPath on a machine holding several logins handed out
      * soccer-analysis, the newest login, to a caller asking about pii-shield
      * (ledger 443), and a call refused for an argument the tool does not take

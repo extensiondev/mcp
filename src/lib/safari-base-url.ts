@@ -45,6 +45,6 @@ export function safariNoBaseUrlRefusal(command: string, doc: string, why: string
       name: "NoExtensionId",
       message: `${why} Safari serves the extension's pages from a safari-web-extension://<uuid>/ base it assigns per install, and this server reads that base from the session: the background's runtime.getURL answer (an MV3 content_security_policy refuses that eval on Safari), or a line in this run's log that names an extension page. Neither named it yet.`,
     },
-    hint: `Have the extension write one log line or error from its background or one of its pages (a click on its toolbar button wakes the background), then call again: each such line carries its safari-web-extension:// address, which extension_logs shows. Or pass the full safari-web-extension://<uuid>/${doc} url when you have it (a runtime error in Safari's Web Inspector names it).`,
+    hint: `Have the extension write one log line or error from its background or one of its pages (a click on its toolbar button wakes the background), then call again: each such line carries its safari-web-extension:// address, which extension_logs_read shows. Or pass the full safari-web-extension://<uuid>/${doc} url when you have it (a runtime error in Safari's Web Inspector names it).`,
   });
 }

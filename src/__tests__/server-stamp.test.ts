@@ -44,7 +44,7 @@ describe("every platform answer says which server answered", () => {
 
     expect(JSON.parse(stamp.apply(answer("extension_builds"))).value).toEqual({ n: 1, server: stamped });
     expect(stamp.apply(answer("extension_builds"))).toBe(answer("extension_builds"));
-    expect(stamp.brand(answer("extension_logs"))).toBe(answer("extension_logs"));
+    expect(stamp.brand(answer("extension_logs_read"))).toBe(answer("extension_logs_read"));
     expect(JSON.parse(stamp.brand(answer("extension_doctor"))).value).toEqual({ n: 1, server: stamped });
     expect(JSON.parse(stamp.apply(answer("extension_doctor"))).value).toEqual({ n: 1, server: stamped });
 
@@ -101,7 +101,7 @@ describe("every platform answer says which server answered", () => {
     expect(refusal.error.code).toBe("E_BAD_REQUEST");
     expect(refusal.warnings).toEqual([]);
 
-    const read = JSON.parse(createServerStamp(entryFile()).brand(envelope({ ok: true, command: "extension_logs", status: "read", value: { lines: [] }, hint: "Read." })));
+    const read = JSON.parse(createServerStamp(entryFile()).brand(envelope({ ok: true, command: "extension_logs_read", status: "read", value: { lines: [] }, hint: "Read." })));
 
     expect(read.value).toEqual({ lines: [], server: expect.objectContaining({ builtAt: "2026-10-20T10:00:00.000Z" }) });
     expect(read.hint).toBe("Read.");

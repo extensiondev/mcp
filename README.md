@@ -164,7 +164,7 @@ Every template builds for Chrome, Edge and Firefox, and the same project ships t
 
 ## Hosted server
 
-`https://mcp.extension.dev/mcp` serves the platform reads and promotions over Streamable HTTP: a client connects with the URL alone, signs in at www.extension.dev through OAuth, and gets `extension_workspace_read`, `extension_project_create`, `extension_builds_read`, `extension_builds_act`, `extension_release_status`, `extension_release_promote` and `extension_auth_read`. Local tools, publish, submit and share links stay on the stdio server.
+`https://mcp.extension.dev/mcp` serves the platform reads and promotions over Streamable HTTP: a client connects with the URL alone, signs in at www.extension.dev through OAuth, and gets `extension_workspace_read`, `extension_project_create`, `extension_builds_read`, `extension_builds_act`, `extension_release_read`, `extension_release_promote` and `extension_auth_read`. Local tools, publish, submit and share links stay on the stdio server.
 
 ```bash
 claude mcp add --transport http extension-dev https://mcp.extension.dev/mcp

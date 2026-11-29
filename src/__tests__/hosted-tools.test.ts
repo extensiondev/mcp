@@ -949,9 +949,9 @@ describe("the forwarder reads a lane answer by its status, and never reports an 
       const out = await forwarded("extension_release_promote", PROMOTE);
       const keys = lane().map((hit) => hit.headers["idempotency-key"]);
 
-      expect(out).toMatchObject({ ok: false, status: "act-unconfirmed", error: { code: "E_PLATFORM" }, value: { httpStatus: status, mayHaveRun: true, idempotencyKey: keys[0], readFirst: "extension_release_status (project: 'acme/web')" } });
+      expect(out).toMatchObject({ ok: false, status: "act-unconfirmed", error: { code: "E_PLATFORM" }, value: { httpStatus: status, mayHaveRun: true, idempotencyKey: keys[0], readFirst: "extension_release_read (project: 'acme/web')" } });
       expect(out.error.message).toContain(`answered ${status} (FUNCTION_INVOCATION_TIMEOUT)`);
-      expect(out.hint).toContain("extension_release_status (project: 'acme/web')");
+      expect(out.hint).toContain("extension_release_read (project: 'acme/web')");
       expect(keys).toEqual([keys[0], keys[0]]);
     }
   });
@@ -1078,7 +1078,7 @@ describe("the forwarder gives the person the wait they asked for and keeps what 
     const deferred = waiting.filter((tool) => tool.said === "As in extension_submit.");
     const stated = waiting.filter((tool) => !deferred.includes(tool));
 
-    expect(waiting.map((tool) => tool.name).sort()).toEqual(["extension_builds", "extension_builds_act", "extension_builds_read", "extension_publish", "extension_release_promote", "extension_release_status", "extension_submit", "extension_submit_check"]);
+    expect(waiting.map((tool) => tool.name).sort()).toEqual(["extension_builds", "extension_builds_act", "extension_builds_read", "extension_publish", "extension_release_promote", "extension_release_read", "extension_release_status", "extension_submit", "extension_submit_check"]);
 
     expect(deferred.map((tool) => tool.name)).toEqual(["extension_submit_check"]);
 
@@ -1321,11 +1321,11 @@ describe("the forwarder's smaller promises", () => {
       throw new TypeError("fetch failed");
     });
 
-    expect(await forwarded("extension_release_status", { project: "acme/web" })).toMatchObject({ ok: false, status: "offline", error: { code: "E_NETWORK" } });
+    expect(await forwarded("extension_release_read", { project: "acme/web" })).toMatchObject({ ok: false, status: "offline", error: { code: "E_NETWORK" } });
 
     stubLane([new TypeError("fetch failed"), new TypeError("fetch failed")]);
 
-    expect(await forwarded("extension_release_status", { project: "acme/web" })).toMatchObject({ ok: false, status: "offline", error: { code: "E_NETWORK" }, hint: expect.stringContaining("Nothing was changed") });
+    expect(await forwarded("extension_release_read", { project: "acme/web" })).toMatchObject({ ok: false, status: "offline", error: { code: "E_NETWORK" }, hint: expect.stringContaining("Nothing was changed") });
   });
 });
 

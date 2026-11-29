@@ -307,7 +307,7 @@ describe("next steps lead with the tool path, not a shell command", () => {
     expect(out.value.manualAlternative).toMatch(/npm run dev/);
   });
 
-  it("extension_add_feature's last step names extension_dev and no shell command", async () => {
+  it("extension_feature_plan's last step names extension_dev and no shell command", async () => {
     const projectPath = tmp("mcp-add-feature-");
     fs.mkdirSync(path.join(projectPath, "src"));
     fs.writeFileSync(path.join(projectPath, "src/manifest.json"), JSON.stringify({ manifest_version: 3, name: "x", version: "1.0.0" }));

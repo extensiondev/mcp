@@ -148,7 +148,7 @@ describe("a server that knows it was rebuilt and has no loader refuses platform 
     expect(out.warnings).toEqual([]);
     expect(fetchSpy).toHaveBeenCalledTimes(0);
 
-    const status = await call(stamp, "extension_release_status", { api: API });
+    const status = await call(stamp, "extension_release_read", { api: API });
 
     expect(status.out.error.code).toBe("E_SERVER_STALE");
     expect(fetchSpy).toHaveBeenCalledTimes(0);

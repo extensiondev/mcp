@@ -17,24 +17,24 @@
     },
     {
       "host": "registry.extension.land",
-      "reachedBy": "extension_templates and extension_create (the template catalog); extension_try and the build reads (published builds)",
+      "reachedBy": "extension_templates_read and extension_create (the template catalog); extension_try and the build reads (published builds)",
       "sends": "Catalog requests carry nothing but the URL. A build read sends the project ref in the URL and, for a private project, a read grant.",
       "login": "Catalog: none. Private build reads: a short read grant.",
-      "optOut": "Do not call extension_templates, extension_create or extension_try."
+      "optOut": "Do not call extension_templates_read, extension_create or extension_try."
     },
     {
       "host": "raw.githubusercontent.com",
-      "reachedBy": "extension_templates with action source (template files)",
+      "reachedBy": "extension_templates_read with action source (template files)",
       "sends": "The template's path and the catalog commit in the URL.",
       "login": "none",
-      "optOut": "Do not call extension_templates with action source."
+      "optOut": "Do not call extension_templates_read with action source."
     },
     {
       "host": "api.github.com",
-      "reachedBy": "extension_templates with action source (the template's file tree, answered as filesSource: \"tree\")",
+      "reachedBy": "extension_templates_read with action source (the template's file tree, answered as filesSource: \"tree\")",
       "sends": "The catalog commit in the URL.",
       "login": "none",
-      "optOut": "Do not call extension_templates with action source."
+      "optOut": "Do not call extension_templates_read with action source."
     },
     {
       "host": "codeload.github.com",

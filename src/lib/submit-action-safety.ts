@@ -44,9 +44,9 @@ export function submitAsks(args: Args): boolean {
 
 const quoted = (actions: readonly string[]): string => actions.map((action) => `'${action}'`).join(", ");
 
-export const SUBMIT_READ_TOOL = "extension_submit_read";
+export const SUBMIT_READ_TOOL = "extension_submission_read";
 
-export const SUBMIT_WRITE_SAFETY = `An act with no approvalId runs nothing and asks the owner's approval, answering its link; submit with dryRun true rehearses and ${SUBMIT_READ_TOOL} answers ${quoted(SUBMIT_READ_ACTIONS)}.`;
+export const SUBMIT_WRITE_SAFETY = `An act with no approvalId runs nothing and asks the owner's approval, answering its link; submit with dryRun true rehearses; ${SUBMIT_READ_TOOL} answers ${quoted(SUBMIT_READ_ACTIONS)}.`;
 
 export const SUBMIT_ACTION_SAFETY = `${quoted(SUBMIT_READ_ACTIONS)} and submit with dryRun true are read-only; submit with dryRun:false and no approvalId executes nothing either, it only asks the owner's approval, as does the first call of any store act.`;
 

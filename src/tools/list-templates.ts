@@ -51,7 +51,7 @@ export async function searchTemplates(args: {
 
   return envelope({
     ok: true,
-    command: "extension_templates",
+    command: "extension_templates_read",
     status: source === "live" || source === "cache" ? "listed" : "listed-from-fallback",
     value: {
       count: results.length,
@@ -64,7 +64,7 @@ export async function searchTemplates(args: {
     ...(cut
       ? {
           truncated: true,
-          hint: `${page.length} of ${results.length} templates fit in one answer (rows ${offset + 1} to ${nextOffset}). Call extension_templates again with the same arguments and offset: ${nextOffset} for the rest, or narrow with query, surface, framework or fewer include fields.`,
+          hint: `${page.length} of ${results.length} templates fit in one answer (rows ${offset + 1} to ${nextOffset}). Call extension_templates_read again with the same arguments and offset: ${nextOffset} for the rest, or narrow with query, surface, framework or fewer include fields.`,
         }
       : {}),
   });

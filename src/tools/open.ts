@@ -1319,7 +1319,7 @@ async function resolveExtensionDocumentUrl(
         name: "NoExtensionId",
         message: `"${relative}" has no scheme, so it was read as a document inside the extension, but the extension's moz-extension:// base could not be resolved from the live session.`,
       },
-      hint: `Pass the full moz-extension://<uuid>/${doc} url (extension_dom_snapshot with listTabs: true shows the moz-extension:// urls of open tabs; extension_list_extensions reports the add-on id, not the uuid), or start the session with allowEval: true so the base can be read from the background.`,
+      hint: `Pass the full moz-extension://<uuid>/${doc} url (extension_dom_snapshot with listTabs: true shows the moz-extension:// urls of open tabs; extension_installed_read reports the add-on id, not the uuid), or start the session with allowEval: true so the base can be read from the background.`,
     }),
   };
 }
@@ -1753,8 +1753,8 @@ async function openDevToolsSurface(
         message: `${browser} exposes no protocol command that opens its developer tools or an extension panel, so this server cannot open the devtools surface there; Target.openDevTools is Chromium's.`,
       },
       hint: WEBKIT_FAMILY.has(browser)
-        ? "Open the Web Inspector by hand in the headed Safari window and switch to the panel; extension_logs shows what the devtools page writes."
-        : "Open the developer tools by hand in the headed Firefox window (F12) and switch to the panel, or run the same project on chrome to drive the panel from here; extension_logs (context: ['devtools']) shows what the devtools page writes either way.",
+        ? "Open the Web Inspector by hand in the headed Safari window and switch to the panel; extension_logs_read shows what the devtools page writes."
+        : "Open the developer tools by hand in the headed Firefox window (F12) and switch to the panel, or run the same project on chrome to drive the panel from here; extension_logs_read (context: ['devtools']) shows what the devtools page writes either way.",
     });
   }
 
@@ -1845,7 +1845,7 @@ async function openDevToolsSurface(
           name: "CdpError",
           message: `Target.openDevTools on ${inspected.url} did not open a DevTools frontend: ${outcome.reason}.`,
         },
-        hint: "This browser build's protocol lacks or refused Target.openDevTools (Chrome 151 and Edge 154 honor it, headed or headless). Open DevTools by hand in a headed session, or run the project on a current Chrome; extension_logs (context: ['devtools']) reads the devtools page either way.",
+        hint: "This browser build's protocol lacks or refused Target.openDevTools (Chrome 151 and Edge 154 honor it, headed or headless). Open DevTools by hand in a headed session, or run the project on a current Chrome; extension_logs_read (context: ['devtools']) reads the devtools page either way.",
       });
     }
 
@@ -1872,10 +1872,10 @@ async function openDevToolsSurface(
       },
       hint:
         outcome.stage === "panel" && outcome.registryUnreadable
-          ? "This browser build's DevTools frontend did not answer the panel-registry read this server uses, so the panel may well exist; open DevTools by hand in a headed session to see it, and extension_logs (context: ['devtools']) reads the devtools page either way."
+          ? "This browser build's DevTools frontend did not answer the panel-registry read this server uses, so the panel may well exist; open DevTools by hand in a headed session to see it, and extension_logs_read (context: ['devtools']) reads the devtools page either way."
           : args.panel && registered.length
           ? `No panel is titled "${args.panel}"; pass one of the registered titles as \`panel\`, or omit it for the first.`
-          : `The devtools page registers panels with chrome.devtools.panels.create; extension_logs (context: ['devtools']) shows what ${doc} wrote or threw. An extension that creates its panel only when the page reports to it (Preact Devtools does, through its content script) needs the page loaded with DevTools already open: retry with reload: true, and waitMs for a longer wait. DevTools stays open on the tab.`,
+          : `The devtools page registers panels with chrome.devtools.panels.create; extension_logs_read (context: ['devtools']) shows what ${doc} wrote or threw. An extension that creates its panel only when the page reports to it (Preact Devtools does, through its content script) needs the page loaded with DevTools already open: retry with reload: true, and waitMs for a longer wait. DevTools stays open on the tab.`,
     });
   }
 

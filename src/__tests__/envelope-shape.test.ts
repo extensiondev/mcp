@@ -150,14 +150,14 @@ describe("513: every failed frame says in error.retry whether repeating the call
 
   it("answers one of safe, after-read and no for every declared code, on a read and on an act", () => {
     for (const code of ERROR_CODES) {
-      for (const command of ["extension_templates", "extension_publish"]) {
+      for (const command of ["extension_templates_read", "extension_publish"]) {
         expect(["safe", "after-read", "no"], `${code} on ${command}`).toContain(failed(command, { code }).retry);
       }
     }
   });
 
   it("a transient failure is safe on a read, after-read on an act, and safe on an act whose repeat changes nothing", () => {
-    expect(failed("extension_templates", { code: "E_NETWORK" }).retry).toBe("safe");
+    expect(failed("extension_templates_read", { code: "E_NETWORK" }).retry).toBe("safe");
     expect(failed("extension_publish", { code: "E_NETWORK" }).retry).toBe("after-read");
     expect(failed("extension_screenshot", { code: "E_CDP" }).retry).toBe("safe");
     expect(failed("extension_eval", { code: "E_WAIT_TIMEOUT" }).retry).toBe("after-read");
@@ -167,7 +167,7 @@ describe("513: every failed frame says in error.retry whether repeating the call
   });
 
   it("a refusal that waits on a change is no, whether the tool reads or acts, and so is a code the table does not know", () => {
-    expect(failed("extension_templates", { code: "E_BAD_REQUEST" }).retry).toBe("no");
+    expect(failed("extension_templates_read", { code: "E_BAD_REQUEST" }).retry).toBe("no");
     expect(failed("extension_eval", { code: "E_NO_SESSION" }).retry).toBe("no");
     expect(failed("extension_submit", { code: "E_APPROVAL_REQUIRED" }).retry).toBe("no");
     expect(failed("extension_builds", { code: "E_TOOL_DISABLED" }).retry).toBe("no");
@@ -177,10 +177,10 @@ describe("513: every failed frame says in error.retry whether repeating the call
   });
 
   it("keeps a builder's own verdict, reads a refunded approval as safe, and puts nothing on a success", () => {
-    expect(failed("extension_templates", { code: "E_BAD_REQUEST", retry: "after-read" }).retry).toBe("after-read");
+    expect(failed("extension_templates_read", { code: "E_BAD_REQUEST", retry: "after-read" }).retry).toBe("after-read");
     const refunded = envelopeObject({ ok: false, command: "extension_submit", status: "platform-unavailable", value: { approvalRefunded: true }, error: { code: "E_PLATFORM", message: "x" } });
     expect(refunded.error?.retry).toBe("safe");
-    expect(envelopeObject({ ok: true, command: "extension_templates", status: "ok", value: {} }).error).toBeNull();
+    expect(envelopeObject({ ok: true, command: "extension_templates_read", status: "ok", value: {} }).error).toBeNull();
   });
 });
 
@@ -227,7 +227,7 @@ describe("912: every refusal carries error.code and a non-empty error.hint that 
 
   it("918: a failed submit preflight and an unavailable release status each have a code, a message and a hint of their own", () => {
     const preflight = envelopeObject({ ok: false, command: "extension_submit", status: "preflight-failed", error: { code: "E_PREFLIGHT_FAILED", message: REFUSAL_MESSAGES.E_PREFLIGHT_FAILED } }).error;
-    const status = envelopeObject({ ok: false, command: "extension_release_status", status: "status-unavailable", error: { code: "E_STATUS_UNAVAILABLE", message: REFUSAL_MESSAGES.E_STATUS_UNAVAILABLE } }).error;
+    const status = envelopeObject({ ok: false, command: "extension_release_read", status: "status-unavailable", error: { code: "E_STATUS_UNAVAILABLE", message: REFUSAL_MESSAGES.E_STATUS_UNAVAILABLE } }).error;
 
     expect(ERROR_CODES).toEqual(expect.arrayContaining(["E_PREFLIGHT_FAILED", "E_STATUS_UNAVAILABLE"]));
     expect(preflight).toEqual({
@@ -241,7 +241,7 @@ describe("912: every refusal carries error.code and a non-empty error.hint that 
       code: "E_STATUS_UNAVAILABLE",
       message: "The release status could not be read right now.",
       retry: "safe",
-      hint: "Nothing changed and the release is as it was. Call extension_release_status again in about a minute with the same arguments.",
+      hint: "Nothing changed and the release is as it was. Call extension_release_read again in about a minute with the same arguments.",
     });
 
     expect(defaultRefusalHint("E_PREFLIGHT_FAILED", "extension_submit_check")).toContain("call extension_submit_check again");

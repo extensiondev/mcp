@@ -1232,7 +1232,7 @@ describe("extension_project_create", () => {
       expect(out.hint).toContain("/builds");
       expect(out.value.allowance.spent).not.toContain("including its first build");
       expect(out.warnings.join(" ")).toContain(words);
-      expect(out.value.nextSteps.join(" ")).toContain("extension_release_status");
+      expect(out.value.nextSteps.join(" ")).toContain("extension_release_read");
     },
   );
 

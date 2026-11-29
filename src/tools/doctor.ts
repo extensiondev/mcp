@@ -111,7 +111,7 @@ function sightedContractBrowser(projectPath: string): string | null {
 export const schema = {
   name: "extension_doctor",
   description:
-    "Diagnose a dev session leg by leg, each with its remediation. Answers each check and value.capabilities (WebGPU, cross-origin isolation); with no projectPath it checks Node.js, the Extension.js CLI and the template cache. extension_logs answers the extension's own console instead.",
+    "Diagnose a dev session leg by leg, each with its remediation. Answers each check and value.capabilities (WebGPU, cross-origin isolation); with no projectPath it checks Node.js, the Extension.js CLI and the template cache. extension_logs_read answers the extension's own console instead.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -173,7 +173,7 @@ async function environmentPreflight(): Promise<string> {
     status: cacheExists ? "pass" : "warn",
     detail: cacheExists
       ? `Template catalog cached at ${cacheFile}`
-      : "Template catalog not cached yet (extension_templates will fetch it)",
+      : "Template catalog not cached yet (extension_templates_read will fetch it)",
   });
 
   if (process.platform === "darwin") {
@@ -456,7 +456,7 @@ export async function handler(args: {
         name: "CliError",
         message: await outputFlagRefusalMessage("doctor", "doctor", projectPath),
       },
-      hint: "Until then, extension_logs without follow still reads this project's log file, and the session's ready.json still records how the last build ended.",
+      hint: "Until then, extension_logs_read without follow still reads this project's log file, and the session's ready.json still records how the last build ended.",
     });
   }
 
@@ -520,7 +520,7 @@ export async function handler(args: {
         status: "fail",
         detail: toMcpSpeak(detail),
         remediation: browserExited
-          ? "Read extension_logs and the session log for the rejection cause, call extension_stop to clean up, then relaunch."
+          ? "Read extension_logs_read and the session log for the rejection cause, call extension_stop to clean up, then relaunch."
           : compileFailureNextStep(contract.code),
       });
 
@@ -535,7 +535,7 @@ export async function handler(args: {
           status: "fail",
           detail: `${errs.length} distinct error-level log message(s) in this run, any context, any time since it started (up to 5 shown): ${errs.join(" | ")}`,
           remediation:
-            "Error-level events were logged this run; read them with extension_logs (level: 'error') to see which context and when. A chrome.* API called without its permission is a common cause: extension_manifest_validate catches a permission MISSING FROM permissions[], but it does not model host-permission scope (e.g. webRequest with no matching host_permissions) or gesture requirements (e.g. activeTab without a user gesture), so a valid:true there does not rule those out.",
+            "Error-level events were logged this run; read them with extension_logs_read (level: 'error') to see which context and when. A chrome.* API called without its permission is a common cause: extension_manifest_validate catches a permission MISSING FROM permissions[], but it does not model host-permission scope (e.g. webRequest with no matching host_permissions) or gesture requirements (e.g. activeTab without a user gesture), so a valid:true there does not rule those out.",
         });
       }
     }

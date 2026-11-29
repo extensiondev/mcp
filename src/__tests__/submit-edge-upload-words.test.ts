@@ -98,7 +98,7 @@ describe("the Edge package operation reaches the record with its source and mess
 
     expect(published.kind).toBe("done");
     expect(published.say).toContain('under the Chrome Web Store\'s saved mode "public", the same run sent it on to review; no publish approval is needed');
-    expect(published.say).toContain("extension_release_status (include: ['stores'])");
+    expect(published.say).toContain("extension_release_read (include: ['stores'])");
     expect(published.say).not.toContain(PUBLISH_SENTENCE);
     expect(mixed.kind).toBe("done");
     expect(mixed.say).toContain("Edge Add-ons holds its upload as a draft, not published and not in review");

@@ -18,7 +18,7 @@ const NAMES_STORE_MD = /\bstore\.md\b/i;
 export const schema = {
   name: COMMAND,
   description:
-    "Search the Extension.js and extension.dev docs (free) for a WebExtension API, a manifest key, a permission or a browser difference. Answers matching pages with URLs and snippets to cite; extension_templates answers code to start from. An empty answer means the docs hold no match.",
+    "Search the Extension.js and extension.dev docs (free) for a WebExtension API, a manifest key, a permission or a browser difference. Answers matching pages with URLs and snippets to cite; extension_templates_read has starter code. An empty answer means the docs hold no match.",
   inputSchema: {
     type: "object" as const,
     properties: {

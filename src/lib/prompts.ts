@@ -62,7 +62,7 @@ export const PROMPTS: ServerPrompt[] = [
         `Create a browser extension that does this: ${args.idea}`,
         "Use the extension-dev tools in this order:",
         numbered([
-          "extension_templates with query set to the idea, and pick the closest template slug.",
+          "extension_templates_read with query set to the idea, and pick the closest template slug.",
           "extension_create with a projectName and that template. Never scaffold by hand.",
           "Edit the project's files so it does what was asked, then extension_manifest_validate with projectPath.",
           `extension_dev with projectPath and browser: "${browser(args)}". It answers once the session is ready.`,
@@ -87,10 +87,10 @@ export const PROMPTS: ServerPrompt[] = [
         "Use the extension-dev tools in this order:",
         numbered([
           "extension_manifest_validate with projectPath, when the manifest was edited.",
-          `extension_dev with projectPath and browser: "${browser(args)}". When a session is already running it says so: keep it; it reloads on each save, and extension_logs shows an edit that did not land.`,
+          `extension_dev with projectPath and browser: "${browser(args)}". When a session is already running it says so: keep it; it reloads on each save, and extension_logs_read shows an edit that did not land.`,
           "Do what a person would do to see the change: extension_open for a surface, a url or the toolbar action, and extension_element_act to click or type.",
           "extension_assert with one expectation per thing that should now be true, and console-errors-empty.",
-          "On a fail or an inconclusive check, read extension_logs and extension_dom_snapshot, fix the code and assert again.",
+          "On a fail or an inconclusive check, read extension_logs_read and extension_dom_snapshot, fix the code and assert again.",
         ]),
         `${READ_EVERY_ANSWER} ${DONE_RULE}`,
         "Report each check's verdict as the tool gave it, then name one next step: the fix a failing check points at, or extension_stop when every check passed.",
@@ -112,7 +112,7 @@ export const PROMPTS: ServerPrompt[] = [
         numbered([
           `extension_doctor with projectPath: it reads the session leg by leg. With no session, extension_dev with projectPath and browser: "${browser(args)}".`,
           "extension_manifest_validate with projectPath: a match pattern that misses the page, a missing permission or a wrong path is the usual cause.",
-          "extension_logs with level: \"error\" for every context, then read the place the symptom names: extension_inspect with the page's url and include: [\"summary\", \"console\", \"extension_roots\"] for a content script, extension_dom_snapshot with context set to the surface for a popup, side panel or options page.",
+          "extension_logs_read with level: \"error\" for every context, then read the place the symptom names: extension_inspect with the page's url and include: [\"summary\", \"console\", \"extension_roots\"] for a content script, extension_dom_snapshot with context set to the surface for a popup, side panel or options page.",
           "Say the cause in one sentence with the evidence that shows it, then fix it.",
           "extension_assert with the expectation that was failing (content-script-injected {url}, surface-rendered {surface} or background-worker-booted) and console-errors-empty.",
         ]),
@@ -156,7 +156,7 @@ export const PROMPTS: ServerPrompt[] = [
         "Use the extension-dev tools in this order:",
         numbered([
           validate,
-          `extension_submit_read with action: "preflight", browsers: ${list} and projectPath. Follow value.nextStep: when a store is not connected, give the person value.connectUrl and stop until their next message.`,
+          `extension_submission_read with action: "preflight", browsers: ${list} and projectPath. Follow value.nextStep: when a store is not connected, give the person value.connectUrl and stop until their next message.`,
           `When the preflight says STORE.md covers a failing listing check, extension_submit with action: "sync-listing", browsers: ${list} and projectPath.`,
           `extension_submit with browsers: ${list}, the buildSha extension_builds_read lists and dryRun: true: it rehearses the submit and sends nothing.`,
         ]),

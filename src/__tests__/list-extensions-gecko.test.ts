@@ -72,7 +72,7 @@ afterEach(() => {
   }
 });
 
-describe("extension_list_extensions on Gecko (RDP root listAddons)", () => {
+describe("extension_installed_read on Gecko (RDP root listAddons)", () => {
   it("lists add-ons with rdp-root identity and flags the contract-named one", async () => {
     rdpAddons = [
       {
@@ -207,7 +207,7 @@ describe("extension_list_extensions on Gecko (RDP root listAddons)", () => {
   });
 });
 
-describe("extension_list_extensions on Safari reads the Mac's own registrations", () => {
+describe("extension_installed_read on Safari reads the Mac's own registrations", () => {
   const saved = { ...safariEnableProbes };
   const row = (mark: string, id: string, appex: string) => `${mark}    ${id}(1.2)\t3E3BBEFD-8E88-414A-B1B4-4BA28401048E\t2026-11-06 18:15:33 +0000\t${appex}`;
 

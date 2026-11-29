@@ -43,10 +43,10 @@ export interface ToolExport extends ToolSchemaExport {
 
 export const SERVED_TOOL_NAMES = [
   "extension_docs_search",
-  "extension_templates",
+  "extension_templates_read",
   "extension_manifest_validate",
   "extension_create",
-  "extension_add_feature",
+  "extension_feature_plan",
   "extension_build",
   "extension_analyze",
   "extension_theme_verify",
@@ -61,7 +61,7 @@ export const BROWSER_TOOL_NAMES = [
   "extension_stop",
   "extension_reload",
   "extension_open",
-  "extension_list_extensions",
+  "extension_installed_read",
   "extension_screenshot",
   "extension_eval",
   "extension_dom_snapshot",
@@ -71,7 +71,7 @@ export const BROWSER_TOOL_NAMES = [
   "extension_network_stub",
   "extension_storage_read",
   "extension_storage_write",
-  "extension_logs",
+  "extension_logs_read",
   "extension_inspect",
   "extension_assert",
   "extension_wait",
@@ -93,10 +93,10 @@ export type BrowserToolName = (typeof BROWSER_TOOL_NAMES)[number];
 
 const OWN_HANDLERS: Record<Exclude<ServedToolName, "extension_builds_download">, ToolModule["handler"]> = {
   extension_docs_search: docsSearch.handler,
-  extension_templates: templates.handler,
+  extension_templates_read: templates.handler,
   extension_manifest_validate: manifestValidate.handler,
   extension_create: create.handler,
-  extension_add_feature: addFeature.handler,
+  extension_feature_plan: addFeature.handler,
   extension_build: build.handler,
   extension_analyze: analyze.handler,
   extension_theme_verify: themeVerify.handler,

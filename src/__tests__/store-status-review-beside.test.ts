@@ -64,7 +64,7 @@ const NEWER = {
   buildId: "6d9e10c",
 };
 
-describe("extension_release_status never shows the previous draft's review row beside a newer submission", () => {
+describe("extension_release_read never shows the previous draft's review row beside a newer submission", () => {
   let tmp: string;
   let prevXdg: string | undefined;
   let prevFetch: typeof fetch;

@@ -32,7 +32,7 @@ every upload. A call with no stored login is refused locally and sends nothing.
 | `extension_project_create` | 24 | Create a project | false | false | false | true | No: one operation | None; a refused create relays the platform's sentence, and a spent monthly allowance answers the limit reached, when it resets and the billing page (`value.limitReached`, `value.resetsAt`, `value.billingUrl`), never a price or an upgrade link |
 | `extension_builds_read` | 21 | Read builds | true | false | true | true | No: hosted serves `list`, `get`, `logs`, all reads | None; a spent allowance answers its reset and the billing page |
 | `extension_builds_act` | 20 | Rebuild and configure builds | false | true | false | true | No: `rebuild`, `recheck`, `configure`, `create-channel`, `configure-channel` all write; `delete-channel` answers console only | None; a spent allowance answers its reset and the billing page |
-| `extension_release_status` | 24 | Read the release status | true | false | true | true | No: one read with `include` | None |
+| `extension_release_read` | 24 | Read the release status | true | false | true | true | No: one read with `include` | None |
 | `extension_release_promote` | 25 | Promote a release | false | true | false | true | No: `promote`, `cut`, `rollback` all write | None; a spent monthly allowance answers the limit reached, when it resets and the billing page (`value.limitReached`, `value.resetsAt`, `value.billingUrl`), never a price or an upgrade link |
 
 Every hosted answer names only steps the hosted server serves: an `approval-required` answer
@@ -103,7 +103,7 @@ stored login existed and nothing was sent to the lane.
   `status: "logged-out"` and the hint "No stored credentials. Run extension_auth_login (action: login)
   to authenticate. Track it at https://console.extension.dev." The first tool of every other
   case replayed (`extension_workspace_read` `projects`; `extension_builds_read` `list`, `get` and `logs`;
-  `extension_release_status`; `extension_release_promote`; `extension_builds_act` `rebuild`)
+  `extension_release_read`; `extension_release_promote`; `extension_builds_act` `rebuild`)
   answers `ok: false`, `status: "auth-required"`, `error.code: "E_AUTH_REQUIRED"`,
   `error.name: "PlatformAuthError"`, `value.hosted: true` and the message "No token. Run
   extension_auth_login (action: login), or set EXTENSION_DEV_TOKEN (create one in the extension.dev
@@ -148,11 +148,11 @@ here is created by an agent.
 - [ ] A workspace owned by a review-only sign-in (a password sign-in with no second factor, no
       magic link and no sign-up step, as the OpenAI review requires; the Claude review asks for
       "a fully populated account").
-- [ ] One project with a connected store (Chrome Web Store is enough) so `extension_release_status`
+- [ ] One project with a connected store (Chrome Web Store is enough) so `extension_release_read`
       answers store status.
 - [ ] A build that ran and passed, so `extension_builds_read` `list`, `get` and `logs` answer rows and
       lines.
-- [ ] A release on Preview and one on Stable, so `extension_release_status` answers channels and
+- [ ] A release on Preview and one on Stable, so `extension_release_read` answers channels and
       history and `extension_release_promote` has a build to move.
 - [ ] A refused submit on record (a store the project is not connected to, or a build with no
       artifact for it), so a negative test case has a refusal to show.
@@ -199,7 +199,7 @@ account holds. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the 
 - Expected answer: `status: "listed"`, `value.projects` with one row per project and its last build,
   and the hint "<workspace> has N projects" followed by "; the last build failed for <project>"
   when one did (`readProjects` in `src/tools/workspace.ts`), closing with "extension_builds_read
-  and extension_release_status read the ones this connection's token covers; to cover another
+  and extension_release_read read the ones this connection's token covers; to cover another
   project, sign in again from your MCP client, which takes you through the console sign-in on
   extension.dev." (`hostedAnswer` in the hosted server's `mcp-platform.ts`). To replay after the www promote: the
   exact row fields.
@@ -222,7 +222,7 @@ account holds. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the 
 ### Positive 4: Where does the project stand on the stores
 
 - Prompt: "What is the release and store status of <workspace>/<project>?"
-- Expected tools: `extension_release_status` (default `include: ["releases", "stores"]`).
+- Expected tools: `extension_release_read` (default `include: ["releases", "stores"]`).
 - Expected answer: `status: "read"` with `value.releases` (the channels, what each serves,
   `recentBuilds`, the builds page URL) and `value.stores` (the connected store, the pending
   submission and the refused one from the sample account). The releases section's hint reads
@@ -237,7 +237,7 @@ account holds. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the 
 ### Positive 5: Release the latest Stable build to Preview
 
 - Prompt: "Release the latest successful build of <workspace>/<project> to the Preview channel."
-- Expected tools: `extension_release_status` or `extension_builds_read` (`action: "list"`) to pick the
+- Expected tools: `extension_release_read` or `extension_builds_read` (`action: "list"`) to pick the
   buildId, then `extension_release_promote` (`buildId, channel: "preview"`), then the same call
   again with `approvalId` once a workspace owner approved.
 - Expected answer: the first promote answers `ok: false`, `status: "approval-required"`,

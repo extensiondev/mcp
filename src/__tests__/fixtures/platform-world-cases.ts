@@ -116,7 +116,7 @@ export const WORLD_CASES: Record<string, WorldCase[]> = {
       },
     },
   ],
-  extension_release_status: [
+  extension_release_read: [
     { name: "releases", args: { include: ["releases"], ...api } },
     { name: "runs", args: { include: ["runs"], ...api } },
   ],

@@ -94,13 +94,13 @@ describe("440: a dead EXTENSION_MCP_ENGINE_DIR warns on every answer, not only t
     delete process.env[ENGINE_DIR_ENV];
     delete process.env[ENGINE_BIN_ENV];
 
-    expect(overrideLines(envelopeObject({ ok: true, command: "extension_logs", status: "read" }).warnings)).toEqual([]);
+    expect(overrideLines(envelopeObject({ ok: true, command: "extension_logs_read", status: "read" }).warnings)).toEqual([]);
 
     const engine = tmp("mcp-dead-override-engine-");
     putEngine(engine);
     process.env[ENGINE_DIR_ENV] = engine;
 
-    expect(overrideLines(envelopeObject({ ok: true, command: "extension_logs", status: "read" }).warnings)).toEqual([]);
+    expect(overrideLines(envelopeObject({ ok: true, command: "extension_logs_read", status: "read" }).warnings)).toEqual([]);
   });
 
   it("a path fixed while the server runs clears the line on the next answer, and a path that dies brings it back", () => {
@@ -108,15 +108,15 @@ describe("440: a dead EXTENSION_MCP_ENGINE_DIR warns on every answer, not only t
     process.env[ENGINE_DIR_ENV] = engine;
     delete process.env[ENGINE_BIN_ENV];
 
-    expect(overrideLines(envelopeObject({ ok: true, command: "extension_logs", status: "read" }).warnings)).toEqual([dead(engine)]);
+    expect(overrideLines(envelopeObject({ ok: true, command: "extension_logs_read", status: "read" }).warnings)).toEqual([dead(engine)]);
 
     putEngine(engine);
 
-    expect(overrideLines(envelopeObject({ ok: true, command: "extension_logs", status: "read" }).warnings)).toEqual([]);
+    expect(overrideLines(envelopeObject({ ok: true, command: "extension_logs_read", status: "read" }).warnings)).toEqual([]);
 
     fs.rmSync(path.join(engine, "bin"), { recursive: true, force: true });
 
-    expect(overrideLines(envelopeObject({ ok: true, command: "extension_logs", status: "read" }).warnings)).toEqual([dead(engine)]);
+    expect(overrideLines(envelopeObject({ ok: true, command: "extension_logs_read", status: "read" }).warnings)).toEqual([dead(engine)]);
   });
 
   it("a dead EXTENSION_MCP_ENGINE_BIN names that variable", () => {
@@ -124,7 +124,7 @@ describe("440: a dead EXTENSION_MCP_ENGINE_DIR warns on every answer, not only t
     const bin = path.join(tmp("mcp-dead-override-bin-"), "bin", "extension.cjs");
     process.env[ENGINE_BIN_ENV] = bin;
 
-    expect(overrideLines(envelopeObject({ ok: true, command: "extension_logs", status: "read" }).warnings)).toEqual([dead(bin, ENGINE_BIN_ENV)]);
+    expect(overrideLines(envelopeObject({ ok: true, command: "extension_logs_read", status: "read" }).warnings)).toEqual([dead(bin, ENGINE_BIN_ENV)]);
   });
 
   it("the server instructions name the dead override at start, before the platform text, and never a live one", () => {

@@ -115,7 +115,7 @@ function storedNotes(stored: unknown): string[] {
 export const schema = {
   name: "extension_project_create",
   description:
-    "Create an extension.dev project from a folder (projectPath, uploaded, no push; again: re-seed and rebuild) or a GitHub repo, BEFORE extension_auth_login. The first call answers a URL a signed-in workspace member approves; resume with deviceCode and waitSeconds, the login is stored too. The first build spends one build of the workspace's monthly allowance, build command exactly as stored. extension_create, extension_templates and extension_add_feature work on local folders.",
+    "Create an extension.dev project from a folder (projectPath, uploaded, no push; again: re-seed and rebuild) or a GitHub repo, BEFORE extension_auth_login. The first call answers a URL a signed-in workspace member approves; resume with deviceCode and waitSeconds, the login is stored too. The first build spends one build of the workspace's monthly allowance, build command exactly as stored. extension_create, extension_templates_read and extension_feature_plan work locally.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -1277,7 +1277,7 @@ async function sendCreate(
         : `extension_builds_read (action: list, project: '${ref}') until its ${buildWord} reads green`
       : ctx.source.kind === "upload"
         ? `extension_builds_read (action: list, project: '${ref}') until a build is listed`
-        : `extension_release_status (include: ['releases'], project: '${ref}') until a build is listed`;
+        : `extension_release_read (include: ['releases'], project: '${ref}') until a build is listed`;
   const uploadWords = ctx.source.kind === "upload" ? `the upload of ${ctx.source.root} (${uploaded?.files ?? ctx.source.files} files, ${megabytes(uploaded?.bytes ?? ctx.source.bytes)} zipped), nothing was pushed` : "";
   const opening = reseeded
     ? `Project ${ref} was re-seeded from ${uploadWords}: the platform wrote ${reseedFiles.written} files and removed ${reseedFiles.removed} the new archive no longer holds, and created nothing, since the project already existed.`
@@ -1443,7 +1443,7 @@ function createdByRead(found: ProjectFoundByRead, source: CreateSource, apiBase:
       firstBuild: firstBuildValue({ state: "unsaid" }),
       nextSteps: [
         `extension_auth_login (action: login, project: '${ref}')`,
-        `extension_release_status (include: ['releases'], project: '${ref}') until a build is listed, then extension_publish`,
+        `extension_release_read (include: ['releases'], project: '${ref}') until a build is listed, then extension_publish`,
       ],
     },
     hint: `Project ${ref} exists: the platform still answers this grant's request as creating, but a read with the stored login for ${found.readWith} finds the project, so the create landed and nothing was sent again. No token came with that read, so one more approval is needed: extension_auth_login (action: login, project: '${ref}') to mint the project token. The provisioning grant is no longer kept on this machine. ${madeSentence(links)}`,

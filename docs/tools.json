@@ -4,40 +4,6 @@
   "count": 51,
   "tools": [
     {
-      "name": "extension_add_feature",
-      "tier": "build",
-      "group": "local",
-      "description": "Plan the surface before adding an options page, a popup, a side panel, a content script, a devtools panel, a new tab page or a background script. It lists manifest additions and new files and changes nothing; then validate the manifest, extension_build, extension_dev. New project: extension_create; templates: extension_templates; extension.dev: extension_project_create.",
-      "gate": "none",
-      "samplePrompt": "Add an options page to this extension",
-      "readOnly": true,
-      "destructive": false,
-      "idempotent": true,
-      "openWorld": false,
-      "untrusted": false,
-      "inputs": [
-        {
-          "name": "projectPath",
-          "type": "string",
-          "required": true,
-          "description": "The extension's folder (manifest.json or package.json)."
-        },
-        {
-          "name": "feature",
-          "type": "\"sidebar\" | \"popup\" | \"options\" | \"content-script\" | \"background\" | \"newtab\" | \"devtools\"",
-          "required": true,
-          "description": "Surface to plan; decides the manifest keys and files listed."
-        },
-        {
-          "name": "framework",
-          "type": "\"react\" | \"vue\" | \"svelte\" | \"preact\" | \"vanilla\"",
-          "required": false,
-          "default": "react",
-          "description": "UI framework the planned files use."
-        }
-      ]
-    },
-    {
       "name": "extension_analyze",
       "tier": "see",
       "group": "extras",
@@ -116,7 +82,7 @@
       "name": "extension_approvals_request",
       "tier": "platform",
       "group": "platform",
-      "description": "Request a workspace owner's approval of one act on extension.dev: a store submit, a release, a public visibility or channel, a slug rename or a share revoke. Nothing runs until the owner approves it. Answers value.approvalId, value.approvalUrl and value.runWhenApproved, the call to make once approved; extension_submit and extension_release_promote run acts, extension_release_status reads.",
+      "description": "Request a workspace owner's approval of one act on extension.dev: a store submit, a release, a public visibility or channel, a slug rename or a share revoke. Nothing runs until the owner approves it. Answers value.approvalId, value.approvalUrl and value.runWhenApproved, the call to make once approved; extension_submit and extension_release_promote run acts, extension_release_read reads.",
       "gate": "the server started with --features=local,platform, and a login; never runs the act: it asks a workspace owner (a member for a share revoke) to approve a submit, release, public visibility or channel, slug rename or share revoke, and the approved call runs through the act tool",
       "samplePrompt": "Ask the owner to approve submitting the latest build to Chrome",
       "readOnly": false,
@@ -183,7 +149,7 @@
       "name": "extension_assert",
       "tier": "test",
       "group": "local",
-      "description": "Run a test stage on an extension_dev or extension_start session: pass, fail, not ready (a precondition) or inconclusive per expectation, in one call; extension_dom_snapshot and extension_logs answer raw state instead. Debug-port checks: extension_start allowControl:true; content-script-injected and console-errors-empty: extension_dev only.",
+      "description": "Run a test stage on an extension_dev or extension_start session: pass, fail, not ready (a precondition) or inconclusive per expectation, in one call; extension_dom_snapshot and extension_logs_read answer raw state instead. Debug-port checks: extension_start allowControl:true; content-script-injected and console-errors-empty: extension_dev only.",
       "gate": "a live dev or start session",
       "samplePrompt": "Check that the worker booted, the popup rendered and the console is clean",
       "readOnly": false,
@@ -732,7 +698,7 @@
       "name": "extension_create",
       "tier": "build",
       "group": "local",
-      "description": "Create a new extension from a template (extension_templates), plain JavaScript too; it may init git. Answers the project path; it is verified, so the next step is extension_dev, not a build. extension_add_feature adds to an existing project; extension_project_create puts a folder on extension.dev. Sends a draft_seeded event (off: readme Telemetry section).",
+      "description": "Create a new extension from a template (extension_templates_read), plain JavaScript too; it may init git. Answers the project path, verified, so the next step is extension_dev, not a build. extension_feature_plan adds to an existing project; extension_project_create puts a folder on extension.dev. Sends a draft_seeded event (off: readme Telemetry section).",
       "gate": "none",
       "samplePrompt": "Create a new tab extension with React in ./my-newtab",
       "readOnly": false,
@@ -942,7 +908,7 @@
       "name": "extension_docs_search",
       "tier": "build",
       "group": "local",
-      "description": "Search the Extension.js and extension.dev docs (free) for a WebExtension API, a manifest key, a permission or a browser difference. Answers matching pages with URLs and snippets to cite; extension_templates answers code to start from. An empty answer means the docs hold no match.",
+      "description": "Search the Extension.js and extension.dev docs (free) for a WebExtension API, a manifest key, a permission or a browser difference. Answers matching pages with URLs and snippets to cite; extension_templates_read has starter code. An empty answer means the docs hold no match.",
       "gate": "none",
       "samplePrompt": "How does Firefox handle the sidebar API? Search the docs before you answer",
       "readOnly": true,
@@ -976,7 +942,7 @@
       "name": "extension_doctor",
       "tier": "see",
       "group": "local",
-      "description": "Diagnose a dev session leg by leg, each with its remediation. Answers each check and value.capabilities (WebGPU, cross-origin isolation); with no projectPath it checks Node.js, the Extension.js CLI and the template cache. extension_logs answers the extension's own console instead.",
+      "description": "Diagnose a dev session leg by leg, each with its remediation. Answers each check and value.capabilities (WebGPU, cross-origin isolation); with no projectPath it checks Node.js, the Extension.js CLI and the template cache. extension_logs_read answers the extension's own console instead.",
       "gate": "a live dev or start session",
       "samplePrompt": "The session looks stuck. Diagnose it",
       "readOnly": true,
@@ -1003,7 +969,7 @@
       "name": "extension_dom_snapshot",
       "tier": "see",
       "group": "local",
-      "description": "Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port, listTabs). Answers counts, html or the visible interactive elements with selectors; extension_inspect answers a web page in depth, extension_element_act acts, extension_eval runs code, extension_logs answers console history.",
+      "description": "Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or visible interactive elements with selectors; extension_inspect answers a web page in depth, extension_element_act acts, extension_eval runs code, extension_logs_read has console history.",
       "gate": "a dev session, which carries control unless started with allowControl: false",
       "samplePrompt": "Snapshot the popup and tell me what it rendered",
       "readOnly": true,
@@ -1103,7 +1069,7 @@
       "name": "extension_element_act",
       "tier": "act",
       "group": "local",
-      "description": "Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, with no caller code and no allowEval. Answers the element's state after the act; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs read, extension_eval runs code. Chromium only.",
+      "description": "Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, with no caller code and no allowEval. Answers the element's state after the act; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only.",
       "gate": "a live Chromium dev or start session with its debug port; no allowEval",
       "samplePrompt": "Click the Save button in the popup",
       "readOnly": false,
@@ -1291,7 +1257,7 @@
       "name": "extension_eval",
       "tier": "act",
       "group": "local",
-      "description": "Evaluate JavaScript in an extension's background, surface, content script, page or targetId. Answers the value; extension_element_act acts, extension_dom_snapshot and extension_inspect read, without code; extension_logs answers logs. Needs allowEval:true at launch (by hand: --allow-eval), the debug port included; runs carry a user gesture. Safari: pages only; extension_logs reads the background.",
+      "description": "Evaluate JavaScript in an extension's background, surface, content script, page or targetId. Answers the value; extension_element_act acts, extension_dom_snapshot, extension_inspect and extension_logs_read read without code. Needs allowEval:true at launch (by hand: --allow-eval), the debug port included; runs carry a user gesture. Safari: pages only; extension_logs_read reads the background.",
       "gate": "a session started with allowEval: true on extension_dev",
       "samplePrompt": "Evaluate chrome.runtime.id in the background and in the popup",
       "readOnly": false,
@@ -1364,10 +1330,44 @@
       ]
     },
     {
+      "name": "extension_feature_plan",
+      "tier": "build",
+      "group": "local",
+      "description": "Plan the surface before adding an options page, a popup, a side panel, a content script, a devtools panel, a new tab page or a background script. It lists manifest additions and new files and changes nothing; then validate the manifest, extension_build, extension_dev. New project: extension_create; templates: extension_templates_read; extension.dev: extension_project_create.",
+      "gate": "none",
+      "samplePrompt": "Add an options page to this extension",
+      "readOnly": true,
+      "destructive": false,
+      "idempotent": true,
+      "openWorld": false,
+      "untrusted": false,
+      "inputs": [
+        {
+          "name": "projectPath",
+          "type": "string",
+          "required": true,
+          "description": "The extension's folder (manifest.json or package.json)."
+        },
+        {
+          "name": "feature",
+          "type": "\"sidebar\" | \"popup\" | \"options\" | \"content-script\" | \"background\" | \"newtab\" | \"devtools\"",
+          "required": true,
+          "description": "Surface to plan; decides the manifest keys and files listed."
+        },
+        {
+          "name": "framework",
+          "type": "\"react\" | \"vue\" | \"svelte\" | \"preact\" | \"vanilla\"",
+          "required": false,
+          "default": "react",
+          "description": "UI framework the planned files use."
+        }
+      ]
+    },
+    {
       "name": "extension_inspect",
       "tier": "see",
       "group": "local",
-      "description": "Inspect a web page or targetId in a running session, first navigating a tab to url when given: its HTML, DOM, console and CSS selector counts, closed shadow roots included. Answers html, dom and console; extension_dom_snapshot answers an extension surface, extension_element_act acts on one element, extension_eval runs code, extension_logs answers console history. Firefox: agent bridge, allowEval.",
+      "description": "Inspect a web page or targetId in a running session, first navigating a tab to url when given: its HTML, DOM, console and CSS selector counts, closed shadow roots too. Answers html, dom and console; extension_dom_snapshot answers an extension surface, extension_element_act acts on one element, extension_eval runs code, extension_logs_read answers console history. Firefox: agent bridge, allowEval.",
       "gate": "a live dev or start session",
       "samplePrompt": "Read the DOM the content script injected on the cart page, shadow roots included",
       "readOnly": false,
@@ -1434,7 +1434,7 @@
       ]
     },
     {
-      "name": "extension_list_extensions",
+      "name": "extension_installed_read",
       "tier": "see",
       "group": "extras",
       "description": "List the extensions installed in a running session's browser, read-only; the project's own row has ownExtension:true. Answers id, name and version per row; extension_doctor diagnoses a session that fails.",
@@ -1461,7 +1461,7 @@
       ]
     },
     {
-      "name": "extension_logs",
+      "name": "extension_logs_read",
       "tier": "see",
       "group": "local",
       "description": "Read a dev session's console from every context in one timeline, or follow:true for live lines after the replayed ones. Answers past events with a seq to poll; extension_inspect and extension_dom_snapshot answer what shows now, extension_element_act acts, extension_eval runs code. Works on a `npx extension dev` run by hand (follow needs --allow-control there); not on extension_start.",
@@ -1926,7 +1926,7 @@
       "name": "extension_project_create",
       "tier": "platform",
       "group": "platform",
-      "description": "Create an extension.dev project from a folder (projectPath, uploaded, no push; again: re-seed and rebuild) or a GitHub repo, BEFORE extension_auth_login. The first call answers a URL a signed-in workspace member approves; resume with deviceCode and waitSeconds, the login is stored too. The first build spends one build of the workspace's monthly allowance, build command exactly as stored. extension_create, extension_templates and extension_add_feature work on local folders.",
+      "description": "Create an extension.dev project from a folder (projectPath, uploaded, no push; again: re-seed and rebuild) or a GitHub repo, BEFORE extension_auth_login. The first call answers a URL a signed-in workspace member approves; resume with deviceCode and waitSeconds, the login is stored too. The first build spends one build of the workspace's monthly allowance, build command exactly as stored. extension_create, extension_templates_read and extension_feature_plan work locally.",
       "gate": "the server started with --features=local,platform",
       "samplePrompt": "Create the extension.dev project for this build under acme",
       "readOnly": false,
@@ -2148,7 +2148,7 @@
       "name": "extension_release_promote",
       "tier": "platform",
       "group": "platform",
-      "description": "Release a build to a channel on extension.dev, cut a version-bump pull request, or roll a channel back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. Preview takes any build; Stable and every other channel take Stable builds. Tokens live 7 days. Stores are extension_submit; extension_release_status answers where things stand.",
+      "description": "Release a build to a channel on extension.dev, cut a version-bump pull request, or roll a channel back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. Preview takes any build; Stable and every other channel take Stable builds. Tokens live 7 days. Stores are extension_submit; extension_release_read answers where things stand.",
       "gate": "the server started with --features=local,platform, and a login; every release, cut and rollback needs a workspace owner's approval",
       "samplePrompt": "Release build 3f2a1c to Preview",
       "readOnly": false,
@@ -2233,7 +2233,7 @@
       ]
     },
     {
-      "name": "extension_release_status",
+      "name": "extension_release_read",
       "tier": "platform",
       "group": "platform",
       "description": "Read where a project stands on extension.dev: channels, builds, store submissions and reviews, history, rollout and listings. Answers the sections include names. Read-only; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.",
@@ -2605,7 +2605,7 @@
       "name": "extension_start",
       "tier": "run",
       "group": "local",
-      "description": "Run the PRODUCTION build in a browser, as it ships; no hot reload or extension_logs. Bridge verbs need allowControl:true: extension_open, extension_reload and the readers (Extension.js 4.1.34 or later; older is refused as engine-unsupported). extension_dev runs the dev build; extension_wait follows wait:false; extension_stop ends it. Answers the session's ports.",
+      "description": "Run the PRODUCTION build in a browser, as it ships; no hot reload or extension_logs_read. Bridge verbs need allowControl:true: extension_open, extension_reload and the readers (Extension.js 4.1.34 or later; older is refused as engine-unsupported). extension_dev runs the dev build; extension_wait follows wait:false; extension_stop ends it. Answers the session's ports.",
       "gate": "none",
       "samplePrompt": "Launch the production build in Edge",
       "readOnly": false,
@@ -2932,10 +2932,68 @@
       ]
     },
     {
+      "name": "extension_submission_read",
+      "tier": "platform",
+      "group": "platform",
+      "description": "Read a project's store state: preflight answers what each store needs, status the submissions, dry-run a rehearsed submit. extension_approvals_request asks approvals; extension_submit runs them.",
+      "gate": "the server started with --features=local,platform, and a login; dryRun: false, cancel, rollout, release, publish, sync-listing and configure-store need a workspace owner's approval",
+      "samplePrompt": "Is my extension ready for the Chrome Web Store?",
+      "readOnly": true,
+      "destructive": false,
+      "idempotent": true,
+      "openWorld": true,
+      "untrusted": true,
+      "inputs": [
+        {
+          "name": "action",
+          "type": "\"preflight\" | \"status\" | \"dry-run\"",
+          "required": false,
+          "default": "preflight",
+          "description": "preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed."
+        },
+        {
+          "name": "project",
+          "type": "string",
+          "required": false,
+          "description": "'<workspace>/<project>' login to use when several are stored."
+        },
+        {
+          "name": "browsers",
+          "type": "array of \"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
+          "required": false,
+          "description": "The stores to read."
+        },
+        {
+          "name": "buildSha",
+          "type": "string",
+          "required": false,
+          "description": "Commit sha of a completed platform build (extension_builds_read)."
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "required": false,
+          "description": "Label; default the built manifest's version."
+        },
+        {
+          "name": "detail",
+          "type": "boolean | array",
+          "required": false,
+          "description": "true, or [\"chrome\", \"safari.subtitle\"], answers those readiness rows in full."
+        },
+        {
+          "name": "api",
+          "type": "string",
+          "required": false,
+          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+        }
+      ]
+    },
+    {
       "name": "extension_submit",
       "tier": "platform",
       "group": "platform",
-      "description": "Submit an extension.dev build to the Chrome, Firefox, Edge and Safari stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_submit_read answers the preflight and dry runs, extension_release_status reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.",
+      "description": "Submit an extension.dev build to the Chrome, Firefox, Edge and Safari stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_submission_read answers preflight and dry runs, extension_release_read reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.",
       "gate": "the server started with --features=local,platform, and a login; dryRun: false, cancel, rollout, release, publish, sync-listing and configure-store need a workspace owner's approval",
       "samplePrompt": "Dry run a Chrome and Firefox store submission of the latest build",
       "readOnly": false,
@@ -2949,7 +3007,7 @@
           "type": "\"submit\" | \"sync-listing\" | \"cancel\" | \"rollout\" | \"release\" | \"publish\" | \"review\" | \"configure-store\" | \"connect\" | \"first-submission\" | \"mint-signing\"",
           "required": false,
           "default": "submit",
-          "description": "An act with no approvalId runs nothing and asks the owner's approval, answering its link; submit with dryRun true rehearses and extension_submit_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the platform the key. first-submission: a first Chrome, Edge, Firefox or App Store (Safari) listing. mint-signing (Safari): register the bundle id, mint certificates and profiles."
+          "description": "An act with no approvalId runs nothing and asks the owner's approval, answering its link; submit with dryRun true rehearses; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the platform the key. first-submission: a first Chrome, Edge, Firefox or App Store (Safari) listing. mint-signing (Safari): register the bundle id, mint certificates and profiles."
         },
         {
           "name": "project",
@@ -3074,68 +3132,10 @@
       ]
     },
     {
-      "name": "extension_submit_read",
-      "tier": "platform",
-      "group": "platform",
-      "description": "Read a project's store state: preflight answers what each store needs, status the submissions, dry-run a rehearsed submit. extension_approvals_request asks approvals; extension_submit runs them.",
-      "gate": "the server started with --features=local,platform, and a login; dryRun: false, cancel, rollout, release, publish, sync-listing and configure-store need a workspace owner's approval",
-      "samplePrompt": "Is my extension ready for the Chrome Web Store?",
-      "readOnly": true,
-      "destructive": false,
-      "idempotent": true,
-      "openWorld": true,
-      "untrusted": true,
-      "inputs": [
-        {
-          "name": "action",
-          "type": "\"preflight\" | \"status\" | \"dry-run\"",
-          "required": false,
-          "default": "preflight",
-          "description": "preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed."
-        },
-        {
-          "name": "project",
-          "type": "string",
-          "required": false,
-          "description": "'<workspace>/<project>' login to use when several are stored."
-        },
-        {
-          "name": "browsers",
-          "type": "array of \"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
-          "required": false,
-          "description": "The stores to read."
-        },
-        {
-          "name": "buildSha",
-          "type": "string",
-          "required": false,
-          "description": "Commit sha of a completed platform build (extension_builds_read)."
-        },
-        {
-          "name": "version",
-          "type": "string",
-          "required": false,
-          "description": "Label; default the built manifest's version."
-        },
-        {
-          "name": "detail",
-          "type": "boolean | array",
-          "required": false,
-          "description": "true, or [\"chrome\", \"safari.subtitle\"], answers those readiness rows in full."
-        },
-        {
-          "name": "api",
-          "type": "string",
-          "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
-        }
-      ]
-    },
-    {
-      "name": "extension_templates",
+      "name": "extension_templates_read",
       "tier": "build",
       "group": "local",
-      "description": "Browse the template catalog or read a template's files. Answers slugs with surfaces and framework, or file contents; extension_create makes a project from one, extension_add_feature plans a surface in an existing project, extension_project_create puts a folder on extension.dev. Slugs: 'javascript' (plain), 'typescript', shadcn 'sidebar-shadcn'; AI templates tag 'ai'.",
+      "description": "Browse the template catalog or read a template's files. Answers slugs with surfaces and framework, or file contents; extension_create makes a project from one, extension_feature_plan plans a surface in an existing project, extension_project_create puts a folder on extension.dev. Slugs: 'javascript' (plain), 'typescript', shadcn 'sidebar-shadcn'; AI templates tag 'ai'.",
       "gate": "none",
       "samplePrompt": "Which templates have a side panel? Show me the source of the best one",
       "readOnly": true,

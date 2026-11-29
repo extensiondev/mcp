@@ -31,7 +31,7 @@ async function read(args: Record<string, unknown> = {}) {
   return JSON.parse(await handler({ projectPath: dir, browser: "chrome", ...args } as never));
 }
 
-describe("extension_logs says when the file it read is not the whole run", () => {
+describe("extension_logs_read says when the file it read is not the whole run", () => {
   it("names a rotated file and where the earlier events went", async () => {
     writeLog(logFile("run-1", [logEvent("background", "info", ["later"], { seq: 50001 })], "run-1"));
 
@@ -83,7 +83,7 @@ describe("extension_logs says when the file it read is not the whole run", () =>
   });
 });
 
-describe("679: extension_logs judges the contract's engine pid by its start time too", () => {
+describe("679: extension_logs_read judges the contract's engine pid by its start time too", () => {
   afterEach(() => {
     removeSession(dir, "chrome");
   });

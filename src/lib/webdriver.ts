@@ -15,14 +15,14 @@ import { cutAt, dropTrailing } from "./linear-text";
 import type { ReadyContract } from "./types";
 
 const SAFARI_LOG_FALLBACK =
-  "Without one, the dev session's log file is still read: extension_logs and the log-based assertions see what the extension writes once it is enabled.";
+  "Without one, the dev session's log file is still read: extension_logs_read and the log-based assertions see what the extension writes once it is enabled.";
 
 export function webdriverSessionMissingHint(reason: string | null): string {
   if (reason) {
     return `The dev session opened no safaridriver session: ${reason}. Fix that, then restart extension_dev --browser=safari so it opens one. ${SAFARI_LOG_FALLBACK}`;
   }
 
-  return `ready.json records no safaridriver session (webdriverPort and webdriverSessionId) and no reason for its absence. The engine's Safari launcher stamps the session, or why it opened none, only once it reaches its WebDriver step: after the app opens and the extension is enabled, and the session request alone waits up to 30 s. A contract with neither means that step has not concluded yet, or the launcher never reached it (an enable step that is still waiting, a session that is not a dev session, or an engine older than Extension.js 4.1.32). extension_logs shows the launcher's last line; call again in 30 s, and a run that stays without either needs extension_dev again with replace: true. ${SAFARI_LOG_FALLBACK}`;
+  return `ready.json records no safaridriver session (webdriverPort and webdriverSessionId) and no reason for its absence. The engine's Safari launcher stamps the session, or why it opened none, only once it reaches its WebDriver step: after the app opens and the extension is enabled, and the session request alone waits up to 30 s. A contract with neither means that step has not concluded yet, or the launcher never reached it (an enable step that is still waiting, a session that is not a dev session, or an engine older than Extension.js 4.1.32). extension_logs_read shows the launcher's last line; call again in 30 s, and a run that stays without either needs extension_dev again with replace: true. ${SAFARI_LOG_FALLBACK}`;
 }
 
 export function readWebDriverUnavailableReason(
@@ -112,7 +112,7 @@ export function webdriverSessionEndedMessage(
   info: WebDriverSessionInfo,
   browser: string,
 ): string {
-  return `safaridriver on port ${info.port} answered that the dev session's WebDriver session ${info.sessionId} is no longer valid ("invalid session id"). Safari ends an automation session when someone interacts with its automation window (a click or a keystroke there, such as reaching Settings from it), or when that window or Safari closes. The dev server and the extension can still be running, and extension_logs still reads what the extension logs, but every read that goes through that session (extension_eval context "page", extension_open url, extension_dom_snapshot, the content-script assertions) cannot reach the ${browser} window until the session is opened again.`;
+  return `safaridriver on port ${info.port} answered that the dev session's WebDriver session ${info.sessionId} is no longer valid ("invalid session id"). Safari ends an automation session when someone interacts with its automation window (a click or a keystroke there, such as reaching Settings from it), or when that window or Safari closes. The dev server and the extension can still be running, and extension_logs_read still reads what the extension logs, but every read that goes through that session (extension_eval context "page", extension_open url, extension_dom_snapshot, the content-script assertions) cannot reach the ${browser} window until the session is opened again.`;
 }
 
 export function webdriverSessionEndedHint(browser: string): string {

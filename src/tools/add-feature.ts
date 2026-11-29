@@ -18,14 +18,14 @@ import {
 import { envelope } from "../lib/envelope";
 import { findProjectManifest, jsonReadFailure } from "../lib/manifest-path";
 
-const COMMAND = "extension_add_feature";
+const COMMAND = "extension_feature_plan";
 
 const EXAMPLES_TREE_BASE = `https://github.com/extension-js/examples/tree/${PINNED_COMMIT}/examples`;
 
 export const schema = {
-  name: "extension_add_feature",
+  name: "extension_feature_plan",
   description:
-    "Plan the surface before adding an options page, a popup, a side panel, a content script, a devtools panel, a new tab page or a background script. It lists manifest additions and new files and changes nothing; then validate the manifest, extension_build, extension_dev. New project: extension_create; templates: extension_templates; extension.dev: extension_project_create.",
+    "Plan the surface before adding an options page, a popup, a side panel, a content script, a devtools panel, a new tab page or a background script. It lists manifest additions and new files and changes nothing; then validate the manifest, extension_build, extension_dev. New project: extension_create; templates: extension_templates_read; extension.dev: extension_project_create.",
   inputSchema: {
     type: "object" as const,
     properties: {

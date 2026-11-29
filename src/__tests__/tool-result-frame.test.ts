@@ -29,7 +29,7 @@ describe("toolResultFrame maps the envelope verdict onto the transport flag", ()
   it("leaves a succeeding envelope (ok:true) unflagged", () => {
     const text = envelope({
       ok: true,
-      command: "extension_templates",
+      command: "extension_templates_read",
       status: "listed",
       value: { count: 52 },
     });

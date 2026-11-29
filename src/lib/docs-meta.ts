@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { TOOL_TWINS } from "./tool-twins";
+import { TOOL_RENAMES, TOOL_TWINS } from "./tool-twins";
 
 export type DocsTier = "build" | "run" | "see" | "test" | "act" | "browsers" | "platform";
 
@@ -27,9 +27,9 @@ const EXTRAS = "the server started with extras in --features, as in --features=l
 
 export const TOOL_DOCS: Record<string, ToolDocsMeta> = {
   extension_create: { tier: "build", gate: NONE, samplePrompt: "Create a new tab extension with React in ./my-newtab" },
-  extension_templates: { tier: "build", gate: NONE, samplePrompt: "Which templates have a side panel? Show me the source of the best one" },
+  extension_templates_read: { tier: "build", gate: NONE, samplePrompt: "Which templates have a side panel? Show me the source of the best one" },
   extension_docs_search: { tier: "build", gate: NONE, samplePrompt: "How does Firefox handle the sidebar API? Search the docs before you answer" },
-  extension_add_feature: { tier: "build", gate: NONE, samplePrompt: "Add an options page to this extension" },
+  extension_feature_plan: { tier: "build", gate: NONE, samplePrompt: "Add an options page to this extension" },
   extension_build: { tier: "build", gate: NONE, samplePrompt: "Build this extension for Chrome and Firefox" },
   extension_dev: { tier: "run", gate: NONE, samplePrompt: "Run my extension in Chrome and let me act on it" },
   extension_start: { tier: "run", gate: NONE, samplePrompt: "Launch the production build in Edge" },
@@ -41,8 +41,8 @@ export const TOOL_DOCS: Record<string, ToolDocsMeta> = {
   extension_inspect: { tier: "see", gate: SESSION, samplePrompt: "Read the DOM the content script injected on the cart page, shadow roots included" },
   extension_dom_snapshot: { tier: "see", gate: CONTROL, samplePrompt: "Snapshot the popup and tell me what it rendered" },
   extension_screenshot: { tier: "see", gate: SESSION, samplePrompt: "Open the popup and take a screenshot of it for the store listing" },
-  extension_list_extensions: { tier: "see", gate: `${EXTRAS}; ${SESSION}`, samplePrompt: "Which extensions are loaded in the dev browser right now?" },
-  extension_logs: { tier: "see", gate: SESSION, samplePrompt: "Show me every log line since the session started, in order" },
+  extension_installed_read: { tier: "see", gate: `${EXTRAS}; ${SESSION}`, samplePrompt: "Which extensions are loaded in the dev browser right now?" },
+  extension_logs_read: { tier: "see", gate: SESSION, samplePrompt: "Show me every log line since the session started, in order" },
   extension_doctor: { tier: "see", gate: SESSION, samplePrompt: "The session looks stuck. Diagnose it" },
   extension_theme_verify: { tier: "see", gate: EXTRAS, samplePrompt: "Does this theme manifest paint the colors it declares?" },
   extension_assert: { tier: "test", gate: SESSION, samplePrompt: "Check that the worker booted, the popup rendered and the console is clean" },
@@ -65,7 +65,7 @@ export const TOOL_DOCS: Record<string, ToolDocsMeta> = {
   extension_approvals_request: { tier: "platform", gate: `${LOGIN}; never runs the act: it asks a workspace owner (a member for a share revoke) to approve a submit, release, public visibility or channel, slug rename or share revoke, and the approved call runs through the act tool`, samplePrompt: "Ask the owner to approve submitting the latest build to Chrome" },
   extension_builds: { tier: "platform", gate: LOGIN, samplePrompt: "Why did the last build fail? Show me the Firefox log" },
   extension_builds_act: { tier: "platform", gate: `${LOGIN}; a public channel audience needs a workspace owner's approval; delete-channel stays in the console`, samplePrompt: "Rebuild the last commit for Stable" },
-  extension_release_status: { tier: "platform", gate: LOGIN, samplePrompt: "Was the last Chrome submission approved?" },
+  extension_release_read: { tier: "platform", gate: LOGIN, samplePrompt: "Was the last Chrome submission approved?" },
   extension_approvals: { tier: "platform", gate: `${LOGIN}; revoke needs a token a workspace owner minted`, samplePrompt: "I approved that App Review submission by mistake, revoke it" },
   extension_workspace: { tier: "platform", gate: `${LOGIN} of any project in the workspace; settings and set-visibility need that project's own login; a public visibility needs a workspace owner's approval, and so does a slug rename`, samplePrompt: "How many builds has my workspace used this month, and which projects failed their last build?" },
 };
@@ -85,7 +85,7 @@ const TWIN_PROMPTS: Record<string, string> = {
   extension_auth_login: "Log this machine in to the acme/newtab project on extension.dev",
   extension_browsers_read: "Which browsers are installed here?",
   extension_browsers_install: "Install Firefox for the dev session",
-  extension_submit_read: "Is my extension ready for the Chrome Web Store?",
+  extension_submission_read: "Is my extension ready for the Chrome Web Store?",
   extension_builds_read: "Why did the last build fail? Show me the Firefox log",
   extension_builds_download: "Download the last Chrome build to this machine",
   extension_element_read: "Read the status line of the popup",
@@ -98,3 +98,5 @@ for (const twin of TOOL_TWINS) {
 
   TOOL_DOCS[twin.name] = { ...base, gate, samplePrompt: TWIN_PROMPTS[twin.name] ?? base.samplePrompt };
 }
+
+for (const [name, renamed] of Object.entries(TOOL_RENAMES)) TOOL_DOCS[name] = TOOL_DOCS[renamed]!;

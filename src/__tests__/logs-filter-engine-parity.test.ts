@@ -147,7 +147,7 @@ describe("level off means signals only here, while the engine read it as all thr
     expect(theirs).toEqual(engineTreatsOffAsNone() ? [] : everything);
   });
 
-  it("extension_logs treats off as logging disabled, signals only", () => {
+  it("extension_logs_read treats off as logging disabled, signals only", () => {
     const mine = select(makeFilter({ projectPath: "/p", level: "off" }));
     expect(mine).toEqual([7]);
   });

@@ -86,13 +86,13 @@ export function recordToRead(command: string, args: Args): string {
   const project = text(args.project);
   const named = project ? `, project: '${project}'` : "";
 
-  if (command === "extension_submit" || command === "extension_submit_check" || command === "extension_approvals_request" || command === "extension_publish") return `extension_submit_read (action: 'status'${named})`;
+  if (command === "extension_submit" || command === "extension_submit_check" || command === "extension_approvals_request" || command === "extension_publish") return `extension_submission_read (action: 'status'${named})`;
   if (command === "extension_builds") return `extension_builds_read (action: 'list'${named})`;
   if (command === "extension_shares") return `extension_shares_read (action: 'list'${named})`;
   if (command === "extension_approvals") return `extension_approvals_read (action: 'status'${named})`;
   if (command === "extension_workspace" || command === "extension_workspace_create" || command === "extension_project_create") return "extension_workspace_read (action: 'projects')";
 
-  return `extension_release_status${project ? ` (project: '${project}')` : ""}`;
+  return `extension_release_read${project ? ` (project: '${project}')` : ""}`;
 }
 
 function refusal(command: string, status: string, code: "E_PLATFORM" | "E_NETWORK" | "E_BAD_REQUEST", message: string, hint: string, value: Args): string {

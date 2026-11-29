@@ -95,7 +95,7 @@ describe("spawn failure never registers a phantom session", () => {
     const devAnswer = JSON.parse(await dev.handler({ wait: false, projectPath: project }));
     const startAnswer = JSON.parse(await start.handler({ wait: false, projectPath: project }));
 
-    expect(devAnswer.hint).toContain("Or run the session by hand: the project's own `npx extension dev --browser <b> --allow-control` (add --allow-eval for extension_eval) writes the same dist/extension-js/<browser>/ready.json contract, and extension_logs, extension_open and extension_eval then work on it.");
+    expect(devAnswer.hint).toContain("Or run the session by hand: the project's own `npx extension dev --browser <b> --allow-control` (add --allow-eval for extension_eval) writes the same dist/extension-js/<browser>/ready.json contract, and extension_logs_read, extension_open and extension_eval then work on it.");
     expect(startAnswer.hint).toContain("`npx extension start --browser <b> --allow-control`");
   });
 });

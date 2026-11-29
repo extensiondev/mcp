@@ -127,7 +127,7 @@ const STATUS_V3 = {
   },
 };
 
-describe("extension_release_status: registration + schema", () => {
+describe("extension_release_read: registration + schema", () => {
   it("mirrors release_list's project override contract", () => {
 
     const props = Object.keys(

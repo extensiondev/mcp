@@ -49,7 +49,7 @@ import * as browsers from "../tools/browsers";
 import * as doctor from "../tools/doctor";
 import * as docsSearch from "../tools/docs-search";
 import { forwardable } from "./hosted-forwarder";
-import { TOOL_TWINS, twinSchema } from "./tool-twins";
+import { TOOL_RENAMES, TOOL_TWINS, twinSchema } from "./tool-twins";
 
 import type { ToolModule } from "./tool-dispatch";
 
@@ -98,12 +98,22 @@ const baseTools: ToolModule[] = [
   docsSearch,
 ];
 
-export const tools: ToolModule[] = [
+const namedTools: ToolModule[] = [
   ...baseTools,
   ...TOOL_TWINS.map((twin): ToolModule => ({
     schema: twinSchema(twin, baseTools.find((tool) => tool.schema.name === twin.of)!.schema),
     handler: async () => {
       throw new Error(`${twin.name} is answered by ${twin.of}`);
+    },
+  })),
+];
+
+export const tools: ToolModule[] = [
+  ...namedTools,
+  ...Object.entries(TOOL_RENAMES).map(([name, renamed]): ToolModule => ({
+    schema: { ...namedTools.find((tool) => tool.schema.name === renamed)!.schema, name },
+    handler: async () => {
+      throw new Error(`${name} is answered by ${renamed}`);
     },
   })),
 ];

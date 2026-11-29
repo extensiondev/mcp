@@ -320,7 +320,7 @@ export function madeSentence(links: ActLink[]): string {
 }
 
 export function dispatchedHint(args: { acceptedAt: string; trackUrl: string; readCall?: string; readHow?: string }): string {
-  const read = args.readHow ?? `call ${args.readCall ?? "extension_release_status"} to read it`;
+  const read = args.readHow ?? `call ${args.readCall ?? "extension_release_read"} to read it`;
 
   return `The platform accepted the act at ${args.acceptedAt}; its record has not confirmed the result yet. Watch ${args.trackUrl}; ${read}.`;
 }

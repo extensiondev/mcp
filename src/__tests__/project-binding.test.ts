@@ -291,7 +291,7 @@ describe("ledger 252: with several logins stored, an unpinned platform call neve
   it("refuses a call that names neither project nor projectPath, and sends nothing", async () => {
     otherProcessesSignIn("rebeccat", "leon");
 
-    const out = await call("extension_release_status", { include: ["stores"], api: API });
+    const out = await call("extension_release_read", { include: ["stores"], api: API });
 
     expect(out.ok).toBe(false);
     expect(out.status).toBe("project-ambiguous");
@@ -351,7 +351,7 @@ describe("ledger 252: with several logins stored, an unpinned platform call neve
 
     expect(resolveCredential({ api: API }).ref).toEqual({ workspace: WORKSPACE, project: "leon" });
 
-    const out = await call("extension_release_status", { include: ["stores"], api: API });
+    const out = await call("extension_release_read", { include: ["stores"], api: API });
 
     expect(out.status).toBe("project-ambiguous");
     expect(lane.sentAnything()).toBe(false);
@@ -545,7 +545,7 @@ describe("ledger 252: with several logins stored, an unpinned platform call neve
     expect("file" in labeled && labeled.file).toBe("{projectPath}/src/STORE.md");
     expect(kernel.localListingOf({ projectPath: "{projectPath}", storeMdFile: "src/STORE.md", storeMd: null, chromeWebStoreMd: null, icons: {} }, "chrome")).toMatchObject({ problem: expect.stringMatching(/^No STORE\.md at \{projectPath\}\/src\/STORE\.md\. /) });
 
-    const parsed: kernel.ParsedFrame = { ok: false, command: "extension_release_status", status: "status-unavailable", error: null };
+    const parsed: kernel.ParsedFrame = { ok: false, command: "extension_release_read", status: "status-unavailable", error: null };
 
     expect(JSON.parse(kernel.reframed(parsed)).error.code).toBe("E_UNSPECIFIED");
     expect([...kernel.registeredKernelHooks()].sort()).toEqual(Object.keys(PLATFORM_KERNEL_HOOKS).sort());

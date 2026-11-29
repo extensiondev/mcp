@@ -37,7 +37,7 @@ async function read(browser: string): Promise<{ status: string; warnings: string
   return JSON.parse(await handler({ projectPath: dir, browser } as never));
 }
 
-describe("extension_logs on Safari names a background that is not connected instead of silence", () => {
+describe("extension_logs_read on Safari names a background that is not connected instead of silence", () => {
   it("says the background never connected when ready.json records no attach", async () => {
     writeModernContract(dir, "safari", { pid: process.pid, runId: "run-1", executorAttachedAt: undefined, runtime: undefined });
     headerOnly("safari");

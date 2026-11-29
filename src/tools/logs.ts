@@ -46,7 +46,7 @@ import {
 
 export { schema } from "./logs-schema";
 
-const TOOL = "extension_logs";
+const TOOL = "extension_logs_read";
 
 function capRecent(
   events: any[],
@@ -358,7 +358,7 @@ export function controlRefusal(
       code: "E_CONTROL_ENVELOPE",
       status: "control-channel-refused",
       message: `${preamble} That code is the broker rejecting the hello frame itself. This MCP dialed as a consumer with control envelope version ${sentVersion}, the version its pinned Extension.js speaks, and the role is one the broker always accepts, so the envelope version is the part that differs: the engine installed in this project is older or newer and speaks a different one. The session may be logging normally even though this read returned nothing.`,
-      hint: "Update the project's Extension.js so its control envelope matches this MCP's pinned engine, or read the file instead by calling extension_logs without follow. extension_doctor reports both versions.",
+      hint: "Update the project's Extension.js so its control envelope matches this MCP's pinned engine, or read the file instead by calling extension_logs_read without follow. extension_doctor reports both versions.",
     };
   }
 
@@ -376,7 +376,7 @@ export function controlRefusal(
       code: "E_NO_CONTROL_CHANNEL",
       status: "control-channel-unavailable",
       message: `${preamble} That code is what the pinned broker sends a CONTROLLER when the session runs without allowControl; this reader dialed as a consumer, which that broker never refuses this way, so the engine in this project closes consumers on a rule the pin does not have. Nothing is known about the session's logs from this read.`,
-      hint: "Read the file instead by calling extension_logs without follow, and compare the engine versions with extension_doctor; if the project's engine is the pin, relaunch the session with extension_dev without allowControl: false.",
+      hint: "Read the file instead by calling extension_logs_read without follow, and compare the engine versions with extension_doctor; if the project's engine is the pin, relaunch the session with extension_dev without allowControl: false.",
     };
   }
 
@@ -385,7 +385,7 @@ export function controlRefusal(
       code: "E_CONTROL_CHANNEL",
       status: "control-channel-dropped",
       message: `${preamble} That code means this reader fell far enough behind that the broker dropped it to protect itself. The session, the engine version and the control envelope are all fine: the log volume simply outran this follow window, and whatever came back stops at the moment of the drop rather than at the end of the window.`,
-      hint: "Narrow the query before following again (level, context, url or tab), lower followMs, or read the completed file by calling extension_logs without follow.",
+      hint: "Narrow the query before following again (level, context, url or tab), lower followMs, or read the completed file by calling extension_logs_read without follow.",
     };
   }
 
@@ -393,7 +393,7 @@ export function controlRefusal(
     code: "E_CONTROL_CHANNEL",
     status: "control-channel-refused",
     message: `${preamble} That code is an application-level refusal this MCP does not recognize, so the broker's own reason above is the whole diagnosis. It dialed as a consumer with control envelope version ${sentVersion}, the version its pinned Extension.js speaks; an engine newer than the pin can refuse for reasons this release has never seen.`,
-    hint: "Read the file instead by calling extension_logs without follow, and compare the engine versions with extension_doctor.",
+    hint: "Read the file instead by calling extension_logs_read without follow, and compare the engine versions with extension_doctor.",
   };
 }
 

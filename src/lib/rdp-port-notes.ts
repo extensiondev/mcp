@@ -12,7 +12,7 @@ export const RDP_READY_FLOOR = "4.1.39";
 
 export type RdpPortRead = { port: number | null; rdpPortError?: string } | null | undefined;
 
-export const RDP_PORT_ERROR_NEXT_STEP = "extension_logs shows the launcher's last lines, and extension_dev with replace: true starts a new session";
+export const RDP_PORT_ERROR_NEXT_STEP = "extension_logs_read shows the launcher's last lines, and extension_dev with replace: true starts a new session";
 
 export function rdpPortErrorReason(value: unknown): string {
   return typeof value === "string" ? dropTrailing(value.trim(), ".") : "";

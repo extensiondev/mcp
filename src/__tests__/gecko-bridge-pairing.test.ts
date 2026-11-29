@@ -197,7 +197,7 @@ describe("extension_inspect on Gecko (bridge inspection)", () => {
     expect(result.value.target).toEqual({ url: "https://example.com/", title: "Example" });
     expect(result.value.summary.extensionRootCount).toBe(1);
     expect(result.value.html).toContain("<body>hi</body>");
-    expect(String(result.warnings)).toContain("extension_logs");
+    expect(String(result.warnings)).toContain("extension_logs_read");
     const evalCall = calls.find(isEval)!;
     expect(evalCall[evalCall.indexOf("--context") + 1]).toBe("page");
     expect(evalCall[evalCall.indexOf("--url") + 1]).toBe("https://example.com/");
@@ -319,10 +319,10 @@ describe("extension_inspect on Gecko (bridge inspection)", () => {
       count: 2,
     });
 
-    expect(JSON.stringify(result.warnings)).not.toContain("extension_logs");
+    expect(JSON.stringify(result.warnings)).not.toContain("extension_logs_read");
   });
 
-  it("keeps the extension_logs fallback note on a pre-rdpPort engine", async () => {
+  it("keeps the extension_logs_read fallback note on a pre-rdpPort engine", async () => {
     mockRdpPort = null;
     actResponder = (cli) =>
       isEval(cli)
@@ -338,7 +338,7 @@ describe("extension_inspect on Gecko (bridge inspection)", () => {
     );
 
     expect(result.value.console).toBeUndefined();
-    expect(String(result.warnings)).toContain("extension_logs");
+    expect(String(result.warnings)).toContain("extension_logs_read");
   });
 
   it("walks closed shadow roots via a background executeScript eval", async () => {

@@ -43,7 +43,7 @@ import { FEATURE_GROUPS, TOOL_POLICY } from "../lib/tool-policy";
  * carrying only the parameters its own actions take, and the old names
  * answer unlisted; the default list fell from 24 tools to 19 with it.
  * Ledger 1143 raised it to 95,900 on 2026-11-25 for offset on
- * extension_templates, the only way to read the rows past a list cut at
+ * extension_templates_read, the only way to read the rows past a list cut at
  * the 40,000 character answer cap. */
 const PER_TOOL = 6_000;
 const WHOLE_LIST = 95_900;

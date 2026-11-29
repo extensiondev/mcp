@@ -11,9 +11,9 @@ import { readTemplateSource } from "./get-template-source";
 import { envelope } from "../lib/envelope";
 
 export const schema = {
-  name: "extension_templates",
+  name: "extension_templates_read",
   description:
-    "Browse the template catalog or read a template's files. Answers slugs with surfaces and framework, or file contents; extension_create makes a project from one, extension_add_feature plans a surface in an existing project, extension_project_create puts a folder on extension.dev. Slugs: 'javascript' (plain), 'typescript', shadcn 'sidebar-shadcn'; AI templates tag 'ai'.",
+    "Browse the template catalog or read a template's files. Answers slugs with surfaces and framework, or file contents; extension_create makes a project from one, extension_feature_plan plans a surface in an existing project, extension_project_create puts a folder on extension.dev. Slugs: 'javascript' (plain), 'typescript', shadcn 'sidebar-shadcn'; AI templates tag 'ai'.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -89,13 +89,13 @@ export async function handler(args: {
     if (!args.slug) {
       return envelope({
         ok: false,
-        command: "extension_templates",
+        command: "extension_templates_read",
         status: "bad-request",
         error: {
           code: "E_BAD_REQUEST",
           message: "action 'source' needs a slug.",
         },
-        hint: 'Call extension_templates with action: "list" to find one.',
+        hint: 'Call extension_templates_read with action: "list" to find one.',
       });
     }
 

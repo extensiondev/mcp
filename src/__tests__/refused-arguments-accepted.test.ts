@@ -104,7 +104,7 @@ describe("extension_auth login takes projectPath and resolves the project from i
   });
 });
 
-describe("extension_logs match answers only matching lines with the counts", () => {
+describe("extension_logs_read match answers only matching lines with the counts", () => {
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-461-logs-"));
     writeModernContract(dir, "chrome", { pid: process.pid, runId: "run-1" });

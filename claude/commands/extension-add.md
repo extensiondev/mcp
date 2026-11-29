@@ -18,9 +18,9 @@ Add a new feature surface to the current extension project. The user said: $ARGU
    - Detect the framework from existing dependencies in `package.json`
 
 2. **Get the reference pattern**
-   If MCP tool `extension_add_feature` is available, use it. It returns the exact manifest additions, files to create, and reference template.
+   If MCP tool `extension_feature_plan` is available, use it. It returns the exact manifest additions, files to create, and reference template.
 
-   If MCP tool `extension_templates` (`action: "source"`) is available, read the reference template source to get real implementation patterns.
+   If MCP tool `extension_templates_read` (`action: "source"`) is available, read the reference template source to get real implementation patterns.
 
 3. **Update manifest.json**
    Add the required fields to `src/manifest.json`. Use the extension.dev cross-browser format:

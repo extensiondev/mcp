@@ -50,12 +50,12 @@ async function call(args: Record<string, unknown>) {
     tools: [releaseStatus] as unknown as ToolModule[],
     options: { features: ["local", "platform"], noShip: false },
   });
-  const frame = await dispatch({ name: "extension_release_status", arguments: args });
+  const frame = await dispatch({ name: "extension_release_read", arguments: args });
 
   return JSON.parse(frame.content[0]?.text ?? "{}");
 }
 
-describe("extension_release_status include stores answers only the store named (ledger 443, seen again)", () => {
+describe("extension_release_read include stores answers only the store named (ledger 443, seen again)", () => {
   let tmp: string;
   let prevXdg: string | undefined;
   let prevFetch: typeof fetch;
