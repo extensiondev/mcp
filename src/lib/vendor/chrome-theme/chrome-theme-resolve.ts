@@ -548,3 +548,40 @@ export function resolveChromeTheme(
     caveats,
   };
 }
+
+/* @invariant
+ * A VISIBLY FOCUSED OMNIBOX RINGS IN THE ACCENT BLENDED AGAINST THE TOOLBAR
+ * AND SELECTS ON THE TONAL CONTAINER, BY THE SYSTEM SCHEME, UNDER A THEME.
+ * SOURCE-READ at refs/tags/157.0.8103.0: LocationBarView installs a
+ * FocusRing with no color id (location_bar_view.cc:240-259), so FocusRing
+ * paints GetCascadingAccentColor (focus_ring.cc:61-64), which is
+ * BlendForMinContrast of kColorFocusableBorderFocused against the cascading
+ * background at kMinimumVisibleContrastRatio 3 (cascading_property.cc:78-86),
+ * and ToolbarView sets that background to kColorToolbar
+ * (toolbar_view.cc:294-295). kColorFocusableBorderFocused is
+ * kColorSysStateFocusRing, Primary80 dark and Primary40 light
+ * (material_ui_color_mixer.cc:80, sys_color_mixer.cc:287-288). Under a
+ * custom theme omnibox_color_mixer.cc:300-303 selects in
+ * kColorTextfieldSelectionBackground, which is kColorSysTonalContainer
+ * (material_ui_color_mixer.cc:183-184), Secondary30 dark and Primary90 light
+ * (sys_color_mixer.cc:228-229), with the text in GetColorWithMaxContrast of
+ * it (core_default_color_mixer.cc:75-76). The focused fill is
+ * kColorOmniboxResultsBackground (location_bar_view.cc RefreshBackground).
+ * OBSERVED on the Real lane (Chrome for Testing 157.0.8103.0, Linux, the
+ * Extension.js theme's toolbar 30,30,32, parity-proof-2 p1-real-canvas-full,
+ * 2026-11-29, 2x, through the stream's lossy encoder): ring 25,98,214 light
+ * and 164,198,247 dark, selection 208,226,253 light and 0,69,117 dark, dark
+ * ink on the light selection and white on the dark one, fill 28,28,30.
+ */
+export function omniboxFocusInk(
+  toolbar: string,
+  scheme: "light" | "dark",
+): { ring: string; selection: string; selectionText: string } {
+  const accent = parseHexColor(scheme === "dark" ? "#a8c7fa" : "#0b57d0");
+  const selection = parseHexColor(scheme === "dark" ? "#004a77" : "#d3e3fd");
+  return {
+    ring: toHexColor(blendForMinContrast(accent, parseHexColor(toolbar), undefined, 3).color),
+    selection: toHexColor(selection),
+    selectionText: toHexColor(getColorWithMaxContrast(selection)),
+  };
+}
