@@ -101,7 +101,7 @@ export type { CategoryRead, StoreCategoryRow } from "./lib/store-categories";
 export { accessFacts, dataCollectionFacts, networkFacts, remoteCodeFacts } from "./lib/store-code-facts";
 export type { CodeFacts } from "./lib/store-code-facts";
 export { ITEM_NOT_LINKED_CODE, NOT_CONNECTED_CODES, PUBLISH_APPROVAL_SENTENCE, REVIEW_PROMISE, WORKSPACE_RECONNECT_STATE, broadModeSentence, chromeItemUrl, connectSentences, connectionOf, connectionSourceOf, dispatchedStep, doneStep, failedCheckSentence, fallbackConnectUrl, itemLinkUrls, linkItemSentences, nextStep, reportConnectionSource, runPublishRefusedStep, runPublishesAfterUpload, runPublishesStep, storeSettingsUrl, storeSwitchOff, storeSwitchSentences, submitFailedStep, submitStep, uploadStopsAtDraft, uploadedStepFailedStep, withApproveStep, withReviewPromise, withoutSecretNames, workspaceAccountSentence, workspaceReconnectSentences, workspaceStoreAccountsUrl, storeLabel } from "./lib/store-connection";
-export type { ConnectionSource, ItemLinkUrls, ModeIds, NextStep, StoreConnection } from "./lib/store-connection";
+export type { ConnectionSource, ItemLinkUrls, ModeIds, NextStep, OffLaneSubmits, StoreConnection } from "./lib/store-connection";
 export { MAX_SCREENSHOT_MASTER_BYTES, STORE_LISTING_ACTION, approvalBody, declaredIcon128, icon128FromBytes, listingDigest, listingWithLocales, screenshotRefusal, screenshotRule, writeBody } from "./lib/store-listing-media";
 export type { ListingDigestPatch, ListingImage, ListingPatch } from "./lib/store-listing-media";
 export type { OverLimitMeasure } from "./lib/store-md-bounded";

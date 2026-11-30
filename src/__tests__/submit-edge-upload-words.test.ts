@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { actionFingerprint } from "../lib/approval-gate";
 import { writeCredentials } from "../lib/credentials";
-import { doneStep, PUBLISH_SENTENCE, submitFailedStep, uploadStopsAtDraft } from "../lib/store-connection";
+import { doneStep, PUBLISH_SENTENCE, submitFailedStep, submitStep, uploadStopsAtDraft } from "../lib/store-connection";
 import { WORLD_API, usePlatformWorld, type World } from "./fixtures/platform-world";
 
 const SUBMIT = /^POST \/api\/cli\/stores\/submit$/;
@@ -104,6 +104,21 @@ describe("the Edge package operation reaches the record with its source and mess
     expect(mixed.say).toContain("Edge Add-ons holds its upload as a draft, not published and not in review");
     expect(mixed.say).not.toContain(PUBLISH_SENTENCE);
     expect(doneStep(["chrome"], "", [], { chrome: "draft-until-public" }).kind).toBe("publish");
+  });
+
+  it("1360: a store whose submit the lane does not run reads as a ready listing, never as a submit step", () => {
+    const offLane = { safari: "Submitting to the App Store does not run on the extension.dev lane yet; upload the signed build with Transporter or Xcode." };
+    const alone = submitStep(["safari"], {}, offLane);
+    const mixed = submitStep(["firefox", "safari"], {}, offLane);
+
+    expect(alone.kind).toBe("dashboard");
+    expect(alone.say).toContain("The listing for the App Store is ready, and nothing is submitted there from here.");
+    expect(alone.say).toContain("Transporter or Xcode");
+    expect(alone.say).not.toContain("I submit it");
+    expect(mixed.kind).toBe("submit");
+    expect(mixed.say).toContain("Every check for Firefox Add-ons is green. I submit it after one owner approval.");
+    expect(mixed.say).not.toContain("Every check for Firefox Add-ons and the App Store");
+    expect(submitStep(["safari"]).kind).toBe("submit");
   });
 
   it("1236: Chrome's draft mode skips the publish step, so its upload stops at a draft and never reads as sent on to review", () => {

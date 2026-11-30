@@ -144,7 +144,34 @@ export function broadModeSentence(store: string, modeId: string): string {
   return `Under ${name}'s saved mode "${modeId}" this upload goes on to review after it lands; to stop at a draft instead, set that mode to "${DRAFT_MODE_LABELS[store] ?? "draft"}" in the console store settings before approving.`;
 }
 
-export function submitStep(stores: string[], modes: ModeIds = {}): NextStep {
+export type OffLaneSubmits = Record<string, string>;
+
+/* @invariant A STORE WHOSE SUBMIT THE LANE DOES NOT RUN IS NEVER OFFERED
+ * A SUBMIT. On 2026-11-30 the App Store preflight answered "Every check for
+ * the App Store is green. I submit it after one owner approval" and the
+ * submit then answered STORE_ACT_NOT_ON_LANE with a Transporter hand step
+ * (MCP ledger 1360). The caller names each store whose submit is off the
+ * lane with the platform's own sentence for it; such a store reads as a
+ * ready listing whose submit runs elsewhere, and a step whose every store is
+ * off the lane is a dashboard step, never kind "submit".
+ */
+export function submitStep(stores: string[], modes: ModeIds = {}, offLane: OffLaneSubmits = {}): NextStep {
+  const away = stores.filter((store) => typeof offLane[store] === "string");
+
+  if (away.length === 0) return laneSubmitStep(stores, modes);
+
+  const handSay = away
+    .map((store) => offLane[store]?.trim() || `Submitting to ${storeNames([store])} does not run on the extension.dev lane yet.`)
+    .join(" ");
+  const ready = `The listing for ${storeNames(away)} is ready, and nothing is submitted there from here. ${handSay}`;
+  const onLane = stores.filter((store) => !away.includes(store));
+
+  if (onLane.length === 0) return nextStep("dashboard", `Every check for ${storeNames(away)} is green. ${ready}`);
+
+  return nextStep("submit", `${laneSubmitStep(onLane, modes).say} ${ready}`);
+}
+
+function laneSubmitStep(stores: string[], modes: ModeIds): NextStep {
   const drafts = stores.length > 0 && stores.every((store) => uploadStopsAtDraft(store, modes[store]));
   const broad = stores.filter((store) => DRAFT_STORES.has(store) && !uploadStopsAtDraft(store, modes[store]));
 
