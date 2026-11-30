@@ -42,6 +42,9 @@ export interface RecipeInput {
 export const SERVER_NAME = "extension-dev";
 export const PACKAGE = "@extension.dev/mcp";
 export const ANTIGRAVITY_TIMEOUT_SECONDS = 1260;
+export const CODEX_STARTUP_TIMEOUT_SECONDS = 60;
+export const CODEX_TOOL_TIMEOUT_SECONDS = 1260;
+const VSCODE_CONFIG_PATH = "~/.copilot/mcp-config.json";
 
 export function serverArgs(input: Omit<RecipeInput, "client">): string[] {
   const args = ["-y", PACKAGE];
@@ -108,13 +111,12 @@ export function buildRecipe(input: RecipeInput): Recipe {
 
       return {
         client: "vscode",
-        command: `code --add-mcp ${shellQuote(JSON.stringify(named))}`,
         deeplink: `vscode:mcp/install?${encodeURIComponent(JSON.stringify(named))}`,
         config: {
           language: "json",
-          path: ".vscode/mcp.json",
+          path: VSCODE_CONFIG_PATH,
           text: JSON.stringify(
-            { servers: { [SERVER_NAME]: { type: "stdio", ...stdio } } },
+            { mcpServers: { [SERVER_NAME]: { type: "stdio", ...stdio, tools: ["*"] } } },
             null,
             2,
           ),
@@ -128,6 +130,8 @@ export function buildRecipe(input: RecipeInput): Recipe {
         `[mcp_servers.${SERVER_NAME}]`,
         `command = "npx"`,
         `args = [${args.map(tomlString).join(", ")}]`,
+        `startup_timeout_sec = ${CODEX_STARTUP_TIMEOUT_SECONDS}`,
+        `tool_timeout_sec = ${CODEX_TOOL_TIMEOUT_SECONDS}`,
       ];
 
       return {

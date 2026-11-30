@@ -55,6 +55,23 @@ describe("buildRecipe", () => {
     expect(server.timeoutSeconds * 1000).toBeGreaterThan(SAFARI_BUILD_BUDGET_MS);
   });
 
+  it("gives Codex a start and a tool timeout in the config block, so its 10 and 60 second defaults never cut a cold npx start or a Safari build", () => {
+    const codex = recipe("codex").config!;
+
+    expect(codex.path).toBe("~/.codex/config.toml");
+    expect(Number(/^startup_timeout_sec = (\d+)$/m.exec(codex.text)?.[1])).toBeGreaterThanOrEqual(60);
+    expect(Number(/^tool_timeout_sec = (\d+)$/m.exec(codex.text)?.[1]) * 1000).toBeGreaterThan(SAFARI_BUILD_BUDGET_MS);
+  });
+
+  it("gives VS Code the portable Copilot file and no command that writes the editor-managed format it removes in February 2027", () => {
+    const vscode = recipe("vscode");
+    const server = JSON.parse(vscode.config!.text).mcpServers["extension-dev"];
+
+    expect(vscode.config!.path).toBe("~/.copilot/mcp-config.json");
+    expect(server).toEqual({ type: "stdio", command: "npx", args: ["-y", "@extension.dev/mcp", "--features=local,platform", "--project", "acme/app"], tools: ["*"] });
+    expect(vscode.command).toBeUndefined();
+  });
+
   it("builds install links that decode to the same server", () => {
     const cursor = new URL(recipe("cursor").deeplink!);
     expect(JSON.parse(atob(cursor.searchParams.get("config")!))).toEqual({

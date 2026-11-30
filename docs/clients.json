@@ -50,23 +50,21 @@
       "recipes": {
         "everything": {
           "client": "vscode",
-          "command": "code --add-mcp '{\"name\":\"extension-dev\",\"command\":\"npx\",\"args\":[\"-y\",\"@extension.dev/mcp\",\"--features=local,platform\"]}'",
           "deeplink": "vscode:mcp/install?%7B%22name%22%3A%22extension-dev%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%22%2C%22--features%3Dlocal%2Cplatform%22%5D%7D",
           "config": {
             "language": "json",
-            "path": ".vscode/mcp.json",
-            "text": "{\n  \"servers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+            "path": "~/.copilot/mcp-config.json",
+            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local,platform\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
           },
           "login": "npx -y @extension.dev/mcp login --project ''"
         },
         "local": {
           "client": "vscode",
-          "command": "code --add-mcp '{\"name\":\"extension-dev\",\"command\":\"npx\",\"args\":[\"-y\",\"@extension.dev/mcp\",\"--features=local\"]}'",
           "deeplink": "vscode:mcp/install?%7B%22name%22%3A%22extension-dev%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%22%2C%22--features%3Dlocal%22%5D%7D",
           "config": {
             "language": "json",
-            "path": ".vscode/mcp.json",
-            "text": "{\n  \"servers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+            "path": "~/.copilot/mcp-config.json",
+            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
           },
           "login": "npx -y @extension.dev/mcp login --project ''"
         }
@@ -82,7 +80,7 @@
           "config": {
             "language": "toml",
             "path": "~/.codex/config.toml",
-            "text": "[mcp_servers.extension-dev]\ncommand = \"npx\"\nargs = [\"-y\", \"@extension.dev/mcp\", \"--features=local,platform\"]"
+            "text": "[mcp_servers.extension-dev]\ncommand = \"npx\"\nargs = [\"-y\", \"@extension.dev/mcp\", \"--features=local,platform\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
           },
           "login": "npx -y @extension.dev/mcp login --project ''"
         },
@@ -92,7 +90,7 @@
           "config": {
             "language": "toml",
             "path": "~/.codex/config.toml",
-            "text": "[mcp_servers.extension-dev]\ncommand = \"npx\"\nargs = [\"-y\", \"@extension.dev/mcp\", \"--features=local\"]"
+            "text": "[mcp_servers.extension-dev]\ncommand = \"npx\"\nargs = [\"-y\", \"@extension.dev/mcp\", \"--features=local\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
           },
           "login": "npx -y @extension.dev/mcp login --project ''"
         }
