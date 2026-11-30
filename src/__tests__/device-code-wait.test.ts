@@ -40,6 +40,7 @@ const CREATED = {
 
 function platform(routes: { token: Route[]; create?: Route; interval?: number }) {
   let tokenCalls = 0;
+  let codeCalls = 0;
   const tokenPolledAt: number[] = [];
   const fn = vi.fn(async (url: unknown) => {
     const href = String(url);
@@ -55,6 +56,8 @@ function platform(routes: { token: Route[]; create?: Route; interval?: number })
     if (href.includes("/api/projects/resolve?")) return reply({ status: 404, body: { code: "NO_PUBLIC_PROJECT" } });
 
     if (href.endsWith("/api/cli/device/code")) {
+      codeCalls += 1;
+
       return reply({
         status: 200,
         body: {
@@ -83,7 +86,7 @@ function platform(routes: { token: Route[]; create?: Route; interval?: number })
 
   vi.stubGlobal("fetch", fn);
 
-  return { tokenPolls: () => tokenCalls, tokenPolledAt };
+  return { tokenPolls: () => tokenCalls, codeRequests: () => codeCalls, tokenPolledAt };
 }
 
 const ENV_KEYS = ["XDG_CONFIG_HOME", "EXTENSION_DEV_API_URL", "EXTENSION_DEV_TOKEN", "EXTENSION_DEV_PROJECT"];
@@ -241,6 +244,31 @@ describe("extension_auth login waits inside the call (ledger 292)", () => {
     expect(out.value.expiresInSeconds).toBeGreaterThan(800);
     expect(out.value.expiresInSeconds).toBeLessThan(900);
     expect(out.hint).toMatch(/^Waited \d+ s and the owner has not approved yet/);
+  });
+
+  it.each([
+    ["finishes the sign-in the owner approved", [PENDING, LOGIN_TOKEN], "logged-in", 1],
+    ["shows the same code again while it is still pending", [PENDING, PENDING], "authorization-pending", 1],
+    ["mints a new code once the held one expired", [PENDING, EXPIRED, PENDING], "authorization-pending", 2],
+  ] as const)("1350: a login without deviceCode resumes this machine's pending code for the project and %s", async (_case, token, status, codes) => {
+    const h = platform({ token: [...token] });
+    const first = await login({});
+    const again = await login({});
+
+    expect(again.status).toBe(status);
+    expect(h.codeRequests()).toBe(codes);
+    if (status === "authorization-pending") expect(again.value).toMatchObject({ userCode: first.value.userCode, verificationUriComplete: first.value.verificationUriComplete });
+    if (status === "logged-in") expect(readCredentials({ project: PROJECT, api: API })?.token).toBe("project-token");
+  });
+
+  it("1350: a resumed pending code honors waitSeconds and answers logged-in once the owner approves", async () => {
+    const h = platform({ token: [PENDING, PENDING, PENDING, LOGIN_TOKEN], interval: 5 });
+    fakeClock();
+    await settle(login({}), 8);
+    const out = await settle(login({ waitSeconds: 120 }), 15);
+
+    expect(out.status).toBe("logged-in");
+    expect(h.codeRequests()).toBe(1);
   });
 
   it("answers login-expired naming a new code without deviceCode when the code dies mid-wait", async () => {

@@ -47,6 +47,7 @@ import { consoleBase } from "../lib/registry";
 import { isMemberLogin, isProjectRef, memberLabel, memberProjects } from "../lib/credentials";
 import { followProjectMove, followSentence, readProjectMove } from "../lib/project-move";
 import { DEFAULT_LOGIN_LIFETIME, type LoginLifetime } from "../lib/login-lifetime";
+import { forgetPendingLogin, pendingLogin, rememberPendingLogin } from "../lib/pending-logins";
 import { projectPresence, sameSlugElsewhere } from "./auth-local";
 
 import type { ProjectPresence } from "../lib/project-on-server";
@@ -129,15 +130,22 @@ function pending(
     lifetime?: LoginLifetime;
   },
   presence: { warning: string | null; value: Record<string, unknown> | null } = { warning: null, value: null },
+  resumed?: DeviceWait,
 ): string {
   const complete = String(start.verificationUriComplete || "").trim();
   const hasCompleteLink =
     complete.length > 0 && complete !== start.verificationUri;
   const resume = resumeWaitSentence("extension_auth_login (action: login)", start.expiresAt, " and the same project");
-  const message = hasCompleteLink
-    ? `Open value.verificationUriComplete and approve (value.userCode is pre-filled; a page that asks for it is value.verificationUri). ${resume}`
-    : `Open value.verificationUri and enter value.userCode. ${resume}`;
-  const asked = deviceWait({ waitSeconds: start.waitSeconds, fallbackMs: 0 });
+  const open = hasCompleteLink
+    ? "Open value.verificationUriComplete and approve (value.userCode is pre-filled; a page that asks for it is value.verificationUri)."
+    : "Open value.verificationUri and enter value.userCode.";
+  const same = "This is the code this machine already asked for, so a link already shown stays the one to approve.";
+  const message = !resumed
+    ? `${open} ${resume}`
+    : resumed.waiting
+      ? `${same} ${waitRanOutSentence({ tool: "extension_auth_login (action: login)", wait: resumed, expiresAt: start.expiresAt, extra: " and the same project" })}`
+      : `${same} The owner has not approved it yet. ${open} ${resume}`;
+  const asked = resumed ?? deviceWait({ waitSeconds: start.waitSeconds, fallbackMs: 0 });
 
   return envelope({
     ok: true,
@@ -155,7 +163,7 @@ function pending(
     hint: message,
     warnings: [
       ...(presence.warning ? [presence.warning] : []),
-      ...(asked.waiting ? [firstCallWaitWarning("extension_auth_login (action: login)", asked.bound)] : []),
+      ...(asked.waiting && !resumed ? [firstCallWaitWarning("extension_auth_login (action: login)", asked.bound)] : []),
       pendingTtlNote(start.lifetime),
     ],
   });
@@ -367,13 +375,49 @@ export async function loginToProject(args: {
       budgetMs: wait.budgetMs,
     });
 
-    if (poll.ok || poll.reason !== "pending") forgetCodeExpiry(deviceCode);
+    if (poll.ok || poll.reason !== "pending") {
+      forgetCodeExpiry(deviceCode);
+      forgetPendingLogin(apiBase, project, deviceCode);
+    }
+
     if (poll.ok) return success(poll.creds);
 
     const refused = pollRefusal(poll, { apiBase, project });
     if (refused) return refused;
 
     return resumePending(deviceCode, config.verificationUri, wait, expiresAt);
+  }
+
+  const lifetime = args.lifetime ?? DEFAULT_LOGIN_LIFETIME;
+  const held = pendingLogin(apiBase, project, lifetime);
+
+  if (held) {
+    const wait = deviceWait({ waitSeconds: args.waitSeconds, expiresAt: held.expiresAt, fallbackMs: FIRST_CALL_BUDGET_MS });
+    const poll = await pollDeviceToken({
+      apiBase,
+      path: config.deviceTokenUrl,
+      project,
+      deviceCode: held.deviceCode,
+      interval: held.interval,
+      budgetMs: wait.budgetMs,
+    });
+
+    if (poll.ok || poll.reason !== "pending") {
+      forgetCodeExpiry(held.deviceCode);
+      forgetPendingLogin(apiBase, project, held.deviceCode);
+    }
+
+    if (poll.ok) return success(poll.creds);
+
+    if (poll.reason === "pending") {
+      return pending({ ...held, waitSeconds: args.waitSeconds }, undefined, wait);
+    }
+
+    const closed = movedProjectRefusal(poll, { apiBase, project }) ?? missingProjectRefusal(poll, { apiBase, project });
+    if (closed) return closed;
+
+    const refused = poll.reason === "expired" || poll.reason === "denied" ? null : pollRefusal(poll, { apiBase, project });
+    if (refused) return refused;
   }
 
   const presence = await projectPresence(apiBase, project);
@@ -412,18 +456,18 @@ export async function loginToProject(args: {
   const refused = pollRefusal(poll, { apiBase, project });
   if (refused) return refused;
 
-  return pending(
-    {
-      deviceCode: start.deviceCode,
-      userCode: start.userCode,
-      verificationUri: start.verificationUri,
-      verificationUriComplete: start.verificationUriComplete,
-      expiresAt,
-      waitSeconds: args.waitSeconds,
-      lifetime: args.lifetime ?? DEFAULT_LOGIN_LIFETIME,
-    },
-    presenceWarning(presence, { apiBase, project }),
-  );
+  const minted = {
+    deviceCode: start.deviceCode,
+    userCode: start.userCode,
+    verificationUri: start.verificationUri,
+    ...(start.verificationUriComplete ? { verificationUriComplete: start.verificationUriComplete } : {}),
+    expiresAt,
+    interval: start.interval,
+    lifetime,
+  };
+  rememberPendingLogin(apiBase, project, minted);
+
+  return pending({ ...minted, waitSeconds: args.waitSeconds }, presenceWarning(presence, { apiBase, project }));
 }
 
 const BATCH_FINAL_POLL_NOTE =
