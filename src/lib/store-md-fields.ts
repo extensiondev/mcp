@@ -109,6 +109,7 @@ function limitOf(field: StoreMdField, store: ListingStore): string {
   if (/Url$/.test(field)) return `an http or https URL, ${chars}`;
   if (field === "supportEmail" || field === "reviewContactEmail") return `an email address, ${chars}`;
   if (field === "reviewContactPhone") return `an E.164 phone number, ${chars}`;
+  if (field === "copyright") return `the year and the rights holder, for example 2026 Example, Inc., ${chars}`;
   if (field === "fullDescription") return `paragraphs indented below the bullet, ${chars}`;
 
   return chars;

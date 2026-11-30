@@ -62,6 +62,7 @@ const PLATFORM_STORE_MD_LABELS = [
   "Review contact phone",
   "Age rating",
   "Release",
+  "Copyright",
 ];
 
 function looseJson(objectText: string): Record<string, unknown> | null {

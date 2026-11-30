@@ -80,7 +80,7 @@ describe("extension_docs_search", () => {
       expect(first.snippet).toContain("### Permissions justification (chrome, edge): one `- <permission>: <reason>` bullet each");
       expect(first.snippet).toContain("- License: (firefox)");
       expect(first.snippet).not.toMatch(/\bnone\b|collects nothing|no data/i);
-      expect(first.snippet.length).toBeLessThan(3400);
+      expect(first.snippet.length).toBeLessThan(3500);
     }
 
     expect(calls).toHaveLength(0);

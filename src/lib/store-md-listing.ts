@@ -82,6 +82,7 @@ const SINGLE_LINE_FIELDS: ListingField[] = [
   "reviewContactEmail",
   "reviewContactPhone",
   "releaseMode",
+  "copyright",
 ];
 
 const SCREENSHOTS_KEY = /^screenshots(\s*\([^()]*\))?$/;

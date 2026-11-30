@@ -68,7 +68,7 @@ Generated from the parser's own declarations in `src/lib/store-md-declarations.t
 
 ## safari (App Store (Safari), `## Safari`)
 
-16 fields.
+17 fields.
 
 | line | section | also read from | field | limit |
 | --- | --- | --- | --- | --- |
@@ -88,3 +88,4 @@ Generated from the parser's own declarations in `src/lib/store-md-declarations.t
 | `- Review contact phone:` | `## Safari` | `## Listing` | `reviewContactPhone` | an E.164 phone number, up to 20 characters |
 | `- Support URL:` | `## Listing` | `## Safari` | `supportUrl` | an http or https URL, up to 2,000 characters |
 | `- Release:` | `## Safari` | `## Listing` | `releaseMode` | manual or after approval, under `## Safari`: whether Apple's approval may publish the App Store version at once; manual, the least public, when the line is absent: the review act sets the App Store version to manual release before sending it, or to release automatically after approval when the line says after approval, and the preflight warns on what App Store Connect holds now |
+| `- Copyright:` | `## Safari` | `## Listing` | `copyright` | the year and the rights holder, for example 2026 Example, Inc., up to 200 characters |

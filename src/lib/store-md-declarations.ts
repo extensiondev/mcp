@@ -30,6 +30,7 @@ export const LISTING_TEXT_LIMITS = {
   supportUrl: 2_000,
   visibility: 100,
   releaseMode: 100,
+  copyright: 200,
 } as const;
 
 export type ListingTextField = keyof typeof LISTING_TEXT_LIMITS;
@@ -86,7 +87,7 @@ export const STORE_SECTIONS: Record<ListingStore, string> = {
 };
 
 export const STORE_OWN_LINES: Partial<Record<ListingStore, ListingField[]>> = {
-  safari: ["appStoreName", "reviewContactName", "reviewContactEmail", "reviewContactPhone", "releaseMode"],
+  safari: ["appStoreName", "reviewContactName", "reviewContactEmail", "reviewContactPhone", "releaseMode", "copyright"],
   chrome: ["visibility"],
   firefox: ["license"],
 };
@@ -95,7 +96,7 @@ export const STORE_FIELDS: Record<ListingStore, ListingField[]> = {
   chrome: ["title", "shortDescription", "fullDescription", "categories", "supportEmail", "privacyPolicyUrl", "homepageUrl", "singlePurpose", "permissionJustifications", "visibility"],
   firefox: ["title", "shortDescription", "fullDescription", "categories", "supportEmail", "privacyPolicyUrl", "homepageUrl", "license", "reviewerNotes", "releaseNotes"],
   edge: ["title", "shortDescription", "fullDescription", "categories", "searchTerms", "supportEmail", "privacyPolicyUrl", "homepageUrl", "singlePurpose", "permissionJustifications", "certificationNotes"],
-  safari: ["title", "appStoreName", "subtitle", "shortDescription", "fullDescription", "categories", "searchTerms", "supportEmail", "privacyPolicyUrl", "homepageUrl", "reviewerNotes", "reviewContactName", "reviewContactEmail", "reviewContactPhone", "supportUrl", "releaseMode"],
+  safari: ["title", "appStoreName", "subtitle", "shortDescription", "fullDescription", "categories", "searchTerms", "supportEmail", "privacyPolicyUrl", "homepageUrl", "reviewerNotes", "reviewContactName", "reviewContactEmail", "reviewContactPhone", "supportUrl", "releaseMode", "copyright"],
 };
 
 export const EDGE_FIELDS_READ_FROM_CHROME: ListingField[] = ["singlePurpose", "permissionJustifications"];
@@ -126,6 +127,7 @@ export const BULLET_KEYS: BulletKey[] = [
   { field: "reviewContactPhone", line: "Review contact phone", pattern: /^(app review contact phone|review contact phone|contact phone)$/ },
   { field: "visibility", line: "Visibility", pattern: /^visibility$/ },
   { field: "releaseMode", line: "Release", pattern: /^(release|release type|version release)$/ },
+  { field: "copyright", line: "Copyright", pattern: /^copyright$/ },
 ];
 
 export interface SubsectionKey {

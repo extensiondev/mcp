@@ -591,7 +591,7 @@ describe("the STORE.md Support URL line", () => {
     expect(listingForStore(parsed, "safari").listing.supportUrl).toBe("https://example.com/support");
     expect(listingForStore(parsed, "safari").listing.homepageUrl).toBe("https://example.com");
     expect(listingForStore(parsed, "chrome").listing.supportUrl).toBeUndefined();
-    expect(STORE_FIELDS.safari.slice(-2)).toEqual(["supportUrl", "releaseMode"]);
+    expect(STORE_FIELDS.safari.slice(-3)).toEqual(["supportUrl", "releaseMode", "copyright"]);
   });
 });
 

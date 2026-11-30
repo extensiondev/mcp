@@ -444,6 +444,15 @@
           "## Listing"
         ],
         "limit": "manual or after approval, under `## Safari`: whether Apple's approval may publish the App Store version at once; manual, the least public, when the line is absent: the review act sets the App Store version to manual release before sending it, or to release automatically after approval when the line says after approval, and the preflight warns on what App Store Connect holds now"
+      },
+      {
+        "field": "copyright",
+        "line": "- Copyright:",
+        "section": "## Safari",
+        "alsoRead": [
+          "## Listing"
+        ],
+        "limit": "the year and the rights holder, for example 2026 Example, Inc., up to 200 characters"
       }
     ]
   }
