@@ -64,7 +64,7 @@ export const TOOL_ANNOTATIONS = {
   extension_preview_web: acts({ openWorldHint: true }),
   extension_shares: acts({ destructiveHint: true, openWorldHint: true }),
   extension_publish: acts({ openWorldHint: true }),
-  extension_release_read: reads(true),
+  extension_release_read: reads(),
   extension_approvals: acts({ destructiveHint: true, openWorldHint: true }),
   extension_builds: acts({ idempotentHint: true, openWorldHint: true }),
   extension_builds_act: acts({ destructiveHint: true, openWorldHint: true }),
@@ -73,7 +73,7 @@ export const TOOL_ANNOTATIONS = {
   extension_submit: acts({ destructiveHint: true, openWorldHint: true }),
   extension_submit_check: acts({ openWorldHint: true }),
   extension_approvals_request: acts({ idempotentHint: true, openWorldHint: true }),
-  extension_source_read: reads(true),
+  extension_source_read: reads(),
   extension_source_write: acts({ destructiveHint: true, openWorldHint: true }),
 } satisfies Record<string, ToolAnnotations>;
 

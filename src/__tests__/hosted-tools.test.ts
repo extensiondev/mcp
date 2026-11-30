@@ -1340,7 +1340,7 @@ describe("1175: the stored source tools reach /mcp through the tools entry and n
 
     expect(HOSTED_ONLY_TOOL_NAMES).toEqual(["extension_source_read", "extension_source_write"]);
     expect(HOSTED_FEATURE_GROUP).toBe("hosted");
-    expect(hostedOnlyTools.extension_source_read).toEqual({ name: "extension_source_read", group: "hosted", title: "Read the stored source", annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } });
+    expect(hostedOnlyTools.extension_source_read).toEqual({ name: "extension_source_read", group: "hosted", title: "Read the stored source", annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } });
     expect(hostedOnlyTools.extension_source_write).toMatchObject({ group: "hosted", annotations: { readOnlyHint: false, destructiveHint: true } });
     expect(built.HOSTED_ONLY_TOOL_NAMES).toEqual(HOSTED_ONLY_TOOL_NAMES);
     expect(built.hostedOnlyTools).toEqual(hostedOnlyTools);

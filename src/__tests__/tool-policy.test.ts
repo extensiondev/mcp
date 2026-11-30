@@ -98,6 +98,18 @@ describe("the tool policy table", () => {
       if (policy.ships) expect(policy.annotations.openWorldHint, name).toBe(true);
     }
   });
+
+  it("marks a read of the person's own extension.dev account as closed-world, and leaves the public docs and template search open", async () => {
+    const listed = (await (await connected({ features: ["local", "platform"], noShip: false })).listTools()).tools;
+    const hint = (name: string) => listed.find((tool) => tool.name === name)!.annotations?.openWorldHint;
+
+    for (const name of ["extension_auth_read", "extension_workspace_read", "extension_builds_read", "extension_release_read", "extension_approvals_read", "extension_shares_read", "extension_submission_read"]) {
+      expect(hint(name), name).toBe(false);
+    }
+
+    expect(TOOL_POLICY.extension_source_read!.annotations.openWorldHint).toBe(false);
+    expect([hint("extension_docs_search"), hint("extension_templates_read")]).toEqual([true, true]);
+  });
 });
 
 describe("resolveServerOptions", () => {
@@ -270,7 +282,7 @@ describe("1175: the stored source tools are hosted only", () => {
     const read = TOOL_POLICY.extension_source_read!;
     const write = TOOL_POLICY.extension_source_write!;
 
-    expect(read.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true });
+    expect(read.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
     expect(write.annotations).toEqual({ readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true });
     expect([read.ships, write.ships, read.actsAs, write.actsAs]).toEqual([undefined, undefined, undefined, undefined]);
     expect([read.untrusted, write.untrusted]).toEqual([true, true]);

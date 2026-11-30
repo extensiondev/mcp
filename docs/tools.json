@@ -48,7 +48,7 @@
       "readOnly": true,
       "destructive": false,
       "idempotent": true,
-      "openWorld": true,
+      "openWorld": false,
       "untrusted": true,
       "inputs": [
         {
@@ -265,7 +265,7 @@
       "readOnly": true,
       "destructive": false,
       "idempotent": true,
-      "openWorld": true,
+      "openWorld": false,
       "untrusted": true,
       "inputs": [
         {
@@ -640,7 +640,7 @@
       "readOnly": true,
       "destructive": false,
       "idempotent": true,
-      "openWorld": true,
+      "openWorld": false,
       "untrusted": true,
       "inputs": [
         {
@@ -2242,7 +2242,7 @@
       "readOnly": true,
       "destructive": false,
       "idempotent": true,
-      "openWorld": true,
+      "openWorld": false,
       "untrusted": true,
       "inputs": [
         {
@@ -2551,7 +2551,7 @@
       "readOnly": true,
       "destructive": false,
       "idempotent": true,
-      "openWorld": true,
+      "openWorld": false,
       "untrusted": true,
       "inputs": [
         {
@@ -2941,7 +2941,7 @@
       "readOnly": true,
       "destructive": false,
       "idempotent": true,
-      "openWorld": true,
+      "openWorld": false,
       "untrusted": true,
       "inputs": [
         {
@@ -3491,7 +3491,7 @@
       "readOnly": true,
       "destructive": false,
       "idempotent": true,
-      "openWorld": true,
+      "openWorld": false,
       "untrusted": true,
       "inputs": [
         {

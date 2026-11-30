@@ -27,12 +27,12 @@ every upload. A call with no stored login is refused locally and sends nothing.
 
 | Tool | Name length | title | readOnlyHint | destructiveHint | idempotentHint | openWorldHint | Mixes read and write across actions | Answer text naming a plan, price or upgrade |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `extension_auth_read` | 19 | Read the signed-in identity | true | false | true | true | No: hosted serves `status` alone | None |
-| `extension_workspace_read` | 24 | Read the workspace | true | false | true | true | No: hosted serves `info`, `projects`, `settings`, all reads | None of its own since this audit; `value.plan` relays the platform's allowance record as the console shows it |
+| `extension_auth_read` | 19 | Read the signed-in identity | true | false | true | false | No: hosted serves `status` alone | None |
+| `extension_workspace_read` | 24 | Read the workspace | true | false | true | false | No: hosted serves `info`, `projects`, `settings`, all reads | None of its own since this audit; `value.plan` relays the platform's allowance record as the console shows it |
 | `extension_project_create` | 24 | Create a project | false | false | false | true | No: one operation | None; a refused create relays the platform's sentence, and a spent monthly allowance answers the limit reached, when it resets and the billing page (`value.limitReached`, `value.resetsAt`, `value.billingUrl`), never a price or an upgrade link |
-| `extension_builds_read` | 21 | Read builds | true | false | true | true | No: hosted serves `list`, `get`, `logs`, all reads | None; a spent allowance answers its reset and the billing page |
+| `extension_builds_read` | 21 | Read builds | true | false | true | false | No: hosted serves `list`, `get`, `logs`, all reads | None; a spent allowance answers its reset and the billing page |
 | `extension_builds_act` | 20 | Rebuild and configure builds | false | true | false | true | No: `rebuild`, `recheck`, `configure`, `create-channel`, `configure-channel` all write; `delete-channel` answers console only | None; a spent allowance answers its reset and the billing page |
-| `extension_release_read` | 24 | Read the release status | true | false | true | true | No: one read with `include` | None |
+| `extension_release_read` | 24 | Read the release status | true | false | true | false | No: one read with `include` | None |
 | `extension_release_promote` | 25 | Promote a release | false | true | false | true | No: `promote`, `cut`, `rollback` all write | None; a spent monthly allowance answers the limit reached, when it resets and the billing page (`value.limitReached`, `value.resetsAt`, `value.billingUrl`), never a price or an upgrade link |
 
 Every hosted answer names only steps the hosted server serves: an `approval-required` answer
