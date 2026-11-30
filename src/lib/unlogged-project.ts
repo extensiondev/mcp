@@ -8,6 +8,7 @@
 
 import { createdOnServer } from "./created-projects";
 import { devicePageOn, plainUserCode } from "./device-flow";
+import { localClock } from "./device-wait";
 import { heldBatchForRef } from "./held-batches";
 import { resolveApiBase } from "./login-flow";
 import { pathIdentity } from "./path-project";
@@ -26,10 +27,6 @@ function text(value: unknown): string {
 
 function loginStep(ref: string): string {
   return `extension_auth_login (action: login, project: '${ref}')`;
-}
-
-function clockOf(iso: string): string {
-  return `${iso.slice(11, 16)} UTC`;
 }
 
 /* @invariant A PATH THAT NAMES A PROJECT WITH NO LOGIN IS NOT AMBIGUOUS. On
@@ -51,7 +48,7 @@ export function nextStepForUnloggedProject(ref: string, projectPath: string, api
 
   if (approveAt && userCode && expiresAt) {
     return {
-      hint: `A create of ${ref} is waiting for approval on this machine: approve it at ${approveAt} (code ${userCode}; it expires at ${clockOf(expiresAt)}), then call extension_project_create again with the deviceCode its first call answered and the same arguments. Once it answers created, sign in with ${loginStep(ref)} and call this again.`,
+      hint: `A create of ${ref} is waiting for approval on this machine: approve it at ${approveAt} (code ${userCode}; it expires at ${localClock(expiresAt)}), then call extension_project_create again with the deviceCode its first call answered and the same arguments. Once it answers created, sign in with ${loginStep(ref)} and call this again.`,
       value: { pendingCreate: { project: ref, userCode, verificationUri: approveAt, expiresAt } },
     };
   }

@@ -13,7 +13,7 @@ import { firstBuildValue, readFirstBuild, withheldBecause } from "./first-build"
 import { answerDeadline, RESUME_POLL_MS, START_WORK_WITHIN_MS } from "./call-budget";
 import { scratchShelf } from "./call-memory";
 import { CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, type DeviceCodeStart, type DeviceIntent, type DeviceLifetime } from "./device-flow";
-import { codeExpiryFromStart, secondsLeft } from "./device-wait";
+import { codeExpiryFromStart, localClock, secondsLeft } from "./device-wait";
 import { envelope, type ErrorCode, type RetryVerdict } from "./envelope";
 import { kernelHook } from "./kernel-hooks";
 import { fetchLoginConfig, resolveApiBase, safeApiBase } from "./login-flow";
@@ -432,7 +432,7 @@ function pendingEnvelope(args: {
   const hasCompleteLink =
     complete.length > 0 && complete !== args.verificationUri;
   const left = secondsLeft(args.expiresAt);
-  const again = `then call extension_project_create again with this deviceCode${args.expiresAt ? ` before ${args.expiresAt.slice(11, 16)} UTC, when the code expires` : ""}; the list is kept here, so the other arguments can be left out`;
+  const again = `then call extension_project_create again with this deviceCode${args.expiresAt ? ` before ${localClock(args.expiresAt)}, when the code expires` : ""}; the list is kept here, so the other arguments can be left out`;
   const page = `The page lists all ${args.refs.length} projects this one approval creates and says this device is also signed in to each${args.signedInFor ? ` for ${args.signedInFor}` : " for as long as it states"}`;
   const named = Object.entries(args.gitRefs);
   const built = named.length ? ` It builds ${refGroups(named, args.refs.length)}, so tell the owner before they approve.` : "";

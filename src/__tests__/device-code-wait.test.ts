@@ -281,6 +281,23 @@ describe("extension_auth login waits inside the call (ledger 292)", () => {
     expect(out.error.message).toContain("without deviceCode");
   });
 
+  it("1359: names the code's expiry in the machine's local time with its offset, never UTC", async () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "America/Sao_Paulo";
+
+    try {
+      platform({ token: [PENDING] });
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-11-30T12:04:00Z") });
+      const out = await login({});
+
+      expect(out.hint).toContain("the code lives until 09:19 -03");
+      expect(out.hint).not.toContain("UTC");
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
+
   it("never holds the first call and says where waitSeconds applies", async () => {
     const h = platform({ token: [PENDING] });
     const out = await login({ waitSeconds: 600 });

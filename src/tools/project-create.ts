@@ -56,6 +56,7 @@ import {
   expiredSentence,
   firstCallWaitWarning,
   forgetCodeExpiry,
+  localClock,
   rememberCodeExpiry,
   resumeWaitSentence,
   waitRanOutSentence,
@@ -327,7 +328,7 @@ function prepareUpload(root: string, defaulted: boolean, local: ProjectCreateLoc
  * resume right after approving.
  */
 function deadlineSentence(expiresAt: string): string {
-  return `The code expires at ${expiresAt.slice(11, 16)} UTC and the approval dies with it. ${resumeWaitSentence("extension_project_create", expiresAt, " and the same arguments")}`;
+  return `The code expires at ${localClock(expiresAt)} and the approval dies with it. ${resumeWaitSentence("extension_project_create", expiresAt, " and the same arguments")}`;
 }
 
 async function pendingEnvelope(start: {

@@ -81,8 +81,21 @@ export function waitValue(wait: DeviceWait, expiresAt: string | null): Record<st
   };
 }
 
+const two = (n: number): string => String(n).padStart(2, "0");
+
+export function localClock(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return iso;
+
+  const east = -at.getTimezoneOffset();
+  const abs = Math.abs(east);
+  const offset = `${east < 0 ? "-" : "+"}${two(Math.floor(abs / 60))}${abs % 60 ? `:${two(abs % 60)}` : ""}`;
+
+  return `${two(at.getHours())}:${two(at.getMinutes())} ${offset}`;
+}
+
 function clock(expiresAt: string): string {
-  return `${expiresAt.slice(11, 16)} UTC`;
+  return localClock(expiresAt);
 }
 
 export function resumeWaitSentence(tool: string, expiresAt: string | null, extra = ""): string {

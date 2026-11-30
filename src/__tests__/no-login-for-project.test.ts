@@ -119,7 +119,8 @@ describe("ledger 287: a directory whose project has no login is not ambiguous", 
     expect(out.status).toBe("no-login-for-project");
     expect(out.hint).toContain("A create of cezaraugusto/hands-free is waiting for approval on this machine");
     expect(out.hint).toContain(`${API}/device?code=WXYZ-9876`);
-    expect(out.hint).toContain(`code WXYZ-9876; it expires at ${expiresAt.slice(11, 16)} UTC`);
+    expect(out.hint).toMatch(/code WXYZ-9876; it expires at \d{2}:\d{2} [+-]\d{2}/);
+    expect(out.hint).not.toContain("UTC");
     expect(out.hint).toContain("call extension_project_create again with the deviceCode its first call answered");
     expect(out.hint).toContain("extension_auth_login (action: login, project: 'cezaraugusto/hands-free')");
     expect(out.value.pendingCreate).toEqual({ project: "cezaraugusto/hands-free", userCode: "WXYZ-9876", verificationUri: `${API}/device?code=WXYZ-9876`, expiresAt });
