@@ -8,6 +8,7 @@
 
 import { BUILDS_ACT_TOOL, movedActHint } from "./builds-split";
 import { oneItemPerCall } from "./bulk-delete";
+import { PROJECT_PATH } from "./common-schema";
 import { envelope } from "./envelope";
 
 import type { FeatureGroup } from "./tool-policy";
@@ -192,7 +193,7 @@ export const TOOL_TWINS: ToolTwin[] = [
   },
   {
     name: "extension_submission_read",
-    drop: ["dryRun", "approvalId", "screenshots", "storeSettings", "buildNumber", "deployPercentage", "connectSession", "replace", "waitSeconds", "workspace", "projectPath", "useBuild", "store", "submissionId"],
+    drop: ["dryRun", "approvalId", "screenshots", "storeSettings", "buildNumber", "deployPercentage", "connectSession", "replace", "waitSeconds", "workspace", "useBuild", "store", "submissionId"],
     of: "extension_submit",
     actions: ["preflight", "status", "dry-run"],
     rewrites: { "dry-run": { action: "submit", dryRun: true } },
@@ -200,7 +201,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     title: "Read a store submission",
     annotations: reads(),
     description: "Read a project's store state: preflight answers what each store needs, status the submissions, dry-run a rehearsed submit. extension_approvals_request asks approvals; extension_submit runs them.",
-    params: { action: { description: "preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed." }, browsers: { description: "The stores to read." } },
+    params: { action: { description: "preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed." }, browsers: { description: "The stores to read." }, projectPath: PROJECT_PATH },
   },
   {
     name: "extension_builds_read",

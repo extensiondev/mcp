@@ -19,6 +19,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { PROJECT_PATH } from "../lib/common-schema";
 import { clientDirs, clientRoots, setClientRoots, watchClientRoots } from "../lib/client-roots";
 import { resolveCredential } from "../lib/credential-source";
 import { credentialKey, credentialsPath, writeCredentials } from "../lib/credentials";
@@ -575,15 +576,15 @@ describe("ledger 252: with several logins stored, an unpinned platform call neve
     }
   });
 
-  it("a preflight that names no projectPath reads the client's directory when it holds an extension manifest, and says why the draft is absent when it holds none", async () => {
+  it("a preflight that names no projectPath reads the client's directory when it holds an extension manifest, says why the draft is absent when it holds none, and lists the projectPath that warning asks for", async () => {
     writeCredentials(entry("rebeccat"));
     const here = extensionDir("rebeccat", "rebeccat");
     fs.mkdirSync(path.join(here, "src"));
     fs.writeFileSync(path.join(here, "src", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Rebeccat", description: "Hides what you paste.", version: "1.0.0" }));
 
-    const preflight = async () => {
+    const preflight = async (named: Record<string, string> = {}) => {
       lane.seen.length = 0;
-      const frame = await createToolDispatcher({ tools: listedTools, options: { features: ["local", "platform"], noShip: false } })({ name: "extension_submission_read", arguments: { action: "preflight", browsers: ["chrome"], api: API } });
+      const frame = await createToolDispatcher({ tools: listedTools, options: { features: ["local", "platform"], noShip: false } })({ name: "extension_submission_read", arguments: { action: "preflight", browsers: ["chrome"], api: API, ...named } });
       const out = JSON.parse(frame.content[0]?.text ?? "{}");
 
       return { warnings: out.warnings as string[], project: (lane.lane()[0]?.args as any)?.local.facts.project, sent: lane.lane()[0]?.args };
@@ -601,6 +602,13 @@ describe("ledger 252: with several logins stored, an unpinned platform call neve
 
     expect(outside.project).toMatchObject({ exists: false, draft: null });
     expect(outside.warnings).toContain(`No project folder was read: projectPath was omitted and the client's directory ${tmp} holds no extension manifest, so readiness.listingDraft and the folder's STORE.md, icon and manifest facts are absent. Pass projectPath, the extension project root, to read them.`);
+
+    const listed = listedTools.find((tool) => tool.schema.name === "extension_submission_read")!.schema.inputSchema as { properties: Record<string, unknown> };
+    const asked = await preflight({ projectPath: here });
+
+    expect(listed.properties.projectPath).toEqual(PROJECT_PATH);
+    expect(asked.project).toMatchObject({ projectPath: "{projectPath}", exists: true, draft: { name: { value: "Rebeccat" } } });
+    expect(asked.warnings.join(" ")).not.toContain("projectPath was omitted");
   });
 
   it("a preflight, sync-listing or submit that names a project reads the client's directory only when that directory is the same project", async () => {

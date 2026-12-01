@@ -673,6 +673,7 @@ Read a project's store state: preflight answers what each store needs, status th
 | `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | The stores to read. |
 | `buildSha` | string | no |  | Commit sha of a completed platform build (extension_builds_read). |
 | `version` | string | no |  | Label; default the built manifest's version. |
+| `projectPath` | string | no |  | The extension's folder (manifest.json or package.json). |
 | `detail` | boolean \| array | no |  | true, or ["chrome", "safari.subtitle"], answers those readiness rows in full. |
 | `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
 
