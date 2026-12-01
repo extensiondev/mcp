@@ -10,11 +10,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, beforeEach } from "vitest";
 
 import { createServer } from "../../index";
 import { writeCredentials } from "../../lib/credentials";
+import { connectEra, type Era } from "./era-client";
 
 export const WORLD_API = "http://localhost:3100";
 export const WORLD_PROJECT_ID = "prj_world";
@@ -112,7 +112,7 @@ export interface World {
   missed: string[];
   routes: Array<[RegExp, WorldRoute]>;
   login: () => void;
-  call: (name: string, args: Row, server?: { noShip?: boolean; openApprovals?: boolean }) => Promise<any>;
+  call: (name: string, args: Row, server?: { noShip?: boolean; openApprovals?: boolean; era?: Era }) => Promise<any>;
 }
 
 function jsonResponse({ body, status = 200 }: WorldReply): Response {
@@ -134,10 +134,9 @@ export function usePlatformWorld(prefix: string): World {
         api: WORLD_API,
       }),
     call: async (name, args, server = {}) => {
-      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-      await createServer({ features: ["local", "platform"], noShip: server.noShip === true }, { openApprovals: server.openApprovals === true }).connect(serverTransport);
-      const client = new Client({ name: "world-probe", version: "0.0.0" });
-      await client.connect(clientTransport);
+      const { client } = await connectEra(server.era ?? "legacy", {
+        server: () => createServer({ features: ["local", "platform"], noShip: server.noShip === true }, { openApprovals: server.openApprovals === true }),
+      });
       const result = await client.callTool({ name, arguments: args });
       const text = (result.content as Array<{ text: string }>)[0]?.text ?? "";
       const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);

@@ -7,10 +7,10 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { beforeAll, describe, expect, it } from "vitest";
-import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 
 import { createServer, tools } from "../index";
 import { FEATURE_GROUPS, TOOL_POLICY } from "../lib/tool-policy";
+import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-client";
 
 /* @invariant THE TOOL LIST IS PAID BEFORE THE FIRST CALL. Every session
  * that loads the server pays for tools/list before it calls anything, and
@@ -47,16 +47,16 @@ import { FEATURE_GROUPS, TOOL_POLICY } from "../lib/tool-policy";
 const PER_TOOL = 6_000;
 const WHOLE_LIST = 95_900;
 
-type Listed = Awaited<ReturnType<Client["listTools"]>>["tools"][number];
+type Listed = Awaited<ReturnType<EraConnection["client"]["listTools"]>>["tools"][number];
 
-let listed: Listed[] = [];
+const lists = {} as Record<Era, { listed: Listed[]; wire: Record<string, unknown> }>;
 
 beforeAll(async () => {
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  await createServer({ features: [...FEATURE_GROUPS], noShip: false }).connect(serverTransport);
-  const client = new Client({ name: "budget-probe", version: "0.0.0" });
-  await client.connect(clientTransport);
-  listed = (await client.listTools()).tools;
+  for (const { era } of ERAS) {
+    const { client, answered } = await connectEra(era, { server: () => createServer({ features: [...FEATURE_GROUPS], noShip: false }) });
+
+    lists[era] = { listed: (await client.listTools()).tools, wire: answered("tools/list")! };
+  }
 });
 
 const size = (tool: Listed): number => JSON.stringify(tool).length;
@@ -75,7 +75,13 @@ const properties = (schema: Schema | undefined, path: string): Array<[string, Sc
   return [...own, ...nested];
 };
 
-describe("the tool list fits a session's budget", () => {
+describe.each(ERAS)("the tool list fits a session's budget on a $era client at revision $revision", ({ era, cacheFields, resultType }) => {
+  let listed: Listed[] = [];
+
+  beforeAll(() => {
+    listed = lists[era].listed;
+  });
+
   it("measures every tool the server registers, with every group on", () => {
     expect(listed.length).toBe(tools.filter((tool) => !TOOL_POLICY[tool.schema.name]?.aliasOf).length);
   });
@@ -110,5 +116,20 @@ describe("the tool list fits a session's budget", () => {
 
     expect(Array.isArray(action?.enum)).toBe(true);
     expect(action?.enum).toEqual(expect.arrayContaining(["submit", "publish", "sync-listing"]));
+  });
+
+  it(cacheFields ? "answers the list as a complete result that names how long and for whom it may be cached" : "answers the list with no cache field and no result type, which this revision does not have", () => {
+    const { tools: _tools, _meta, ...fields } = lists[era].wire;
+
+    expect(fields).toEqual(cacheFields ? { resultType, ttlMs: expect.any(Number), cacheScope: expect.stringMatching(/^(private|public)$/) } : {});
+    if (cacheFields) expect(Number.isSafeInteger(fields.ttlMs) && (fields.ttlMs as number) >= 0).toBe(true);
+  });
+});
+
+describe("one tool list answers every protocol era", () => {
+  it("lists the same tools, schemas and annotations byte for byte to a legacy and a modern client", () => {
+    expect(lists.modern.listed.length).toBeGreaterThan(10);
+    expect(JSON.stringify(lists.modern.listed)).toBe(JSON.stringify(lists.legacy.listed));
+    expect(JSON.stringify(lists.modern.wire.tools)).toBe(JSON.stringify(lists.legacy.wire.tools));
   });
 });

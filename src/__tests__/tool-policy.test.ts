@@ -7,13 +7,13 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 
 import { createServer, tools } from "../index";
 import { envelope } from "../lib/envelope";
 import { createToolDispatcher } from "../lib/tool-dispatch";
 import { TOOL_RENAMES } from "../lib/tool-twins";
 import { DEFAULT_SERVER_OPTIONS, FEATURE_GROUPS, TOOL_POLICY, disabledToolEnvelope, isServerFlag, isToolListed, resolveServerOptions, runsOnPlatform, type ServerOptions, toolTitle } from "../lib/tool-policy";
+import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-client";
 
 import type * as ActModule from "../lib/act";
 
@@ -25,15 +25,9 @@ vi.mock("../lib/act", async (importOriginal) => {
   return { ...actual, runActVerb: async (...args: Parameters<typeof actual.runActVerb>) => actStub.answer ?? actual.runActVerb(...args) };
 });
 
-async function connected(options?: ServerOptions): Promise<Client> {
-  const [clientTransport, serverTransport] =
-    InMemoryTransport.createLinkedPair();
-  await createServer(options).connect(serverTransport);
-  const client = new Client({ name: "policy-probe", version: "0.0.0" });
-  await client.connect(clientTransport);
+type Client = EraConnection["client"];
 
-  return client;
-}
+const connected = async (options?: ServerOptions, era: Era = "legacy"): Promise<Client> => (await connectEra(era, { server: () => createServer(options) })).client;
 
 async function call(client: Client, name: string, args: Record<string, unknown>) {
   const result = await client.callTool({ name, arguments: args });
@@ -310,9 +304,9 @@ describe("1175: the stored source tools are hosted only", () => {
   });
 });
 
-describe("the server honors the options", () => {
+describe.each(ERAS)("the server honors the options for a $era client at revision $revision", ({ era }) => {
   it("lists every tool with its annotations when every group is named", async () => {
-    const client = await connected({ features: [...FEATURE_GROUPS], noShip: false });
+    const client = await connected({ features: [...FEATURE_GROUPS], noShip: false }, era);
     const listed = (await client.listTools()).tools;
     expect(listed.map((t) => t.name).sort()).toEqual(registered.filter((name) => !TOOL_POLICY[name].aliasOf));
 
@@ -324,7 +318,7 @@ describe("the server honors the options", () => {
   });
 
   it("lists the local group alone on a bare start", async () => {
-    const client = await connected();
+    const client = await connected(undefined, era);
     const listed = (await client.listTools()).tools.map((t) => t.name).sort();
     const local = registered.filter((name) => TOOL_POLICY[name].group === "local" && !TOOL_POLICY[name].aliasOf);
     expect(listed).toEqual(local);
@@ -334,7 +328,7 @@ describe("the server honors the options", () => {
   });
 
   it("lists only the local group and refuses a platform call with E_TOOL_DISABLED", async () => {
-    const client = await connected({ features: ["local"], noShip: false });
+    const client = await connected({ features: ["local"], noShip: false }, era);
     const listed = (await client.listTools()).tools.map((t) => t.name);
     expect(listed).toContain("extension_dev");
     expect(listed).not.toContain("extension_auth");
@@ -347,7 +341,7 @@ describe("the server honors the options", () => {
   });
 
   it("hides always-shipping tools in no-ship mode and refuses the shipping calls of the rest", async () => {
-    const client = await connected({ features: [...FEATURE_GROUPS], noShip: true });
+    const client = await connected({ features: [...FEATURE_GROUPS], noShip: true }, era);
     const listed = (await client.listTools()).tools.map((t) => t.name);
     expect(listed).not.toContain("extension_publish");
     expect(listed).not.toContain("extension_release_promote");
@@ -370,7 +364,7 @@ describe("the server honors the options", () => {
   });
 
   it("answers the check tool in no-ship mode, since it executes nothing, while the same act through extension_submit stays refused", async () => {
-    const client = await connected({ features: [...FEATURE_GROUPS], noShip: true });
+    const client = await connected({ features: [...FEATURE_GROUPS], noShip: true }, era);
     const act = { action: "publish", browsers: ["chrome"] };
     const checked = await call(client, "extension_submit_check", act);
 
@@ -379,7 +373,9 @@ describe("the server honors the options", () => {
     expect((await call(client, "extension_approvals_request", { act: "extension_submit", args: act })).body.error?.code).not.toBe("E_TOOL_DISABLED");
     expect((await call(client, "extension_submit", act)).body.error?.code).toBe("E_TOOL_DISABLED");
   });
+});
 
+describe("the options decide what ships before any client connects", () => {
   it("lets the non-shipping calls of a guarded tool through no-ship mode", () => {
     const noShip = { features: [...FEATURE_GROUPS], noShip: true };
 

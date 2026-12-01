@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 
 import { createServer, tools } from "../index";
 import { writeCredentials } from "../lib/credentials";
@@ -13,6 +12,7 @@ import { adoptHandover, listRebuilt, type BuildImporter } from "../lib/server-re
 import { createServerStamp, listStaleSentence, reloadedWarning } from "../lib/server-stamp";
 import { describedForListed } from "../lib/listed-tools";
 import { SUBMIT_ACTIONS } from "../tools/submit";
+import { ERAS, connectEra, toolListChanges, type Era } from "./fixtures/era-client";
 
 import type { ServerOptions } from "../lib/tool-policy";
 
@@ -51,17 +51,10 @@ function writeBuild(file: string, source: string, at: string): void {
   fs.utimesSync(file, new Date(at), new Date(at));
 }
 
-async function connect(file: string) {
+async function connect(file: string, era: Era, listens = true) {
   const importer = vi.fn<BuildImporter>((specifier) => import(specifier));
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  await createServer(OPTIONS, { stamp: createServerStamp(file), importBuild: importer }).connect(serverTransport);
-  const client = new Client({ name: "list-probe", version: "0.0.0" });
-  const changed: string[] = [];
-  client.setNotificationHandler("notifications/tools/list_changed", async () => {
-    changed.push("tools/list_changed");
-  });
-
-  await client.connect(clientTransport);
+  const { client, wrote } = await connectEra(era, { server: () => createServer(OPTIONS, { stamp: createServerStamp(file), importBuild: importer }) });
+  const changed = listens ? await toolListChanges({ client }) : [];
 
   const listed = async (name: string) => (await client.listTools()).tools.find((tool) => tool.name === name);
   const listedNames = async () => (await client.listTools()).tools.map((tool) => tool.name);
@@ -72,10 +65,10 @@ async function connect(file: string) {
     return JSON.parse((result.content as Array<{ text: string }>)[0].text);
   };
 
-  return { client, changed, listed, listedNames, call };
+  return { client, wrote, changed, listed, listedNames, call };
 }
 
-describe("the listed tool schema is the one the answering build validates against", () => {
+describe.each(ERAS)("the tool schema a $era client lists is the one the answering build validates against, and a list change reaches it $listChanged", ({ era, listChanged }) => {
   let tmp: string;
   let prevXdg: string | undefined;
 
@@ -107,7 +100,7 @@ describe("the listed tool schema is the one the answering build validates agains
 
     const file = path.join(tmp, "module.js");
     writeBuild(file, fixtureBuild(true), BUILT);
-    const { changed, listed, call } = await connect(file);
+    const { changed, listed, call } = await connect(file, era);
 
     const loadedSubmit = await listed("extension_submit");
     expect((loadedSubmit?.inputSchema.properties as Record<string, { enum?: string[] }>).action.enum).toEqual(SUBMIT_ACTIONS.filter((action) => action !== "preflight" && action !== "status"));
@@ -152,7 +145,7 @@ describe("the listed tool schema is the one the answering build validates agains
 
     const file = path.join(tmp, "module.js");
     writeBuild(file, fixtureBuild(true), BUILT);
-    const { changed, listed, call } = await connect(file);
+    const { changed, listed, call } = await connect(file, era);
     writeBuild(file, fixtureBuild(true), REBUILT);
 
     expect((await listed("extension_submit"))?.description).toBe(REBUILT_SUBMIT.description);
@@ -170,7 +163,7 @@ describe("the listed tool schema is the one the answering build validates agains
 
     const file = path.join(tmp, "module.js");
     writeBuild(file, fixtureBuild(true, false), BUILT);
-    const { listed, listedNames } = await connect(file);
+    const { listed, listedNames } = await connect(file, era);
     writeBuild(file, fixtureBuild(true, false), REBUILT);
 
     expect((await listed("extension_submit"))?.description).toBe(REBUILT_SUBMIT.description);
@@ -183,12 +176,45 @@ describe("the listed tool schema is the one the answering build validates agains
 
     const file = path.join(tmp, "module.js");
     writeBuild(file, fixtureBuild(false), BUILT);
-    const { listed } = await connect(file);
+    const { listed } = await connect(file, era);
     writeBuild(file, fixtureBuild(false), REBUILT);
 
     expect((await listed("extension_submit"))?.description).toBe(tools.find((tool) => tool.schema.name === "extension_submit")?.schema.description);
   });
 
+  it(listChanged === "unsolicited" ? "sends a list change unsolicited, and has no listen stream to open" : "sends no list change until the client opens a subscriptions/listen stream, and the next rebuild's change on that stream", async () => {
+    if (process.platform === "win32") return;
+
+    const file = path.join(tmp, "module.js");
+    writeBuild(file, fixtureBuild(true), BUILT);
+    const { client, wrote, call } = await connect(file, era, false);
+    const sent = () => wrote.filter((message) => message.method === "notifications/tools/list_changed");
+
+    await client.listTools();
+    writeBuild(file, fixtureBuild(true), REBUILT);
+    expect((await call()).value.server.listStale).toBe(true);
+    await call();
+
+    if (listChanged === "unsolicited") {
+      await vi.waitFor(() => expect(sent()).toHaveLength(1));
+      await expect(client.listen({ toolsListChanged: true })).rejects.toThrow(/requires a 2026-07-28-era connection/);
+
+      return;
+    }
+
+    expect(sent()).toEqual([]);
+
+    const changed = await toolListChanges({ client });
+
+    await client.listTools();
+    writeBuild(file, fixtureBuild(true), REBUILT_AGAIN);
+    await call();
+    await vi.waitFor(() => expect(changed).toEqual(["tools/list_changed"]));
+    expect(sent()).toHaveLength(1);
+  });
+});
+
+describe("a rebuilt build hands its own list to the process that loaded an older one", () => {
   it("exports this build's own list for the process that loaded an older one", () => {
     adoptHandover({ options: OPTIONS, keptLogins: [] });
 

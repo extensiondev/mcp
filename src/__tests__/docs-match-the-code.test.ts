@@ -5,9 +5,8 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import { describe, it, expect } from "vitest";
-import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 
-import { SERVER_TITLE, createServer, tools } from "../index";
+import { SERVER_TITLE, tools } from "../index";
 import { PACKAGE_SPEC, SERVER_NAME } from "../clients";
 import { renderToolsDoc, tableCell } from "../lib/docs-tools";
 import { renderClientsJson, renderToolsJson } from "../lib/docs-json";
@@ -20,6 +19,7 @@ import { DEFAULT_SERVER_OPTIONS, FEATURES_ENV, NO_SHIP_ENV, TOOL_POLICY, isServe
 import { NO_AUTO_OPEN_ENV } from "../lib/approval-open";
 import { NO_TELEMETRY_ENV } from "../lib/session-identity";
 import { registryEnvironmentVariables } from "../lib/environment-variables";
+import { ERAS, connectEra } from "./fixtures/era-client";
 
 const require = createRequire(import.meta.url);
 const read = (rel: string) => fs.readFileSync(fileURLToPath(new URL(`../../${rel}`, import.meta.url)), "utf8");
@@ -396,7 +396,7 @@ describe("the docs say what the code does", () => {
     expect(new Set(glama.categories).size).toBe(3);
   });
 
-  it("carries one display name and one first line in every field a person reads, and leaves the identifiers alone (ledger 900, 935)", async () => {
+  it.each(ERAS)("carries one display name and one first line in every field a person reads, the identity a $era client is told too, and leaves the identifiers alone", async ({ era }) => {
     const NAME = "extension.dev MCP";
     const LINE = "Build, run, debug, test and ship Chrome, Firefox, Edge and Safari extensions from your AI agent.";
     const FIRST = `${NAME} is the MCP server for building browser extensions.`;
@@ -406,12 +406,7 @@ describe("the docs say what the code does", () => {
     const readme = read("README.md").split("\n");
     const heading = readme.findIndex((line) => line.startsWith("# "));
 
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await createServer().connect(serverTransport);
-    const client = new Client({ name: "name-probe", version: "0.0.0" });
-    await client.connect(clientTransport);
-    const info = client.getServerVersion();
-    await client.close();
+    const info = (await connectEra(era)).client.getServerVersion();
 
     expect({
       constant: SERVER_TITLE,
@@ -446,18 +441,17 @@ describe("the docs say what the code does", () => {
     }
   });
 
-  it("answers initialize with the description and the icons the registry entry carries (ledger 1070)", async () => {
+  it.each(ERAS)("answers $opens with the description and the icons the registry entry carries", async ({ era, opens }) => {
     const registry = require("../../server.json") as {
       description: string;
       icons: Array<{ src: string; mimeType: string; sizes: string[] }>;
     };
 
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await createServer().connect(serverTransport);
-    const client = new Client({ name: "description-probe", version: "0.0.0" });
-    await client.connect(clientTransport);
+    const { client, answered } = await connectEra(era);
     const info = client.getServerVersion();
-    await client.close();
+    const opening = answered(opens) as { serverInfo?: unknown; _meta?: Record<string, unknown> };
+
+    expect(opening.serverInfo ?? opening._meta?.["io.modelcontextprotocol/serverInfo"]).toEqual(info);
 
     expect(registry.description.length).toBeGreaterThan(0);
     expect(registry.icons).toHaveLength(1);

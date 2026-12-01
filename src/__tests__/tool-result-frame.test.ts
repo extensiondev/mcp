@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { toolResultFrame } from "../index";
+import { createServer, toolResultFrame } from "../index";
 import { refusedFrame } from "../lib/tool-frames";
+import { listCredentials } from "../lib/credentials";
 import { envelope } from "../lib/envelope";
 import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
 import { inputValidationError } from "../lib/validate-input";
 import { composedRefusal as kernelComposedRefusal } from "../kernel";
+import { ERAS, connectEra } from "./fixtures/era-client";
+import { WORLD_API, usePlatformWorld } from "./fixtures/platform-world";
 
 describe("toolResultFrame maps the envelope verdict onto the transport flag", () => {
   it("marks a refusing envelope (ok:false) as isError", () => {
@@ -160,20 +163,47 @@ describe("1107: every answer carries the envelope as structuredContent, and a fe
     expect(value.text.indexOf(PAGE)).toBeGreaterThan(value.text.indexOf(JSON.parse(value.text).untrusted.begin));
   });
 
-  it("lists the envelope as every tool's outputSchema and repeats the title in annotations", async () => {
-    const { Client, InMemoryTransport } = await import("@modelcontextprotocol/client");
-    const { createServer } = await import("../index");
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await createServer({ features: ["local", "platform", "extras"], noShip: false }).connect(serverTransport);
-    const client = new Client({ name: "schema-probe", version: "0.0.0" });
-    await client.connect(clientTransport);
+});
+
+describe.each(ERAS)("a $era client at revision $revision lists, calls and is refused through the same envelope", ({ era, resultType }) => {
+  const world = usePlatformWorld("extdev-era-frame-");
+  const everything = () => createServer({ features: ["local", "platform", "extras"], noShip: false });
+
+  it("lists the envelope as every tool's outputSchema, repeats the title in annotations, and answers a read tool with its envelope as structuredContent", async () => {
+    const { client, answered } = await connectEra(era, { server: everything });
     const listed = (await client.listTools()).tools;
 
     expect(listed.filter((tool) => !tool.outputSchema || tool.annotations?.title !== tool.title).map((tool) => tool.name)).toEqual([]);
 
     const answer = await client.callTool({ name: "extension_docs_search", arguments: { query: "STORE.md format" } });
 
-    expect((answer.structuredContent as { command: string }).command).toBe("extension_docs_search");
+    expect(answer.isError).toBeFalsy();
+    expect(answer.structuredContent).toMatchObject({ ok: true, command: "extension_docs_search", status: "found" });
+    expect(answered("tools/call")?.resultType).toBe(resultType);
+  });
+
+  it("runs an acting tool end to end: a logout answers that it cleared the login, and the login is gone from this machine", async () => {
+    if (process.platform === "win32") return;
+
+    world.login();
+    expect(listCredentials().map((login) => login.projectSlug)).toEqual(["widget"]);
+
+    const out = await world.call("extension_auth_login", { action: "logout", project: "acme/widget", api: WORLD_API }, { era });
+
+    expect(out).toMatchObject({ ok: true, command: "extension_auth_login" });
+    expect(listCredentials()).toEqual([]);
+  });
+
+  it("answers a refusal as a tool result flagged isError, never a protocol error, with the same envelope in the text and in structuredContent", async () => {
+    const { client, answered } = await connectEra(era, { server: everything });
+    const refused = await client.callTool({ name: "extension_docs_search", arguments: { query: 7 } });
+    const body = JSON.parse((refused.content as Array<{ text: string }>)[0]!.text);
+
+    expect(refused.isError).toBe(true);
+    expect(body).toMatchObject({ ok: false, command: "extension_docs_search", error: { code: "E_INPUT_VALIDATION" } });
+    expect(refused.structuredContent).toEqual(body);
+    expect(answered("tools/call")).toMatchObject({ isError: true });
+    expect(answered("tools/call")?.resultType).toBe(resultType);
   });
 });
 
@@ -208,29 +238,22 @@ describe("an eval, storage or logs answer never outgrows what a client takes, an
   });
 });
 
-describe("1146: a call that sends a progressToken hears each phase and a heartbeat; one that does not hears nothing", () => {
+describe.each(ERAS)("a $era call that sends a progressToken hears each phase and a heartbeat; one that does not hears nothing", ({ era }) => {
   const connected = async (handler: () => Promise<string>) => {
-    const { Client, InMemoryTransport } = await import("@modelcontextprotocol/client");
     const { Server } = await import("@modelcontextprotocol/server");
     const { installToolHandlers } = await import("../lib/tool-dispatch");
     const tool: ToolModule = { schema: { name: "extension_analyze", description: "", inputSchema: { type: "object", properties: {} } }, handler };
-    const server = new Server({ name: "progress-probe", version: "0.0.0" }, { capabilities: { tools: {} } });
-    installToolHandlers(server, { tools: [tool], options: { features: ["local", "extras"], noShip: true } });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const sent: Array<{ method?: string }> = [];
-    const send = serverTransport.send.bind(serverTransport);
+    const { client, wrote } = await connectEra(era, {
+      server: () => {
+        const server = new Server({ name: "progress-probe", version: "0.0.0" }, { capabilities: { tools: {} } });
 
-    serverTransport.send = async (message, options) => {
-      sent.push(message as { method?: string });
+        installToolHandlers(server, { tools: [tool], options: { features: ["local", "extras"], noShip: true } });
 
-      return send(message, options);
-    };
+        return server;
+      },
+    });
 
-    await server.connect(serverTransport);
-    const client = new Client({ name: "progress-probe", version: "0.0.0" });
-    await client.connect(clientTransport);
-
-    return { client, progressSent: () => sent.filter((message) => message.method === "notifications/progress") };
+    return { client, progressSent: () => wrote.filter((message) => message.method === "notifications/progress") };
   };
 
   const answer = envelope({ ok: true, command: "extension_analyze", status: "analyzed", value: {} });

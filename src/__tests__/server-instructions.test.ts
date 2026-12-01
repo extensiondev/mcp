@@ -2,32 +2,70 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
-import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 
 import { createServer, SERVER_INSTRUCTIONS, serverInstructions, tools } from "../index";
 import { DEFAULT_SERVER_OPTIONS, isToolListed, type ServerOptions } from "../lib/tool-policy";
+import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-client";
 
 import pkg from "../../package.json";
 
-async function initialized(): Promise<Client> {
-  const [clientTransport, serverTransport] =
-    InMemoryTransport.createLinkedPair();
-  const server = createServer();
-  await server.connect(serverTransport);
-  const client = new Client({ name: "instructions-probe", version: "0.0.0" });
-  await client.connect(clientTransport);
+type Client = EraConnection["client"];
 
-  return client;
-}
+const PLATFORM_ON = { features: ["local", "platform"] as Array<"local" | "platform">, noShip: false };
 
-describe("the initialize result carries instructions, the one field a search-first client shows the model before any tool is searched", () => {
-  it("hands the client the server instructions on initialize", async () => {
-    const client = await initialized();
+const connected = async (era: Era, options: ServerOptions = DEFAULT_SERVER_OPTIONS): Promise<EraConnection> => connectEra(era, { server: () => createServer(options) });
 
+describe.each(ERAS)("a $era client is handed the instructions, the one field a search-first client shows the model before any tool is searched, in the answer to $opens", ({ era, revision, opens, cacheFields, resultType }) => {
+  it("opens at its revision and reads the server's instructions, capabilities and identity from the opening answer", async () => {
+    const { client, answered } = await connected(era);
+    const opening = answered(opens)!;
+    const identity = { name: "extension-dev", title: "extension.dev MCP", version: pkg.version };
+
+    expect([client.getProtocolEra(), client.getNegotiatedProtocolVersion()]).toEqual([era, revision]);
     expect(client.getInstructions()).toBe(SERVER_INSTRUCTIONS);
-    expect(SERVER_INSTRUCTIONS.length).toBeGreaterThan(200);
+    expect(client.getServerVersion()).toMatchObject(identity);
+    expect(opening).toMatchObject({ instructions: SERVER_INSTRUCTIONS, capabilities: { tools: { listChanged: true }, prompts: {}, resources: {} } });
+
+    expect(opening).toMatchObject(
+      opens === "initialize"
+        ? { protocolVersion: revision, serverInfo: identity }
+        : { supportedVersions: [revision], resultType, ttlMs: expect.any(Number), cacheScope: expect.stringMatching(/^(private|public)$/), _meta: { "io.modelcontextprotocol/serverInfo": identity } },
+    );
+
+    expect("ttlMs" in opening || "cacheScope" in opening || "resultType" in opening).toBe(cacheFields);
   });
 
+  it("serves the tool list from the same server object the stdio path connects", async () => {
+    const { client } = await connected(era);
+
+    const listed = await client.listTools();
+
+    expect(listed.tools.map((t) => t.name).sort()).toEqual(
+      tools
+        .map((t) => t.schema.name)
+        .filter((name) => isToolListed(name, DEFAULT_SERVER_OPTIONS))
+        .sort(),
+    );
+  });
+
+  it("hands each client the instructions for the options it started with", async () => {
+    const { client } = await connected(era, PLATFORM_ON);
+
+    expect(client.getInstructions()).toBe(serverInstructions(PLATFORM_ON));
+    expect(client.getInstructions()).not.toBe(SERVER_INSTRUCTIONS);
+  });
+});
+
+describe("a 2025-era initialize negotiates the revision it did before the server answered two eras", () => {
+  it.each(["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"])("answers a client that offers %s with that revision", async (offered) => {
+    const { client, answered } = await connectEra("legacy", { client: { supportedProtocolVersions: [offered] } });
+
+    expect(client.getNegotiatedProtocolVersion()).toBe(offered);
+    expect(answered("initialize")).toMatchObject({ protocolVersion: offered, instructions: SERVER_INSTRUCTIONS });
+  });
+});
+
+describe("the instructions say what the tools do", () => {
   it("names the moments and the tools that replace hand-rolled session plumbing", () => {
     expect(SERVER_INSTRUCTIONS).toMatch(/These tools cover creating/);
 
@@ -127,22 +165,9 @@ describe("the initialize result carries instructions, the one field a search-fir
     }
   });
 
-  it("serves the tool list from the same server object the stdio path connects", async () => {
-    const client = await initialized();
-
-    const listed = await client.listTools();
-
-    expect(listed.tools.map((t) => t.name).sort()).toEqual(
-      tools
-        .map((t) => t.schema.name)
-        .filter((name) => isToolListed(name, DEFAULT_SERVER_OPTIONS))
-        .sort(),
-    );
-  });
 });
 
 const INTENT_WORDS = ["share", "publish", "deploy", "distribute", "release", "ship", "testers", "link", "store"];
-const PLATFORM_ON = { features: ["local", "platform"] as Array<"local" | "platform">, noShip: false };
 
 describe("every share, publish or store intent names extension.dev as a fact, not an order", () => {
   it.each(INTENT_WORDS)("with the platform tools on, routes %s to extension_publish first", (word) => {
@@ -186,15 +211,6 @@ describe("every share, publish or store intent names extension.dev as a fact, no
     expect(text).not.toMatch(/unlisted is the default|defaults? to unlisted/i);
   });
 
-  it("hands each client the instructions for the options it started with", async () => {
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await createServer(PLATFORM_ON).connect(serverTransport);
-    const client = new Client({ name: "instructions-probe", version: "0.0.0" });
-    await client.connect(clientTransport);
-
-    expect(client.getInstructions()).toBe(serverInstructions(PLATFORM_ON));
-    expect(client.getInstructions()).not.toBe(SERVER_INSTRUCTIONS);
-  });
 });
 
 describe("924: theme work is routed to extension_theme_verify where it is listed", () => {
@@ -213,17 +229,10 @@ describe("951: a closed headless create routes to the console import", () => {
   });
 });
 
-describe("the server offers prompts to start from and its own reference to read", () => {
+describe.each(ERAS)("the server offers a $era client prompts to start from and its own reference to read", ({ era, cacheFields, resultType }) => {
   const shipped = (rel: string) => fs.readFileSync(fileURLToPath(new URL(`../../${rel}`, import.meta.url)), "utf8");
 
-  const connected = async (options: ServerOptions = DEFAULT_SERVER_OPTIONS): Promise<Client> => {
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await createServer(options).connect(serverTransport);
-    const client = new Client({ name: "catalog-probe", version: "0.0.0" });
-    await client.connect(clientTransport);
-
-    return client;
-  };
+  const open = async (options: ServerOptions = DEFAULT_SERVER_OPTIONS): Promise<Client> => (await connected(era, options)).client;
 
   const text = async (client: Client, name: string, args: Record<string, string>): Promise<string> => {
     const { messages } = await client.getPrompt({ name, arguments: args });
@@ -242,15 +251,31 @@ describe("the server offers prompts to start from and its own reference to read"
   };
 
   it("declares prompts and resources beside tools, with no subscribe and no list change it does not send", async () => {
-    const client = await connected();
+    const client = await open();
 
     expect(client.getServerCapabilities()).toEqual({ tools: { listChanged: true }, prompts: {}, resources: {}, extensions: { "io.modelcontextprotocol/skills": {} } });
     expect((await client.listPrompts()).prompts.length).toBeGreaterThan(0);
     expect((await client.listResources()).resources.length).toBeGreaterThan(0);
   });
 
+  it(cacheFields ? "answers every list, read and prompt as a complete result, and says how long and for whom a list or a read may be cached" : "answers lists, reads and prompts with no cache field and no result type, which this revision does not have", async () => {
+    const { client, answered } = await connected(era);
+
+    await client.listPrompts();
+    await client.listResources();
+    await client.readResource({ uri: "extension-dev://reference/security" });
+    await client.getPrompt({ name: "debug-extension", arguments: ARGS["debug-extension"] });
+
+    const added = (method: string) => Object.fromEntries(Object.entries(answered(method)!).filter(([key]) => ["resultType", "ttlMs", "cacheScope"].includes(key)));
+    const cached = { resultType, ttlMs: expect.any(Number), cacheScope: expect.stringMatching(/^(private|public)$/) };
+
+    for (const method of ["prompts/list", "resources/list", "resources/read"]) expect(added(method), method).toEqual(cacheFields ? cached : {});
+
+    expect(added("prompts/get")).toEqual(cacheFields ? { resultType } : {});
+  });
+
   it("lists four prompts by stable lowercase names, the ones the README table names, each with a title, a sentence and described arguments", async () => {
-    const { prompts } = await (await connected()).listPrompts();
+    const { prompts } = await (await open()).listPrompts();
 
     expect(prompts.map((prompt) => prompt.name)).toEqual(Object.keys(ARGS));
     expect([...shipped("README.md").matchAll(/^\| `([a-z]+(?:-[a-z]+)+)` \| `/gm)].map((row) => row[1])).toEqual(Object.keys(ARGS));
@@ -269,7 +294,7 @@ describe("the server offers prompts to start from and its own reference to read"
     ["the platform tools off", DEFAULT_SERVER_OPTIONS],
     ["the platform tools on", PLATFORM_ON],
   ] as const)("renders every prompt with its arguments, naming only tools listed with %s, in order, with the done rule of the instructions", async (_label, options) => {
-    const client = await connected(options);
+    const client = await open(options);
     const listed = new Set((await client.listTools()).tools.map((tool) => tool.name));
 
     for (const [name, args] of Object.entries(ARGS)) {
@@ -292,8 +317,8 @@ describe("the server offers prompts to start from and its own reference to read"
   });
 
   it("prepares a store submission with the validator and a zip while the platform tools are off, and with the preflight and a dry run once they are listed", async () => {
-    const off = await text(await connected(), "prepare-store-submission", {});
-    const on = await text(await connected(PLATFORM_ON), "prepare-store-submission", {});
+    const off = await text(await open(), "prepare-store-submission", {});
+    const on = await text(await open(PLATFORM_ON), "prepare-store-submission", {});
 
     expect(off).toContain('browsers: ["chrome"]');
     expect(off).toContain("zip: true");
@@ -305,14 +330,14 @@ describe("the server offers prompts to start from and its own reference to read"
   });
 
   it("refuses a prompt it does not have and a missing required argument by name, each with the call that works", async () => {
-    const client = await connected();
+    const client = await open();
 
     await expect(client.getPrompt({ name: "ship-it" })).rejects.toThrow(/No prompt is named "ship-it"\. Call prompts\/list for the names: create-extension, /);
     await expect(client.getPrompt({ name: "create-extension", arguments: { browser: "chrome" } })).rejects.toThrow(/needs the argument "idea": .* Call prompts\/get again with it\./);
   });
 
   it("serves the four markdown documents the README table names under one scheme, each the bytes of a file the published package carries", async () => {
-    const client = await connected();
+    const client = await open();
     const resources = (await client.listResources()).resources.filter((resource) => resource.uri.startsWith("extension-dev://"));
 
     const section = (file: string, heading: string) => {
