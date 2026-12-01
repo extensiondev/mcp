@@ -106,7 +106,7 @@ export function localMoment(iso: string, now: Date = new Date()): string {
 }
 
 const ISO_STAMP = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z\b/g;
-const UTC_CLOCK = /\b([01]\d|2[0-3]):([0-5]\d) UTC\b/g;
+const UTC_CLOCK = /\b(?:(\d{4}-\d{2}-\d{2}) )?([01]\d|2[0-3]):([0-5]\d) (?:UTC\b|\+00(?![\d:]))/g;
 const HALF_DAY_MS = 12 * 60 * 60 * 1000;
 const SENTENCE_KEYS = new Set(["hint", "message", "say", "sayToPerson", "note", "sentence", "summary", "reason", "nextStep", "warnings"]);
 
@@ -120,12 +120,14 @@ function nearestUtcClock(hours: number, minutes: number, now: Date): string {
 function localSentence(sentence: string, now: Date): string {
   return sentence
     .replace(ISO_STAMP, (stamp) => localMoment(stamp, now))
-    .replace(UTC_CLOCK, (_clock, hours: string, minutes: string) => localMoment(nearestUtcClock(Number(hours), Number(minutes), now), now));
+    .replace(UTC_CLOCK, (_clock, day: string | undefined, hours: string, minutes: string) =>
+      localMoment(day ? `${day}T${hours}:${minutes}:00.000Z` : nearestUtcClock(Number(hours), Number(minutes), now), now),
+    );
 }
 
 /* @invariant A SENTENCE NAMES A MOMENT IN THE READER'S OWN CLOCK. The hosted
  * lane runs in UTC and cannot know the person's zone, so its sentences carry
- * ISO stamps and "HH:MM UTC" (ledger 1359). This machine rewrites each such
+ * ISO stamps, "HH:MM UTC" and its own clock, "HH:MM +00" (ledger 1359). This machine rewrites each such
  * moment in a sentence field (hint, message, say, sayToPerson, note,
  * warnings and the like) to its local time with the offset. Every other
  * field, value.expiresAt and log lines among them, stays as sent for code.

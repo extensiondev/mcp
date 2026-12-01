@@ -308,14 +308,14 @@ describe("extension_auth login waits inside the call (ledger 292)", () => {
       const lane = {
         hint: "Approve at https://x/device/approve/apr_1 before 2026-12-01T11:36:09.000Z.",
         error: { message: "The login for acme/widget expired at 2026-11-30T02:12:40.000Z (8 h 31 min ago)." },
-        warnings: ["The code expires at 11:50 UTC and the approval dies with it."],
+        warnings: ["The code expires at 11:50 UTC and the approval dies with it.", "The login ends 2026-12-03 09:00 +00."],
         value: { expiresAt: "2026-12-01T11:36:09.000Z", logs: "2026-12-01T10:00:00Z built ok", nextStep: { kind: "approve", say: "Approve before 2026-12-01T11:36:09.000Z." } },
       };
       const out = localizedStamps(lane, now);
 
       expect(out.hint).toBe("Approve at https://x/device/approve/apr_1 before 08:36 -03.");
       expect(out.error.message).toBe("The login for acme/widget expired at 2026-11-29 23:12 -03 (8 h 31 min ago).");
-      expect(out.warnings).toEqual(["The code expires at 08:50 -03 and the approval dies with it."]);
+      expect(out.warnings).toEqual(["The code expires at 08:50 -03 and the approval dies with it.", "The login ends 2026-12-03 06:00 -03."]);
       expect(out.value).toMatchObject({ expiresAt: "2026-12-01T11:36:09.000Z", logs: "2026-12-01T10:00:00Z built ok", nextStep: { say: "Approve before 08:36 -03." } });
     } finally {
       if (zone === undefined) delete process.env.TZ;
