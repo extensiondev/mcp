@@ -12,7 +12,7 @@ import {
 
 import {
   defaultRegistryAccessTokens,
-  withAccessToken,
+  accessTokenInit,
   type RegistryAccessTokens,
 } from "./registry-access";
 import { readCredentials } from "./credentials";
@@ -206,12 +206,11 @@ async function fetchRegistry(
   const ref = options?.ref ?? null;
 
   const cached = ref ? tokens.peek(ref, options?.api) : "";
-  const firstUrl = cached ? withAccessToken(url, cached) : url;
 
   let res: Response;
 
   try {
-    res = await fetchImpl(firstUrl);
+    res = cached ? await fetchImpl(url, accessTokenInit(cached)) : await fetchImpl(url);
   } catch (err: any) {
     return { ok: false, message: `Could not reach ${url}: ${err?.message || err}` };
   }
@@ -248,7 +247,7 @@ async function fetchRegistry(
   let retried: Response;
 
   try {
-    retried = await fetchImpl(withAccessToken(url, grant.token));
+    retried = await fetchImpl(url, accessTokenInit(grant.token));
   } catch (err: any) {
     return { ok: false, message: `Could not reach ${url}: ${err?.message || err}` };
   }

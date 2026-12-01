@@ -236,15 +236,6 @@ export class RegistryAccessTokens {
 
 export const defaultRegistryAccessTokens = new RegistryAccessTokens();
 
-export function withAccessToken(url: string, token: string): string {
-  if (!token) return url;
-
-  try {
-    const u = new URL(url);
-    u.searchParams.set("t", token);
-
-    return u.toString();
-  } catch {
-    return url;
-  }
+export function accessTokenInit(token: string): RequestInit | undefined {
+  return token ? { headers: { authorization: `Bearer ${token}` } } : undefined;
 }

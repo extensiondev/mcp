@@ -7,10 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withRequestCredential, type RequestCredential } from "../lib/credential-scope";
 import { writeCredentials, type StoredCredentials } from "../lib/credentials";
 import { fetchRegistryJson } from "../lib/registry";
-import {
-  RegistryAccessTokens,
-  withAccessToken,
-} from "../lib/registry-access";
+import { RegistryAccessTokens } from "../lib/registry-access";
 
 const STORED: StoredCredentials = {
   version: 1,
@@ -44,6 +41,10 @@ const URL_UNDER_TEST =
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status });
+}
+
+function bearerOf(init?: any): string {
+  return String(init?.headers?.authorization ?? "").replace("Bearer ", "");
 }
 
 beforeEach(() => {
@@ -157,39 +158,30 @@ describe("the grant is asked with the named project's stored login first", () =>
 });
 
 describe("private projects", () => {
-  it("mints a short-lived token on 401 and retries once with ?t=", async () => {
-    const calls: string[] = [];
+  it("sends the minted token in the Authorization header on the retry and on the next read, and never in a URL", async () => {
+    const calls: Array<{ href: string; bearer: string }> = [];
     const fetchImpl = vi.fn(async (url: any, init?: any) => {
       const href = String(url);
-      calls.push(href);
+      calls.push({ href, bearer: bearerOf(init) });
 
       if (href.includes("/api/access-grant")) {
-        expect(init?.headers?.authorization).toBe(
-          "Bearer stored-long-lived-token",
-        );
-
-        return jsonResponse({
-          token: "short-lived-token",
-          expiresAt: Math.floor(Date.now() / 1000) + 600,
-        });
+        return jsonResponse({ token: "short-lived-token", expiresAt: Math.floor(Date.now() / 1000) + 600 });
       }
 
-      if (href.includes("t=short-lived-token")) {
-        return jsonResponse({ "chrome-stable": { sha: "abc1234" } });
-      }
-
-      return jsonResponse({ message: "unauthorized" }, 401);
+      return bearerOf(init) === "short-lived-token" ? jsonResponse({ "chrome-stable": { sha: "abc1234" } }) : jsonResponse({ message: "unauthorized" }, 401);
     });
+    const tokens = new RegistryAccessTokens({ fetchImpl: fetchImpl as any });
+    const read = () => fetchRegistryJson(URL_UNDER_TEST, fetchImpl as any, { ref: REF, tokens });
 
-    const res = await fetchRegistryJson(URL_UNDER_TEST, fetchImpl as any, {
-      ref: REF,
-      tokens: new RegistryAccessTokens({ fetchImpl: fetchImpl as any }),
-    });
+    expect((await read()).ok).toBe(true);
+    expect((await read()).ok).toBe(true);
 
-    expect(res.ok).toBe(true);
-    expect(calls).toHaveLength(3);
-    expect(calls[1]).toContain("/api/access-grant");
-    expect(calls[2]).toContain("t=short-lived-token");
+    expect(calls).toEqual([
+      { href: URL_UNDER_TEST, bearer: "" },
+      { href: "https://www.extension.dev/api/access-grant", bearer: "stored-long-lived-token" },
+      { href: URL_UNDER_TEST, bearer: "short-lived-token" },
+      { href: URL_UNDER_TEST, bearer: "short-lived-token" },
+    ]);
   });
 
   it("a member login minted through workspace acme reads private acme/other with the project header, and the acme/widget project token is not sent for it", async () => {
@@ -218,7 +210,7 @@ describe("private projects", () => {
         return jsonResponse({ token: "short-lived-token", expiresAt: Math.floor(Date.now() / 1000) + 600 });
       }
 
-      if (href.includes("t=short-lived-token")) return jsonResponse({ "chrome-stable": { sha: "abc1234" } });
+      if (bearerOf(init) === "short-lived-token") return jsonResponse({ "chrome-stable": { sha: "abc1234" } });
 
       return jsonResponse({ error: "unauthorized", reason: "missing-token" }, 401);
     });
@@ -236,32 +228,9 @@ describe("private projects", () => {
     expect(JSON.stringify(fetchImpl.mock.calls)).not.toContain("stored-long-lived-token");
   });
 
-  it("never puts the long-lived stored token in a URL", async () => {
-    const calls: string[] = [];
-    const fetchImpl = vi.fn(async (url: any) => {
-      const href = String(url);
-      calls.push(href);
-
-      if (href.includes("/api/access-grant")) {
-        return jsonResponse({ token: "short-lived-token", expiresAt: 0 });
-      }
-
-      if (href.includes("t=")) return jsonResponse({});
-
-      return jsonResponse({}, 401);
-    });
-
-    await fetchRegistryJson(URL_UNDER_TEST, fetchImpl as any, {
-      ref: REF,
-      tokens: new RegistryAccessTokens({ fetchImpl: fetchImpl as any }),
-    });
-
-    expect(calls.some((u) => u.includes("stored-long-lived-token"))).toBe(false);
-  });
-
   it("shares one mint across a fan-out of concurrent reads", async () => {
     let mints = 0;
-    const fetchImpl = vi.fn(async (url: any) => {
+    const fetchImpl = vi.fn(async (url: any, init?: any) => {
       const href = String(url);
 
       if (href.includes("/api/access-grant")) {
@@ -273,7 +242,7 @@ describe("private projects", () => {
         });
       }
 
-      if (href.includes("t=short-lived-token")) return jsonResponse({ ok: 1 });
+      if (bearerOf(init) === "short-lived-token") return jsonResponse({ ok: 1 });
 
       return jsonResponse({}, 401);
     });
@@ -305,15 +274,15 @@ describe("private projects", () => {
       const href = String(url);
 
       if (href.includes("/api/access-grant")) {
-        const bearer = String(init?.headers?.authorization ?? "").replace("Bearer ", "");
+        const bearer = bearerOf(init);
         asked.push(bearer);
 
         return jsonResponse({ token: `short-for-${bearer}`, expiresAt: Math.floor(Date.now() / 1000) + 600 });
       }
 
-      reads.push(href);
+      reads.push(bearerOf(init));
 
-      return href.includes("t=short-for-") ? jsonResponse({ "chrome-stable": { sha: "abc1234" } }) : jsonResponse({}, 401);
+      return bearerOf(init).startsWith("short-for-") ? jsonResponse({ "chrome-stable": { sha: "abc1234" } }) : jsonResponse({}, 401);
     });
     const tokens = new RegistryAccessTokens({ fetchImpl: fetchImpl as any });
     const read = () => fetchRegistryJson(URL_UNDER_TEST, fetchImpl as any, { ref: REF, tokens });
@@ -323,10 +292,10 @@ describe("private projects", () => {
 
     const res = await withRequestCredential(other, read);
 
-    expect(reads.some((href) => href.includes("short-for-owner-token"))).toBe(false);
+    expect(reads).not.toContain("short-for-owner-token");
     expect(asked).toHaveLength(grants);
     expect(res.ok).toBe(grants === 2);
-    if (grants === 2) expect(reads[reads.length - 1]).toContain(`t=short-for-${second.token}`);
+    if (grants === 2) expect(reads[reads.length - 1]).toBe(`short-for-${second.token}`);
   });
 
   it("never posts an expired stored token; it asks for a fresh login instead", async () => {
@@ -377,16 +346,5 @@ describe("private projects", () => {
     const res = await fetchRegistryJson(URL_UNDER_TEST, fetchImpl as any);
     expect(res.ok).toBe(false);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("withAccessToken", () => {
-  it("adds t= and leaves an unparseable url alone", () => {
-    expect(withAccessToken("https://x.test/a", "tok")).toBe(
-      "https://x.test/a?t=tok",
-    );
-
-    expect(withAccessToken("https://x.test/a", "")).toBe("https://x.test/a");
-    expect(withAccessToken("not a url", "tok")).toBe("not a url");
   });
 });

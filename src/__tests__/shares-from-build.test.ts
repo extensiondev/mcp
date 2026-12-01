@@ -123,7 +123,7 @@ describe("extension_shares create shares a platform build as a public link", () 
       if (target.pathname === "/api/access-grant") return json({ token: "grant", expiresAt: Math.floor(Date.now() / 1000) + 600 });
 
       if (target.pathname === ZIP_PATH) {
-        if (target.searchParams.get("t") !== "grant") return json({ error: "unauthorized" }, 401);
+        if (target.search || headers.authorization !== "Bearer grant") return json({ error: "unauthorized" }, 401);
 
         return new Response(zip, { status: 200, headers: { "content-type": "application/zip" } });
       }

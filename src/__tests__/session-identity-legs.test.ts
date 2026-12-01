@@ -182,7 +182,7 @@ describe("the six legs that terminate at www, their header names spelled as www 
         });
       }
 
-      if (href.includes("t=short-lived")) return jsonResponse({ ok: true });
+      if (init?.headers?.authorization === "Bearer short-lived") return jsonResponse({ ok: true });
 
       return jsonResponse({ message: "unauthorized" }, 401);
     });
