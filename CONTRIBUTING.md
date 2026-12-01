@@ -23,7 +23,7 @@ Some files are generated. Edit the source and regenerate them instead of editing
 
 ## Report a bug
 
-Open an issue with the [bug form](https://github.com/extensiondev/mcp/issues/new?template=bug_report.yml). The answer the tool gave is the most useful part: its `status`, `error.code` and `hint`. Name the version (`npx -y @extension.dev/mcp --version`), the MCP client, the browser and the operating system.
+Open an issue with the [bug form](https://github.com/extensiondev/mcp/issues/new?template=bug_report.yml). The answer the tool gave is the most useful part: its `status`, `error.code` and `hint`. Name the version (`npx -y @extension.dev/mcp@latest --version`), the MCP client, the browser and the operating system.
 
 Security reports never go in a public issue. See [SECURITY.md](SECURITY.md).
 

@@ -6,7 +6,7 @@ Use [private vulnerability reporting](https://github.com/extensiondev/mcp/securi
 
 A useful report names:
 
-- the version (`npx -y @extension.dev/mcp --version`), the MCP client and the operating system
+- the version (`npx -y @extension.dev/mcp@latest --version`), the MCP client and the operating system
 - the tool and the arguments that trigger it, or the steps from a fresh install
 - what an attacker gains: a file read, a command run, a credential, a call that reaches people outside the machine
 

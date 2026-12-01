@@ -20,7 +20,7 @@ extension.dev MCP is the MCP server for building browser extensions in Claude Co
 <!-- setup:start (generated from src/clients, run pnpm readme:clients) -->
 
 ```bash
-claude mcp add extension-dev -- npx -y @extension.dev/mcp --features=local,platform
+claude mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform
 ```
 
 Or install the `extension-dev` plugin, the MCP server pinned to one published version plus the `browser-extension` skill, in one step:
@@ -30,7 +30,7 @@ Or install the `extension-dev` plugin, the MCP server pinned to one published ve
 /plugin install extension-dev@extensiondev
 ```
 
-[![Install in Grok Build (formerly Cursor)](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=extension-dev&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBleHRlbnNpb24uZGV2L21jcCIsIi0tZmVhdHVyZXM9bG9jYWwscGxhdGZvcm0iXX0%3D) [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%7B%22name%22%3A%22extension-dev%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%22%2C%22--features%3Dlocal%2Cplatform%22%5D%7D) [![Add to Kiro](https://kiro.dev/images/add-to-kiro.svg)](https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%22%2C%22--features%3Dlocal%2Cplatform%22%5D%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D)
+[![Install in Grok Build (formerly Cursor)](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=extension-dev&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBleHRlbnNpb24uZGV2L21jcEBsYXRlc3QiLCItLWZlYXR1cmVzPWxvY2FsLHBsYXRmb3JtIl19) [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%7B%22name%22%3A%22extension-dev%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%40latest%22%2C%22--features%3Dlocal%2Cplatform%22%5D%7D) [![Add to Kiro](https://kiro.dev/images/add-to-kiro.svg)](https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%40latest%22%2C%22--features%3Dlocal%2Cplatform%22%5D%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D)
 
 Other clients take the same server as `.mcp.json`; every client's block, with a local-only form and the hosted server's, is on [Install in your client](https://docs.extension.dev/tools/mcp/clients).
 
@@ -41,7 +41,7 @@ Other clients take the same server as `.mcp.json`; every client's block, with a 
       "command": "npx",
       "args": [
         "-y",
-        "@extension.dev/mcp",
+        "@extension.dev/mcp@latest",
         "--features=local,platform"
       ]
     }
@@ -76,7 +76,7 @@ The agent scaffolds from a template, starts the dev session, a browser opens wit
 The platform tools need a login once. You approve a code at [extension.dev/device](https://extension.dev/device); the project-scoped token stays on this machine, is never returned to the agent, and lives at most 7 days. No project yet? Request access at [extension.dev](https://extension.dev).
 
 ```bash
-npx -y @extension.dev/mcp login --project <workspace>/<project>
+npx -y @extension.dev/mcp@latest login --project <workspace>/<project>
 ```
 
 Details under [Platform tools](https://docs.extension.dev/tools/mcp/platform).
@@ -168,7 +168,7 @@ Every template builds for Chrome, Edge and Firefox, and the same project ships t
 
 ## Hosted server
 
-`https://mcp.extension.dev/mcp` serves the platform reads and promotions over Streamable HTTP: a client connects with the URL alone, signs in at www.extension.dev through OAuth, and gets `extension_workspace_read`, `extension_project_create`, `extension_builds_read`, `extension_builds_act`, `extension_release_read`, `extension_release_promote` and `extension_auth_read`. Local tools, publish, submit and share links stay on the stdio server, so the hosted server does not replace it. ChatGPT and Android Studio, which start no local server, connect this way only.
+`https://mcp.extension.dev/mcp` serves the platform reads and promotions over Streamable HTTP: a client connects with the URL alone, signs in at www.extension.dev through OAuth, and gets `extension_workspace_read`, `extension_project_create`, `extension_builds_read`, `extension_builds_act`, `extension_release_read`, `extension_release_promote` and `extension_auth_read`. Local tools, publish, submit and share links stay on the stdio server, which reaches these hosted tools too. Both register under the name `extension-dev`, so add the local server or the hosted one to a given client, not both. ChatGPT and Android Studio, which start no local server, connect this way only.
 
 ```bash
 claude mcp add --transport http extension-dev https://mcp.extension.dev/mcp

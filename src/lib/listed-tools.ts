@@ -70,7 +70,7 @@ export function withoutUnlistedWait(text: string, command: string): string {
   return RULES.reduce((said, [pattern, replace]) => said.replace(pattern, (match: string, ...groups: unknown[]) => replace(command, match, ...(groups.filter((group) => typeof group === "string" || group === undefined) as string[]))), text);
 }
 
-const LOCAL_SERVER = "npx -y @extension.dev/mcp";
+const LOCAL_SERVER = "npx -y @extension.dev/mcp@latest";
 
 function withLocalServerNote(text: string, options: ServerOptions, told: Set<string>): string {
   const local = unlistedTools(options).filter((name) => TOOL_POLICY[name]!.group !== HOSTED_FEATURE_GROUP);

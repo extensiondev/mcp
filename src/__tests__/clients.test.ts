@@ -12,7 +12,7 @@ const recipe = (client: ClientId, reach: Reach = "everything") =>
   buildRecipe({ client, reach, project });
 const HOSTED_ONLY: ClientId[] = ["chatgpt", "android-studio"];
 const REACHES = ["everything", "no-ship", "local"] as const;
-const everythingArgs = ["-y", "@extension.dev/mcp", "--features=local,platform", "--project", "acme/app"];
+const everythingArgs = ["-y", "@extension.dev/mcp@latest", "--features=local,platform", "--project", "acme/app"];
 const localLines = (built: Recipe) =>
   [built.command, built.config?.text, built.deeplink && decodeURIComponent(built.deeplink), built.login].filter(Boolean).join("\n");
 const entry = (text: string, key = "mcpServers") => JSON.parse(text)[key]["extension-dev"];
@@ -24,7 +24,7 @@ describe("buildRecipe", () => {
     expect(CLIENTS.findIndex((c) => c.tier === "docs")).toBe(9);
 
     for (const client of CLIENTS) {
-      expect(recipe(client.id).login, client.id).toBe(HOSTED_ONLY.includes(client.id) ? undefined : "npx -y @extension.dev/mcp login --project acme/app");
+      expect(recipe(client.id).login, client.id).toBe(HOSTED_ONLY.includes(client.id) ? undefined : "npx -y @extension.dev/mcp@latest login --project acme/app");
     }
   });
 
@@ -38,13 +38,13 @@ describe("buildRecipe", () => {
 
   it("pins the project and adds --no-ship for the no-ship reach", () => {
     expect(recipe("claude-code", "no-ship").command).toBe(
-      "claude mcp add extension-dev -- npx -y @extension.dev/mcp --features=local,platform --project acme/app --no-ship",
+      "claude mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform --project acme/app --no-ship",
     );
   });
 
   it("drops the pin for a local-only server, and still names the group", () => {
     const local = recipe("claude-code", "local");
-    expect(local.command).toBe("claude mcp add extension-dev -- npx -y @extension.dev/mcp --features=local");
+    expect(local.command).toBe("claude mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local");
     expect(resolveServerOptions([], {})).toEqual(resolveServerOptions(["--features=local"], {}));
   });
 
@@ -84,23 +84,24 @@ describe("buildRecipe", () => {
     expect(Number(/^tool_timeout_sec = (\d+)$/m.exec(recipe("codex").hosted!.config!.text)?.[1]) * 1000).toBeGreaterThan(SAFARI_BUILD_BUDGET_MS);
   });
 
-  it("gives goose a timeout in seconds longer than the slowest build budget on both of its extension entries", () => {
+  it("gives goose a timeout in seconds longer than the slowest build budget on both of its extension entries, each named as its key", () => {
     const goose = recipe("goose");
 
     expect(goose.config).toMatchObject({ language: "yaml", path: "~/.config/goose/config.yaml" });
     expect(goose.config!.text.split("\n")).toEqual([
       "extensions:",
       "  extension-dev:",
-      "    name: extension.dev",
+      "    name: extension-dev",
       "    type: stdio",
       "    cmd: npx",
-      '    args: ["-y", "@extension.dev/mcp", "--features=local,platform", "--project", "acme/app"]',
+      '    args: ["-y", "@extension.dev/mcp@latest", "--features=local,platform", "--project", "acme/app"]',
       "    enabled: true",
       "    timeout: 1260",
     ]);
 
     for (const text of [goose.config!.text, goose.hosted!.config!.text]) {
       expect(Number(/^ {4}timeout: (\d+)$/m.exec(text)?.[1]) * 1000).toBeGreaterThan(SAFARI_BUILD_BUDGET_MS);
+      expect(/^ {2}([\w-]+):\n {4}name: (.+)$/m.exec(text)?.slice(1)).toEqual(["extension-dev", "extension-dev"]);
     }
   });
 
@@ -109,7 +110,7 @@ describe("buildRecipe", () => {
     const server = JSON.parse(vscode.config!.text).mcpServers["extension-dev"];
 
     expect(vscode.config!.path).toBe("~/.copilot/mcp-config.json");
-    expect(server).toEqual({ type: "stdio", command: "npx", args: ["-y", "@extension.dev/mcp", "--features=local,platform", "--project", "acme/app"], tools: ["*"] });
+    expect(server).toEqual({ type: "stdio", command: "npx", args: ["-y", "@extension.dev/mcp@latest", "--features=local,platform", "--project", "acme/app"], tools: ["*"] });
     expect(vscode.command).toBeUndefined();
   });
 
@@ -138,8 +139,8 @@ describe("buildRecipe", () => {
       for (const reach of REACHES) {
         const lines = localLines(recipe(client.id, reach));
 
-        expect(lines, `${client.id} ${reach}`).not.toMatch(/npx(?![^A-Za-z@]*(?:args[^A-Za-z@]*)?-y[^A-Za-z@]+@extension\.dev\/mcp)/);
-        expect(lines, `${client.id} ${reach}`).toContain("@extension.dev/mcp");
+        expect(lines, `${client.id} ${reach}`).not.toMatch(/npx(?![^A-Za-z@]*(?:args[^A-Za-z@]*)?-y[^A-Za-z@]+@extension\.dev\/mcp@latest)/);
+        expect(lines, `${client.id} ${reach}`).toContain("@extension.dev/mcp@latest");
       }
     }
   });
@@ -151,12 +152,15 @@ describe("buildRecipe", () => {
     expect(recipe("kiro").config!.path).toBe(".kiro/settings/mcp.json");
     expect(entry(recipe("devin").config!.text)).toEqual(stdio);
     expect(recipe("devin")).toMatchObject({
-      command: "devin mcp add extension-dev -- npx -y @extension.dev/mcp --features=local,platform --project acme/app",
+      command: "devin mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform --project acme/app",
       config: { path: "~/.config/devin/mcp_config.json" },
     });
 
+    expect(recipe("devin").note).toMatch(/\.devin\/mcp_config\.local\.json.+-s user.+~\/\.config\/devin\/mcp_config\.json/);
+    expect(recipe("devin").hosted!.note).toBe(recipe("devin").note);
+
     expect(entry(recipe("amp").config!.text, "amp.mcpServers")).toEqual(stdio);
-    expect(recipe("amp").command).toBe("amp mcp add extension-dev -- npx -y @extension.dev/mcp --features=local,platform --project acme/app");
+    expect(recipe("amp").command).toBe("amp mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform --project acme/app");
     expect(JSON.parse(recipe("opencode").config!.text).mcp.servers["extension-dev"]).toEqual({ type: "local", command: ["npx", ...everythingArgs] });
   });
 
@@ -209,9 +213,11 @@ describe("buildRecipe", () => {
     expect(JSON.parse(new URL(hosted("kiro").deeplink!).searchParams.get("config")!)).toEqual({ url: HOSTED_URL, disabled: false, autoApprove: [] });
     expect(hosted("chatgpt").steps!.join(" ")).toContain(`Server URL ${HOSTED_URL}`);
     expect(hosted("chatgpt")).toEqual({ steps: hosted("chatgpt").steps });
+    expect(hosted("android-studio").config!.path).toBe("<Android Studio configuration directory>/mcp.json");
+    expect(hosted("android-studio").steps!.join(" ")).toMatch(/Settings, Tools, AI and MCP Servers.+Add via JSON.+~\/Library\/Application Support\/Google\/AndroidStudio<version>/);
   });
 
-  it("offers the hosted server only where the agent may reach the whole platform, never as the local server under another flag", () => {
+  it("offers the hosted server only where the agent may reach the whole platform, under the local server's name, as one or the other in a client", () => {
     for (const client of CLIENTS) {
       const hosted = JSON.stringify(recipe(client.id).hosted);
 
@@ -221,15 +227,17 @@ describe("buildRecipe", () => {
       expect(recipe(client.id, "local").hosted, client.id).toBeUndefined();
     }
 
-    expect(HOSTED_NOTE).toMatch(/does not replace the local server/);
+    expect(HOSTED_NOTE).toMatch(/creates projects.+cannot build, read or change files on your machine.+cannot run or inspect a browser there.+name extension-dev.+local server or the hosted one.+not both/);
+    expect(HOSTED_NOTE).not.toMatch(/creating|stay there/);
   });
 
-  it("keeps one version policy in every install line a person copies: the bare package name, never a tag or a version", () => {
+  it("keeps one version policy in every install line a person copies: the latest tag, never the bare name npx serves from its cache, never a version", () => {
     for (const file of ["README.md", "docs/clients.json", "llms-install.md", ".mcp.json"]) {
       const text = decodeURIComponent(fs.readFileSync(fileURLToPath(new URL(`../../${file}`, import.meta.url)), "utf8").replace(/%(?![0-9A-Fa-f]{2})/g, "%25"));
 
-      expect(text, file).toContain("@extension.dev/mcp");
-      expect(text.match(/@extension\.dev\/mcp@[\w.-]+/g), file).toBeNull();
+      expect(text, file).toContain("@extension.dev/mcp@latest");
+      expect(text.match(/@extension\.dev\/mcp@(?!latest\b)[\w.-]+/g), file).toBeNull();
+      expect(text.match(/(?:npx|-y)[\s",]+@extension\.dev\/mcp(?!@latest)/g), file).toBeNull();
     }
   });
 

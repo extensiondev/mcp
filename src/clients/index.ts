@@ -60,6 +60,7 @@ export interface HostedRecipe {
   deeplink?: string;
   steps?: string[];
   login?: string;
+  note?: string;
 }
 
 export interface Recipe {
@@ -68,6 +69,7 @@ export interface Recipe {
   config?: RecipeConfig;
   deeplink?: string;
   login?: string;
+  note?: string;
   hosted?: HostedRecipe;
 }
 
@@ -79,9 +81,10 @@ export interface RecipeInput {
 
 export const SERVER_NAME = "extension-dev";
 export const PACKAGE = "@extension.dev/mcp";
+export const PACKAGE_SPEC = `${PACKAGE}@latest`;
 export const HOSTED_URL = "https://mcp.extension.dev/mcp";
 export const HOSTED_NOTE =
-  "The hosted server serves the platform reads and promotions and signs in through OAuth. It cannot read or change files on your machine, so it does not replace the local server: creating, running, testing, publishing and submitting stay there.";
+  "The hosted server signs in through OAuth and works on extension.dev itself: it creates projects, reads builds and releases, and promotes a release. It cannot build, read or change files on your machine, and it cannot run or inspect a browser there; the local server does, and it reaches the same platform tools. Both register under the name extension-dev, so add the local server or the hosted one to a given client, not both.";
 export const ANTIGRAVITY_TIMEOUT_SECONDS = 1260;
 export const CODEX_STARTUP_TIMEOUT_SECONDS = 60;
 export const CODEX_TOOL_TIMEOUT_SECONDS = 1260;
@@ -93,9 +96,12 @@ const DEVIN_CONFIG_PATH = "~/.config/devin/mcp_config.json";
 const GOOSE_CONFIG_PATH = "~/.config/goose/config.yaml";
 const OPENCODE_CONFIG_PATH = "opencode.json";
 const AMP_CONFIG_PATH = "~/.config/amp/settings.json";
+const ANDROID_STUDIO_CONFIG_PATH = "<Android Studio configuration directory>/mcp.json";
+const DEVIN_CLI_NOTE =
+  "The devin mcp add line is the Devin CLI's. It saves the server for the current folder alone, in .devin/mcp_config.local.json; add -s user to save it for every project, in ~/.config/devin/mcp_config.json.";
 
 export function serverArgs(input: Omit<RecipeInput, "client">): string[] {
-  const args = ["-y", PACKAGE];
+  const args = ["-y", PACKAGE_SPEC];
 
   if (input.reach !== "local") args.push("--features=local,platform");
   if (input.reach !== "local" && input.project) args.push("--project", input.project);
@@ -137,7 +143,7 @@ const gooseConfig = (lines: string[]): RecipeConfig => ({
   text: [
     "extensions:",
     `  ${SERVER_NAME}:`,
-    "    name: extension.dev",
+    `    name: ${SERVER_NAME}`,
     ...lines.map((line) => `    ${line}`),
     "    enabled: true",
     `    timeout: ${GOOSE_TIMEOUT_SECONDS}`,
@@ -155,7 +161,7 @@ const opencodeConfig = (entry: unknown): RecipeConfig => ({
 });
 
 export function loginCommand(project: string): string {
-  return `npx -y ${PACKAGE} login --project ${shellQuote(project)}`;
+  return `npx -y ${PACKAGE_SPEC} login --project ${shellQuote(project)}`;
 }
 
 function localRecipe(input: RecipeInput): Recipe {
@@ -218,6 +224,7 @@ function localRecipe(input: RecipeInput): Recipe {
         command: add("devin mcp add"),
         config: jsonConfig(DEVIN_CONFIG_PATH, stdio),
         login,
+        note: DEVIN_CLI_NOTE,
       };
 
     case "json":
@@ -248,6 +255,9 @@ function localRecipe(input: RecipeInput): Recipe {
     case "chatgpt":
     case "android-studio":
       return { client: input.client };
+
+    default:
+      throw new Error(`no local recipe for ${String(input.client satisfies never)}`);
   }
 }
 
@@ -295,6 +305,7 @@ function hostedRecipes(): Record<ClientId, HostedRecipe> {
       command: `devin mcp add ${SERVER_NAME} ${HOSTED_URL}`,
       config: jsonConfig(DEVIN_CONFIG_PATH, remote),
       login: `devin mcp login ${SERVER_NAME}`,
+      note: DEVIN_CLI_NOTE,
     },
     json: { config: jsonConfig(".mcp.json", { type: "http", ...remote }) },
     goose: { config: gooseConfig(["type: streamable_http", `uri: ${HOSTED_URL}`]) },
@@ -307,10 +318,10 @@ function hostedRecipes(): Record<ClientId, HostedRecipe> {
       config: jsonConfig(AMP_CONFIG_PATH, remote, "amp.mcpServers"),
     },
     "android-studio": {
-      config: jsonConfig("mcp.json", { httpUrl: HOSTED_URL }),
+      config: jsonConfig(ANDROID_STUDIO_CONFIG_PATH, { httpUrl: HOSTED_URL }),
       steps: [
-        "Open Settings, then Tools, AI and MCP Servers.",
-        "Select Add via JSON and paste the block.",
+        "Open File (Android Studio on macOS), then Settings, Tools, AI and MCP Servers.",
+        "Select Add via JSON and paste the block. Android Studio keeps it as mcp.json in its configuration directory: ~/Library/Application Support/Google/AndroidStudio<version> on macOS, ~/.config/Google/AndroidStudio<version> on Linux and %APPDATA%\\Google\\AndroidStudio<version> on Windows.",
         "Select Start Login when the sign-in notice appears and sign in to extension.dev.",
       ],
     },

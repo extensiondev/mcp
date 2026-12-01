@@ -476,6 +476,6 @@ describe("1296 and 1297: the default server names no tool it does not list in a 
     const hosted = { features: ["platform"] as Array<"platform">, noShip: false, hosted: true };
 
     expect(listedTools(ALL_TOOLS, hosted).map((tool) => tool.description)).toEqual(ALL_TOOLS.filter((tool) => isToolListed(tool.schema.name, hosted)).map((tool) => tool.schema.description));
-    expect(withoutUnlistedTools('extension_screenshot store:"chrome" captures it; extension_wait reads it', "extension_submit", hosted)).toBe('extension_screenshot store:"chrome" captures it; extension_wait reads it. extension_screenshot and extension_wait run in the local MCP server (npx -y @extension.dev/mcp), which lists them.');
+    expect(withoutUnlistedTools('extension_screenshot store:"chrome" captures it; extension_wait reads it', "extension_submit", hosted)).toBe('extension_screenshot store:"chrome" captures it; extension_wait reads it. extension_screenshot and extension_wait run in the local MCP server (npx -y @extension.dev/mcp@latest), which lists them.');
   });
 });

@@ -3,7 +3,7 @@
   "version": "11.3.0",
   "hosted": {
     "url": "https://mcp.extension.dev/mcp",
-    "note": "The hosted server serves the platform reads and promotions and signs in through OAuth. It cannot read or change files on your machine, so it does not replace the local server: creating, running, testing, publishing and submitting stay there."
+    "note": "The hosted server signs in through OAuth and works on extension.dev itself: it creates projects, reads builds and releases, and promotes a release. It cannot build, read or change files on your machine, and it cannot run or inspect a browser there; the local server does, and it reaches the same platform tools. Both register under the name extension-dev, so add the local server or the hosted one to a given client, not both."
   },
   "clients": [
     {
@@ -13,8 +13,8 @@
       "recipes": {
         "everything": {
           "client": "claude-code",
-          "command": "claude mcp add extension-dev -- npx -y @extension.dev/mcp --features=local,platform",
-          "login": "npx -y @extension.dev/mcp login --project ''",
+          "command": "claude mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform",
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
           "hosted": {
             "command": "claude mcp add --transport http extension-dev https://mcp.extension.dev/mcp",
             "login": "claude mcp login extension-dev"
@@ -22,8 +22,8 @@
         },
         "local": {
           "client": "claude-code",
-          "command": "claude mcp add extension-dev -- npx -y @extension.dev/mcp --features=local",
-          "login": "npx -y @extension.dev/mcp login --project ''"
+          "command": "claude mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local",
+          "login": "npx -y @extension.dev/mcp@latest login --project ''"
         }
       }
     },
@@ -34,13 +34,13 @@
       "recipes": {
         "everything": {
           "client": "cursor",
-          "deeplink": "https://cursor.com/en/install-mcp?name=extension-dev&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBleHRlbnNpb24uZGV2L21jcCIsIi0tZmVhdHVyZXM9bG9jYWwscGxhdGZvcm0iXX0%3D",
+          "deeplink": "https://cursor.com/en/install-mcp?name=extension-dev&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBleHRlbnNpb24uZGV2L21jcEBsYXRlc3QiLCItLWZlYXR1cmVzPWxvY2FsLHBsYXRmb3JtIl19",
           "config": {
             "language": "json",
             "path": ".cursor/mcp.json",
-            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''",
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
           "hosted": {
             "deeplink": "https://cursor.com/en/install-mcp?name=extension-dev&config=eyJ1cmwiOiJodHRwczovL21jcC5leHRlbnNpb24uZGV2L21jcCJ9",
             "config": {
@@ -52,13 +52,13 @@
         },
         "local": {
           "client": "cursor",
-          "deeplink": "https://cursor.com/en/install-mcp?name=extension-dev&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBleHRlbnNpb24uZGV2L21jcCIsIi0tZmVhdHVyZXM9bG9jYWwiXX0%3D",
+          "deeplink": "https://cursor.com/en/install-mcp?name=extension-dev&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBleHRlbnNpb24uZGV2L21jcEBsYXRlc3QiLCItLWZlYXR1cmVzPWxvY2FsIl19",
           "config": {
             "language": "json",
             "path": ".cursor/mcp.json",
-            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''"
         }
       }
     },
@@ -69,13 +69,13 @@
       "recipes": {
         "everything": {
           "client": "vscode",
-          "deeplink": "vscode:mcp/install?%7B%22name%22%3A%22extension-dev%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%22%2C%22--features%3Dlocal%2Cplatform%22%5D%7D",
+          "deeplink": "vscode:mcp/install?%7B%22name%22%3A%22extension-dev%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%40latest%22%2C%22--features%3Dlocal%2Cplatform%22%5D%7D",
           "config": {
             "language": "json",
             "path": "~/.copilot/mcp-config.json",
-            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local,platform\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
+            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''",
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
           "hosted": {
             "config": {
               "language": "json",
@@ -86,13 +86,13 @@
         },
         "local": {
           "client": "vscode",
-          "deeplink": "vscode:mcp/install?%7B%22name%22%3A%22extension-dev%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%22%2C%22--features%3Dlocal%22%5D%7D",
+          "deeplink": "vscode:mcp/install?%7B%22name%22%3A%22extension-dev%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%40latest%22%2C%22--features%3Dlocal%22%5D%7D",
           "config": {
             "language": "json",
             "path": "~/.copilot/mcp-config.json",
-            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
+            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''"
         }
       }
     },
@@ -103,13 +103,13 @@
       "recipes": {
         "everything": {
           "client": "codex",
-          "command": "codex mcp add extension-dev -- npx -y @extension.dev/mcp --features=local,platform",
+          "command": "codex mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform",
           "config": {
             "language": "toml",
             "path": "~/.codex/config.toml",
-            "text": "[mcp_servers.extension-dev]\ncommand = \"npx\"\nargs = [\"-y\", \"@extension.dev/mcp\", \"--features=local,platform\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
+            "text": "[mcp_servers.extension-dev]\ncommand = \"npx\"\nargs = [\"-y\", \"@extension.dev/mcp@latest\", \"--features=local,platform\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''",
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
           "hosted": {
             "command": "codex mcp add extension-dev --url https://mcp.extension.dev/mcp",
             "config": {
@@ -122,13 +122,13 @@
         },
         "local": {
           "client": "codex",
-          "command": "codex mcp add extension-dev -- npx -y @extension.dev/mcp --features=local",
+          "command": "codex mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local",
           "config": {
             "language": "toml",
             "path": "~/.codex/config.toml",
-            "text": "[mcp_servers.extension-dev]\ncommand = \"npx\"\nargs = [\"-y\", \"@extension.dev/mcp\", \"--features=local\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
+            "text": "[mcp_servers.extension-dev]\ncommand = \"npx\"\nargs = [\"-y\", \"@extension.dev/mcp@latest\", \"--features=local\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''"
         }
       }
     },
@@ -142,9 +142,9 @@
           "config": {
             "language": "json",
             "path": "~/.gemini/config/mcp_config.json",
-            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local,platform\"\n      ],\n      \"timeoutSeconds\": 1260\n    }\n  }\n}"
+            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ],\n      \"timeoutSeconds\": 1260\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''",
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
           "hosted": {
             "config": {
               "language": "json",
@@ -158,9 +158,9 @@
           "config": {
             "language": "json",
             "path": "~/.gemini/config/mcp_config.json",
-            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local\"\n      ],\n      \"timeoutSeconds\": 1260\n    }\n  }\n}"
+            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ],\n      \"timeoutSeconds\": 1260\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''"
         }
       }
     },
@@ -171,13 +171,13 @@
       "recipes": {
         "everything": {
           "client": "kiro",
-          "deeplink": "https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%22%2C%22--features%3Dlocal%2Cplatform%22%5D%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D",
+          "deeplink": "https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%40latest%22%2C%22--features%3Dlocal%2Cplatform%22%5D%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D",
           "config": {
             "language": "json",
             "path": ".kiro/settings/mcp.json",
-            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''",
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
           "hosted": {
             "deeplink": "https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22url%22%3A%22https%3A%2F%2Fmcp.extension.dev%2Fmcp%22%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D",
             "config": {
@@ -189,13 +189,13 @@
         },
         "local": {
           "client": "kiro",
-          "deeplink": "https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%22%2C%22--features%3Dlocal%22%5D%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D",
+          "deeplink": "https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%40latest%22%2C%22--features%3Dlocal%22%5D%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D",
           "config": {
             "language": "json",
             "path": ".kiro/settings/mcp.json",
-            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''"
         }
       }
     },
@@ -230,13 +230,14 @@
       "recipes": {
         "everything": {
           "client": "devin",
-          "command": "devin mcp add extension-dev -- npx -y @extension.dev/mcp --features=local,platform",
+          "command": "devin mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform",
           "config": {
             "language": "json",
             "path": "~/.config/devin/mcp_config.json",
-            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''",
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
+          "note": "The devin mcp add line is the Devin CLI's. It saves the server for the current folder alone, in .devin/mcp_config.local.json; add -s user to save it for every project, in ~/.config/devin/mcp_config.json.",
           "hosted": {
             "command": "devin mcp add extension-dev https://mcp.extension.dev/mcp",
             "config": {
@@ -244,18 +245,20 @@
               "path": "~/.config/devin/mcp_config.json",
               "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"url\": \"https://mcp.extension.dev/mcp\"\n    }\n  }\n}"
             },
-            "login": "devin mcp login extension-dev"
+            "login": "devin mcp login extension-dev",
+            "note": "The devin mcp add line is the Devin CLI's. It saves the server for the current folder alone, in .devin/mcp_config.local.json; add -s user to save it for every project, in ~/.config/devin/mcp_config.json."
           }
         },
         "local": {
           "client": "devin",
-          "command": "devin mcp add extension-dev -- npx -y @extension.dev/mcp --features=local",
+          "command": "devin mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local",
           "config": {
             "language": "json",
             "path": "~/.config/devin/mcp_config.json",
-            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
+          "note": "The devin mcp add line is the Devin CLI's. It saves the server for the current folder alone, in .devin/mcp_config.local.json; add -s user to save it for every project, in ~/.config/devin/mcp_config.json."
         }
       }
     },
@@ -270,9 +273,9 @@
           "config": {
             "language": "json",
             "path": ".mcp.json",
-            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''",
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
           "hosted": {
             "config": {
               "language": "json",
@@ -286,9 +289,9 @@
           "config": {
             "language": "json",
             "path": ".mcp.json",
-            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+            "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''"
         }
       }
     },
@@ -302,14 +305,14 @@
           "config": {
             "language": "yaml",
             "path": "~/.config/goose/config.yaml",
-            "text": "extensions:\n  extension-dev:\n    name: extension.dev\n    type: stdio\n    cmd: npx\n    args: [\"-y\", \"@extension.dev/mcp\", \"--features=local,platform\"]\n    enabled: true\n    timeout: 1260"
+            "text": "extensions:\n  extension-dev:\n    name: extension-dev\n    type: stdio\n    cmd: npx\n    args: [\"-y\", \"@extension.dev/mcp@latest\", \"--features=local,platform\"]\n    enabled: true\n    timeout: 1260"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''",
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
           "hosted": {
             "config": {
               "language": "yaml",
               "path": "~/.config/goose/config.yaml",
-              "text": "extensions:\n  extension-dev:\n    name: extension.dev\n    type: streamable_http\n    uri: https://mcp.extension.dev/mcp\n    enabled: true\n    timeout: 1260"
+              "text": "extensions:\n  extension-dev:\n    name: extension-dev\n    type: streamable_http\n    uri: https://mcp.extension.dev/mcp\n    enabled: true\n    timeout: 1260"
             }
           }
         },
@@ -318,9 +321,9 @@
           "config": {
             "language": "yaml",
             "path": "~/.config/goose/config.yaml",
-            "text": "extensions:\n  extension-dev:\n    name: extension.dev\n    type: stdio\n    cmd: npx\n    args: [\"-y\", \"@extension.dev/mcp\", \"--features=local\"]\n    enabled: true\n    timeout: 1260"
+            "text": "extensions:\n  extension-dev:\n    name: extension-dev\n    type: stdio\n    cmd: npx\n    args: [\"-y\", \"@extension.dev/mcp@latest\", \"--features=local\"]\n    enabled: true\n    timeout: 1260"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''"
         }
       }
     },
@@ -334,9 +337,9 @@
           "config": {
             "language": "json",
             "path": "opencode.json",
-            "text": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"extension-dev\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"npx\",\n          \"-y\",\n          \"@extension.dev/mcp\",\n          \"--features=local,platform\"\n        ]\n      }\n    }\n  }\n}"
+            "text": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"extension-dev\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"npx\",\n          \"-y\",\n          \"@extension.dev/mcp@latest\",\n          \"--features=local,platform\"\n        ]\n      }\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''",
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
           "hosted": {
             "config": {
               "language": "json",
@@ -351,9 +354,9 @@
           "config": {
             "language": "json",
             "path": "opencode.json",
-            "text": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"extension-dev\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"npx\",\n          \"-y\",\n          \"@extension.dev/mcp\",\n          \"--features=local\"\n        ]\n      }\n    }\n  }\n}"
+            "text": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"extension-dev\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"npx\",\n          \"-y\",\n          \"@extension.dev/mcp@latest\",\n          \"--features=local\"\n        ]\n      }\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''"
         }
       }
     },
@@ -364,13 +367,13 @@
       "recipes": {
         "everything": {
           "client": "amp",
-          "command": "amp mcp add extension-dev -- npx -y @extension.dev/mcp --features=local,platform",
+          "command": "amp mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform",
           "config": {
             "language": "json",
             "path": "~/.config/amp/settings.json",
-            "text": "{\n  \"amp.mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+            "text": "{\n  \"amp.mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''",
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
           "hosted": {
             "command": "amp mcp add extension-dev https://mcp.extension.dev/mcp",
             "config": {
@@ -382,13 +385,13 @@
         },
         "local": {
           "client": "amp",
-          "command": "amp mcp add extension-dev -- npx -y @extension.dev/mcp --features=local",
+          "command": "amp mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local",
           "config": {
             "language": "json",
             "path": "~/.config/amp/settings.json",
-            "text": "{\n  \"amp.mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+            "text": "{\n  \"amp.mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''"
         }
       }
     },
@@ -403,12 +406,12 @@
           "hosted": {
             "config": {
               "language": "json",
-              "path": "mcp.json",
+              "path": "<Android Studio configuration directory>/mcp.json",
               "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"httpUrl\": \"https://mcp.extension.dev/mcp\"\n    }\n  }\n}"
             },
             "steps": [
-              "Open Settings, then Tools, AI and MCP Servers.",
-              "Select Add via JSON and paste the block.",
+              "Open File (Android Studio on macOS), then Settings, Tools, AI and MCP Servers.",
+              "Select Add via JSON and paste the block. Android Studio keeps it as mcp.json in its configuration directory: ~/Library/Application Support/Google/AndroidStudio<version> on macOS, ~/.config/Google/AndroidStudio<version> on Linux and %APPDATA%\\Google\\AndroidStudio<version> on Windows.",
               "Select Start Login when the sign-in notice appears and sign in to extension.dev."
             ]
           }

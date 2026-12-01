@@ -43,7 +43,7 @@ export function storedSourceClosed(command: string): string {
     command,
     status: "hosted-unavailable",
     error: { code: "E_TOOL_DISABLED", message: `${command} reads or changes the source extension.dev stores, and stored project source is not open on this server yet. Nothing was read or changed.` },
-    hint: "To work on a project folder on the person's machine, use the local server (npx -y @extension.dev/mcp) and read or edit its files there.",
+    hint: "To work on a project folder on the person's machine, use the local server (npx -y @extension.dev/mcp@latest) and read or edit its files there.",
     value: { hosted: true },
   });
 }

@@ -9,7 +9,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 
 import { SERVER_TITLE, createServer, tools } from "../index";
-import { SERVER_NAME } from "../clients";
+import { PACKAGE_SPEC, SERVER_NAME } from "../clients";
 import { renderToolsDoc, tableCell } from "../lib/docs-tools";
 import { renderClientsJson, renderToolsJson } from "../lib/docs-json";
 import { renderStoreMdFieldsDoc, renderStoreMdFieldsJson } from "../lib/docs-store-md-fields";
@@ -352,9 +352,9 @@ describe("the docs say what the code does", () => {
     expect(pkg.files.some((entry) => entry === "docs" || entry.startsWith("docs/") || entry === "llms-install.md")).toBe(false);
 
     expect(install).toContain(`Node.js ${pkg.engines.node.replace(/^>=/, "")}`);
-    expect(install).toContain(`npx -y ${pkg.name}\n`);
+    expect(install).toContain(`npx -y ${pkg.name}@latest\n`);
     expect(JSON.parse(install.match(/```json\n([\s\S]*?)```/)![1])).toEqual({
-      mcpServers: { "extension-dev": { command: "npx", args: ["-y", pkg.name] } },
+      mcpServers: { "extension-dev": { command: "npx", args: ["-y", PACKAGE_SPEC] } },
     });
 
     expect(install).toMatch(/extension_doctor\(\{\}\)/);
@@ -369,7 +369,7 @@ describe("the docs say what the code does", () => {
     const pkg = require("../../package.json") as { name: string; files: string[] };
     const root = fileURLToPath(new URL("../..", import.meta.url));
     const declared = JSON.parse(read(".mcp.json")) as { mcpServers: Record<string, { command: string; args: string[] }> };
-    const launch = { command: "npx", args: ["-y", pkg.name] };
+    const launch = { command: "npx", args: ["-y", PACKAGE_SPEC] };
 
     expect(declared).toEqual({ mcpServers: { [SERVER_NAME]: launch } });
     expect(JSON.parse(read("llms-install.md").match(/```json\n([\s\S]*?)```/)![1])).toEqual(declared);

@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@extension.dev/mcp"
+        "@extension.dev/mcp@latest"
       ]
     }
   }
