@@ -41,12 +41,30 @@ the projects hint names the sign-in from the MCP client, and the settings hint n
 console's project settings page (`hostedAnswer` in the hosted server's `mcp-platform.ts`, pinned by a scan of every
 hint, warning, error message, next step and spoken line in the hosted server's endpoint spec).
 
-Every tool lists its title once, as the tool's `title` (MCP 2025-06-18); `annotations` carries
-the four hints and no `title`, so a client that reads only `annotations.title` shows the tool's
-name. Every hint is an explicit boolean (`listedToolEntry` in `src/lib/tool-dispatch.ts`). A hosted projection with fewer actions than its module names its own
+Every tool lists its title as the tool's `title` (MCP 2025-06-18), and `annotations.title`
+repeats it beside the four hints, so a client that reads only `annotations.title` shows the same
+words. Every hint is an explicit boolean (`listedToolEntry` in `src/lib/tool-dispatch.ts`). A hosted projection with fewer actions than its module names its own
 title and hints in the hosted server's `mcp-platform.ts`; the rest come from the table in `src/lib/tool-annotations.ts` through `src/lib/tool-policy.ts`. The `download`
 action and its `to` input are not served hosted: they save a package to the caller's disk, which
 a hosted server does not have.
+
+The table holds the tools the hosted server lists with none of its tool groups switched on. Four
+switches in the hosted server's `config.ts` each add a group to `tools/list`, and no tool of
+those groups was replayed for this page, so none has a row above:
+
+- `MCP_HOSTED_PLATFORM_TOOLS`: `extension_approvals_request`, `extension_approvals_read`,
+  `extension_approvals_revoke`, `extension_workspace_configure`, `extension_shares_read`,
+  `extension_shares_manage`, `extension_submission_read`, `extension_submit`,
+  `extension_publish` and `extension_workspace_create`.
+- `MCP_HOSTED_STATELESS_TOOLS`: `extension_docs_search` and `extension_templates_read`.
+- `MCP_HOSTED_PROJECT_TOOLS`: `extension_build`, `extension_preview_web`,
+  `extension_theme_verify`, `extension_source_read` and `extension_source_write`.
+- `MCP_HOSTED_BROWSER_TOOLS`: `extension_dev`, `extension_start`, `extension_stop`,
+  `extension_reload`, `extension_open`, `extension_installed_read`, `extension_screenshot`,
+  `extension_eval`, `extension_dom_snapshot`, `extension_element_read`, `extension_element_act`,
+  `extension_network_read`, `extension_network_stub`, `extension_storage_read`,
+  `extension_storage_write`, `extension_logs_read`, `extension_inspect`, `extension_assert` and
+  `extension_wait`.
 
 ## Transport and sign-in, read by hand on 2026-11-11
 
@@ -64,9 +82,12 @@ a hosted server does not have.
   `registration_endpoint` (dynamic client registration, RFC 7591),
   `code_challenge_methods_supported: ["S256"]`, `token_endpoint_auth_methods_supported: ["none"]`,
   `grant_types_supported: ["authorization_code", "refresh_token"]` and
-  `scopes_supported: ["projects", "offline_access"]`. It does not advertise
-  `client_id_metadata_document_supported`, so Claude registers through DCR on every fresh
-  connection.
+  `scopes_supported: ["projects", "offline_access"]`. It also advertises
+  `client_id_metadata_document_supported: true` (the route at
+  `apps/web/www.extension.dev/src/app/.well-known/oauth-authorization-server/route.ts` in the
+  monorepo, read again against production on 2026-11-30), so a client that publishes a client
+  ID metadata document connects without registering, and one that does not registers through
+  DCR.
 - `https://mcp.extension.dev/.well-known/openai-apps-challenge` answers 404: the OpenAI domain
   proof is not served yet.
 
