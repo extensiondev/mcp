@@ -380,7 +380,7 @@ describe("1138: a twin's parameters describe only the actions it takes", () => {
     expect(named, name).toEqual([]);
   });
 
-  it.each(["README.md", "llms-install.md", "claude/CLAUDE.md", "claude/commands/extension.md", "claude/commands/extension-debug.md"])("%s names only tools a server lists, never an old name", (rel) => {
+  it.each(["README.md", "llms-install.md", "claude/CLAUDE.md"])("%s names only tools a server lists, never an old name", (rel) => {
     const text = readFileSync(new URL(`../../${rel}`, import.meta.url), "utf8");
 
     expect([...text.matchAll(/\b(extension_[a-z_]+)(?=`|\()/g)].map((match) => match[1]!).filter((name) => TOOL_POLICY[name]?.aliasOf)).toEqual([]);

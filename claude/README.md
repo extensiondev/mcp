@@ -10,11 +10,6 @@ Drop-in instructions, rules, and example prompts for building browser extensions
 claude/
   CLAUDE.md               Drop-in Claude Code instructions for any extension project
   ARCHITECTURE.md         How the template, CLAUDE.md, and MCP layers connect
-  commands/
-    extension.md          /extension: create, dev, build, add features, debug
-    extension-add.md      /extension-add: plan a sidebar, popup, content script, etc. (the tool writes no files)
-    extension-debug.md    /extension-debug: live DOM/console inspection
-    extension-publish.md  /extension-publish: store checklist and zips; submission needs the platform group
   rules/
     extension-dev.md      Core rules: project structure, manifest, commands
     cross-browser.md      Cross-browser manifest field mapping
@@ -28,27 +23,11 @@ claude/
 
 ## Quick start
 
-Copy `CLAUDE.md` and slash commands into any extension project:
+Copy `CLAUDE.md` into any extension project:
 
 ```bash
-# Rules (how Claude understands your project)
 cp node_modules/@extension.dev/mcp/claude/CLAUDE.md ~/my-extension/.claude/CLAUDE.md
-
-# Slash commands (what you can type)
-mkdir -p ~/my-extension/.claude/commands
-cp node_modules/@extension.dev/mcp/claude/commands/*.md ~/my-extension/.claude/commands/
 ```
-
-### Slash commands
-
-| Command                                  | What it does                                           |
-| ---------------------------------------- | ------------------------------------------------------ |
-| `/extension create my-ext react sidebar` | Scaffold a new extension from templates                |
-| `/extension dev`                         | Start dev server with HMR                              |
-| `/extension build`                       | Build for production                                   |
-| `/extension-add sidebar react`           | Add a feature surface to existing project              |
-| `/extension-debug https://example.com`   | Inspect live DOM, console, content scripts             |
-| `/extension-publish both`                | Prepare zips and checklist for Chrome + Firefox stores |
 
 Claude Code will automatically pick up the instructions and know how to:
 

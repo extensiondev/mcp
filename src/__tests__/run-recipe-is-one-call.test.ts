@@ -12,9 +12,6 @@ const read = (rel: string) =>
 
 const SHIPPED_RUN_DOCS = [
   "claude/CLAUDE.md",
-  "claude/commands/extension.md",
-  "claude/commands/extension-add.md",
-  "claude/commands/extension-debug.md",
   "claude/rules/extension-dev.md",
 ];
 
@@ -33,9 +30,8 @@ describe("running an extension is one call: extension_dev waits and answers read
     expect(SERVER_INSTRUCTIONS).not.toMatch(/extension_wait blocks until it is ready/);
   });
 
-  it("the shipped rules and the run command describe one call, never dev then wait", () => {
+  it("the shipped rules describe one call, never dev then wait", () => {
     expect(read("claude/CLAUDE.md")).toMatch(/`extension_dev` is the whole run recipe/);
-    expect(read("claude/commands/extension.md")).toMatch(/do not call `extension_wait` after it/);
 
     for (const doc of SHIPPED_RUN_DOCS) {
       expect(read(doc), doc).not.toMatch(/then (call )?`?extension_wait/);

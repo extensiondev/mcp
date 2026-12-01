@@ -30,10 +30,6 @@ const DOCS = [
   "claude/README.md",
   "claude/CLAUDE.md",
   "claude/ARCHITECTURE.md",
-  "claude/commands/extension.md",
-  "claude/commands/extension-add.md",
-  "claude/commands/extension-debug.md",
-  "claude/commands/extension-publish.md",
   "claude/rules/extension-dev.md",
   "claude/rules/cross-browser.md",
 ];
@@ -232,10 +228,6 @@ describe("the docs say what the code does", () => {
     expect(all).not.toMatch(/releases\/download\/nightly\/templates-meta\.json/);
     expect(read("claude/README.md")).toMatch(/Apache-2\.0/);
     expect(read("claude/README.md")).not.toMatch(/^MIT$/m);
-  });
-
-  it("has the publish command ask the validator for the store listing lines, which a plain validation leaves out", () => {
-    expect(read("claude/commands/extension-publish.md")).toMatch(/Call `extension_manifest_validate` for each target browser with `include: \["storeReadiness"\]`.* report warnings and every line of `value\.storeReadiness`/);
   });
 
   it("quotes the engine's own Node floor", () => {
