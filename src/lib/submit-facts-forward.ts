@@ -14,7 +14,7 @@ import { isRow, text } from "./row";
 import { screenshotRefusal, type ListingImage, type StageRead } from "./store-listing-media";
 import { LISTING_STORES, type ListingStore } from "./store-md-declarations";
 import { factOf, storeMdFileOf, type SubmitFacts } from "./submit-facts";
-import { readSubmitFacts, storeMdFileFact, type SubmitFactsArgs } from "./submit-facts-local";
+import { readSubmitFacts, storeMdFileFact, submitWarningsDir, type SubmitFactsArgs } from "./submit-facts-local";
 
 type Kind = "icons" | "screenshots";
 
@@ -123,7 +123,7 @@ export async function forwardSubmitFacts(args: ForwardFactsArgs, staging: { want
 
   return {
     project: { ...sent.project, projectPath: sent.project.projectPath ? PROJECT_PATH_LABEL : "" },
-    warningsStoreMd: { ...sent.warningsStoreMd, file: sent.warningsStoreMd.file ? storeMdFileOf({ projectPath: PROJECT_PATH_LABEL, storeMdFile: storeMdFileFact(text(args.projectPath) || process.cwd()) }) : "" },
+    warningsStoreMd: { ...sent.warningsStoreMd, file: sent.warningsStoreMd.file ? storeMdFileOf({ projectPath: PROJECT_PATH_LABEL, storeMdFile: storeMdFileFact(submitWarningsDir(args)) }) : "" },
   };
 }
 

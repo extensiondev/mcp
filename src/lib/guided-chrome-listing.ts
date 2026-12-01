@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import fs from "node:fs";
+import path from "node:path";
 
 import { CDPConnection } from "./cdp-connection";
 import { chromeLocalesOf } from "./chrome-listing-languages";
@@ -20,7 +21,9 @@ import { replacing } from "./guided-connect-account";
 import { guidedProcess, launchFacts, launchWord, type GuidedProcess } from "./guided-window-end";
 import { projectApiBytes } from "./project-api-bytes";
 import { openProjectApi, projectApiGet, projectApiSend, type ProjectApi } from "./project-api";
+import { STORE_MD_FILENAME } from "./store-md";
 import { readStoreSettingsChange } from "./store-settings";
+import { notTheProject } from "./submit-facts-local";
 import { isRow, text } from "./row";
 import { chromeItemLive, listingFillable, nextStep } from "./store-connection";
 
@@ -343,9 +346,12 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
     return envelope({ ok: true, command, status, value: { ...kept, opened: false, guidedBrowser: { opened: false, note } }, hint: [note, text(parsed.hint)].filter(Boolean).join(" ") });
   }
 
-  const localDir = text(args.projectPath) || clientProjectDir() || "";
-  const local = chromeLocalesOf(localDir, planned.plan.dir);
-  const plan = { ...planned.plan, live: planned.plan.live || updating, locales: local.locales, notes: [...planned.plan.notes, ...local.notes] };
+  const given = text(args.projectPath);
+  const clientDir = given ? null : clientProjectDir();
+  const other = clientDir ? notTheProject(clientDir, { ...args, project: slug }) : null;
+  const local = chromeLocalesOf(given || (other ? "" : clientDir) || "", planned.plan.dir);
+  const unread = clientDir && other && fs.existsSync(path.join(clientDir, STORE_MD_FILENAME)) ? [`the languages of ${STORE_MD_FILENAME} in the client's directory ${clientDir}, which ${other}; pass projectPath, the extension project root, to fill them`] : [];
+  const plan = { ...planned.plan, live: planned.plan.live || updating, locales: local.locales, notes: [...planned.plan.notes, ...local.notes, ...unread] };
   const start = plan.item ? itemUrl(plan.item) : DASHBOARD_HOME;
   const opened = await openGuided({ workspace, next: null, plainUrl: start, storePage: null, api: text(args.api) || undefined, runtime: chromeOnly(runtime) });
 

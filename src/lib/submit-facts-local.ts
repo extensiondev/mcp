@@ -118,9 +118,14 @@ function manifestIn(dir: string): string | null {
   return ["src/manifest.json", "manifest.json"].find((file) => fs.statSync(path.join(dir, file), { throwIfNoEntry: false })?.isFile()) ?? null;
 }
 
+function storeMdIn(dir: string): string | null {
+  return fs.existsSync(path.join(dir, STORE_MD_FILENAME)) ? STORE_MD_FILENAME : null;
+}
+
 const CLIENT_DIRECTORY_HOLDS: Record<string, (dir: string) => string | null> = {
-  "sync-listing": (dir) => (fs.existsSync(path.join(dir, STORE_MD_FILENAME)) ? STORE_MD_FILENAME : null),
+  "sync-listing": storeMdIn,
   preflight: manifestIn,
+  submit: storeMdIn,
 };
 
 /* @invariant A SUBMIT READ WITH NO projectPath READS THE CLIENT'S DIRECTORY
@@ -136,9 +141,13 @@ const CLIENT_DIRECTORY_HOLDS: Record<string, (dir: string) => string | null> = {
  * never sent under another project's name. A read that found no such
  * directory read no folder at all, so its answer says why and names the
  * input that supplies one. No other folder is tried, a folder above or below
- * the client's included.
+ * the client's included. A submit reads only the directory's STORE.md, for
+ * its warnings, so it fills no projectPath: it reads that file under the
+ * same rule and says so when the rule kept it unread. Every other read of
+ * the client's directory for a call about a project (the guided Chrome
+ * fill's languages) asks this one rule too.
  */
-function notTheProject(dir: string, args: Record<string, unknown>): string | null {
+export function notTheProject(dir: string, args: Record<string, unknown>): string | null {
   const named = text(args.project).toLowerCase();
   const about = answeredProject() || named;
   const found = registeredKernelHooks().includes("loginForPath") ? kernelHook("loginForPath")(dir, text(args.api) || undefined) : null;
@@ -153,7 +162,7 @@ function notTheProject(dir: string, args: Record<string, unknown>): string | nul
 }
 
 export function withClientProjectPath<T extends Record<string, unknown>>(command: string, args: T): T {
-  const action = text(args.action);
+  const action = args.action === undefined ? "submit" : text(args.action);
   const holds = SUBMIT_COMMANDS.has(command) && !text(args.projectPath) ? CLIENT_DIRECTORY_HOLDS[action] : undefined;
   if (!holds) return args;
 
@@ -171,6 +180,8 @@ export function withClientProjectPath<T extends Record<string, unknown>>(command
 
     return unread;
   }
+
+  if (action === "submit") return args;
 
   const filled = { ...args, projectPath: dir };
   clientFilled.set(filled, `projectPath was omitted, so ${action} read the client's directory ${dir}, which holds ${held}.`);
@@ -191,9 +202,19 @@ export function noClientStoreMdNote(args: object): string {
   return dir ? ` The client's directory ${dir} holds no ${STORE_MD_FILENAME} either.` : "";
 }
 
+export function submitWarningsDir(args: SubmitFactsArgs): string {
+  const given = text(args.projectPath);
+  if (given) return given;
+
+  const dir = clientProjectDir();
+
+  return dir && !notTheProject(dir, args as Record<string, unknown>) ? dir : "";
+}
+
 export function readSubmitFacts(args: SubmitFactsArgs): SubmitFacts {
   const action = args.action === undefined ? "submit" : args.action;
-  const warningsStoreMd = action === "submit" ? storeMdAt(path.dirname(storeMdPath(String(args.projectPath || "").trim() || process.cwd()))) : UNREAD;
+  const dir = action === "submit" ? submitWarningsDir(args) : "";
+  const warningsStoreMd = dir ? storeMdAt(path.dirname(storeMdPath(dir))) : UNREAD;
 
   return { project: readProjectFacts(args, action), warningsStoreMd };
 }

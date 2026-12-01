@@ -603,7 +603,7 @@ describe("ledger 252: with several logins stored, an unpinned platform call neve
     expect(outside.warnings).toContain(`No project folder was read: projectPath was omitted and the client's directory ${tmp} holds no extension manifest, so readiness.listingDraft and the folder's STORE.md, icon and manifest facts are absent. Pass projectPath, the extension project root, to read them.`);
   });
 
-  it("a preflight or sync-listing that names a project reads the client's directory only when that directory is the same project", async () => {
+  it("a preflight, sync-listing or submit that names a project reads the client's directory only when that directory is the same project", async () => {
     otherProcessesSignIn("rebeccat", "leon");
     const here = extensionDir("rebeccat", "rebeccat");
     fs.mkdirSync(path.join(here, "src"));
@@ -635,6 +635,25 @@ describe("ledger 252: with several logins stored, an unpinned platform call neve
 
     expect(same.project).toMatchObject({ exists: true, draft: { name: { value: "Rebeccat" } } });
     expect(same.out.warnings).toContain(`projectPath was omitted, so preflight read the client's directory ${here}, which holds src/manifest.json.`);
+
+    const warned = async (project: string) => {
+      const answer = await asked({ action: "submit", project, dryRun: true });
+
+      return { warnings: answer.out.warnings ?? [], storeMd: (lane.lane()[0]?.args as any)?.local.facts.warningsStoreMd };
+    };
+
+    const started = process.cwd();
+    process.chdir(here);
+
+    try {
+      const submitted = await warned("leon");
+
+      expect(submitted.storeMd).toEqual({ file: "", content: null });
+      expect(submitted.warnings).toContain(`${unread}. Pass projectPath, the extension project root, to read it.`);
+      expect((await warned("rebeccat")).storeMd).toMatchObject({ file: "{projectPath}/STORE.md", content: expect.stringContaining("Hides what you paste.") });
+    } finally {
+      process.chdir(started);
+    }
   });
 
   it("ledger 391: keeps the refusal when the origin is no stored login, such as a fork", async () => {

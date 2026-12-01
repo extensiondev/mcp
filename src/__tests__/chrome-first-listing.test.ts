@@ -15,6 +15,9 @@ import vm from "node:vm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { chromeLocalesOf } from "../lib/chrome-listing-languages";
+import { clientDirs } from "../lib/client-roots";
+import { credentialKey, credentialsPath } from "../lib/credentials";
+import { installPlatformKernelHooks } from "../lib/platform-kernel-hooks";
 import { chromePlan, type ChromePlan } from "../lib/chrome-listing-plan";
 import { answerPanel, DASHBOARD_HOME, mergeProgress, newRun, PAGE_HOST_GLOBAL, panelSource, panelTick, submitRow } from "../lib/chrome-panel";
 import { type LaunchPlan } from "../lib/guided-connect";
@@ -25,13 +28,30 @@ import { png, runtime, served, sha, sheet, ZIP, sheetAnswer } from "./fixtures/c
 const ownerOnlyMode = (posix: number) => (process.platform === "win32" ? 0o666 : posix);
 const WINDOWS_MODE = "Windows keeps no POSIX mode bits, so privacy there is the per-user folder's ACL";
 
+const API = "http://localhost:3100";
+const ENV_KEYS = ["XDG_CONFIG_HOME", "EXTENSION_DEV_API_URL"];
+const envBefore: Record<string, string | undefined> = {};
+
+installPlatformKernelHooks();
+
 let tmp: string;
 
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "chrome-listing-"));
+  for (const key of ENV_KEYS) envBefore[key] = process.env[key];
+  process.env.XDG_CONFIG_HOME = tmp;
+  process.env.EXTENSION_DEV_API_URL = API;
+  clientDirs.cwd = () => tmp;
 });
 
 afterEach(() => {
+  clientDirs.cwd = () => process.cwd();
+
+  for (const key of ENV_KEYS) {
+    if (envBefore[key] === undefined) delete process.env[key];
+    else process.env[key] = envBefore[key];
+  }
+
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -329,6 +349,34 @@ describe("the guided Chrome first listing answer", () => {
     }
 
     expect(watched.map((plan) => [plan.live, plan.item?.itemId, plan.locales.map((row) => row.locale)])).toEqual([[true, "abcdefghijklmnopabcdefghijklmnop", ["pt-BR", "de"]], [true, "abcdefghijklmnopabcdefghijklmnop", ["pt-BR", "de"]]]);
+  });
+
+  it("with no projectPath, fills the languages of the client's directory only when that directory is the project being filled, and says when it left them out", async () => {
+    const launches: LaunchPlan[] = [];
+    const watched: ChromePlan[] = [];
+    const deps: ChromeListingDeps = {
+      plan: async () => ({ plan: await planned() }),
+      watch: (args) => {
+        watched.push(args.plan);
+
+        return watchChromeListing({ ...args, minutes: 0, source: FAKE_PANEL, proc: { table: () => null, list: () => "", signal: () => false, wait: () => undefined, platform: "darwin" } });
+      },
+    };
+    const here = translatedProject();
+    const entries = Object.fromEntries(["shield", "other"].map((slug) => [credentialKey("extensiondev", slug, API), { version: 1, token: `${slug}.sig`, workspaceSlug: "extensiondev", projectSlug: slug, expiresAt: Math.floor(Date.now() / 1000) + 3600, api: API, provider: "extensiondev" }]));
+
+    fs.mkdirSync(path.dirname(credentialsPath()), { recursive: true });
+    fs.writeFileSync(credentialsPath(), JSON.stringify({ version: 2, active: credentialKey("extensiondev", "other", API), entries }));
+    fs.writeFileSync(path.join(here, "package.json"), JSON.stringify({ name: "shield" }));
+    clientDirs.cwd = () => here;
+
+    const other = JSON.parse((await guideChromeListing(sheetAnswer("first-submission-to-do", "chrome", "other"), {}, runtime(launches, tmp), deps))!);
+    const same = JSON.parse((await guideChromeListing(sheetAnswer("first-submission-to-do", "chrome", "shield"), {}, runtime(launches, tmp), deps))!);
+
+    expect(watched.map((plan) => plan.locales.map((row) => row.locale))).toEqual([[], ["pt-BR", "de"]]);
+    expect(other.hint).toContain(`the languages of STORE.md in the client's directory ${here}, which is the project extensiondev/shield, not extensiondev/other, the project this call answers for; pass projectPath, the extension project root, to fill them`);
+    expect(other.value.sayToPerson).not.toContain("pt-BR");
+    expect(same.hint).not.toContain("the client's directory");
   });
 
   it("opens nothing when the first-submission sheet cannot be read, and says why", async () => {
