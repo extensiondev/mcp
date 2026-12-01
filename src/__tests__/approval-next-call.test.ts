@@ -130,4 +130,27 @@ describe("478: the approve step names the call that spends the approval, with it
     expect(out.value.nextStep.say).toBe(`Approval ${APPROVAL_ID} is still waiting for a workspace owner at ${API}/device/approve/${APPROVAL_ID}. ${FOLLOW_UP}`);
     expect(out.value.sayToPerson).toBe(out.value.nextStep.say);
   });
+
+  it("1359: says the approval's deadline in the machine's local time with its offset and keeps the ISO value for code", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "America/Sao_Paulo";
+
+    try {
+      const required = envelope({
+        ok: false,
+        command: "extension_submit",
+        status: "approval-required",
+        error: { code: "E_APPROVAL_REQUIRED", message: "An owner approves this submission." },
+        value: { approvalId: APPROVAL_ID, approvalUrl: `${API}/device/approve/${APPROVAL_ID}`, expiresAt: "2026-12-01T11:36:09.000Z" },
+      });
+      const out = JSON.parse(withApproveStep(required, ""));
+
+      expect(out.value.expiresAt).toBe("2026-12-01T11:36:09.000Z");
+      expect(out.value.sayToPerson).toMatch(/before (2026-12-01 )?08:36 -03\./);
+      expect(out.value.sayToPerson).not.toContain("T11:36");
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
 });

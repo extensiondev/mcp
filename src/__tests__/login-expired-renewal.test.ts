@@ -13,6 +13,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { writeCredentials } from "../lib/credentials";
+import { localMoment } from "../lib/device-wait";
 import { forgetLoginRenewals } from "../lib/login-expired";
 import { handler as auth } from "../tools/auth";
 import * as buildsTool from "../tools/builds";
@@ -30,6 +31,7 @@ const API = "https://www.extension.dev";
 const NOW = Math.floor(Date.now() / 1000);
 const EXPIRED_AT = NOW - 7200;
 const EXPIRED_ISO = new Date(EXPIRED_AT * 1000).toISOString();
+const EXPIRED_LOCAL = localMoment(EXPIRED_ISO);
 const VERIFY = `${API}/device`;
 const ENV_KEYS = ["XDG_CONFIG_HOME", "EXTENSION_DEV_API_URL", "EXTENSION_DEV_TOKEN", "EXTENSION_DEV_PROJECT"];
 
@@ -89,7 +91,8 @@ function expectRenewal(out: { ok: boolean; status: string; error: { code: string
   expect(out.status).toBe("not-signed-in");
   expect(out.error.code).toBe("E_AUTH_EXPIRED");
   expect(out.error.name).toBe("LoginExpired");
-  expect(out.error.message).toContain(`The login for acme/widget expired at ${EXPIRED_ISO} (2 h 0 min ago)`);
+  expect(out.error.message).toContain(`The login for acme/widget expired at ${EXPIRED_LOCAL} (2 h 0 min ago)`);
+  expect(out.error.message).not.toContain(EXPIRED_ISO);
   expect(out.error.message).not.toContain("No stored login");
   expect(out.value.login.project).toBe("acme/widget");
   expect(out.value.login.expiresAt).toBe(EXPIRED_ISO);
@@ -99,7 +102,7 @@ function expectRenewal(out: { ok: boolean; status: string; error: { code: string
   expect(Date.parse(out.value.login.device.expiresAt)).toBeGreaterThan(Date.now() + 800_000);
   expect(out.value.nextStep).toEqual({ kind: "login", say: expect.stringContaining(`Open ${VERIFY}?code=CODE-1 and approve (code CODE-1`), url: `${VERIFY}?code=CODE-1` });
   expect(out.hint).toContain('extension_auth_login {action: "login", project: "acme/widget", deviceCode: "dev_1"}');
-  expect(out.hint).toContain(`expired at ${EXPIRED_ISO}`);
+  expect(out.hint).toContain(`expired at ${EXPIRED_LOCAL}`);
   expect(out.hint).not.toMatch(/extension_auth \(action: status\)/);
 }
 
@@ -222,7 +225,7 @@ describe("a token-scoped tool under an expired login names the expiry and starts
     const out = JSON.parse(await builds({ action: "list", project: "acme/gadget" }));
 
     expect(out.error.code).toBe("E_AUTH_REQUIRED");
-    expect(out.error.message).toContain(`the stored login for acme/widget expired at ${EXPIRED_ISO}`);
+    expect(out.error.message).toContain(`the stored login for acme/widget expired at ${EXPIRED_LOCAL}`);
     expect(out.error.message).toContain('extension_auth_login {action: "login", project: "acme/gadget"}');
     expect(out.error.message).not.toContain("extension_auth_read (action: status)");
     expect(seen.urls).toEqual([]);

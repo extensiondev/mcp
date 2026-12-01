@@ -24,6 +24,7 @@ import {
   type StoredCredentials,
 } from "./credentials";
 import { deferWarning } from "./deferred-warnings";
+import { localMoment } from "./device-wait";
 
 export interface CredentialRef {
   workspace: string;
@@ -187,7 +188,7 @@ export function resolveCredential(options: { project?: string; api?: string } = 
         ref: wantedRef,
         refSource: "named",
         mismatch: null,
-        note: expired ? `The stored login for ${expired.project} expired at ${expired.expiresAt}.` : `No stored login for ${named}. Run extension_auth_login (action: login) for it.`,
+        note: expired ? `The stored login for ${expired.project} expired at ${localMoment(expired.expiresAt)}.` : `No stored login for ${named}. Run extension_auth_login (action: login) for it.`,
         expired,
       };
     }

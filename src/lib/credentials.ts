@@ -14,6 +14,7 @@ import { loginKey, serverOf, targetServer } from "./credential-server";
 import { REQUEST_STORE_REFUSAL, coveredProjects, requestCredential } from "./credential-scope";
 import { withFileLock, writePrivateJson } from "./private-file";
 import { keepLogin, keptLogin, moveKeptLogin, releaseLogin, releaseStore } from "./session-login";
+import { localMoment } from "./device-wait";
 
 /* @invariant A LOGIN IS KEYED BY THE SLUGS IT WAS MINTED UNDER AND BOUND TO
  * THE PROJECT ID THE PLATFORM ANSWERS FOR IT. The platform mints a token for a
@@ -817,7 +818,7 @@ export function loginStep(project?: string): string {
 
 export function noStoredLoginHint(project: string, expired: ExpiredLogin[] = []): string {
   if (expired.length && !requestCredential()) {
-    const named = expired.map((login) => `${login.project} expired at ${login.expiresAt}`).join("; ");
+    const named = expired.map((login) => `${login.project} expired at ${localMoment(login.expiresAt)}`).join("; ");
 
     return `No stored login for ${project}. In its workspace the stored login${expired.length === 1 ? "" : "s"} for ${named}; if ${project} is ${expired.length === 1 ? "that project" : "one of them"} under a new name, the same call renews it. Run extension_auth_login {action: "login", project: "${project}"} either way.`;
   }

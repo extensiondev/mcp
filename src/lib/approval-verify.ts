@@ -25,6 +25,7 @@ import { parseJsonObject } from "./json-object";
 import { platformHoldEnvelope, sawPlatformHold } from "./platform-hold";
 import { withoutRedirects } from "./platform-fetch";
 import { dropTrailing } from "./linear-text";
+import { localMoment } from "./device-wait";
 
 import type { PolicyWrite } from "./approval-policy";
 import type { MintedApproval } from "./approval-record";
@@ -160,7 +161,7 @@ function scopeMismatch(input: ApprovalGateInput, approvalId: string, fingerprint
 }
 
 function expiredBlock(input: ApprovalGateInput, approvalId: string, expiresAt?: string, reason?: string): { blocked: true; envelope: string } {
-  const when = expiresAt ? ` at ${expiresAt}` : "";
+  const when = expiresAt ? ` at ${localMoment(expiresAt)}` : "";
   const cause = reason ? ` A fresh approval could not be requested: ${withoutClosingStop(reason)}.` : "";
 
   return block(

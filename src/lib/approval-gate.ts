@@ -40,6 +40,7 @@ import {
 } from "./approval-verify";
 import { SAFARI_RELEASE_ON_SALE } from "./safari-release-intent";
 import { withoutRedirects } from "./platform-fetch";
+import { localMoment } from "./device-wait";
 
 function renderedArgs(args: Record<string, unknown>): string {
   return `{${Object.entries(args)
@@ -313,7 +314,7 @@ async function requestApproval(params: {
   const replaces = remembered?.replaces?.length ? { replaces: remembered.replaces } : {};
 
   if (renewing) {
-    const expiredAt = renewing.expiresAt ? ` at ${renewing.expiresAt}` : "";
+    const expiredAt = renewing.expiresAt ? ` at ${localMoment(renewing.expiresAt)}` : "";
     const say = `That approval expired${expiredAt}; here is a fresh one: ${approvalUrl}. Click Approve, then tell me.`;
     const renewed = block(
       input.command,

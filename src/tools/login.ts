@@ -30,6 +30,7 @@ import {
   expiredSentence,
   firstCallWaitWarning,
   forgetCodeExpiry,
+  localMoment,
   rememberCodeExpiry,
   resumeWaitSentence,
   waitRanOutSentence,
@@ -70,7 +71,7 @@ function pendingTtlNote(lifetime?: LoginLifetime): string {
 }
 
 function endsSentence(expiresAt: string | null | undefined): string {
-  return expiresAt ? `ends ${expiresAt}` : "ends within 7 days";
+  return expiresAt ? `ends ${localMoment(expiresAt)}` : "ends within 7 days";
 }
 
 function fail(

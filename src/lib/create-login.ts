@@ -8,6 +8,7 @@
 
 import { readCredentials } from "./credentials";
 import { persistTokenResponse } from "./login-flow";
+import { localMoment } from "./device-wait";
 
 export interface CreateLogin {
   stored: boolean;
@@ -87,7 +88,7 @@ export function readCreateLogin(args: {
 
     return {
       login: { stored: true, project, ...(expiresAt ? { expiresAt } : {}) },
-      sentence: `The same approval signed this machine in to ${project}: the token the platform minted with the create is stored as its login${expiresAt ? ` until ${expiresAt}` : ""}, so no extension_auth_login call is needed and token-scoped tools can use it now.`,
+      sentence: `The same approval signed this machine in to ${project}: the token the platform minted with the create is stored as its login${expiresAt ? ` until ${localMoment(expiresAt)}` : ""}, so no extension_auth_login call is needed and token-scoped tools can use it now.`,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

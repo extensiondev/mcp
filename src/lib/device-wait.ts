@@ -94,6 +94,54 @@ export function localClock(iso: string): string {
   return `${two(at.getHours())}:${two(at.getMinutes())} ${offset}`;
 }
 
+const localDay = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+
+export function localMoment(iso: string, now: Date = new Date()): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return iso;
+
+  const day = localDay(at);
+
+  return day === localDay(now) ? localClock(iso) : `${day} ${localClock(iso)}`;
+}
+
+const ISO_STAMP = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z\b/g;
+const UTC_CLOCK = /\b([01]\d|2[0-3]):([0-5]\d) UTC\b/g;
+const HALF_DAY_MS = 12 * 60 * 60 * 1000;
+const SENTENCE_KEYS = new Set(["hint", "message", "say", "sayToPerson", "note", "sentence", "summary", "reason", "nextStep", "warnings"]);
+
+function nearestUtcClock(hours: number, minutes: number, now: Date): string {
+  const at = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hours, minutes);
+  const shift = at - now.getTime() > HALF_DAY_MS ? -1 : now.getTime() - at > HALF_DAY_MS ? 1 : 0;
+
+  return new Date(at + shift * 2 * HALF_DAY_MS).toISOString();
+}
+
+function localSentence(sentence: string, now: Date): string {
+  return sentence
+    .replace(ISO_STAMP, (stamp) => localMoment(stamp, now))
+    .replace(UTC_CLOCK, (_clock, hours: string, minutes: string) => localMoment(nearestUtcClock(Number(hours), Number(minutes), now), now));
+}
+
+/* @invariant A SENTENCE NAMES A MOMENT IN THE READER'S OWN CLOCK. The hosted
+ * lane runs in UTC and cannot know the person's zone, so its sentences carry
+ * ISO stamps and "HH:MM UTC" (ledger 1359). This machine rewrites each such
+ * moment in a sentence field (hint, message, say, sayToPerson, note,
+ * warnings and the like) to its local time with the offset. Every other
+ * field, value.expiresAt and log lines among them, stays as sent for code.
+ */
+export function localizedStamps<T>(value: T, now: Date = new Date(), sentence = false): T {
+  if (typeof value === "string") return (sentence && /\s/.test(value) ? localSentence(value, now) : value) as T;
+
+  if (Array.isArray(value)) return value.map((entry) => localizedStamps(entry, now, sentence)) as T;
+
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, entry]) => [key, localizedStamps(entry, now, SENTENCE_KEYS.has(key))])) as T;
+  }
+
+  return value;
+}
+
 function clock(expiresAt: string): string {
   return localClock(expiresAt);
 }

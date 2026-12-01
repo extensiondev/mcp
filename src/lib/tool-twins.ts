@@ -110,6 +110,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     name: "extension_approvals_read",
     of: "extension_approvals",
     actions: ["list", "status"],
+    defaultWhen: { approvalId: "status" },
     group: "platform",
     title: "List approvals",
     annotations: reads(),

@@ -16,6 +16,7 @@ import { handUploadSentence, platformVersionNote } from "./hand-upload";
 import { itemPackageUrl, packageAddressMode, packageFileOf, packagePathOf, type PackageScope } from "./package-address";
 import { isRow, text } from "./row";
 import { dropTrailing } from "./linear-text";
+import { localMoment } from "./device-wait";
 
 import type { ProjectRef } from "./registry";
 
@@ -357,7 +358,7 @@ export function withApproveStep(out: string, reviewSentence: boolean | string): 
   const say = [
     pending
       ? `Approval ${approvalId} is still waiting for a workspace owner at ${approvalUrl}.`
-      : `Approve ${phrase ? `submitting ${phrase}` : "the submission"} at ${approvalUrl}${expiresAt ? ` before ${expiresAt}` : ""}.`,
+      : `Approve ${phrase ? `submitting ${phrase}` : "the submission"} at ${approvalUrl}${expiresAt ? ` before ${localMoment(expiresAt)}` : ""}.`,
     lines > 1 && !pending ? `The page lists ${lines} stores; uncheck one to leave it out.` : "",
     approvalId ? afterApprovalSentence(parsed.command, approvalId) : "",
     pending ? "" : closing,
@@ -587,7 +588,7 @@ export function withReviewPromise(out: string, reviewSentence: string = REVIEW_P
 
   const value = isRow(parsed.value) ? parsed.value : {};
   const expiresAt = text(value.expiresAt);
-  const closing = [expiresAt ? `The approval expires at ${expiresAt}.` : "", reviewSentence].filter(Boolean).join(" ");
+  const closing = [expiresAt ? `The approval expires at ${localMoment(expiresAt)}.` : "", reviewSentence].filter(Boolean).join(" ");
   const hint = text(parsed.hint);
 
   return reframed({

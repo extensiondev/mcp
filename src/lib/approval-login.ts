@@ -14,6 +14,7 @@ import { isMemberLogin, loginEntries, readCredentialStore, type StoredCredential
 import { envelope } from "./envelope";
 import { currentProjectName, tokenProjectIdentity } from "./project-identity";
 import { trackUrl } from "./track-url";
+import { localMoment } from "./device-wait";
 
 import type { ApprovalGateInput } from "./approval-verify";
 
@@ -166,7 +167,7 @@ export function loginRefusedOnApproval(args: {
 }): { blocked: true; envelope: string } {
   const { input, approvalId, minted } = args;
   const ref = loginRef(input.token, input.api) || (minted ? `${minted.workspace}/${minted.project}` : "");
-  const kept = minted?.expiresAt ? ` until ${minted.expiresAt}` : "";
+  const kept = minted?.expiresAt ? ` until ${localMoment(minted.expiresAt)}` : "";
 
   return {
     blocked: true,

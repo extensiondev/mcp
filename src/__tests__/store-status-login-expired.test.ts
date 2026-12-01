@@ -13,6 +13,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { writeCredentials } from "../lib/credentials";
+import { localMoment } from "../lib/device-wait";
 import { forgetLoginRenewals } from "../lib/login-expired";
 import { fetchRegistryJson } from "../lib/registry";
 import { RegistryAccessTokens } from "../lib/registry-access";
@@ -22,6 +23,7 @@ const API = "https://www.extension.dev";
 const NOW = Math.floor(Date.now() / 1000);
 const EXPIRED_AT = NOW - 34119;
 const EXPIRED_ISO = new Date(EXPIRED_AT * 1000).toISOString();
+const EXPIRED_LOCAL = localMoment(EXPIRED_ISO);
 const LOGIN_CALL = 'extension_auth_login {action: "login", project: "acme/widget"}';
 const RENEW = { tool: "extension_auth_login", args: { action: "login", project: "acme/widget" } };
 const RENEWAL_ATTEMPT = [`${API}/api/cli/login/config`];
@@ -115,7 +117,7 @@ describe("a store status read under an expired login names the expiry instead of
     });
 
     expect(res.ok).toBe(false);
-    expect((res as { message: string }).message).toContain(`The stored login for acme/widget expired at ${EXPIRED_ISO} (9 h 29 min ago), so this server sent no token and the platform read the call as missing-token. Run ${LOGIN_CALL} to refresh it.`);
+    expect((res as { message: string }).message).toContain(`The stored login for acme/widget expired at ${EXPIRED_LOCAL} (9 h 29 min ago), so this server sent no token and the platform read the call as missing-token. Run ${LOGIN_CALL} to refresh it.`);
     expect((res as { message: string }).message).not.toContain("This project is private");
     expect(fetched).toHaveLength(1);
   });

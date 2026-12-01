@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readCredentials } from "../lib/credentials";
+import { localizedStamps } from "../lib/device-wait";
 import { rememberPendingCreate } from "../lib/pending-creates";
 import { schema as authSchema } from "../tools/auth";
 import { loginToProject } from "../tools/login";
@@ -292,6 +293,30 @@ describe("extension_auth login waits inside the call (ledger 292)", () => {
 
       expect(out.hint).toContain("the code lives until 09:19 -03");
       expect(out.hint).not.toContain("UTC");
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
+
+  it("1359: rewrites the lane's UTC moments in sentences to local time and leaves the fields code reads", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "America/Sao_Paulo";
+
+    try {
+      const now = new Date("2026-12-01T10:43:00Z");
+      const lane = {
+        hint: "Approve at https://x/device/approve/apr_1 before 2026-12-01T11:36:09.000Z.",
+        error: { message: "The login for acme/widget expired at 2026-11-30T02:12:40.000Z (8 h 31 min ago)." },
+        warnings: ["The code expires at 11:50 UTC and the approval dies with it."],
+        value: { expiresAt: "2026-12-01T11:36:09.000Z", logs: "2026-12-01T10:00:00Z built ok", nextStep: { kind: "approve", say: "Approve before 2026-12-01T11:36:09.000Z." } },
+      };
+      const out = localizedStamps(lane, now);
+
+      expect(out.hint).toBe("Approve at https://x/device/approve/apr_1 before 08:36 -03.");
+      expect(out.error.message).toBe("The login for acme/widget expired at 2026-11-29 23:12 -03 (8 h 31 min ago).");
+      expect(out.warnings).toEqual(["The code expires at 08:50 -03 and the approval dies with it."]);
+      expect(out.value).toMatchObject({ expiresAt: "2026-12-01T11:36:09.000Z", logs: "2026-12-01T10:00:00Z built ok", nextStep: { say: "Approve before 08:36 -03." } });
     } finally {
       if (zone === undefined) delete process.env.TZ;
       else process.env.TZ = zone;

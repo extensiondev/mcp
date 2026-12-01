@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { approvalRoundTrip } from "../lib/approval-outcome";
 import { evaluateApproval } from "../lib/approval-gate";
+import { TOOL_POLICY } from "../lib/tool-policy";
 import { handler } from "../tools/approvals";
 
 const ID = `apr_${"XPg37v7ERigO-LGd2YNhto1cC3H_vCJP"}`;
@@ -98,5 +99,13 @@ describe("the approval gate refuses a revoked approval plainly", () => {
 
     expect(out).toMatchObject({ status: "approval-revoked", error: { name: "ApprovalRevoked", platformCode: "APPROVAL_REVOKED" } });
     expect(out.hint).toContain("revoked this approval");
+  });
+
+  it("reads an approvalId with no action as status in extension_approvals_read (ledger 1422)", () => {
+    const forward = TOOL_POLICY.extension_approvals_read!.actsAs!.args!;
+
+    expect(forward({ approvalId: ID })).toMatchObject({ action: "status", approvalId: ID });
+    expect(forward({})).toMatchObject({ action: "list" });
+    expect(forward({ approvalId: ID, action: "list" })).toMatchObject({ action: "list" });
   });
 });

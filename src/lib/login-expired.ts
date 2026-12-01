@@ -15,7 +15,7 @@ import { claimsCover, readTokenClaims, splitRef } from "./credential-source";
 import { expiredStoredLogin, memberLoginFor, memberProjects, noStoredLoginHint, workspaceLogins, type ExpiredLogin } from "./credentials";
 import { composedRefusal } from "./composed-refusal";
 import { devicePageOn, plainDeviceCode, plainUserCode, requestDeviceCode } from "./device-flow";
-import { codeExpiryFromStart, rememberCodeExpiry } from "./device-wait";
+import { codeExpiryFromStart, localMoment, rememberCodeExpiry } from "./device-wait";
 import { fetchLoginConfig, resolveApiBase, safeApiBase } from "./login-flow";
 
 import type { NextStep } from "./store-connection";
@@ -124,7 +124,7 @@ export function loginCall(project: string): string {
 }
 
 export function expiredLoginDetail(expired: ExpiredLogin): string {
-  const sentence = `The stored login for ${expired.project} expired at ${expired.expiresAt} (${ago(expired.expiredForSeconds)}), so this server sent no token and the platform read the call as missing-token.`;
+  const sentence = `The stored login for ${expired.project} expired at ${localMoment(expired.expiresAt)} (${ago(expired.expiredForSeconds)}), so this server sent no token and the platform read the call as missing-token.`;
 
   return expired.hosted
     ? `${sentence} Sign in again from your MCP client.`
@@ -160,7 +160,7 @@ function renewSentence(expired: ExpiredLogin, device: DeviceRenewal | null): str
   if (device) {
     const resume = `extension_auth_login {action: "login", project: "${expired.project}", deviceCode: "${device.then.args.deviceCode}"}`;
 
-    return `Open ${device.verificationUrl} and approve (code ${device.userCode}, valid until ${device.expiresAt}), then call ${resume} to store the renewed login`;
+    return `Open ${device.verificationUrl} and approve (code ${device.userCode}, valid until ${localMoment(device.expiresAt)}), then call ${resume} to store the renewed login`;
   }
 
   return expired.hosted ? "Sign in again from your MCP client" : `Sign in again with ${loginCall(expired.project)}`;
@@ -181,7 +181,7 @@ export function loginExpiredRefusal(args: LoginExpiredRefusal): string {
   const [workspace = "", project = ""] = expired.project.split("/");
   const step: NextStep = {
     kind: "login",
-    say: `${renewSentence(expired, device)}, then call this again. The login for ${expired.project} expired at ${expired.expiresAt} (${ago(expired.expiredForSeconds)}).`,
+    say: `${renewSentence(expired, device)}, then call this again. The login for ${expired.project} expired at ${localMoment(expired.expiresAt)} (${ago(expired.expiredForSeconds)}).`,
     url: device?.verificationUrl ?? args.trackUrl,
   };
 
@@ -207,7 +207,7 @@ export function loginExpiredRefusal(args: LoginExpiredRefusal): string {
     error: {
       code: LOGIN_EXPIRED_CODE,
       name: "LoginExpired",
-      message: `The login for ${expired.project} expired at ${expired.expiresAt} (${ago(expired.expiredForSeconds)}), so nothing was read or sent: this server drops an expired token instead of sending it, and the platform would have read the call as missing-token.`,
+      message: `The login for ${expired.project} expired at ${localMoment(expired.expiresAt)} (${ago(expired.expiredForSeconds)}), so nothing was read or sent: this server drops an expired token instead of sending it, and the platform would have read the call as missing-token.`,
     },
     hint: `${step.say} The ${args.pageWord ?? "store page"} is ${args.trackUrl}.`,
   });

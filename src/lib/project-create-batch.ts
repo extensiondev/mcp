@@ -13,7 +13,7 @@ import { firstBuildValue, readFirstBuild, withheldBecause } from "./first-build"
 import { answerDeadline, RESUME_POLL_MS, START_WORK_WITHIN_MS } from "./call-budget";
 import { scratchShelf } from "./call-memory";
 import { CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, type DeviceCodeStart, type DeviceIntent, type DeviceLifetime } from "./device-flow";
-import { codeExpiryFromStart, localClock, secondsLeft } from "./device-wait";
+import { codeExpiryFromStart, localClock, localMoment, secondsLeft } from "./device-wait";
 import { envelope, type ErrorCode, type RetryVerdict } from "./envelope";
 import { kernelHook } from "./kernel-hooks";
 import { fetchLoginConfig, resolveApiBase, safeApiBase } from "./login-flow";
@@ -1021,7 +1021,7 @@ async function runSlice(local: BatchCreateLocal, session: Session, deviceCode: s
       if (Math.floor(Date.now() / 1000) >= session.grantExpiresAt - GRANT_EXPIRY_MARGIN_SECONDS) {
         session.stop = {
           code: "TOKEN_EXPIRED",
-          message: `The provisioning grant expired at ${new Date(session.grantExpiresAt * 1000).toISOString()} by this client's clock; the platform did not answer that.`,
+          message: `The provisioning grant expired at ${localMoment(new Date(session.grantExpiresAt * 1000).toISOString())} by this client's clock; the platform did not answer that.`,
           source: "client",
         };
 

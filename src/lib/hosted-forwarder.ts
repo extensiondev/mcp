@@ -17,6 +17,7 @@ import { resolveCredential, type CredentialRef } from "./credential-source";
 import { composedRefusal, relayedAnswer } from "./composed-refusal";
 import { NO_TOKEN_MESSAGE, expiredLoginsInWorkspace, loginStep, noStoredLoginHint } from "./credentials";
 import { envelope, isEnvelope, reframed } from "./envelope";
+import { localizedStamps } from "./device-wait";
 import { forwardSession, withForwardSession, type ForwardSession } from "./forward-approval-state";
 import { approvalHeldByPerson, forgetApprovalHolders } from "./forwarded-approval";
 import { forgetForwardCredential, forwardCredential, forwardUrlFor, type ExchangedCredential } from "./forward-credential";
@@ -475,7 +476,7 @@ function withoutLaneStamp(body: Args): Args {
  * reload alone starts the same old version again.
  */
 function laneEnvelope(command: string, answered: Args, deps: ForwarderDeps): string {
-  const body = withoutLaneStamp(answered);
+  const body = localizedStamps(withoutLaneStamp(answered));
 
   if (text(body.status) === "forwarder-stale") {
     const error = (body.error && typeof body.error === "object" ? body.error : {}) as Args;
