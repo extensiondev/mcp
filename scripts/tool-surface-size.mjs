@@ -12,6 +12,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/sdk/types.js";
+
 const binPath = fileURLToPath(new URL("../bin/extension-mcp.js", import.meta.url));
 
 /* @invariant THE MEASURED SERVER NEVER TOUCHES THE PERSON'S CONFIG DIRECTORY.
@@ -87,7 +89,7 @@ function listTools() {
         id: 1,
         method: "initialize",
         params: {
-          protocolVersion: "2024-11-05",
+          protocolVersion: LATEST_PROTOCOL_VERSION,
           capabilities: {},
           clientInfo: { name: "tool-surface-size", version: "0" },
         },
