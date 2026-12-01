@@ -3,6 +3,7 @@ set -euo pipefail
 
 REGISTRY="${MCP_REGISTRY_URL:-https://registry.modelcontextprotocol.io}"
 PUBLISHER_DIR="${RUNNER_TEMP:-/tmp}/mcp-publisher"
+PUBLISHER_VERSION="1.8.21"
 
 PKG_NAME="$(node -p 'require("./package.json").name')"
 PKG_VERSION="$(node -p 'require("./package.json").version')"
@@ -56,14 +57,42 @@ fi
 mkdir -p "$PUBLISHER_DIR"
 OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
 ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
-curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_${OS}_${ARCH}.tar.gz" \
-  | tar xz -C "$PUBLISHER_DIR" mcp-publisher
+PUBLISHER_ARCHIVE="mcp-publisher_${OS}_${ARCH}.tar.gz"
+
+case "${OS}_${ARCH}" in
+  linux_amd64) PUBLISHER_SHA256="ca2e5b24e8fc2718be4bb58ab086b39b7d60c79840c24b2057bc3f36d6ab2a59" ;;
+  linux_arm64) PUBLISHER_SHA256="5ee87144125cd110c87901a464adad49c56ab10476ad86f66ba80c2d7425dfe7" ;;
+  darwin_amd64) PUBLISHER_SHA256="f21a410b51bf75f0a9f304cb70b27aa010fdb2961be9888cfdceec991b697160" ;;
+  darwin_arm64) PUBLISHER_SHA256="6b4b18b59c111931361c34bfb27722cd0d41863ca16ada13d4823f25adf65fb7" ;;
+  *)
+    echo "No pinned mcp-publisher $PUBLISHER_VERSION checksum for ${OS}_${ARCH}." >&2
+    echo "Add its line from registry_${PUBLISHER_VERSION}_checksums.txt on the release page before publishing from this machine." >&2
+    exit 1
+    ;;
+esac
+
+curl -fsSL -o "$PUBLISHER_DIR/$PUBLISHER_ARCHIVE" \
+  "https://github.com/modelcontextprotocol/registry/releases/download/v${PUBLISHER_VERSION}/$PUBLISHER_ARCHIVE"
+
+if command -v sha256sum >/dev/null 2>&1; then
+  DOWNLOADED_SHA256="$(sha256sum "$PUBLISHER_DIR/$PUBLISHER_ARCHIVE" | cut -d " " -f 1)"
+else
+  DOWNLOADED_SHA256="$(shasum -a 256 "$PUBLISHER_DIR/$PUBLISHER_ARCHIVE" | cut -d " " -f 1)"
+fi
+
+if [ "$DOWNLOADED_SHA256" != "$PUBLISHER_SHA256" ]; then
+  echo "$PUBLISHER_ARCHIVE $PUBLISHER_VERSION has SHA-256 $DOWNLOADED_SHA256, expected $PUBLISHER_SHA256." >&2
+  echo "The publisher signs in as this repository, so a download that does not match the release's own checksum is never run." >&2
+  exit 1
+fi
+
+tar xzf "$PUBLISHER_DIR/$PUBLISHER_ARCHIVE" -C "$PUBLISHER_DIR" mcp-publisher
 
 "$PUBLISHER_DIR/mcp-publisher" login github-oidc
 "$PUBLISHER_DIR/mcp-publisher" publish
 
 echo "Reading the listing back from $REGISTRY"
-curl -fsSL "$REGISTRY/v0/servers?search=$SERVER_NAME&version=latest" > "$PUBLISHER_DIR/listing.json"
+curl -fsSL "$REGISTRY/v0.1/servers?search=$SERVER_NAME&version=latest" > "$PUBLISHER_DIR/listing.json"
 node -e '
   const fs = require("node:fs");
   const [file, name, version] = process.argv.slice(1);
