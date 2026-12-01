@@ -6,31 +6,69 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-export type ClientId = "claude-code" | "cursor" | "vscode" | "codex" | "antigravity" | "json";
+export type ClientId =
+  | "claude-code"
+  | "cursor"
+  | "vscode"
+  | "codex"
+  | "antigravity"
+  | "kiro"
+  | "chatgpt"
+  | "devin"
+  | "json"
+  | "goose"
+  | "opencode"
+  | "amp"
+  | "android-studio";
+
+export type ClientTier = "first-class" | "docs";
 
 export type Reach = "everything" | "no-ship" | "local";
 
 export interface ClientInfo {
   id: ClientId;
   label: string;
+  tier: ClientTier;
   subtitle?: string;
 }
 
 export const CLIENTS: readonly ClientInfo[] = [
-  { id: "claude-code", label: "Claude Code" },
-  { id: "cursor", label: "Cursor" },
-  { id: "vscode", label: "VS Code" },
-  { id: "codex", label: "Codex" },
-  { id: "antigravity", label: "Antigravity" },
-  { id: "json", label: "Other clients", subtitle: "Claude Desktop and .mcp.json" },
+  { id: "claude-code", label: "Claude Code", tier: "first-class" },
+  { id: "cursor", label: "Grok Build (formerly Cursor)", tier: "first-class" },
+  { id: "vscode", label: "VS Code", tier: "first-class" },
+  { id: "codex", label: "Codex", tier: "first-class" },
+  { id: "antigravity", label: "Antigravity", tier: "first-class" },
+  { id: "kiro", label: "Kiro", tier: "first-class" },
+  { id: "chatgpt", label: "ChatGPT", tier: "first-class", subtitle: "Hosted server only" },
+  { id: "devin", label: "Devin Desktop (formerly Windsurf)", tier: "first-class" },
+  { id: "json", label: "Other clients", tier: "first-class", subtitle: "Claude Desktop and .mcp.json" },
+  { id: "goose", label: "goose", tier: "docs" },
+  { id: "opencode", label: "OpenCode", tier: "docs" },
+  { id: "amp", label: "Amp", tier: "docs" },
+  { id: "android-studio", label: "Android Studio", tier: "docs", subtitle: "Hosted server only" },
 ];
+
+export interface RecipeConfig {
+  language: "json" | "toml" | "yaml";
+  path: string;
+  text: string;
+}
+
+export interface HostedRecipe {
+  command?: string;
+  config?: RecipeConfig;
+  deeplink?: string;
+  steps?: string[];
+  login?: string;
+}
 
 export interface Recipe {
   client: ClientId;
   command?: string;
-  config?: { language: "json" | "toml"; path: string; text: string };
+  config?: RecipeConfig;
   deeplink?: string;
-  login: string;
+  login?: string;
+  hosted?: HostedRecipe;
 }
 
 export interface RecipeInput {
@@ -41,10 +79,20 @@ export interface RecipeInput {
 
 export const SERVER_NAME = "extension-dev";
 export const PACKAGE = "@extension.dev/mcp";
+export const HOSTED_URL = "https://mcp.extension.dev/mcp";
+export const HOSTED_NOTE =
+  "The hosted server serves the platform reads and promotions and signs in through OAuth. It cannot read or change files on your machine, so it does not replace the local server: creating, running, testing, publishing and submitting stay there.";
 export const ANTIGRAVITY_TIMEOUT_SECONDS = 1260;
 export const CODEX_STARTUP_TIMEOUT_SECONDS = 60;
 export const CODEX_TOOL_TIMEOUT_SECONDS = 1260;
+export const GOOSE_TIMEOUT_SECONDS = 1260;
 const VSCODE_CONFIG_PATH = "~/.copilot/mcp-config.json";
+const ANTIGRAVITY_CONFIG_PATH = "~/.gemini/config/mcp_config.json";
+const KIRO_CONFIG_PATH = ".kiro/settings/mcp.json";
+const DEVIN_CONFIG_PATH = "~/.config/devin/mcp_config.json";
+const GOOSE_CONFIG_PATH = "~/.config/goose/config.yaml";
+const OPENCODE_CONFIG_PATH = "opencode.json";
+const AMP_CONFIG_PATH = "~/.config/amp/settings.json";
 
 export function serverArgs(input: Omit<RecipeInput, "client">): string[] {
   const args = ["-y", PACKAGE];
@@ -69,61 +117,73 @@ const base64 = (text: string): string =>
 
 const tomlString = (value: string): string => JSON.stringify(value);
 
+const jsonConfig = (path: string, entry: unknown, key = "mcpServers"): RecipeConfig => ({
+  language: "json",
+  path,
+  text: JSON.stringify({ [key]: { [SERVER_NAME]: entry } }, null, 2),
+});
+
+const cursorLink = (entry: unknown): string =>
+  `https://cursor.com/en/install-mcp?name=${SERVER_NAME}&config=${encodeURIComponent(base64(JSON.stringify(entry)))}`;
+
+const kiroLink = (entry: object): string =>
+  `https://kiro.dev/launch/mcp/add?name=${SERVER_NAME}&config=${encodeURIComponent(
+    JSON.stringify({ ...entry, disabled: false, autoApprove: [] }),
+  )}`;
+
+const gooseConfig = (lines: string[]): RecipeConfig => ({
+  language: "yaml",
+  path: GOOSE_CONFIG_PATH,
+  text: [
+    "extensions:",
+    `  ${SERVER_NAME}:`,
+    "    name: extension.dev",
+    ...lines.map((line) => `    ${line}`),
+    "    enabled: true",
+    `    timeout: ${GOOSE_TIMEOUT_SECONDS}`,
+  ].join("\n"),
+});
+
+const opencodeConfig = (entry: unknown): RecipeConfig => ({
+  language: "json",
+  path: OPENCODE_CONFIG_PATH,
+  text: JSON.stringify(
+    { $schema: "https://opencode.ai/config.json", mcp: { servers: { [SERVER_NAME]: entry } } },
+    null,
+    2,
+  ),
+});
+
 export function loginCommand(project: string): string {
   return `npx -y ${PACKAGE} login --project ${shellQuote(project)}`;
 }
 
-export function buildRecipe(input: RecipeInput): Recipe {
+function localRecipe(input: RecipeInput): Recipe {
   const args = serverArgs(input);
   const stdio = { command: "npx", args };
   const login = loginCommand(input.project);
   const argLine = args.map(shellQuote).join(" ");
+  const add = (cli: string): string => [cli, SERVER_NAME, "-- npx", argLine].join(" ");
 
   switch (input.client) {
     case "claude-code":
-      return {
-        client: "claude-code",
-        command: [
-          "claude mcp add",
-          SERVER_NAME,
-          "-- npx",
-          argLine,
-        ].join(" "),
-        login,
-      };
+      return { client: "claude-code", command: add("claude mcp add"), login };
 
     case "cursor":
       return {
         client: "cursor",
-        deeplink: `https://cursor.com/en/install-mcp?name=${SERVER_NAME}&config=${encodeURIComponent(
-          base64(JSON.stringify(stdio)),
-        )}`,
-        config: {
-          language: "json",
-          path: ".cursor/mcp.json",
-          text: JSON.stringify({ mcpServers: { [SERVER_NAME]: stdio } }, null, 2),
-        },
+        deeplink: cursorLink(stdio),
+        config: jsonConfig(".cursor/mcp.json", stdio),
         login,
       };
 
-    case "vscode": {
-      const named = { name: SERVER_NAME, ...stdio };
-
+    case "vscode":
       return {
         client: "vscode",
-        deeplink: `vscode:mcp/install?${encodeURIComponent(JSON.stringify(named))}`,
-        config: {
-          language: "json",
-          path: VSCODE_CONFIG_PATH,
-          text: JSON.stringify(
-            { mcpServers: { [SERVER_NAME]: { type: "stdio", ...stdio, tools: ["*"] } } },
-            null,
-            2,
-          ),
-        },
+        deeplink: `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: SERVER_NAME, ...stdio }))}`,
+        config: jsonConfig(VSCODE_CONFIG_PATH, { type: "stdio", ...stdio, tools: ["*"] }),
         login,
       };
-    }
 
     case "codex": {
       const lines = [
@@ -136,12 +196,7 @@ export function buildRecipe(input: RecipeInput): Recipe {
 
       return {
         client: "codex",
-        command: [
-          "codex mcp add",
-          SERVER_NAME,
-          "-- npx",
-          argLine,
-        ].join(" "),
+        command: add("codex mcp add"),
         config: { language: "toml", path: "~/.codex/config.toml", text: lines.join("\n") },
         login,
       };
@@ -150,23 +205,120 @@ export function buildRecipe(input: RecipeInput): Recipe {
     case "antigravity":
       return {
         client: "antigravity",
-        config: {
-          language: "json",
-          path: "~/.gemini/config/mcp_config.json",
-          text: JSON.stringify({ mcpServers: { [SERVER_NAME]: { ...stdio, timeoutSeconds: ANTIGRAVITY_TIMEOUT_SECONDS } } }, null, 2),
-        },
+        config: jsonConfig(ANTIGRAVITY_CONFIG_PATH, { ...stdio, timeoutSeconds: ANTIGRAVITY_TIMEOUT_SECONDS }),
+        login,
+      };
+
+    case "kiro":
+      return { client: "kiro", deeplink: kiroLink(stdio), config: jsonConfig(KIRO_CONFIG_PATH, stdio), login };
+
+    case "devin":
+      return {
+        client: "devin",
+        command: add("devin mcp add"),
+        config: jsonConfig(DEVIN_CONFIG_PATH, stdio),
         login,
       };
 
     case "json":
+      return { client: "json", config: jsonConfig(".mcp.json", stdio), login };
+
+    case "goose":
       return {
-        client: "json",
-        config: {
-          language: "json",
-          path: ".mcp.json",
-          text: JSON.stringify({ mcpServers: { [SERVER_NAME]: stdio } }, null, 2),
-        },
+        client: "goose",
+        config: gooseConfig(["type: stdio", "cmd: npx", `args: [${args.map(tomlString).join(", ")}]`]),
         login,
       };
+
+    case "opencode":
+      return {
+        client: "opencode",
+        config: opencodeConfig({ type: "local", command: ["npx", ...args] }),
+        login,
+      };
+
+    case "amp":
+      return {
+        client: "amp",
+        command: add("amp mcp add"),
+        config: jsonConfig(AMP_CONFIG_PATH, stdio, "amp.mcpServers"),
+        login,
+      };
+
+    case "chatgpt":
+    case "android-studio":
+      return { client: input.client };
   }
+}
+
+function hostedRecipes(): Record<ClientId, HostedRecipe> {
+  const remote = { url: HOSTED_URL };
+
+  return {
+    "claude-code": {
+      command: `claude mcp add --transport http ${SERVER_NAME} ${HOSTED_URL}`,
+      login: `claude mcp login ${SERVER_NAME}`,
+    },
+    cursor: { deeplink: cursorLink(remote), config: jsonConfig(".cursor/mcp.json", remote) },
+    vscode: { config: jsonConfig(VSCODE_CONFIG_PATH, { type: "http", ...remote, tools: ["*"] }) },
+    codex: {
+      command: `codex mcp add ${SERVER_NAME} --url ${HOSTED_URL}`,
+      config: {
+        language: "toml",
+        path: "~/.codex/config.toml",
+        text: [
+          `[mcp_servers.${SERVER_NAME}]`,
+          `url = ${tomlString(HOSTED_URL)}`,
+          `tool_timeout_sec = ${CODEX_TOOL_TIMEOUT_SECONDS}`,
+        ].join("\n"),
+      },
+      login: `codex mcp login ${SERVER_NAME}`,
+    },
+    antigravity: {
+      config: jsonConfig(ANTIGRAVITY_CONFIG_PATH, {
+        serverUrl: HOSTED_URL,
+        timeoutSeconds: ANTIGRAVITY_TIMEOUT_SECONDS,
+      }),
+    },
+    kiro: { deeplink: kiroLink(remote), config: jsonConfig(KIRO_CONFIG_PATH, remote) },
+    chatgpt: {
+      steps: [
+        "Open https://chatgpt.com/plugins on the web.",
+        "Select the plus button, then Add custom MCP server.",
+        `Enter the name extension.dev and, under Connection, the Server URL ${HOSTED_URL}.`,
+        "Choose OAuth for authentication.",
+        "Review the risk warning and select I understand and want to continue.",
+        "Select Create as a plugin, then install the plugin and sign in to extension.dev.",
+      ],
+    },
+    devin: {
+      command: `devin mcp add ${SERVER_NAME} ${HOSTED_URL}`,
+      config: jsonConfig(DEVIN_CONFIG_PATH, remote),
+      login: `devin mcp login ${SERVER_NAME}`,
+    },
+    json: { config: jsonConfig(".mcp.json", { type: "http", ...remote }) },
+    goose: { config: gooseConfig(["type: streamable_http", `uri: ${HOSTED_URL}`]) },
+    opencode: {
+      config: opencodeConfig({ type: "remote", ...remote }),
+      login: `opencode mcp auth ${SERVER_NAME}`,
+    },
+    amp: {
+      command: `amp mcp add ${SERVER_NAME} ${HOSTED_URL}`,
+      config: jsonConfig(AMP_CONFIG_PATH, remote, "amp.mcpServers"),
+    },
+    "android-studio": {
+      config: jsonConfig("mcp.json", { httpUrl: HOSTED_URL }),
+      steps: [
+        "Open Settings, then Tools, AI and MCP Servers.",
+        "Select Add via JSON and paste the block.",
+        "Select Start Login when the sign-in notice appears and sign in to extension.dev.",
+      ],
+    },
+  };
+}
+
+export function buildRecipe(input: RecipeInput): Recipe {
+  const local = localRecipe(input);
+
+  return input.reach === "everything" ? { ...local, hosted: hostedRecipes()[input.client] } : local;
 }

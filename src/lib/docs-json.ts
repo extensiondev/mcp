@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { CLIENTS, buildRecipe, type Recipe } from "../clients/index";
+import { CLIENTS, HOSTED_NOTE, HOSTED_URL, buildRecipe, type ClientTier, type Recipe } from "../clients/index";
 import { typeOf, type PropertySchema, type ToolSchemaLike } from "./docs-tools";
 import { TOOL_DOCS, type DocsTier } from "./docs-meta";
 import { TOOL_POLICY } from "./tool-policy";
@@ -44,7 +44,8 @@ export interface ToolsDocsJson {
 export interface ClientsDocsJson {
   generatedFrom: string;
   version: string;
-  clients: Array<{ id: string; label: string; recipes: { everything: Recipe; local: Recipe } }>;
+  hosted: { url: string; note: string };
+  clients: Array<{ id: string; label: string; tier: ClientTier; subtitle?: string; recipes: { everything: Recipe; local: Recipe } }>;
 }
 
 export function renderToolsJson(tools: ToolSchemaLike[], version: string): ToolsDocsJson {
@@ -102,9 +103,12 @@ export function renderClientsJson(version: string): ClientsDocsJson {
   return {
     generatedFrom: "src/clients/index.ts; regenerate with pnpm docs:tools",
     version,
+    hosted: { url: HOSTED_URL, note: HOSTED_NOTE },
     clients: CLIENTS.map((client) => ({
       id: client.id,
       label: client.label,
+      tier: client.tier,
+      ...(client.subtitle ? { subtitle: client.subtitle } : {}),
       recipes: { everything: recipe(client.id, "everything"), local: recipe(client.id, "local") },
     })),
   };

@@ -32,7 +32,7 @@ describe("the README setup is generated from src/clients", () => {
     expect(renderReadmeSetup()).not.toMatch(/APPROVAL_GATE=0/);
   });
 
-  it("783: gives one install command and one shared config, each the recipe docs/clients.json carries, and one-click badges for Cursor and VS Code", () => {
+  it("gives one install command and one shared config, each the recipe docs/clients.json carries, and one-click badges for Grok Build, VS Code and Kiro", () => {
     const setup = renderReadmeSetup();
     const documented = JSON.parse(fs.readFileSync(path.resolve(path.dirname(readmePath), "docs", "clients.json"), "utf8")) as {
       clients: Array<{ id: string; recipes: { everything: { command?: string; config?: { text: string } } } }>;
@@ -46,6 +46,7 @@ describe("the README setup is generated from src/clients", () => {
     expect(setup).toContain("/plugin marketplace add extensiondev/skill\n/plugin install extension-dev@extensiondev");
     expect(setup).toContain("](https://cursor.com/en/install-mcp?name=extension-dev&config=");
     expect(setup).toContain("](https://insiders.vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%7B%22name%22%3A%22extension-dev%22");
+    expect(setup).toContain("[![Add to Kiro](https://kiro.dev/images/add-to-kiro.svg)](https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22command%22%3A%22npx%22");
   });
 });
 

@@ -13,7 +13,7 @@ extension.dev MCP (`@extension.dev/mcp`) is the MCP server for building browser 
 The server runs over stdio from one command:
 
 ```bash
-npx -y @extension.dev/mcp@latest
+npx -y @extension.dev/mcp
 ```
 
 Add it to the client's MCP settings file under `mcpServers`, with the name `extension-dev`:
@@ -23,7 +23,7 @@ Add it to the client's MCP settings file under `mcpServers`, with the name `exte
   "mcpServers": {
     "extension-dev": {
       "command": "npx",
-      "args": ["-y", "@extension.dev/mcp@latest"]
+      "args": ["-y", "@extension.dev/mcp"]
     }
   }
 }

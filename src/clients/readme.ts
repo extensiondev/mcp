@@ -13,6 +13,7 @@ export const README_SETUP_END = "<!-- setup:end -->";
 
 const CLIENTS_DOC = "https://docs.extension.dev/tools/mcp/clients";
 const CURSOR_BADGE = "https://cursor.com/deeplink/mcp-install-dark.svg";
+const KIRO_BADGE = "https://kiro.dev/images/add-to-kiro.svg";
 const VSCODE_BADGE =
   "https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white";
 
@@ -36,9 +37,10 @@ export function renderReadmeSetup(): string {
   const claude = recipe("claude-code");
   const cursor = recipe("cursor");
   const vscode = recipe("vscode");
+  const kiro = recipe("kiro");
   const shared = recipe("json").config;
 
-  if (!claude.command || !cursor.deeplink || !vscode.deeplink || !shared) {
+  if (!claude.command || !cursor.deeplink || !vscode.deeplink || !kiro.deeplink || !shared) {
     throw new Error("a recipe the README setup needs is missing");
   }
 
@@ -49,9 +51,9 @@ export function renderReadmeSetup(): string {
     "",
     PLUGIN_NOTE,
     "",
-    `[![Install in Cursor](${CURSOR_BADGE})](${cursor.deeplink}) [![Install in VS Code](${VSCODE_BADGE})](${vscodeInstallLink(vscode.deeplink)})`,
+    `[![Install in Grok Build (formerly Cursor)](${CURSOR_BADGE})](${cursor.deeplink}) [![Install in VS Code](${VSCODE_BADGE})](${vscodeInstallLink(vscode.deeplink)}) [![Add to Kiro](${KIRO_BADGE})](${kiro.deeplink})`,
     "",
-    `Other clients take the same server as \`${shared.path}\`; every client's block, with a local-only form, is on [Install in your client](${CLIENTS_DOC}).`,
+    `Other clients take the same server as \`${shared.path}\`; every client's block, with a local-only form and the hosted server's, is on [Install in your client](${CLIENTS_DOC}).`,
     "",
     fence(shared.language, shared.text),
     "",

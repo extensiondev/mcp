@@ -11,7 +11,7 @@
 
 <img alt="Chrome, Edge, Firefox and Safari" align="right" src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/browsers.svg" width="34%" />
 
-extension.dev MCP is the MCP server for building browser extensions in Claude Code, Cursor, VS Code, Codex and any MCP client. Your agent creates an extension, runs it, proves it works and ships it to four stores.
+extension.dev MCP is the MCP server for building browser extensions in Claude Code, Grok Build (formerly Cursor), VS Code, Codex, Antigravity and any MCP client. Your agent creates an extension, runs it, proves it works and ships it to four stores.
 
 [Documentation](https://docs.extension.dev/tools/mcp) · [Tools](#tools) · [Skill](https://www.npmjs.com/package/@extension.dev/skill) · [Changelog](CHANGELOG.md) · [Troubleshooting](#troubleshooting) · [Discord](https://discord.gg/BRqbPDfPxb)
 
@@ -30,9 +30,9 @@ Or install the `extension-dev` plugin, the MCP server pinned to one published ve
 /plugin install extension-dev@extensiondev
 ```
 
-[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=extension-dev&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBleHRlbnNpb24uZGV2L21jcCIsIi0tZmVhdHVyZXM9bG9jYWwscGxhdGZvcm0iXX0%3D) [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%7B%22name%22%3A%22extension-dev%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%22%2C%22--features%3Dlocal%2Cplatform%22%5D%7D)
+[![Install in Grok Build (formerly Cursor)](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=extension-dev&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBleHRlbnNpb24uZGV2L21jcCIsIi0tZmVhdHVyZXM9bG9jYWwscGxhdGZvcm0iXX0%3D) [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%7B%22name%22%3A%22extension-dev%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%22%2C%22--features%3Dlocal%2Cplatform%22%5D%7D) [![Add to Kiro](https://kiro.dev/images/add-to-kiro.svg)](https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%22%2C%22--features%3Dlocal%2Cplatform%22%5D%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D)
 
-Other clients take the same server as `.mcp.json`; every client's block, with a local-only form, is on [Install in your client](https://docs.extension.dev/tools/mcp/clients).
+Other clients take the same server as `.mcp.json`; every client's block, with a local-only form and the hosted server's, is on [Install in your client](https://docs.extension.dev/tools/mcp/clients).
 
 ```json
 {
@@ -103,11 +103,15 @@ Every engine command runs the project's own engine when it has one, else the ver
 | | Works in | How it connects |
 | --- | --- | --- |
 | <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/claude.svg" width="24" height="24" alt=""> | **Claude Code** | `claude mcp add` or the `extension-dev` plugin, [Install](#install) |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/cursor-dark.svg"><img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/cursor-light.svg" width="24" height="24" alt=""></picture> | **Cursor** | One-click link, [Install](#install) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/cursor-dark.svg"><img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/cursor-light.svg" width="24" height="24" alt=""></picture> | **Grok Build (formerly Cursor)** | One-click link, [Install](#install) |
 | <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/vscode.svg" width="24" height="24" alt=""> | **VS Code** | One-click link for Copilot agent mode, [Install](#install) |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/openai-dark.svg"><img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/openai-light.svg" width="24" height="24" alt=""></picture> | **Codex** | `codex mcp add` or `~/.codex/config.toml`, [Install in your client](https://docs.extension.dev/tools/mcp/clients) |
+| | **Antigravity** | `~/.gemini/config/mcp_config.json`, [Install in your client](https://docs.extension.dev/tools/mcp/clients) |
+| | **Kiro** | One-click link or `.kiro/settings/mcp.json`, [Install](#install) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/openai-dark.svg"><img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/openai-light.svg" width="24" height="24" alt=""></picture> | **ChatGPT** | The [hosted server](#hosted-server) as a custom MCP server, by URL |
+| | **Devin Desktop (formerly Windsurf)** | `devin mcp add` or `~/.config/devin/mcp_config.json`, [Install in your client](https://docs.extension.dev/tools/mcp/clients) |
 
-Any other MCP client takes the same `.mcp.json` block.
+Any other MCP client takes the same `.mcp.json` block, and goose, OpenCode, Amp and Android Studio each have a section on [Install in your client](https://docs.extension.dev/tools/mcp/clients). Gemini CLI, which Antigravity CLI replaced for unpaid and Google One accounts on June 18, 2026, takes that block's `mcpServers` entry in `~/.gemini/settings.json`.
 
 ## Supported frameworks
 
@@ -164,11 +168,13 @@ Every template builds for Chrome, Edge and Firefox, and the same project ships t
 
 ## Hosted server
 
-`https://mcp.extension.dev/mcp` serves the platform reads and promotions over Streamable HTTP: a client connects with the URL alone, signs in at www.extension.dev through OAuth, and gets `extension_workspace_read`, `extension_project_create`, `extension_builds_read`, `extension_builds_act`, `extension_release_read`, `extension_release_promote` and `extension_auth_read`. Local tools, publish, submit and share links stay on the stdio server.
+`https://mcp.extension.dev/mcp` serves the platform reads and promotions over Streamable HTTP: a client connects with the URL alone, signs in at www.extension.dev through OAuth, and gets `extension_workspace_read`, `extension_project_create`, `extension_builds_read`, `extension_builds_act`, `extension_release_read`, `extension_release_promote` and `extension_auth_read`. Local tools, publish, submit and share links stay on the stdio server, so the hosted server does not replace it. ChatGPT and Android Studio, which start no local server, connect this way only.
 
 ```bash
 claude mcp add --transport http extension-dev https://mcp.extension.dev/mcp
 ```
+
+Every other client's hosted block is on [Install in your client](https://docs.extension.dev/tools/mcp/clients).
 
 ## Flags
 
