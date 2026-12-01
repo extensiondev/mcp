@@ -234,6 +234,7 @@ describe("extension_dev fork guard", () => {
     expect(result.ok).toBe(false);
     expect(result.status).toBe("session-exists");
     expect(result.error.code).toBe("E_SESSION_EXISTS");
+    expect(result.error.message).toMatch(/^A session on chrome is already running for this project/);
     expect(result.value.sessions).toEqual([{ pid, browser: "chrome" }]);
     expect(result.hint).toContain("replace: true");
     expect(result.hint).toContain("extension_stop");

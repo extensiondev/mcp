@@ -7,11 +7,11 @@ const SAFARI_PUBLISH = `${PROJECT_ROUTE}/stores/safari/publish`;
 const APPROVALS = "/api/cli/approvals";
 
 describe("the draft refusal hints name the store of the call", () => {
-  it("says a Safari draft, an Edge draft and a Chrome draft, never Chrome for every store", () => {
-    expect(shipRefusalHint("SUBMISSION_NOT_DRAFT", undefined, "safari")).toMatch(/^Only a Safari draft can be sent to review\./);
-    expect(shipRefusalHint("SUBMISSION_NOT_DRAFT", undefined, "edge")).toMatch(/^Only an Edge draft can be sent to review\./);
-    expect(shipRefusalHint("SUBMISSION_NOT_DRAFT", undefined, "chrome")).toMatch(/^Only a Chrome draft can be sent to review\./);
-    expect(shipRefusalHint("SUBMISSION_NOT_DRAFT")).toMatch(/^Only a Chrome draft/);
+  it("names Safari, Edge and Chrome with no article that depends on the name, never Chrome for every store", () => {
+    expect(shipRefusalHint("SUBMISSION_NOT_DRAFT", undefined, "safari")).toMatch(/^For Safari, only a draft can be sent to review\./);
+    expect(shipRefusalHint("SUBMISSION_NOT_DRAFT", undefined, "edge")).toMatch(/^For Edge, only a draft can be sent to review\./);
+    expect(shipRefusalHint("SUBMISSION_NOT_DRAFT", undefined, "chrome")).toMatch(/^For Chrome, only a draft can be sent to review\./);
+    expect(shipRefusalHint("SUBMISSION_NOT_DRAFT")).toMatch(/^For Chrome, only a draft/);
     expect(shipRefusalHint("NO_CHROME_DRAFT", undefined, "safari")).toContain('There is no Safari draft to send yet. Submit a build with extension_submit (browsers: ["safari"]');
   });
 

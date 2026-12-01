@@ -289,7 +289,7 @@ describe("sync-captures refuses the set on this machine before anything is sent"
     expect(out.status).toBe("bad-request");
     expect(out.error.name).toBe("CapturesInputError");
     expect(out.error.message).toMatch(/Nothing was sent\.$/);
-    expect(out.hint).toContain("extension_screenshot browserCapture:true on a Chrome dev session");
+    expect(out.hint).toContain("extension_screenshot browserCapture:true on a dev session running Chrome");
     expect(platform.calls).toHaveLength(0);
 
     return out;

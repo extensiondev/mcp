@@ -71,5 +71,6 @@ describe("the store screenshot table", () => {
 
     expect(counts).toEqual({ chrome: [1, 5], edge: [1, 6], firefox: [0, 10], safari: [1, 10] });
     expect(stores.map((store) => screenshotRefusal(store, []))).toEqual([null, null, null, null]);
+    expect(screenshotRefusal("edge", new Array(7).fill({ sha256: "", width: 1280, height: 800, bytes: null, size: 0, source: "a.png" }))?.message).toBe("the edge listing takes at most 6 screenshots; 7 were given");
   });
 });

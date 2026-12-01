@@ -217,6 +217,12 @@ describe("extension_wait for: rebuild", () => {
     expect(result.value.reload.outcome).toBe("not-stamped");
   }, 15_000);
 
+  it("names the browser of a rebuild wait with no session, with no article that depends on the name", async () => {
+    const result = JSON.parse(await handler({ projectPath: dir, browser: "edge", for: "rebuild", timeoutMs: 500 }));
+
+    expect(result.error).toMatchObject({ code: "E_NO_SESSION", message: `No ready.json for a session on edge at ${dir}, so there is no compile stamp to wait past.` });
+  });
+
   it("counts a compile that landed before the call when since predates it", async () => {
     const compiledAt = later(-2000);
     stamp("chrome", attachedDevContract("chrome", { compiledAt, ts: later(-1000) }));

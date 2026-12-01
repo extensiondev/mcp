@@ -217,7 +217,7 @@ function readStoreSettingsRow(store: StoreSettingsStore, raw: Row): StoreSetting
   const foreignId = Object.keys(raw).filter((key) => key in ID_KEYS && ID_KEYS[key] !== store);
 
   if (foreignId.length) {
-    return { problem: `${foreignId.map((k) => `"${k}"`).join(", ")} is a ${ID_KEYS[foreignId[0]!]} store setting; ${store} does not have it.` };
+    return { problem: `${foreignId.map((k) => `"${k}"`).join(", ")} is a store setting for ${ID_KEYS[foreignId[0]!]}; ${store} does not have it.` };
   }
 
   const patch: StoreSettingsPatch = {};

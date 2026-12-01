@@ -87,7 +87,7 @@ function engineRefusal(browser: string): string {
   return refusal(
     "not-supported",
     "E_UNSUPPORTED_BROWSER",
-    `Network stubs ride the Chrome DevTools Protocol's Fetch domain, and the engine's ${engine} does not carry request interception yet, so no rule can be installed on a ${browser} session.`,
+    `Network stubs ride the Chrome DevTools Protocol's Fetch domain, and the engine's ${engine} does not carry request interception yet, so no rule can be installed on a session running ${browser}.`,
     "Run the same project with extension_dev on chrome, chromium or edge, then call this tool again; on this browser, read the real traffic in its own network panel.",
     { browser },
   );

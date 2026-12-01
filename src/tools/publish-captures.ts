@@ -60,7 +60,7 @@ function refuseLocal(browser: CaptureBrowser, read: Extract<CapturesRead, { prob
     status: "bad-request",
     value: { action: SYNC_CAPTURES, browser, ...(read.file ? { file: read.file } : {}) },
     error: { code: "E_BAD_REQUEST", name: "CapturesInputError", message: `${read.problem}. Nothing was sent.` },
-    hint: `Capture again with extension_screenshot browserCapture:true on a ${browserDisplayName(browser)} dev session (it writes ${capturesFolder(browser)}/<surface>-NN.png as a flat PNG), name the PNG screenshots on STORE.md's \`- Screenshots:\` line, or fix the file, then call sync-captures again with the same browsers and projectPath.`,
+    hint: `Capture again with extension_screenshot browserCapture:true on a dev session running ${browserDisplayName(browser)} (it writes ${capturesFolder(browser)}/<surface>-NN.png as a flat PNG), name the PNG screenshots on STORE.md's \`- Screenshots:\` line, or fix the file, then call sync-captures again with the same browsers and projectPath.`,
   });
 }
 

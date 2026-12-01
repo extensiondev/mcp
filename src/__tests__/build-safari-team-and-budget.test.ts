@@ -160,4 +160,13 @@ describe("a Safari build gets a budget sized for a cold Xcode run (ledger 345)",
     expect(result.hint).toContain("1200 s");
     expect(result.hint).not.toContain("fixed at 180 s");
   });
+
+  it("names the browser of a build it stopped with no article that depends on the name", async () => {
+    answer = { code: null, signal: "SIGTERM", timedOut: true, stdout: "", stderr: "" };
+
+    const result = await run({ projectPath: project(), browser: "edge" });
+
+    expect(result.status).toBe("build-timeout");
+    expect(result.hint).toMatch(/^This tool's budget for the edge build is 180 s\./);
+  });
 });

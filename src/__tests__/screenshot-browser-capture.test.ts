@@ -159,7 +159,7 @@ describe("extension_screenshot browserCapture files the capture under captures/<
     expect(pngSize(first.value.path)).toEqual({ width: 640, height: 480 });
     expect(first.value).toMatchObject({ browser: "chrome", browserCapture: true, surface: "page", folder: "captures/chrome", capturedIn: { name: "Chrome", version: CHROME_VERSION }, transport: "cdp" });
     expect(chrome!.commands.some((c) => c.method === "Browser.getVersion")).toBe(true);
-    expect(first.hint).toBe(`${first.value.path} (640 x 480 pixels) is a Chrome 142 capture of the page. ${door("chrome")}`);
+    expect(first.hint).toBe(`${first.value.path} (640 x 480 pixels) is the page as captured in Chrome 142. ${door("chrome")}`);
     expect(first.warnings).toEqual([]);
 
     const second = await run({ projectPath: dir, browser: "chrome", url: "rebeccat", browserCapture: true, width: 1024, height: 768 });
@@ -178,7 +178,7 @@ describe("extension_screenshot browserCapture files the capture under captures/<
     expect(fs.readdirSync(path.join(dir, "captures", "chrome")).sort()).toEqual(["captures.json", "page-01.png", "page-02.png"]);
   });
 
-  it("the popup is numbered on its own and the hint says a capture of the popup", async () => {
+  it("the popup is numbered on its own and the hint names the popup as the surface captured", async () => {
     const extensionId = unpackedExtensionId(path.join(dir, "dist", "chrome"));
     await chromium("chrome", [{ id: "POP1", type: "page", url: `chrome-extension://${extensionId}/action/index.html` }]);
 
@@ -187,7 +187,7 @@ describe("extension_screenshot browserCapture files the capture under captures/<
     expect(out.ok).toBe(true);
     expect(out.value.path).toBe(path.join(dir, "captures", "chrome", "popup-01.png"));
     expect(out.value.surface).toBe("popup");
-    expect(out.hint).toBe(`${out.value.path} (640 x 480 pixels) is a Chrome 142 capture of the popup. ${door("chrome")}`);
+    expect(out.hint).toBe(`${out.value.path} (640 x 480 pixels) is the popup as captured in Chrome 142. ${door("chrome")}`);
     expect(index("chrome").captures).toEqual([{ file: "popup-01.png", surface: "popup", width: 640, height: 480, capturedAt: expect.any(String) }]);
   });
 
@@ -216,7 +216,7 @@ describe("extension_screenshot browserCapture files the capture under captures/<
     expect(out.ok).toBe(true);
     expect(out.value).toMatchObject({ browser: "chromium", browserCapture: true, folder: "captures/chrome", capturedIn: { name: "Chromium", version: "146.0.7670.0" } });
     expect(out.value.path).toBe(path.join(dir, "captures", "chrome", "page-01.png"));
-    expect(out.hint).toBe(`${out.value.path} (640 x 480 pixels) is a Chromium 146 capture of the page. ${door("chrome")}`);
+    expect(out.hint).toBe(`${out.value.path} (640 x 480 pixels) is the page as captured in Chromium 146. ${door("chrome")}`);
     expect(index("chrome")).toMatchObject({ browser: "chrome", capturedIn: { name: "Chromium", version: "146.0.7670.0" }, captures: [{ file: "page-01.png", surface: "page" }] });
   });
 
@@ -238,7 +238,7 @@ describe("extension_screenshot browserCapture files the capture under captures/<
 
     expect(out.ok).toBe(true);
     expect(out.value.capturedIn).toEqual({ name: "Chrome", version: "151" });
-    expect(out.hint.startsWith(`${out.value.path} (640 x 480 pixels) is a Chrome 151 capture of the page.`)).toBe(true);
+    expect(out.hint.startsWith(`${out.value.path} (640 x 480 pixels) is the page as captured in Chrome 151.`)).toBe(true);
     expect(out.warnings).toEqual([]);
   });
 
@@ -249,7 +249,7 @@ describe("extension_screenshot browserCapture files the capture under captures/<
 
     expect(out.ok).toBe(true);
     expect(out.value.capturedIn).toBeUndefined();
-    expect(out.hint.startsWith(`${out.value.path} (1366 x 683 pixels) is a Firefox capture of the page.`)).toBe(true);
+    expect(out.hint.startsWith(`${out.value.path} (1366 x 683 pixels) is the page as captured in Firefox.`)).toBe(true);
     expect(out.warnings.join("\n")).toContain("The firefox session did not answer its version, so captures/firefox/captures.json records no capturedIn");
     expect(index("firefox").capturedIn).toBeUndefined();
   });
@@ -264,7 +264,7 @@ describe("extension_screenshot browserCapture files the capture under captures/<
     expect(pngSize(out.value.path)).toEqual({ width: 1024, height: 768 });
     expect(out.value.capturedIn).toEqual({ name: "Safari", version: "26.1" });
     expect(driver.routes.some((r) => r.route === "GET ")).toBe(true);
-    expect(out.hint).toBe(`${out.value.path} (1024 x 768 pixels) is a Safari 26 capture of the page. ${door("safari")}`);
+    expect(out.hint).toBe(`${out.value.path} (1024 x 768 pixels) is the page as captured in Safari 26. ${door("safari")}`);
     expect(index("safari")).toMatchObject({ browser: "safari", capturedIn: { name: "Safari", version: "26.1" }, captures: [{ file: "page-01.png", surface: "page" }] });
   });
 
@@ -286,6 +286,6 @@ describe("extension_screenshot browserCapture files the capture under captures/<
     expect(out.value.path).toBe(path.join(dir, "captures", "firefox", "page-01.png"));
     expect(out.value.capturedIn).toEqual({ name: "Firefox", version: "145.0.1" });
     expect(gecko.asked).toContain("server1.conn1.device2:getDescription");
-    expect(out.hint).toBe(`${out.value.path} (1366 x 683 pixels) is a Firefox 145 capture of the page. ${door("firefox")}`);
+    expect(out.hint).toBe(`${out.value.path} (1366 x 683 pixels) is the page as captured in Firefox 145. ${door("firefox")}`);
   });
 });

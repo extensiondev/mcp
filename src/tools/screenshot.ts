@@ -270,7 +270,7 @@ function capturedForBrowser(
       transport,
     },
     warnings: notes,
-    hint: `${file} (${flat.width} x ${flat.height} pixels) is a ${made || (captureSetOf(sessionBrowser)?.name ?? browserDisplayName(browser))} capture of the ${context}. ${syncCapturesDoor(browser)}`,
+    hint: `${file} (${flat.width} x ${flat.height} pixels) is the ${context} as captured in ${made || (captureSetOf(sessionBrowser)?.name ?? browserDisplayName(browser))}. ${syncCapturesDoor(browser)}`,
   });
 }
 

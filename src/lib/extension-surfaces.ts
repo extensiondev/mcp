@@ -128,7 +128,7 @@ export function extensionPageUnreachable(
     error: {
       code: "E_EXTENSION_PAGE_UNREACHABLE",
       name: "ExtensionPageUnreachable",
-      message: `Cannot reach extension pages on a ${browser} start session through the bridge: ${target} is a page inside the extension, the production build carries the control producer in its background only, so no page relay answers there, and script injection cannot enter a moz-extension:// document; ${why}`,
+      message: `Cannot reach extension pages on the ${browser} start session through the bridge: ${target} is a page inside the extension, the production build carries the control producer in its background only, so no page relay answers there, and script injection cannot enter a moz-extension:// document; ${why}`,
     },
     hint:
       reason === "no-debug-port"

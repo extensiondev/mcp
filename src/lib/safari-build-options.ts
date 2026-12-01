@@ -72,7 +72,7 @@ export function safariBuildRefusal(command: string, browser: string, args: Safar
       error: {
         code: "E_SAFARI_ONLY_OPTION",
         message:
-          `${safariOnly.join(", ")} configure the Safari web-extension conversion and mean nothing for a ${browser} build. ` +
+          `${safariOnly.join(", ")} configure the Safari web-extension conversion and mean nothing when building for ${browser}. ` +
           "Nothing was built, so the options were not silently ignored.",
       },
       value: { browser, options: safariOnly, duration: Date.now() - start },
@@ -145,6 +145,6 @@ export function buildTimeoutWords(browser: string, budgetMs: number, signal: str
 
   return {
     message: `This server stopped the build after ${budgetMs} ms (${signal ?? "a signal"}); the engine did not fail, it ran out of the time it was given. A first build that installs dependencies can take longer than that, and the engine process may still be running.`,
-    hint: `This tool's budget for a ${browser} build is ${seconds} s. Check for a still-running extension build process (it may finish on its own) before retrying; a retry that races it writes the same dist twice.`,
+    hint: `This tool's budget for the ${browser} build is ${seconds} s. Check for a still-running extension build process (it may finish on its own) before retrying; a retry that races it writes the same dist twice.`,
   };
 }

@@ -854,6 +854,7 @@ describe("extension_build refuses a Safari packaging option it cannot honor", ()
     expect(result.ok).toBe(false);
     expect(result.status).toBe("safari-only-option");
     expect(result.error.code).toBe("E_SAFARI_ONLY_OPTION");
+    expect(result.error.message).toContain("mean nothing when building for chrome");
     expect(result.value.options).toEqual(["bundleId"]);
     expect(cliCalls).toHaveLength(0);
   });

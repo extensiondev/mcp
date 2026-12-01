@@ -186,7 +186,7 @@ export async function waitForRebuild(
       ok: false,
       command,
       status: "no-session",
-      error: { code: "E_NO_SESSION", message: `No ready.json for a ${browser} session on ${projectPath}, so there is no compile stamp to wait past.` },
+      error: { code: "E_NO_SESSION", message: `No ready.json for a session on ${browser} at ${projectPath}, so there is no compile stamp to wait past.` },
       value: { budgetMs, elapsedMs: 0 },
       hint: "Start a session with extension_dev, then call extension_wait with for: \"rebuild\" after an edit.",
     });

@@ -281,7 +281,7 @@ export function screenshotRefusal(store: ListingStore, screenshots: ListingImage
   if (screenshots.length > rule.max) {
     return {
       store,
-      message: `a ${store} listing takes at most ${rule.max} screenshots; ${screenshots.length} were given`,
+      message: `the ${store} listing takes at most ${rule.max} screenshots; ${screenshots.length} were given`,
     };
   }
 

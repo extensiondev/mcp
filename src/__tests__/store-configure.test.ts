@@ -41,6 +41,7 @@ describe("extension_submit configure-store changes a store's settings as a plain
 
     expect(readStoreSettingsChange("edge", { firstSubmitted: false })).toEqual({ patch: { firstSubmitted: false }, requested: { firstSubmitted: false } });
     expect(readStoreSettingsChange("chrome", { firstSubmitted: true })).toEqual({ problem: '"firstSubmitted" is an edge store setting; chrome does not have it.' });
+    expect(readStoreSettingsChange("chrome", { edgeProductId: "12345678-1234-1234-1234-123456789abc" })).toEqual({ problem: '"edgeProductId" is a store setting for edge; chrome does not have it.' });
     expect(readStoreSettingsChange("edge", { firstSubmitted: "yes" })).toEqual({ problem: "storeSettings.firstSubmitted must be true or false." });
   });
 

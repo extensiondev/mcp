@@ -155,10 +155,9 @@ function laneKeyHint(body: unknown, act: string): string {
 function storeDraftHint(code: string, store: string): string | undefined {
   const label = STORE_DRAFT_LABELS[store] ?? STORE_DRAFT_LABELS.chrome!;
   const browser = STORE_DRAFT_LABELS[store] ? store : "chrome";
-  const article = /^[aeiou]/i.test(label) ? "an" : "a";
 
   if (code === "SUBMISSION_NOT_DRAFT") {
-    return `Only ${article} ${label} draft can be sent to review. Read each submission's state with ${STORES_READ}, or call publish with no submissionId to send the newest draft.`;
+    return `For ${label}, only a draft can be sent to review. Read each submission's state with ${STORES_READ}, or call publish with no submissionId to send the newest draft.`;
   }
 
   if (code === "NO_CHROME_DRAFT") {

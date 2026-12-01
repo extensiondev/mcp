@@ -118,6 +118,7 @@ describe("extension_network refuses what it cannot carry", () => {
     expect(frame.status).toBe("not-supported");
     expect(frame.error.code).toBe("E_UNSUPPORTED_BROWSER");
     expect(frame.error.message).toContain("Firefox bridge does not carry request interception yet");
+    expect(frame.error.message).toContain("no rule can be installed on a session running firefox");
     expect(frame.hint).toContain("extension_dev on chrome, chromium or edge");
     expect(opened).toEqual([]);
   });

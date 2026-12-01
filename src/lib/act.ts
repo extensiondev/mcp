@@ -128,7 +128,7 @@ export function sessionNotFoundWords(
 
   if (asked && running.includes(asked)) {
     return {
-      message: `${told} A ${asked} session is recorded for this project, so this is not a missing session: its control channel is not reachable yet, or it was started with allowControl: false.`,
+      message: `${told} A session on ${asked} is recorded for this project, so this is not a missing session: its control channel is not reachable yet, or it was started with allowControl: false.`,
       hint: `Call extension_wait with browser: "${asked}", then call ${command} again; extension_doctor names the leg that is down. Only a session started with allowControl: false needs extension_dev with replace: true.`,
     };
   }

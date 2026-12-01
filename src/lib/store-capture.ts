@@ -105,7 +105,7 @@ export function nextStoreScreenshotPath(projectPath: string, store: ListingStore
 }
 
 export function captureRecipe(store: ListingStore): string {
-  return `Screenshots for ${store}: extension_screenshot store:"${store}" on a ${store === "safari" ? "Safari" : "Chromium"} dev session, one call per view, then sync-listing browsers:["${store}"] picks them up from ${storeScreenshotsFolder(store)}/.`;
+  return `Screenshots for ${store}: extension_screenshot store:"${store}" on a dev session running ${store === "safari" ? "Safari" : "Chromium"}, one call per view, then sync-listing browsers:["${store}"] picks them up from ${storeScreenshotsFolder(store)}/.`;
 }
 
 const BROWSER_PAGE_SCHEMES = new Set(["about", "chrome", "edge", "brave", "opera", "vivaldi", "devtools", "chrome-untrusted", "chrome-search", "chrome-error", "chrome-native", "view-source"]);

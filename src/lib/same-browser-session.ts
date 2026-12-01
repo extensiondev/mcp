@@ -52,7 +52,7 @@ export async function guardSameBrowserSession(input: {
         error: {
           code: "E_SESSION_EXISTS",
           message:
-            `A ${browser} session is already running for this project (${listed}). ` +
+            `A session on ${browser} is already running for this project (${listed}). ` +
             `It owns dist/${browser} and the ready.json and eval token under dist/extension-js/${browser}/, so ${input.hazard} A session for another browser can run beside it.`,
         },
         value: {

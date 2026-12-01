@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readyContractPath } from "../lib/session-paths";
+import { captureRecipe } from "../lib/store-capture";
 import { readyContract, safariDevContract } from "./fixtures/engine-answers";
 import { onlyFakeChromeFetch, startFakeChrome, type FakeChrome } from "./fixtures/fake-chrome";
 import { solidPng } from "./fixtures/png";
@@ -169,6 +170,11 @@ describe("extension_screenshot store captures at the store's preset and files it
     expect(site.ok).toBe(true);
     expect(site.value.url).toBe(PAGE.url);
     expect(site.value.path).toBe(path.join(dir, "store", "screenshots", "chrome", "01.png"));
+  });
+
+  it("the capture recipe names the session's browser after the session, with no article that depends on the name", () => {
+    expect(captureRecipe("edge")).toBe('Screenshots for edge: extension_screenshot store:"edge" on a dev session running Chromium, one call per view, then sync-listing browsers:["edge"] picks them up from store/screenshots/edge/.');
+    expect(captureRecipe("safari")).toContain("on a dev session running Safari, one call per view");
   });
 
   it("safari on a Chromium session renders 1440x900 at 2x into a 2880x1800 file and warns that Apple wants Safari", async () => {

@@ -102,7 +102,7 @@ export function safariDevOptionRefusal(
       error: {
         code: "E_SAFARI_ONLY_OPTION",
         message:
-          `${names.join(", ")} configure the Safari app and mean nothing for a ${browser} session. ` +
+          `${names.join(", ")} configure the Safari app and mean nothing for a session on ${browser}. ` +
           "Nothing was started, so the options were not silently ignored.",
       },
       value: { browser, options: names },

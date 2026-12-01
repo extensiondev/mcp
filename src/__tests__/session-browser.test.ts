@@ -254,7 +254,7 @@ describe("922: a control channel that was not found is worded by what sessions e
     const words = sessionNotFoundWords(engine, "extension_reload", "chrome", ["chrome"]);
 
     expect(words.message).not.toMatch(/Run extension_dev|pass that as/);
-    expect(words.message).toContain("A chrome session is recorded for this project, so this is not a missing session");
+    expect(words.message).toContain("A session on chrome is recorded for this project, so this is not a missing session");
     expect(words.hint).toMatch(/^Call extension_wait with browser: "chrome", then call extension_reload again/);
   });
 });

@@ -172,7 +172,7 @@ describe("extension_dev carries the Safari options extension_build already has, 
     expect(result.status).toBe("safari-only-option");
     expect(result.error.code).toBe("E_SAFARI_ONLY_OPTION");
     expect(result.value.options).toEqual(["bundleId", "enableExtension"]);
-    expect(result.error.message).toContain("chrome session");
+    expect(result.error.message).toContain("mean nothing for a session on chrome");
     expect(cliArgsSeen).toHaveLength(0);
   });
 

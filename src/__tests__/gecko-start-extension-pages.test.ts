@@ -258,7 +258,7 @@ describe("a Firefox start session with no debugger port says it cannot reach ext
 
     expect(result.ok).toBe(false);
     expect(result.error.code).toBe("E_EXTENSION_PAGE_UNREACHABLE");
-    expect(result.error.message).toMatch(/cannot reach extension pages on a firefox start/i);
+    expect(result.error.message).toMatch(/cannot reach extension pages on the firefox start/i);
     expect(result.hint).toContain("extension_dev");
   });
 
