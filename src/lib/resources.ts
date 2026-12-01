@@ -12,6 +12,8 @@ import { fileURLToPath } from "node:url";
 
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 
+import { installSkillHandlers, servedSkills, SKILL_MIME_TYPE } from "./skills";
+
 import { name as PACKAGE_NAME, version } from "../../package.json";
 
 import type { Server } from "@modelcontextprotocol/server";
@@ -93,11 +95,11 @@ export function markdownSection(text: string, heading: string): string | null {
   return `${[lines[start], ...(end < 0 ? rest : rest.slice(0, end))].join("\n").trimEnd()}\n`;
 }
 
-export function readResource(uri: string): { uri: string; mimeType: string; text: string } {
+export function readResource(uri: string, alsoListed: string[] = []): { uri: string; mimeType: string; text: string } {
   const resource = RESOURCES.find((entry) => entry.uri === uri);
 
   if (!resource) {
-    throw new ProtocolError(ProtocolErrorCode.InvalidParams, `No resource has the URI ${uri}. Call resources/list for the URIs: ${RESOURCES.map((entry) => entry.uri).join(", ")}.`);
+    throw new ProtocolError(ProtocolErrorCode.InvalidParams, `No resource has the URI ${uri}. Call resources/list for the URIs: ${[...RESOURCES.map((entry) => entry.uri), ...alsoListed].join(", ")}.`);
   }
 
   let text: string | null;
@@ -119,10 +121,40 @@ export function readResource(uri: string): { uri: string; mimeType: string; text
   return { uri: resource.uri, mimeType: resource.mimeType, text };
 }
 
+function bundledSkills(): ReturnType<typeof servedSkills> {
+  try {
+    return servedSkills(packageRoot());
+  } catch {
+    return null;
+  }
+}
+
+/* @invariant A SKILL FILE IS AN ORDINARY RESOURCE TO A CLIENT WITHOUT THE EXTENSION.
+ * SEP-2640 serves a skill through the Resources primitive: resources/list
+ * names each skill's SKILL.md with the name and description of its
+ * frontmatter, and resources/read answers that file and every file beside
+ * it under skill://<name>/, listed or not, as the bytes the package
+ * carries. The four extension-dev:// documents keep their order and come
+ * first. With the skill off, the list and the reads are what they were
+ * before the server carried a skill.
+ */
 export function installResourceHandlers(server: Server): void {
+  const skills = bundledSkills();
+
+  if (skills) installSkillHandlers(server, skills);
+
   server.setRequestHandler("resources/list", async () => ({
-    resources: RESOURCES.map(({ uri, name, title, description, mimeType }) => ({ uri, name, title, description, mimeType })),
+    resources: [
+      ...RESOURCES.map(({ uri, name, title, description, mimeType }) => ({ uri, name, title, description, mimeType })),
+      ...(skills ? (await skills()).listed : []),
+    ],
   }));
 
-  server.setRequestHandler("resources/read", async (request) => ({ contents: [readResource(request.params.uri)] }));
+  server.setRequestHandler("resources/read", async (request) => {
+    const { uri } = request.params;
+    const catalog = skills ? await skills() : null;
+    const text = catalog?.files.get(uri);
+
+    return { contents: [text === undefined ? readResource(uri, catalog?.listed.map((entry) => entry.uri)) : { uri, mimeType: SKILL_MIME_TYPE, text }] };
+  });
 }

@@ -76,6 +76,7 @@ All are optional.
 | `EXTENSION_DEV_PROJECT` | `<workspace>/<project>`; refuses any call that names another project |
 | `EXTENSION_DEV_TOKEN` | An access token in place of the device login, for CI |
 | `EXTENSION_DEV_NO_AUTO_OPEN` | `1` never opens the approval page in the default browser |
+| `EXTENSION_DEV_NO_SKILL` | `1` serves no `browser-extension` skill, for a client that has it from the plugin |
 | `EXTENSION_DEV_NO_TELEMETRY` | `1` sends no telemetry; `DO_NOT_TRACK=1` does the same |
 | `DO_NOT_TRACK` | `1` sends no telemetry, the same as `EXTENSION_DEV_NO_TELEMETRY=1` |
 | `EXTENSION_DEV_API_URL` | The extension.dev platform the platform tools and docs search call; unset is `https://www.extension.dev` |

@@ -244,7 +244,7 @@ describe("the server offers prompts to start from and its own reference to read"
   it("declares prompts and resources beside tools, with no subscribe and no list change it does not send", async () => {
     const client = await connected();
 
-    expect(client.getServerCapabilities()).toEqual({ tools: { listChanged: true }, prompts: {}, resources: {} });
+    expect(client.getServerCapabilities()).toEqual({ tools: { listChanged: true }, prompts: {}, resources: {}, extensions: { "io.modelcontextprotocol/skills": {} } });
     expect((await client.listPrompts()).prompts.length).toBeGreaterThan(0);
     expect((await client.listResources()).resources.length).toBeGreaterThan(0);
   });
@@ -313,7 +313,7 @@ describe("the server offers prompts to start from and its own reference to read"
 
   it("serves the four markdown documents the README table names under one scheme, each the bytes of a file the published package carries", async () => {
     const client = await connected();
-    const { resources } = await client.listResources();
+    const resources = (await client.listResources()).resources.filter((resource) => resource.uri.startsWith("extension-dev://"));
 
     const section = (file: string, heading: string) => {
       const from = shipped(file).split(`\n## ${heading}\n`);

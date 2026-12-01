@@ -13,6 +13,7 @@ import { ENGINE_BIN_ENV, ENGINE_DIR_ENV } from "./engine-override";
 import { FORWARD_URL_OVERRIDE } from "./forward-credential";
 import { ISOLATED_ROOT_ENV } from "./isolated-run";
 import { NO_TELEMETRY_ENV } from "./session-identity";
+import { NO_SKILL_ENV } from "./skills";
 import { FEATURES_ENV, NO_SHIP_ENV } from "./tool-policy";
 import { TRY_ROOT_ENV } from "./try-runs";
 
@@ -70,6 +71,12 @@ export const ENVIRONMENT_VARIABLES: EnvironmentVariable[] = [
     name: NO_AUTO_OPEN_ENV,
     description:
       "Set to 1 to stop the server from opening the approval page in the default browser when a platform act needs a human approval.",
+    format: "boolean",
+  },
+  {
+    name: NO_SKILL_ENV,
+    description:
+      "Set to 1 to stop the server from serving the browser-extension skill: no skills capability and no skill:// resource. For a client that already has the skill from the extension-dev plugin.",
     format: "boolean",
   },
   {

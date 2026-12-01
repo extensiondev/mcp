@@ -92,6 +92,11 @@
           "format": "boolean"
         },
         {
+          "name": "EXTENSION_DEV_NO_SKILL",
+          "description": "Set to 1 to stop the server from serving the browser-extension skill: no skills capability and no skill:// resource. For a client that already has the skill from the extension-dev plugin.",
+          "format": "boolean"
+        },
+        {
           "name": "EXTENSION_DEV_NO_TELEMETRY",
           "description": "Set to 1 to send no telemetry (the one scaffold event and the per-install id header). DO_NOT_TRACK=1 does the same.",
           "format": "boolean"

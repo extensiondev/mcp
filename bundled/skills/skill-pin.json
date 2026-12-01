@@ -1,0 +1,76 @@
+{
+  "repository": "https://github.com/extensiondev/skill",
+  "commit": "4633933a6faf7792feec1816bf8286b1d4d58f23",
+  "skills": {
+    "browser-extension": {
+      "version": "1.4.2",
+      "bytes": 171651,
+      "files": {
+        "SKILL.md": {
+          "sha256": "e68cd6a1479c67a32baa9a0d1e27d3d00ecade12a8b8f736d3663c6837537bf6",
+          "size": 23943
+        },
+        "references/api-gotchas.md": {
+          "sha256": "99ba53bc6f1c7f11c19447616f632c03dcaf52926311a500446486dd3d4a04f8",
+          "size": 11836
+        },
+        "references/cross-browser.md": {
+          "sha256": "12de3f2fcf47bfde687852e7ea9ede2e4a02e017abde7ffe48fced9d6e4451b6",
+          "size": 14765
+        },
+        "references/debugging.md": {
+          "sha256": "84eee1dfced45d15362871f3cb8706198c87bdd3e3a6e745eb54353d5521e312",
+          "size": 18239
+        },
+        "references/migrating-from-frameworks.md": {
+          "sha256": "73a3fe007b89ef301f999dd01f25cb940a2297442e3e28c63c049bad25cc240f",
+          "size": 14050
+        },
+        "references/migrating.md": {
+          "sha256": "cdc0c08e08e6e4275a9183d49ee3e5a4058c741fc443c195493d2e26892546bb",
+          "size": 4289
+        },
+        "references/project-structure.md": {
+          "sha256": "fdf957cab2f614743e64f51255fd30cf15872c26ccc2c7fcf321a5a0eed5cd5a",
+          "size": 9496
+        },
+        "references/publishing.md": {
+          "sha256": "30e3b99133a729bab77423aa4f04ff81984da44950af846fde275b406d8e3d5e",
+          "size": 29881
+        },
+        "references/store-md.md": {
+          "sha256": "6ff8f00e60d8c918de7886a25d839926206c460958ad87f7ca56a9653ebb88fb",
+          "size": 26927
+        },
+        "references/surface-content.md": {
+          "sha256": "16bccdb915479ccc35344293548d68381141f01b69d0d7f3db85752cd71f6d77",
+          "size": 3019
+        },
+        "references/surface-devtools.md": {
+          "sha256": "30f14d6f3ca266dcab107cbaa05bee0396d1340b994e3a09c71cb79593262449",
+          "size": 2201
+        },
+        "references/surface-newtab.md": {
+          "sha256": "37065303dbfae0f173cb3d61375dc87fb403ae4fae2c456c7bdc06114963ed60",
+          "size": 1674
+        },
+        "references/surface-options.md": {
+          "sha256": "8f0fb787dc0e604ccd83a464ab0085cf88e2f0873e1655c8b96f7a0d4787e64f",
+          "size": 1842
+        },
+        "references/surface-popup.md": {
+          "sha256": "81dc4426cf993f1ea35e10903dfb2327a442078697af008daa9726850e02646b",
+          "size": 2027
+        },
+        "references/surface-sidepanel.md": {
+          "sha256": "9afc355bedf7351ee5ca7b91f57ab37203d2cd7402a0ef2d8bd9cae439f88cb7",
+          "size": 2444
+        },
+        "references/templates.md": {
+          "sha256": "95bfc8d81dc3583b717bc8b09ccbcbc00c8a87b2a0fb81700df4d28fe1e21ee2",
+          "size": 5018
+        }
+      }
+    }
+  }
+}

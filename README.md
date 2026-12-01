@@ -185,6 +185,7 @@ Every other client's hosted block is on [Install in your client](https://docs.ex
 | `--project <workspace>/<project>` | `EXTENSION_DEV_PROJECT` | unset | Refuses any call that names another project |
 | none | `EXTENSION_DEV_TOKEN` | unset | An [access token](https://docs.extension.dev/tools/access-tokens) in place of the device login, for CI |
 | none | `EXTENSION_DEV_NO_AUTO_OPEN=1` | off | Never opens the approval page in the default browser |
+| none | `EXTENSION_DEV_NO_SKILL=1` | off | Serves no `browser-extension` skill: no skills capability and no `skill://` resource, for a client that already has the skill from the plugin |
 | none | `EXTENSION_DEV_NO_TELEMETRY=1` or `DO_NOT_TRACK=1` | off | Turns off the `draft_seeded` event and the per-install id header |
 | none | `EXTENSION_MCP_CLI_VERSION` | this release's pin | The engine version run when the project has none of its own |
 | none | `EXTENSION_MCP_ENGINE_DIR` or `EXTENSION_MCP_ENGINE_BIN` | unset | Runs every engine command from a compiled engine checkout or one bin file |
@@ -224,6 +225,8 @@ It also serves four read-only documents from its own package, never from your pr
 | `extension-dev://reference/store-md` | The fields a `STORE.md` may carry |
 | `extension-dev://reference/security` | The [Security](#security) section of this file |
 | `extension-dev://changelog/current` | The [changelog](CHANGELOG.md) section of the running version |
+
+The server also serves the `browser-extension` skill through the MCP [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview) (`io.modelcontextprotocol/skills`), a copy of [`@extension.dev/skill`](https://www.npmjs.com/package/@extension.dev/skill) the package carries under `bundled/skills`. A client that loads skills from MCP servers lists it as `extension-dev:browser-extension`; any other client sees `skill://browser-extension/SKILL.md` as one more resource and can read its `references/` files beside it. `EXTENSION_DEV_NO_SKILL=1` turns it off; the `extension-dev` plugin, which installs the skill as a file, is the case for it.
 
 ## Pair with the skill
 
