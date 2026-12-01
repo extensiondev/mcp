@@ -911,6 +911,8 @@ describe("the forwarder", () => {
     const root = path.join(tmp, "here");
     fs.mkdirSync(path.join(root, "dist", "edge"), { recursive: true });
     fs.writeFileSync(path.join(root, "dist", "edge", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "x", version: "1.0.0" }));
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ name: "web" }));
+    writeCredentials({ version: 1, token: "device-login", workspaceSlug: "acme", projectSlug: "web", expiresAt: 4102444800, api: WWW, provider: "extensiondev" });
     const synced = JSON.parse(envelopeOf({ ok: true, command: "extension_submit", status: "listing-synced", value: {} }));
     const { lane } = stubLane([synced]);
     const args = { action: "sync-listing", browsers: ["edge"], project: "acme/web" };

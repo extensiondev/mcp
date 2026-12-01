@@ -529,6 +529,52 @@ describe("ledger 252: with several logins stored, an unpinned platform call neve
     }
   });
 
+  it.each([
+    { answers: "a wrapped answer and a malformed one, then its roots", ends: "its folder", bad: 2, answeredFor: "cezaraugusto/soccer-analysis", asks: 3 },
+    { answers: "no usable roots on any retry", ends: "the working directory after three asks", bad: 3, answeredFor: "cezaraugusto/hands-free", asks: 3 },
+  ])("a 2026-07-28 client that retries with $answers is asked again and ends on $ends", async ({ bad, answeredFor, asks }) => {
+    otherProcessesSignIn("hands-free", "soccer-analysis");
+    const root = pathToFileURL(extensionDir("lance", "soccer-analysis")).href;
+    clientDirs.cwd = () => extensionDir("hands-free", "hands-free");
+    const [near, far] = InMemoryTransport.createLinkedPair();
+    const answered = new Map<number, (result: any) => void>();
+    const served = serveStdio(
+      ({ era }) => {
+        const server = new Server({ name: "roots-probe-server", version: "0.0.0" }, { capabilities: { tools: {} } });
+        installToolHandlers(server, { tools: [forwardable(builds as unknown as ToolModule)], options: { features: ["local", "platform"], noShip: false } });
+        watchClientRoots(server, era);
+
+        return server;
+      },
+      { transport: far },
+    );
+    const meta = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": { name: "raw", version: "0" }, "io.modelcontextprotocol/clientCapabilities": { roots: {} } };
+    const unusable = [{ clientRoots: { method: "roots/list", result: { roots: [{ uri: root }] } } }, { clientRoots: { roots: "nowhere" } }, {}];
+    let id = 0;
+
+    near.onmessage = (message) => answered.get((message as { id: number }).id)?.((message as { result: unknown }).result);
+    await near.start();
+
+    const ask = (inputResponses?: Record<string, unknown>) =>
+      new Promise<any>((resolve) => {
+        answered.set((id += 1), resolve);
+        void near.send({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "extension_builds", arguments: { limit: 3, api: API }, _meta: meta, ...(inputResponses ? { inputResponses } : {}) } });
+      });
+
+    try {
+      const results = [await ask()];
+
+      for (const responses of unusable.slice(0, bad)) results.push(await ask(responses));
+
+      results.push(await ask({ clientRoots: { roots: [{ uri: root }] } }), await ask());
+
+      expect(results.filter((result) => result.resultType === "input_required").map((result) => Object.keys(result.inputRequests))).toEqual(Array(asks).fill(["clientRoots"]));
+      expect(results.slice(asks).map((result) => JSON.parse(result.content[0].text).value.answeredFor)).toEqual(Array(results.length - asks).fill(answeredFor));
+    } finally {
+      await served.close();
+    }
+  });
+
   it("a preflight that names no projectPath reads the client's directory when it holds an extension manifest, and says why the draft is absent when it holds none", async () => {
     writeCredentials(entry("rebeccat"));
     const here = extensionDir("rebeccat", "rebeccat");
@@ -555,6 +601,40 @@ describe("ledger 252: with several logins stored, an unpinned platform call neve
 
     expect(outside.project).toMatchObject({ exists: false, draft: null });
     expect(outside.warnings).toContain(`No project folder was read: projectPath was omitted and the client's directory ${tmp} holds no extension manifest, so readiness.listingDraft and the folder's STORE.md, icon and manifest facts are absent. Pass projectPath, the extension project root, to read them.`);
+  });
+
+  it("a preflight or sync-listing that names a project reads the client's directory only when that directory is the same project", async () => {
+    otherProcessesSignIn("rebeccat", "leon");
+    const here = extensionDir("rebeccat", "rebeccat");
+    fs.mkdirSync(path.join(here, "src"));
+    fs.writeFileSync(path.join(here, "src", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Rebeccat", description: "Hides what you paste.", version: "1.0.0" }));
+    fs.writeFileSync(path.join(here, "STORE.md"), "# Store\n\n## Listing\n\n- Summary: Hides what you paste.\n");
+    clientDirs.cwd = () => here;
+    const unread = `No project folder was read: projectPath was omitted and the client's directory ${here} is the project cezaraugusto/rebeccat, not cezaraugusto/leon, the project this call answers for`;
+
+    const asked = async (args: Record<string, unknown>) => {
+      lane.seen.length = 0;
+      const frame = await createToolDispatcher({ tools: listedTools, options: { features: ["local", "platform"], noShip: false } })({ name: "extension_submit", arguments: { browsers: ["chrome"], api: API, ...args } });
+
+      return { out: JSON.parse(frame.content[0]?.text ?? "{}"), project: (lane.lane()[0]?.args as any)?.local.facts.project };
+    };
+
+    const other = await asked({ action: "preflight", project: "leon" });
+
+    expect(other.out.value.answeredFor).toBe("cezaraugusto/leon");
+    expect(other.project).toMatchObject({ exists: false, draft: null });
+    expect(other.out.warnings).toContain(`${unread}, so readiness.listingDraft and the folder's STORE.md, icon and manifest facts are absent. Pass projectPath, the extension project root, to read them.`);
+    expect(JSON.stringify(lane.lane())).not.toContain("Hides what you paste.");
+
+    const listing = await asked({ action: "sync-listing", project: "leon", dryRun: true });
+
+    expect(listing.out.error.message).toContain(`${unread}. Pass projectPath, the extension project root, to read it.`);
+    expect(lane.sentAnything()).toBe(false);
+
+    const same = await asked({ action: "preflight", project: "rebeccat" });
+
+    expect(same.project).toMatchObject({ exists: true, draft: { name: { value: "Rebeccat" } } });
+    expect(same.out.warnings).toContain(`projectPath was omitted, so preflight read the client's directory ${here}, which holds src/manifest.json.`);
   });
 
   it("ledger 391: keeps the refusal when the origin is no stored login, such as a fork", async () => {

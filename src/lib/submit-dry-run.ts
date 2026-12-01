@@ -56,7 +56,7 @@ function listingPreview(args: Args): string {
 
   const facts = readSubmitFacts(args as SubmitFactsArgs).project;
 
-  if (!facts.projectPath || !facts.exists || !facts.shots) return refused(`sync-listing needs projectPath, the extension project root that holds STORE.md and the built dist; a local server reads the client's directory in its place when that directory holds STORE.md.${text(args.projectPath) ? "" : noClientStoreMdNote()}`);
+  if (!facts.projectPath || !facts.exists || !facts.shots) return refused(`sync-listing needs projectPath, the extension project root that holds STORE.md and the built dist; a local server reads the client's directory in its place when that directory holds STORE.md.${text(args.projectPath) ? "" : noClientStoreMdNote(args)}`);
 
   const given = args.screenshots !== undefined ? facts.shots.given : null;
 

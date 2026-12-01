@@ -9,8 +9,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { answeredProject } from "./approval-scope";
 import { clientProjectDir } from "./client-roots";
 import { firefoxManifestOf } from "./firefox-enterprise";
+import { kernelHook, registeredKernelHooks } from "./kernel-hooks";
 import { text } from "./row";
 import { draftFactsOf, shotsFactsOf } from "./store-draft-facts-local";
 import {
@@ -122,14 +124,34 @@ const CLIENT_DIRECTORY_HOLDS: Record<string, (dir: string) => string | null> = {
 };
 
 /* @invariant A SUBMIT READ WITH NO projectPath READS THE CLIENT'S DIRECTORY
- * ONLY WHEN THAT DIRECTORY IS THE PROJECT, AND SAYS WHICH WAY IT WENT.
- * sync-listing takes the directory that holds its own STORE.md, preflight
- * the one that holds an extension manifest, and the answer names the
- * directory read. A preflight that found no such directory read no folder
- * at all, so its answer says the listing draft and the folder's facts are
- * absent and names the input that supplies them. No other folder is tried,
- * a folder above or below the client's included.
+ * ONLY WHEN THAT DIRECTORY IS THE PROJECT THE CALL ANSWERS FOR, AND SAYS
+ * WHICH WAY IT WENT. sync-listing takes the directory that holds its own
+ * STORE.md, preflight the one that holds an extension manifest, and the
+ * answer names the directory read. The directory also has to pass the rule
+ * that binds a named projectPath to a project (path-project.ts, its
+ * package.json name and GitHub origin against the stored logins): a call
+ * that names a project reads the directory only when that rule matches it to
+ * the same project, and a call that names none reads it unless the directory
+ * names another project, so one extension's manifest, STORE.md and icon are
+ * never sent under another project's name. A read that found no such
+ * directory read no folder at all, so its answer says why and names the
+ * input that supplies one. No other folder is tried, a folder above or below
+ * the client's included.
  */
+function notTheProject(dir: string, args: Record<string, unknown>): string | null {
+  const named = text(args.project).toLowerCase();
+  const about = answeredProject() || named;
+  const found = registeredKernelHooks().includes("loginForPath") ? kernelHook("loginForPath")(dir, text(args.api) || undefined) : null;
+
+  if (!found) return named ? `cannot be shown to be ${about}` : null;
+  if (found.state === "unnamed") return named ? `names no project (it has no package.json name and no GitHub origin), so it cannot be shown to be ${about}` : null;
+  if (found.state === "unmatched") return `names ${found.named.join(" or ")}, ${about ? `not ${about}, the project this call answers for` : "a project no stored login is for"}`;
+
+  const same = !about || (about.includes("/") ? found.project === about : found.project.split("/")[1] === about);
+
+  return same ? null : `is the project ${found.project}, not ${about}, the project this call answers for`;
+}
+
 export function withClientProjectPath<T extends Record<string, unknown>>(command: string, args: T): T {
   const action = text(args.action);
   const holds = SUBMIT_COMMANDS.has(command) && !text(args.projectPath) ? CLIENT_DIRECTORY_HOLDS[action] : undefined;
@@ -137,13 +159,15 @@ export function withClientProjectPath<T extends Record<string, unknown>>(command
 
   const dir = clientProjectDir();
   const held = dir ? holds(dir) : null;
+  const other = dir && held ? notTheProject(dir, args) : null;
 
-  if (!dir || !held) {
-    if (action !== "preflight") return args;
+  if (!dir || !held || other) {
+    if (action !== "preflight" && !other) return args;
 
     const unread = { ...args };
-    const where = dir ? `the client's directory ${dir} holds no extension manifest` : "the client names no single directory";
-    clientUnread.set(unread, `No project folder was read: projectPath was omitted and ${where}, so readiness.listingDraft and the folder's ${STORE_MD_FILENAME}, icon and manifest facts are absent. Pass projectPath, the extension project root, to read them.`);
+    const where = other ? `the client's directory ${dir} ${other}` : dir ? `the client's directory ${dir} holds no extension manifest` : "the client names no single directory";
+    const absent = action === "preflight" ? `, so readiness.listingDraft and the folder's ${STORE_MD_FILENAME}, icon and manifest facts are absent` : "";
+    clientUnread.set(unread, `No project folder was read: projectPath was omitted and ${where}${absent}. Pass projectPath, the extension project root, to read ${action === "preflight" ? "them" : "it"}.`);
 
     return unread;
   }
@@ -158,7 +182,10 @@ export function clientProjectPathNote(args: object): string | null {
   return clientFilled.get(args) ?? clientUnread.get(args) ?? null;
 }
 
-export function noClientStoreMdNote(): string {
+export function noClientStoreMdNote(args: object): string {
+  const unread = clientUnread.get(args);
+  if (unread) return ` ${unread}`;
+
   const dir = clientProjectDir();
 
   return dir ? ` The client's directory ${dir} holds no ${STORE_MD_FILENAME} either.` : "";
