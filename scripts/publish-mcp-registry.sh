@@ -34,9 +34,6 @@ if [ "$SERVER_NAME" != "$PKG_MCP_NAME" ]; then
   exit 1
 fi
 
-# npm took longer than 150 s to serve 10.10.0 on 2026-09-25 and the release's
-# listing step gave up while the tarball was already out; the repair lane had
-# to publish it. Twelve minutes covers every propagation seen so far.
 NPM_WAIT_ATTEMPTS=24
 NPM_WAIT_SECONDS=30
 echo "Waiting for npm to serve $PKG_NAME@$PKG_VERSION with mcpName $SERVER_NAME (up to $((NPM_WAIT_ATTEMPTS * NPM_WAIT_SECONDS)) s)"

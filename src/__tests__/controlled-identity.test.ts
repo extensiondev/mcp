@@ -13,7 +13,6 @@ import {
   resolveLoadedId,
 } from "../lib/controlled-identity";
 import { unpackedExtensionId } from "../lib/extension-identity";
-
 import { FIELD_NOTES_ID, FIELD_NOTES_KEY } from "./fixtures/keyed-manifest";
 
 const tmpDirs: string[] = [];

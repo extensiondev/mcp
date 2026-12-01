@@ -6,14 +6,14 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import WebSocket from "ws";
+import WS from "ws";
 
 import { summarizeConsoleMessages } from "./console-summary";
 
 const COMMAND_TIMEOUT_MS = 15_000;
 
 export class CDPConnection {
-  private ws: WebSocket | null = null;
+  private ws: WS | null = null;
   private messageId = 0;
   private eventListeners = new Set<(msg: Record<string, unknown>) => void>();
   private closeListeners = new Set<() => void>();
@@ -34,11 +34,11 @@ export class CDPConnection {
 
   async connect(wsUrl: string): Promise<void> {
     return new Promise((resolve, reject) => {
-      this.ws = new WebSocket(wsUrl);
+      this.ws = new WS(wsUrl);
 
       this.ws.on("open", () => resolve());
 
-      this.ws.on("message", (data: WebSocket.Data) => {
+      this.ws.on("message", (data: WS.Data) => {
         this.handleMessage(data.toString());
       });
 
@@ -178,7 +178,7 @@ export class CDPConnection {
     timeoutMs: number = COMMAND_TIMEOUT_MS,
   ): Promise<unknown> {
     return new Promise((resolve, reject) => {
-      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      if (!this.ws || this.ws.readyState !== WS.OPEN) {
         return reject(new Error("CDP WebSocket is not connected"));
       }
 

@@ -15,7 +15,6 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { loadedExtensionIds, sessionGuestIdentity, unpackedExtensionId } from "../lib/extension-identity";
 import { keyExtensionId } from "../lib/manifest-key";
-
 import { FIELD_NOTES_ID, FIELD_NOTES_KEY } from "./fixtures/keyed-manifest";
 
 const realPlatform = Object.getOwnPropertyDescriptor(process, "platform")!;

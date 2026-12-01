@@ -5,9 +5,10 @@ import path from "node:path";
 
 import { describe, it, expect, afterEach, vi } from "vitest";
 
-import type * as TemplatesCacheModule from "../lib/templates-cache";
 import { chromiumRefusedKeys } from "../lib/chromium-manifest-load";
 import { DEFAULT_SERVER_OPTIONS, setServerOptions } from "../lib/tool-policy";
+
+import type * as TemplatesCacheModule from "../lib/templates-cache";
 
 vi.mock("../lib/templates-cache", async (importOriginal) => {
   const actual = await importOriginal<typeof TemplatesCacheModule>();

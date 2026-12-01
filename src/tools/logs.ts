@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import WebSocket from "ws";
+import WS from "ws";
 
 import {
   CLOSE_BAD_HELLO,
@@ -444,10 +444,10 @@ async function readFromStream(
   return await new Promise<string>((resolve) => {
     let settled = false;
     const url = `ws://127.0.0.1:${ready.controlPort}${CONTROL_WS_PATH}`;
-    let socket: WebSocket;
+    let socket: WS;
 
     try {
-      socket = new WebSocket(url);
+      socket = new WS(url);
     } catch (err) {
       resolve(
         envelope({
@@ -532,7 +532,7 @@ async function readFromStream(
       }
     });
 
-    socket.on("message", (data: WebSocket.RawData) => {
+    socket.on("message", (data: WS.RawData) => {
       let frame: any;
 
       try {

@@ -10,6 +10,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { setTimeout as pollSleep } from "node:timers/promises";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,6 +23,15 @@ import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
 import { actFrame, readyContract, tabRows } from "./fixtures/engine-answers";
 
 import type * as ActModule from "../lib/act";
+import type * as TimersModule from "node:timers/promises";
+
+vi.mock("node:timers/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof TimersModule>();
+
+  return { ...actual, setTimeout: vi.fn(actual.setTimeout) };
+});
+
+const sleeps = () => vi.mocked(pollSleep).mock.calls.length;
 
 vi.mock("../lib/act", async (importOriginal) => {
   const actual = await importOriginal<typeof ActModule>();
@@ -238,19 +248,19 @@ describe("resolveCdpPort waits for a landing run within the verb's own timeout",
   });
 
   it("refuses at once when there is no run at all, whatever the verb's timeout", async () => {
-    const started = Date.now();
+    const slept = sleeps();
 
     expect(await resolveCdpPort(tmpProject(), "chrome", { timeoutMs: 20_000 })).toBeNull();
-    expect(Date.now() - started).toBeLessThan(400);
+    expect(sleeps()).toBe(slept);
   });
 
   it("refuses at once when the engine behind the starting receipt is dead", async () => {
     const project = tmpProject();
     stamp(project, "start", { pid: await deadPid() });
-    const started = Date.now();
+    const slept = sleeps();
 
     expect(await resolveCdpPort(project, "chrome", { timeoutMs: 20_000, graceMs: 100 })).toBeNull();
-    expect(Date.now() - started).toBeLessThan(400);
+    expect(sleeps()).toBe(slept);
   });
 
   it("refuses within the grace period it was given, never the verb's timeout, once the start deadline has passed", async () => {
@@ -267,8 +277,10 @@ describe("resolveCdpPort waits for a landing run within the verb's own timeout",
     const project = tmpProject();
     stamp(project, "start", {});
     const started = Date.now();
+    const slept = sleeps();
 
     expect(await resolveCdpPort(project, "chrome", { timeoutMs: 1_000 })).toBeNull();
+    expect(sleeps()).toBeGreaterThan(slept);
 
     const elapsed = Date.now() - started;
     expect(elapsed).toBeGreaterThanOrEqual(900);
@@ -278,10 +290,10 @@ describe("resolveCdpPort waits for a landing run within the verb's own timeout",
   it("never waits for a caller that asked for no wait at all", async () => {
     const project = tmpProject();
     stamp(project, "start", {});
-    const started = Date.now();
+    const slept = sleeps();
 
     expect(await resolveCdpPort(project, "chrome", { waitMs: 0 })).toBeNull();
-    expect(Date.now() - started).toBeLessThan(400);
+    expect(sleeps()).toBe(slept);
   });
 });
 

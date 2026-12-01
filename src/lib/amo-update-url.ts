@@ -7,11 +7,9 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import fs from "node:fs";
-import path from "node:path";
 
 import { kernelHook } from "./kernel-hooks";
 import { storeMdPath } from "./session-paths";
-import { STORE_MD_FILENAME } from "./store-md";
 import { bulletLine, storeOwnLinesBody } from "./store-md-bullets";
 import { classifyStore } from "./store-md-listing";
 import { stripHtmlComments } from "./html-comments";

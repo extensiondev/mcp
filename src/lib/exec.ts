@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import spawn from "cross-spawn";
+import crossSpawn from "cross-spawn";
 
 import {
   describeEngineOverride,
@@ -260,7 +260,7 @@ export function runExtensionCli(
     let child: ChildProcess;
 
     try {
-      child = spawn(command, [...prefixArgs, ...args], {
+      child = crossSpawn(command, [...prefixArgs, ...args], {
         cwd: options?.cwd,
         stdio: ["ignore", outFd, errFd],
         env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" },
@@ -359,7 +359,7 @@ export function runPackageInstall(
     let child: ChildProcess;
 
     try {
-      child = spawn(command, args, {
+      child = crossSpawn(command, args, {
         cwd: options.cwd,
         stdio: ["ignore", fd, fd],
         env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" },
@@ -467,7 +467,7 @@ export function spawnExtensionCli(
   let child: ChildProcess;
 
   try {
-    child = spawn(command, [...prefixArgs, ...args], {
+    child = crossSpawn(command, [...prefixArgs, ...args], {
       cwd: options?.cwd ?? options?.projectDir,
       detached: true,
       stdio: ["ignore", fd, fd],

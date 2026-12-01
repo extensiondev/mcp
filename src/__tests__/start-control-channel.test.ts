@@ -6,7 +6,6 @@ import { spawn } from "node:child_process";
 import { describe, it, expect, vi, afterEach } from "vitest";
 
 import { controlledCopyPath, registeredExtensionId } from "../lib/controlled-identity";
-
 import { FIELD_NOTES_ID, FIELD_NOTES_KEY } from "./fixtures/keyed-manifest";
 
 import type { ChildProcess } from "node:child_process";

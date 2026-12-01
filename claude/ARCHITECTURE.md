@@ -132,19 +132,18 @@ MCP server calls extensionCreate() → same go-git-it flow as CLI
 └───────┼────────────────────┼─────────┼───────────────────┘
         │                    │         │
         │                    │         │
-   ┌────▼────┐    ┌──────────▼───┐  ┌──▼──────────────┐
-   │ Layer 1  │    │   Layer 2    │  │    Layer 3       │
-   │ Template │    │  CLAUDE.md   │  │   MCP Server     │
-   │          │    │              │  │                  │
-   │ sidebar- │    │ References   │  │ list_templates   │
-   │ claude   │    │ catalog &    │  │ get_source       │
-   │          │    │ URL patterns │  │ create           │
-   │ Lives in │    │              │  │ add_feature      │
-   │ examples │    │ Teaches      │  │ validate         │
-   │ repo     │    │ humans how   │  │                  │
-   │          │    │ to use it    │  │ Reads from repo  │
-   └──────────┘    └──────────────┘  │ programmatically │
-                                     └──────────────────┘
+   ┌────▼────┐    ┌──────────▼───┐  ┌──▼──────────────────────────┐
+   │ Layer 1  │    │   Layer 2    │  │ Layer 3                     │
+   │ Template │    │  CLAUDE.md   │  │ MCP Server                  │
+   │          │    │              │  │                             │
+   │ ai-      │    │ References   │  │ extension_templates_read    │
+   │ claude   │    │ catalog &    │  │ extension_create            │
+   │          │    │ URL patterns │  │ extension_feature_plan      │
+   │ Lives in │    │              │  │ extension_manifest_validate │
+   │ examples │    │ Teaches      │  │                             │
+   │ repo     │    │ humans how   │  │ Reads from repo             │
+   │          │    │ to use it    │  │ programmatically            │
+   └──────────┘    └──────────────┘  └─────────────────────────────┘
 ```
 
 ## Why this architecture works
