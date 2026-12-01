@@ -179,13 +179,13 @@ function movedSentence(call: RebuiltCall, served: (name: string) => boolean, sch
 
   if (renamed) return served(renamed) ? renamedSentence(call.name) : null;
 
-  const aliasOf = TOOL_POLICY[call.name]?.aliasOf?.filter(served);
-
-  if (aliasOf?.length) return `${call.name} is now ${aliasOf.join(" and ")}; it still answers under the old name.`;
-
   const moved = schema ? movedReadSentence(call.name, (call.arguments ?? {}) as Record<string, unknown>, schema) : null;
 
-  return moved && served(moved.to) ? moved.sentence : null;
+  if (moved && served(moved.to)) return moved.sentence;
+
+  const aliasOf = TOOL_POLICY[call.name]?.aliasOf?.filter(served);
+
+  return aliasOf?.length ? `${call.name} is now ${aliasOf.join(" and ")}; it still answers under the old name.` : null;
 }
 
 function aliasNoted(frame: ToolFrame, call: RebuiltCall, served: (name: string) => boolean, schema: Record<string, unknown> | undefined): ToolFrame {

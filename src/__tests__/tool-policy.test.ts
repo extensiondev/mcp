@@ -443,6 +443,36 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     expect(JSON.stringify(twin.body.warnings ?? [])).not.toContain("still answers under the old name");
   });
 
+  it("resolves every tool name the 11.3.0 release listed: still listed, answered unlisted with every replacement listed, or refused by the group that now holds it, never unknown", async () => {
+    const KEPT = "create build dev start stop manifest_validate analyze assert inspect eval reload open dom_snapshot screenshot wait doctor docs_search try preview_web publish builds_act release_promote submit project_create workspace_create";
+    const REPLACED: Record<string, string> = {
+      templates: "templates_read", logs: "logs_read", add_feature: "feature_plan", list_extensions: "installed_read", release_status: "release_read",
+      element: "element_read element_act", storage: "storage_read storage_write", browsers: "browsers_read browsers_install",
+      shares: "shares_read shares_manage", approvals: "approvals_read approvals_revoke", workspace: "workspace_read workspace_configure",
+      auth: "auth_read auth_login", builds: "builds_read builds_download", submit_check: "submission_read",
+    };
+    const named = (words: string) => words.split(" ").map((word) => `extension_${word}`);
+    const everything = await connected(ALL);
+    const bare = await connected();
+    const listed = (await everything.listTools()).tools.map((tool) => tool.name);
+    const status = async (client: Client, name: string) => (await call(client, name, { neverAnArgument: true })).body.status;
+
+    expect(named(KEPT).filter((name) => !listed.includes(name))).toEqual([]);
+
+    for (const [old, replacements] of Object.entries(REPLACED)) {
+      expect(listed, old).not.toContain(`extension_${old}`);
+      expect(named(replacements).filter((name) => !listed.includes(name)), old).toEqual([]);
+    }
+
+    const published = [...named(KEPT), ...named(Object.keys(REPLACED).join(" "))];
+    const onBare = await Promise.all(published.map(async (name) => [name, await status(bare, name)] as const));
+
+    expect(published).toHaveLength(39);
+    for (const name of published) expect(await status(everything, name), name).toBe("invalid-arguments");
+    expect(onBare.filter(([, answered]) => answered !== "invalid-arguments" && answered !== "tool-disabled")).toEqual([]);
+    expect(onBare.filter(([name, answered]) => answered === "tool-disabled" && TOOL_POLICY[name]!.group === "extras").map(([name]) => name).sort()).toEqual(named("analyze browsers list_extensions reload storage wait"));
+  });
+
   it("answers a twin of a page-reading tool inside the untrusted fence", async () => {
     actStub.answer = envelope({ ok: true, command: "extension_storage", status: "ok", value: { k: "<a page wrote this>" } });
     const read = await call(await connected(ALL), "extension_storage_read", { action: "get", key: "k", projectPath: process.cwd() });
@@ -467,7 +497,7 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     expect(actions("extension_submit").filter((action) => action === "preflight" || action === "status")).toEqual([]);
     expect(actions("extension_submission_read")).toEqual(["preflight", "status", "dry-run"]);
 
-    for (const name of ["extension_submit"]) {
+    for (const name of ["extension_submit", "extension_submit_check"]) {
       const out = await call(client, name, { action: "preflight", browsers: ["chrome"] });
 
       expect(out.body.error?.code, name).not.toBe("E_INPUT_VALIDATION");
@@ -477,6 +507,9 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     const dry = await call(client, "extension_submit", { buildSha: "abc", browsers: ["chrome"] });
     const read = await call(client, "extension_submission_read", { action: "status" });
 
+    const ask = await call(client, "extension_submit_check", { action: "submit", buildSha: "abc", browsers: ["chrome"] });
+
+    expect(JSON.stringify(ask)).toContain("extension_submit_check is now extension_approvals_request; it still answers under the old name.");
     expect(dry.body.warnings).toContain("extension_submit with dryRun true is now extension_submission_read; it still answers here.");
     expect(JSON.stringify(read.body.warnings ?? [])).not.toContain("still answers here");
   });
