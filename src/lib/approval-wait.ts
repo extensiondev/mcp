@@ -6,6 +6,8 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { TRANSIENT_READ_STATUSES, missesSentence, outcomeClock, waitBound } from "./outcome-clock";
 import { APPROVAL_PENDING_RETRY_SECONDS, APPROVAL_PENDING_STATUS } from "./approval-outcome";
 import { resolveCredential } from "./credential-source";
@@ -16,6 +18,12 @@ import { bearerHeaders } from "./request-fetch";
 import { reportProgress } from "./call-progress";
 
 type Args = Record<string, unknown>;
+
+const handedWaits = new AsyncLocalStorage<number>();
+
+export function waitingAsHanded<T>(seconds: number, run: () => Promise<T>): Promise<T> {
+  return handedWaits.run(seconds, run);
+}
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
@@ -114,17 +122,23 @@ function withWaited(answer: string, waitedSeconds: number, pending: boolean, rea
  * at once, as before. The waited figure counts from the start of the call,
  * and a waited sentence the wrapped answer already carries (the hosted
  * server waits too) is replaced, so the answer states one wait (ledger 1322).
+ * A call whose approval page was handed to the client (approval-elicit.ts)
+ * waits the same way for the seconds that hand-over has left, whether or not
+ * it named waitSeconds, and the act is then called with the arguments it came
+ * with.
  */
 export async function answerOnceDecided(args: Args, call: (args: Args) => Promise<string>): Promise<string> {
   const started = outcomeClock.now();
   const first = await call(args);
   const approvalId = text(args.approvalId);
-  if (!approvalId || args.waitSeconds === undefined || args.waitSeconds === null) return first;
+  const handed = handedWaits.getStore();
+  const named = args.waitSeconds !== undefined && args.waitSeconds !== null;
+  if (!approvalId || (!named && handed === undefined)) return first;
 
   let retry = pendingRetry(first);
   if (retry === null) return first;
 
-  const boundMs = waitBound(args.waitSeconds) * 1000;
+  const boundMs = (handed ?? waitBound(args.waitSeconds)) * 1000;
   let last = first;
   let misses = 0;
   let lastMiss = "";
@@ -148,7 +162,7 @@ export async function answerOnceDecided(args: Args, call: (args: Args) => Promis
 
     const decided = waited();
     const left = Math.max(0, Math.round((boundMs - (outcomeClock.now() - started)) / 1000));
-    const answer = await call({ ...args, waitSeconds: left });
+    const answer = await call(named ? { ...args, waitSeconds: left } : args);
     const again = pendingRetry(answer);
 
     if (again === null) return withWaited(answer, decided, false);

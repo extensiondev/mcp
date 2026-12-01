@@ -1,0 +1,282 @@
+// ███╗   ███╗ ██████╗██████╗
+// ████╗ ████║██╔════╝██╔══██╗
+// ██╔████╔██║██║     ██████╔╝
+// ██║╚██╔╝██║██║     ██╔═══╝
+// ██║ ╚═╝ ██║╚██████╗██║
+// ╚═╝     ╚═╝ ╚═════╝╚═╝
+// Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
+
+import { Client, InMemoryTransport, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { createMcpHandler } from "@modelcontextprotocol/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createServer, tools } from "../index";
+import { evaluateApproval } from "../lib/approval-gate";
+import { forgetOpenedApprovals, setApprovalOpener } from "../lib/approval-open";
+import { envelope } from "../lib/envelope";
+import { EXCHANGE_PATH, FORWARD_PATH, forgetForwardCredentials } from "../lib/forward-credential";
+import { forgetApprovalHolders } from "../lib/hosted-forwarder";
+import { createToolDispatcher } from "../lib/tool-dispatch";
+import { PROMOTE_ACT_LINE, PROMOTE_FACTS, approvalMintAnswer, approvalRecord } from "./fixtures/platform-answers";
+import { FULL_SHA, WORLD_API, usePlatformWorld } from "./fixtures/platform-world";
+
+import type { ServerOptions } from "../lib/tool-policy";
+
+type Era = "2025-11-25" | "2026-07-28";
+type Reply = "accept" | "decline" | "cancel" | "silent";
+
+const ERAS: Era[] = ["2025-11-25", "2026-07-28"];
+const APPROVAL_URL = `${WORLD_API}/device/approve/apr_world`;
+const EXPIRES_AT = "2999-01-01T00:00:00.000Z";
+const OPTIONS: ServerOptions = { features: ["local", "platform"], noShip: false };
+const PROMOTE = { name: "extension_release_promote", arguments: { buildId: FULL_SHA, channel: "beta", api: WORLD_API } };
+const SCREEN_ENV = ["CI", "EXTENSION_HEADLESS", "EXTENSION_BROWSER_FLAGS", "EXTENSION_DEV_NO_AUTO_OPEN", "SSH_CONNECTION", "SSH_TTY", "SSH_CLIENT", "DISPLAY"];
+
+const world = usePlatformWorld("extdev-approval-elicit-");
+const savedEnv: Record<string, string | undefined> = {};
+let opened: string[];
+let asked: Array<Record<string, unknown>>;
+let decisions: string[];
+let mintedUrl: string;
+let restoreOpener: () => void;
+
+function ownerDecides(...states: string[]): void {
+  decisions = states;
+  mintedUrl = APPROVAL_URL;
+  let fingerprint = "";
+
+  world.routes.push(
+    [
+      /^POST \/api\/cli\/approvals$/,
+      (call) => {
+        fingerprint = String(call.body?.fingerprint ?? "");
+
+        return { body: approvalMintAnswer({ approvalId: "apr_world", approvalUrl: mintedUrl, expiresAt: EXPIRES_AT }) };
+      },
+    ],
+    [/^GET \/api\/cli\/approvals\/apr_world$/, () => ({ body: approvalRecord(fingerprint, { approvalId: "apr_world", expiresAt: EXPIRES_AT, status: decisions.length > 1 ? decisions.shift() : decisions[0] }) })],
+  );
+}
+
+async function laneAnswer(www: typeof fetch, tool: string, args: Record<string, string | undefined>): Promise<string> {
+  const { buildId, channel, approvalId } = args;
+  const gate = await evaluateApproval({ command: tool, action: "release.promote", scope: { buildId: String(buildId), channel: String(channel) }, description: PROMOTE_FACTS, approvalId, token: "forward-1", api: WORLD_API, enabled: true, fetchImpl: www });
+  if (gate.blocked) return gate.envelope;
+
+  await www(`${WORLD_API}/api/cli/release/promote`, { method: "POST", body: JSON.stringify({ buildId, channel, approvalId }) });
+
+  return envelope({ ok: true, command: tool, status: "promoted", value: { channel } });
+}
+
+function laneAsksThroughTheGate(): void {
+  const www = global.fetch;
+  const json = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+
+  global.fetch = (async (input: unknown, init?: RequestInit) => {
+    const path = new URL(String(input instanceof Request ? input.url : input)).pathname;
+    const sent = path === FORWARD_PATH ? JSON.parse(String(init?.body)) : null;
+
+    if (path === EXCHANGE_PATH) return json({ access_token: "forward-1", expires_in: 600 });
+    if (sent) return json(JSON.parse(await laneAnswer(www, sent.tool, sent.args)));
+
+    return www(input as Parameters<typeof fetch>[0], init);
+  }) as typeof fetch;
+}
+
+async function connected(era: Era, reply: Reply | null): Promise<Client> {
+  const server = () => createServer(OPTIONS, { openApprovals: true });
+  const client = new Client(
+    { name: "approval-probe", version: "0.0.0" },
+    { capabilities: reply ? { elicitation: { url: {} } } : {}, ...(era === "2026-07-28" ? { versionNegotiation: { mode: { pin: era } } } : {}) },
+  );
+
+  if (reply) {
+    client.setRequestHandler("elicitation/create", async (request) => {
+      asked.push(request.params as Record<string, unknown>);
+
+      return reply === "silent" ? new Promise<never>(() => undefined) : { action: reply };
+    });
+  }
+
+  if (era === "2026-07-28") {
+    const handler = createMcpHandler(server);
+    await client.connect(new StreamableHTTPClientTransport(new URL("http://mcp.test/mcp"), { fetch: (input, init) => handler.fetch(new Request(input, init)) }));
+
+    return client;
+  }
+
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await server().connect(serverTransport);
+  await client.connect(clientTransport);
+
+  return client;
+}
+
+const textOf = (result: unknown): string => (result as { content: Array<{ text: string }> }).content[0]?.text ?? "";
+const unfenced = (text: string): string => text.replaceAll(String(JSON.parse(text).untrusted?.boundary), "boundary");
+
+async function promote(era: Era, reply: Reply | null): Promise<any> {
+  const client = await connected(era, reply);
+
+  return JSON.parse(textOf(await client.callTool(PROMOTE)));
+}
+
+const promotes = () => world.calls.filter((call) => call.method === "POST" && call.path === "/api/cli/release/promote");
+
+beforeEach(() => {
+  for (const key of SCREEN_ENV) {
+    savedEnv[key] = process.env[key];
+    delete process.env[key];
+  }
+
+  process.env.DISPLAY = ":0";
+  opened = [];
+  asked = [];
+  forgetOpenedApprovals();
+  forgetForwardCredentials();
+  forgetApprovalHolders();
+  laneAsksThroughTheGate();
+  restoreOpener = setApprovalOpener((url) => opened.push(url) > 0);
+  world.login();
+});
+
+afterEach(() => {
+  restoreOpener();
+  vi.useRealTimers();
+
+  for (const [key, value] of Object.entries(savedEnv)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
+
+describe.each(ERAS)("a gated act on a %s client that shows a link", (era) => {
+  it("hands the client the envelope's approval page and runs the act in the same call once the owner approved", async () => {
+    ownerDecides("approved");
+
+    const out = await promote(era, "accept");
+
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({ mode: "url", url: APPROVAL_URL, message: `${PROMOTE_ACT_LINE}. ${PROMOTE_FACTS} It runs only after it is approved on this page.` });
+    expect(opened).toEqual([]);
+    expect(out.ok).toBe(true);
+    expect(promotes().map((call) => call.body.approvalId)).toEqual(["apr_world"]);
+  });
+
+  it("waits for an approval that arrives during the call, on the poll and the bound an approvalId call has", async () => {
+    ownerDecides("pending", "pending", "approved");
+
+    const out = await promote(era, "accept");
+
+    expect(out.ok).toBe(true);
+    expect(out.value.approvalWaitedSeconds).toBe(20);
+    expect(out.hint).toContain("waited 20 s for the approval, then went on once it was decided");
+    expect(promotes()).toHaveLength(1);
+    expect(promotes()[0]?.body.waitSeconds).toBeUndefined();
+  });
+
+  it("answers the owner's refusal when the approval was declined", async () => {
+    ownerDecides("pending", "denied");
+
+    const out = await promote(era, "accept");
+
+    expect(out).toMatchObject({ ok: false, status: "approval-declined", value: { approvalId: "apr_world" } });
+    expect(promotes()).toEqual([]);
+  });
+
+  it("answers approval-pending with the approvalId when the bound passes with nobody deciding", async () => {
+    ownerDecides("pending");
+
+    const out = await promote(era, "accept");
+
+    expect(out).toMatchObject({ ok: true, status: "approval-pending", value: { approvalId: "apr_world", approvalUrl: APPROVAL_URL, approvalWaitedSeconds: 180 } });
+    expect(promotes()).toEqual([]);
+  });
+
+  it.each(["decline", "cancel"] as const)("answers the approval-required envelope, and opens nothing, when the person answers %s", async (reply) => {
+    ownerDecides("approved");
+
+    const out = await promote(era, reply);
+
+    expect(out).toMatchObject({ ok: false, status: "approval-required", value: { approvalId: "apr_world", approvalUrl: APPROVAL_URL, runWhenApproved: { tool: PROMOTE.name, arguments: { approvalId: "apr_world" } } } });
+    expect(out.value.approvalOpened).toBeUndefined();
+    expect(opened).toEqual([]);
+    expect(promotes()).toEqual([]);
+  });
+
+  it("answers a client that declares no URL elicitation byte for byte as the dispatcher does, with the page opened here", async () => {
+    ownerDecides("approved");
+
+    const direct = await createToolDispatcher({ tools, options: OPTIONS, openApprovals: true })(PROMOTE);
+    forgetOpenedApprovals();
+    const client = await connected(era, null);
+    const answered = await client.callTool(PROMOTE);
+
+    expect(asked).toEqual([]);
+    expect(unfenced(textOf(answered))).toBe(unfenced(direct.content[0]?.text ?? ""));
+    expect(JSON.parse(textOf(answered)).value.approvalOpened).toBe(true);
+    expect(opened).toEqual([APPROVAL_URL, APPROVAL_URL]);
+    expect(promotes()).toEqual([]);
+  });
+});
+
+describe("a 2025-11-25 client that never answers the question", () => {
+  it("is answered the approval-required envelope when the wait bound passes", async () => {
+    ownerDecides("approved");
+    const client = await connected("2025-11-25", "silent");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    const answered = client.callTool(PROMOTE, { timeout: 3_600_000 });
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync(180_000);
+    const out = JSON.parse(textOf(await answered));
+
+    expect(out).toMatchObject({ ok: false, status: "approval-required", value: { approvalId: "apr_world", approvalUrl: APPROVAL_URL } });
+    expect(promotes()).toEqual([]);
+  });
+});
+
+describe.each(ERAS)("an approval address that carries a query, on a %s client that shows a link", (era) => {
+  it("is never handed to the client: the envelope is the answer", async () => {
+    ownerDecides("approved");
+    mintedUrl = `${APPROVAL_URL}?grant=abc`;
+
+    const out = await promote(era, "accept");
+
+    expect(asked).toEqual([]);
+    expect(out).toMatchObject({ ok: false, status: "approval-required", value: { approvalId: "apr_world", approvalUrl: mintedUrl } });
+    expect(promotes()).toEqual([]);
+  });
+});
+
+describe("what a 2026-07-28 client echoes back", () => {
+  it("finishes nothing when the handle is not one this server gave for the same call", async () => {
+    ownerDecides("pending");
+    const handler = createMcpHandler(() => createServer(OPTIONS, { openApprovals: true }));
+    const meta = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": { name: "raw", version: "0" }, "io.modelcontextprotocol/clientCapabilities": { elicitation: { url: {} } } };
+
+    const send = async (params: Record<string, unknown>) => {
+      const response = await handler.fetch(
+        new Request("http://mcp.test/mcp", {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2026-07-28", "mcp-method": "tools/call", "mcp-name": PROMOTE.name },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { ...params, _meta: meta } }),
+        }),
+      );
+
+      return JSON.parse((await response.text()).replace(/^[^{]*/, "")).result;
+    };
+
+    const first = await send(PROMOTE);
+
+    expect(first).toMatchObject({ resultType: "input_required", inputRequests: { approval: { method: "elicitation/create", params: { mode: "url", url: APPROVAL_URL } } } });
+
+    const accept = { inputResponses: { approval: { action: "accept" } } };
+    const forged = await send({ ...PROMOTE, ...accept, requestState: "not-a-handle" });
+    const moved = await send({ name: PROMOTE.name, arguments: { ...PROMOTE.arguments, channel: "stable" }, ...accept, requestState: first.requestState });
+
+    expect([forged.resultType, JSON.parse(textOf(forged)).status]).toEqual(["complete", "approval-required"]);
+    expect([moved.resultType, JSON.parse(textOf(moved)).status]).toEqual(["complete", "approval-required"]);
+    expect(promotes()).toEqual([]);
+  });
+});

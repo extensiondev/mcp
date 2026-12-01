@@ -10,6 +10,7 @@ import { bindApprovalLogin } from "./approval-login";
 import { askingOnly, runAskingOnly } from "./ask-only";
 import { APPROVALS_REQUEST_TOOL, actCall, requestableAct, requestedArgs, runAsAct, shownArgs, withRunWhenApproved } from "./approvals-request";
 import { answerOnceDecided } from "./approval-wait";
+import { answeredThroughClient, approvalClients, handedToClient } from "./approval-elicit";
 import { bindApprovalProject } from "./approval-record";
 import { withAnsweredProject, withApprovalLogin } from "./approval-scope";
 import { withCallProgress } from "./call-progress";
@@ -61,7 +62,7 @@ import {
 } from "./validate-input";
 
 import type { MintedApproval } from "./approval-state";
-import type { Server, Tool } from "@modelcontextprotocol/server";
+import type { CallToolResult, InputRequiredResult, Server, Tool } from "@modelcontextprotocol/server";
 
 export type { ToolFrame } from "./server-reload";
 export { annotate, toolResultFrame } from "./tool-frames";
@@ -226,6 +227,8 @@ export function createToolSurface(setup: ToolHandlerOptions): {
 
   const refused = (text: string): ToolFrame => refusedFrame(stamp.brand(text));
 
+  const pageShown = (text: string): string => (!setup.openApprovals || handedToClient(text) ? text : kernelHook("openApprovalOnce")(text, options));
+
   const list = async (): Promise<ListedTool[]> => {
     const loaded = listedTools(tools, options);
     const rebuilt = stamp.rebuiltSince();
@@ -298,7 +301,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
 
     const text = frameText(outcome.frame);
     const said = annotate(
-      setup.openApprovals ? kernelHook("openApprovalOnce")(text, options) : text,
+      pageShown(text),
       outcome.reloaded ? { warning: reloadedWarning(outcome.reloaded) } : {},
     );
     const told = stale ? markListStale(said, listedAt, rebuilt) : said;
@@ -490,7 +493,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
               scrubRunAnswer(attachTrack(name, callArgs, kernelHook("shapeStoreAnswer")(name, callArgs, stampAnsweredFor(answer, scoped.answeredFor)))),
             );
 
-            return setup.openApprovals ? kernelHook("openApprovalOnce")(shaped, options) : shaped;
+            return pageShown(shaped);
           },
           name,
           normalizedArgs,
@@ -544,6 +547,7 @@ export function installToolHandlers(server: Server, setup: ToolHandlerOptions): 
     },
   });
   const dispatch = surface.dispatch;
+  const clientOf = approvalClients(setup.tools, setup.openApprovals === true);
 
   server.setRequestHandler("tools/list", async () => ({
     tools: (await surface.list()).map(listedToolEntry) as Tool[],
@@ -552,6 +556,9 @@ export function installToolHandlers(server: Server, setup: ToolHandlerOptions): 
   server.setRequestHandler(
     "tools/call",
     async (request, ctx) =>
-      clientRootsRequest(server, ctx.mcpReq) ?? withCallProgress(request.params._meta?.progressToken, (notice) => ctx.mcpReq.notify(notice), () => dispatch(request.params)),
+      clientRootsRequest(server, ctx.mcpReq) ??
+      withCallProgress(request.params._meta?.progressToken, (notice) => ctx.mcpReq.notify(notice), () =>
+        answeredThroughClient({ client: clientOf(request.params.name, server, ctx), call: request.params, dispatch }) as Promise<CallToolResult | InputRequiredResult>,
+      ),
   );
 }
