@@ -7,7 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { Server } from "@modelcontextprotocol/server";
-import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 
 import { tools } from "./lib/tool-registry";
 import * as releasePromote from "./tools/release-promote";
@@ -238,14 +238,50 @@ export async function startServer(
 ): Promise<void> {
   if (options.project) process.env.EXTENSION_DEV_PROJECT = options.project;
 
-  const server = createServer(options, {
-    openApprovals: true,
-    ...(setup.importBuild ? { importBuild: setup.importBuild } : {}),
-  });
-  watchClientRoots(server);
-  installCrashGuard({ version, server });
+  const connection: { onerror?: (error: Error) => void; onclose?: () => void } = {};
+  const reported = new WeakSet<Error>();
+
+  const report = (error: Error): void => {
+    if (reported.has(error)) return;
+
+    reported.add(error);
+    connection.onerror?.(error);
+  };
+
+  installCrashGuard({ version, server: connection });
+
+  /* @invariant ONE PROCESS ANSWERS BOTH PROTOCOL ERAS, AND ONLY THE END OF
+   * THE STDIO STREAM ENDS IT. The opening message picks the era: an
+   * initialize handshake is served as the 2025 revisions always were, and a
+   * request that carries the per-request envelope (server/discover first) is
+   * served at revision 2026-07-28. A server is built per opening, and one
+   * built for a server/discover probe is closed again when the client falls
+   * back to initialize, so the close of one server is never read as the end
+   * of the connection: the crash guard hears the transport itself close.
+   */
   const transport = new StdioServerTransport();
-  await server.connect(transport);
+
+  serveStdio(
+    ({ era }) => {
+      const server = createServer(options, {
+        openApprovals: true,
+        ...(setup.importBuild ? { importBuild: setup.importBuild } : {}),
+      });
+
+      watchClientRoots(server, era);
+      server.onerror = report;
+
+      return server;
+    },
+    { transport, onerror: report },
+  );
+
+  const closed = transport.onclose;
+
+  transport.onclose = () => {
+    closed?.();
+    connection.onclose?.();
+  };
 }
 
 export async function runCli(cmd: string, args: string[]): Promise<number> {

@@ -6,12 +6,14 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { installCrashGuard, type CrashGuard } from "../lib/server-crash-guard";
@@ -185,4 +187,71 @@ describe("a script that measures the server runs it under a scratch config direc
     expect(JSON.parse(run.stdout).rows.length).toBeGreaterThan(10);
     expect(fs.readdirSync(person)).toEqual([]);
   }, 180_000);
+});
+
+describe("the built server answers the protocol era its client opens with, from one stdio process", () => {
+  const bin = path.resolve(import.meta.dirname, "..", "..", "bin", "extension-mcp.js");
+
+  const scratchEnv = (): Record<string, string> => {
+    const config = tmp("mcp-era-config-");
+
+    return { ...(process.env as Record<string, string>), XDG_CONFIG_HOME: config, APPDATA: config, LOCALAPPDATA: config };
+  };
+
+  it.each([
+    { mode: "legacy", era: "legacy", revision: "2025-11-25" },
+    { mode: "auto", era: "modern", revision: "2026-07-28" },
+  ] as const)("serves a client in $mode mode at revision $revision and lists its tools", async ({ mode, era, revision }) => {
+    const client = new Client({ name: "era-probe", version: "0.0.0" }, { versionNegotiation: { mode } });
+
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [bin], env: scratchEnv(), stderr: "ignore" }));
+
+    try {
+      expect([client.getProtocolEra(), client.getNegotiatedProtocolVersion()]).toEqual([era, revision]);
+      expect((await client.listTools()).tools.map((tool) => tool.name)).toContain("extension_doctor");
+    } finally {
+      await client.close();
+    }
+  }, 30_000);
+
+  it("keeps serving a client that probes server/discover and then falls back to the initialize handshake", async () => {
+    const child = spawn(process.execPath, [bin], { stdio: ["pipe", "pipe", "ignore"], env: scratchEnv() });
+    const answers = new Map<number, (message: { result?: Record<string, unknown> }) => void>();
+    let buffer = "";
+
+    child.stdout.on("data", (chunk: Buffer) => {
+      buffer += chunk.toString();
+
+      for (let end = buffer.indexOf("\n"); end >= 0; end = buffer.indexOf("\n")) {
+        const message = JSON.parse(buffer.slice(0, end)) as { id: number; result?: Record<string, unknown> };
+        buffer = buffer.slice(end + 1);
+        answers.get(message.id)?.(message);
+      }
+    });
+
+    const ask = (id: number, method: string, params?: Record<string, unknown>) =>
+      new Promise<{ result?: Record<string, unknown> }>((resolve) => {
+        answers.set(id, resolve);
+        child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, ...(params ? { params } : {}) })}\n`);
+      });
+    const envelope = {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": { name: "fallback-probe", version: "0.0.0" },
+      "io.modelcontextprotocol/clientCapabilities": {},
+    };
+
+    try {
+      const discovered = await ask(1, "server/discover", { _meta: envelope });
+      const opened = await ask(2, "initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "fallback-probe", version: "0.0.0" } });
+      const listed = await ask(3, "tools/list");
+
+      expect(discovered.result).toMatchObject({ supportedVersions: ["2026-07-28"], resultType: "complete" });
+      expect(opened.result?.protocolVersion).toBe("2025-11-25");
+      expect((listed.result?.tools as unknown[]).length).toBeGreaterThan(10);
+      expect(child.exitCode).toBeNull();
+    } finally {
+      child.stdin.end();
+      await new Promise((resolve) => child.once("exit", resolve));
+    }
+  }, 30_000);
 });

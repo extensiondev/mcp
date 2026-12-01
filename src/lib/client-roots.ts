@@ -50,7 +50,9 @@ export function clientProjectDir(): string | null {
   return clientDirs.cwd() || null;
 }
 
-export function watchClientRoots(server: Server): void {
+export function watchClientRoots(server: Server, era: "legacy" | "modern" = "legacy"): void {
+  if (era === "modern") return;
+
   const refresh = async () => {
     if (!server.getClientCapabilities()?.roots) return;
 
