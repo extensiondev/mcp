@@ -15,6 +15,7 @@ import { isEnvelope, type Envelope, reframed } from "./envelope";
 import { resolveApiBase, safeApiBase } from "./login-flow";
 import { platformFetch } from "./platform-fetch";
 import { bearerHeaders } from "./request-fetch";
+import { callCanceled, unlessCanceled } from "./call-cancel";
 import { reportProgress } from "./call-progress";
 
 type Args = Record<string, unknown>;
@@ -125,7 +126,9 @@ function withWaited(answer: string, waitedSeconds: number, pending: boolean, rea
  * A call whose approval page was handed to the client (approval-elicit.ts)
  * waits the same way for the seconds that hand-over has left, whether or not
  * it named waitSeconds, and the act is then called with the arguments it came
- * with.
+ * with. A call the client canceled or timed out stops waiting at once and
+ * is never run again, so no act starts for a caller that already got an
+ * error (call-cancel.ts).
  */
 export async function answerOnceDecided(args: Args, call: (args: Args) => Promise<string>): Promise<string> {
   const started = outcomeClock.now();
@@ -149,8 +152,11 @@ export async function answerOnceDecided(args: Args, call: (args: Args) => Promis
     if (elapsed >= boundMs) return withWaited(last, waited(), true, misses ? missesSentence(misses, waited(), lastMiss, "the approval") : undefined);
 
     reportProgress(`Waiting for approval ${approvalId} (${waited()} of ${Math.round(boundMs / 1000)} s)`);
-    await outcomeClock.sleep(Math.min(retry * 1000, boundMs - elapsed));
+    await unlessCanceled(outcomeClock.sleep(Math.min(retry * 1000, boundMs - elapsed)));
+    if (callCanceled()) return withWaited(last, waited(), true);
+
     const poll = await pollApproval(approvalId, args);
+    if (callCanceled()) return withWaited(last, waited(), true);
 
     if (poll.state === "missed") {
       misses += 1;

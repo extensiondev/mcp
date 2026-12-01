@@ -11,6 +11,7 @@ import { setTimeout as timerSleep } from "node:timers/promises";
 
 export const WAIT_SECONDS_DEFAULT = 180;
 export const WAIT_SECONDS_MAX = 600;
+export const HANDED_WAIT_SECONDS_DEFAULT = 40;
 
 export const outcomeClock = {
   now: (): number => Date.now(),

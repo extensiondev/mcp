@@ -16,6 +16,7 @@ import { forgetOpenedApprovals, setApprovalOpener } from "../lib/approval-open";
 import { envelope } from "../lib/envelope";
 import { EXCHANGE_PATH, FORWARD_PATH, forgetForwardCredentials } from "../lib/forward-credential";
 import { forgetApprovalHolders } from "../lib/hosted-forwarder";
+import { outcomeClock } from "../lib/outcome-clock";
 import { createToolDispatcher } from "../lib/tool-dispatch";
 import { PROMOTE_ACT_LINE, PROMOTE_FACTS, approvalMintAnswer, approvalRecord } from "./fixtures/platform-answers";
 import { FULL_SHA, WORLD_API, usePlatformWorld } from "./fixtures/platform-world";
@@ -121,6 +122,10 @@ async function promote(era: Era, reply: Reply | null): Promise<any> {
   return JSON.parse(textOf(await client.callTool(PROMOTE)));
 }
 
+const settled = async (): Promise<void> => {
+  for (let turn = 0; turn < 50; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+};
+
 const promotes = () => world.calls.filter((call) => call.method === "POST" && call.path === "/api/cli/release/promote");
 
 beforeEach(() => {
@@ -143,6 +148,7 @@ beforeEach(() => {
 afterEach(() => {
   restoreOpener();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 
   for (const [key, value] of Object.entries(savedEnv)) {
     if (value === undefined) delete process.env[key];
@@ -184,12 +190,43 @@ describe.each(ERAS)("a gated act on a %s client that shows a link", (era) => {
     expect(promotes()).toEqual([]);
   });
 
-  it("answers approval-pending with the approvalId when the bound passes with nobody deciding", async () => {
+  it.each([
+    { waits: "40 s by default", args: {}, progress: false, waited: 40 },
+    { waits: "the same 40 s when the call asked for progress, which resets no default client's 60 s", args: {}, progress: true, waited: 40 },
+    { waits: "the waitSeconds the call names", args: { waitSeconds: 90 }, progress: false, waited: 90 },
+  ])("answers approval-pending with the approvalId when nobody decides, after $waits", async ({ args, progress, waited }) => {
     ownerDecides("pending");
+    const heard: unknown[] = [];
+    const client = await connected(era, "accept");
 
-    const out = await promote(era, "accept");
+    const out = JSON.parse(textOf(await client.callTool({ ...PROMOTE, arguments: { ...PROMOTE.arguments, ...args } }, progress ? { onprogress: (notice) => heard.push(notice) } : {})));
 
-    expect(out).toMatchObject({ ok: true, status: "approval-pending", value: { approvalId: "apr_world", approvalUrl: APPROVAL_URL, approvalWaitedSeconds: 180 } });
+    expect(out).toMatchObject({ ok: true, status: "approval-pending", value: { approvalId: "apr_world", approvalUrl: APPROVAL_URL, approvalWaitedSeconds: waited } });
+    expect(heard.length > 0).toBe(progress);
+    expect(promotes()).toEqual([]);
+  });
+
+  it("stops waiting and never runs the act for a client that canceled the call, even once the owner approves", async () => {
+    ownerDecides("pending");
+    let release = (): void => undefined;
+    const waiting = new Promise<void>((resolve) => {
+      vi.spyOn(outcomeClock, "sleep").mockImplementationOnce(async () => {
+        resolve();
+        await new Promise<void>((resolve) => (release = resolve));
+      });
+    });
+    const client = await connected(era, "accept");
+    const gaveUp = new AbortController();
+    const call = client.callTool(PROMOTE, { signal: gaveUp.signal }).then(() => "answered", () => "failed");
+
+    await waiting;
+    gaveUp.abort();
+    expect(await call).toBe("failed");
+    await settled();
+    decisions = ["approved"];
+    release();
+    await settled();
+
     expect(promotes()).toEqual([]);
   });
 
@@ -228,7 +265,7 @@ describe("a 2025-11-25 client that never answers the question", () => {
 
     const answered = client.callTool(PROMOTE, { timeout: 3_600_000 });
     await vi.waitFor(() => expect(asked).toHaveLength(1));
-    await vi.advanceTimersByTimeAsync(180_000);
+    await vi.advanceTimersByTimeAsync(40_000);
     const out = JSON.parse(textOf(await answered));
 
     expect(out).toMatchObject({ ok: false, status: "approval-required", value: { approvalId: "apr_world", approvalUrl: APPROVAL_URL } });

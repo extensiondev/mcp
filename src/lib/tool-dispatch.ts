@@ -558,7 +558,7 @@ export function installToolHandlers(server: Server, setup: ToolHandlerOptions): 
     async (request, ctx) =>
       clientRootsRequest(server, ctx.mcpReq) ??
       withCallProgress(request.params._meta?.progressToken, (notice) => ctx.mcpReq.notify(notice), () =>
-        answeredThroughClient({ client: clientOf(request.params.name, server, ctx), call: request.params, dispatch }) as Promise<CallToolResult | InputRequiredResult>,
+        answeredThroughClient({ client: clientOf(request.params.name, server, ctx), call: request.params, dispatch, signal: ctx.mcpReq.signal }) as Promise<CallToolResult | InputRequiredResult>,
       ),
   );
 }

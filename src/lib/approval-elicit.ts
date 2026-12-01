@@ -12,9 +12,10 @@ import crypto from "node:crypto";
 import { approvalPageUrl } from "./approval-open";
 import { APPROVAL_PENDING_STATUS, APPROVAL_REQUIRED_STATUS } from "./approval-outcome";
 import { waitingAsHanded } from "./approval-wait";
+import { callCanceled, unlessCanceled, withCallSignal } from "./call-cancel";
 import { reportProgress } from "./call-progress";
 import { isEnvelope } from "./envelope";
-import { outcomeClock, waitBound } from "./outcome-clock";
+import { HANDED_WAIT_SECONDS_DEFAULT, outcomeClock, underWaitDeadline, waitBound } from "./outcome-clock";
 import { isRow, text } from "./row";
 import { TOOL_POLICY } from "./tool-policy";
 
@@ -171,6 +172,13 @@ function actionOf(reply: unknown): string {
   return isRow(reply) ? text(reply.action) : "";
 }
 
+interface HandedCall {
+  client: ApprovalClient;
+  call: RebuiltCall;
+  dispatch: (call: RebuiltCall) => Promise<ToolFrame>;
+  signal?: AbortSignal;
+}
+
 /* @invariant A CLIENT THAT CAN SHOW A LINK IS HANDED THE APPROVAL PAGE, AND
  * THE ACT THEN FINISHES IN THE SAME CALL. A gated act answers approval-required
  * with the page a person approves at, and the agent has to call again with
@@ -182,9 +190,17 @@ function actionOf(reply: unknown): string {
  * input_required answer the client retries on 2026-07-28. Accept means only
  * that the person agreed to open the page, so the call then waits for the
  * decision with the wait an approvalId call with waitSeconds already has
- * (approval-wait.ts: the same poll, the same bound) and runs the act once it
- * is approved, answers the refusal when it was declined, and answers
- * approval-pending with the approvalId when the bound passes. A client that
+ * (approval-wait.ts: the same poll) and runs the act once it is approved,
+ * answers the refusal when it was declined, and answers approval-pending with
+ * the approvalId when the bound passes. The bound is the call's waitSeconds
+ * when it names one. When it names none it is HANDED_WAIT_SECONDS_DEFAULT,
+ * whether or not the call sent a progress token: the v2 SDK client ends a
+ * request after 60 seconds and resets that clock on progress only for a
+ * caller that passed resetTimeoutOnProgress, which is off by default and
+ * which no request shows this server, so the default leaves a default client
+ * time for the last poll and the act. A call the client canceled or timed
+ * out stops asking and waiting at once and never runs the act
+ * (call-cancel.ts). A client that
  * declines, cancels, fails or never answers gets the approval-required
  * envelope as it stands, so the approvalId call still finishes the act; on
  * the 2025 revisions the question and the wait share one bound, so the call
@@ -192,24 +208,25 @@ function actionOf(reply: unknown): string {
  * before. What a 2026-07-28 client echoes back is only a random handle to the
  * answer held here, good once and only for the same tool and arguments.
  */
-export async function answeredThroughClient(input: {
-  client: ApprovalClient;
-  call: RebuiltCall;
-  dispatch: (call: RebuiltCall) => Promise<ToolFrame>;
-}): Promise<ToolFrame | ApprovalInputRequired> {
+export function answeredThroughClient(input: HandedCall): Promise<ToolFrame | ApprovalInputRequired> {
+  return withCallSignal(input.signal, () => answeredUnderSignal(input));
+}
+
+async function answeredUnderSignal(input: HandedCall): Promise<ToolFrame | ApprovalInputRequired> {
   const { client, call, dispatch } = input;
   const args = call.arguments ?? {};
-  const boundSeconds = client.kind === "none" ? 0 : waitBound(args.waitSeconds);
+  const named = args.waitSeconds !== undefined && args.waitSeconds !== null;
+  const boundSeconds = client.kind === "none" ? 0 : named ? waitBound(args.waitSeconds) : underWaitDeadline(HANDED_WAIT_SECONDS_DEFAULT);
   if (client.kind === "none" || boundSeconds <= 0) return dispatch(call);
 
-  const onceDecided = (approvalId: string, seconds: number): Promise<ToolFrame> =>
-    waitingAsHanded(seconds, () => dispatch({ name: call.name, arguments: { ...args, approvalId } }));
+  const onceDecided = (approvalId: string, seconds: number, unrun: ToolFrame): Promise<ToolFrame> =>
+    callCanceled() ? Promise.resolve(unrun) : waitingAsHanded(seconds, () => dispatch({ name: call.name, arguments: { ...args, approvalId } }));
 
   if (client.kind === "round-trip" && client.state !== undefined) {
     const kept = takeHeld(client.state, call);
     if (!kept) return dispatch(call);
 
-    return actionOf(client.responses?.[APPROVAL_INPUT]) === "accept" ? onceDecided(kept.approvalId, boundSeconds) : kept.frame;
+    return actionOf(client.responses?.[APPROVAL_INPUT]) === "accept" ? onceDecided(kept.approvalId, boundSeconds, kept.frame) : kept.frame;
   }
 
   const first = await offering.run(true, () => dispatch(call));
@@ -226,10 +243,10 @@ export async function answeredThroughClient(input: {
 
   const asked = outcomeClock.now();
   reportProgress(`Waiting for the client to show the approval page for ${offer.approvalId}`);
-  const reply = await client.ask({ url: offer.url, message: offer.message }, boundSeconds * 1000).then(actionOf, () => "");
+  const reply = await unlessCanceled(client.ask({ url: offer.url, message: offer.message }, boundSeconds * 1000).then(actionOf, () => ""));
   if (reply !== "accept") return first;
 
-  const answer = await onceDecided(offer.approvalId, Math.max(0, boundSeconds - Math.round((outcomeClock.now() - asked) / 1000)));
+  const answer = await onceDecided(offer.approvalId, Math.max(0, boundSeconds - Math.round((outcomeClock.now() - asked) / 1000)), first);
   if (envelopeOf(answer.content[0]?.text ?? "")?.status !== APPROVAL_PENDING_STATUS) client.decided?.();
 
   return answer;
