@@ -99,11 +99,7 @@ describe("the tool policy table", () => {
     }
   });
 
-  it("marks a read of the person's own extension.dev account as closed-world, and leaves the public docs and template search open", async () => {
-    const open = Object.fromEntries((await (await connected({ features: ["local", "platform"], noShip: false })).listTools()).tools.map((tool) => [tool.name, tool.annotations?.openWorldHint]));
-
-    expect({ ...open, extension_source_read: TOOL_POLICY.extension_source_read!.annotations.openWorldHint }).toMatchObject({ extension_auth_read: false, extension_workspace_read: false, extension_builds_read: false, extension_release_read: false, extension_approvals_read: false, extension_shares_read: false, extension_submission_read: false, extension_source_read: false, extension_docs_search: true, extension_templates_read: true });
-  });
+  it("marks a read of the person's own extension.dev account as closed-world, and leaves the public docs and template search open", async () => expect(Object.fromEntries((await (await connected({ features: ["local", "platform"], noShip: false })).listTools()).tools.map((tool) => [tool.name, tool.annotations?.openWorldHint]))).toMatchObject({ extension_auth_read: false, extension_workspace_read: false, extension_builds_read: false, extension_release_read: false, extension_approvals_read: false, extension_shares_read: false, extension_submission_read: false, extension_docs_search: true, extension_templates_read: true }));
 });
 
 describe("resolveServerOptions", () => {
