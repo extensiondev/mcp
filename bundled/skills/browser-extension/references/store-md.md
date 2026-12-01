@@ -49,8 +49,8 @@ write (the rule above).
 
 Before writing a first `STORE.md`, call `extension_submission_read` with
 `action: "preflight"` when the tool is in the session. Called from the
-project's own directory it answers `value.readiness.listingDraft` (The
-listing draft, below): save the draft's `storeMd` as it is, write each
+project's own directory, or with `projectPath`, it answers
+`value.readiness.listingDraft` (The listing draft, below): save the draft's `storeMd` as it is, write each
 `agentWrites` line, and show the owner every `ownerAnswers` row. Write the
 file by hand, from the Structure below and the manifest, only when the tool
 is absent or its answer carries no draft.
@@ -76,6 +76,34 @@ These rules hold on both paths:
   | App Store age rating | the App Store age rating questionnaire |
   | App Store content rights | the App Store content rights declaration |
 
+- **The reply carries one block per owner row.** Each block has three
+  parts: the row, where that store asks it (the draft's `asks`, carried
+  through as the answer gives it; by hand, the table above) and that
+  row's own code facts (the draft's `codeFacts`), followed by the
+  question to the owner. Never one facts line for all the rows, and never
+  "the file lists them": a row shown without its facts is a row the owner
+  cannot answer. Two rows that share a fact each repeat it.
+
+  ```markdown
+  **Chrome data usage.** Asked on the Chrome Web Store Privacy tab: what
+  user data the extension handles, and the certifications.
+  Code facts: the manifest asks for `storage`, `contextMenus` and
+  `activeTab`; content scripts run on `<all_urls>`; no `fetch`,
+  `XMLHttpRequest`, `WebSocket`, `sendBeacon` or `EventSource` call in
+  `src/`.
+  What is your answer?
+  ```
+
+- **A row left as `TODO (owner)` keeps its code facts in the file.** Under
+  `## Privacy and data use`, write each open row as `TODO (owner)` and
+  list its code facts on the lines under it, on both paths. A section of
+  bare `TODO (owner)` rows gives the owner nothing to answer from.
+
+  ```markdown
+  - Chrome remote code: TODO (owner)
+    - Code fact: no `eval`, `new Function` or remote script in `src/`.
+  ```
+
 - **A code fact is a call-site finding.** It says what the manifest
   declares or where the source calls what, and names the file: "the
   manifest asks for `storage`, `contextMenus` and `activeTab`",
@@ -90,6 +118,15 @@ These rules hold on both paths:
   reviewer notes, the certification notes and the release notes carry none.
   A justification says what the permission is used for ("storage: saves
   the quotes the user picks") and stops there.
+- **Listing prose says what the extension does for the person, never
+  where data goes.** The `- Summary:`, the `- Description:` and the
+  release notes (the App Store's What's New) you draft make no claim about
+  where data is stored, sent, shared, synced or kept. That claim belongs
+  to the owner's data-use rows, and it enters listing prose only when the
+  owner states it, in the owner's words. Wrong: "Your quote is saved in
+  the extension." Right: "Save a quote with a right click and browse your
+  quotes in the popup." The code facts still go beside the owner rows as
+  above: this rule is about the prose, not the facts.
 - **Preparing a listing never changes manifest permissions.** When the code
   calls no API of a permission the manifest asks for, leave the manifest as
   it is, tell the owner the permission has no call site and where you
@@ -98,8 +135,10 @@ These rules hold on both paths:
 - **A declaration the manifest lacks is reported, not written.** When a
   store requires a manifest declaration that is absent, as Firefox Add-ons
   requires `data_collection_permissions` of a new add-on, say both halves
-  in the reply: the manifest lacks it, and the store requires it. Then
-  leave the answer to the owner.
+  in the reply: the manifest lacks it, and the store requires it. Quote
+  beside them the code facts the owner writes it from (the storage calls
+  with their file, the network call sites and the remote-code sites, or
+  where you searched and found none). Then leave the answer to the owner.
 - **An empty screenshots folder gets its capture call by name.** When
   `store/screenshots/<store>/` holds no file for a store that needs one,
   name the call that fills it in the reply: `extension_screenshot` with
@@ -121,7 +160,8 @@ Last updated: 2026-07-20
 
 Name, one-line summary, long description, category, screenshot list.
 Write user benefits, not implementation. "Highlights matching results
-on the page", never "Uses MutationObserver".
+on the page", never "Uses MutationObserver". No sentence here says where
+data is stored, sent, shared, synced or kept unless the owner stated it.
 
 ## Privacy and data use
 
@@ -139,7 +179,7 @@ write (see cross-browser.md).
 ### Permissions justification
 
 - tabs: reads the current tab URL to show per-site settings.
-- storage: persists user preferences locally.
+- storage: saves the user's preferences.
 - Host access to example.com (a content script on that site only): reads
   the page title to show it in the popup.
 
@@ -313,15 +353,17 @@ tell the person the submission is on its way.
 ## The listing draft
 
 `extension_submission_read` `preflight` (inputs `action`, `browsers`,
-`project`, `detail`; the tool lists no path input) also answers
+`project`, `projectPath`, `detail`) also answers
 `value.readiness.listingDraft` when the server read the project's code on
-this machine. With no path, the server reads the client's directory (its
+this machine. `projectPath` is the extension's folder, the one that holds
+`manifest.json` or `package.json`. With no path, the server reads the client's directory (its
 single MCP root, else the server's working directory) when that directory
 itself holds `src/manifest.json` or `manifest.json` and is not another
 project's folder, and names the directory it read in `warnings`; it tries
 no folder above or below. An answer without the draft means the server
-read no project folder: write `STORE.md` from the shape above and the
-manifest, and put every data-use and privacy row to the owner yourself
+read no project folder: pass `projectPath` (the extension project root)
+and call again. Only when that answer has no draft either, write
+`STORE.md` from the shape above and the manifest, and put every data-use and privacy row to the owner yourself
 (Writing the first file, above). The draft writes nothing;
 it hands the agent the file to save, the lines to write and the rows to put
 to the owner:
