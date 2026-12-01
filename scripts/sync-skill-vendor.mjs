@@ -12,6 +12,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { skillEntry } from "@modelcontextprotocol/server/ext/skills";
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkgRoot = path.resolve(here, "..");
 
@@ -102,7 +104,19 @@ function metadataVersion(text) {
   return found ? found[1].trim().replace(/^(["'])(.*)\1$/, "$2") : "";
 }
 
-function problemsOf(vendorDir, source) {
+async function servedRefusal(name, dir, files) {
+  try {
+    await skillEntry(name, Object.fromEntries(files.map((rel) => [rel, fs.readFileSync(path.join(dir, rel))])));
+
+    return "";
+  } catch (error) {
+    const lines = String(error instanceof Error ? error.message : error).split("\n").map((line) => line.trim()).filter(Boolean);
+
+    return (lines.length > 1 ? lines.slice(1) : lines).join("; ");
+  }
+}
+
+async function problemsOf(vendorDir, source) {
   const pinPath = path.join(vendorDir, PIN_FILE);
   const inside = path.relative(pkgRoot, vendorDir);
   const where = (rel) => path.join(inside.startsWith("..") ? vendorDir : inside, rel).split(path.sep).join("/");
@@ -160,13 +174,19 @@ function problemsOf(vendorDir, source) {
     if (named !== name) {
       problems.push(`${where(`${name}/SKILL.md`)} names the skill "${named}" in its frontmatter, and a served skill's folder and name have to match; rename one in the skill repository, then run ${SYNC_COMMAND} again.`);
     }
+
+    const refusal = fs.existsSync(manifest) ? await servedRefusal(name, dir, onDisk) : "";
+
+    if (refusal) {
+      problems.push(`${where(`${name}/SKILL.md`)} is a skill the server would refuse to serve (${refusal}); fix its frontmatter in the skill repository, then run ${SYNC_COMMAND} again.`);
+    }
   }
 
   return problems;
 }
 
-function check(vendorDir, source) {
-  const problems = problemsOf(vendorDir, source);
+async function check(vendorDir, source) {
+  const problems = await problemsOf(vendorDir, source);
 
   if (problems.length === 0) return true;
 
@@ -177,7 +197,7 @@ function check(vendorDir, source) {
   return false;
 }
 
-function sync(vendorDir, source, rev) {
+async function sync(vendorDir, source, rev) {
   const resolved = git(source, ["rev-parse", "--verify", `${rev}^{commit}`]);
 
   if (resolved === null) throw new Error(`${source} is not a checkout of ${REPOSITORY} that holds ${rev}; pass --source with the skill checkout and --commit with a commit it has fetched.`);
@@ -211,7 +231,7 @@ function sync(vendorDir, source, rev) {
   return check(vendorDir, source);
 }
 
-function main() {
+async function main() {
   const vendorDir = path.resolve(option("vendor") ?? path.join(pkgRoot, "bundled/skills"));
   const named = option("source");
   const source = path.resolve(named ?? path.join(pkgRoot, "../skill"));
@@ -222,7 +242,7 @@ function main() {
 }
 
 try {
-  process.exitCode = main() ? 0 : 1;
+  process.exitCode = (await main()) ? 0 : 1;
 } catch (error) {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
   process.exitCode = 1;

@@ -15,7 +15,7 @@ import path from "node:path";
 import { Client, InMemoryTransport, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { createServer } from "../index";
 import { NO_SKILL_ENV, SKILLS_EXTENSION } from "../lib/skills";
@@ -34,18 +34,28 @@ const filesUnder = (dir: string, base = ""): string[] =>
 
 const vendored = (rel: string) => fs.readFileSync(path.join(vendor, NAME, rel));
 
-async function connected(era: (typeof ERAS)[number]["era"]): Promise<Client> {
+const made: string[] = [];
+
+function temporary(prefix: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+
+  made.push(dir);
+
+  return dir;
+}
+
+async function connected(era: (typeof ERAS)[number]["era"], server: typeof createServer = createServer): Promise<Client> {
   if (era === "legacy") {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "skill-probe", version: "0.0.0" });
 
-    await createServer().connect(serverTransport);
+    await server().connect(serverTransport);
     await client.connect(clientTransport);
 
     return client;
   }
 
-  const handler = createMcpHandler(() => createServer());
+  const handler = createMcpHandler(() => server());
   const client = new Client({ name: "skill-probe", version: "0.0.0" }, { versionNegotiation: { mode: { pin: "2026-07-28" } } });
 
   await client.connect(new StreamableHTTPClientTransport(new URL("http://skills.test/mcp"), { fetch: (url, init) => handler.fetch(new Request(url, init)) }));
@@ -53,7 +63,14 @@ async function connected(era: (typeof ERAS)[number]["era"]): Promise<Client> {
   return client;
 }
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+afterAll(() => {
+  for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
+});
 
 describe("the server serves the browser-extension skill it carries through the MCP Skills extension", () => {
   it.each(ERAS)("lists the skill to a $revision client with the digest and size of each vendored file, and every read verifies against them", async ({ era, revision }) => {
@@ -109,12 +126,41 @@ describe("the server serves the browser-extension skill it carries through the M
   });
 });
 
+describe("a carried skill that cannot be read fails alone", () => {
+  it.each(ERAS)("keeps the four documents listed and readable for a $revision client, says why on a skill read and once on stderr, and serves the skill once its files are back", async ({ era }) => {
+    vi.stubEnv(NO_SKILL_ENV, "");
+    vi.resetModules();
+
+    const fresh = await import("../index");
+    const read = fs.readFileSync;
+    const lost = vi.spyOn(fs, "readFileSync").mockImplementation(((file: fs.PathOrFileDescriptor, ...rest: unknown[]) => {
+      if (String(file).startsWith(path.join(vendor, NAME, "references"))) throw new Error(`ENOENT: no such file or directory, open '${String(file)}'`);
+
+      return (read as (...args: unknown[]) => unknown)(file, ...rest);
+    }) as typeof fs.readFileSync);
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const client = await connected(era, fresh.createServer);
+    const said = /could not be read, so no skill is served: ENOENT: no such file or directory.* Install the package again/;
+
+    expect((await client.listResources()).resources.map((resource) => resource.uri.split("://")[0])).toEqual(Array(4).fill("extension-dev"));
+    expect(((await client.readResource({ uri: "extension-dev://reference/store-md" })).contents[0] as { text: string }).text).toContain("STORE.md");
+    await expect(client.readResource({ uri: SKILL_URI })).rejects.toThrow(said);
+    await expect(new SkillsClient(client).list()).rejects.toThrow(said);
+    expect(stderr.mock.calls.filter(([line]) => String(line).startsWith("[extension-mcp] The skill this package carries"))).toHaveLength(1);
+
+    lost.mockRestore();
+
+    expect((await client.listResources()).resources.map((resource) => resource.uri)).toContain(SKILL_URI);
+    expect((await new SkillsClient(client).list()).skills.map((skill) => skill.uri)).toEqual([SKILL_URI]);
+  });
+});
+
 describe("the vendored skill is the skill repository's files at the commit the pin records", () => {
   const script = path.join(root, "scripts", "sync-skill-vendor.mjs");
-  const check = (dir: string) => spawnSync(process.execPath, [script, "--check", "--vendor", dir, "--source", fs.mkdtempSync(path.join(os.tmpdir(), "no-skill-checkout-"))], { encoding: "utf8" });
+  const check = (dir: string) => spawnSync(process.execPath, [script, "--check", "--vendor", dir, "--source", temporary("no-skill-checkout-")], { encoding: "utf8" });
 
   const copy = (change: (dir: string, repin: (rel: string) => void) => void): string => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "skill-vendor-"));
+    const dir = temporary("skill-vendor-");
 
     fs.cpSync(vendor, dir, { recursive: true });
     change(path.join(dir, NAME), (rel) => {
@@ -164,6 +210,14 @@ describe("the vendored skill is the skill repository's files at the commit the p
         }
       },
       says: /browser-extension is \d{6} bytes, over the 400000 bytes Claude Code loads per served skill/,
+    },
+    {
+      title: "frontmatter the server would refuse to serve",
+      change: (dir: string, repin: (rel: string) => void) => {
+        fs.writeFileSync(path.join(dir, "SKILL.md"), fs.readFileSync(path.join(dir, "SKILL.md"), "utf8").replace(/^description: .+$/m, "summary: none"));
+        repin("SKILL.md");
+      },
+      says: /browser-extension\/SKILL\.md is a skill the server would refuse to serve \(browser-extension: SKILL\.md frontmatter must contain string "name" and "description"\); fix its frontmatter in the skill repository/,
     },
   ])("fails the check with one sentence that names what to do for $title", ({ change, says }) => {
     const { status, stderr } = check(copy(change));

@@ -136,7 +136,10 @@ function bundledSkills(): ReturnType<typeof servedSkills> {
  * it under skill://<name>/, listed or not, as the bytes the package
  * carries. The four extension-dev:// documents keep their order and come
  * first. With the skill off, the list and the reads are what they were
- * before the server carried a skill.
+ * before the server carried a skill. A skill folder that cannot be read
+ * never takes those four documents with it: the list answers them without
+ * the skill, a read of one of them never waits on the skill, and only a read
+ * of a skill:// address answers the skill's own error.
  */
 export function installResourceHandlers(server: Server): void {
   const skills = bundledSkills();
@@ -146,13 +149,21 @@ export function installResourceHandlers(server: Server): void {
   server.setRequestHandler("resources/list", async () => ({
     resources: [
       ...RESOURCES.map(({ uri, name, title, description, mimeType }) => ({ uri, name, title, description, mimeType })),
-      ...(skills ? (await skills()).listed : []),
+      ...(skills ? await skills().then((catalog) => catalog.listed, () => []) : []),
     ],
   }));
 
   server.setRequestHandler("resources/read", async (request) => {
     const { uri } = request.params;
-    const catalog = skills ? await skills() : null;
+    const own = RESOURCES.some((entry) => entry.uri === uri);
+    const catalog =
+      skills && !own
+        ? await skills().catch((error) => {
+            if (uri.startsWith("skill://")) throw error;
+
+            return null;
+          })
+        : null;
     const text = catalog?.files.get(uri);
 
     return { contents: [text === undefined ? readResource(uri, catalog?.listed.map((entry) => entry.uri)) : { uri, mimeType: SKILL_MIME_TYPE, text }] };

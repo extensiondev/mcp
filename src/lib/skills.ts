@@ -12,6 +12,8 @@ import path from "node:path";
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 import { skillEntry } from "@modelcontextprotocol/server/ext/skills";
 
+import { name as PACKAGE_NAME } from "../../package.json";
+
 import type { Server, StandardSchemaV1 } from "@modelcontextprotocol/server";
 import type { Skill } from "@modelcontextprotocol/server/ext/skills";
 
@@ -42,6 +44,20 @@ export interface SkillCatalog {
 export type SkillCatalogReader = () => Promise<SkillCatalog>;
 
 const catalogs = new Map<string, Promise<SkillCatalog>>();
+const logged = new Set<string>();
+
+function unreadable(root: string, error: unknown): ProtocolError {
+  const lines = String(error instanceof Error ? error.message : error).split("\n").map((line) => line.trim()).filter(Boolean);
+  const why = (lines.length > 1 ? lines.slice(1) : lines).join("; ");
+  const said = `The skill this package carries under ${root} could not be read, so no skill is served: ${why.endsWith(".") ? why.slice(0, -1) : why}. The tools, the prompts and the extension-dev:// documents are not affected. Install the package again (npx -y ${PACKAGE_NAME}@latest) to restore the skill.`;
+
+  if (!logged.has(root)) {
+    logged.add(root);
+    process.stderr.write(`[extension-mcp] ${said}\n`);
+  }
+
+  return new ProtocolError(ProtocolErrorCode.InternalError, said);
+}
 
 function skillFolders(root: string): string[] {
   try {
@@ -97,7 +113,12 @@ async function readCatalog(root: string): Promise<SkillCatalog> {
  * because the plugin pins a server version, and an older server refuses a
  * flag it does not know while it ignores a variable. A package folder that
  * lost bundled/skills answers null as well, so the capability is never
- * declared over an empty folder.
+ * declared over an empty folder. A folder that is there but cannot be read
+ * as a skill (a file lost in a partial install, frontmatter the SDK refuses)
+ * fails only the skill: every read of the catalog answers one clear error,
+ * the failure is written to stderr once, and the rejected read is not kept,
+ * so the next call reads the folder again and serves the skill once it is
+ * whole.
  */
 export function servedSkills(packageDir: string, env: Env = process.env): SkillCatalogReader | null {
   const off = String(env[NO_SKILL_ENV] ?? "").trim().toLowerCase();
@@ -109,7 +130,13 @@ export function servedSkills(packageDir: string, env: Env = process.env): SkillC
   if (skillFolders(root).length === 0) return null;
 
   return () => {
-    const known = catalogs.get(root) ?? readCatalog(root);
+    const known =
+      catalogs.get(root) ??
+      readCatalog(root).catch((error) => {
+        catalogs.delete(root);
+
+        throw unreadable(root, error);
+      });
 
     catalogs.set(root, known);
 
