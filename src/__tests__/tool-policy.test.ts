@@ -100,15 +100,9 @@ describe("the tool policy table", () => {
   });
 
   it("marks a read of the person's own extension.dev account as closed-world, and leaves the public docs and template search open", async () => {
-    const listed = (await (await connected({ features: ["local", "platform"], noShip: false })).listTools()).tools;
-    const hint = (name: string) => listed.find((tool) => tool.name === name)!.annotations?.openWorldHint;
+    const open = Object.fromEntries((await (await connected({ features: ["local", "platform"], noShip: false })).listTools()).tools.map((tool) => [tool.name, tool.annotations?.openWorldHint]));
 
-    for (const name of ["extension_auth_read", "extension_workspace_read", "extension_builds_read", "extension_release_read", "extension_approvals_read", "extension_shares_read", "extension_submission_read"]) {
-      expect(hint(name), name).toBe(false);
-    }
-
-    expect(TOOL_POLICY.extension_source_read!.annotations.openWorldHint).toBe(false);
-    expect([hint("extension_docs_search"), hint("extension_templates_read")]).toEqual([true, true]);
+    expect({ ...open, extension_source_read: TOOL_POLICY.extension_source_read!.annotations.openWorldHint }).toMatchObject({ extension_auth_read: false, extension_workspace_read: false, extension_builds_read: false, extension_release_read: false, extension_approvals_read: false, extension_shares_read: false, extension_submission_read: false, extension_source_read: false, extension_docs_search: true, extension_templates_read: true });
   });
 });
 
