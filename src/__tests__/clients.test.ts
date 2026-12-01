@@ -36,6 +36,20 @@ describe("buildRecipe", () => {
     expect(recipe("cursor").config!.path).toBe(".cursor/mcp.json");
   });
 
+  it("gives Grok Build its own add command for the local and the hosted server, and says the Cursor link and file are the older Cursor app's", () => {
+    const grok = recipe("cursor");
+
+    expect(grok.command).toBe("grok mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform --project acme/app");
+    expect(recipe("cursor", "local").command).toBe("grok mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local");
+    expect(grok.hosted!.command).toBe("grok mcp add --transport http extension-dev https://mcp.extension.dev/mcp");
+    expect(grok.note).toMatch(/grok mcp add.+~\/\.grok\/config\.toml.+grok mcp list.+startup_timeout_sec = \d+.+\[mcp_servers\.extension-dev\]/);
+    expect(Number(/startup_timeout_sec = (\d+)/.exec(grok.note!)?.[1])).toBeGreaterThanOrEqual(60);
+
+    for (const note of [grok.note!, grok.hosted!.note!]) {
+      expect(note).toMatch(/install link and the \.cursor\/mcp\.json block are for the older Cursor app.+grok mcp list leaves it out.+does not start.+trust/);
+    }
+  });
+
   it("pins the project and adds --no-ship for the no-ship reach", () => {
     expect(recipe("claude-code", "no-ship").command).toBe(
       "claude mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform --project acme/app --no-ship",
