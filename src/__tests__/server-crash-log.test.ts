@@ -73,12 +73,9 @@ function newestSource(dir: string): number {
 
 function builtServer(): void {
   const built = fs.statSync(path.join(repo, "dist", "module.js"), { throwIfNoEntry: false });
+  const state = !built ? "missing" : built.mtimeMs < newestSource(path.join(repo, "src")) ? "older than a file under src" : "";
 
-  if (built && built.mtimeMs >= newestSource(path.join(repo, "src"))) return;
-
-  const compile = spawnSync("pnpm", ["compile"], { cwd: repo, encoding: "utf8" });
-
-  expect(compile.status, `the test starts the built server and pnpm compile could not build it: ${compile.stderr}`).toBe(0);
+  if (state) throw new Error(`This test starts the built server and dist/module.js is ${state}. Run pnpm compile, then run the test again.`);
 }
 
 function records(): ServerLogRecord[] {
@@ -205,7 +202,7 @@ describe("a script that measures the server runs it under a scratch config direc
 describe("the built server answers the protocol era its client opens with, from one stdio process", () => {
   const bin = path.join(repo, "bin", "extension-mcp.js");
 
-  beforeAll(builtServer, 180_000);
+  beforeAll(builtServer);
 
   const scratchEnv = (): Record<string, string> => {
     const config = tmp("mcp-era-config-");
