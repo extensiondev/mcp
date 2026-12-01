@@ -11,14 +11,18 @@ import type * as TemplatesCacheModule from "../lib/templates-cache";
 
 type Row = { slug: string; surfaces?: string[]; uiFramework?: string; keyFiles?: string[]; files?: string[] };
 const rows = (snapshot as { templates: Row[] }).templates;
+const catalog = vi.hoisted(() => ({ unreadable: false }));
 
 vi.mock("../lib/templates-cache", async (importOriginal) => {
   const actual = await importOriginal<typeof TemplatesCacheModule>();
 
   return {
     ...actual,
-    listTemplates: async (filters?: { surface?: string }) =>
-      rows.filter((t) => !filters?.surface || (t.surfaces ?? []).includes(filters.surface)),
+    listTemplates: async (filters?: { surface?: string }) => {
+      if (catalog.unreadable) throw new Error("catalog unreadable");
+
+      return rows.filter((t) => !filters?.surface || (t.surfaces ?? []).includes(filters.surface));
+    },
     getTemplateBySlug: async (slug: string) => rows.find((t) => t.slug === slug),
   };
 });
@@ -37,6 +41,7 @@ function project(manifest: Record<string, unknown>): string {
 }
 
 afterEach(() => {
+  catalog.unreadable = false;
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -98,10 +103,21 @@ describe("the plan ends at a build and follows the project", () => {
     expect(rows.find((t) => t.slug === out.value.referenceTemplate.slug)?.uiFramework).toBe("");
   });
 
-  it("writes an options surface and names the stand-in's framework when no template matches", async () => {
+  it("names the surface with no article that depends on its name when no template matches", async () => {
     const out = JSON.parse(await addFeature.handler({ projectPath: project(plain), feature: "options", framework: "solid" }));
 
-    expect(out.warnings.join("\n")).toMatch(/No solid template in the catalog ships an options surface; \S+ \((vanilla|react|vue|svelte|preact)\) is referenced/);
+    expect(out.warnings.join("\n")).toMatch(/No solid template in the catalog ships the options surface; \S+ \((vanilla|react|vue|svelte|preact)\) is referenced/);
+  });
+
+  it.each([
+    ["options", "options"],
+    ["popup", "action"],
+  ])("names the %s surface with no article that depends on its name when the catalog cannot be read", async (feature, surface) => {
+    catalog.unreadable = true;
+
+    const out = JSON.parse(await addFeature.handler({ projectPath: project(plain), feature, framework: "solid" }));
+
+    expect(out.warnings).toContain(`The template catalog could not be read, so whether a template ships the ${surface} surface is unknown.`);
   });
 
   it("proposes JavaScript files for a project with no tsconfig and no TypeScript sources", async () => {

@@ -208,11 +208,11 @@ export async function handler(args: {
         templateSlug = pick.slug;
 
         if (!exact) {
-          referenceNote = `No ${framework} template in the catalog ships ${/^[aeiou]/.test(featureDir) ? "an" : "a"} ${featureDir} surface; ${pick.slug} (${pick.uiFramework || "vanilla"}) is referenced for the surface wiring only.`;
+          referenceNote = `No ${framework} template in the catalog ships the ${featureDir} surface; ${pick.slug} (${pick.uiFramework || "vanilla"}) is referenced for the surface wiring only.`;
         }
       }
     } catch {
-      referenceNote = `The template catalog could not be read, so whether a template ships a ${featureDir} surface is unknown.`;
+      referenceNote = `The template catalog could not be read, so whether a template ships the ${featureDir} surface is unknown.`;
     }
   }
 
