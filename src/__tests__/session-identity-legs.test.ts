@@ -188,7 +188,7 @@ describe("the six legs that terminate at www, their header names spelled as www 
     });
 
     const res = await fetchRegistryJson(
-      "https://registry.extension.dev/api/registry/acme/widget/x.json",
+      "https://registry.extension.land/acme/widget/_extension-dev/x.json",
       fetchImpl as any,
       {
         ref: { workspace: "acme", project: "widget" },

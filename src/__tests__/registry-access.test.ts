@@ -348,3 +348,52 @@ describe("private projects", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a read that carries the grant never sends it off the registry", () => {
+  const OTHER_BASE = "https://files.example.org/reg";
+  const MOVED = "https://registry.extension.land/acme/widget/_extension-dev/moved.json";
+  const ELSEWHERE = "https://cdn.example.net/acme/widget/channels.json";
+
+  afterEach(() => void delete process.env.EXTENSION_DEV_REGISTRY_URL);
+
+  async function readThrough(from: string, to: string, registry?: string) {
+    if (registry) process.env.EXTENSION_DEV_REGISTRY_URL = registry;
+
+    const calls: Array<{ href: string; bearer: string }> = [];
+
+    const answer = async (href: string, init: any, followed: number): Promise<Response> => {
+      calls.push({ href, bearer: bearerOf(init) });
+
+      if (href.includes("/api/access-grant")) return jsonResponse({ token: "short-lived-token", expiresAt: Math.floor(Date.now() / 1000) + 600 });
+      if (href === ELSEWHERE) return jsonResponse({ "chrome-stable": { sha: "abc1234" } });
+      if (!bearerOf(init)) return jsonResponse({ message: "unauthorized" }, 401);
+      if (href !== from) return jsonResponse({ "chrome-stable": { sha: "abc1234" } });
+      if (init.redirect === "manual") return new Response(null, { status: 302, headers: { location: to } });
+      if (followed >= 20) throw new TypeError("fetch failed: redirect count exceeded");
+
+      return answer(to, init, followed + 1);
+    };
+
+    const fetchImpl = ((url: any, init?: any) => answer(String(url), init, 0)) as typeof fetch;
+    const tokens = new RegistryAccessTokens({ fetchImpl });
+    const read = () => fetchRegistryJson(from, fetchImpl, { ref: REF, tokens });
+
+    return { results: [await read(), await read()], sent: (href: string) => calls.filter((call) => call.href === href).map((call) => call.bearer) };
+  }
+
+  it.each([
+    { hop: "to another origin is asked with no Authorization header", from: URL_UNDER_TEST, to: ELSEWHERE, ok: true, bearers: ["", ""] },
+    { hop: "that stays under the registry's address keeps the grant", from: URL_UNDER_TEST, to: MOVED, ok: true, bearers: ["short-lived-token", "short-lived-token"] },
+    { hop: "to the registry's origin outside its base path is asked with no Authorization header", from: `${OTHER_BASE}/acme/widget/_extension-dev/channels.json`, to: "https://files.example.org/other/channels.json", registry: OTHER_BASE, ok: false, bearers: ["", "", ""] },
+  ])("a redirect $hop", async ({ from, to, registry, ok, bearers }) => {
+    const { results, sent } = await readThrough(from, to, registry);
+    expect(sent(to)).toEqual(bearers);
+    expect(results.map((result) => result.ok)).toEqual([ok, ok]);
+  });
+
+  it("a redirect loop is followed three hops and then reported as a refused read", async () => {
+    const { results, sent } = await readThrough(URL_UNDER_TEST, URL_UNDER_TEST);
+    expect(results[0]).toMatchObject({ ok: false, status: 302, message: `${URL_UNDER_TEST} returned 302 even with an access token` });
+    expect(sent(URL_UNDER_TEST)).toEqual(["", ...Array(4).fill("short-lived-token"), ...Array(4).fill("short-lived-token")]);
+  });
+});

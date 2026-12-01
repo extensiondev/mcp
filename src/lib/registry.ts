@@ -197,6 +197,56 @@ function refusalResult(
   };
 }
 
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+export const REGISTRY_REDIRECT_HOPS = 3;
+
+function underRegistry(url: URL, api?: string): boolean {
+  try {
+    const base = new URL(registryBase(api));
+    const under = base.pathname.endsWith("/") ? base.pathname : `${base.pathname}/`;
+
+    return base.origin === url.origin && (url.pathname === base.pathname || url.pathname.startsWith(under));
+  } catch {
+    return false;
+  }
+}
+
+/* @invariant A REGISTRY GRANT NEVER FOLLOWS A REDIRECT OFF THE REGISTRY. A
+ * runtime that follows a redirect by itself decides by itself whether the
+ * authorization header goes along, so a read that carries a grant is sent
+ * with redirects off and each hop is taken here by hand: a hop that stays
+ * under the registry's own address keeps the grant, a hop to anywhere else
+ * is asked with no authorization header at all, and after three hops the
+ * redirect is handed back as the answer, which the reader reports as a
+ * refused read. The hosted server's fetch wrapper holds the same rule.
+ */
+async function grantedRead(fetchImpl: typeof fetch, url: string, token: string, api?: string): Promise<Response> {
+  let target = new URL(url);
+  let href = url;
+
+  for (let hop = 0; ; hop += 1) {
+    const res = await fetchImpl(href, { ...(underRegistry(target, api) ? accessTokenInit(token) : {}), redirect: "manual" });
+    const location = REDIRECT_STATUSES.has(res.status) ? res.headers.get("location") : null;
+
+    if (!location || hop >= REGISTRY_REDIRECT_HOPS) return res;
+
+    let next: URL;
+
+    try {
+      next = new URL(location, target);
+    } catch {
+      return res;
+    }
+
+    if (next.protocol !== "https:" && next.protocol !== target.protocol) return res;
+
+    await res.body?.cancel().catch(() => undefined);
+    target = next;
+    href = next.toString();
+  }
+}
+
 async function fetchRegistry(
   url: string,
   fetchImpl: typeof fetch,
@@ -210,7 +260,7 @@ async function fetchRegistry(
   let res: Response;
 
   try {
-    res = cached ? await fetchImpl(url, accessTokenInit(cached)) : await fetchImpl(url);
+    res = cached ? await grantedRead(fetchImpl, url, cached, options?.api) : await fetchImpl(url);
   } catch (err: any) {
     return { ok: false, message: `Could not reach ${url}: ${err?.message || err}` };
   }
@@ -247,7 +297,7 @@ async function fetchRegistry(
   let retried: Response;
 
   try {
-    retried = await fetchImpl(url, accessTokenInit(grant.token));
+    retried = await grantedRead(fetchImpl, url, grant.token, options?.api);
   } catch (err: any) {
     return { ok: false, message: `Could not reach ${url}: ${err?.message || err}` };
   }
