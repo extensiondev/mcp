@@ -14,6 +14,7 @@ import { bindApprovalProject } from "./approval-record";
 import { withAnsweredProject, withApprovalLogin } from "./approval-scope";
 import { withCallProgress } from "./call-progress";
 import { withCallWaits } from "./call-waits";
+import { clientRootsRequest } from "./client-roots";
 import { ENVELOPE_OUTPUT_SCHEMA, envelope } from "./envelope";
 import { appendWarnings } from "./envelope-warnings";
 import { argumentFailure } from "./exec";
@@ -548,7 +549,9 @@ export function installToolHandlers(server: Server, setup: ToolHandlerOptions): 
     tools: (await surface.list()).map(listedToolEntry) as Tool[],
   }));
 
-  server.setRequestHandler("tools/call", async (request, ctx) =>
-    withCallProgress(request.params._meta?.progressToken, (notice) => ctx.mcpReq.notify(notice), () => dispatch(request.params)),
+  server.setRequestHandler(
+    "tools/call",
+    async (request, ctx) =>
+      clientRootsRequest(server, ctx.mcpReq) ?? withCallProgress(request.params._meta?.progressToken, (notice) => ctx.mcpReq.notify(notice), () => dispatch(request.params)),
   );
 }

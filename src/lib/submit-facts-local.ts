@@ -109,22 +109,53 @@ export function storeMdSourceNote(args: SubmitFactsArgs): string | null {
 }
 
 const SUBMIT_COMMANDS = new Set(["extension_submit", "extension_submit_check"]);
-const clientFilled = new WeakSet<object>();
+const clientFilled = new WeakMap<object, string>();
+const clientUnread = new WeakMap<object, string>();
 
+function manifestIn(dir: string): string | null {
+  return ["src/manifest.json", "manifest.json"].find((file) => fs.statSync(path.join(dir, file), { throwIfNoEntry: false })?.isFile()) ?? null;
+}
+
+const CLIENT_DIRECTORY_HOLDS: Record<string, (dir: string) => string | null> = {
+  "sync-listing": (dir) => (fs.existsSync(path.join(dir, STORE_MD_FILENAME)) ? STORE_MD_FILENAME : null),
+  preflight: manifestIn,
+};
+
+/* @invariant A SUBMIT READ WITH NO projectPath READS THE CLIENT'S DIRECTORY
+ * ONLY WHEN THAT DIRECTORY IS THE PROJECT, AND SAYS WHICH WAY IT WENT.
+ * sync-listing takes the directory that holds its own STORE.md, preflight
+ * the one that holds an extension manifest, and the answer names the
+ * directory read. A preflight that found no such directory read no folder
+ * at all, so its answer says the listing draft and the folder's facts are
+ * absent and names the input that supplies them. No other folder is tried,
+ * a folder above or below the client's included.
+ */
 export function withClientProjectPath<T extends Record<string, unknown>>(command: string, args: T): T {
-  if (!SUBMIT_COMMANDS.has(command) || text(args.action) !== "sync-listing" || text(args.projectPath)) return args;
+  const action = text(args.action);
+  const holds = SUBMIT_COMMANDS.has(command) && !text(args.projectPath) ? CLIENT_DIRECTORY_HOLDS[action] : undefined;
+  if (!holds) return args;
 
   const dir = clientProjectDir();
-  if (!dir || !fs.existsSync(path.join(dir, STORE_MD_FILENAME))) return args;
+  const held = dir ? holds(dir) : null;
+
+  if (!dir || !held) {
+    if (action !== "preflight") return args;
+
+    const unread = { ...args };
+    const where = dir ? `the client's directory ${dir} holds no extension manifest` : "the client names no single directory";
+    clientUnread.set(unread, `No project folder was read: projectPath was omitted and ${where}, so readiness.listingDraft and the folder's ${STORE_MD_FILENAME}, icon and manifest facts are absent. Pass projectPath, the extension project root, to read them.`);
+
+    return unread;
+  }
 
   const filled = { ...args, projectPath: dir };
-  clientFilled.add(filled);
+  clientFilled.set(filled, `projectPath was omitted, so ${action} read the client's directory ${dir}, which holds ${held}.`);
 
   return filled;
 }
 
 export function clientProjectPathNote(args: object): string | null {
-  return clientFilled.has(args) ? `projectPath was omitted, so sync-listing read the client's directory ${text((args as SubmitFactsArgs).projectPath)}, which holds ${STORE_MD_FILENAME}.` : null;
+  return clientFilled.get(args) ?? clientUnread.get(args) ?? null;
 }
 
 export function noClientStoreMdNote(): string {

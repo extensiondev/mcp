@@ -13,10 +13,13 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { Server } from "@modelcontextprotocol/server";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { clientDirs, setClientRoots } from "../lib/client-roots";
+import { clientDirs, clientRoots, setClientRoots, watchClientRoots } from "../lib/client-roots";
 import { resolveCredential } from "../lib/credential-source";
 import { credentialKey, credentialsPath, writeCredentials } from "../lib/credentials";
 import { okOrRefusal, reframed } from "../lib/envelope";
@@ -34,7 +37,8 @@ import { ATTACH_SLOTS, attachSlot, checkRequest, debugPortOf, serveAttachOnce, s
 import { headlessFromProcesses } from "../lib/guided-window";
 import { workspaceConnectAnswer } from "../lib/store-connection";
 import { AMO_ADDON_API, bundledToolsDir, crxIdOf, readBundleRecord, readCrx3, resolveToolsExtension, treeSha256 } from "../lib/tools-extension";
-import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
+import { createToolDispatcher, installToolHandlers, type ToolModule } from "../lib/tool-dispatch";
+import { tools as listedTools } from "../lib/tool-registry";
 import * as builds from "../tools/builds";
 import * as releaseStatus from "../tools/release-status";
 import * as kernel from "../kernel";
@@ -472,6 +476,85 @@ describe("ledger 252: with several logins stored, an unpinned platform call neve
 
     expect(two.status).toBe("project-ambiguous");
     expect(lane.sentAnything()).toBe(false);
+  });
+
+  it.each([
+    { mode: "legacy", roots: true, served: "its roots/list request", requests: 1, calls: 2 },
+    { mode: "auto", roots: true, served: "an input request on the first tool call", requests: 0, calls: 3 },
+    { mode: "auto", roots: false, served: "nothing, so the working directory", requests: 0, calls: 2 },
+  ] as const)("a watched server in $mode mode learns a client's one folder (roots offered: $roots) through $served", async ({ mode, roots, requests, calls }) => {
+    otherProcessesSignIn("hands-free", "soccer-analysis");
+    const root = extensionDir("lance", "soccer-analysis");
+    clientDirs.cwd = () => extensionDir("hands-free", "hands-free");
+    const [near, far] = InMemoryTransport.createLinkedPair();
+    const wire: Array<{ method?: string }> = [];
+
+    for (const side of [near, far]) {
+      const send = side.send.bind(side);
+
+      side.send = async (message, options) => {
+        wire.push(message as { method?: string });
+
+        return send(message, options);
+      };
+    }
+
+    const client = new Client({ name: "roots-probe", version: "0.0.0" }, { versionNegotiation: { mode }, ...(roots ? { capabilities: { roots: {} } } : {}) });
+    const served = serveStdio(
+      ({ era }) => {
+        const server = new Server({ name: "roots-probe-server", version: "0.0.0" }, { capabilities: { tools: {} } });
+        installToolHandlers(server, { tools: [forwardable(builds as unknown as ToolModule)], options: { features: ["local", "platform"], noShip: false } });
+        watchClientRoots(server, era);
+
+        return server;
+      },
+      { transport: far },
+    );
+
+    if (roots) client.setRequestHandler("roots/list", async () => ({ roots: [{ uri: pathToFileURL(root).href }] }));
+
+    await client.connect(near);
+
+    try {
+      if (mode === "legacy") await vi.waitFor(() => expect(clientRoots()).toEqual([root]));
+
+      const ask = async () => JSON.parse(((await client.callTool({ name: "extension_builds", arguments: { limit: 3, api: API } })).content as Array<{ text: string }>)[0]?.text ?? "{}");
+      const answers = [await ask(), await ask()];
+
+      expect(answers.map((out) => out.value?.answeredFor)).toEqual(Array(2).fill(roots ? "cezaraugusto/soccer-analysis" : "cezaraugusto/hands-free"));
+      expect([wire.filter((message) => message.method === "roots/list").length, wire.filter((message) => message.method === "tools/call").length]).toEqual([requests, calls]);
+    } finally {
+      await client.close();
+      await served.close();
+    }
+  });
+
+  it("a preflight that names no projectPath reads the client's directory when it holds an extension manifest, and says why the draft is absent when it holds none", async () => {
+    writeCredentials(entry("rebeccat"));
+    const here = extensionDir("rebeccat", "rebeccat");
+    fs.mkdirSync(path.join(here, "src"));
+    fs.writeFileSync(path.join(here, "src", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Rebeccat", description: "Hides what you paste.", version: "1.0.0" }));
+
+    const preflight = async () => {
+      lane.seen.length = 0;
+      const frame = await createToolDispatcher({ tools: listedTools, options: { features: ["local", "platform"], noShip: false } })({ name: "extension_submission_read", arguments: { action: "preflight", browsers: ["chrome"], api: API } });
+      const out = JSON.parse(frame.content[0]?.text ?? "{}");
+
+      return { warnings: out.warnings as string[], project: (lane.lane()[0]?.args as any)?.local.facts.project, sent: lane.lane()[0]?.args };
+    };
+
+    clientDirs.cwd = () => here;
+    const inside = await preflight();
+
+    expect(inside.project).toMatchObject({ projectPath: "{projectPath}", exists: true, draft: { name: { value: "Rebeccat", from: "src/manifest.json name" }, description: { value: "Hides what you paste." } } });
+    expect(inside.warnings).toContain(`projectPath was omitted, so preflight read the client's directory ${here}, which holds src/manifest.json.`);
+    expect(inside.sent).not.toHaveProperty("projectPath");
+
+    clientDirs.cwd = () => tmp;
+    const outside = await preflight();
+
+    expect(outside.project).toMatchObject({ exists: false, draft: null });
+    expect(outside.warnings).toContain(`No project folder was read: projectPath was omitted and the client's directory ${tmp} holds no extension manifest, so readiness.listingDraft and the folder's STORE.md, icon and manifest facts are absent. Pass projectPath, the extension project root, to read them.`);
   });
 
   it("ledger 391: keeps the refusal when the origin is no stored login, such as a fork", async () => {
