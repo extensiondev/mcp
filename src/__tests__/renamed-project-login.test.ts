@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { withRequestCredential, type RequestCredential } from "../lib/credential-scope";
 import { resolveCredential } from "../lib/credential-source";
 import { listCredentials, readCredentialStore, readCredentials, writeCredentials } from "../lib/credentials";
 import { envelope } from "../lib/envelope";
@@ -286,5 +287,54 @@ describe("a platform refusal that names where the project went", () => {
     expect(out.error.name).toBe("LoginProjectMoved");
     expect(out.value).toMatchObject({ platformCode: "PROJECT_MOVED", projectId: PROJECT_ID, movedTo: "cezaraugusto/rebeccat" });
     expect(out.hint).toContain('extension_auth_login (action: "login", project: "cezaraugusto/rebeccat")');
+  });
+});
+
+describe("the project id a login reads from whoami", () => {
+  const open = () => openProjectApi({ command: "extension_release_read", project: "cezaraugusto/rebeccat", api: API });
+
+  function whoamiCounted(statuses: number[]) {
+    const asked: string[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: unknown, init?: { headers?: Record<string, string> }) => {
+        const bearer = String(init?.headers?.authorization ?? "").replace("Bearer ", "");
+        const status = statuses[asked.length] ?? 200;
+        asked.push(bearer);
+        await new Promise((resolve) => setImmediate(resolve));
+
+        return jsonResponse({ projectId: `prj_${bearer.replace(/\W/g, "")}`, workspaceSlug: "cezaraugusto", projectSlug: "rebeccat" }, status);
+      }),
+    );
+
+    return asked;
+  }
+
+  it("is asked once for parallel opens of one login, and asked again after a read that failed", async () => {
+    storedLogin("rebeccat");
+    const asked = whoamiCounted([503]);
+
+    const failed = await Promise.all([open(), open(), open()]);
+    expect(failed.map((opened) => !opened.ok && opened.reason)).toEqual(["unreachable", "unreachable", "unreachable"]);
+    expect(asked).toEqual([token]);
+
+    const opened = await Promise.all([open(), open(), open(), open()]);
+    expect(opened.map((entry) => entry.ok && entry.api.projectId)).toEqual(Array(4).fill(`prj_${token.replace(/\W/g, "")}`));
+    expect(asked).toEqual([token, token]);
+  });
+
+  it("is never shared between two credentials that open the same project at the same moment", async () => {
+    const asked = whoamiCounted([]);
+    const caller = (bearer: string): RequestCredential => ({ token: bearer, api: API, projects: [{ workspace: "cezaraugusto", project: "rebeccat" }], expiresAt: null });
+
+    const [first, second] = await Promise.all([
+      withRequestCredential(caller("owner-token"), () => Promise.all([open(), open()])),
+      withRequestCredential(caller("guest-token"), () => Promise.all([open(), open()])),
+    ]);
+
+    expect(asked.sort()).toEqual(["guest-token", "owner-token"]);
+    expect(first.map((entry) => entry.ok && entry.api.projectId)).toEqual(["prj_ownertoken", "prj_ownertoken"]);
+    expect(second.map((entry) => entry.ok && entry.api.projectId)).toEqual(["prj_guesttoken", "prj_guesttoken"]);
   });
 });

@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 
 import { ASK_ONLY_CODE, askOnlyBlocks } from "./ask-only";
 import { composedRefusal } from "./composed-refusal";
+import { requestCredential } from "./credential-scope";
 import { resolveCredential, type CredentialRef } from "./credential-source";
 import { envelope, type ErrorCode } from "./envelope";
 import { resolveApiBase, safeApiBase } from "./login-flow";
@@ -130,6 +131,76 @@ async function getJson(
   return { res, body };
 }
 
+type ProjectIdRead = { ok: true; projectId: string } | Extract<ProjectApiOpen, { ok: false }>;
+
+const PROCESS_CALLER = {};
+const projectIdReads = new WeakMap<object, Map<string, Promise<ProjectIdRead>>>();
+
+/* @invariant ONE WHOAMI IS IN FLIGHT PER LOGIN PER CALLER. A tool that opens
+ * the project API from several parallel reads asks whoami once and every
+ * opener waits on that answer. The wait is kept under the request credential
+ * that started it and keyed by server, token and project, so no caller ever
+ * waits on another credential's answer, and it is dropped the moment it
+ * settles, so only a project id is ever remembered and a failed read is asked
+ * again by the next opener.
+ */
+function sharedProjectIdRead(key: string, read: () => Promise<ProjectIdRead>): Promise<ProjectIdRead> {
+  const caller = requestCredential() ?? PROCESS_CALLER;
+  const reads = projectIdReads.get(caller) ?? new Map<string, Promise<ProjectIdRead>>();
+  projectIdReads.set(caller, reads);
+
+  const running = reads.get(key);
+  if (running) return running;
+
+  const started = read().finally(() => reads.delete(key));
+  reads.set(key, started);
+
+  return started;
+}
+
+async function readProjectId(args: {
+  base: string;
+  cacheKey: string;
+  command: string;
+  credential: ReturnType<typeof resolveCredential>;
+}): Promise<ProjectIdRead> {
+  const { base, credential } = args;
+  const url = `${base}/api/cli/whoami`;
+  const { res, body, error } = await getJson(url, credential.token, args.command, undefined, credential.ref);
+
+  if (!res) return { ok: false, reason: "unreachable", message: error ?? `could not reach ${url}` };
+
+  if (sawPlatformHold(res, body)) {
+    return { ok: false, reason: "held", message: readPlatformMessage(body), body };
+  }
+
+  if (res.status === 401) {
+    return {
+      ok: false,
+      reason: "refused",
+      message: `${base} refused this login: it is expired, revoked, or minted on another server. Run extension_auth_login (action: login) again.`,
+    };
+  }
+
+  const projectId = String((body as { projectId?: unknown } | null)?.projectId ?? "").trim();
+
+  if (!res.ok || !projectId.startsWith("prj_")) {
+    return {
+      ok: false,
+      reason: "unreachable",
+      message: `${url} answered ${res.status} without a project id, so the project's platform records cannot be addressed.`,
+    };
+  }
+
+  rememberProjectId(args.cacheKey, projectId);
+
+  if (credential.source === "stored" && credential.ref) {
+    followRenamedProject({ ref: credential.ref, api: base, projectId, answer: body });
+  }
+
+  return { ok: true, projectId };
+}
+
 /* @invariant THE PROJECT ID COMES FROM THE SERVER THE TOKEN SPEAKS FOR. The
  * machine routes are keyed by prj_ id, which no stored login records, so it is
  * read from whoami on the same server with the same token: that is the one id
@@ -183,38 +254,10 @@ export async function openProjectApi(args: {
   let projectId = projectIds.get(cacheKey) ?? "";
 
   if (!projectId) {
-    const url = `${base}/api/cli/whoami`;
-    const { res, body, error } = await getJson(url, credential.token, args.command, undefined, credential.ref);
+    const read = await sharedProjectIdRead(cacheKey, () => readProjectId({ base, cacheKey, command: args.command, credential }));
+    if (!read.ok) return read;
 
-    if (!res) return { ok: false, reason: "unreachable", message: error ?? `could not reach ${url}` };
-
-    if (sawPlatformHold(res, body)) {
-      return { ok: false, reason: "held", message: readPlatformMessage(body), body };
-    }
-
-    if (res.status === 401) {
-      return {
-        ok: false,
-        reason: "refused",
-        message: `${base} refused this login: it is expired, revoked, or minted on another server. Run extension_auth_login (action: login) again.`,
-      };
-    }
-
-    projectId = String((body as { projectId?: unknown } | null)?.projectId ?? "").trim();
-
-    if (!res.ok || !projectId.startsWith("prj_")) {
-      return {
-        ok: false,
-        reason: "unreachable",
-        message: `${url} answered ${res.status} without a project id, so the project's platform records cannot be addressed.`,
-      };
-    }
-
-    rememberProjectId(cacheKey, projectId);
-
-    if (credential.source === "stored" && credential.ref) {
-      followRenamedProject({ ref: credential.ref, api: base, projectId, answer: body });
-    }
+    projectId = read.projectId;
   }
 
   return {
