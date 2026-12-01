@@ -14,7 +14,7 @@ import path from "node:path";
 
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { installCrashGuard, type CrashGuard } from "../lib/server-crash-guard";
 import {
@@ -60,6 +60,25 @@ function guard(pid: number) {
   guards.push(installed);
 
   return { proc, stdout, stdin, said, exits, installed };
+}
+
+const repo = path.resolve(import.meta.dirname, "..", "..");
+
+function newestSource(dir: string): number {
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.name !== "__tests__")
+    .reduce((newest, entry) => Math.max(newest, entry.isDirectory() ? newestSource(path.join(dir, entry.name)) : fs.statSync(path.join(dir, entry.name)).mtimeMs), 0);
+}
+
+function builtServer(): void {
+  const built = fs.statSync(path.join(repo, "dist", "module.js"), { throwIfNoEntry: false });
+
+  if (built && built.mtimeMs >= newestSource(path.join(repo, "src"))) return;
+
+  const compile = spawnSync("pnpm", ["compile"], { cwd: repo, encoding: "utf8" });
+
+  expect(compile.status, `the test starts the built server and pnpm compile could not build it: ${compile.stderr}`).toBe(0);
 }
 
 function records(): ServerLogRecord[] {
@@ -169,13 +188,7 @@ describe("the server records why it failed and keeps serving", () => {
 
 describe("a script that measures the server runs it under a scratch config directory", () => {
   it("leaves the person's config directory without a server log after measuring the tool list", () => {
-    const repo = path.resolve(import.meta.dirname, "..", "..");
-
-    if (!fs.existsSync(path.join(repo, "dist", "module.js"))) {
-      const compile = spawnSync("pnpm", ["compile"], { cwd: repo, encoding: "utf8" });
-
-      expect(compile.status, `the script starts the built server and pnpm compile could not build it: ${compile.stderr}`).toBe(0);
-    }
+    builtServer();
 
     const person = tmp("mcp-person-config-");
     const run = spawnSync(process.execPath, [path.join(repo, "scripts", "tool-surface-size.mjs"), "--json"], {
@@ -190,7 +203,9 @@ describe("a script that measures the server runs it under a scratch config direc
 });
 
 describe("the built server answers the protocol era its client opens with, from one stdio process", () => {
-  const bin = path.resolve(import.meta.dirname, "..", "..", "bin", "extension-mcp.js");
+  const bin = path.join(repo, "bin", "extension-mcp.js");
+
+  beforeAll(builtServer, 180_000);
 
   const scratchEnv = (): Record<string, string> => {
     const config = tmp("mcp-era-config-");
