@@ -12,6 +12,7 @@ import * as path from "node:path";
 import { getManagedBrowsersCacheRoot } from "extension-install";
 
 import { envelope } from "../lib/envelope";
+import { formatBytes } from "../lib/format-bytes";
 import { findManagedBinaryIn, readBrowserVersion } from "./detect-browsers";
 
 const BROWSER_NAMES = ["chrome", "chromium", "edge", "firefox"] as const;
@@ -36,13 +37,6 @@ function getDirSize(dir: string): number {
   }
 
   return total;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export async function listManagedBrowsers(): Promise<string> {

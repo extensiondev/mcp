@@ -17,6 +17,7 @@ import { reviewCoverageNotes, reviewRiskWarnings, reviewRisksReport, storeMdLine
 import { engineProjectRoot, sourceManifestPath, statedProjectRoot, storeMdPath, storeMdRepositoryNote } from "../lib/session-paths";
 import { specialFolderEntrypoints, specialFolderSettings } from "../lib/special-folder-entries";
 import { manifestByBrowser } from "../lib/manifest-by-browser";
+import { formatBytes } from "../lib/format-bytes";
 import { duplicateAssetSentence, duplicateOf, findDuplicateAssets } from "../lib/duplicate-assets";
 import { jsonReadFailure } from "../lib/manifest-path";
 
@@ -99,13 +100,6 @@ function walkDir(dir: string, base: string = ""): FileEntry[] {
   }
 
   return entries;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export async function handler(args: {

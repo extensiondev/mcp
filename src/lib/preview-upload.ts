@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { NO_TOKEN_MESSAGE } from "./credentials";
+import { formatBytes } from "./format-bytes";
 import { resolveToken } from "./publish";
 import { resolveApiBase, safeApiBase } from "./login-flow";
 import { bearerHeaders } from "./request-fetch";
@@ -203,19 +204,14 @@ export async function uploadPreview(options: {
         sum + Buffer.byteLength(file.content, file.encoding),
       0,
     );
-    const mb = (value: number) => (value / (1024 * 1024)).toFixed(1);
 
     return {
       ok: false,
       error: {
         name: "PreviewTooLargeError",
         message:
-          `${options.distDir} is too large to share: ${mb(encodedBytes)}MB of files. ` +
-          `A shared preview holds about ${mb(
-            MAX_CONTENT_CHARS,
-          )}MB of text, and roughly ${mb(
-            (MAX_CONTENT_CHARS * 3) / 4,
-          )}MB when the build is mostly images, fonts or wasm, which travel base64-encoded. ` +
+          `${options.distDir} is too large to share: ${formatBytes(encodedBytes)} of files. ` +
+          `A shared preview holds about ${formatBytes(MAX_CONTENT_CHARS)} of text, and roughly ${formatBytes((MAX_CONTENT_CHARS * 3) / 4)} when the build is mostly images, fonts or wasm, which travel base64-encoded. ` +
           "Trim the bundled assets, or build without source maps if yours are large.",
       },
     };

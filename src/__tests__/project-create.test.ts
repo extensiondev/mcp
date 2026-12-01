@@ -13,7 +13,9 @@ import { installLocalKernelHooks } from "../lib/local-kernel-hooks";
 import { pendingCreate } from "../lib/pending-creates";
 import { actionFingerprint } from "../lib/approval-gate";
 import { collectSourceFiles } from "../lib/source-archive";
+import { attachTrack } from "../lib/track-url";
 import { readZipEntry, readZipEntryNames } from "../lib/zip-entries";
+import { projectLimitAnswer, workspaceFullAtApprovalAnswer, workspacePlanAnswer } from "./fixtures/platform-answers";
 
 const API = "https://api.test";
 const FUTURE = Math.floor(Date.now() / 1000) + 900;
@@ -1679,6 +1681,7 @@ describe("extension_project_create", () => {
       writeCredentialBatch: vi.fn(() => null),
       findProjectByStoredLogin: vi.fn(async () => null),
       readWorkspaceBuildAllowance: vi.fn(async () => null),
+      readWorkspaceProjectRoom: vi.fn(async () => null),
       readCreateLogin: vi.fn(() => ({ login: { stored: true, project: "acme/ghost-app" }, sentence: "The login is stored." })),
       openStoredLogin: vi.fn(async () => ({ ok: false as const, reason: "no-login" as const, message: "No login." })),
     } as unknown as ProjectCreateLocal;
@@ -1710,5 +1713,132 @@ describe("extension_project_create", () => {
     expect(local.readCreateLogin).toHaveBeenCalledTimes(1);
     expect(state.forgetPendingCreate).toHaveBeenCalledWith(API, "acme/ghost-app");
     expect(calls.some((call) => call.url.endsWith("/api/cli/projects/source"))).toBe(true);
+  });
+});
+
+describe("a create into a workspace at its plan's project limit", () => {
+  const PLAN_PAGE = "https://console.extension.dev/acme/settings/plan";
+  const PROJECT_PAGE = "console.extension.dev/acme/second";
+
+  async function workspaceWith(plan: Record<string, unknown>, routes: Parameters<typeof createFetch>[0] = { token: [] }) {
+    const { writeCredentials } = await import("../lib/credentials");
+    writeCredentials({ version: 1, token: "other.sig", workspaceSlug: "acme", projectSlug: "other-app", expiresAt: FUTURE + 3600, api: API });
+    const { fn, calls } = createFetch(routes);
+    const routed = vi.fn(async (url: any, init?: RequestInit) => {
+      const href = String(url);
+
+      if (href.endsWith("/api/workspaces/acme/plan")) {
+        calls.push({ url: href, init });
+
+        return jsonResponse(plan);
+      }
+
+      if (href.endsWith("/api/cli/whoami")) return jsonResponse({ login: "acme/other-app", projectId: "prj_other", workspaceSlug: "acme", projectSlug: "other-app" });
+      if (href.includes("/api/projects?")) return jsonResponse({ projects: [{ id: "prj_other", slug: "other-app" }] });
+
+      return fn(url, init);
+    });
+    vi.stubGlobal("fetch", routed);
+
+    return calls;
+  }
+
+  it("refuses before a device code is requested or a byte is uploaded, with the plan page and both ways forward", async () => {
+    const calls = await workspaceWith(workspacePlanAnswer());
+    const args = { project: "acme/second", projectPath: extensionFolder("second") };
+    const answer = await handler(args);
+    const out = JSON.parse(attachTrack("extension_project_create", args, answer));
+
+    expect(out.ok).toBe(false);
+    expect(out.status).toBe("project-limit");
+    expect(out.error.message).toBe("Workspace acme is on the Free plan that includes 1 project, and it already has 1, so acme/second was not created. No approval was requested and nothing was uploaded.");
+    expect(out.hint).toBe(`Two ways forward: upgrade the workspace at ${PLAN_PAGE}, or create another workspace with extension_workspace_create (workspace: '<another-workspace>') and call extension_project_create again with project '<another-workspace>/second'. The projects acme already holds keep working.`);
+    expect(out.value).toMatchObject({ plan: "free", projects: { used: 1, limit: 1 }, planUrl: PLAN_PAGE, trackUrl: PLAN_PAGE });
+    expect(JSON.stringify(out)).not.toContain(PROJECT_PAGE);
+    expect(calls.map((call) => new URL(call.url).pathname)).toEqual(["/api/workspaces/acme/plan"]);
+    expect((calls[0]!.init?.headers as Record<string, string>).authorization).toBe("Bearer other.sig");
+  });
+
+  it.each([
+    ["has room", workspacePlanAnswer({ limits: { projects: 10 }, used: { projects: 3 } })],
+    ["is unlimited", workspacePlanAnswer({ unlimited: true })],
+    ["sent no project count", workspacePlanAnswer({ used: null })],
+  ])("goes on to the approval when the workspace %s", async (_name, plan) => {
+    await workspaceWith(plan);
+
+    const out = JSON.parse(await handler({ project: "acme/second", projectPath: extensionFolder("second") }));
+
+    expect(out.status).toBe("authorization-pending");
+    expect(out.value.deviceCode).toBe("dev-code");
+  });
+
+  it("leaves a project the workspace already lists to the platform's own answer", async () => {
+    const calls = await workspaceWith(workspacePlanAnswer());
+    const listed = vi.mocked(fetch).getMockImplementation()!;
+    vi.stubGlobal("fetch", vi.fn(async (url: any, init?: RequestInit) => (String(url).includes("/api/projects?") ? jsonResponse({ projects: [{ id: "prj_second", slug: "second" }] }) : listed(url, init))));
+
+    const out = JSON.parse(await handler({ project: "acme/second", projectPath: extensionFolder("second") }));
+
+    expect(out.status).toBe("authorization-pending");
+    expect(calls.some((call) => call.url.endsWith("/api/cli/device/code"))).toBe(true);
+  });
+
+  it("leaves a repository create to the platform, which reuses a repository the full workspace already holds", async () => {
+    await workspaceWith(workspacePlanAnswer());
+
+    const out = JSON.parse(await handler({ project: "acme/second", repo: "acme/second-src" }));
+
+    expect(out.status).toBe("authorization-pending");
+  });
+
+  it("answers a refusal at the approval page with the platform's plan page and says no approval was given", async () => {
+    const { fn } = createFetch({ token: [{ status: 403, body: workspaceFullAtApprovalAnswer({ planUrl: "https://console.extension.dev/acme/settings/plan?from=device" }) }] });
+    vi.stubGlobal("fetch", fn);
+    const args = { project: "acme/second", projectPath: extensionFolder("second"), deviceCode: "dev-code" };
+    const out = JSON.parse(attachTrack("extension_project_create", args, await handler(args)));
+
+    expect(out.status).toBe("project-limit");
+    expect(out.error.message).toBe("Workspace acme is on a plan that includes 1 project, and it already has 1, so acme/second was not created. The approval page refused it, so no approval was given and nothing was uploaded. This device code is spent.");
+    expect(out.hint).toContain("upgrade the workspace at https://console.extension.dev/acme/settings/plan?from=device, or create another workspace with extension_workspace_create (workspace: '<another-workspace>')");
+    expect(out.value.trackUrl).toBe("https://console.extension.dev/acme/settings/plan?from=device");
+    expect(JSON.stringify(out)).not.toContain(PROJECT_PAGE);
+  });
+
+  it("answers the platform's refusal after an approval with the plan page, never the project page", async () => {
+    const { fn } = createFetch({ token: [{ status: 200, body: { ...grantBody, projectSlug: "second" } }], source: UPLOADED, create: { status: 429, body: projectLimitAnswer() } });
+    vi.stubGlobal("fetch", fn);
+    const args = { project: "acme/second", projectPath: extensionFolder("second"), deviceCode: "dev-code" };
+    const out = JSON.parse(attachTrack("extension_project_create", args, await handler(args)));
+
+    expect(out.status).toBe("project-limit");
+    expect(out.error.message).toBe("Workspace acme is on a plan that includes 1 project, and it already has 1, so acme/second was not created. The approval was used and this device code is spent.");
+    expect(out.hint).toContain(`upgrade the workspace at ${PLAN_PAGE}`);
+    expect(out.hint).toContain("extension_workspace_create (workspace: '<another-workspace>')");
+    expect(out.value.trackUrl).toBe(PLAN_PAGE);
+    expect(JSON.stringify(out)).not.toContain(PROJECT_PAGE);
+  });
+
+  it.each([
+    ["the platform refused for another reason", { token: [{ status: 200, body: { ...grantBody, projectSlug: "second" } }], source: UPLOADED, create: { status: 422, body: { message: "The manifest could not be read.", code: "MANIFEST_UNREADABLE" } } }, "create-failed"],
+    ["the person denied", { token: [{ status: 400, body: { error: "access_denied" } }] }, "create-denied"],
+  ])("links no project page on a create %s", async (_name, routes, status) => {
+    const { fn } = createFetch(routes);
+    vi.stubGlobal("fetch", fn);
+    const args = { project: "acme/second", projectPath: extensionFolder("second"), deviceCode: "dev-code" };
+    const out = JSON.parse(attachTrack("extension_project_create", args, await handler(args)));
+
+    expect(out.status).toBe(status);
+    expect(JSON.stringify(out)).not.toContain(PROJECT_PAGE);
+  });
+});
+
+describe("the size of an upload in the create answer", () => {
+  it("is printed in KB under 1 MB", async () => {
+    const { fn } = createFetch({ token: [{ status: 200, body: grantBody }], source: { status: 200, body: { ...UPLOADED.body, bytes: 50928, files: 18 } }, create: CREATED });
+    vi.stubGlobal("fetch", fn);
+
+    const out = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: extensionFolder("ghost"), deviceCode: "dev-code" }));
+
+    expect(out.hint).toContain("(18 files, 49.7 KB zipped)");
   });
 });

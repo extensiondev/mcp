@@ -10,6 +10,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+import { formatBytes } from "./format-bytes";
+
 export const DUPLICATE_ASSET_FLOOR = 256 * 1024;
 
 export const LARGE_ASSET_FLOOR = 5 * 1024 * 1024;
@@ -24,13 +26,6 @@ export interface DuplicateGroup {
   sizeFormatted: string;
   sha256: string;
   paths: string[];
-}
-
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function listDistFiles(root: string, base = ""): SizedFile[] {

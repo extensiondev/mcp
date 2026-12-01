@@ -38,7 +38,9 @@ import {
   uploadProjectSource,
   type SourceUploadOutcome,
 } from "../lib/project-source-upload";
-import { megabytes, SOURCE_SKIPPED_EXTENSIONS, SOURCE_SKIPPED_FOLDERS } from "../lib/source-archive-words";
+import { formatBytes } from "../lib/format-bytes";
+import { PROJECT_LIMIT_CODE, projectLimitCounts, projectLimitRefusal, type ProjectRoom } from "../lib/project-room";
+import { SOURCE_SKIPPED_EXTENSIONS, SOURCE_SKIPPED_FOLDERS } from "../lib/source-archive-words";
 import { consoleBase, consoleProjectUrl } from "../lib/registry";
 import { mcpOrigins } from "../lib/origins";
 import { closedForOf, laneClosedFacts, laneClosedHint, platformHoldEnvelope, refusedAtApproval, sawPlatformHold, type CreatePrefill } from "../lib/platform-hold";
@@ -97,6 +99,7 @@ export interface ProjectCreateLocal extends BatchCreateLocal {
   persistTokenResponse(args: { apiBase: string; project: string; data: Record<string, unknown> }): StoredCredentials;
   findProjectByStoredLogin(args: { apiBase: string; project: string; command: string }): Promise<ProjectFoundByRead | null>;
   readWorkspaceBuildAllowance(args: { apiBase: string; workspace: string; command: string }): Promise<BuildAllowance | null>;
+  readWorkspaceProjectRoom(args: { apiBase: string; workspace: string; command: string }): Promise<ProjectRoom | null>;
   readCreateLogin(args: { data: Record<string, unknown>; apiBase: string; project: string; login: boolean }): CreateLoginRead;
   openStoredLogin(args: { project: string; api?: string; command: string }): Promise<ProjectApiOpen>;
 }
@@ -297,7 +300,7 @@ function prepareUpload(root: string, defaulted: boolean, local: ProjectCreateLoc
       };
     }
 
-    const named = archive.biggest.map((entry) => `${entry.path} (${megabytes(entry.bytes)})`).join(", ");
+    const named = archive.biggest.map((entry) => `${entry.path} (${formatBytes(entry.bytes)})`).join(", ");
 
     return {
       ok: false,
@@ -308,7 +311,7 @@ function prepareUpload(root: string, defaulted: boolean, local: ProjectCreateLoc
         error: {
           code: "E_BAD_REQUEST",
           name: "SourceTooLarge",
-          message: `The source at ${root} zips to ${archive.atLeast ? "more than " : ""}${megabytes(archive.bytes)}, over the ${megabytes(archive.maxBytes)} the platform takes in one upload, so nothing was sent. The biggest entries are ${named}.`,
+          message: `The source at ${root} zips to ${archive.atLeast ? "more than " : ""}${formatBytes(archive.bytes)}, over the ${formatBytes(archive.maxBytes)} the platform takes in one upload, so nothing was sent. The biggest entries are ${named}.`,
         },
         value: { projectPath: root, bytes: archive.bytes, maxBytes: archive.maxBytes, files: archive.files, biggest: archive.biggest },
         hint: `Leave those out (add them to .gitignore or move them out of the folder; ${SOURCE_SKIPPED_FOLDERS.join(", ")} and ${SOURCE_SKIPPED_EXTENSIONS.join(", ")} files are already left out), then call extension_project_create again. Or push the folder to a GitHub repository and pass repo '<owner>/<repo>' instead.`,
@@ -540,6 +543,14 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
     }, local);
   }
 
+  if (source?.kind === "upload" && !resumeDeviceCode) {
+    const room = await local.readWorkspaceProjectRoom({ apiBase, workspace: project.split("/")[0] ?? "", command: COMMAND });
+
+    if (room?.full && !(await local.findProjectByStoredLogin({ apiBase, project, command: COMMAND }))) {
+      return projectLimitRefusal({ project, api: apiBase, stage: "preflight", room });
+    }
+  }
+
   let config;
 
   try {
@@ -703,6 +714,10 @@ async function finishFromPoll(
     if (poll.reason === "denied") {
       if (poll.code === "CLI_PROJECT_CREATE_DISABLED") {
         return closedLane("CreateClosed", poll.message || `Headless project creation is not open on ${ctx.apiBase}.`, ctx.apiBase, { project: ctx.project, repo: ctx.args.repo }, closedForOf(poll.body), refusedAtApproval(poll.body));
+      }
+
+      if (poll.code === PROJECT_LIMIT_CODE) {
+        return projectLimitRefusal({ project: ctx.project, api: ctx.apiBase, stage: refusedAtApproval(poll.body) ? "approval-page" : "create", counts: projectLimitCounts(poll.body), planUrl: (poll.body as { planUrl?: unknown } | null | undefined)?.planUrl });
       }
 
       return fail(
@@ -1200,6 +1215,10 @@ async function sendCreate(
       );
     }
 
+    if (code === PROJECT_LIMIT_CODE) {
+      return projectLimitRefusal({ project: ctx.project, api: ctx.apiBase, stage: ctx.login ? "stored-login" : "create", counts: projectLimitCounts(data), planUrl: data.planUrl });
+    }
+
     const refused = namedRefusalOf(code);
 
     if (refused) {
@@ -1279,7 +1298,7 @@ async function sendCreate(
       : ctx.source.kind === "upload"
         ? `extension_builds_read (action: list, project: '${ref}') until a build is listed`
         : `extension_release_read (include: ['releases'], project: '${ref}') until a build is listed`;
-  const uploadWords = ctx.source.kind === "upload" ? `the upload of ${ctx.source.root} (${uploaded?.files ?? ctx.source.files} files, ${megabytes(uploaded?.bytes ?? ctx.source.bytes)} zipped), nothing was pushed` : "";
+  const uploadWords = ctx.source.kind === "upload" ? `the upload of ${ctx.source.root} (${uploaded?.files ?? ctx.source.files} files, ${formatBytes(uploaded?.bytes ?? ctx.source.bytes)} zipped), nothing was pushed` : "";
   const opening = reseeded
     ? `Project ${ref} was re-seeded from ${uploadWords}: the platform wrote ${reseedFiles.written} files and removed ${reseedFiles.removed} the new archive no longer holds, and created nothing, since the project already existed.`
     : `Project ${ref} exists${uploadWords ? `, created from ${uploadWords}` : ""}.${data.replayed === true ? " The platform read this back from its record of the earlier create request with this grant; nothing was created twice." : ""}`;

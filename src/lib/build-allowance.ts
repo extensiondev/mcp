@@ -11,6 +11,7 @@ import { serverOf } from "./credential-server";
 import { listCredentials } from "./credentials";
 import { platformApiGet } from "./project-api";
 import { dropTrailing } from "./linear-text";
+import { readProjectRoom, type ProjectRoom } from "./project-room";
 
 export const LOW_BUILDS_REMAINING = 10;
 
@@ -85,11 +86,7 @@ export function buildAllowanceValue(allowance: BuildAllowance): BuildAllowanceVa
   };
 }
 
-export async function readWorkspaceBuildAllowance(args: {
-  apiBase: string;
-  workspace: string;
-  command: string;
-}): Promise<BuildAllowance | null> {
+async function readWorkspacePlan(args: { apiBase: string; workspace: string; command: string }): Promise<Row | null> {
   const workspace = args.workspace.trim().toLowerCase();
   if (!workspace) return null;
 
@@ -109,7 +106,23 @@ export async function readWorkspaceBuildAllowance(args: {
     `/api/workspaces/${encodeURIComponent(workspace)}/plan`,
   );
 
-  return read.ok ? readBuildAllowance(read.json) : null;
+  return read.ok ? read.json : null;
+}
+
+export async function readWorkspaceBuildAllowance(args: {
+  apiBase: string;
+  workspace: string;
+  command: string;
+}): Promise<BuildAllowance | null> {
+  return readBuildAllowance(await readWorkspacePlan(args));
+}
+
+export async function readWorkspaceProjectRoom(args: {
+  apiBase: string;
+  workspace: string;
+  command: string;
+}): Promise<ProjectRoom | null> {
+  return readProjectRoom(await readWorkspacePlan(args));
 }
 
 export interface FirstBuildSpend extends SpendNarration {

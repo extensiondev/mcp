@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { readWorkspaceBuildAllowance } from "../lib/build-allowance";
+import { readWorkspaceBuildAllowance, readWorkspaceProjectRoom } from "../lib/build-allowance";
 import { firstSeenCreating } from "../lib/create-ceiling";
 import { readCreateLogin } from "../lib/create-login";
 import { findProjectByStoredLogin } from "../lib/created-project-read";
@@ -59,6 +59,7 @@ export const PROJECT_CREATE_LOCAL: ProjectCreateLocal = {
   writeCredentialBatch: (batch) => writeCredentialBatch(batch),
   findProjectByStoredLogin: (args) => findProjectByStoredLogin(args),
   readWorkspaceBuildAllowance: (args) => readWorkspaceBuildAllowance(args),
+  readWorkspaceProjectRoom: (args) => readWorkspaceProjectRoom(args),
   readCreateLogin: (args) => readCreateLogin(args),
   openStoredLogin: (args) => openProjectApi(args),
 };

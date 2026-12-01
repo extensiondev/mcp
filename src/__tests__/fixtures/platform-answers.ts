@@ -149,7 +149,45 @@ export function approvalRecord(fingerprint: string, overrides: Body = {}): Body 
   };
 }
 
+export function workspacePlanAnswer(overrides: Body = {}): Body {
+  return {
+    plan: "free",
+    unlimited: false,
+    month: "2026-12",
+    countersReadable: true,
+    billingOpen: true,
+    aiTopUpOpen: true,
+    ai: { generationsLeft: 20, generationsIncluded: 20 },
+    limits: { projects: 1, buildsPerMonth: 25, buildBurstPerWindow: 5, buildBurstWindowMinutes: 10, unattendedBuildsPerMonth: 0, shareTtlDays: 7, safariSubmissions: 0, safariSubmissionsPeriod: "month" },
+    used: { projects: 1, buildsThisMonth: 1, unattendedBuildsThisMonth: 0, sharesThisMonth: 0, safariSubmissions: 0 },
+    refusals: { total: 0, byReason: {}, lastReason: null },
+    ...overrides,
+  };
+}
+
+export function projectLimitAnswer(overrides: Body = {}): Body {
+  const message = "This workspace is on a plan that includes 1 project, and it already has 1. Your existing projects keep working. Upgrade the workspace to add another one.";
+
+  return { error: message, message, code: "PROJECT_LIMIT_EXCEEDED", details: { current: 1, limit: 1 }, ...overrides };
+}
+
+export function workspaceFullAtApprovalAnswer(overrides: Body = {}): Body {
+  return {
+    error: "access_denied",
+    code: "PROJECT_LIMIT_EXCEEDED",
+    message: "This workspace is on a plan that includes 1 project, and it already has 1. Your existing projects keep working. Upgrade the workspace to add another one. Or create the project in another workspace: start again with a workspace that has room, or create a new workspace first.",
+    details: { current: 1, limit: 1 },
+    planUrl: "https://console.extension.dev/acme/settings/plan",
+    authorizationValid: false,
+    refusedAt: "approval",
+    ...overrides,
+  };
+}
+
 export const PLATFORM_WRITERS = {
+  workspaceFullAtApprovalAnswer: "www src/app/api/cli/device/token/route.ts with workspaceFullRefusal of src/app/api/clone/core/project-cap.ts since 3dc41f216, the 403 a poll reads after the device page refused a full workspace",
+  workspacePlanAnswer: "www src/app/api/workspaces/[workspaceSlug]/plan/plan-report.ts, the WorkspacePlanReport a project token of the workspace reads; the counts here are a full Free workspace",
+  projectLimitAnswer: "www src/app/api/clone/core/create-project-from-upload.ts, the 429 an upload create answers at the cap; the repository create answers the same code with no details",
   promoteAnswer: "www src/app/api/projects/[projectId]/releases/releases-route.create.ts via /api/cli/release/promote",
   submitAnswer: "www src/app/api/cli/stores/submit/route.ts, one row per store, dispatched one at a time",
   publishAnswer: "www src/app/api/cli/publish/route.ts before link and projectVisibility, private project 200 with expiresAt in epoch seconds; a public project answers no token, expiresAt or ttlHours",

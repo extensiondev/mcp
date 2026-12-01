@@ -237,9 +237,28 @@ function batchWorkspace(entries: unknown[]): string {
   return workspaces.size === 1 && only ? only : "";
 }
 
+/* @invariant A CREATE LINKS THE PROJECT PAGE ONLY WHEN THE PROJECT IS THERE
+ * OR AN APPROVAL IS WAITING FOR IT. The project named in a refused create
+ * does not exist, so its console page is a 404. A refusal that names its own
+ * page (the plan page of a full workspace) keeps it; every other status of a
+ * single create links none.
+ */
+const CREATE_HAS_A_PROJECT_PAGE = new Set([
+  "authorization-pending",
+  "approval-required",
+  "approval-pending",
+  "created",
+  "reseeded",
+  "creating",
+  "create-stuck",
+  "create-unconfirmed",
+  "project-exists",
+  "project-exists-logged-in",
+]);
+
 export const TRACK_ACTS: Record<string, (call: TrackCall) => TrackPlan | null> = {
   extension_project_create: (call) => {
-    if (!Array.isArray(call.args.projects)) return call.status === "lane-closed" ? null : { track: { page: "project" } };
+    if (!Array.isArray(call.args.projects)) return CREATE_HAS_A_PROJECT_PAGE.has(call.status) ? { track: { page: "project" } } : null;
 
     const workspace = batchWorkspace(call.args.projects);
 

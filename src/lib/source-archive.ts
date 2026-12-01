@@ -14,7 +14,7 @@ import { ignoreGlobMatcher } from "./ignore-glob";
 import { SOURCE_SKIPPED_EXTENSIONS, SOURCE_SKIPPED_FOLDERS } from "./source-archive-words";
 import { dropTrailing } from "./linear-text";
 
-export { megabytes, SOURCE_SKIPPED_EXTENSIONS, SOURCE_SKIPPED_FOLDERS } from "./source-archive-words";
+export { SOURCE_SKIPPED_EXTENSIONS, SOURCE_SKIPPED_FOLDERS } from "./source-archive-words";
 
 export const SOURCE_ARCHIVE_MAX_BYTES = 4 * 1024 * 1024;
 
