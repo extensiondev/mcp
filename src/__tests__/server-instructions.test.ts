@@ -2,8 +2,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 
 import { createServer, SERVER_INSTRUCTIONS, serverInstructions, tools } from "../index";
 import { DEFAULT_SERVER_OPTIONS, isToolListed, type ServerOptions } from "../lib/tool-policy";

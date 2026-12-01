@@ -161,8 +161,7 @@ describe("1107: every answer carries the envelope as structuredContent, and a fe
   });
 
   it("lists the envelope as every tool's outputSchema and repeats the title in annotations", async () => {
-    const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
-    const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
+    const { Client, InMemoryTransport } = await import("@modelcontextprotocol/client");
     const { createServer } = await import("../index");
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await createServer({ features: ["local", "platform", "extras"], noShip: false }).connect(serverTransport);
@@ -211,9 +210,8 @@ describe("an eval, storage or logs answer never outgrows what a client takes, an
 
 describe("1146: a call that sends a progressToken hears each phase and a heartbeat; one that does not hears nothing", () => {
   const connected = async (handler: () => Promise<string>) => {
-    const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
-    const { Server } = await import("@modelcontextprotocol/sdk/server/index.js");
-    const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
+    const { Client, InMemoryTransport } = await import("@modelcontextprotocol/client");
+    const { Server } = await import("@modelcontextprotocol/server");
     const { installToolHandlers } = await import("../lib/tool-dispatch");
     const tool: ToolModule = { schema: { name: "extension_analyze", description: "", inputSchema: { type: "object", properties: {} } }, handler };
     const server = new Server({ name: "progress-probe", version: "0.0.0" }, { capabilities: { tools: {} } });
@@ -247,7 +245,7 @@ describe("1146: a call that sends a progressToken hears each phase and a heartbe
     });
     const heard: Array<{ progress: number; message?: string }> = [];
 
-    await client.callTool({ name: "extension_analyze", arguments: {} }, undefined, { onprogress: (progress) => heard.push(progress) });
+    await client.callTool({ name: "extension_analyze", arguments: {} }, { onprogress: (progress) => heard.push(progress) });
 
     expect(heard).toEqual([
       expect.objectContaining({ progress: 1, message: "Building for chrome" }),
@@ -268,7 +266,7 @@ describe("1146: a call that sends a progressToken hears each phase and a heartbe
         return answer;
       });
       const heard: Array<{ progress: number; message?: string }> = [];
-      const call = client.callTool({ name: "extension_analyze", arguments: {} }, undefined, { onprogress: (progress) => heard.push(progress) });
+      const call = client.callTool({ name: "extension_analyze", arguments: {} }, { onprogress: (progress) => heard.push(progress) });
 
       await vi.waitFor(() => expect(heard.length).toBe(1));
       await vi.advanceTimersByTimeAsync(10_000);

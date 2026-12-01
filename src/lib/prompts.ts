@@ -6,11 +6,11 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { ErrorCode, GetPromptRequestSchema, ListPromptsRequestSchema, McpError } from "@modelcontextprotocol/sdk/types.js";
+import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 
 import { isToolListed, type ServerOptions } from "./tool-policy";
 
-import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import type { Server } from "@modelcontextprotocol/server";
 
 export interface PromptArgument {
   name: string;
@@ -178,7 +178,7 @@ export function renderPrompt(name: string, given: Record<string, unknown> | unde
   const prompt = PROMPTS.find((entry) => entry.name === name);
 
   if (!prompt) {
-    throw new McpError(ErrorCode.InvalidParams, `No prompt is named "${name}". Call prompts/list for the names: ${PROMPTS.map((entry) => entry.name).join(", ")}.`);
+    throw new ProtocolError(ProtocolErrorCode.InvalidParams, `No prompt is named "${name}". Call prompts/list for the names: ${PROMPTS.map((entry) => entry.name).join(", ")}.`);
   }
 
   const args: Record<string, string> = {};
@@ -188,7 +188,7 @@ export function renderPrompt(name: string, given: Record<string, unknown> | unde
 
     if (value) args[argument.name] = value;
     else if (argument.required) {
-      throw new McpError(ErrorCode.InvalidParams, `The prompt ${name} needs the argument "${argument.name}": ${argument.description} Call prompts/get again with it.`);
+      throw new ProtocolError(ProtocolErrorCode.InvalidParams, `The prompt ${name} needs the argument "${argument.name}": ${argument.description} Call prompts/get again with it.`);
     }
   }
 
@@ -196,9 +196,9 @@ export function renderPrompt(name: string, given: Record<string, unknown> | unde
 }
 
 export function installPromptHandlers(server: Server, options: ServerOptions): void {
-  server.setRequestHandler(ListPromptsRequestSchema, async () => ({ prompts: PROMPTS.map(listed) }));
+  server.setRequestHandler("prompts/list", async () => ({ prompts: PROMPTS.map(listed) }));
 
-  server.setRequestHandler(GetPromptRequestSchema, async (request) => {
+  server.setRequestHandler("prompts/get", async (request) => {
     const rendered = renderPrompt(request.params.name, request.params.arguments, options);
 
     return {

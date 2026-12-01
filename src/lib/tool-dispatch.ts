@@ -6,11 +6,6 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
-
 import { bindApprovalLogin } from "./approval-login";
 import { askingOnly, runAskingOnly } from "./ask-only";
 import { APPROVALS_REQUEST_TOOL, actCall, requestableAct, requestedArgs, runAsAct, shownArgs, withRunWhenApproved } from "./approvals-request";
@@ -65,7 +60,7 @@ import {
 } from "./validate-input";
 
 import type { MintedApproval } from "./approval-state";
-import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import type { Server, Tool } from "@modelcontextprotocol/server";
 
 export type { ToolFrame } from "./server-reload";
 export { annotate, toolResultFrame } from "./tool-frames";
@@ -549,11 +544,11 @@ export function installToolHandlers(server: Server, setup: ToolHandlerOptions): 
   });
   const dispatch = surface.dispatch;
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: (await surface.list()).map(listedToolEntry),
+  server.setRequestHandler("tools/list", async () => ({
+    tools: (await surface.list()).map(listedToolEntry) as Tool[],
   }));
 
-  server.setRequestHandler(CallToolRequestSchema, async (request, extra) =>
-    withCallProgress(request.params._meta?.progressToken, (notice) => extra.sendNotification(notice), () => dispatch(request.params)),
+  server.setRequestHandler("tools/call", async (request, ctx) =>
+    withCallProgress(request.params._meta?.progressToken, (notice) => ctx.mcpReq.notify(notice), () => dispatch(request.params)),
   );
 }

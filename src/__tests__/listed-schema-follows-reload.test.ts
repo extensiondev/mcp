@@ -3,9 +3,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 
 import { createServer, tools } from "../index";
 import { writeCredentials } from "../lib/credentials";
@@ -59,7 +57,7 @@ async function connect(file: string) {
   await createServer(OPTIONS, { stamp: createServerStamp(file), importBuild: importer }).connect(serverTransport);
   const client = new Client({ name: "list-probe", version: "0.0.0" });
   const changed: string[] = [];
-  client.setNotificationHandler(ToolListChangedNotificationSchema, async () => {
+  client.setNotificationHandler("notifications/tools/list_changed", async () => {
     changed.push("tools/list_changed");
   });
 

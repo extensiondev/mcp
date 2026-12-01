@@ -8,9 +8,7 @@
 
 import { fileURLToPath } from "node:url";
 
-import { RootsListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
-
-import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import type { Server } from "@modelcontextprotocol/server";
 
 let reported: string[] | null = null;
 
@@ -71,5 +69,5 @@ export function watchClientRoots(server: Server): void {
     void refresh();
   };
 
-  server.setNotificationHandler(RootsListChangedNotificationSchema, refresh);
+  server.setNotificationHandler("notifications/roots/list_changed", refresh);
 }

@@ -10,11 +10,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { ErrorCode, ListResourcesRequestSchema, McpError, ReadResourceRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 
 import { name as PACKAGE_NAME, version } from "../../package.json";
 
-import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import type { Server } from "@modelcontextprotocol/server";
 
 export interface ServerResource {
   uri: string;
@@ -97,7 +97,7 @@ export function readResource(uri: string): { uri: string; mimeType: string; text
   const resource = RESOURCES.find((entry) => entry.uri === uri);
 
   if (!resource) {
-    throw new McpError(ErrorCode.InvalidParams, `No resource has the URI ${uri}. Call resources/list for the URIs: ${RESOURCES.map((entry) => entry.uri).join(", ")}.`);
+    throw new ProtocolError(ProtocolErrorCode.InvalidParams, `No resource has the URI ${uri}. Call resources/list for the URIs: ${RESOURCES.map((entry) => entry.uri).join(", ")}.`);
   }
 
   let text: string | null;
@@ -113,16 +113,16 @@ export function readResource(uri: string): { uri: string; mimeType: string; text
   if (text === null) {
     const what = resource.section ? `the "${resource.section}" section of ${resource.file}` : resource.file;
 
-    throw new McpError(ErrorCode.InternalError, `The installed ${PACKAGE_NAME} package does not carry ${what}, which ${uri} serves. Install the package again (npx -y ${PACKAGE_NAME}@latest) and read it again.`);
+    throw new ProtocolError(ProtocolErrorCode.InternalError, `The installed ${PACKAGE_NAME} package does not carry ${what}, which ${uri} serves. Install the package again (npx -y ${PACKAGE_NAME}@latest) and read it again.`);
   }
 
   return { uri: resource.uri, mimeType: resource.mimeType, text };
 }
 
 export function installResourceHandlers(server: Server): void {
-  server.setRequestHandler(ListResourcesRequestSchema, async () => ({
+  server.setRequestHandler("resources/list", async () => ({
     resources: RESOURCES.map(({ uri, name, title, description, mimeType }) => ({ uri, name, title, description, mimeType })),
   }));
 
-  server.setRequestHandler(ReadResourceRequestSchema, async (request) => ({ contents: [readResource(request.params.uri)] }));
+  server.setRequestHandler("resources/read", async (request) => ({ contents: [readResource(request.params.uri)] }));
 }
