@@ -232,7 +232,7 @@ describe("extension_project_create", () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
-  it("1471: uploads a manifest-only theme folder as it is, since the platform stages its package.json", async () => {
+  it("uploads a manifest-only theme folder as it is, since the platform stages its package.json", async () => {
     const { fn, calls } = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: CREATED });
     vi.stubGlobal("fetch", fn);
     const theme = path.join(tmp, "moss-lantern");
@@ -247,6 +247,19 @@ describe("extension_project_create", () => {
     expect(readZipEntryNames(zipFile).names).toEqual(["manifest.json"]);
     expect(out).toMatchObject({ ok: true, status: "created", value: { source: "upload", projectPath: theme } });
     expect(fs.existsSync(path.join(theme, "package.json"))).toBe(false);
+  });
+
+  it("sends a folder create's displayName only when the call named the project, so the platform takes the manifest name otherwise", async () => {
+    const sent = async (named: Record<string, string>) => {
+      const { fn, calls } = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: CREATED });
+      vi.stubGlobal("fetch", fn);
+      await handler({ project: "acme/ghost-app", projectPath: extensionFolder(`named-${Object.keys(named).length}`), deviceCode: "dev-code", ...named });
+
+      return JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/projects/create"))!.init!.body)).info;
+    };
+
+    expect(await sent({})).not.toHaveProperty("displayName");
+    expect(await sent({ displayName: "Moss Lantern" })).toMatchObject({ displayName: "Moss Lantern" });
   });
 
   it("489: refuses repo and projectPath together before any network call", async () => {
