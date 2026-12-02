@@ -23,15 +23,26 @@ interface HostRow {
 const network = JSON.parse(read("docs/network.json")) as { hosts: HostRow[]; notReached: string[] };
 const LOOPBACK = /^(localhost|127\.0\.0\.1|.*\.localhost|.*\.invalid|(.*\.)?example\.com)$/;
 
-function hostsNamedInSource(): Set<string> {
-  const files = execFileSync("git", ["ls-files", "--", "src", "bin", "module.ts"], { cwd: root, encoding: "utf8" })
+const RECIPES = "src/clients/";
+
+function tracked(...paths: string[]): string[] {
+  return execFileSync("git", ["ls-files", "--", ...paths], { cwd: root, encoding: "utf8" })
     .split("\n")
     .filter((file) => /\.(ts|js|mjs)$/.test(file) && !file.includes("__tests__"));
+}
+
+function hostsIn(files: string[]): Set<string> {
   const hosts = new Set<string>();
 
   for (const file of files) {
     for (const match of read(file).matchAll(/https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi)) hosts.add(match[1].toLowerCase());
   }
+
+  return hosts;
+}
+
+function hostsNamedInSource(): Set<string> {
+  const hosts = hostsIn(tracked("src", "bin", "module.ts").filter((file) => !file.startsWith(RECIPES)));
 
   for (const origin of Object.values(PROD_ORIGINS)) hosts.add(new URL(origin).hostname);
 
@@ -62,6 +73,17 @@ describe("docs/network.json, the one list of what leaves the machine (ledger 114
         expect(named.has(row.host), `${row.host} is not named in src; give it a via`).toBe(true);
       }
     }
+  });
+
+  it("reads client recipe links as links a person opens, so a new client's docs host needs no entry here, and the recipes send no request (ledger 1387)", () => {
+    const recipes = tracked(RECIPES);
+    const elsewhere = hostsNamedInSource();
+    const onlyInRecipes = [...hostsIn(recipes)].filter((host) => !elsewhere.has(host));
+
+    expect(recipes.length).toBeGreaterThan(0);
+    expect(network.notReached.filter((host) => onlyInRecipes.includes(host))).toEqual([]);
+
+    for (const file of recipes) expect(read(file), file).not.toMatch(/\bfetch\(|node:https?|from "undici"/);
   });
 
   it("says for every host which tools reach it, what they send, which login rides along and how to turn it off", () => {

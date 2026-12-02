@@ -165,11 +165,9 @@
   "notReached": [
     "appstoreconnect.apple.com",
     "blog.mozilla.org",
-    "chatgpt.com",
     "chrome.google.com",
     "code.extension.dev",
     "console.extension.dev",
-    "cursor.com",
     "developer.apple.com",
     "developer.chrome.com",
     "developer.mozilla.org",
@@ -178,14 +176,10 @@
     "extension.js.org",
     "extensionworkshop.com",
     "github.com",
-    "img.shields.io",
-    "insiders.vscode.dev",
     "inspect.extension.dev",
-    "kiro.dev",
     "learn.microsoft.com",
     "media.extension.land",
     "microsoftedge.microsoft.com",
-    "opencode.ai",
     "partner.microsoft.com",
     "preview.extension.dev",
     "source.chromium.org",
@@ -193,7 +187,7 @@
     "themes.extension.dev"
   ],
   "notes": [
-    "notReached lists the hosts the source names only in links a person opens, never in a request this server sends.",
+    "notReached lists the hosts the source names only in links a person opens, never in a request this server sends. The client install recipes under src/clients are links of that kind and send nothing, so their hosts are not listed.",
     "Every browser the server launches loads whatever pages the person or the agent opens in it; those requests are the browser's, not this server's.",
     "Loopback addresses (localhost, 127.0.0.1) are the browsers' debug ports and local development servers and never leave the machine."
   ]
