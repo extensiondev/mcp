@@ -64,6 +64,8 @@ const names = (text: string, unlisted: string[]): boolean => unlisted.length > 0
 
 const shortName = (name: string): string => name.replace(/^extension_/, "").replaceAll("_", " ");
 
+const quoted = (text: string, offset: number, name: string): boolean => text[offset - 1] === "`" && text[offset + name.length] === "`";
+
 export function withoutUnlistedWait(text: string, command: string): string {
   if (!text.includes(WAIT_TOOL)) return text;
 
@@ -96,6 +98,8 @@ export function withoutUnlistedTools(text: string, command: string, options: Ser
 
   return waited.replace(toolPattern(unlisted), (name: string, offset: number) => {
     const { word, how } = hiddenBy(name, options);
+    if (quoted(waited, offset, name) || waited.includes(how.replace(/ to list it$/, ""))) return name;
+
     const said = `the ${word} ${shortName(name)} tool${explained.has(how) ? "" : ` (${how})`}`;
     explained.add(how);
 

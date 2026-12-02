@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BULLET_KEYS, LISTING_SECTION, PRIVACY_SECTION, STORE_SECTIONS, SUBSECTION_KEYS } from "../lib/store-md-declarations";
+import { frameWithoutUnlistedTools } from "../lib/listed-tools";
+import { DEFAULT_SERVER_OPTIONS } from "../lib/tool-policy";
 import { handler, schema } from "../tools/docs-search";
 
 const calls: string[] = [];
@@ -138,6 +140,14 @@ describe("extension_docs_search", () => {
     expect(out.ok).toBe(false);
     expect(out.status).toBe("search-unreadable");
     expect(out.error.message).toMatch(/keys: data/);
+  });
+
+  it("1452: a docs snippet that quotes an extras tool as code reaches the default server as the page wrote it", async () => {
+    const snippet = "- [extension.dev MCP](/tools/mcp) for `extension_theme_verify`, listed with the `extras` group";
+    respond(200, { query: "theme", results: [{ title: "platform/themes/index > Next", url: "https://docs.extension.dev/themes", snippet, score: 27 }] });
+    const text = await handler({ query: "theme" });
+
+    expect(JSON.parse(frameWithoutUnlistedTools({ content: [{ type: "text", text }] }, "extension_docs_search", DEFAULT_SERVER_OPTIONS).content[0]!.text).value.results[0].snippet).toBe(snippet);
   });
 
   it("still answers no-match for a readable empty result list", async () => {

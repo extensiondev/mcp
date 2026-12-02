@@ -897,8 +897,9 @@ describe("extension_project_create with projects: every project keeps its own an
 
     const account = await run({ projects: THREE, deviceCode: "dev-code" });
 
-    expect(account.hint).toMatch(/Only an invited member of acme can create them there/);
-    expect(account.value).not.toHaveProperty("consoleUrl");
+    expect(account.hint).toMatch(/Create them in the console at \S+ \(workspace page, New project\)/);
+    expect(account.hint).not.toMatch(/invited member/);
+    expect(account.value).toHaveProperty("consoleUrl");
   });
 
   it("stores no login when the platform registered a different name", async () => {
@@ -1116,15 +1117,16 @@ describe("extension_project_create with projects: the grant and the list", () =>
 
     const account = await run({ projects: THREE, deviceCode: "dev-code" });
     expect(account.status).toBe("lane-closed");
-    expect(account.hint).toMatch(/for this account/);
-    expect(account.value).not.toHaveProperty("consoleUrl");
+    expect(account.hint).toMatch(/does not let this account create projects from a terminal/);
+    expect(account.value).toHaveProperty("consoleUrl");
 
     harness({
       token: [{ status: 403, body: { error: "access_denied", message: "reworded", code: "CLI_PROJECT_CREATE_DISABLED", closedFor: "account", refusedAt: "approval" } }],
     });
 
     const atApproval = await run({ projects: THREE, deviceCode: "dev-code" });
-    expect(atApproval.hint).toMatch(/Call extension_project_create again without the deviceCode and have an invited member of acme approve the new code\.$/);
+    expect(atApproval.hint).toMatch(/^The account that signed in at extension\.dev\/device may not create projects from a terminal, so the page refused this code and closed it;/);
+    expect(atApproval.hint).not.toMatch(/invited member/);
   });
 
   it("answers lane-closed when the device code is refused for a closed lane", async () => {
@@ -1143,8 +1145,8 @@ describe("extension_project_create with projects: the grant and the list", () =>
     });
 
     const account = await run({ projects: THREE });
-    expect(account.hint).toMatch(/for this account/);
-    expect(account.value).not.toHaveProperty("consoleUrl");
+    expect(account.hint).toMatch(/does not let this account create projects from a terminal/);
+    expect(account.value).toHaveProperty("consoleUrl");
   });
 
   it("says a platform that refuses the list form may predate it", async () => {

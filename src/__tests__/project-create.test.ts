@@ -611,11 +611,11 @@ describe("extension_project_create", () => {
     const out = JSON.parse(await handler(args));
 
     expect(out.status).toBe("lane-closed");
-    expect(out.hint).toMatch(/closed headless project creation for this account/);
-    expect(out.value).not.toHaveProperty("consoleUrl");
+    expect(out.hint).toMatch(/does not let this account create projects from a terminal/);
+    expect(out.value).toHaveProperty("consoleUrl");
   });
 
-  it("1042: answers an approver the platform refused by closedFor, with no console form", async () => {
+  it("1447: answers an approver the platform refused by closedFor with the console's create form", async () => {
     const { fn } = createFetch({
       token: [{ status: 403, body: { error: "access_denied", message: "reworded", code: "CLI_PROJECT_CREATE_DISABLED", closedFor: "account" } }],
     });
@@ -624,12 +624,12 @@ describe("extension_project_create", () => {
     const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
 
     expect(out.status).toBe("lane-closed");
-    expect(out.hint).toMatch(/closed headless project creation for this account/);
-    expect(out.value).not.toHaveProperty("createUrl");
-    expect(out.value).not.toHaveProperty("consoleUrl");
+    expect(out.hint).toMatch(/does not let this account create projects from a terminal/);
+    expect(out.value.createUrl).toMatch(/name=ghost-app/);
+    expect(out.value).toHaveProperty("consoleUrl");
   });
 
-  it("1047: stops on a code /device refused for the approver and names who can approve a new one", async () => {
+  it("1447: stops on a code /device refused for the approver and gives the console as the one way forward, never an invited member", async () => {
     const { fn } = createFetch({
       token: [{ status: 403, body: { error: "access_denied", message: "reworded", code: "CLI_PROJECT_CREATE_DISABLED", closedFor: "account", refusedAt: "approval" } }],
     });
@@ -638,7 +638,9 @@ describe("extension_project_create", () => {
     const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
 
     expect(out.status).toBe("lane-closed");
-    expect(out.hint).toMatch(/refused this code at extension\.dev\/device because the account that answered it there may not create projects; .*Call extension_project_create again without the deviceCode and have an invited member of acme approve the new code\.$/);
+    expect(out.hint).toMatch(/^The account that signed in at extension\.dev\/device may not create projects from a terminal, so the page refused this code and closed it; .* Open \S+, the create form with /);
+    expect(out.hint).not.toMatch(/invited member|call extension_project_create again/i);
+    expect(out.error.retry).toBe("no");
     expect(fn.mock.calls.filter((call) => String(call[0]).endsWith("/token"))).toHaveLength(1);
   });
 
@@ -727,6 +729,7 @@ describe("extension_project_create", () => {
     expect(out.hint).toContain("The code expires at");
     expect(out.hint).toContain("waitSeconds: 900");
     expect(out.hint).toContain("blocks until the owner approves");
+    expect(out.hint).toMatch(/If the page says project creation is off for the signed-in account, that account cannot approve this code; pressing Cancel this request there ends the wait at once with the platform's reason\.$/);
     expect(pendingCreate(API, "acme/ghost-app")).toEqual({
       userCode: "ABCD-1234",
       verificationUri: "https://extension.dev/device",
@@ -1572,6 +1575,18 @@ describe("extension_project_create", () => {
     expect(out.ok).toBe(false);
     expect(out.error.name).toBe("ApprovalScopeMismatch");
     expect(seen.some((call) => call.url.endsWith("/api/cli/projects/create"))).toBe(false);
+  });
+
+  it("1447: a re-upload the platform refuses under the terminal create gate says the project is the login's own and that nothing changed", async () => {
+    await storedLogin();
+    const dir = extensionFolder("ext");
+    const message = "Creating projects from a terminal is open only to invited accounts for now, and acme is not one of them. An invited member of acme can create projects there instead.";
+    loginFetch({ source: { status: 403, body: { code: "CLI_PROJECT_CREATE_DISABLED", message, closedFor: "account" } } });
+
+    const out = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: dir }));
+
+    expect(out).toMatchObject({ ok: false, status: "lane-closed", error: { name: "ReseedClosed", message, retry: "no" }, value: { project: "acme/ghost-app", reseed: true } });
+    expect(out.hint).toBe(`The platform at ${API} refused replacing the source of acme/ghost-app, a project the login stored on this machine already holds: its terminal create gate covers this upload too, and this account is not open to it. Nothing was uploaded and acme/ghost-app keeps the source it has; nothing on this machine changes that.`);
   });
 
   it("names an approval whose approver left the workspace when the create refuses it, and asks for a fresh one", async () => {

@@ -32,18 +32,16 @@ describe("the auth and create tools describe what the platform does", () => {
     expect(held).toMatch(/console answers its gate page/);
   });
 
-  it("a lane closed for this account names who can create instead and never the console", () => {
-    const prefill = { project: "acme/ghost-app" };
+  it("1447: a lane closed for this account sends a project to the console's form and never names an invited member", () => {
+    const prefill = { project: "cezaraugustodeveloper/juniper-ember-dusk" };
     const message =
-      "Creating projects from a terminal is open only to invited accounts for now, and stranger is not one of them. An invited member of acme can create projects there instead.";
+      "Creating projects from a terminal is open only to invited accounts for now, and cezaraugustodeveloper is not one of them. An invited member of cezaraugustodeveloper can create projects there instead.";
     const hint = laneClosedHint({ subject: "project", message, prefill });
 
-    expect(hint).toMatch(/closed headless project creation for this account/);
-    expect(hint).toMatch(/an invited member of acme/);
-    expect(hint).not.toMatch(/a workspace this account may create in/);
-    expect(hint).not.toMatch(/console/i);
-    expect(laneClosedFacts({ message, prefill })).not.toHaveProperty("consoleUrl");
-    expect(laneClosedFacts({ message, prefill })).not.toHaveProperty("createUrl");
+    expect(hint).toMatch(/^The platform at \S+ does not let this account create projects from a terminal; its own message above says why\. Nothing on this machine changes that, and the console's create form is not behind this gate\. Open \S+, the create form with name juniper-ember-dusk and workspace cezaraugustodeveloper prefilled\. It reads the source from a GitHub repository, so push the folder to one first;/);
+    expect(hint).not.toMatch(/invited member|call again|Call extension_project_create again/i);
+    expect(laneClosedFacts({ message, prefill, subject: "project" })).toHaveProperty("createUrl");
+    expect(laneClosedFacts({ message, prefill, subject: "workspace" })).not.toHaveProperty("consoleUrl");
 
     const reviewer = laneClosedHint({
       subject: "projects",
@@ -64,9 +62,8 @@ describe("the auth and create tools describe what the platform does", () => {
     const reworded = "This login may not create projects from a terminal yet.";
     const hint = laneClosedHint({ subject: "project", message: reworded, closedFor: "account", prefill });
 
-    expect(hint).toMatch(/closed headless project creation for this account/);
-    expect(hint).not.toMatch(/console/i);
-    expect(laneClosedFacts({ message: reworded, closedFor: "account", prefill })).not.toHaveProperty("consoleUrl");
+    expect(hint).toMatch(/does not let this account create projects from a terminal/);
+    expect(laneClosedFacts({ message: reworded, closedFor: "account" })).not.toHaveProperty("consoleUrl");
     expect(laneClosedHint({ subject: "project", message: reworded, prefill })).toMatch(/Create the project in the console/);
   });
 
@@ -95,11 +92,11 @@ describe("the auth and create tools describe what the platform does", () => {
       .toMatch(/extension_project_create again with project "walk-reviewer\/ghost-app"/);
   });
 
-  it("1046: an account refusal for a list names its workspace and gives one next step", () => {
+  it("1046: an account refusal for a list gives one next step, the console", () => {
     const hint = laneClosedHint({ subject: "projects", message: "closed", closedFor: "account", workspace: "acme" });
 
-    expect(hint).toMatch(/Only an invited member of acme can create them there/);
-    expect(hint).not.toMatch(/the workspace\b/);
+    expect(hint).toMatch(/Create them in the console at \S+ \(workspace page, New project\)/);
+    expect(hint).not.toMatch(/invited member/);
     expect(hint).not.toMatch(/, or run the create again/);
   });
 

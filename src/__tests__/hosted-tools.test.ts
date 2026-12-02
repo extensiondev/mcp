@@ -1017,6 +1017,16 @@ describe("the forwarder reads a lane answer by its status, and never reports an 
     expect(off.lane()).toHaveLength(2);
   });
 
+  it("1447: a refusal that says retry no gets the lane's read but never a call-again sentence when every switch is open", async () => {
+    const refused = JSON.parse(envelopeOf({ ok: false, command: "extension_release_promote", status: "lane-closed", error: { code: "E_PLATFORM", message: "Not for this account.", retry: "no" }, hint: "Nothing on this machine changes that." }));
+    stubLane([refused, { ok: true, status: "lane-ready", value: { switches: {}, closed: [], www: "read" } }]);
+
+    const out = await forwarded("extension_release_promote", PROMOTE);
+
+    expect(out.value.hostedLane).toEqual({ lane: LANE, status: "lane-ready", closed: [] });
+    expect(out.hint).toBe("Nothing on this machine changes that.");
+  });
+
   it("asks a key the lane still holds in flight again until its act reports, and stops asking once the function cannot still be running", async () => {
     const settled = stubLane([new Error("socket hang up"), IN_FLIGHT, IN_FLIGHT, PROMOTED]);
 

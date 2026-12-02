@@ -267,7 +267,7 @@ const ACCOUNT_REFUSAL_MARKERS = ["open only to invited accounts", REVIEW_ACCOUNT
 
 const OWN_WORKSPACE = /only in its own workspace, ([a-z0-9][a-z0-9-]*)\./i;
 
-type LaneClosedRead = { api?: string; message?: string; closedFor?: unknown; prefill?: CreatePrefill; atApproval?: boolean };
+type LaneClosedRead = { api?: string; message?: string; closedFor?: unknown; prefill?: CreatePrefill; atApproval?: boolean; subject?: LaneSubject };
 
 export function closedForOf(body: unknown): unknown {
   return body && typeof body === "object" ? (body as { closedFor?: unknown }).closedFor : undefined;
@@ -289,10 +289,18 @@ function closedForAccount(options: LaneClosedRead): boolean {
   return ACCOUNT_REFUSAL_MARKERS.some((marker) => text.includes(marker));
 }
 
+export function closedForThisAccount(message: unknown, closedFor: unknown): boolean {
+  return closedFor !== "review-account" && closedForAccount({ message: String(message ?? ""), closedFor }) && !closedForReviewAccount({ message: String(message ?? ""), closedFor });
+}
+
+function consoleCreatesForAccount(options: LaneClosedRead): boolean {
+  return (options.subject === "project" || options.subject === "projects") && closedForAccount(options) && !closedForReviewAccount(options);
+}
+
 export function laneClosedFacts(options: LaneClosedRead): LaneClosedFacts {
   const origins = mcpOrigins(options.api);
   const publicHold = String(options.message ?? "").includes(HOLD_MARKER_TEXT);
-  const noConsole = publicHold || closedForAccount(options);
+  const noConsole = publicHold || (closedForAccount(options) && !consoleCreatesForAccount(options));
 
   return {
     api: effectiveApiBase(options.api) || origins.www,
@@ -314,6 +322,15 @@ function prefilledFormSentence(facts: LaneClosedFacts, prefill: CreatePrefill): 
     : "The form still asks for the GitHub repository the platform reads the source from, never writes to, because the console's create form takes a repository only (extension_project_create with projectPath uploads a folder instead once the lane opens), and which browsers to build";
 
   return `Create the project in the console: open ${facts.createUrl}, the create form with ${carried} prefilled. ${asks}; ${CREATE_FORM_SETTINGS_LATER}. Then run extension_auth_login (action: login) against it.`;
+}
+
+function accountFormSentence(facts: LaneClosedFacts, prefill: CreatePrefill): string {
+  const [workspace = "", name = ""] = prefill.project.split("/");
+  const repo = String(prefill.repo ?? "").trim();
+  const carried = repo ? `repository ${repo}, name ${name} and workspace ${workspace}` : `name ${name} and workspace ${workspace}`;
+  const asks = repo ? "It asks which browsers to build" : "It reads the source from a GitHub repository, so push the folder to one first; it also asks which browsers to build";
+
+  return `Open ${facts.createUrl}, the create form with ${carried} prefilled. ${asks}; ${CREATE_FORM_SETTINGS_LATER}.`;
 }
 
 export function laneClosedHint(options: LaneClosedRead & { subject: LaneSubject; workspace?: string }): string {
@@ -340,23 +357,24 @@ export function laneClosedHint(options: LaneClosedRead & { subject: LaneSubject;
     return `The platform at ${facts.api} closed headless ${noun} creation here for the review account, which creates projects only in its own workspace; its own message above says so. ${step}`;
   }
 
-  if (closedForAccount(options)) {
-    const workspace = options.workspace ?? options.prefill?.project.split("/")[0] ?? "";
-    const what = options.subject === "projects" ? "them" : "it";
-
+  if (closedForAccount(options) && options.subject === "workspace") {
     if (options.atApproval) {
-      const approver = options.subject === "workspace" ? "an invited account" : `an invited member of ${workspace || "that workspace"}`;
-      const tool = options.subject === "workspace" ? "extension_workspace_create" : "extension_project_create";
-
-      return `The platform at ${facts.api} refused this code at extension.dev/device because the account that answered it there may not create ${noun}s; its own message above says why, and the code is closed. Call ${tool} again without the deviceCode and have ${approver} approve the new code.`;
+      return `The platform at ${facts.api} refused this code at extension.dev/device because the account that answered it there may not create workspaces; its own message above says why, and the code is closed. Call extension_workspace_create again without the deviceCode and have an invited account approve the new code.`;
     }
 
-    const who =
-      options.subject === "workspace"
-        ? "Only an invited account can create it"
-        : `Only an invited member of ${workspace || "that workspace"} can create ${what} there`;
+    return `The platform at ${facts.api} closed headless workspace creation for this account; its own message above says why. Only an invited account can create it, so ask one to run this create; nothing on this machine changes who is invited. Building, running and packaging still work with no account: extension_create, extension_dev and extension_build.`;
+  }
 
-    return `The platform at ${facts.api} closed headless ${noun} creation for this account; its own message above says why. ${who}, so ask one to run this create; nothing on this machine changes who is invited. Building, running and packaging still work with no account: extension_create, extension_dev and extension_build.`;
+  if (closedForAccount(options)) {
+    const refused = options.atApproval
+      ? `The account that signed in at extension.dev/device may not create projects from a terminal, so the page refused this code and closed it; the platform's own message above says why.`
+      : `The platform at ${facts.api} does not let this account create projects from a terminal; its own message above says why.`;
+    const route =
+      options.subject === "project" && options.prefill
+        ? accountFormSentence(facts, options.prefill)
+        : `Create ${options.subject === "projects" ? "them" : "it"} in the console at ${facts.consoleUrl} (workspace page, New project), then run extension_auth_login (action: login) against ${options.subject === "projects" ? "them" : "it"}.`;
+
+    return `${refused} Nothing on this machine changes that, and the console's create form is not behind this gate. ${route}`;
   }
 
   const target =

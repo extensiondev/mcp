@@ -220,6 +220,9 @@ function applyTemplateFilters(
         .join(" ")
         .toLowerCase();
 
+    const hays = all.map((t) => `${t.slug.toLowerCase()} ${bodyOf(t)}`);
+    const distinctive = tokens.filter((tok) => hays.filter((hay) => hay.includes(tok)).length * 4 <= all.length);
+
     const scored = templates
       .map((t) => {
         const slug = t.slug.toLowerCase();
@@ -233,7 +236,9 @@ function applyTemplateFilters(
           else if (body.includes(tok)) score += 1;
         }
 
-        return { t, score };
+        const telling = score >= 100 || distinctive.length === 0 || distinctive.some((tok) => hay.includes(tok));
+
+        return { t, score: telling ? score : 0 };
       })
       .filter((entry) => entry.score > 0)
       .sort((a, b) => b.score - a.score);

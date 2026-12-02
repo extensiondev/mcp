@@ -905,7 +905,7 @@ function finalEnvelope(session: Session): string {
     return fail("CreateClosed", stop.message, "lane-closed", "E_PLATFORM", {
       retry: "no",
       hint: laneClosedHint({ api: session.apiBase, message: stop.message, closedFor: closedForOf(stop.body), subject: "projects", workspace: session.workspace }),
-      value: { workspaceSlug: session.workspace, results: rows, ...laneClosedFacts({ api: session.apiBase, message: stop.message, closedFor: closedForOf(stop.body) }) },
+      value: { workspaceSlug: session.workspace, results: rows, ...laneClosedFacts({ api: session.apiBase, message: stop.message, closedFor: closedForOf(stop.body), subject: "projects" }) },
     });
   }
 
@@ -1227,7 +1227,7 @@ export async function createProjectBatch(args: BatchCreateArgs, local: BatchCrea
           serverMessage || "Headless project creation is not open on this host yet.",
           "lane-closed",
           "E_PLATFORM",
-          { retry: "no", hint: laneClosedHint({ api: apiBase, message: serverMessage, closedFor: err?.serverClosedFor, subject: "projects", workspace: parsed.workspace }), value: { ...laneClosedFacts({ api: apiBase, message: serverMessage, closedFor: err?.serverClosedFor }) } },
+          { retry: "no", hint: laneClosedHint({ api: apiBase, message: serverMessage, closedFor: err?.serverClosedFor, subject: "projects", workspace: parsed.workspace }), value: { ...laneClosedFacts({ api: apiBase, message: serverMessage, closedFor: err?.serverClosedFor, subject: "projects" }) } },
         );
       }
 
@@ -1280,7 +1280,7 @@ export async function createProjectBatch(args: BatchCreateArgs, local: BatchCrea
         poll.message || "Headless project creation is not open yet.",
         "lane-closed",
         "E_PLATFORM",
-        { retry: "no", hint: laneClosedHint({ api: apiBase, message: poll.message, closedFor: closedForOf(poll.body), subject: "projects", workspace: parsed.workspace, atApproval: refusedAtApproval(poll.body) }), value: { ...laneClosedFacts({ api: apiBase, message: poll.message, closedFor: closedForOf(poll.body) }) } },
+        { retry: "no", hint: laneClosedHint({ api: apiBase, message: poll.message, closedFor: closedForOf(poll.body), subject: "projects", workspace: parsed.workspace, atApproval: refusedAtApproval(poll.body) }), value: { ...laneClosedFacts({ api: apiBase, message: poll.message, closedFor: closedForOf(poll.body), subject: "projects" }) } },
       );
     }
 

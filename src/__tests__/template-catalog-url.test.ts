@@ -128,4 +128,22 @@ describe("extension_templates_read list emission", () => {
       ROWS.splice(1);
     }
   });
+
+  it("1452: a query no template matches says so, and a theme ask names the theme editor", async () => {
+    const kept = ROWS.splice(0);
+
+    try {
+      const theme = JSON.parse(await searchTemplates({ query: "browser theme colors" }));
+
+      expect(theme.value.count).toBe(0);
+      expect(theme.hint).toMatch(/^No template makes a browser theme: a theme is a manifest\.json with a theme key and no code\. The theme editor at https:\/\/themes\.extension\.dev /);
+      expect(theme.hint).toContain('No template matches "browser theme colors".');
+
+      const other = JSON.parse(await searchTemplates({ query: "weather radar" }));
+
+      expect(other.hint).toBe('No template matches "weather radar". Call extension_templates_read without query for the whole catalog.');
+    } finally {
+      ROWS.push(...kept);
+    }
+  });
 });

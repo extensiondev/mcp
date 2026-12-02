@@ -43,7 +43,7 @@ import { PROJECT_LIMIT_CODE, projectLimitCounts, projectLimitRefusal, type Proje
 import { SOURCE_SKIPPED_EXTENSIONS, SOURCE_SKIPPED_FOLDERS } from "../lib/source-archive-words";
 import { consoleBase, consoleProjectUrl } from "../lib/registry";
 import { mcpOrigins } from "../lib/origins";
-import { closedForOf, laneClosedFacts, laneClosedHint, platformHoldEnvelope, refusedAtApproval, sawPlatformHold, type CreatePrefill } from "../lib/platform-hold";
+import { closedForOf, closedForThisAccount, laneClosedFacts, laneClosedHint, platformHoldEnvelope, refusedAtApproval, sawPlatformHold, type CreatePrefill } from "../lib/platform-hold";
 import { firstBuildSpendNarration, type BuildAllowance } from "../lib/build-allowance";
 import { answerIsUnknownOutcome, readCreatedProject } from "../lib/create-answer";
 import { CREATE_CEILING_SENTENCE, CREATE_STUCK_AFTER_SECONDS, creatingAgeAt, creatingForWords } from "../lib/create-ceiling-words";
@@ -230,7 +230,7 @@ function fail(
 
 function closedLane(name: string, message: string, api: string, prefill: CreatePrefill, closedFor?: unknown, atApproval = false): string {
   const workspace = prefill.project.split("/")[0] ?? "";
-  const facts = laneClosedFacts({ api, message, closedFor, prefill });
+  const facts = laneClosedFacts({ api, message, closedFor, prefill, subject: "project" });
 
   return envelope({
     ok: false,
@@ -239,6 +239,19 @@ function closedLane(name: string, message: string, api: string, prefill: CreateP
     error: { code: "E_PLATFORM", name, message, retry: "no" },
     value: { workspace, ...facts },
     hint: laneClosedHint({ api, message, closedFor, subject: "project", prefill, atApproval }),
+  });
+}
+
+function reseedClosed(message: string, api: string, project: string): string {
+  const workspace = project.split("/")[0] ?? "";
+
+  return envelope({
+    ok: false,
+    command: COMMAND,
+    status: "lane-closed",
+    error: { code: "E_PLATFORM", name: "ReseedClosed", message, retry: "no" },
+    value: { workspace, project, reseed: true, ...laneClosedFacts({ api, message, closedFor: "account" }) },
+    hint: `The platform at ${api} refused replacing the source of ${project}, a project the login stored on this machine already holds: its terminal create gate covers this upload too, and this account is not open to it. Nothing was uploaded and ${project} keeps the source it has; nothing on this machine changes that.`,
   });
 }
 
@@ -334,6 +347,8 @@ function deadlineSentence(expiresAt: string): string {
   return `The code expires at ${localClock(expiresAt)} and the approval dies with it. ${resumeWaitSentence("extension_project_create", expiresAt, " and the same arguments")}`;
 }
 
+const REFUSABLE_PAGE = " If the page says project creation is off for the signed-in account, that account cannot approve this code; pressing Cancel this request there ends the wait at once with the platform's reason.";
+
 async function pendingEnvelope(start: {
   deviceCode: string;
   userCode: string;
@@ -361,7 +376,7 @@ async function pendingEnvelope(start: {
   const installWarning = pendingFor.install ? installDirectoryWarning(pendingFor.install) : null;
   const installs = pendingFor.install?.rootDirectory ? ` Its dependencies will install in ${installDirectoryWords(installDirectoryOf(pendingFor.install))}.` : "";
   const signsIn = ` Approving also signs this machine in to the project for ${createSignInWords(start)}.`;
-  const said = `${message}${built}${installs}${signsIn}`;
+  const said = `${message}${built}${installs}${signsIn}${REFUSABLE_PAGE}`;
   const asked = deviceWait({ waitSeconds, fallbackMs: 0 });
   const warnings = [...(asked.waiting ? [firstCallWaitWarning("extension_project_create", asked.bound)] : []), ...(installWarning ? [installWarning] : [])];
 
@@ -706,7 +721,7 @@ async function finishFromPoll(
           ...waitValue(ctx.wait, ctx.expiresAt),
         },
         hint: ctx.wait.waiting
-          ? `${ranOut} The approval page is still ${ctx.verificationUri}.`
+          ? `${ranOut} The approval page is still ${ctx.verificationUri}.${REFUSABLE_PAGE}`
           : `Still waiting for approval at ${ctx.verificationUri}; the code lives fifteen minutes from the first call and the approval dies with it. ${resumeWaitSentence("extension_project_create", ctx.expiresAt, " and the same arguments")}`,
       });
     }
@@ -1151,6 +1166,10 @@ async function sendCreate(
       });
     }
 
+    if (code === "CLI_PROJECT_CREATE_DISABLED" && ctx.login && closedForThisAccount(data.message, closedForOf(data))) {
+      return reseedClosed(String(data.message || `Headless project creation is not open on ${ctx.apiBase} yet.`), ctx.apiBase, ctx.project);
+    }
+
     if (code === "CLI_PROJECT_CREATE_DISABLED") {
       return closedLane(
         "CreateClosed",
@@ -1391,6 +1410,10 @@ function uploadFailed(
         api: ctx.apiBase,
         value: { workspace: ctx.wantWorkspace, project: ctx.wantProject },
       });
+    }
+
+    if (upload.code === "CLI_PROJECT_CREATE_DISABLED" && ctx.viaLogin && closedForThisAccount(upload.message, closedForOf(upload.body))) {
+      return reseedClosed(upload.message, ctx.apiBase, ctx.project);
     }
 
     if (upload.code === "CLI_PROJECT_CREATE_DISABLED") {

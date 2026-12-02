@@ -10,6 +10,17 @@ import { listTemplatesWithSource } from "../lib/templates-cache";
 import { templateCatalogUrl } from "../lib/template-artifact-source";
 import { ANSWER_VALUE_CHAR_LIMIT } from "../lib/answer-cap";
 import { envelope } from "../lib/envelope";
+import { mcpOrigins } from "../lib/origins";
+
+const THEME_ASK = /\bthemes?\b/i;
+
+function noMatchHint(query: string): string {
+  const theme = THEME_ASK.test(query)
+    ? `No template makes a browser theme: a theme is a manifest.json with a theme key and no code. The theme editor at ${mcpOrigins().themes} makes one, exports it and creates its extension.dev project; extension_theme_verify reads the colors a theme manifest paints. `
+    : "";
+
+  return `${theme}No template matches "${query}". Call extension_templates_read without query for the whole catalog.`;
+}
 
 export async function searchTemplates(args: {
   surface?: string;
@@ -61,6 +72,7 @@ export async function searchTemplates(args: {
       ...(cut ? { nextOffset } : {}),
     },
     warnings: note ? [note] : [],
+    ...(results.length === 0 && String(args.query ?? "").trim() ? { hint: noMatchHint(String(args.query).trim()) } : {}),
     ...(cut
       ? {
           truncated: true,

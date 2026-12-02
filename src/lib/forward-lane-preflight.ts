@@ -90,10 +90,15 @@ export function preflightSentence(read: LanePreflight): string {
   return "The lane's preflight could not read the platform's switches, so it names none.";
 }
 
+function refusedForGood(body: Args): boolean {
+  return isRow(body.error) && body.error.retry === "no";
+}
+
 export function withLanePreflight(body: Args, resource: string, read: LanePreflight, say: boolean): Args {
   const value = { ...(isRow(body.value) ? body.value : {}), [LANE_READ_KEY]: { lane: resource, status: read.status, closed: read.closed } };
+  const speak = say && !(read.closed.length === 0 && refusedForGood(body));
 
-  return { ...body, value, ...(say ? { hint: [typeof body.hint === "string" ? body.hint : "", preflightSentence(read)].filter(Boolean).join(" ") } : {}) };
+  return { ...body, value, ...(speak ? { hint: [typeof body.hint === "string" ? body.hint : "", preflightSentence(read)].filter(Boolean).join(" ") } : {}) };
 }
 
 export function readAnswer(answer: string): Args | null {

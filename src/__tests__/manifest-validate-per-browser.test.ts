@@ -6,6 +6,7 @@ import path from "node:path";
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { chromiumRefusedKeys } from "../lib/chromium-manifest-load";
+import { frameWithoutUnlistedTools } from "../lib/listed-tools";
 import { DEFAULT_SERVER_OPTIONS, setServerOptions } from "../lib/tool-policy";
 
 import type * as TemplatesCacheModule from "../lib/templates-cache";
@@ -321,7 +322,7 @@ describe("924: a theme Chromium cannot load is a Chromium issue, and a theme man
     expect(issue).not.toContain("theme.tints.frame");
   });
 
-  it("names extension_theme_verify as the next step of a theme manifest, with the group to add while it is not listed", async () => {
+  it("1452: names extension_theme_verify as the next step of a theme manifest, with the group to add while it is not listed, and the default server keeps the name", async () => {
     const dir = project({ ...THEME, theme: { colors: ARRAYS } });
     const unlisted = await validate(dir, ["chrome"]);
 
@@ -331,6 +332,7 @@ describe("924: a theme Chromium cannot load is a Chromium issue, and a theme man
 
     expect(unlisted.hint).toBe(`This is a theme manifest: extension_theme_verify with manifestPath "${fs.realpathSync(path.join(dir, "src", "manifest.json"))}" reads the colors Chromium paints from it and the keys it drops; it is in the extras feature group, so add extras to --features in this server's MCP config, or ask the user to, then call it.`.replace(fs.realpathSync(dir), dir));
     expect(unlisted.hint).toContain("add extras to --features");
+    expect(JSON.parse(frameWithoutUnlistedTools({ content: [{ type: "text", text: JSON.stringify(unlisted) }] }, "extension_manifest_validate", DEFAULT_SERVER_OPTIONS).content[0]!.text).hint).toBe(unlisted.hint);
     expect(listed.hint).toMatch(/keys it drops; call it next\.$/);
     expect(listed.hint).not.toContain("--features");
     expect(extension.hint).toBeUndefined();
