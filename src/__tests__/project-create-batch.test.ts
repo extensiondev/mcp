@@ -635,6 +635,8 @@ describe("952: extension_project_create with projects takes folders under one ap
 
     if (manifest) fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ manifest_version: 3, name, version: "1.0.0" }));
 
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name, version: "1.0.0", private: true }));
+
     fs.writeFileSync(path.join(dir, "background.js"), "self.x = 1;");
 
     return dir;

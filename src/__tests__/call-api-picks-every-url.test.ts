@@ -150,6 +150,7 @@ describe("a call's api picks the host a folder is uploaded to", () => {
     const dir = path.join(tmp, "ext");
     fs.mkdirSync(dir);
     fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ name: "Ghost", version: "1.0.0" }));
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "ghost", version: "1.0.0", private: true }));
     const urls: string[] = [];
     vi.stubGlobal(
       "fetch",
