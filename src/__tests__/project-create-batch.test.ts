@@ -1286,7 +1286,7 @@ describe("extension_project_create with projects: a first build is counted, neve
     const out = await run({ projects: THREE, deviceCode: "dev-code" });
 
     expect(out.value.nextSteps).toEqual([
-      `extension_builds_read (action: get, buildId: '${SHA}') for each of ['acme/alpha', 'acme/beta'] until it reads green`,
+      `extension_builds_read (action: get, buildId: '${SHA}', waitSeconds: 600) for each of ['acme/alpha', 'acme/beta'], which blocks until the build finishes`,
     ]);
 
     expect(JSON.stringify(out.value.nextSteps)).not.toContain("extension_publish");
@@ -1295,7 +1295,7 @@ describe("extension_project_create with projects: a first build is counted, neve
     const plain = await run({ projects: THREE, deviceCode: "dev-code" });
 
     expect(plain.value.nextSteps).toEqual([
-      "extension_builds_read (action: list) for each of ['acme/alpha', 'acme/beta', 'acme/gamma'] until its first build reads green",
+      "extension_builds_read (action: list, waitSeconds: 600) for each of ['acme/alpha', 'acme/beta', 'acme/gamma'], which blocks until its newest build finishes",
     ]);
 
     expect(plain.status).toBe("created");

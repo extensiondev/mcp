@@ -10,7 +10,7 @@ import path from "node:path";
 
 import { wwwImportPath } from "@extension.dev/urls/paths";
 
-import { linksOf, madeSentence, recordedOutcome } from "../lib/act-outcome";
+import { linksOf, madeSentence, recordedOutcome, WAIT_SECONDS_MAX } from "../lib/act-outcome";
 import { createRequestDeadline, readBackOnce, RESUME_POLL_MS } from "../lib/call-budget";
 import { API_BASE } from "../lib/common-schema";
 import { CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, type DeviceCodeStart, type DeviceLifetime } from "../lib/device-flow";
@@ -1293,8 +1293,8 @@ async function sendCreate(
   const buildStep =
     firstBuild.state === "dispatched"
       ? builtSha
-        ? `extension_builds_read (action: get, buildId: '${builtSha}', project: '${ref}') until it reads green`
-        : `extension_builds_read (action: list, project: '${ref}') until its ${buildWord} reads green`
+        ? `extension_builds_read (action: get, buildId: '${builtSha}', project: '${ref}', waitSeconds: ${WAIT_SECONDS_MAX}), which blocks until the build finishes`
+        : `extension_builds_read (action: list, project: '${ref}', waitSeconds: ${WAIT_SECONDS_MAX}), which blocks until its newest build finishes`
       : ctx.source.kind === "upload"
         ? `extension_builds_read (action: list, project: '${ref}') until a build is listed`
         : `extension_release_read (include: ['releases'], project: '${ref}') until a build is listed`;

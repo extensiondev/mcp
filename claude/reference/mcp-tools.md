@@ -171,7 +171,7 @@ Read builds made on extension.dev: list recent ones, get one, or read its logs. 
 | `projectPath` | string | no |  | Project directory; picks its login. |
 | `limit` | number | no |  | list: 1 to 50 (default 10). |
 | `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
-| `waitSeconds` | number | no |  | get: seconds to wait for a build's verdict (a rebuild or a push), 0 to 600 (omitted: 0); the hosted server waits at most 45 and says so in warnings. |
+| `waitSeconds` | number | no |  | get: seconds to wait for a build's verdict (a rebuild or a push); list: for its newest build, 0 to 600 (omitted: 0); the hosted server waits at most 45 and says so in warnings. |
 | `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
 
 ## extension_create
@@ -778,7 +778,7 @@ Change a project's settings, visibility or build environment. configure-project 
 
 ## extension_workspace_create
 
-Create a missing extension.dev workspace, before extension_project_create; the personal workspace always exists. The first call answers a code and URL, and whoever approves becomes its owner; a second call with deviceCode finishes it.
+Create a missing extension.dev workspace, before extension_project_create; the personal workspace always exists. The first call answers a code and URL, and whoever approves becomes its owner; resume with deviceCode and waitSeconds.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -787,6 +787,7 @@ Create a missing extension.dev workspace, before extension_project_create; the p
 | `description` | string | no |  | Short description. |
 | `developerUrl` | string | no |  | Public URL. |
 | `deviceCode` | string | no |  | Resume token. |
+| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900). |
 | `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
 
 ## extension_workspace_read

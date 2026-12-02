@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { answerDeadline, FIRST_CALL_POLL_MS, RESUME_POLL_MS } from "../lib/call-budget";
+import { createRequestDeadline, FIRST_CALL_POLL_MS, RESUME_POLL_MS } from "../lib/call-budget";
 import { API_BASE } from "../lib/common-schema";
 import { pollDeviceGrant, type DeviceCodeStart, type DeviceIntent } from "../lib/device-flow";
 import { laneClosedByServer } from "../lib/credential-source";
@@ -28,6 +28,22 @@ import { closedForOf, laneClosedFacts, laneClosedHint, platformHoldEnvelope, ref
 import { WORKSPACE_CREATE_LOCAL } from "./workspace-create-local";
 import { answerIsUnknownOutcome, readCreatedWorkspace } from "../lib/create-answer";
 import { bearerFetch } from "../lib/platform-fetch";
+import {
+  codeExpiresAt,
+  codeExpiryFromStart,
+  deviceWait,
+  deviceWaitDescription,
+  DEVICE_WAIT_MAX_SECONDS,
+  expiredSentence,
+  firstCallWaitWarning,
+  forgetCodeExpiry,
+  localClock,
+  rememberCodeExpiry,
+  resumeWaitSentence,
+  waitRanOutSentence,
+  waitValue,
+  type DeviceWait,
+} from "../lib/device-wait";
 
 const COMMAND = "extension_workspace_create";
 
@@ -45,7 +61,7 @@ export interface WorkspaceCreateLocal {
 export const schema = {
   name: COMMAND,
   description:
-    "Create a missing extension.dev workspace, before extension_project_create; the personal workspace always exists. The first call answers a code and URL, and whoever approves becomes its owner; a second call with deviceCode finishes it.",
+    "Create a missing extension.dev workspace, before extension_project_create; the personal workspace always exists. The first call answers a code and URL, and whoever approves becomes its owner; resume with deviceCode and waitSeconds.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -70,6 +86,12 @@ export const schema = {
         type: "string",
         description:
           "Resume token.",
+      },
+      waitSeconds: {
+        type: "number",
+        minimum: 0,
+        maximum: DEVICE_WAIT_MAX_SECONDS,
+        description: deviceWaitDescription(),
       },
       api: API_BASE,
     },
@@ -98,17 +120,24 @@ function closedLane(name: string, message: string, api: string, workspace: strin
   });
 }
 
+const SAME_ARGUMENTS = " and the same arguments";
+
 function pendingEnvelope(start: {
   deviceCode: string;
   userCode: string;
   verificationUri: string;
   verificationUriComplete?: string;
-}): string {
+  expiresIn: number;
+}, waitSeconds: unknown): string {
   const complete = String(start.verificationUriComplete || "").trim();
   const hasCompleteLink = complete.length > 0 && complete !== start.verificationUri;
+  const expiresAt = codeExpiryFromStart(start.expiresIn);
+  rememberCodeExpiry(start.deviceCode, expiresAt);
+  const deadline = `The code expires at ${localClock(expiresAt)} and the approval dies with it. ${resumeWaitSentence(COMMAND, expiresAt, SAME_ARGUMENTS)}`;
   const message = hasCompleteLink
-    ? `Open ${complete} and approve creating the workspace (code ${start.userCode} is pre-filled), then call ${COMMAND} again with this deviceCode and the same arguments. If the page asks for a code, enter ${start.userCode} at ${start.verificationUri}. The GitHub account that approves becomes the workspace owner.`
-    : `Open ${start.verificationUri}, enter code ${start.userCode}, approve creating the workspace, then call ${COMMAND} again with this deviceCode and the same arguments. The GitHub account that approves becomes the workspace owner.`;
+    ? `Open ${complete} and approve creating the workspace (code ${start.userCode} is pre-filled). If the page asks for a code, enter ${start.userCode} at ${start.verificationUri}. The GitHub account that approves becomes the workspace owner. ${deadline}`
+    : `Open ${start.verificationUri}, enter code ${start.userCode} and approve creating the workspace. The GitHub account that approves becomes the workspace owner. ${deadline}`;
+  const asked = deviceWait({ waitSeconds, fallbackMs: 0 });
 
   return envelope({
     ok: true,
@@ -119,8 +148,11 @@ function pendingEnvelope(start: {
       verificationUri: start.verificationUri,
       ...(hasCompleteLink ? { verificationUriComplete: complete } : {}),
       deviceCode: start.deviceCode,
+      expiresAt,
+      expiresInSeconds: start.expiresIn,
     },
     hint: message,
+    ...(asked.waiting ? { warnings: [firstCallWaitWarning(COMMAND, asked.bound)] } : {}),
   });
 }
 
@@ -130,6 +162,7 @@ type HandlerArgs = {
   description?: string;
   developerUrl?: string;
   deviceCode?: string;
+  waitSeconds?: unknown;
   api?: string;
 };
 
@@ -171,6 +204,7 @@ export async function handleWorkspaceCreate(args: HandlerArgs, local: WorkspaceC
       held,
       resumed: true,
       ownerFallback: "",
+      callBlocks: deviceWait({ waitSeconds: args.waitSeconds, fallbackMs: RESUME_POLL_MS }).waiting,
     });
   }
 
@@ -189,7 +223,9 @@ export async function handleWorkspaceCreate(args: HandlerArgs, local: WorkspaceC
 
   let deviceCode = String(args.deviceCode || "").trim();
   let interval = 5;
-  let budgetMs = RESUME_POLL_MS;
+  const expiresAt = deviceCode ? codeExpiresAt(deviceCode) : null;
+  const wait = deviceWait({ waitSeconds: args.waitSeconds, expiresAt, fallbackMs: RESUME_POLL_MS });
+  let budgetMs = wait.budgetMs;
 
   if (!deviceCode) {
     let start;
@@ -233,7 +269,7 @@ export async function handleWorkspaceCreate(args: HandlerArgs, local: WorkspaceC
     });
 
     if (!early.ok && early.reason === "pending") {
-      return pendingEnvelope(start);
+      return pendingEnvelope(start, args.waitSeconds);
     }
 
     return finishFromPoll(early, {
@@ -244,6 +280,8 @@ export async function handleWorkspaceCreate(args: HandlerArgs, local: WorkspaceC
       verificationUri: config.verificationUri,
       deviceCode,
       callStartedAt,
+      wait: deviceWait({ waitSeconds: undefined, fallbackMs: FIRST_CALL_POLL_MS }),
+      expiresAt: codeExpiryFromStart(start.expiresIn),
     });
   }
 
@@ -264,6 +302,8 @@ export async function handleWorkspaceCreate(args: HandlerArgs, local: WorkspaceC
     verificationUri: config.verificationUri,
     deviceCode,
     callStartedAt,
+    wait,
+    expiresAt,
   });
 }
 
@@ -277,8 +317,12 @@ async function finishFromPoll(
     verificationUri: string;
     deviceCode: string;
     callStartedAt: number;
+    wait: DeviceWait;
+    expiresAt: string | null;
   },
 ): Promise<string> {
+  if (poll.ok || poll.reason !== "pending") forgetCodeExpiry(ctx.deviceCode);
+
   if (!poll.ok) {
     if (poll.reason === "pending") {
       return envelope({
@@ -288,8 +332,11 @@ async function finishFromPoll(
         value: {
           verificationUri: ctx.verificationUri,
           deviceCode: ctx.deviceCode,
+          ...waitValue(ctx.wait, ctx.expiresAt),
         },
-        hint: `Still waiting for approval at ${ctx.verificationUri}. Approve there, then call ${COMMAND} again with this same deviceCode.`,
+        hint: ctx.wait.waiting
+          ? `${waitRanOutSentence({ tool: COMMAND, wait: ctx.wait, expiresAt: ctx.expiresAt, extra: SAME_ARGUMENTS })} The approval page is still ${ctx.verificationUri}.`
+          : `Still waiting for approval at ${ctx.verificationUri}; the code lives fifteen minutes from the first call and the approval dies with it. ${resumeWaitSentence(COMMAND, ctx.expiresAt, SAME_ARGUMENTS)}`,
       });
     }
 
@@ -326,7 +373,7 @@ async function finishFromPoll(
     if (poll.reason === "expired") {
       return fail(
         "CreateExpired",
-        `${poll.message || "The device code has expired or is unknown."} Run ${COMMAND} again to restart.`,
+        expiredSentence(COMMAND, poll.message || "The device code has expired or is unknown."),
         "create-expired",
         "E_AUTH_EXPIRED",
       );
@@ -378,6 +425,7 @@ async function finishFromPoll(
     held: { grant: token, grantExpiresAt: grantExpiresAt(grant as Record<string, unknown>) },
     resumed: false,
     ownerFallback: String(grant.ownerGithubLogin || ""),
+    callBlocks: ctx.wait.waiting,
   });
 }
 
@@ -391,6 +439,7 @@ type CreateContext = {
   held: HeldCreateGrant;
   resumed: boolean;
   ownerFallback: string;
+  callBlocks: boolean;
 };
 
 async function createWithGrant(ctx: CreateContext): Promise<string> {
@@ -435,7 +484,7 @@ async function sendCreate(ctx: CreateContext, kept: boolean, keepGrant: () => vo
   };
 
   let res: Response;
-  const deadline = answerDeadline(ctx.callStartedAt);
+  const deadline = createRequestDeadline(ctx.callStartedAt, ctx.callBlocks);
 
   try {
     res = await bearerFetch(url, {

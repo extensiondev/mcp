@@ -10,6 +10,7 @@ import { spendNarration } from "./allowance";
 import { tokenExpiry, isProjectRef, type StoredCredentials } from "./credentials";
 import { answerIsUnknownOutcome, readCreatedProject } from "./create-answer";
 import { firstBuildValue, readFirstBuild, withheldBecause } from "./first-build";
+import { WAIT_SECONDS_MAX } from "./outcome-clock";
 import { answerDeadline, RESUME_POLL_MS, START_WORK_WITHIN_MS } from "./call-budget";
 import { scratchShelf } from "./call-memory";
 import { CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, type DeviceCodeStart, type DeviceIntent, type DeviceLifetime } from "./device-flow";
@@ -833,8 +834,8 @@ function firstBuildReads(built: Row[]): string[] {
 
   return [...bySha].map(([sha, projects]) =>
     sha
-      ? `extension_builds_read (action: get, buildId: '${sha}') for each of ${quoteList(projects)} until it reads green`
-      : `extension_builds_read (action: list) for each of ${quoteList(projects)} until its first build reads green`,
+      ? `extension_builds_read (action: get, buildId: '${sha}', waitSeconds: ${WAIT_SECONDS_MAX}) for each of ${quoteList(projects)}, which blocks until the build finishes`
+      : `extension_builds_read (action: list, waitSeconds: ${WAIT_SECONDS_MAX}) for each of ${quoteList(projects)}, which blocks until its newest build finishes`,
   );
 }
 

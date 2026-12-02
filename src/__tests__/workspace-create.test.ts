@@ -189,6 +189,37 @@ describe("extension_workspace_create", () => {
     });
   });
 
+  it("names the code's expiry and the one blocking resume in the pending answer, and never holds the first call", async () => {
+    const { fn } = createFetch({ token: [] });
+    vi.stubGlobal("fetch", fn);
+    const out = JSON.parse(await handler({ workspace: "new-org", waitSeconds: 600 }));
+
+    expect(out.status).toBe("authorization-pending");
+    expect(Date.parse(out.value.expiresAt) - Date.now()).toBeGreaterThan(890_000);
+    expect(out.value.expiresInSeconds).toBe(900);
+    expect(out.hint).toContain("call extension_workspace_create again with this deviceCode and the same arguments and waitSeconds: 900");
+    expect(out.warnings[0]).toContain("waitSeconds applies to the call that carries deviceCode");
+    expect(schema.inputSchema.properties.waitSeconds).toMatchObject({ type: "number", maximum: 900 });
+  });
+
+  it("blocks a resume with waitSeconds until the owner approves and answers created in that call", async () => {
+    const pending = { status: 400, body: { error: "authorization_pending" } };
+    const { fn } = createFetch({ token: [...Array(8).fill(pending), { status: 200, body: grantBody }], create: created });
+    vi.stubGlobal("fetch", fn);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+
+    try {
+      const run = handler({ workspace: "new-org", deviceCode: "dev-code", waitSeconds: 120 });
+      await vi.advanceTimersByTimeAsync(90_000);
+      const out = JSON.parse(await run);
+
+      expect(out.status).toBe("created");
+      expect(out.value.workspaceSlug).toBe("new-org");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("creates the workspace with the grant, names the owner and stores nothing", async () => {
     const { fn, calls } = createFetch({
       token: [{ status: 200, body: grantBody }],

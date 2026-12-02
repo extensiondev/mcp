@@ -48,7 +48,7 @@ export const schema = {
         description: "list: 1 to 50 (default 10).",
       },
       project: PROJECT_TOKEN_INPUT,
-      waitSeconds: waitSecondsInput("get: seconds to wait for a build's verdict (a rebuild or a push)", "0"),
+      waitSeconds: waitSecondsInput("get: seconds to wait for a build's verdict (a rebuild or a push); list: for its newest build", "0"),
       api: API_BASE,
     },
     required: [],

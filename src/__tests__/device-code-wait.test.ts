@@ -352,7 +352,7 @@ describe("extension_project_create stores the login the create minted (ledger 29
     expect(out.value.login).toMatchObject({ stored: true, project: PROJECT });
     expect(out.value.login.expiresAt).toMatch(/^\d{4}-/);
     expect(readCredentials({ project: PROJECT, api: API })?.token).toBe("project-token");
-    expect(out.value.nextSteps).toEqual([`extension_builds_read (action: list, project: '${PROJECT}') until its first build reads green`]);
+    expect(out.value.nextSteps).toEqual([`extension_builds_read (action: list, project: '${PROJECT}', waitSeconds: 600), which blocks until its newest build finishes`]);
     expect(out.value.nextSteps.join(" ")).not.toContain("extension_auth");
     expect(out.hint).toContain("no extension_auth_login call is needed");
     expect(out.hint).not.toContain("to mint the project token");

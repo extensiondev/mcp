@@ -303,7 +303,7 @@ describe("extension_project_create", () => {
     expect(out.value.projectPath).toBe(dir);
     expect(out.value.sourceRepo).toBeUndefined();
     expect(out.value.firstBuild).toEqual({ dispatched: true, spent: 1 });
-    expect(out.value.nextSteps.join(" ")).toContain("extension_builds_read (action: list, project: 'acme/ghost-app')");
+    expect(out.value.nextSteps.join(" ")).toContain("extension_builds_read (action: list, project: 'acme/ghost-app', waitSeconds: 600)");
     expect(out.hint).toContain("nothing was pushed");
     expect(out.hint).toContain("extension_builds_read (action: list");
     expect(out.warnings ?? []).toEqual([]);
@@ -1318,16 +1318,16 @@ describe("extension_project_create", () => {
     expect(withheld.value.allowance.remains).not.toContain("first build spent one");
   });
 
-  it("names reading the first build as the one step after the login, in value.nextSteps and after Next: in the hint, and never extension_publish", async () => {
+  it("names the one blocking read of the first build as the step after the login, in value.nextSteps and after Next: in the hint, and never extension_publish", async () => {
     const SHA = "255e7b57c6be400bde4ed8744257bc64e27e4012";
     const pinned = await createdWith({ initialBuild: { dispatched: true }, ref: { requested: "main", branch: "main", sha: SHA } });
-    const read = `extension_builds_read (action: get, buildId: '${SHA}', project: 'acme/ghost-app') until it reads green`;
+    const read = `extension_builds_read (action: get, buildId: '${SHA}', project: 'acme/ghost-app', waitSeconds: 600), which blocks until the build finishes`;
 
     expect(pinned.value.nextSteps.at(-1)).toBe(read);
     expect(pinned.hint.split("Next: ")[1]).toContain(`${read}.`);
 
     const plain = await createdWith({ initialBuild: { dispatched: true } });
-    const listed = "extension_builds_read (action: list, project: 'acme/ghost-app') until its first build reads green";
+    const listed = "extension_builds_read (action: list, project: 'acme/ghost-app', waitSeconds: 600), which blocks until its newest build finishes";
 
     expect(plain.value.nextSteps.at(-1)).toBe(listed);
     expect(plain.hint.split("Next: ")[1]).toContain(`${listed}.`);

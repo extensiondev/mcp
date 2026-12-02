@@ -684,7 +684,7 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "get: seconds to wait for a build's verdict (a rebuild or a push), 0 to 600 (omitted: 0); the hosted server waits at most 45 and says so in warnings."
+          "description": "get: seconds to wait for a build's verdict (a rebuild or a push); list: for its newest build, 0 to 600 (omitted: 0); the hosted server waits at most 45 and says so in warnings."
         },
         {
           "name": "api",
@@ -3440,7 +3440,7 @@
       "name": "extension_workspace_create",
       "tier": "platform",
       "group": "platform",
-      "description": "Create a missing extension.dev workspace, before extension_project_create; the personal workspace always exists. The first call answers a code and URL, and whoever approves becomes its owner; a second call with deviceCode finishes it.",
+      "description": "Create a missing extension.dev workspace, before extension_project_create; the personal workspace always exists. The first call answers a code and URL, and whoever approves becomes its owner; resume with deviceCode and waitSeconds.",
       "gate": "the server started with --features=local,platform",
       "samplePrompt": "Create a workspace called acme on extension.dev",
       "readOnly": false,
@@ -3478,6 +3478,12 @@
           "type": "string",
           "required": false,
           "description": "Resume token."
+        },
+        {
+          "name": "waitSeconds",
+          "type": "number",
+          "required": false,
+          "description": "With deviceCode, seconds the call blocks for approval (0 to 900)."
         },
         {
           "name": "api",
