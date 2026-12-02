@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- Ledger 1367. `extension_auth_read` and `extension-mcp whoami` list only the live logins under `value.logins` and count the expired ones in `value.expiredLogins`, and the hint names no login a second time: it says "5 logins are stored on this machine: 2 live, listed under logins, and 3 expired". A machine with 14 stored logins answered about 4,000 characters that named every login twice and the live ones a third time. `extension-mcp whoami --project <workspace>/<project>` (and `--api`) answers for that project's login, with the exact login call when it has expired. A login signed in later by another process is no longer offered as the one to switch to when it has already expired.
+
 ## 12.0.0
 
 ### Breaking

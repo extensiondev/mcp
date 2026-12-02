@@ -294,7 +294,7 @@ export async function runCli(cmd: string, args: string[]): Promise<number> {
   };
 
   if (cmd === "whoami") {
-    log(await readIdentity());
+    log(await readIdentity(undefined, flag("api"), flag("project")));
 
     return 0;
   }

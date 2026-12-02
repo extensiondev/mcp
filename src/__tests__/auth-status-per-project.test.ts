@@ -196,7 +196,7 @@ describe("extension_auth status honors project like every token-scoped tool", ()
     expect(out.value.projectSlug).toBeUndefined();
     expect(out.value.logins.map((login: { project: string }) => login.project)).toEqual([`${WORKSPACE}/pii-shield`, `${WORKSPACE}/leon`, `${WORKSPACE}/rebeccat`]);
     expect(out.hint).toContain(`extension_auth_login (action: login, project: "${WORKSPACE}/nowhere")`);
-    expect(out.hint).toContain(`${WORKSPACE}/leon, ${WORKSPACE}/rebeccat`);
+    expect(out.hint).toContain("the 2 live logins this machine holds for http://localhost:3100 are listed under logins");
     expect(platform.calls).toEqual([]);
     expect(typeof out.value.trackUrl).toBe("string");
     carriesNoToken(out);

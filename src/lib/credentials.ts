@@ -508,6 +508,7 @@ export function defaultLoginDrift(api?: string): { kept: string; newest: string 
   const held = keptLogin(credentialsPath(), server);
   const newest = store.entries[store.active];
   if (!held || held === store.active || !newest || newest.movedTo || serverOf(newest.api) !== server) return null;
+  if (newest.expiresAt && newest.expiresAt <= Math.floor(Date.now() / 1000)) return null;
 
   const current = store.entries[held];
   if (!current || current.movedTo || isMemberLogin(current) || isMemberLogin(newest)) return null;

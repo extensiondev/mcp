@@ -141,16 +141,22 @@ function storedLogins(local: AuthLocal, target: string, now: number): LoginRow[]
   return loginRows(local, now).map((row) => ({ ...row, active: row.active && row.server === target }));
 }
 
+function liveLogins(rows: LoginRow[]): { logins: LoginRow[]; expiredLogins: number } {
+  const logins = rows.filter((row) => !row.expired);
+
+  return { logins, expiredLogins: rows.length - logins.length };
+}
+
 function notSignedIn(local: AuthLocal, project: string, target: string, now: number): string {
-  const logins = storedLogins(local, target, now);
+  const { logins, expiredLogins } = liveLogins(storedLogins(local, target, now));
   const onServer = logins.filter((login) => login.server === target);
 
   return envelope({
     ok: true,
     command: "extension_auth",
     status: "not-signed-in",
-    value: { project, api: target, logins },
-    hint: `No stored login for ${project} on ${target}, so there is nothing to report or verify for it. Run extension_auth_login (action: login, project: "${project}") to sign in to it${onServer.length ? `; the logins this machine holds for ${target} are ${onServer.map((login) => login.project).join(", ")}, listed under logins` : ""}.`,
+    value: { project, api: target, logins, ...(expiredLogins ? { expiredLogins } : {}) },
+    hint: `No stored login for ${project} on ${target}, so there is nothing to report or verify for it. Run extension_auth_login (action: login, project: "${project}") to sign in to it${onServer.length ? `; the ${onServer.length} live logins this machine holds for ${target} are listed under logins` : ""}.`,
   });
 }
 
@@ -287,17 +293,18 @@ export async function readIdentityWith(local: AuthLocal, deps?: {
     check.kind === "confirmed" && check.login.toLowerCase() !== expectedLogin
       ? `The server resolves this token to ${check.login}, not to the ${expectedLogin} the stored file claims; the file's slugs are stale or were edited. Log in again to refresh them.`
       : null;
-  const logins = wanted ? [] : storedLogins(local, target, now);
+  const stored = wanted ? [] : storedLogins(local, target, now);
+  const { logins, expiredLogins } = liveLogins(stored);
   const liveHere = logins.filter((l) => l.server === target && !l.expired).flatMap((l) => l.projects ?? [l.project]);
   const settled = hosted || envTokenSet || Boolean(pinnedProject()) || Boolean(local.keptLogin?.(api)) || liveHere.length === 1;
   const defaultSaid = settled
     ? `the one above is the default for token-scoped tools on ${target}, each of them takes \`project\` to use another`
     : liveHere.length === 0
       ? `every login for ${target} has expired, so a token-scoped tool there is refused until extension_auth_login (action: login) signs in again`
-      : `none of them is the default on ${target}: ${liveHere.length} are live there (${liveHere.join(", ")}), so a token-scoped tool has to name \`project\`, or a projectPath whose project is one of them, and a call that names neither is refused`;
+      : `none of them is the default on ${target}: ${liveHere.length} are live there, so a token-scoped tool has to name \`project\`, or a projectPath whose project is one of them, and a call that names neither is refused`;
   const loginsNote =
-    logins.length > 1
-      ? `${logins.length} logins are stored on this machine (${logins.map((l) => `${l.server === target ? l.project : `${l.project} on ${l.server}`}${l.expired ? " (expired)" : ""}`).join(", ")}); ${defaultSaid}, and a login minted on another server is used only when a call targets that server.`
+    stored.length > 1
+      ? `${stored.length} logins are stored on this machine: ${logins.length} live, listed under logins${expiredLogins ? `, and ${expiredLogins} expired, counted under expiredLogins (pass project to read one and get its renew call)` : ""}; ${defaultSaid}, and a login minted on another server is used only when a call targets that server.`
       : null;
   const drift = hosted || wanted ? null : local.defaultLoginDrift(api);
   const driftNote = drift ? loginDriftSentence(drift) : null;
@@ -331,7 +338,7 @@ export async function readIdentityWith(local: AuthLocal, deps?: {
       expiresInSeconds: creds.expiresAt ? creds.expiresAt - now : null,
       expired,
       tokenCheck: server.value,
-      ...(wanted ? {} : { logins }),
+      ...(wanted ? {} : { logins, ...(expiredLogins ? { expiredLogins } : {}) }),
     },
     hint: message,
     warnings: [

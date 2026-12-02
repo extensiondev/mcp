@@ -64,6 +64,23 @@ describe("whoami reports the stored token identity, not the cwd", () => {
     expect(typeof result.value.expiresInSeconds).toBe("number");
   });
 
+  it("lists only the live logins, counts the expired ones and names no login twice (ledger 1367)", async () => {
+    if (process.platform === "win32") return;
+
+    const past = Math.floor(Date.now() / 1000) - 86_400;
+
+    for (const slug of ["old-a", "old-b", "old-c"]) writeCredentials(sample({ projectSlug: slug, token: `${slug}.sig`, expiresAt: past }));
+    writeCredentials(sample({ projectSlug: "gadget", token: "gadget.sig" }));
+    writeCredentials(sample());
+
+    const result = JSON.parse(await auth.handler({}));
+
+    expect(result.value.logins.map((login: { project: string }) => login.project)).toEqual(["acme/gadget", "acme/widget"]);
+    expect(result.value.expiredLogins).toBe(3);
+    expect(result.hint).toContain("5 logins are stored on this machine: 2 live, listed under logins, and 3 expired");
+    expect(result.hint).not.toMatch(/old-a|old-b|old-c|acme\/gadget/);
+  });
+
   it("the tool description anchors identity to the stored token", () => {
     expect(auth.schema.description).toContain("a code on the linked device page");
     expect(auth.schema.description).toMatch(

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runCli } from "../index";
 import { loginToProject } from "../tools/login";
 import { pollDeviceToken } from "../lib/device-flow";
-import { readCredentials } from "../lib/credentials";
+import { readCredentials, writeCredentials } from "../lib/credentials";
 
 const API = "https://api.test";
 const FUTURE = Math.floor(Date.now() / 1000) + 3600;
@@ -94,6 +94,23 @@ afterEach(() => {
 });
 
 describe("extension-mcp login CLI", () => {
+  it("whoami --project answers for that project's login with the exact renew call when it has expired (ledger 1367)", async () => {
+    if (process.platform === "win32") return;
+
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ login: "acme/widget", live: true })));
+    const login = { version: 1 as const, workspaceSlug: "acme", api: API };
+    writeCredentials({ ...login, token: "rebeccat.sig", projectSlug: "rebeccat", expiresAt: Math.floor(Date.now() / 1000) - 60 });
+    writeCredentials({ ...login, token: "widget.sig", projectSlug: "widget", expiresAt: FUTURE });
+
+    expect(await runCli("whoami", ["--project", "acme/rebeccat"])).toBe(0);
+
+    const out = JSON.parse(lines.join(""));
+
+    expect(out.status).toBe("expired");
+    expect(out.value.logins).toBeUndefined();
+    expect(out.hint).toContain('extension_auth_login (action: login, project: "acme/rebeccat")');
+  });
+
   it("prints the one-click link and logs in on approval", async () => {
     if (process.platform === "win32") return;
 

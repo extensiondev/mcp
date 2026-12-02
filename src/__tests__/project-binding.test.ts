@@ -270,7 +270,10 @@ describe("ledger 940: an expired login is no choice", () => {
 
     expect(out.status).toBe("logged-in");
     expect(out.value.projectSlug).toBe("leon");
-    expect(out.hint).toContain("2 logins are stored on this machine (cezaraugusto/widget (expired), cezaraugusto/leon); the one above is the default for token-scoped tools on");
+    expect(out.value.logins.map((login: { project: string }) => login.project)).toEqual(["cezaraugusto/leon"]);
+    expect(out.value.expiredLogins).toBe(1);
+    expect(out.hint).toContain("2 logins are stored on this machine: 1 live, listed under logins, and 1 expired, counted under expiredLogins (pass project to read one and get its renew call); the one above is the default for token-scoped tools on");
+    expect(out.hint).not.toContain("signed in later");
   });
 
   it("whoami says a call has to name project when two live logins are stored and none is this server's default", async () => {
@@ -279,7 +282,7 @@ describe("ledger 940: an expired login is no choice", () => {
     const out = await identity();
 
     expect(out.hint).not.toContain("the one above is the default");
-    expect(out.hint).toContain("none of them is the default on http://localhost:3100: 2 are live there (cezaraugusto/rebeccat, cezaraugusto/leon), so a token-scoped tool has to name `project`");
+    expect(out.hint).toContain("none of them is the default on http://localhost:3100: 2 are live there, so a token-scoped tool has to name `project`");
     expect((await call("extension_builds", { limit: 3, api: API })).error.code).toBe("E_PROJECT_AMBIGUOUS");
   });
 });

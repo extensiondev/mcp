@@ -231,13 +231,13 @@ describe("a token-scoped tool under an expired login names the expiry and starts
     expect(seen.urls).toEqual([]);
   });
 
-  it("extension_auth status lists the expired login and never starts a device flow", async () => {
+  it("extension_auth status reports the expired login and never starts a device flow", async () => {
     if (process.platform === "win32") return;
 
     const out = JSON.parse(await auth({ action: "status" }));
-    const listed = (out.value.logins as Array<{ project: string; expired?: boolean }>).find((entry) => entry.project === "acme/widget");
 
-    expect(listed?.expired).toBe(true);
+    expect(out.status).toBe("expired");
+    expect(out.value.projectSlug).toBe("widget");
     expect(seen.starts).toBe(0);
     expect(seen.urls.some((url) => url.endsWith("/api/cli/device/code") || url.endsWith("/api/cli/login/config"))).toBe(false);
   });
