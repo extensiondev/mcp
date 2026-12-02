@@ -42,8 +42,7 @@ describe("buildRecipe", () => {
     expect(grok.command).toBe("grok mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform --project acme/app");
     expect(recipe("cursor", "local").command).toBe("grok mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local");
     expect(grok.hosted!.command).toBe("grok mcp add --transport http extension-dev https://mcp.extension.dev/mcp");
-    expect(grok.note).toMatch(/grok mcp add.+~\/\.grok\/config\.toml.+grok mcp list.+startup_timeout_sec = \d+.+\[mcp_servers\.extension-dev\]/);
-    expect(Number(/startup_timeout_sec = (\d+)/.exec(grok.note!)?.[1])).toBeGreaterThanOrEqual(60);
+    expect(grok.note).toMatch(/grok mcp add.+~\/\.grok\/config\.toml.+grok mcp list/);
 
     for (const note of [grok.note!, grok.hosted!.note!]) {
       expect(note).toMatch(/install link and the \.cursor\/mcp\.json block are for the older Cursor app.+grok mcp list leaves it out.+does not start.+trust/);

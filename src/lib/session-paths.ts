@@ -15,7 +15,7 @@ import * as bridge from "extension-develop/bridge";
 import { readPackageVersion, resolveEngineOverride } from "./engine-override";
 import { STORE_MD_FILENAME } from "./store-md";
 
-import { dependencies } from "../../package.json";
+import { devDependencies } from "../../package.json";
 
 const PACKAGE_MANIFEST = "package.json";
 const DENO_MANIFESTS = ["deno.jsonc", "deno.json"];
@@ -87,7 +87,7 @@ function runningEngineVersion(start: string): string | null {
   const bin = path.join(modules, ".bin", process.platform === "win32" ? "extension.cmd" : "extension");
   if (isExecutable(bin)) return readPackageVersion(path.join(modules, "extension"));
 
-  return String(process.env.EXTENSION_MCP_CLI_VERSION || "").trim() || String(dependencies["extension-develop"] ?? "");
+  return String(process.env.EXTENSION_MCP_CLI_VERSION || "").trim() || String(devDependencies["extension-develop"] ?? "");
 }
 
 function runsAnEngineBeforeTheNamedFolderRule(start: string): boolean {

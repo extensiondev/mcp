@@ -23,7 +23,7 @@ import { envelope } from "./envelope";
 import { cachedPinnedEngineBin } from "./npx-cache";
 import { kernelProcessParents } from "./process-identity";
 
-import { dependencies } from "../../package.json";
+import { devDependencies } from "../../package.json";
 
 /* @invariant THE PROCESSES UNDER A PID ARE READ FROM THE KERNEL WHERE pgrep IS
  * MISSING. A slim container image ships neither pgrep nor ps, and there the
@@ -127,7 +127,7 @@ export interface CliResult {
 const KILL_HEADROOM_PAST_ENGINE_TIMEOUT_MS = 5_000;
 
 const PINNED_CLI_VERSION = String(
-  dependencies["extension-develop"] ?? "latest",
+  devDependencies["extension-develop"] ?? "latest",
 ).replace(/^[\^~]/, "");
 
 export function pinnedCliVersion(): string {

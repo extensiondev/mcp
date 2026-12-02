@@ -35,7 +35,7 @@ jobs:
         run: |
           CANARY=$(npm view extension-develop@canary version)
           STABLE=$(npm view extension-develop version)
-          FLOOR=$(node -p "require('./package.json').dependencies['extension-develop'].replace(/^[~^]/,'')")
+          FLOOR=$(node -p "require('./package.json').devDependencies['extension-develop'].replace(/^[~^]/,'')")
           echo "canary=$CANARY stable=$STABLE floor=$FLOOR"
           node -e '
             const core = (v) => v.split("-")[0].split(".").map(Number);
@@ -82,7 +82,7 @@ jobs:
         run: pnpm install --no-frozen-lockfile
 
       - name: Pin engine (${{ matrix.name }} = ${{ matrix.version }})
-        run: pnpm add "extension-develop@${{ matrix.version }}"
+        run: pnpm add -D "extension-develop@${{ matrix.version }}"
 
       - name: Build
         run: pnpm compile
@@ -160,7 +160,8 @@ jobs:
         run: |
           node -e '
             const { execFileSync } = require("node:child_process");
-            const deps = require("./package.json").dependencies || {};
+            const { dependencies = {}, devDependencies = {} } = require("./package.json");
+            const deps = { ...dependencies, ...devDependencies };
             const engines = ["extension-create", "extension-develop", "extension-install"];
             const problems = [];
             for (const name of engines) {

@@ -276,7 +276,7 @@ const renderMarkdown = (runs, meta) => {
   const lines = [];
   lines.push(`## Live lane ${meta.startedAt}`);
   lines.push("");
-  lines.push(`Server @extension.dev/mcp ${pkg.version} over stdio with --features=local, engine pin extension-develop ${pkg.dependencies["extension-develop"]}, headless (EXTENSION_HEADLESS=1), host ${os.platform()} ${os.release()} ${os.arch()}, node ${process.version}. Template: action.`);
+  lines.push(`Server @extension.dev/mcp ${pkg.version} over stdio with --features=local, engine pin extension-develop ${pkg.devDependencies["extension-develop"]}, headless (EXTENSION_HEADLESS=1), host ${os.platform()} ${os.release()} ${os.arch()}, node ${process.version}. Template: action.`);
   lines.push("");
   lines.push("| Browser | Verdict |");
   lines.push("| --- | --- |");

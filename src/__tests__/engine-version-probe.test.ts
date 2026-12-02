@@ -677,11 +677,20 @@ describe("the verdict is cached so a build does not pay for a probe", () => {
         path.join(import.meta.dirname, "..", "..", "package.json"),
         "utf8",
       ),
-    ).dependencies["extension-develop"];
+    ).devDependencies["extension-develop"];
 
     const { version } = await engineVersion.resolvedEngineFacts(dir);
 
     expect(probeCalls()).toHaveLength(0);
     expect(version).toBe(pinned);
+  });
+
+  it("keeps the build engine out of what npx installs, so a cold start answers inside a 30 second client limit", () => {
+    const pkg = JSON.parse(
+      fs.readFileSync(path.join(import.meta.dirname, "..", "..", "package.json"), "utf8"),
+    ) as { dependencies: Record<string, string>; devDependencies: Record<string, string> };
+
+    expect(Object.keys(pkg.dependencies)).not.toContain("extension-develop");
+    expect(pkg.devDependencies["extension-develop"]).toMatch(/^\d+\.\d+\.\d+(-[\w.]+)?$/);
   });
 });

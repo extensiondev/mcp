@@ -52,7 +52,12 @@ export default defineConfig({
       syntax: "es2021",
       dts: shouldGenerateDts,
       source: { entry: { module: path.resolve(__dirname, "./module.ts") } },
-      tools: { rspack: { optimization: { splitChunks: false, runtimeChunk: false } } },
+      tools: {
+        rspack: {
+          optimization: { splitChunks: false, runtimeChunk: false },
+          module: { parser: { javascript: { dynamicImportMode: "eager" } } },
+        },
+      },
     },
     {
       id: "satellites",

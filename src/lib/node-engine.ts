@@ -7,8 +7,9 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
+
+import { engines as bundledEngines, version as bundledVersion } from "extension-develop/package.json";
 
 import { resolveEngineOverride } from "./engine-override";
 
@@ -41,12 +42,11 @@ function readEngines(packageJson: string): EnginesRead | null {
   }
 }
 
-function bundledPackageJson(): string | null {
-  try {
-    return createRequire(import.meta.url).resolve("extension-develop/package.json");
-  } catch {
-    return null;
-  }
+function bundledEngine(): EnginesRead {
+  const node: unknown = bundledEngines?.node;
+  const range = typeof node === "string" && node.trim() ? node.trim() : null;
+
+  return { version: bundledVersion, range };
 }
 
 export function engineNodeRange(
@@ -80,9 +80,7 @@ export function engineNodeRange(
     }
   }
 
-  const bundled = bundledPackageJson();
-  const read = bundled ? readEngines(bundled) : null;
-  if (!read) return null;
+  const read = bundledEngine();
 
   return {
     range: read.range,

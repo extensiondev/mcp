@@ -42,7 +42,7 @@
             "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
           },
           "login": "npx -y @extension.dev/mcp@latest login --project ''",
-          "note": "The grok mcp add line is Grok Build's own. It saves the server for every project in ~/.grok/config.toml, where grok mcp list shows it and no folder trust applies; add --scope project to save it in ./.grok/config.toml, which starts only in a folder Grok Build trusts. Grok Build waits 30 seconds for a server to start and a first npx download can take longer, so if grok mcp doctor reports a timeout, add startup_timeout_sec = 60 under [mcp_servers.extension-dev] in that file. The install link and the .cursor/mcp.json block are for the older Cursor app. Grok Build reads that file as a Cursor compatibility source only: grok mcp list leaves it out, and a copy inside a project does not start until Grok Build is told to trust the folder.",
+          "note": "The grok mcp add line is Grok Build's own. It saves the server for every project in ~/.grok/config.toml, where grok mcp list shows it and no folder trust applies; add --scope project to save it in ./.grok/config.toml, which starts only in a folder Grok Build trusts. The install link and the .cursor/mcp.json block are for the older Cursor app. Grok Build reads that file as a Cursor compatibility source only: grok mcp list leaves it out, and a copy inside a project does not start until Grok Build is told to trust the folder.",
           "hosted": {
             "command": "grok mcp add --transport http extension-dev https://mcp.extension.dev/mcp",
             "deeplink": "https://cursor.com/en/install-mcp?name=extension-dev&config=eyJ1cmwiOiJodHRwczovL21jcC5leHRlbnNpb24uZGV2L21jcCJ9",
@@ -64,7 +64,7 @@
             "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
           },
           "login": "npx -y @extension.dev/mcp@latest login --project ''",
-          "note": "The grok mcp add line is Grok Build's own. It saves the server for every project in ~/.grok/config.toml, where grok mcp list shows it and no folder trust applies; add --scope project to save it in ./.grok/config.toml, which starts only in a folder Grok Build trusts. Grok Build waits 30 seconds for a server to start and a first npx download can take longer, so if grok mcp doctor reports a timeout, add startup_timeout_sec = 60 under [mcp_servers.extension-dev] in that file. The install link and the .cursor/mcp.json block are for the older Cursor app. Grok Build reads that file as a Cursor compatibility source only: grok mcp list leaves it out, and a copy inside a project does not start until Grok Build is told to trust the folder."
+          "note": "The grok mcp add line is Grok Build's own. It saves the server for every project in ~/.grok/config.toml, where grok mcp list shows it and no folder trust applies; add --scope project to save it in ./.grok/config.toml, which starts only in a folder Grok Build trusts. The install link and the .cursor/mcp.json block are for the older Cursor app. Grok Build reads that file as a Cursor compatibility source only: grok mcp list leaves it out, and a copy inside a project does not start until Grok Build is told to trust the folder."
         }
       }
     },

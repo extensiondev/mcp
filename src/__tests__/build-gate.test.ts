@@ -104,7 +104,7 @@ registerHooks({
 
     const text = fs.readFileSync(fileURLToPath(url), "utf8");
 
-    return { format: "module", shortCircuit: true, source: "const json = " + text + "; export default json; export const dependencies = json.dependencies;" };
+    return { format: "module", shortCircuit: true, source: "const json = " + text + "; export default json; export const dependencies = json.dependencies; export const devDependencies = json.devDependencies;" };
   },
 });
 `;
