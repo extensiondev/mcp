@@ -232,23 +232,21 @@ describe("extension_project_create", () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
-  it("refuses a folder with a manifest but no package.json before any network call, naming the file to add", async () => {
-    const { fn } = createFetch({ token: [] });
+  it("1471: uploads a manifest-only theme folder as it is, since the platform stages its package.json", async () => {
+    const { fn, calls } = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: CREATED });
     vi.stubGlobal("fetch", fn);
     const theme = path.join(tmp, "moss-lantern");
     fs.mkdirSync(theme);
     fs.writeFileSync(path.join(theme, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Moss Lantern", version: "1.2.0", theme: { colors: { frame: "#2f3b2a" } } }));
 
-    const out = JSON.parse(await handler({ project: "acme/moss-lantern", projectPath: theme, displayName: "Moss Lantern", browsers: ["chrome", "edge"] }));
+    const out = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: theme, displayName: "Moss Lantern", browsers: ["chrome", "edge"], deviceCode: "dev-code" }));
 
-    expect(out).toMatchObject({ ok: false, status: "package-json-missing", error: { code: "E_BAD_REQUEST" } });
-    expect(out.error.message).toContain(`${theme} holds manifest.json but no package.json`);
-    expect(out.error.message).toContain("Nothing was uploaded");
-    expect(out.hint).toContain(`Write ${path.join(theme, "package.json")}`);
-    expect(out.value).toMatchObject({ projectPath: theme, needs: "package.json", packageJson: { name: "moss-lantern", version: "1.2.0", private: true } });
-    expect(out.hint).toContain("extension_project_create again");
+    const upload = calls.find((c) => c.url.endsWith("/api/cli/projects/source"));
+    const zipFile = path.join(tmp, "theme.zip");
+    fs.writeFileSync(zipFile, Buffer.from(upload!.init!.body as Uint8Array));
+    expect(readZipEntryNames(zipFile).names).toEqual(["manifest.json"]);
+    expect(out).toMatchObject({ ok: true, status: "created", value: { source: "upload", projectPath: theme } });
     expect(fs.existsSync(path.join(theme, "package.json"))).toBe(false);
-    expect(fn).not.toHaveBeenCalled();
   });
 
   it("489: refuses repo and projectPath together before any network call", async () => {

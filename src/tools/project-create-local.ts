@@ -24,16 +24,6 @@ import { buildSourceArchive, looksLikeExtensionFolder, sourceManifestPath } from
 
 import type { ProjectCreateLocal, UploadSourceRead } from "./project-create";
 
-function manifestVersionOf(manifest: string): string | null {
-  try {
-    const version = (JSON.parse(fs.readFileSync(manifest, "utf8")) as { version?: unknown }).version;
-
-    return typeof version === "string" && version.trim() ? version.trim() : null;
-  } catch {
-    return null;
-  }
-}
-
 function readUploadSource(root: string): UploadSourceRead {
   let folder = false;
 
@@ -43,11 +33,7 @@ function readUploadSource(root: string): UploadSourceRead {
   }
 
   if (!folder) return { kind: "not-folder" };
-
-  const manifest = sourceManifestPath(root);
-
-  if (!manifest) return { kind: "no-manifest" };
-  if (!fs.existsSync(path.join(root, "package.json"))) return { kind: "no-package-json", manifestVersion: manifestVersionOf(manifest) };
+  if (!sourceManifestPath(root)) return { kind: "no-manifest" };
 
   return { kind: "archive", archive: buildSourceArchive(root) };
 }

@@ -86,7 +86,6 @@ import type { ProjectFoundByRead } from "../lib/created-project-read";
 export type UploadSourceRead =
   | { kind: "not-folder" }
   | { kind: "no-manifest" }
-  | { kind: "no-package-json"; manifestVersion: string | null }
   | { kind: "archive"; archive: SourceArchive };
 
 export interface ProjectCreateLocal extends BatchCreateLocal {
@@ -286,24 +285,6 @@ function sourceRequired(apiBase: string, local: ProjectCreateLocal): string {
   });
 }
 
-function packageJsonMissing(root: string, manifestVersion: string | null): string {
-  const name = path.basename(root).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[._-]+|-+$/g, "") || "extension";
-  const packageJson = { name, version: manifestVersion || "1.0.0", private: true };
-
-  return envelope({
-    ok: false,
-    command: COMMAND,
-    status: "package-json-missing",
-    error: {
-      code: "E_BAD_REQUEST",
-      name: "PackageJsonMissing",
-      message: `${root} holds manifest.json but no package.json, and the platform's build installs dependencies from package.json before it builds, so its first build would fail. Nothing was uploaded and no build was spent.`,
-    },
-    value: { projectPath: root, needs: "package.json", packageJson },
-    hint: `Write ${path.join(root, "package.json")} as ${JSON.stringify(packageJson)} (a theme or an extension with no dependencies needs nothing more), tell the person it was added, then call extension_project_create again with the same arguments.`,
-  });
-}
-
 function prepareUpload(root: string, defaulted: boolean, local: ProjectCreateLocal): { ok: true; source: Extract<CreateSource, { kind: "upload" }> } | { ok: false; answer: string } {
   const read = local.readUploadSource(root);
 
@@ -330,8 +311,6 @@ function prepareUpload(root: string, defaulted: boolean, local: ProjectCreateLoc
       ),
     };
   }
-
-  if (read.kind === "no-package-json") return { ok: false, answer: packageJsonMissing(root, read.manifestVersion) };
 
   const archive = read.archive;
 
