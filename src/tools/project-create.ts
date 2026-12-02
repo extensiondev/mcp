@@ -155,7 +155,7 @@ export const schema = {
       },
       displayName: {
         type: "string",
-        description: "Human name; rename later with extension_workspace_configure configure-project.",
+        description: "Human name; pass it only when the person named the project. Omitted, the first build's manifest name becomes the name. Rename later with extension_workspace_configure configure-project.",
       },
       description: {
         type: "string",

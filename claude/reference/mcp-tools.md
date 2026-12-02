@@ -459,7 +459,7 @@ Create an extension.dev project from a folder (projectPath, uploaded, no push; a
 | `workspaceRoot` | string | no |  | With repo: where dependencies install, '.' for the repo root; default rootDirectory. |
 | `ref` | string | no |  | With repo: the branch, tag or full commit sha to build; default the repo's default branch. |
 | `installationId` | string | no |  | Omit; the platform finds it or answers a connect link. |
-| `displayName` | string | no |  | Human name; rename later with extension_workspace_configure configure-project. |
+| `displayName` | string | no |  | Human name; pass it only when the person named the project. Omitted, the first build's manifest name becomes the name. Rename later with extension_workspace_configure configure-project. |
 | `description` | string | no |  | Short description. |
 | `installCommand` | string | no |  | Install command; left out, the platform reads it from the project. |
 | `buildCommand` | string | no |  | Run as it is per browser (does not add --browser); `<browser>` substituted. Left out, the platform reads it from the project. |

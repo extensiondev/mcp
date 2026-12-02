@@ -1981,7 +1981,7 @@
           "name": "displayName",
           "type": "string",
           "required": false,
-          "description": "Human name; rename later with extension_workspace_configure configure-project."
+          "description": "Human name; pass it only when the person named the project. Omitted, the first build's manifest name becomes the name. Rename later with extension_workspace_configure configure-project."
         },
         {
           "name": "description",
