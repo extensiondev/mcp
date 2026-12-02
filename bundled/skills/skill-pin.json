@@ -1,46 +1,46 @@
 {
   "repository": "https://github.com/extensiondev/skill",
-  "commit": "688f01fa924078f1f09de05d6346c9f015a127d6",
+  "commit": "449b619d10d379ea54e0078d5f84097ed4861d69",
   "skills": {
     "browser-extension": {
-      "version": "2.0.0",
-      "bytes": 180582,
+      "version": "2.0.1",
+      "bytes": 182273,
       "files": {
         "SKILL.md": {
-          "sha256": "523e72a7617a237ae58211f653e55d07782b4447bf60bb7bd9348a78be971815",
-          "size": 23999
+          "sha256": "e31c82c1afcc222645799dd533f5e365a099a77edf323fa48c21247fd61c3425",
+          "size": 24000
         },
         "references/api-gotchas.md": {
           "sha256": "99ba53bc6f1c7f11c19447616f632c03dcaf52926311a500446486dd3d4a04f8",
           "size": 11836
         },
         "references/cross-browser.md": {
-          "sha256": "12de3f2fcf47bfde687852e7ea9ede2e4a02e017abde7ffe48fced9d6e4451b6",
-          "size": 14765
+          "sha256": "970d9bc33cf79b3063780d246056ab0bf1ec1a136ebfd8f87b6f76d43f1e16bd",
+          "size": 14766
         },
         "references/debugging.md": {
-          "sha256": "84eee1dfced45d15362871f3cb8706198c87bdd3e3a6e745eb54353d5521e312",
-          "size": 18239
+          "sha256": "e4d2270f91b2df6195b76f729526a6fd834406dbdca4cec4a98fd14523b8d60d",
+          "size": 18246
         },
         "references/migrating-from-frameworks.md": {
           "sha256": "2a9119d7e834f91a3988904b249bf79eaf806ea9ced0ab8047dbb43647f22f5b",
           "size": 14432
         },
         "references/migrating.md": {
-          "sha256": "cdc0c08e08e6e4275a9183d49ee3e5a4058c741fc443c195493d2e26892546bb",
-          "size": 4289
+          "sha256": "34cae1e429e6df417e35164edbb6b681a704da808fbc7f589c7dad4c6ef84a90",
+          "size": 4296
         },
         "references/project-structure.md": {
           "sha256": "fdf957cab2f614743e64f51255fd30cf15872c26ccc2c7fcf321a5a0eed5cd5a",
           "size": 9496
         },
         "references/publishing.md": {
-          "sha256": "6f664c4ec137a268e48641dbc526ef7f5d72626c4cffd474431895a8a7040bd1",
-          "size": 31782
+          "sha256": "43c0568c611850e8fc733c4b001957158a56a4e9f2dd97b6c1a18a13841ee3f7",
+          "size": 32325
         },
         "references/store-md.md": {
-          "sha256": "d2af6725d4730d1358fb5383232b31f974aaf32fe90cc8599f444dfe34ba3773",
-          "size": 33519
+          "sha256": "469ed9f562591dbbdffc5aaf0c225979eb5b5778995c83b87e7060a238fc81a0",
+          "size": 34651
         },
         "references/surface-content.md": {
           "sha256": "16bccdb915479ccc35344293548d68381141f01b69d0d7f3db85752cd71f6d77",

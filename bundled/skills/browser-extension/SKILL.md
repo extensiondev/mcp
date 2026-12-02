@@ -5,7 +5,7 @@ license: Apache-2.0
 compatibility: Needs extension.dev MCP connected, or Node.js 22.12 or later with npx, and network access.
 metadata:
   author: Cezar Augusto
-  version: "2.0.0"
+  version: "2.0.1"
 ---
 
 # Cross-Browser Extension Development
@@ -137,7 +137,7 @@ Prefer its two companions over guessing:
    `extension_approvals_revoke` revokes one that has not run yet. "Deploy"
    and "ship" almost always mean publish. `extension_submission_read`
    `preflight` answers each store's bring list, the release loop and a
-   listing draft (step 8). With the tools connected, call it before
+   STORE.md draft (step 8). With the tools connected, call it before
    answering any store ask, a plan or "what would you do" ask included:
    it is read-only. The plan names each store's fold by its value as the
    answer gives it (`fold.submissionMode`, `fold.storeMd`), as the owner's
