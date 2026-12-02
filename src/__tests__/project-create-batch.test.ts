@@ -185,6 +185,7 @@ const THREE = [
 ];
 const SLUGS = ["alpha", "beta", "gamma"];
 
+(await import("../lib/local-kernel-hooks")).installLocalKernelHooks();
 let projectCreate = await import("../tools/project-create");
 
 async function run(args: Record<string, unknown>) {
@@ -195,9 +196,8 @@ let tmp: string;
 const saved: Record<string, string | undefined> = {};
 
 beforeEach(async () => {
-  vi.resetModules();
-  (await import("../lib/local-kernel-hooks")).installLocalKernelHooks();
-  projectCreate = await import("../tools/project-create");
+  const { scratchShelf } = await import("../lib/call-memory");
+  for (const shelf of ["create-sessions", "create-lists"]) scratchShelf(shelf).clear();
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => {
