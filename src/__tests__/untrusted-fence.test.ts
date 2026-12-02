@@ -156,7 +156,8 @@ describe("fenceUntrusted", () => {
     const tags = fenced.match(/<\s*\/?\s*untrusted-data/gi) ?? [];
     expect(tags).toEqual(["<untrusted-data", "</untrusted-data"]);
     expect(fenced.endsWith('</untrusted-data-b2>"}')).toBe(true);
-    expect(JSON.parse(text).value.result).toBe(payload);
+    expect(JSON.parse(text).value.result).toBe(payload.replace(/<(\s*\/?\s*untrusted-data)/gi, "\uff1c$1"));
+    expect(JSON.stringify(JSON.parse(text)).match(/<\s*\/?\s*untrusted-data/gi)).toHaveLength(2);
   });
 
   it("keeps a body key from shadowing the fence on parse", () => {
@@ -194,7 +195,7 @@ describe("the server fences tools that read a page or an extension", () => {
     });
     const parsed = JSON.parse(text);
     expect(isError).toBeUndefined();
-    expect(parsed.value.result).toBe(hostile.text);
+    expect(parsed.value.result).toBe(`\uff1c${hostile.text.slice(1)}`);
     const close = parsed.untrustedEnd as string;
     expect(close).toBe(`</untrusted-data-${parsed.untrusted.boundary}>`);
     const fenced = text.slice(text.indexOf(`"begin":"${parsed.untrusted.begin}"`) + 9);

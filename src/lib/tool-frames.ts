@@ -79,14 +79,15 @@ export function toolResultFrame(answer: string, untrusted = false): ToolFrame {
   };
 }
 
-/* @invariant EVERY ANSWER CARRIES ITS ENVELOPE AS structuredContent TOO,
+/* @invariant EVERY ANSWER CARRIES ITS ENVELOPE AS structuredContent ONCE,
  * AND NEVER UNFENCES WHAT THE TEXT FENCED. Each listed tool declares the
- * shared envelope as its outputSchema (ledger 1107), and a client that reads
- * structuredContent sees no more than the text shows: an envelope the text
- * carries bare is the structured answer as it is; a fenced answer keeps
- * only its trusted head (ok, command, status) and puts the whole fenced
- * text in value.text, so a page's words stay between the fence markers; a
- * payload outside the envelope is carried the same way.
+ * shared envelope as its outputSchema (ledger 1107), and the text block is
+ * the serialized JSON of structuredContent, as the tools page of revisions
+ * 2025-11-25 and 2026-07-28 says a server SHOULD send. A fenced answer is
+ * the same object, fence keys and all, so a client that serializes it gets
+ * a page's words between begin and untrustedEnd; before ledger 1450 it was
+ * the whole fenced text again as an escaped string. A payload outside the
+ * envelope is carried in value.text.
  */
 export function withStructuredContent(frame: ToolFrame, command: string): ToolFrame {
   const text = frameText(frame);
@@ -98,19 +99,17 @@ export function withStructuredContent(frame: ToolFrame, command: string): ToolFr
     parsed = undefined;
   }
 
-  if (isEnvelope(parsed) && !("untrustedEnd" in (parsed as object))) {
+  if (isEnvelope(parsed)) {
     return { ...frame, structuredContent: parsed as unknown as Record<string, unknown> };
   }
-
-  const head = isEnvelope(parsed) ? (parsed as Envelope) : null;
 
   return {
     ...frame,
     structuredContent: {
-      ok: head ? head.ok === true : frame.isError !== true,
-      command: head && typeof head.command === "string" ? head.command : command,
-      status: head && typeof head.status === "string" ? head.status : frame.isError ? "error" : "answered",
-      value: head ? { untrusted: true, text } : { text },
+      ok: frame.isError !== true,
+      command,
+      status: frame.isError ? "error" : "answered",
+      value: { text },
     },
   };
 }

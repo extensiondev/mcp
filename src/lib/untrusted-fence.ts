@@ -72,7 +72,7 @@ export function fenceUntrusted(
   const headJson = JSON.stringify(head).slice(1, -1);
   const bodyJson = JSON.stringify(body)
     .slice(1, -1)
-    .replace(FORGED_TAG, "\\u003c$1$2");
+    .replace(FORGED_TAG, "\\uff1c$1$2");
   const members = [
     headJson,
     `"untrusted":${JSON.stringify(fence)}`,
