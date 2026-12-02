@@ -10,6 +10,7 @@ import { BUILDS_ACT_TOOL, movedActHint } from "./builds-split";
 import { oneItemPerCall } from "./bulk-delete";
 import { PROJECT_PATH } from "./common-schema";
 import { envelope } from "./envelope";
+import { SUBMIT_ACTIONS } from "../tools/submit";
 
 import type { FeatureGroup } from "./tool-policy";
 import type { ToolAnnotations } from "./tool-annotations";
@@ -262,6 +263,34 @@ function twinDefaultAction(twin: ToolTwin, args: Record<string, unknown>): strin
   return implied ? implied[1] : twin.actions[0]!;
 }
 
+const LISTED_OF_ACTIONS: Record<string, readonly string[]> = { extension_submit: SUBMIT_ACTIONS };
+
+function ofTakes(twin: ToolTwin, action: string): boolean {
+  return LISTED_OF_ACTIONS[twin.of]?.includes(action) ?? false;
+}
+
+function unknownAction(twin: ToolTwin, action: string): string {
+  const siblings = TOOL_TWINS.filter((candidate) => candidate.of === twin.of);
+  const listedOf = LISTED_OF_ACTIONS[twin.of]?.filter((name) => !siblings.some((sibling) => sibling.actions.includes(name)));
+  const actions: Record<string, string[]> = Object.fromEntries([
+    ...siblings.map((sibling): [string, string[]] => [sibling.name, sibling.actions]),
+    ...(listedOf?.length ? [[twin.of, listedOf] as [string, string[]]] : []),
+  ]);
+  const own = twin.params.action?.description;
+
+  return envelope({
+    ok: false,
+    command: twin.name,
+    status: "unknown-action",
+    error: {
+      code: "E_INPUT_VALIDATION",
+      message: `No tool takes action ${action}: ${twin.name} takes ${twin.actions.join(", ")}, and nothing ran.`,
+      hint: [typeof own === "string" ? `${twin.name} ${own}` : "", ...Object.entries(actions).filter(([name]) => name !== twin.name).map(([name, names]) => `${name} takes ${names.join(", ")}.`)].filter(Boolean).join(" "),
+    },
+    value: { actions },
+  });
+}
+
 export function twinRefusal(twin: ToolTwin): (args: Record<string, unknown>) => string | null {
   return (args) => {
     const action = typeof args.action === "string" ? args.action : twinDefaultAction(twin, args);
@@ -270,6 +299,8 @@ export function twinRefusal(twin: ToolTwin): (args: Record<string, unknown>) => 
 
     const other = TOOL_TWINS.find((candidate) => candidate.of === twin.of && candidate.actions.includes(action as string));
     const moved = twin.of === "extension_builds" ? movedActHint(action) : undefined;
+
+    if (!other && !moved && !ofTakes(twin, String(action))) return unknownAction(twin, String(action));
 
     return envelope({
       ok: false,

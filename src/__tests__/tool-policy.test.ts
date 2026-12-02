@@ -540,4 +540,26 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     expect(refused.body).toMatchObject({ command: "extension_builds_read", status: "action-not-here", value: { useTool: "extension_builds_act" } });
     expect(refused.body.error.hint).toContain('call extension_builds_act {action: "rebuild"} with the same arguments');
   });
+
+  it("answers an action neither twin takes as unknown, listing each twin's actions, and never routes it to the act tool", async () => {
+    const client = await connected(ALL);
+    const refused = await call(client, "extension_submission_read", { action: "requirements", project: "acme/moss-lantern", browsers: ["chrome", "edge"] });
+
+    expect(refused.isError).toBe(true);
+    expect(refused.body).toMatchObject({ command: "extension_submission_read", status: "unknown-action", error: { code: "E_INPUT_VALIDATION" } });
+    expect(refused.body.value.useTool).toBeUndefined();
+    expect(refused.body.value.actions.extension_submission_read).toEqual(["preflight", "status", "dry-run"]);
+    expect(refused.body.value.actions.extension_submit).toContain("submit");
+    expect(refused.body.value.actions.extension_submit).not.toContain("requirements");
+    expect(refused.body.error.hint).toContain("preflight: what each store still needs");
+    expect(refused.body.error.hint).not.toMatch(/Call extension_submit with the same arguments/);
+
+    const unknownRead = await call(client, "extension_browsers_read", { action: "upgrade" });
+
+    expect(unknownRead.body).toMatchObject({ status: "unknown-action", value: { actions: { extension_browsers_read: ["detect", "list"], extension_browsers_install: ["install", "uninstall"] } } });
+
+    const act = await call(client, "extension_submission_read", { action: "sync-listing", project: "acme/moss-lantern" });
+
+    expect(act.body).toMatchObject({ status: "action-not-here", value: { useTool: "extension_submit" } });
+  });
 });
