@@ -582,7 +582,7 @@ describe("extension_project_create with projects: one approval", () => {
 
     expect(alpha.build.edge.enabled).toBe(true);
     expect(alpha.build.firefox.enabled).toBe(false);
-    expect(alpha.info.displayName).toBe("alpha");
+    expect(alpha.info).not.toHaveProperty("displayName");
     expect(beta.build.firefox).toMatchObject({
       enabled: true,
       installCommand: "pnpm install",

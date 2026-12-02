@@ -202,7 +202,7 @@ export function buildCreateBody(args: {
     info: {
       id: "",
       name: args.projectSlug,
-      ...(String(args.displayName || "").trim() ? { displayName: String(args.displayName).trim() } : source.kind === "github" ? { displayName: args.projectSlug } : {}),
+      ...(String(args.displayName || "").trim() ? { displayName: String(args.displayName).trim() } : {}),
       description: String(args.description || describedAs).trim(),
     },
     build: {

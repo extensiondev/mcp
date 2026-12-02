@@ -249,17 +249,22 @@ describe("extension_project_create", () => {
     expect(fs.existsSync(path.join(theme, "package.json"))).toBe(false);
   });
 
-  it("sends a folder create's displayName only when the call named the project, so the platform takes the manifest name otherwise", async () => {
-    const sent = async (named: Record<string, string>) => {
+  it("sends the slug as info.name and a displayName only when the call named the project, for a folder or a repo create", async () => {
+    const sent = async (from: "folder" | "repo", named: Record<string, string>) => {
       const { fn, calls } = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: CREATED });
       vi.stubGlobal("fetch", fn);
-      await handler({ project: "acme/ghost-app", projectPath: extensionFolder(`named-${Object.keys(named).length}`), deviceCode: "dev-code", ...named });
+      const source = from === "repo" ? { repo: baseArgs.repo } : { projectPath: extensionFolder(`named-${Object.keys(named).length}`) };
+      await handler({ project: "acme/ghost-app", ...source, deviceCode: "dev-code", ...named });
 
       return JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/projects/create"))!.init!.body)).info;
     };
 
-    expect(await sent({})).not.toHaveProperty("displayName");
-    expect(await sent({ displayName: "Moss Lantern" })).toMatchObject({ displayName: "Moss Lantern" });
+    for (const from of ["folder", "repo"] as const) {
+      const unnamed = await sent(from, {});
+      expect(unnamed.name).toBe("ghost-app");
+      expect(unnamed).not.toHaveProperty("displayName");
+      expect(await sent(from, { displayName: "Moss Lantern" })).toMatchObject({ name: "ghost-app", displayName: "Moss Lantern" });
+    }
   });
 
   it("489: refuses repo and projectPath together before any network call", async () => {
