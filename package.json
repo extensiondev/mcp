@@ -51,6 +51,7 @@
     "bundled",
     "claude",
     "server.json",
+    "docs/tools.json",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"

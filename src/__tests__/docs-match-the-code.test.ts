@@ -107,8 +107,9 @@ describe("the docs say what the code does", () => {
     expect(total).toBeLessThan(10_000);
   });
 
-  it("renders docs/tools.json and docs/clients.json for the docs site, and the files on disk are that rendering", () => {
-    const version = String((require("../../package.json") as { version: string }).version);
+  it("renders docs/tools.json and docs/clients.json for the docs site, the files on disk are that rendering, and the tool list ships in the package (ledger 1385)", () => {
+    const pkg = require("../../package.json") as { version: string; files: string[] };
+    const version = String(pkg.version);
     const toolsJson = `${JSON.stringify(renderToolsJson(tools.map((t) => t.schema), version), null, 2)}\n`;
     const clientsJson = `${JSON.stringify(renderClientsJson(version), null, 2)}\n`;
 
@@ -119,6 +120,7 @@ describe("the docs say what the code does", () => {
 
     expect(read("docs/tools.json")).toBe(toolsJson);
     expect(read("docs/clients.json")).toBe(clientsJson);
+    expect(pkg.files).toContain("docs/tools.json");
   });
 
   it("carries the eight reviewer test cases the directory reviews ask for, five positive and three negative", () => {
@@ -348,7 +350,7 @@ describe("the docs say what the code does", () => {
 
     expect(size(png("docs/icon-400.png"))).toEqual([400, 400]);
     expect(size(png("docs/icon-512.png"))).toEqual([512, 512]);
-    expect(pkg.files.some((entry) => entry === "docs" || entry.startsWith("docs/") || entry === "llms-install.md")).toBe(false);
+    expect(pkg.files.filter((entry) => entry === "docs" || entry.startsWith("docs/icon") || entry === "llms-install.md")).toEqual([]);
 
     expect(install).toContain(`Node.js ${pkg.engines.node.replace(/^>=/, "")}`);
     expect(install).toContain(`npx -y ${pkg.name}@latest\n`);
@@ -375,6 +377,17 @@ describe("the docs say what the code does", () => {
     expect(resolveServerOptions(declared.mcpServers[SERVER_NAME].args.slice(2), {})).toEqual({ ok: true, options: DEFAULT_SERVER_OPTIONS });
     expect(execFileSync("git", ["ls-files", "--", ".mcp.json"], { cwd: root, encoding: "utf8" }).trim()).toBe(".mcp.json");
     expect(pkg.files).not.toContain(".mcp.json");
+  });
+
+  it("never writes an install line that runs the package without the latest tag, outside the changelog and the vendored skill (ledger 1408)", () => {
+    const root = fileURLToPath(new URL("../..", import.meta.url));
+    const files = execFileSync("git", ["ls-files", "--", "src", "bin", "*.md", "*.json", ".github"], { cwd: root, encoding: "utf8" })
+      .split("\n")
+      .filter((file) => file && !file.includes("__tests__") && file !== "CHANGELOG.md" && !file.startsWith("bundled/"));
+    const bare = files.flatMap((file) => read(file).split("\n").flatMap((line, i) => (/npx (?:-y )?@extension\.dev\/mcp(?!@)/.test(line) ? [`${file}:${i + 1}`] : [])));
+
+    expect(files.length).toBeGreaterThan(50);
+    expect(bare).toEqual([]);
   });
 
   it("claims the Glama listing with the same name and sentence the registry carries, under three categories", () => {
