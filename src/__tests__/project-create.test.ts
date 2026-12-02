@@ -34,6 +34,7 @@ function createFetch(routes: {
   token: Route[];
   source?: Route;
   create?: Route;
+  workspace?: Route;
 }) {
   let tokenCalls = 0;
   const calls: Array<{ url: string; init?: RequestInit }> = [];
@@ -79,6 +80,10 @@ function createFetch(routes: {
 
     if (href.endsWith("/api/cli/projects/source") && routes.source) {
       return jsonResponse(routes.source.body, routes.source.status);
+    }
+
+    if (href.endsWith("/api/cli/workspaces/create") && routes.workspace) {
+      return jsonResponse(routes.workspace.body, routes.workspace.status);
     }
 
     if (href.endsWith("/api/cli/projects/create")) {
@@ -1814,7 +1819,7 @@ describe("a create into a workspace at its plan's project limit", () => {
     expect(out.ok).toBe(false);
     expect(out.status).toBe("project-limit");
     expect(out.error.message).toBe("Workspace acme is on the Free plan that includes 1 project, and it already has 1, so acme/second was not created. No approval was requested and nothing was uploaded.");
-    expect(out.hint).toBe(`Two ways forward: upgrade the workspace at ${PLAN_PAGE}, or create another workspace with extension_workspace_create (workspace: '<another-workspace>') and call extension_project_create again with project '<another-workspace>/second'. The projects acme already holds keep working.`);
+    expect(out.hint).toBe(`Two ways forward: upgrade the workspace at ${PLAN_PAGE}, or create second in a new workspace with extension_project_create (project: '<another-workspace>/second', newWorkspace: true) and the same source, which asks one approval for both. The projects acme already holds keep working.`);
     expect(out.value).toMatchObject({ plan: "free", projects: { used: 1, limit: 1 }, planUrl: PLAN_PAGE, trackUrl: PLAN_PAGE });
     expect(JSON.stringify(out)).not.toContain(PROJECT_PAGE);
     expect(calls.map((call) => new URL(call.url).pathname)).toEqual(["/api/workspaces/acme/plan"]);
@@ -1861,7 +1866,7 @@ describe("a create into a workspace at its plan's project limit", () => {
 
     expect(out.status).toBe("project-limit");
     expect(out.error.message).toBe("Workspace acme is on a plan that includes 1 project, and it already has 1, so acme/second was not created. The approval page refused it, so no approval was given and nothing was uploaded. This device code is spent.");
-    expect(out.hint).toContain("upgrade the workspace at https://console.extension.dev/acme/settings/plan?from=device, or create another workspace with extension_workspace_create (workspace: '<another-workspace>')");
+    expect(out.hint).toContain("upgrade the workspace at https://console.extension.dev/acme/settings/plan?from=device, or create second in a new workspace with extension_project_create (project: '<another-workspace>/second', newWorkspace: true)");
     expect(out.value.trackUrl).toBe("https://console.extension.dev/acme/settings/plan?from=device");
     expect(JSON.stringify(out)).not.toContain(PROJECT_PAGE);
   });
@@ -1875,7 +1880,7 @@ describe("a create into a workspace at its plan's project limit", () => {
     expect(out.status).toBe("project-limit");
     expect(out.error.message).toBe("Workspace acme is on a plan that includes 1 project, and it already has 1, so acme/second was not created. The approval was used and this device code is spent.");
     expect(out.hint).toContain(`upgrade the workspace at ${PLAN_PAGE}`);
-    expect(out.hint).toContain("extension_workspace_create (workspace: '<another-workspace>')");
+    expect(out.hint).toContain("extension_project_create (project: '<another-workspace>/second', newWorkspace: true)");
     expect(out.value.trackUrl).toBe(PLAN_PAGE);
     expect(JSON.stringify(out)).not.toContain(PROJECT_PAGE);
   });
@@ -1902,5 +1907,141 @@ describe("the size of an upload in the create answer", () => {
     const out = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: extensionFolder("ghost"), deviceCode: "dev-code" }));
 
     expect(out.hint).toContain("(18 files, 49.7 KB zipped)");
+  });
+});
+
+describe("a project in a workspace that does not exist yet", () => {
+  const PAIR_GRANTS = {
+    status: 200,
+    body: {
+      tokenKind: "workspace-and-project-provisioning",
+      workspaceSlug: "new-lab",
+      projectSlug: "first-app",
+      workspaceName: "New Lab",
+      ownerGithubLogin: "octocat",
+      ttlSeconds: 900,
+      workspaceGrant: { token: "ws-grant", expiresAt: FUTURE, tokenKind: "workspace-provisioning" },
+      projectGrant: { token: "project-grant", expiresAt: FUTURE, tokenKind: "provisioning" },
+    },
+  };
+  const WORKSPACE_MADE = { status: 201, body: { id: "ws_new-lab", slug: "new-lab", ownerGithubLogin: "octocat", displayName: "New Lab" } };
+  const MADE_IN_IT = { status: 200, body: { ...CREATED.body, projectSlug: "first-app", workspaceSlug: "new-lab" } };
+
+  function paths(calls: Array<{ url: string }>) {
+    return calls.map((call) => new URL(call.url).pathname);
+  }
+
+  function bearer(call: { init?: RequestInit } | undefined) {
+    return (call?.init?.headers as Record<string, string> | undefined)?.authorization;
+  }
+
+  it("asks one approval that names the workspace, its project and its owner", async () => {
+    const { fn, calls } = createFetch({ token: [] });
+    vi.stubGlobal("fetch", fn);
+
+    const out = JSON.parse(await handler({ project: "new-lab/first-app", projectPath: extensionFolder("first"), newWorkspace: true, workspaceName: "New Lab" }));
+    const start = JSON.parse(String(calls.find((call) => call.url.endsWith("/api/cli/device/code"))!.init!.body));
+
+    expect(out.status).toBe("authorization-pending");
+    expect(start).toMatchObject({ intent: "create-workspace-and-project", workspace: "new-lab", project: "new-lab/first-app", workspaceName: "New Lab", lifetime: "day" });
+    expect(out.hint).toContain("approve creating the workspace new-lab and the project first-app in it, one page and one press");
+    expect(out.hint).toContain("The account that approves becomes the owner of new-lab.");
+    expect(paths(calls).filter((p) => p === "/api/cli/device/code")).toHaveLength(1);
+  });
+
+  it("spends the workspace grant and then the project grant on the resume that sees the approval", async () => {
+    const { fn, calls } = createFetch({ token: [PAIR_GRANTS], workspace: WORKSPACE_MADE, source: UPLOADED, create: MADE_IN_IT });
+    vi.stubGlobal("fetch", fn);
+
+    const out = JSON.parse(await handler({ project: "new-lab/first-app", projectPath: extensionFolder("first"), newWorkspace: true, deviceCode: "dev-code", waitSeconds: 900 }));
+    const sent = paths(calls).filter((p) => p !== "/api/cli/login/config");
+    const door = calls.find((call) => call.url.endsWith("/api/cli/workspaces/create"))!;
+
+    expect(out.ok).toBe(true);
+    expect(out.status).toBe("created");
+    expect(out.value.workspaceCreated).toMatchObject({ workspaceSlug: "new-lab", workspaceId: "ws_new-lab", ownerGithubLogin: "octocat" });
+    expect(out.hint).toMatch(/^Workspace new-lab was created, owned by octocat, from the same approval\. Project new-lab\/first-app exists/);
+    expect(sent.slice(0, 2)).toEqual(["/api/cli/device/token", "/api/cli/workspaces/create"]);
+    expect(sent.indexOf("/api/cli/workspaces/create")).toBeLessThan(sent.indexOf("/api/cli/projects/source"));
+    expect(bearer(door)).toBe("Bearer ws-grant");
+    expect(JSON.parse(String(door.init!.body)).displayName).toBe("New Lab");
+    expect(bearer(calls.find((call) => call.url.endsWith("/api/cli/projects/create")))).toBe("Bearer project-grant");
+  });
+
+  it("keeps the project grant after a project refusal so the retry on the same deviceCode needs no new approval", async () => {
+    const refusedOnce = createFetch({ token: [PAIR_GRANTS], workspace: WORKSPACE_MADE, source: UPLOADED, create: { status: 422, body: { message: "The manifest could not be read.", code: "MANIFEST_UNREADABLE" } } });
+    vi.stubGlobal("fetch", refusedOnce.fn);
+    const args = { project: "new-lab/first-app", projectPath: extensionFolder("first"), newWorkspace: true, deviceCode: "dev-code" };
+
+    const first = JSON.parse(await handler(args));
+
+    expect(first.ok).toBe(false);
+    expect(first.value).toMatchObject({ deviceCode: "dev-code", workspaceCreated: { workspaceSlug: "new-lab" } });
+    expect(first.hint).toContain("Workspace new-lab was created, owned by octocat, and stays.");
+    expect(first.hint).toContain("call extension_project_create again with deviceCode 'dev-code' and the same arguments to create first-app in it without a new approval");
+
+    const retry = createFetch({ token: [], source: UPLOADED, create: MADE_IN_IT });
+    vi.stubGlobal("fetch", retry.fn);
+
+    const second = JSON.parse(await handler(args));
+
+    expect(second.status).toBe("created");
+    expect(paths(retry.calls)).not.toContain("/api/cli/device/token");
+    expect(paths(retry.calls)).not.toContain("/api/cli/workspaces/create");
+    expect(bearer(retry.calls.find((call) => call.url.endsWith("/api/cli/projects/create")))).toBe("Bearer project-grant");
+  });
+
+  it("sends nothing to the project door when the workspace door refuses the grant's name", async () => {
+    const { fn, calls } = createFetch({ token: [PAIR_GRANTS], workspace: { status: 400, body: { message: "This grant was approved for the workspace name 'New Lab', so it cannot create the workspace under another name. Send that name or leave 'displayName' out.", code: "WORKSPACE_NAME_NOT_GRANTED" } } });
+    vi.stubGlobal("fetch", fn);
+
+    const out = JSON.parse(await handler({ project: "new-lab/first-app", projectPath: extensionFolder("first"), newWorkspace: true, deviceCode: "dev-code" }));
+
+    expect(out.status).toBe("workspace-name-not-granted");
+    expect(out.hint).toContain("neither new-lab nor its project was created");
+    expect(paths(calls)).not.toContain("/api/cli/projects/source");
+    expect(paths(calls)).not.toContain("/api/cli/projects/create");
+  });
+
+  it.each([
+    ["WORKSPACE_EXISTS", 409, { error: "invalid_request", message: "Workspace 'new-lab' already exists, so this authorization was closed and nothing was created. To add the project to it, start a 'create' intent for 'new-lab/first-app'.", code: "WORKSPACE_EXISTS" }, "workspace-exists", "without newWorkspace"],
+    ["CLI_WORKSPACE_CREATE_DISABLED", 403, { error: "access_denied", message: "Headless workspace creation is not open for this account.", code: "CLI_WORKSPACE_CREATE_DISABLED", refusedAt: "approval" }, "lane-closed", ""],
+    ["CREATE_NEEDS_GITHUB", 403, { error: "access_denied", message: "Creating a project from the terminal needs a GitHub connection for now. Connect GitHub to this account at extension.dev/login/connect?provider=github, then run the login again.", code: "CREATE_NEEDS_GITHUB", authorizationValid: false }, "create-needs-github", "no deviceCode for a new code"],
+    ["PROVISION_APPROVER_UNRECORDED", 400, { error: "invalid_request", message: "This approval did not record the approver's GitHub identity, so no workspace grant can be minted. Start the flow again.", code: "PROVISION_APPROVER_UNRECORDED" }, "create-failed", "no deviceCode for a new code"],
+    ["CONNECTED_APP_ENDED", 403, { error: "access_denied", message: "The app that started this approval is no longer connected, so nothing was created.", code: "CONNECTED_APP_ENDED", authorizationValid: false }, "create-denied", "Connect it again"],
+    ["CONNECTED_APP_OTHER_PERSON", 403, { error: "access_denied", message: "Only the account that connected this app can authorize a workspace it creates, so nothing was created.", code: "CONNECTED_APP_OTHER_PERSON", authorizationValid: false }, "create-denied", "the account that connected the app approve it"],
+  ])("answers %s at the token door with what was not created and the next step", async (_code, status, body, answered, step) => {
+    const { fn, calls } = createFetch({ token: [{ status, body }] });
+    vi.stubGlobal("fetch", fn);
+
+    const out = JSON.parse(await handler({ project: "new-lab/first-app", projectPath: extensionFolder("first"), newWorkspace: true, deviceCode: "dev-code" }));
+
+    expect(out.ok).toBe(false);
+    expect(out.status).toBe(answered);
+    expect(out.error.message).toBe(body.message);
+    if (step) expect(out.hint).toContain(step);
+
+    expect(paths(calls)).not.toContain("/api/cli/workspaces/create");
+  });
+
+  it("falls back to the two approvals on a platform that does not know the intent, asking nobody", async () => {
+    const { fn, calls } = createFetch({ token: [], code: { status: 400, body: { message: "Field 'intent' must be 'login', 'create' or 'create-workspace'." } } });
+    vi.stubGlobal("fetch", fn);
+
+    const out = JSON.parse(await handler({ project: "new-lab/first-app", projectPath: extensionFolder("first"), newWorkspace: true }));
+
+    expect(out.status).toBe("two-approvals");
+    expect(out.value.nextSteps).toEqual(["extension_workspace_create (workspace: 'new-lab')", "extension_project_create (project: 'new-lab/first-app', the same source, no newWorkspace)"]);
+    expect(paths(calls)).not.toContain("/api/cli/device/token");
+  });
+
+  it("answers a start the platform refuses as WORKSPACE_AND_PROJECT_INVALID as a bad request, not a fallback", async () => {
+    const { fn } = createFetch({ token: [], code: { status: 400, body: { message: "Fields 'workspace' and 'project' name the new workspace and its first project.", code: "WORKSPACE_AND_PROJECT_INVALID" } } });
+    vi.stubGlobal("fetch", fn);
+
+    const out = JSON.parse(await handler({ project: "new-lab/first-app", projectPath: extensionFolder("first"), newWorkspace: true }));
+
+    expect(out.status).toBe("bad-request");
+    expect(out.error.name).toBe("WorkspaceAndProjectInvalid");
   });
 });

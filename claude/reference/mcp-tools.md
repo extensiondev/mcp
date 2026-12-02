@@ -471,6 +471,8 @@ Create an extension.dev project from a folder (projectPath, uploaded, no push; a
 | `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900). |
 | `login` | boolean | no | `true` | Store the minted login. |
 | `approvalId` | string | no |  | Re-seed approval. |
+| `newWorkspace` | boolean | no |  | The workspace in project does not exist yet: one approval creates it, owned by the approver, and the project in it. |
+| `workspaceName` | string | no |  | With newWorkspace: the workspace's human name, shown on the approval page (default the slug). |
 | `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
 
 ## extension_publish

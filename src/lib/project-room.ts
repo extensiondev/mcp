@@ -108,7 +108,8 @@ export function projectLimitRefusal(options: {
     ? `Workspace ${workspace} is on ${planWords(plan)} that includes ${projectsWord(limit)}, and it already has ${used}`
     : `Workspace ${workspace} is at its plan's project limit`;
   const planStep = plan === "pro" ? `read what the plan covers at ${planUrl}` : `upgrade the workspace at ${planUrl}`;
-  const elsewhere = "extension_workspace_create (workspace: '<another-workspace>')";
+  const name = options.project.split("/")[1] ?? "";
+  const elsewhere = `extension_project_create (project: '<another-workspace>/${name}', newWorkspace: true)`;
 
   return envelope({
     ok: false,
@@ -130,6 +131,6 @@ export function projectLimitRefusal(options: {
       trackUrl: planUrl,
       nextSteps: [planUrl, elsewhere],
     },
-    hint: `Two ways forward: ${planStep}, or create another workspace with ${elsewhere} and call extension_project_create again with project '<another-workspace>/${options.project.split("/")[1] ?? ""}'. The projects ${workspace} already holds keep working.`,
+    hint: `Two ways forward: ${planStep}, or create ${name} in a new workspace with ${elsewhere} and the same source, which asks one approval for both. The projects ${workspace} already holds keep working.`,
   });
 }

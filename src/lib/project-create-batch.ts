@@ -66,7 +66,7 @@ const BROWSERS = ["chrome", "edge", "firefox"];
 const SINGLE_ONLY_KEYS = ["project", "repo", "rootDirectory", "workspaceRoot", "ref", "displayName", "description"];
 
 export interface BatchCreateLocal {
-  requestDeviceCode(args: { apiBase: string; path: string; project?: string; projects?: string[]; intent?: DeviceIntent; lifetime?: DeviceLifetime }): Promise<DeviceCodeStart>;
+  requestDeviceCode(args: { apiBase: string; path: string; project?: string; projects?: string[]; workspace?: string; workspaceName?: string; intent?: DeviceIntent; lifetime?: DeviceLifetime }): Promise<DeviceCodeStart>;
   identityHeaders(tool: string): Record<string, string>;
   writeCredentialBatch(batch: StoredCredentials[]): string | null;
 }

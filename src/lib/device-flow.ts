@@ -25,7 +25,9 @@ export interface DeviceCodeStart {
   lifetime?: DeviceLifetime;
 }
 
-export type DeviceIntent = "login" | "create" | "create-workspace";
+export type DeviceIntent = "login" | "create" | "create-workspace" | "create-workspace-and-project";
+
+export const WORKSPACE_AND_PROJECT_KIND = "workspace-and-project-provisioning";
 
 /* @invariant A SIGN-IN ASKS FOR NO LONGER THAN ITS WORK NEEDS. The platform
  * takes `lifetime: "hour" | "day"` on a login start and on a create start,
@@ -120,6 +122,7 @@ export async function requestDeviceCode(args: {
   project?: string;
   projects?: string[] | "*";
   workspace?: string;
+  workspaceName?: string;
   clientName?: string;
   intent?: DeviceIntent;
   lifetime?: DeviceLifetime;
@@ -136,6 +139,7 @@ export async function requestDeviceCode(args: {
       ...(batch ? { projects: args.projects } : {}),
       ...(!batch && args.project ? { project: args.project } : {}),
       ...(args.workspace ? { workspace: args.workspace } : {}),
+      ...(args.workspaceName ? { workspaceName: args.workspaceName } : {}),
       clientName: args.clientName ?? "extension-mcp",
       ...(args.intent ? { intent: args.intent } : {}),
       ...(sentLifetime ? { lifetime: sentLifetime } : {}),
@@ -262,7 +266,7 @@ export async function pollDeviceGrant(args: {
       data = { message: text };
     }
 
-    if (res.ok && data.token) {
+    if (res.ok && (data.token || bothGrants(data))) {
       return { ok: true, data };
     }
 
@@ -356,6 +360,14 @@ export async function pollDeviceToken(args: {
       message: err?.message ? String(err.message) : String(err),
     };
   }
+}
+
+function grantToken(value: unknown): string {
+  return value && typeof value === "object" ? String((value as { token?: unknown }).token || "").trim() : "";
+}
+
+export function bothGrants(data: Record<string, unknown>): boolean {
+  return data.tokenKind === WORKSPACE_AND_PROJECT_KIND && Boolean(grantToken(data.workspaceGrant) && grantToken(data.projectGrant));
 }
 
 function clipAtWord(value: string, max: number): string {

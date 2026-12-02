@@ -77,6 +77,7 @@ import { bearerFetch } from "../lib/platform-fetch";
 import { evaluateApproval, platformRequiresApproval, requestApprovalAfterRefusal, type ApprovalGateInput } from "../lib/approval-gate";
 import { projectHeader } from "../lib/request-fetch";
 import { namedRefusalOf } from "../lib/named-refusal";
+import { answerRefused, pairGrantsOf, pairIntentUnknown, pairLaneClosed, pairRefusal, pairStartInvalid, spendWorkspaceGrant, twoApprovalsAnswer, withWorkspaceMade, workspaceUnsureAnswer, type PairGrants } from "../lib/workspace-and-project";
 
 import type { ProjectApi, ProjectApiOpen } from "../lib/project-api";
 import type { SourceArchive } from "../lib/source-archive";
@@ -206,6 +207,14 @@ export const schema = {
       approvalId: {
         type: "string",
         description: "Re-seed approval.",
+      },
+      newWorkspace: {
+        type: "boolean",
+        description: "The workspace in project does not exist yet: one approval creates it, owned by the approver, and the project in it.",
+      },
+      workspaceName: {
+        type: "string",
+        description: "With newWorkspace: the workspace's human name, shown on the approval page (default the slug).",
       },
       api: API_BASE,
     },
@@ -377,7 +386,7 @@ async function pendingEnvelope(start: {
   verificationUriComplete?: string;
   expiresIn: number;
   lifetime?: DeviceLifetime;
-}, pendingFor: { apiBase: string; project: string; ref?: string; install?: { rootDirectory: string; workspaceRoot: string } }, waitSeconds: unknown): Promise<string> {
+}, pendingFor: { apiBase: string; project: string; newWorkspace?: boolean; ref?: string; install?: { rootDirectory: string; workspaceRoot: string } }, waitSeconds: unknown): Promise<string> {
   const complete = String(start.verificationUriComplete || "").trim();
   const hasCompleteLink =
     complete.length > 0 && complete !== start.verificationUri;
@@ -391,9 +400,12 @@ async function pendingEnvelope(start: {
   });
 
   const built = pendingFor.ref ? ` It builds ${pendingFor.ref} of the repo, so tell the owner which ref before they approve.` : "";
+  const [workspace = "", name = ""] = pendingFor.project.split("/");
+  const what = pendingFor.newWorkspace ? `creating the workspace ${workspace} and the project ${name} in it, one page and one press` : "creating the project";
+  const owner = pendingFor.newWorkspace ? ` The account that approves becomes the owner of ${workspace}.` : "";
   const message = hasCompleteLink
-    ? `Open ${complete} and approve creating the project (code ${start.userCode} is pre-filled). If the page asks for a code, enter ${start.userCode} at ${start.verificationUri}. ${deadlineSentence(expiresAt)}`
-    : `Open ${start.verificationUri}, enter code ${start.userCode} and approve creating the project. ${deadlineSentence(expiresAt)}`;
+    ? `Open ${complete} and approve ${what} (code ${start.userCode} is pre-filled). If the page asks for a code, enter ${start.userCode} at ${start.verificationUri}.${owner} ${deadlineSentence(expiresAt)}`
+    : `Open ${start.verificationUri}, enter code ${start.userCode} and approve ${what}.${owner} ${deadlineSentence(expiresAt)}`;
   const installWarning = pendingFor.install ? installDirectoryWarning(pendingFor.install) : null;
   const installs = pendingFor.install?.rootDirectory ? ` Its dependencies will install in ${installDirectoryWords(installDirectoryOf(pendingFor.install))}.` : "";
   const signsIn = ` Approving also signs this machine in to the project for ${createSignInWords(start)}.`;
@@ -440,6 +452,8 @@ export type ProjectCreateArgs = {
   waitSeconds?: unknown;
   login?: unknown;
   approvalId?: string;
+  newWorkspace?: unknown;
+  workspaceName?: string;
   api?: string;
 };
 
@@ -555,8 +569,10 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
 
   const refusal = source ? null : sourceRequired(apiBase, local);
   const resumeDeviceCode = String(args.deviceCode || "").trim();
+  const newWorkspace = args.newWorkspace === true;
+  const workspaceName = String(args.workspaceName || "").trim();
 
-  if (source?.kind === "upload" && !resumeDeviceCode) {
+  if (source?.kind === "upload" && !resumeDeviceCode && !newWorkspace) {
     const replaced = await replaceWithStoredLogin({ apiBase, project, args, source, callStartedAt }, local);
     if (replaced !== null) return replaced;
   }
@@ -575,11 +591,12 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
       callStartedAt,
       held,
       resumed: true,
+      retainOnRefusal: newWorkspace,
       callBlocks: deviceWait({ waitSeconds: args.waitSeconds, fallbackMs: RESUME_POLL_MS }).waiting,
     }, local);
   }
 
-  if (source?.kind === "upload" && !resumeDeviceCode) {
+  if (source?.kind === "upload" && !resumeDeviceCode && !newWorkspace) {
     const room = await local.readWorkspaceProjectRoom({ apiBase, workspace: project.split("/")[0] ?? "", command: COMMAND });
 
     if (room?.full && !(await local.findProjectByStoredLogin({ apiBase, project, command: COMMAND }))) {
@@ -617,11 +634,26 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
         apiBase,
         path: config.deviceCodeUrl,
         project,
-        intent: "create",
+        ...(newWorkspace ? { workspace: project.split("/")[0], ...(workspaceName ? { workspaceName } : {}) } : {}),
+        intent: newWorkspace ? "create-workspace-and-project" : "create",
         lifetime: CREATE_LOGIN_LIFETIME,
       });
     } catch (err: any) {
       const message = err?.message || "Could not start the device flow.";
+      const serverSaid = typeof err?.serverMessage === "string" ? err.serverMessage.trim() : "";
+
+      if (newWorkspace && laneClosedByServer(err, "CLI_WORKSPACE_CREATE_DISABLED")) {
+        return pairLaneClosed({ api: apiBase, project, message: serverSaid || `Headless workspace creation is not open on ${apiBase} yet. (${message})`, closedFor: err?.serverClosedFor });
+      }
+
+      if (newWorkspace && err?.serverCode === "WORKSPACE_AND_PROJECT_INVALID") {
+        return pairStartInvalid({ project, message: serverSaid || String(message) });
+      }
+
+      if (newWorkspace && pairIntentUnknown(err)) {
+        return twoApprovalsAnswer({ api: apiBase, project, message: String(message) });
+      }
+
       const laneClosed = laneClosedByServer(err, "CLI_PROJECT_CREATE_DISABLED");
       const serverMessage =
         typeof err?.serverMessage === "string" ? err.serverMessage.trim() : "";
@@ -654,7 +686,7 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
     });
 
     if (!early.ok && early.reason === "pending") {
-      return pendingEnvelope(start, { apiBase, project, ref: ref.ref, ...(repo ? { install: { rootDirectory: root.rootDirectory, workspaceRoot: workspaceRoot.workspaceRoot } } : {}) }, args.waitSeconds);
+      return pendingEnvelope(start, { apiBase, project, newWorkspace, ref: ref.ref, ...(repo ? { install: { rootDirectory: root.rootDirectory, workspaceRoot: workspaceRoot.workspaceRoot } } : {}) }, args.waitSeconds);
     }
 
     return finishFromPoll(early, {
@@ -713,6 +745,8 @@ async function finishFromPoll(
       browsers?: string[];
       outputDirectories?: Record<string, unknown>;
       login?: unknown;
+      newWorkspace?: unknown;
+      workspaceName?: string;
     };
     source: CreateSource;
     verificationUri: string;
@@ -746,6 +780,10 @@ async function finishFromPoll(
           : `Still waiting for approval at ${ctx.verificationUri}; the code lives fifteen minutes from the first call and the approval dies with it. ${resumeWaitSentence("extension_project_create", ctx.expiresAt, " and the same arguments")}`,
       });
     }
+
+    const pairRefused = ctx.args.newWorkspace === true ? pairRefusal(poll, { api: ctx.apiBase, project: ctx.project }) : null;
+
+    if (pairRefused) return pairRefused;
 
     if (poll.reason === "denied") {
       if (poll.code === "CLI_PROJECT_CREATE_DISABLED") {
@@ -804,6 +842,21 @@ async function finishFromPoll(
       "create-failed",
       "E_AUTH_FAILED",
     );
+  }
+
+  const pair = pairGrantsOf(grant as Record<string, unknown>);
+
+  if (pair) {
+    return createPair({
+      apiBase: ctx.apiBase,
+      project: ctx.project,
+      args: ctx.args,
+      source: ctx.source,
+      deviceCode: ctx.deviceCode,
+      callStartedAt: ctx.callStartedAt,
+      callBlocks: ctx.wait.waiting,
+      grants: pair,
+    }, local);
   }
 
   if (String(grant.tokenKind || "") !== "provisioning") {
@@ -935,6 +988,8 @@ type CreateArgs = {
   outputDirectories?: Record<string, unknown>;
   login?: unknown;
   approvalId?: string;
+  newWorkspace?: unknown;
+  workspaceName?: string;
   api?: string;
 };
 
@@ -948,19 +1003,84 @@ async function createWithGrant(ctx: {
   held: HeldCreateGrant;
   resumed: boolean;
   callBlocks: boolean;
+  kept?: boolean;
+  retainOnRefusal?: boolean;
 }, local: ProjectCreateLocal): Promise<string> {
   const [wantWorkspace = ""] = ctx.project.split("/");
   const kept =
-    ctx.resumed ||
-    (await local.holdCreateGrant(ctx.apiBase, ctx.deviceCode, { workspace: wantWorkspace, ref: ctx.project }, ctx.held));
+    ctx.kept ??
+    (ctx.resumed ||
+      (await local.holdCreateGrant(ctx.apiBase, ctx.deviceCode, { workspace: wantWorkspace, ref: ctx.project }, ctx.held)));
   let keepGrant = false;
-  const answer = await sendCreate(ctx, kept, () => {
+  const sent = await sendCreate(ctx, kept, () => {
     keepGrant = kept;
   }, local);
+  const answer = sent ?? fail("CreateError", `The platform did not take the create request for ${ctx.project}.`, "create-failed", "E_PLATFORM");
+  const retained = kept && ctx.retainOnRefusal === true && answerRefused(answer);
 
-  if (!keepGrant) await local.releaseCreateGrant(ctx.apiBase, ctx.deviceCode);
+  if (!keepGrant && !retained) await local.releaseCreateGrant(ctx.apiBase, ctx.deviceCode);
 
-  return answer ?? fail("CreateError", `The platform did not take the create request for ${ctx.project}.`, "create-failed", "E_PLATFORM");
+  return answer;
+}
+
+/* @invariant ONE APPROVAL SPENDS ITS TWO GRANTS IN ORDER, WORKSPACE THEN
+ * PROJECT, AND A PROJECT THAT FAILS LEAVES THE WORKSPACE AND A WAY BACK. The
+ * project grant is held before the workspace door is asked, so a call that
+ * loses the workspace answer resumes on the same deviceCode; a workspace
+ * refusal releases it and sends nothing more; a project refusal after the
+ * workspace exists keeps it for its fifteen minutes, so the retry needs no
+ * new approval. The workspace door gets the display name the approver read,
+ * or none.
+ */
+async function createPair(ctx: {
+  apiBase: string;
+  project: string;
+  args: CreateArgs;
+  source: CreateSource;
+  deviceCode: string;
+  callStartedAt: number;
+  callBlocks: boolean;
+  grants: PairGrants;
+}, local: ProjectCreateLocal): Promise<string> {
+  const [workspace = ""] = ctx.project.split("/");
+  const held = ctx.grants.project;
+  const kept = await local.holdCreateGrant(ctx.apiBase, ctx.deviceCode, { workspace, ref: ctx.project }, held);
+  const made = await spendWorkspaceGrant({
+    api: ctx.apiBase,
+    project: ctx.project,
+    grant: ctx.grants.workspace.grant,
+    displayName: ctx.grants.workspaceName,
+    owner: ctx.grants.owner,
+    identity: local.identityHeaders(COMMAND),
+    callStartedAt: ctx.callStartedAt,
+    callBlocks: ctx.callBlocks,
+  });
+
+  if (made.kind === "refused") {
+    await local.releaseCreateGrant(ctx.apiBase, ctx.deviceCode);
+
+    return made.answer;
+  }
+
+  if (made.kind === "unsure") {
+    return workspaceUnsureAnswer({ api: ctx.apiBase, project: ctx.project, why: made.why, deviceCode: ctx.deviceCode, kept, held });
+  }
+
+  const answer = await createWithGrant({
+    apiBase: ctx.apiBase,
+    project: ctx.project,
+    args: ctx.args,
+    source: ctx.source,
+    deviceCode: ctx.deviceCode,
+    callStartedAt: ctx.callStartedAt,
+    held,
+    resumed: false,
+    callBlocks: ctx.callBlocks,
+    kept,
+    retainOnRefusal: true,
+  }, local);
+
+  return withWorkspaceMade(answer, made, { api: ctx.apiBase, project: ctx.project, deviceCode: ctx.deviceCode, retained: kept && answerRefused(answer), held });
 }
 
 async function sendCreate(
