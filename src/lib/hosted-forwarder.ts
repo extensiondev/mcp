@@ -36,7 +36,7 @@ import { identityHeaders } from "./session-identity";
 import { readSharedPreviews } from "./share-record";
 import { listingFillable, workspaceConnectAnswer } from "./store-connection";
 import { forwardSubmitFacts, imagesTheLaneWants, labeledScreenshots, withProjectRoot, type ForwardFactsArgs, type WantedImage } from "./submit-facts-forward";
-import { clientProjectPathNote, storeMdSourceNote, withClientProjectPath } from "./submit-facts-local";
+import { clientProjectPathNote, clientHoldsNoFolder, storeMdSourceNote, withClientProjectPath } from "./submit-facts-local";
 import { submitDryRunAnswer } from "./submit-dry-run";
 import { TOOL_POLICY } from "./tool-policy";
 import { reportProgress } from "./call-progress";
@@ -111,6 +111,18 @@ function withStoreMdSource(body: unknown, note: string | null): unknown {
   return said.includes(note) ? body : { ...body, warnings: [...said, note] };
 }
 
+function readinessOnRecord(body: unknown): boolean {
+  const value = body && typeof body === "object" && !Array.isArray(body) ? (body as Args).value : null;
+  const readiness = value && typeof value === "object" && !Array.isArray(value) ? (value as Args).readiness : null;
+  const onRecord = readiness && typeof readiness === "object" && !Array.isArray(readiness) ? (readiness as Args).onRecord : null;
+
+  return Array.isArray(onRecord) && onRecord.length > 0;
+}
+
+function folderNote(args: Args, body: unknown): string | null {
+  return clientHoldsNoFolder(args) && readinessOnRecord(body) ? null : clientProjectPathNote(args);
+}
+
 function actionOf(args: Args, fallback: string): string {
   return text(args.action) || fallback;
 }
@@ -128,7 +140,7 @@ const SUBMIT_RULE: ForwardRule = {
 
     return guidedConnectStore(args) ? { ...shaped, waitSeconds: 0 } : shaped;
   },
-  answered: (args, body) => withStoreMdSource(withStoreMdSource(withProjectRoot(body, args.projectPath), storeMdSourceNote(args)), clientProjectPathNote(args)),
+  answered: (args, body) => withStoreMdSource(withStoreMdSource(withProjectRoot(body, args.projectPath), storeMdSourceNote(args)), folderNote(args, body)),
 };
 
 function guidedConnectStore(args: Args): string {

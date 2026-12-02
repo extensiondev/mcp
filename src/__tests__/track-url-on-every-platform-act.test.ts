@@ -225,6 +225,19 @@ describe("every platform act answers the console page that tracks it", () => {
     expect(JSON.parse(attachTrack("extension_builds_act", { action: "delete-channel", channel: "beta", api: WORLD_API }, asked)).value.checkUrl).toBe(`${CONSOLE}/acme/widget/project-settings/channels`);
   });
 
+  it("tracks a logout on the access-tokens page it names once, and names no page for a token the server no longer accepts", () => {
+    const revokeUrl = `${CONSOLE}/acme/widget/project-settings/access-tokens`;
+    const live = envelope({ ok: true, command: "extension_auth", status: "logged-out", value: { cleared: true, removed: ["acme/widget"], remaining: [], revokeUrl }, hint: `Removed the login. The token stays valid server-side until it expires; revoke it now at ${revokeUrl} (takes about a minute to propagate).` });
+    const gone = envelope({ ok: true, command: "extension_auth", status: "logged-out", value: { cleared: true, removed: ["acme/widget"], remaining: [], revokeUrl: null, tokenGone: true }, hint: "Removed the login. The server no longer accepts this token, so there is nothing left to revoke." });
+    const tracked = JSON.parse(attachTrack("extension_auth", { action: "logout", project: "acme/widget", api: WORLD_API }, live));
+    const dead = JSON.parse(attachTrack("extension_auth", { action: "logout", project: "acme/widget", api: WORLD_API }, gone));
+
+    expect(tracked.value.trackUrl).toBe(revokeUrl);
+    expect(tracked.hint.split(revokeUrl)).toHaveLength(2);
+    expect(dead.value.trackUrl).toBeUndefined();
+    expect(dead.hint).not.toContain("access-tokens");
+  });
+
   it("names each store's submission page for what it is on a submit to two stores, and the build page only for a build", () => {
     const submitted = envelope({
       ok: true,

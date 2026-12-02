@@ -113,6 +113,7 @@ export function storeMdSourceNote(args: SubmitFactsArgs): string | null {
 const SUBMIT_COMMANDS = new Set(["extension_submit", "extension_submit_check"]);
 const clientFilled = new WeakMap<object, string>();
 const clientUnread = new WeakMap<object, string>();
+const clientNoFolder = new WeakSet<object>();
 
 function manifestIn(dir: string): string | null {
   return ["src/manifest.json", "manifest.json"].find((file) => fs.statSync(path.join(dir, file), { throwIfNoEntry: false })?.isFile()) ?? null;
@@ -176,6 +177,9 @@ export function withClientProjectPath<T extends Record<string, unknown>>(command
     const unread = { ...args };
     const where = other ? `the client's directory ${dir} ${other}` : dir ? `the client's directory ${dir} holds no extension manifest` : "the client names no single directory";
     const absent = action === "preflight" ? `, so readiness.listingDraft and the folder's ${STORE_MD_FILENAME}, icon and manifest facts are absent` : "";
+
+    if (!other) clientNoFolder.add(unread);
+
     clientUnread.set(unread, `No project folder was read: projectPath was omitted and ${where}${absent}. Pass projectPath, the extension project root, to read ${action === "preflight" ? "them" : "it"}.`);
 
     return unread;
@@ -191,6 +195,10 @@ export function withClientProjectPath<T extends Record<string, unknown>>(command
 
 export function clientProjectPathNote(args: object): string | null {
   return clientFilled.get(args) ?? clientUnread.get(args) ?? null;
+}
+
+export function clientHoldsNoFolder(args: object): boolean {
+  return clientNoFolder.has(args);
 }
 
 export function noClientStoreMdNote(args: object): string {

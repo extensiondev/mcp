@@ -46,6 +46,7 @@ beforeEach(() => {
   }
 
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "extdev-logout-"));
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ login: "acme", live: true }), { status: 200 }));
   process.env.XDG_CONFIG_HOME = tmp;
   delete process.env.EXTENSION_DEV_TOKEN;
   delete process.env.EXTENSION_DEV_PROJECT;
@@ -53,6 +54,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 
   for (const [key, value] of Object.entries(saved)) {
     if (value === undefined) delete process.env[key];
@@ -81,7 +83,7 @@ describe("a logout says what was removed, and says so when nothing was", () => {
     expect(out.status).toBe("logged-out");
     expect(out.value.removed.sort()).toEqual(["acme/one", "acme/two"]);
     expect(Object.keys(out.value.revokeUrls).sort()).toEqual(["acme/one", "acme/two"]);
-    expect(out.value.revokeUrls["acme/one"]).toMatch(/acme\/one.*settings\/access-tokens/);
+    expect(out.value.revokeUrls["acme/one"]).toMatch(/acme\/one\/project-settings\/access-tokens$/);
     expect(out.value.revokeUrls["acme/two"]).toMatch(/acme\/two/);
   });
 
@@ -163,5 +165,20 @@ describe("a logout says what was removed, and says so when nothing was", () => {
     expect(out.status).toBe("logged-out");
     expect(out.value.remaining).toEqual(["acme/beta"]);
     expect(listCredentials().map((entry) => entry.key)).toEqual(["acme/beta"]);
+    expect(out.hint).toContain("1 other login stays (acme/beta)");
+    expect(out.hint).toContain(`revoke it now at ${out.value.revokeUrl}`);
+    expect(out.value.revokeUrl).toBe("https://console.extension.dev/acme/alpha/project-settings/access-tokens");
+  });
+
+  it("offers no revoke link for a token the server no longer accepts, as when its workspace was deleted", async () => {
+    writeCredentials(login("gone"));
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ message: "Valid access token required." }), { status: 401 }));
+    const out = await logout("acme/gone");
+
+    expect(out.status).toBe("logged-out");
+    expect(out.value.revokeUrl).toBeNull();
+    expect(out.value.tokenGone).toBe(true);
+    expect(out.hint).toContain("nothing left to revoke");
+    expect(out.hint).not.toContain("access-tokens");
   });
 });

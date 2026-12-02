@@ -23,7 +23,7 @@ import { PROJECT_PATH } from "../lib/common-schema";
 import { clientDirs, clientRoots, setClientRoots, watchClientRoots } from "../lib/client-roots";
 import { resolveCredential } from "../lib/credential-source";
 import { credentialKey, credentialsPath, writeCredentials } from "../lib/credentials";
-import { okOrRefusal, reframed } from "../lib/envelope";
+import { envelope, okOrRefusal, reframed } from "../lib/envelope";
 import { storeMdFileOf } from "../lib/submit-facts";
 import { loginForPath, pathIdentity, serverLogins } from "../lib/path-project";
 import { PLATFORM_KERNEL_HOOKS, installPlatformKernelHooks } from "../lib/platform-kernel-hooks";
@@ -579,7 +579,7 @@ describe("ledger 252: with several logins stored, an unpinned platform call neve
     }
   });
 
-  it("a preflight that names no projectPath reads the client's directory when it holds an extension manifest, says why the draft is absent when it holds none, and lists the projectPath that warning asks for", async () => {
+  it("a preflight that names no projectPath reads the client's directory when it holds an extension manifest, says why the draft is absent when it holds none unless the listing on extension.dev filled the readiness, and lists the projectPath that warning asks for", async () => {
     writeCredentials(entry("rebeccat"));
     const here = extensionDir("rebeccat", "rebeccat");
     fs.mkdirSync(path.join(here, "src"));
@@ -605,6 +605,12 @@ describe("ledger 252: with several logins stored, an unpinned platform call neve
 
     expect(outside.project).toMatchObject({ exists: false, draft: null });
     expect(outside.warnings).toContain(`No project folder was read: projectPath was omitted and the client's directory ${tmp} holds no extension manifest, so readiness.listingDraft and the folder's STORE.md, icon and manifest facts are absent. Pass projectPath, the extension project root, to read them.`);
+
+    lane.answer = (hit) => JSON.parse(envelope({ ok: true, command: hit.tool, status: "answered", value: { readiness: { onRecord: ["chrome.description", "chrome.single_purpose"] } } }));
+    const onRecord = await preflight();
+    lane.answer = () => undefined;
+
+    expect(onRecord.warnings.join(" ")).not.toContain("No project folder was read");
 
     const listed = listedTools.find((tool) => tool.schema.name === "extension_submission_read")!.schema.inputSchema as { properties: Record<string, unknown> };
     const asked = await preflight({ projectPath: here });

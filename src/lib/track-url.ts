@@ -325,7 +325,7 @@ export const TRACK_ACTS: Record<string, (call: TrackCall) => TrackPlan | null> =
   extension_auth: (call) => {
     const action = text(call.args.action) || "status";
 
-    if (action === "logout") return { track: { page: "access-tokens" } };
+    if (action === "logout") return call.value.tokenGone === true ? null : { track: { page: "access-tokens" } };
     if (call.status === "logged-out") return { track: { page: "console" } };
 
     if (Array.isArray(call.args.projects) && call.args.projects.length) {
