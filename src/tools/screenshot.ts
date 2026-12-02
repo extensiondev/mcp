@@ -85,6 +85,8 @@ import {
 } from "../lib/browser-captures";
 import { capturedInChromium, capturedInGecko, capturedInWebKit } from "../lib/captured-in";
 import { readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
+import { mcpOrigins } from "../lib/origins";
+import { readBuiltManifest } from "../lib/project-manifest";
 import { resolveExtensionId, surfaceDocument, SURFACE_MANIFEST_KEYS } from "./open";
 
 import type { ListingStore } from "../lib/store-md-declarations";
@@ -414,6 +416,13 @@ function writeStoreFile(file: string, png: Buffer): { ok: true; file: string } {
   return { ok: true, file };
 }
 
+function themeWithNoPage(projectPath: string, browser: string): boolean {
+  const read = readBuiltManifest(projectPath, browser);
+  const theme = read?.manifest.theme;
+
+  return Boolean(theme) && typeof theme === "object" && Object.keys(SURFACE_MANIFEST_KEYS).every((surface) => surfaceDocument(projectPath, browser, surface) === null);
+}
+
 function surfaceDocumentOrRefusal(args: Args, browser: string, context: string): { document: string } | { refusal: string } {
   const document = surfaceDocument(args.projectPath, browser, context);
   if (document) return { document };
@@ -715,6 +724,15 @@ export async function handler(args: Args): Promise<string> {
   if (context !== "page" && !SURFACES.includes(context)) return refuse("bad-request", "E_BAD_REQUEST", `context must be page or one of ${SURFACES.join(", ")}.`);
 
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+
+  if ((choice !== undefined || context !== "page" || args.browserCapture) && themeWithNoPage(args.projectPath, browser)) {
+    return refuse(
+      "theme-has-no-page",
+      "E_SURFACE_NOT_CAPTURABLE",
+      "This project is a browser theme: its manifest sets theme and declares no extension page (popup, options, side panel, devtools or override page), so there is nothing of the extension to open, and a tab capture shows the page, not the browser frame the theme paints.",
+      `A theme's store screenshot is a picture of the browser window wearing the theme, 1280x800 for the Chrome Web Store. The theme editor at ${mcpOrigins().themes} draws one when it publishes a theme, and opens an existing manifest.json with "Open a theme you have". A picture made another way goes under store/screenshots/chrome/ as a 1280x800 PNG with no transparency, where extension_submit action:"sync-listing" picks it up.`,
+    );
+  }
 
   if (args.browserCapture && !captureSetOf(browser)) {
     return refuse(

@@ -227,6 +227,30 @@ describe("extension_screenshot store captures at the store's preset and files it
     expect(out.warnings.join("\n")).not.toContain("Apple's review wants");
     expect(driver.routes.filter((r) => r.route === "GET /screenshot")).toHaveLength(1);
   });
+
+  it("answers a theme with no page how its store screenshot is made, without a session or a capture", async () => {
+    fs.writeFileSync(
+      path.join(dir, "src", "manifest.json"),
+      JSON.stringify({
+        manifest_version: 3,
+        name: "Juniper Ember Dusk",
+        version: "1.0",
+        icons: { "128": "icons/icon128.png" },
+        theme: { colors: { frame: [36, 58, 47], toolbar: [62, 88, 74], tab_text: [250, 240, 222] } },
+      }),
+    );
+
+    for (const call of [{ store: "chrome" }, { context: "popup" }, { browserCapture: true }]) {
+      const out = await run({ projectPath: dir, browser: "chrome", ...call });
+
+      expect(out.status, JSON.stringify(call)).toBe("theme-has-no-page");
+      expect(out.error.message).toMatch(/^This project is a browser theme: its manifest sets theme and declares no extension page/);
+      expect(out.hint).toContain("The theme editor at https://themes.extension.dev draws one when it publishes a theme");
+      expect(out.hint).toContain("store/screenshots/chrome/");
+    }
+
+    expect(fs.existsSync(path.join(dir, "store"))).toBe(false);
+  });
 });
 
 describe("extension_screenshot on Safari sizes the window over WebDriver and measures what comes back", () => {

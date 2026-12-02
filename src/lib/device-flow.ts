@@ -211,6 +211,7 @@ export type DevicePollResult =
       message?: string;
       code?: string;
       body?: Record<string, unknown>;
+      status?: number;
     };
 
 export type DeviceGrantPollResult =
@@ -221,6 +222,7 @@ export type DeviceGrantPollResult =
       message?: string;
       code?: string;
       body?: Record<string, unknown>;
+      status?: number;
     };
 
 export async function pollDeviceGrant(args: {
@@ -271,7 +273,7 @@ export async function pollDeviceGrant(args: {
         ok: false,
         reason: "error",
         message: `The device token endpoint answered ${res.status} without a token and without an OAuth error${
-          text ? ` (${text.slice(0, 200)})` : ""
+          text ? ` (${clipAtWord(text, 200)})` : ""
         }; the approval may have been consumed by an answer this client cannot read.`,
       };
     }
@@ -309,9 +311,10 @@ export async function pollDeviceGrant(args: {
       return {
         ok: false,
         reason: "error",
-        message: `Device token poll failed (${res.status}): ${String(
-          data.message || text || "no response body",
-        ).slice(0, 200)}${res.status === 429 ? ` The platform rate-limited this poll${retryAfter ? ` and asks for ${retryAfter} seconds before the next one` : ""}; the device code is still pending.` : ""}`,
+        status: res.status,
+        message: `Device token poll failed (${res.status}): ${
+          typeof data.message === "string" && data.message !== text ? data.message : clipAtWord(text || "no response body", 200)
+        }${res.status === 429 ? ` The platform rate-limited this poll${retryAfter ? ` and asks for ${retryAfter} seconds before the next one` : ""}; the device code is still pending.` : ""}`,
         ...refusal,
       };
     }
@@ -353,6 +356,14 @@ export async function pollDeviceToken(args: {
       message: err?.message ? String(err.message) : String(err),
     };
   }
+}
+
+function clipAtWord(value: string, max: number): string {
+  if (value.length <= max) return value;
+
+  const space = value.lastIndexOf(" ", max);
+
+  return `${value.slice(0, space > 0 ? space : max)} (cut)`;
 }
 
 function positiveNumber(value: unknown, fallback: number): number {

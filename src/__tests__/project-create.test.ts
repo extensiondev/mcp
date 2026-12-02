@@ -1194,6 +1194,34 @@ describe("extension_project_create", () => {
     );
   });
 
+  it("relays a closed grant's whole platform message and points the create at a fresh approval, not a login", async () => {
+    const platformMessage =
+      "Project 'acme/ghost-app' was not found, so this device authorization was closed. Start the login again with an existing '<workspace>/<project>'. New projects are created by importing a repo in the console at https://console.extension.dev/new.";
+    const { fn } = createFetch({
+      token: [
+        {
+          status: 404,
+          body: { message: platformMessage, code: "PROJECT_NOT_FOUND", authorizationValid: false, consoleImportUrl: "https://console.extension.dev/new" },
+        },
+      ],
+    });
+    vi.stubGlobal("fetch", fn);
+    const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
+    expect(out.status).toBe("create-failed");
+    expect(out.error.message).toContain(platformMessage);
+    expect(out.hint).not.toContain("extension_auth_login");
+    expect(out.hint).toContain("extension_project_create again with the same arguments and no deviceCode");
+  });
+
+  it("keeps a rate-limited create poll on the same device code", async () => {
+    const { fn } = createFetch({ token: [{ status: 429, body: { message: "Too many polls." } }] });
+    vi.stubGlobal("fetch", fn);
+    const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
+    expect(out.status).toBe("create-failed");
+    expect(out.hint).toContain("deviceCode 'dev-code'");
+    expect(out.hint).not.toContain("extension_auth_login");
+  });
+
   async function createdWith(body: Record<string, unknown>) {
     const { fn } = createFetch({
       token: [{ status: 200, body: grantBody }],

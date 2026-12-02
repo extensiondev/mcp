@@ -359,6 +359,26 @@ describe("928: a missing Firefox add-on ID is written now, with a value the answ
     expect(id).not.toContain("-@");
   });
 
+  it("conditions the ID line on shipping to Firefox when no browsers were named, and leaves it out for a Chromium-only call", async () => {
+    const theme = {
+      manifest_version: 3,
+      name: "Juniper Ember Dusk",
+      version: "1.0",
+      icons: { "128": "icons/icon128.png" },
+      theme: { colors: { frame: [36, 58, 47], toolbar: [62, 88, 74], tab_text: [250, 240, 222] } },
+    };
+    const dir = project(theme, ["src/icons/icon128.png"]);
+    const idLines = async (browsers?: string[]) =>
+      (JSON.parse(await manifestValidate.handler({ projectPath: dir, ...(browsers ? { browsers } : {}) })).value.warnings as string[]).filter((w) => w.includes("gecko.id"));
+
+    const defaulted = await idLines();
+    expect(defaulted).toHaveLength(1);
+    expect(defaulted[0]).toMatch(/^If this extension ships to Firefox: no browser_specific_settings\.gecko\.id\./);
+    expect(defaulted[0]).toContain('pass browsers: ["chrome", "edge"] to validate for Chromium only');
+    expect(await idLines(["chrome", "edge"])).toEqual([]);
+    expect((await idLines(["firefox"]))[0]).toMatch(/^Firefox: no browser_specific_settings\.gecko\.id\./);
+  });
+
   it("names the unprefixed key when the manifest already holds an unprefixed block, and falls back to the folder name", async () => {
     const { result, line } = await answer({ name: "日本語", browser_specific_settings: { gecko: { strict_min_version: "128.0" } } });
 

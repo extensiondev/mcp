@@ -908,7 +908,9 @@ export async function handler(args: {
 
       if (typeof geckoId !== "string" || !geckoId) {
         const proposed = proposedGeckoId(manifest, effective, manifestPath);
-        const line = geckoIdWarning(proposed);
+        const line = explicitBrowsers
+          ? geckoIdWarning(proposed)
+          : `If this extension ships to Firefox: ${geckoIdWarning(proposed).replace(/^Firefox: /, "")} No browsers were named, so this call checked chrome, firefox and edge; pass browsers: ["chrome", "edge"] to validate for Chromium only.`;
 
         result.proposedGeckoId = proposed.id;
 

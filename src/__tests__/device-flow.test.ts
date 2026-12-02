@@ -107,6 +107,30 @@ describe("pollDeviceGrant never calls an answer it cannot read pending", () => {
     expect((result as { message?: string }).message).toMatch(/still pending/);
   });
 
+  it("relays a refusal's whole platform message and clips an unreadable body only at a word boundary", async () => {
+    const message = `Project 'acme/widget' was not found, so this device authorization was closed. ${"Start the login again with an existing project. ".repeat(6)}`.trim();
+    const poll = (body: string, contentType: string) =>
+      pollDeviceGrant({
+        apiBase: "https://api.test",
+        path: "/api/cli/device/token",
+        project: "acme/widget",
+        deviceCode: "d",
+        interval: 1,
+        budgetMs: 500,
+        fetchImpl: (async () => new Response(body, { status: 404, headers: { "content-type": contentType } })) as unknown as typeof fetch,
+      });
+
+    const relayed = (await poll(JSON.stringify({ message, code: "PROJECT_NOT_FOUND" }), "application/json")) as { message?: string; status?: number };
+    expect(relayed.message).toBe(`Device token poll failed (404): ${message}`);
+    expect(relayed.status).toBe(404);
+
+    const page = `<html><body>${"gateway timeout while reading the device grant ".repeat(10)}</body></html>`;
+    const clipped = ((await poll(page, "text/html")) as { message?: string }).message ?? "";
+    expect(clipped.length).toBeLessThan(page.length);
+    expect(clipped).toMatch(/ \(cut\)$/);
+    expect(["gateway", "timeout", "while", "reading", "the", "device", "grant"]).toContain(clipped.replace(/ \(cut\)$/, "").split(" ").pop());
+  });
+
   it("treats slow_down as a wider interval, not an end", async () => {
     const result = await pollDeviceGrant({
       apiBase: "https://api.test",

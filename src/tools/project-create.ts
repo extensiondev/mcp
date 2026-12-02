@@ -761,6 +761,9 @@ async function finishFromPoll(
       poll.message || "Device authorization failed.",
       "create-failed",
       "E_AUTH_FAILED",
+      poll.status === 429
+        ? `The device code is still pending: call extension_project_create again with deviceCode '${ctx.deviceCode}' and the same arguments after the wait the platform asked for.`
+        : `This call created no project${poll.body?.authorizationValid === false ? " and its device code is closed" : ""}. Call extension_project_create again with the same arguments and no deviceCode for a new approval URL; a sign-in does not create ${ctx.project}. If the platform refuses this name the same way again, choose another project name.`,
     );
   }
 
