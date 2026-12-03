@@ -50,7 +50,7 @@ import { reportProgress } from "../lib/call-progress";
 export const schema = {
   name: "extension_start",
   description:
-    "Run the PRODUCTION build in a browser, as it ships; no hot reload or extension_logs_read. Bridge verbs need allowControl:true: extension_open, extension_reload and the readers (Extension.js 4.1.34 or later; older is refused as engine-unsupported). extension_dev runs the dev build; extension_wait follows wait:false; extension_stop ends it. Answers the session's ports.",
+    "Run the PRODUCTION build in a browser, as users get it; no hot reload or extension_logs_read. Bridge verbs need allowControl:true: extension_open acts inside this session, the readers read it (Extension.js 4.1.34 or later; older is refused as engine-unsupported). Pick extension_dev while editing. extension_reload reloads, extension_wait follows wait:false, extension_stop ends. Answers its ports.",
   inputSchema: {
     type: "object" as const,
     properties: {

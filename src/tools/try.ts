@@ -47,7 +47,7 @@ export const schema = {
     properties: {
       project: {
         type: "string",
-        description: "Published \"<workspace>/<project>\".",
+        description: "Published \"{workspace}/{project}\".",
       },
       version: {
         type: "string",

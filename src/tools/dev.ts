@@ -86,7 +86,7 @@ import { reportProgress } from "../lib/call-progress";
 export const schema = {
   name: "extension_dev",
   description:
-    "Run the extension in a browser with a dev build and hot reload while it is edited. Answers ready.status; ready.status \"ready\" means nothing else to call. extension_start runs the production build instead; extension_open shows a surface, extension_reload forces a reload, extension_wait waits for a rebuild and extension_stop ends the session. Safari needs macOS.",
+    "Run the extension in a browser with the dev build and hot reload while it is edited. Answers ready.status; ready.status \"ready\" means nothing else to call. Pick extension_start for the build as it ships; extension_open acts inside this session. extension_reload forces a reload, extension_wait waits for a rebuild and extension_stop ends the session. Safari needs macOS.",
   inputSchema: {
     type: "object" as const,
     properties: {

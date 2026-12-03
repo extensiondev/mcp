@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { tools } from "../index";
-import { TOOL_POLICY, TOOL_TITLES, toolTitle } from "../lib/tool-policy";
+import { listedTools } from "../lib/tool-dispatch";
+import { DEFAULT_SERVER_OPTIONS, FEATURE_GROUPS, TOOL_POLICY, TOOL_TITLES, toolTitle } from "../lib/tool-policy";
 import { TOOL_RENAMES } from "../lib/tool-twins";
 
 /* @invariant A DESCRIPTION ONLY GETS SHORTER. The reference study of
@@ -20,7 +21,10 @@ import { TOOL_RENAMES } from "../lib/tool-twins";
  * descriptions and workflow in the server instructions. Ledger 1106 reset
  * the ceilings once, on 2026-11-24, when every description gained what it
  * answers and which neighbor answers the rest, under a 400-character cap
- * for the default list; from there they only get shorter again.
+ * for the default list; from there they only get shorter again. Glama's
+ * re-score of 2026-12-03 graded extension_build B and extension_preview_web
+ * 3.5 for naming no sibling to run with and leaving defaults unsaid, so 1106
+ * raised build, preview_web and start once more for that, under the cap.
  */
 const CEILINGS: Record<string, number> = {
   extension_feature_plan: 380,
@@ -35,7 +39,7 @@ const CEILINGS: Record<string, number> = {
   extension_browsers: 280,
   extension_browsers_install: 240,
   extension_browsers_read: 220,
-  extension_build: 340,
+  extension_build: 400,
   extension_builds: 330,
   extension_builds_act: 370,
   extension_builds_download: 140,
@@ -57,7 +61,7 @@ const CEILINGS: Record<string, number> = {
   extension_network_read: 200,
   extension_network_stub: 210,
   extension_open: 400,
-  extension_preview_web: 370,
+  extension_preview_web: 400,
   extension_project_create: 480,
   extension_publish: 400,
   extension_release_promote: 400,
@@ -67,7 +71,7 @@ const CEILINGS: Record<string, number> = {
   extension_shares: 310,
   extension_shares_manage: 290,
   extension_shares_read: 190,
-  extension_start: 370,
+  extension_start: 400,
   extension_stop: 310,
   extension_storage: 320,
   extension_storage_read: 250,
@@ -109,6 +113,34 @@ describe("tool descriptions only get shorter", () => {
       .sort();
 
     expect(over.length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("a description reads the same wherever a directory renders it", () => {
+  it("routes build, preview and open to the session that runs them in the list a default server answers", () => {
+    const said = Object.fromEntries(listedTools(tools, DEFAULT_SERVER_OPTIONS).map((tool) => [tool.name, tool.description]));
+
+    expect([said.extension_build, said.extension_preview_web, said.extension_open].filter((text) => !/extension_dev or extension_start/.test(text ?? ""))).toEqual([]);
+    expect([said.extension_open, said.extension_dev, said.extension_start].join(" ")).toMatch(/launches nothing.*Pick extension_start for the build as it ships; extension_open acts inside this session.*Pick extension_dev while editing/);
+  });
+
+  it("writes no placeholder as a bare <word>, which an HTML renderer swallows", () => {
+    const listed = listedTools(tools, { features: [...FEATURE_GROUPS], noShip: false });
+    const prose: string[] = [];
+
+    const walk = (value: unknown, where: string): void => {
+      if (Array.isArray(value)) value.forEach((item, i) => walk(item, `${where}.${i}`));
+      else if (value && typeof value === "object") {
+        for (const [key, item] of Object.entries(value)) {
+          if (key === "description" && typeof item === "string") prose.push(`${where}: ${item}`);
+          else if (key !== "default") walk(item, `${where}.${key}`);
+        }
+      }
+    };
+
+    for (const tool of listed) walk({ description: tool.description, inputSchema: tool.inputSchema }, tool.name);
+
+    expect(prose.filter((text) => /<[a-z][a-z ]*>/i.test(text.replace(/`[^`]*`/g, "")))).toEqual([]);
   });
 });
 

@@ -7,7 +7,7 @@
       "name": "extension_analyze",
       "tier": "see",
       "group": "extras",
-      "description": "Analyze a built extension in dist/<browser>: total and shippable size, entry points, permissions and store checks. Answers sizes, reviewRisks and storeReadiness for what extension_build wrote; extension_builds_read and extension_builds_act cover builds on extension.dev. On a dev build it adds a note to run extension_build first.",
+      "description": "Analyze a built extension in dist/{browser}: total and shippable size, entry points, permissions and store checks. Answers sizes, reviewRisks and storeReadiness for what extension_build wrote; extension_builds_read and extension_builds_act cover builds on extension.dev. On a dev build it adds a note to run extension_build first.",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras",
       "samplePrompt": "What is in the built extension and is anything too big for the store?",
       "readOnly": true,
@@ -68,7 +68,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'<workspace>/<project>' login to use when several are stored."
+          "description": "'{workspace}/{project}' login to use when several are stored."
         },
         {
           "name": "api",
@@ -135,7 +135,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'<workspace>/<project>' login to use when several are stored."
+          "description": "'{workspace}/{project}' login to use when several are stored."
         },
         {
           "name": "api",
@@ -168,7 +168,7 @@
           "name": "expect",
           "type": "array of object",
           "required": true,
-          "description": "Each { assert: <id>, ...args }: background-worker-booted; surface-rendered {surface, selector?, minNodes?}; content-script-injected {url}; storage-key-present {key, area?, equals?, context?}; console-errors-empty {context?, since?, ignore?}; page-world-clean {url, pageGlobals?}; no-outside-requests {allow?, durationMs?}."
+          "description": "Each { assert: {id}, ...args }: background-worker-booted; surface-rendered {surface, selector?, minNodes?}; content-script-injected {url}; storage-key-present {key, area?, equals?, context?}; console-errors-empty {context?, since?, ignore?}; page-world-clean {url, pageGlobals?}; no-outside-requests {allow?, durationMs?}."
         },
         {
           "name": "browser",
@@ -208,7 +208,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'<workspace>/<project>', the slugs the console shows for the project."
+          "description": "'{workspace}/{project}', the slugs the console shows for the project."
         },
         {
           "name": "projectPath",
@@ -279,7 +279,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'<workspace>/<project>': that login only."
+          "description": "'{workspace}/{project}': that login only."
         },
         {
           "name": "api",
@@ -363,7 +363,7 @@
       "name": "extension_build",
       "tier": "build",
       "group": "local",
-      "description": "Build an extension into dist/<browser>/ on this machine, one browser a call. Answers the output path, warnings and store review risks; extension_analyze reads what it wrote. Local only: extension_builds_read answers builds made on extension.dev, extension_builds_act rebuilds there. Safari needs macOS with Xcode.",
+      "description": "Build an extension into dist/{browser}/ on this machine, one browser a call. extension_dev or extension_start run it. Installs missing dependencies; manifest errors refuse it unless skipValidation. Answers the output path, warnings and store review risks; extension_analyze reads it. Local only: extension_builds_read and extension_builds_act cover extension.dev. Safari needs macOS with Xcode.",
       "gate": "none",
       "samplePrompt": "Build this extension for Chrome and Firefox",
       "readOnly": false,
@@ -431,7 +431,7 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "Build despite manifest errors."
+          "description": "Build despite manifest errors, which otherwise refuse the build; validation is skipped, so none are reported."
         },
         {
           "name": "outDir",
@@ -556,7 +556,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'<workspace>/<project>' login to use when several are stored."
+          "description": "'{workspace}/{project}' login to use when several are stored."
         },
         {
           "name": "waitSeconds",
@@ -620,7 +620,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'<workspace>/<project>' login to use when several are stored."
+          "description": "'{workspace}/{project}' login to use when several are stored."
         },
         {
           "name": "api",
@@ -678,7 +678,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'<workspace>/<project>' login to use when several are stored."
+          "description": "'{workspace}/{project}' login to use when several are stored."
         },
         {
           "name": "waitSeconds",
@@ -739,7 +739,7 @@
       "name": "extension_dev",
       "tier": "run",
       "group": "local",
-      "description": "Run the extension in a browser with a dev build and hot reload while it is edited. Answers ready.status; ready.status \"ready\" means nothing else to call. extension_start runs the production build instead; extension_open shows a surface, extension_reload forces a reload, extension_wait waits for a rebuild and extension_stop ends the session. Safari needs macOS.",
+      "description": "Run the extension in a browser with the dev build and hot reload while it is edited. Answers ready.status; ready.status \"ready\" means nothing else to call. Pick extension_start for the build as it ships; extension_open acts inside this session. extension_reload forces a reload, extension_wait waits for a rebuild and extension_stop ends the session. Safari needs macOS.",
       "gate": "none",
       "samplePrompt": "Run my extension in Chrome and let me act on it",
       "readOnly": false,
@@ -1730,7 +1730,7 @@
       "name": "extension_open",
       "tier": "act",
       "group": "local",
-      "description": "Open an extension surface or a url in a session, or replay the toolbar click, a menu item or a shortcut, over the control channel (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. A replay carries no user gesture. extension_dev and extension_start launch, extension_reload reloads, extension_wait waits, extension_stop ends.",
+      "description": "Open what a user opens, in a running session: a surface, a url, or the toolbar click, a menu item or a shortcut replayed (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. extension_reload reloads, extension_wait waits, extension_stop ends.",
       "gate": "a dev session, which carries control unless started with allowControl: false",
       "samplePrompt": "Open the side panel, then trigger the action button",
       "readOnly": false,
@@ -1840,7 +1840,7 @@
       "name": "extension_preview_web",
       "tier": "platform",
       "group": "local",
-      "description": "Preview a build in the web emulator; share:true returns a link that needs no install. Answers share.previewUrl; extension_publish answers a tester link with downloads, extension_shares_read lists, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only. The preview://build default is for developing extension.dev itself.",
+      "description": "Preview a build in the web emulator; share:true uploads it for share.previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. Builds and probes first. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
       "gate": "none for the local preview; share:true needs the server started with --features=local,platform, and a login",
       "samplePrompt": "Share this build with my designer",
       "readOnly": false,
@@ -1859,21 +1859,21 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'<workspace>/<project>' login to use when several are stored."
+          "description": "'{workspace}/{project}' login to use when several are stored."
         },
         {
           "name": "browser",
           "type": "\"chrome\" | \"chromium\" | \"edge\" | \"brave\" | \"opera\" | \"vivaldi\" | \"yandex\" | \"firefox\" | \"waterfox\" | \"librewolf\" | \"zen\" | \"floorp\" | \"safari\"",
           "required": false,
           "default": "chrome",
-          "description": "dist/<browser> to preview; Firefox view for Firefox."
+          "description": "dist/{browser} to preview; Firefox view for Firefox."
         },
         {
           "name": "build",
           "type": "boolean",
           "required": false,
           "default": true,
-          "description": "Build first."
+          "description": "Build dist/{browser} first; false previews the dist already there."
         },
         {
           "name": "distPath",
@@ -1885,14 +1885,14 @@
           "name": "hostUrl",
           "type": "string",
           "required": false,
-          "description": "Local preview server origin; needed without share outside an extension.dev checkout."
+          "description": "Origin of a local preview dev server, used instead of localLink; its preview://build deep link is for developing extension.dev itself."
         },
         {
           "name": "probe",
           "type": "boolean",
           "required": false,
           "default": true,
-          "description": "Check the artifact loads."
+          "description": "Check that the preview host or the share link loads the build; false skips it."
         },
         {
           "name": "open",
@@ -1939,7 +1939,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "New '<workspace>/<project>'."
+          "description": "New '{workspace}/{project}'."
         },
         {
           "name": "projectPath",
@@ -1951,7 +1951,7 @@
           "name": "repo",
           "type": "string",
           "required": false,
-          "description": "GitHub '<owner>/<repo>' the platform reads the source from, never writes to; instead of projectPath."
+          "description": "GitHub '{owner}/{repo}' the platform reads the source from, never writes to; instead of projectPath."
         },
         {
           "name": "rootDirectory",
@@ -2092,7 +2092,7 @@
           "type": "\"publish\" | \"sync-captures\"",
           "required": false,
           "default": "publish",
-          "description": "publish: the link; sync-captures: captures/<browser>/*.png, else STORE.md screenshots, to build pages (approval)."
+          "description": "publish: the link; sync-captures: captures/{browser}/*.png, else STORE.md screenshots, to build pages (approval)."
         },
         {
           "name": "browsers",
@@ -2116,7 +2116,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'<workspace>/<project>' login to use when several are stored."
+          "description": "'{workspace}/{project}' login to use when several are stored."
         },
         {
           "name": "ttlHours",
@@ -2180,7 +2180,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'<workspace>/<project>' login to use when several are stored."
+          "description": "'{workspace}/{project}' login to use when several are stored."
         },
         {
           "name": "buildId",
@@ -2487,7 +2487,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'<workspace>/<project>' login to use when several are stored."
+          "description": "'{workspace}/{project}' login to use when several are stored."
         },
         {
           "name": "kind",
@@ -2570,7 +2570,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'<workspace>/<project>' login to use when several are stored."
+          "description": "'{workspace}/{project}' login to use when several are stored."
         },
         {
           "name": "kind",
@@ -2617,7 +2617,7 @@
       "name": "extension_start",
       "tier": "run",
       "group": "local",
-      "description": "Run the PRODUCTION build in a browser, as it ships; no hot reload or extension_logs_read. Bridge verbs need allowControl:true: extension_open, extension_reload and the readers (Extension.js 4.1.34 or later; older is refused as engine-unsupported). extension_dev runs the dev build; extension_wait follows wait:false; extension_stop ends it. Answers the session's ports.",
+      "description": "Run the PRODUCTION build in a browser, as users get it; no hot reload or extension_logs_read. Bridge verbs need allowControl:true: extension_open acts inside this session, the readers read it (Extension.js 4.1.34 or later; older is refused as engine-unsupported). Pick extension_dev while editing. extension_reload reloads, extension_wait follows wait:false, extension_stop ends. Answers its ports.",
       "gate": "none",
       "samplePrompt": "Launch the production build in Edge",
       "readOnly": false,
@@ -2967,7 +2967,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'<workspace>/<project>' login to use when several are stored."
+          "description": "'{workspace}/{project}' login to use when several are stored."
         },
         {
           "name": "browsers",
@@ -3031,7 +3031,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'<workspace>/<project>' login to use when several are stored."
+          "description": "'{workspace}/{project}' login to use when several are stored."
         },
         {
           "name": "workspace",
@@ -3269,7 +3269,7 @@
           "name": "project",
           "type": "string",
           "required": true,
-          "description": "Published \"<workspace>/<project>\"."
+          "description": "Published \"{workspace}/{project}\"."
         },
         {
           "name": "version",

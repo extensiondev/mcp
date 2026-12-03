@@ -605,7 +605,7 @@ function locateSourceZip(
 export const schema = {
   name: "extension_build",
   description:
-    "Build an extension into dist/<browser>/ on this machine, one browser a call. Answers the output path, warnings and store review risks; extension_analyze reads what it wrote. Local only: extension_builds_read answers builds made on extension.dev, extension_builds_act rebuilds there. Safari needs macOS with Xcode.",
+    "Build an extension into dist/{browser}/ on this machine, one browser a call. extension_dev or extension_start run it. Installs missing dependencies; manifest errors refuse it unless skipValidation. Answers the output path, warnings and store review risks; extension_analyze reads it. Local only: extension_builds_read and extension_builds_act cover extension.dev. Safari needs macOS with Xcode.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -646,7 +646,7 @@ export const schema = {
         type: "boolean",
         default: false,
         description:
-          "Build despite manifest errors.",
+          "Build despite manifest errors, which otherwise refuse the build; validation is skipped, so none are reported.",
       },
       outDir: {
         type: "string",

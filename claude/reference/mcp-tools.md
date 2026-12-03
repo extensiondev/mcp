@@ -6,7 +6,7 @@ Generated from the schemas the server registers (`src/index.ts`); do not edit by
 
 ## extension_analyze
 
-Analyze a built extension in dist/<browser>: total and shippable size, entry points, permissions and store checks. Answers sizes, reviewRisks and storeReadiness for what extension_build wrote; extension_builds_read and extension_builds_act cover builds on extension.dev. On a dev build it adds a note to run extension_build first.
+Analyze a built extension in dist/{browser}: total and shippable size, entry points, permissions and store checks. Answers sizes, reviewRisks and storeReadiness for what extension_build wrote; extension_builds_read and extension_builds_act cover builds on extension.dev. On a dev build it adds a note to run extension_build first.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ List the open approvals this login asked for on extension.dev, or read one. Answ
 | --- | --- | --- | --- | --- |
 | `action` | "list" \| "status" | no | `"list"` | list: the open approvals (the default with no approvalId); status: one approval. |
 | `approvalId` | string | no |  | The apr_ id; status needs it. |
-| `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
+| `project` | string | no |  | '{workspace}/{project}' login to use when several are stored. |
 | `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
 
 ## extension_approvals_request
@@ -42,7 +42,7 @@ Revoke an approval granted by mistake on extension.dev (owner token). Answers th
 | --- | --- | --- | --- | --- |
 | `action` | "revoke" | no | `"revoke"` | revoke: one approval granted by mistake. |
 | `approvalId` | string | no |  | The apr_ id to revoke. |
-| `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
+| `project` | string | no |  | '{workspace}/{project}' login to use when several are stored. |
 | `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
 
 ## extension_assert
@@ -52,7 +52,7 @@ Run a test stage on an extension_dev or extension_start session: pass, fail, not
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of a running session: extension_dev, extension_start, or `npx extension dev\|start` by hand |
-| `expect` | array of object | yes |  | Each { assert: <id>, ...args }: background-worker-booted; surface-rendered {surface, selector?, minNodes?}; content-script-injected {url}; storage-key-present {key, area?, equals?, context?}; console-errors-empty {context?, since?, ignore?}; page-world-clean {url, pageGlobals?}; no-outside-requests {allow?, durationMs?}. |
+| `expect` | array of object | yes |  | Each { assert: {id}, ...args }: background-worker-booted; surface-rendered {surface, selector?, minNodes?}; content-script-injected {url}; storage-key-present {key, area?, equals?, context?}; console-errors-empty {context?, since?, ignore?}; page-world-clean {url, pageGlobals?}; no-outside-requests {allow?, durationMs?}. |
 | `browser` | string | no |  | Running session's browser; needed when several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 
@@ -63,7 +63,7 @@ Sign in to an extension.dev project (a code on the linked device page, then devi
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `action` | "login" \| "logout" | no | `"login"` | login signs in; logout deletes only the local login. |
-| `project` | string | no |  | '<workspace>/<project>', the slugs the console shows for the project. |
+| `project` | string | no |  | '{workspace}/{project}', the slugs the console shows for the project. |
 | `projectPath` | string | no |  | login: the directory whose GitHub origin names the project. |
 | `projects` | array \| string | no |  | login: 1 to 20 existing projects of one workspace, at most 48 characters each, or "*" with workspace. |
 | `workspace` | string | no |  | login with projects: "*": the workspace. |
@@ -79,7 +79,7 @@ List the extension.dev logins stored on this machine. Answers each login; value.
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `action` | "status" | no | `"status"` | status: the stored logins. |
-| `project` | string | no |  | '<workspace>/<project>': that login only. |
+| `project` | string | no |  | '{workspace}/{project}': that login only. |
 | `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
 
 ## extension_browsers_install
@@ -104,7 +104,7 @@ Find the browsers Extension.js launches: detect scans system and managed ones, l
 
 ## extension_build
 
-Build an extension into dist/<browser>/ on this machine, one browser a call. Answers the output path, warnings and store review risks; extension_analyze reads what it wrote. Local only: extension_builds_read answers builds made on extension.dev, extension_builds_act rebuilds there. Safari needs macOS with Xcode.
+Build an extension into dist/{browser}/ on this machine, one browser a call. extension_dev or extension_start run it. Installs missing dependencies; manifest errors refuse it unless skipValidation. Answers the output path, warnings and store review risks; extension_analyze reads it. Local only: extension_builds_read and extension_builds_act cover extension.dev. Safari needs macOS with Xcode.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -116,7 +116,7 @@ Build an extension into dist/<browser>/ on this machine, one browser a call. Ans
 | `polyfill` | boolean | no | `false` | Cross-browser polyfill. |
 | `silent` | boolean | no | `false` | Suppress build output. |
 | `mode` | "development" \| "production" \| "none" | no | `"production"` | development: readable, source maps (with outDir); none: unset. |
-| `skipValidation` | boolean | no | `false` | Build despite manifest errors. |
+| `skipValidation` | boolean | no | `false` | Build despite manifest errors, which otherwise refuse the build; validation is skipped, so none are reported. |
 | `outDir` | string | no |  | Build folder instead of dist (Extension.js 4.1.36+). |
 | `appName` | string | no |  | Safari: app name. |
 | `bundleId` | string | no |  | Safari: your reverse-DNS bundle id. |
@@ -141,7 +141,7 @@ Rebuild, recheck or configure builds on extension.dev, or set up channels; exten
 | `audience` | "public" \| "private" | no |  | private, or public (owner approval); default the project's visibility. |
 | `browser` | string | no |  | recheck: chrome, edge, firefox or safari (default all). |
 | `projectPath` | string | no |  | Project directory; picks its login. |
-| `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
+| `project` | string | no |  | '{workspace}/{project}' login to use when several are stored. |
 | `waitSeconds` | number | no |  | Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); the hosted server waits at most 45 and says so in warnings. |
 | `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
 
@@ -156,7 +156,7 @@ Download a verified package of an extension.dev build to this machine. Answers t
 | `browser` | string | no |  | chrome, edge, firefox, safari, or source; required. |
 | `projectPath` | string | no |  | Project directory; picks its login. |
 | `to` | string | no |  | download: directory (default the cache). |
-| `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
+| `project` | string | no |  | '{workspace}/{project}' login to use when several are stored. |
 | `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
 
 ## extension_builds_read
@@ -170,7 +170,7 @@ Read builds made on extension.dev: list recent ones, get one, or read its logs. 
 | `browser` | string | no |  | chrome, edge, firefox or safari. |
 | `projectPath` | string | no |  | Project directory; picks its login. |
 | `limit` | number | no |  | list: 1 to 50 (default 10). |
-| `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
+| `project` | string | no |  | '{workspace}/{project}' login to use when several are stored. |
 | `waitSeconds` | number | no |  | get: seconds to wait for a build's verdict (a rebuild or a push); list: for its newest build, 0 to 600 (omitted: 0); the hosted server waits at most 45 and says so in warnings. |
 | `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
 
@@ -187,7 +187,7 @@ Create a new extension from a template (extension_templates_read), plain JavaScr
 
 ## extension_dev
 
-Run the extension in a browser with a dev build and hot reload while it is edited. Answers ready.status; ready.status "ready" means nothing else to call. extension_start runs the production build instead; extension_open shows a surface, extension_reload forces a reload, extension_wait waits for a rebuild and extension_stop ends the session. Safari needs macOS.
+Run the extension in a browser with the dev build and hot reload while it is edited. Answers ready.status; ready.status "ready" means nothing else to call. Pick extension_start for the build as it ships; extension_open acts inside this session. extension_reload forces a reload, extension_wait waits for a rebuild and extension_stop ends the session. Safari needs macOS.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -408,7 +408,7 @@ Add a network stub rule to a Chromium session, or clear the rules. Answers the r
 
 ## extension_open
 
-Open an extension surface or a url in a session, or replay the toolbar click, a menu item or a shortcut, over the control channel (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. A replay carries no user gesture. extension_dev and extension_start launch, extension_reload reloads, extension_wait waits, extension_stop ends.
+Open what a user opens, in a running session: a surface, a url, or the toolbar click, a menu item or a shortcut replayed (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. extension_reload reloads, extension_wait waits, extension_stop ends.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -430,17 +430,17 @@ Open an extension surface or a url in a session, or replay the toolbar click, a 
 
 ## extension_preview_web
 
-Preview a build in the web emulator; share:true returns a link that needs no install. Answers share.previewUrl; extension_publish answers a tester link with downloads, extension_shares_read lists, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only. The preview://build default is for developing extension.dev itself.
+Preview a build in the web emulator; share:true uploads it for share.previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. Builds and probes first. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | The extension's folder (manifest.json or package.json). |
-| `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
-| `browser` | "chrome" \| "chromium" \| "edge" \| "brave" \| "opera" \| "vivaldi" \| "yandex" \| "firefox" \| "waterfox" \| "librewolf" \| "zen" \| "floorp" \| "safari" | no | `"chrome"` | dist/<browser> to preview; Firefox view for Firefox. |
-| `build` | boolean | no | `true` | Build first. |
+| `project` | string | no |  | '{workspace}/{project}' login to use when several are stored. |
+| `browser` | "chrome" \| "chromium" \| "edge" \| "brave" \| "opera" \| "vivaldi" \| "yandex" \| "firefox" \| "waterfox" \| "librewolf" \| "zen" \| "floorp" \| "safari" | no | `"chrome"` | dist/{browser} to preview; Firefox view for Firefox. |
+| `build` | boolean | no | `true` | Build dist/{browser} first; false previews the dist already there. |
 | `distPath` | string | no |  | Preview this directory; implies build:false. |
-| `hostUrl` | string | no |  | Local preview server origin; needed without share outside an extension.dev checkout. |
-| `probe` | boolean | no | `true` | Check the artifact loads. |
+| `hostUrl` | string | no |  | Origin of a local preview dev server, used instead of localLink; its preview://build deep link is for developing extension.dev itself. |
+| `probe` | boolean | no | `true` | Check that the preview host or the share link loads the build; false skips it. |
 | `open` | boolean | no | `false` | Also open it in a live session. |
 | `openIn` | "chrome" \| "chromium" \| "edge" \| "brave" \| "opera" \| "vivaldi" \| "yandex" \| "firefox" \| "waterfox" \| "librewolf" \| "zen" \| "floorp" \| "safari" | no |  | Session browser to open in. |
 | `surface` | string | no |  | Page the link opens on: popup, options, side-panel, newtab, devtools, history, bookmarks. |
@@ -452,9 +452,9 @@ Create an extension.dev project from a folder (projectPath, uploaded, no push; a
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `project` | string | no |  | New '<workspace>/<project>'. |
+| `project` | string | no |  | New '{workspace}/{project}'. |
 | `projectPath` | string | no |  | Folder holding manifest.json, uploaded as it is (absolute or relative to the server cwd; default: the cwd when it holds manifest.json or extension.config.*). node_modules, dist, .git, .extension-dev, .zip, .crx, .xpi, .env*, key files and .gitignore entries stay out; 4 MB zipped at most. On an uploaded project with a login this re-seeds and rebuilds it after an approval; extension_builds_act rebuild rebuilds its stored tree without a new upload. |
-| `repo` | string | no |  | GitHub '<owner>/<repo>' the platform reads the source from, never writes to; instead of projectPath. |
+| `repo` | string | no |  | GitHub '{owner}/{repo}' the platform reads the source from, never writes to; instead of projectPath. |
 | `rootDirectory` | string | no |  | With repo: the folder inside it to build, e.g. 'examples/action'. |
 | `workspaceRoot` | string | no |  | With repo: where dependencies install, '.' for the repo root; default rootDirectory. |
 | `ref` | string | no |  | With repo: the branch, tag or full commit sha to build; default the repo's default branch. |
@@ -481,11 +481,11 @@ Publish and share a build through extension.dev: answers the tester link, a page
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `action` | "publish" \| "sync-captures" | no | `"publish"` | publish: the link; sync-captures: captures/<browser>/*.png, else STORE.md screenshots, to build pages (approval). |
+| `action` | "publish" \| "sync-captures" | no | `"publish"` | publish: the link; sync-captures: captures/{browser}/*.png, else STORE.md screenshots, to build pages (approval). |
 | `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | sync-captures: browsers, one approval each. |
 | `projectPath` | string | no |  | sync-captures: project root. |
 | `approvalId` | string | no |  | Approved approval id. |
-| `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
+| `project` | string | no |  | '{workspace}/{project}' login to use when several are stored. |
 | `ttlHours` | number | no |  | Private link lifetime, hours (default 168). |
 | `buildSha` | string | no |  | Build sha, 7 to 40 hex (an unreadable index echoes the sha back unverified); not with channel. |
 | `channel` | string | no |  | Link a channel's newest build instead. |
@@ -500,7 +500,7 @@ Release a build to a channel on extension.dev, cut a version-bump pull request, 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `action` | "promote" \| "cut" \| "rollback" \| "notes" | no | `"promote"` | promote: channel to buildId; cut: version-bump pull request; rollback: previous build; notes: replace a channel's releaseNotes. |
-| `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
+| `project` | string | no |  | '{workspace}/{project}' login to use when several are stored. |
 | `buildId` | string | no |  | Build commit sha (7+ characters). |
 | `channel` | string | no |  | Target channel, e.g. stable, preview. |
 | `level` | "patch" \| "minor" \| "major" | no |  | cut: version bump (default patch). |
@@ -568,7 +568,7 @@ Create an emulator preview link, or revoke a preview or build link, on extension
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
+| `project` | string | no |  | '{workspace}/{project}' login to use when several are stored. |
 | `kind` | "build-link" \| "preview" \| "both" | no | `"both"` | revoke: build-link (extension_publish links), preview (emulator links) or both. |
 | `tokenId` | string | no |  | revoke: a build link's tokenId. |
 | `action` | "create" \| "revoke" | no | `"create"` | create: share a build; revoke: one share, for good. |
@@ -586,7 +586,7 @@ List a project's emulator preview links and build links on extension.dev. Answer
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
+| `project` | string | no |  | '{workspace}/{project}' login to use when several are stored. |
 | `kind` | "build-link" \| "preview" \| "both" | no | `"both"` | build-link (extension_publish links), preview (emulator links) or both. |
 | `action` | "list" | no | `"list"` | list: the project's links and their status. |
 | `projectPath` | string | no |  | Project root. |
@@ -596,7 +596,7 @@ List a project's emulator preview links and build links on extension.dev. Answer
 
 ## extension_start
 
-Run the PRODUCTION build in a browser, as it ships; no hot reload or extension_logs_read. Bridge verbs need allowControl:true: extension_open, extension_reload and the readers (Extension.js 4.1.34 or later; older is refused as engine-unsupported). extension_dev runs the dev build; extension_wait follows wait:false; extension_stop ends it. Answers the session's ports.
+Run the PRODUCTION build in a browser, as users get it; no hot reload or extension_logs_read. Bridge verbs need allowControl:true: extension_open acts inside this session, the readers read it (Extension.js 4.1.34 or later; older is refused as engine-unsupported). Pick extension_dev while editing. extension_reload reloads, extension_wait follows wait:false, extension_stop ends. Answers its ports.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -671,7 +671,7 @@ Read a project's store state: preflight answers what each store needs, status th
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `action` | "preflight" \| "status" \| "dry-run" | no | `"preflight"` | preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed. |
-| `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
+| `project` | string | no |  | '{workspace}/{project}' login to use when several are stored. |
 | `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | The stores to read. |
 | `buildSha` | string | no |  | Commit sha of a completed platform build (extension_builds_read). |
 | `version` | string | no |  | Label; default the built manifest's version. |
@@ -686,7 +686,7 @@ Submit an extension.dev build to the Chrome, Firefox, Edge and Safari stores. A 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `action` | "submit" \| "sync-listing" \| "cancel" \| "rollout" \| "release" \| "publish" \| "review" \| "configure-store" \| "connect" \| "first-submission" \| "mint-signing" | no | `"submit"` | An act with no approvalId runs nothing and asks the owner's approval, answering its link; submit with dryRun true rehearses; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the platform the key. first-submission: a first Chrome, Edge, Firefox or App Store (Safari) listing. mint-signing (Safari): register the bundle id, mint certificates and profiles. |
-| `project` | string | no |  | '<workspace>/<project>' login to use when several are stored. |
+| `project` | string | no |  | '{workspace}/{project}' login to use when several are stored. |
 | `workspace` | string | no |  | connect: a workspace, for its shared account. |
 | `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Stores; submit, publish and sync-listing take several under one approval. |
 | `buildSha` | string | no |  | Commit sha of a completed platform build (extension_builds_read). |
@@ -739,7 +739,7 @@ Run a published extension.dev build in a fresh profile on this machine, no insta
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `project` | string | yes |  | Published "<workspace>/<project>". |
+| `project` | string | yes |  | Published "{workspace}/{project}". |
 | `version` | string | no |  | Version or build sha; default newest. |
 | `browser` | string | no | `"chrome"` | chrome, edge or firefox; safari is refused. |
 | `url` | string | no |  | http(s) page to open. |

@@ -32,7 +32,7 @@ export const schema = {
       },
       project: {
         type: "string",
-        description: "'<workspace>/<project>', the slugs the console shows for the project.",
+        description: "'{workspace}/{project}', the slugs the console shows for the project.",
       },
       projectPath: {
         ...PROJECT_PATH,

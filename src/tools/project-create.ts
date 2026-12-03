@@ -128,7 +128,7 @@ export const schema = {
     properties: {
       project: {
         type: "string",
-        description: "New '<workspace>/<project>'.",
+        description: "New '{workspace}/{project}'.",
       },
       projectPath: {
         type: "string",
@@ -136,7 +136,7 @@ export const schema = {
       },
       repo: {
         type: "string",
-        description: "GitHub '<owner>/<repo>' the platform reads the source from, never writes to; instead of projectPath.",
+        description: "GitHub '{owner}/{repo}' the platform reads the source from, never writes to; instead of projectPath.",
       },
       rootDirectory: {
         type: "string",

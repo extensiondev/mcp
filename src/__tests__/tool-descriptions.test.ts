@@ -260,7 +260,7 @@ describe("917: a description's first sentence says what the tool does and what i
   };
 
   it.each([
-    ["extension_build", "Build an extension into dist/<browser>/ on this machine, one browser a call."],
+    ["extension_build", "Build an extension into dist/{browser}/ on this machine, one browser a call."],
     ["extension_manifest_validate", "Validate manifest.json against each browser:"],
     ["extension_create", "Create a new extension from a template (extension_templates_read), plain JavaScript too;"],
     ["extension_templates_read", "Browse the template catalog or read a template's files."],
@@ -453,7 +453,7 @@ describe("1296 and 1297: the default server names no tool it does not list in a 
     expect(strays).toEqual([]);
     expect(listedTools(ALL_TOOLS, DEFAULT_SERVER_OPTIONS).flatMap((tool) => [...JSON.stringify({ d: tool.description, p: tool.inputSchema }).matchAll(/"(?:d|description)":"\s*"/g)].map(() => tool.name))).toEqual([]);
     expect(listedTools(ALL_TOOLS, all).map((tool) => tool.description)).toEqual(ALL_TOOLS.filter((tool) => isToolListed(tool.schema.name, all)).map((tool) => tool.schema.description));
-    expect(listedTools(ALL_TOOLS, DEFAULT_SERVER_OPTIONS).find((tool) => tool.name === "extension_dev")?.description).toContain("extension_open shows a surface and extension_stop ends the session.");
+    expect(listedTools(ALL_TOOLS, DEFAULT_SERVER_OPTIONS).find((tool) => tool.name === "extension_dev")?.description).toContain("extension_open acts inside this session. extension_stop ends the session.");
   });
 
   it("answers every refusal hint and every source sentence naming an extras tool in words that name none", async () => {

@@ -794,10 +794,10 @@ describe("extension_preview_web", () => {
     it("puts the lane that works for everyone first in the description", () => {
       expect(schema.description).not.toContain("pnpm");
       const share = schema.description.indexOf("share:true");
-      const local = schema.description.indexOf("preview://build");
+      const local = schema.description.indexOf("localLink");
       expect(share).toBeGreaterThan(-1);
       expect(share).toBeLessThan(local);
-      expect(schema.description).toMatch(/developing extension\.dev itself/);
+      expect((schema.inputSchema.properties as any).hostUrl.description).toMatch(/developing extension\.dev itself/);
       expect(
         (schema.inputSchema.properties as any).share.description,
       ).toMatch(/zip|hands over/i);

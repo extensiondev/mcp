@@ -159,7 +159,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     title: "Read the stored logins",
     annotations: reads(),
     description: "List the extension.dev logins stored on this machine. Answers each login; value.tokenCheck.verdict is confirmed, refused or unavailable. extension_auth_login signs in or clears logins.",
-    params: { action: { description: "status: the stored logins." }, project: { description: "'<workspace>/<project>': that login only." } },
+    params: { action: { description: "status: the stored logins." }, project: { description: "'{workspace}/{project}': that login only." } },
   },
   {
     name: "extension_auth_login",
