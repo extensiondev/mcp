@@ -9,7 +9,7 @@ import { runAsAct, runWithInlineAsk, withRunWhenApproved } from "../lib/approval
 import { runAskingOnly } from "../lib/ask-only";
 import { handler as promoteHandler, schema as promoteSchema } from "../tools/release-promote";
 import { handler as sharesHandler } from "../tools/shares";
-import { approvalRecord, promoteAnswer, submitAnswer } from "./fixtures/platform-answers";
+import { approvalRecord, channelServedRefusal, promoteAnswer, submitAnswer } from "./fixtures/platform-answers";
 
 type Call = { key: string; url: string; method: string; body: unknown };
 
@@ -287,6 +287,29 @@ describe("the approval gate believes only a complete record", () => {
     const envelope = JSON.parse((gate as { envelope: string }).envelope);
     expect(envelope.error.name).toBe("ApprovalRequestUnconfirmed");
     expect(envelope.error.message).not.toContain("<from the response>");
+  });
+
+  it("answers a promote the channel already serves as served, in the platform's words, and never as a refusal to fix", async () => {
+    const served = channelServedRefusal();
+    const gate = await evaluateApproval({
+      command: "extension_release_promote",
+      action,
+      scope,
+      description: "Promote.",
+      token: "tok",
+      enabled: true,
+      refusedStatus: "promote-failed",
+      fetchImpl: (async () => jsonResponse(served, 409)) as unknown as typeof fetch,
+    });
+    const answer = JSON.parse((gate as { envelope: string }).envelope);
+
+    expect(gate.blocked).toBe(true);
+    expect(answer.ok).toBe(true);
+    expect(answer.status).toBe("already-served");
+    expect(answer.error).toBeNull();
+    expect(answer.value).toMatchObject({ platformCode: "CHANNEL_ALREADY_SERVES_BUILD", alreadyServed: true });
+    expect(answer.hint).toBe(served.message);
+    expect(JSON.stringify(answer)).not.toContain("fix the cause");
   });
 });
 

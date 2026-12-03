@@ -184,6 +184,15 @@ export function workspaceFullAtApprovalAnswer(overrides: Body = {}): Body {
   };
 }
 
+export function channelServedRefusal(overrides: Body = {}): Body {
+  return {
+    message: "The stable channel already serves build abc1234 on chrome, so nothing was dispatched and no approval was asked. Promote a different build, or send release notes or a new version label to change this release.",
+    code: "CHANNEL_ALREADY_SERVES_BUILD",
+    refusedBeforeApproval: true,
+    ...overrides,
+  };
+}
+
 export const PLATFORM_WRITERS = {
   workspaceFullAtApprovalAnswer: "www src/app/api/cli/device/token/route.ts with workspaceFullRefusal of src/app/api/clone/core/project-cap.ts since 3dc41f216, the 403 a poll reads after the device page refused a full workspace",
   workspacePlanAnswer: "www src/app/api/workspaces/[workspaceSlug]/plan/plan-report.ts, the WorkspacePlanReport a project token of the workspace reads; the counts here are a full Free workspace",
@@ -194,5 +203,6 @@ export const PLATFORM_WRITERS = {
   publishAnswerWithLink: "www src/app/api/cli/publish/route.ts since 90907689d, the same keys plus link and projectVisibility",
   publishChannelAnswer: "www src/app/api/cli/publish/route.ts with body channel on a private project: a channel:<name> share, link.kind channel, link.serves the channel's builds from exposure.json",
   approvalMintAnswer: "www src/app/api/cli/approvals/route.ts POST since e6ef89507c, 201 mint or 200 standing: description holds only the facts the heading does not state, actLine the heading",
+  channelServedRefusal: "www src/app/api/projects/[projectId]/releases/releases-route.preconditions.ts since ac04f338fd, the 409 the approvals mint answers with refusedBeforeApproval when the channel and every promoted browser already hold the build; /api/cli/release/promote answers the same body without refusedBeforeApproval",
   approvalRecord: "www src/app/api/cli/approvals/[approvalId]/route.ts, the record a verify reads, actLine since 8ced27ba6e and no description",
 } as const;

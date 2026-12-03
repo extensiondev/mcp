@@ -495,7 +495,7 @@ Publish and share a build through extension.dev: answers the tester link, a page
 
 ## extension_release_promote
 
-Release a build to a channel on extension.dev, cut a version-bump pull request, or roll a channel back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. Preview takes any build; Stable and every other channel take Stable builds. Tokens live 7 days. Stores are extension_submit; extension_release_read answers where things stand.
+Release a build to a channel on extension.dev, cut a version-bump pull request, or roll a channel back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. Preview takes any build; Stable and every other channel take Stable builds. Stores are extension_submit; extension_release_read answers where things stand.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |

@@ -15,6 +15,7 @@ export { requestCredential, uncoveredRef, withRequestCredential, type RequestCre
 export { installRequestFetch } from "./lib/request-fetch";
 export type { ServerOptions, ToolAnnotations } from "./lib/tool-policy";
 export { platformFirefoxChannel } from "./lib/amo-platform-channel";
+export { CHANNEL_ALREADY_SERVES_BUILD, alreadyServedAnswer } from "./lib/already-served";
 export { actionFingerprint, approvalGateEnabled, evaluateApproval, platformRequiresApproval, requestApprovalAfterRefusal } from "./lib/approval-gate";
 export type { ApprovalGateInput, ApprovalScope } from "./lib/approval-gate";
 export { VERSION_ACTION, lineId, linesSentence, readLines, retryStores, storesInState, versionScopeFor } from "./lib/approval-lines";

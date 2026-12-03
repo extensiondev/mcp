@@ -232,9 +232,9 @@ describe("7-day token TTL disclosure", () => {
     expect(warnings).not.toMatch(/7 days|re-mint|CI pipelines|Access tokens|access-tokens/);
   });
 
-  it("token-gated tools state the TTL wherever they point at Access tokens", async () => {
+  it("the promote tool states no fixed login lifetime, since the login it runs under can end within a day", async () => {
     const promote = await import("../tools/release-promote");
-    expect(promote.schema.description).toContain("7 days");
+    expect(promote.schema.description).not.toMatch(/\d+ days?|Tokens live/);
   });
 
   it("names the forward credential, not an OAuth token, when the hosted lane answers a forwarded status", async () => {

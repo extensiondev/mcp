@@ -8,6 +8,7 @@
 
 import crypto from "node:crypto";
 
+import { alreadyServedAnswer } from "./already-served";
 import { APPROVAL_GATE_ENV, approvalGateEnabled } from "./approval-gate-env";
 import { readLines } from "./approval-lines";
 import { loginRefusedBeforeApproval } from "./approval-login";
@@ -240,6 +241,10 @@ async function requestApproval(params: {
   }
 
   if (!res.ok && data.refusedBeforeApproval === true) {
+    const served = alreadyServedAnswer({ command: input.command, body: data, value: { action: input.action, description: input.description } });
+
+    if (served) return { blocked: true, envelope: served };
+
     const platformCode = typeof data.code === "string" ? data.code : "";
     const hint = platformCode ? input.refusalHint?.(platformCode, data) : undefined;
     const allowance = allowanceRefusal(data, billingUrl(input.ref?.workspace, input.api));
