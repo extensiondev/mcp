@@ -29,6 +29,8 @@ export interface PageOpening {
 
 export type ReaderClock = "local" | "relative";
 
+export type CallerLane = "local" | "hosted";
+
 export interface KernelHooks {
   shapeStoreAnswer(command: string, args: Args, result: string): string;
   openApprovalOnce(result: string, options: { noShip: boolean }): string;
@@ -48,6 +50,7 @@ export interface KernelHooks {
   guideStoreConnect?(result: string, args: Args): Promise<string>;
   guideFirstListing?(result: string, args: Args): Promise<string | null>;
   readerClock?(): ReaderClock;
+  callerLane?(): CallerLane;
 }
 
 let registered: Partial<KernelHooks> = {};

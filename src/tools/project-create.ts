@@ -60,6 +60,7 @@ import {
   firstCallWaitWarning,
   forgetCodeExpiry,
   codeDeadlineSentence,
+  createDeniedHint,
   rememberCodeExpiry,
   resumeWaitSentence,
   waitRanOutSentence,
@@ -786,6 +787,7 @@ async function finishFromPoll(
         `Creating the project was denied at extension.dev/device${poll.code ? ` (${poll.code})` : ""}${poll.message ? `: ${poll.message}` : "."}`,
         "create-denied",
         "E_AUTH_DENIED",
+        createDeniedHint(ctx.project),
       );
     }
 

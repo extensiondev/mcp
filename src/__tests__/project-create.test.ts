@@ -1150,17 +1150,18 @@ describe("extension_project_create", () => {
     ).toBe(false);
   });
 
-  it("surfaces a denial from the device page", async () => {
-    const { fn } = createFetch({
-      token: [{ status: 400, body: { error: "access_denied" } }],
-    });
+  it.each([
+    ["a refused account, with the page's code and sentence", { error: "access_denied", code: "DEVICE_NOT_A_MEMBER", message: "intruder is not a member of a workspace named acme on extension.dev, so this request cannot be approved here." }, "Creating the project was denied at extension.dev/device (DEVICE_NOT_A_MEMBER): intruder is not a member of a workspace named acme on extension.dev, so this request cannot be approved here."],
+    ["a plain cancel, with the generic sentence", { error: "access_denied", message: "The authorization was denied." }, "Creating the project was denied at extension.dev/device: The authorization was denied."],
+  ])("surfaces a denial from the device page for %s and hints at workspace membership", async (_case, body, message) => {
+    const { fn } = createFetch({ token: [{ status: 400, body }] });
     vi.stubGlobal("fetch", fn);
-    const out = JSON.parse(
-      await handler({ ...baseArgs, deviceCode: "dev-code" }),
-    );
-    expect(out.ok).toBe(false);
-    expect(out.status).toBe("create-denied");
-    expect(out.error.code).toBe("E_AUTH_DENIED");
+    const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
+
+    expect(out).toMatchObject({ ok: false, status: "create-denied", error: { code: "E_AUTH_DENIED", message } });
+    expect(out.error.hint).toContain("Only a member of acme who may create projects there can approve this code");
+    expect(out.error.hint).toContain("log in to it with extension_auth_login (action: login, project: 'acme/ghost-app')");
+    expect(out.error.hint).not.toContain("logins on this machine");
   });
 
   it("carries an explicit installationId through when an operator names one", async () => {

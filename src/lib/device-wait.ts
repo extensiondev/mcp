@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { optionalKernelHook, type ReaderClock } from "./kernel-hooks";
+import { optionalKernelHook, type CallerLane, type ReaderClock } from "./kernel-hooks";
 
 export const DEVICE_WAIT_MAX_SECONDS = 900;
 
@@ -206,6 +206,19 @@ export function waitRanOutSentence(args: {
 
 export function expiredSentence(tool: string, said: string, extra = ""): string {
   return `${said ? `${said} ` : ""}The code is dead and the approval with it, so a new code is needed: call ${tool} again without deviceCode${extra}, show the owner the new link, and resume with waitSeconds so the approval is read in the same call.`;
+}
+
+export function callerLane(): CallerLane {
+  return optionalKernelHook("callerLane")?.() === "hosted" ? "hosted" : "local";
+}
+
+export function createDeniedHint(project: string): string {
+  const [workspace = project] = project.split("/");
+  const exists = callerLane() === "hosted"
+    ? `If ${project} already exists, connect it from your MCP client instead of creating it.`
+    : `If ${project} already exists, log in to it with extension_auth_login (action: login, project: '${project}') instead of creating it.`;
+
+  return `Only a member of ${workspace} who may create projects there can approve this code, and the account on the approval page refused it or cannot. Call extension_project_create again without deviceCode and have such a member approve the new code, or name a workspace your account belongs to. ${exists}`;
 }
 
 export function expiredHint(tool: string, extra = ""): string {
