@@ -48,14 +48,6 @@ export function readProjectRoom(plan: unknown): ProjectRoom | null {
   return { plan: typeof record.plan === "string" ? record.plan.trim().toLowerCase() : "", used, limit, full: used >= limit };
 }
 
-function planWords(plan: string): string {
-  return plan ? `the ${plan.charAt(0).toUpperCase()}${plan.slice(1)} plan` : "a plan";
-}
-
-function projectsWord(count: number): string {
-  return count === 1 ? "1 project" : `${count} projects`;
-}
-
 export type ProjectLimitStage = "preflight" | "approval-page" | "create" | "stored-login";
 
 const STAGE_WORDS: Record<ProjectLimitStage, string> = {
@@ -104,10 +96,6 @@ export function projectLimitRefusal(options: {
   const limit = options.room?.limit ?? options.counts?.limit ?? null;
   const plan = options.room?.plan ?? "";
   const counted = used !== null && limit !== null;
-  const full = counted
-    ? `Workspace ${workspace} is on ${planWords(plan)} that includes ${projectsWord(limit)}, and it already has ${used}`
-    : `Workspace ${workspace} is at its plan's project limit`;
-  const planStep = plan === "pro" ? `read what the plan covers at ${planUrl}` : `upgrade the workspace at ${planUrl}`;
   const name = options.project.split("/")[1] ?? "";
   const elsewhere = `extension_project_create (project: '<another-workspace>/${name}', newWorkspace: true)`;
 
@@ -119,7 +107,7 @@ export function projectLimitRefusal(options: {
       code: "E_PLATFORM",
       name: "ProjectLimit",
       platformCode: PROJECT_LIMIT_CODE,
-      message: `${full}, so ${options.project} was not created. ${STAGE_WORDS[options.stage]}`,
+      message: `Workspace ${workspace} is at its project limit, so ${options.project} was not created. ${STAGE_WORDS[options.stage]}`,
       retry: "no",
     },
     value: {
@@ -131,6 +119,6 @@ export function projectLimitRefusal(options: {
       trackUrl: planUrl,
       nextSteps: [planUrl, elsewhere],
     },
-    hint: `Two ways forward: ${planStep}, or create ${name} in a new workspace with ${elsewhere} and the same source, which asks one approval for both. The projects ${workspace} already holds keep working.`,
+    hint: `The plan page at ${planUrl} shows the workspace's project limit. To add ${name} now, create it in a new workspace with ${elsewhere} and the same source, which asks one approval for both. The projects ${workspace} already holds keep working.`,
   });
 }

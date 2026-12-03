@@ -1863,8 +1863,9 @@ describe("a create into a workspace at its plan's project limit", () => {
 
     expect(out.ok).toBe(false);
     expect(out.status).toBe("project-limit");
-    expect(out.error.message).toBe("Workspace acme is on the Free plan that includes 2 projects, and it already has 2, so acme/second was not created. No approval was requested and nothing was uploaded.");
-    expect(out.hint).toBe(`Two ways forward: upgrade the workspace at ${PLAN_PAGE}, or create second in a new workspace with extension_project_create (project: '<another-workspace>/second', newWorkspace: true) and the same source, which asks one approval for both. The projects acme already holds keep working.`);
+    expect(out.error.message).toBe("Workspace acme is at its project limit, so acme/second was not created. No approval was requested and nothing was uploaded.");
+    expect(out.hint).toBe(`The plan page at ${PLAN_PAGE} shows the workspace's project limit. To add second now, create it in a new workspace with extension_project_create (project: '<another-workspace>/second', newWorkspace: true) and the same source, which asks one approval for both. The projects acme already holds keep working.`);
+    expect(`${out.error.message} ${out.hint}`).not.toMatch(/upgrade|\b\d+ projects?\b/i);
     expect(out.value).toMatchObject({ plan: "free", projects: { used: 2, limit: 2 }, planUrl: PLAN_PAGE, trackUrl: PLAN_PAGE });
     expect(JSON.stringify(out)).not.toContain(PROJECT_PAGE);
     expect(calls.map((call) => new URL(call.url).pathname)).toEqual(["/api/workspaces/acme/plan"]);
@@ -1910,8 +1911,8 @@ describe("a create into a workspace at its plan's project limit", () => {
     const out = JSON.parse(attachTrack("extension_project_create", args, await handler(args)));
 
     expect(out.status).toBe("project-limit");
-    expect(out.error.message).toBe("Workspace acme is on a plan that includes 2 projects, and it already has 2, so acme/second was not created. The approval page refused it, so no approval was given and nothing was uploaded. This device code is spent.");
-    expect(out.hint).toContain("upgrade the workspace at https://console.extension.dev/acme/settings/plan?from=device, or create second in a new workspace with extension_project_create (project: '<another-workspace>/second', newWorkspace: true)");
+    expect(out.error.message).toBe("Workspace acme is at its project limit, so acme/second was not created. The approval page refused it, so no approval was given and nothing was uploaded. This device code is spent.");
+    expect(out.hint).toContain("The plan page at https://console.extension.dev/acme/settings/plan?from=device shows the workspace's project limit. To add second now, create it in a new workspace with extension_project_create (project: '<another-workspace>/second', newWorkspace: true)");
     expect(out.value.trackUrl).toBe("https://console.extension.dev/acme/settings/plan?from=device");
     expect(JSON.stringify(out)).not.toContain(PROJECT_PAGE);
   });
@@ -1923,8 +1924,8 @@ describe("a create into a workspace at its plan's project limit", () => {
     const out = JSON.parse(attachTrack("extension_project_create", args, await handler(args)));
 
     expect(out.status).toBe("project-limit");
-    expect(out.error.message).toBe("Workspace acme is on a plan that includes 2 projects, and it already has 2, so acme/second was not created. The approval was used and this device code is spent.");
-    expect(out.hint).toContain(`upgrade the workspace at ${PLAN_PAGE}`);
+    expect(out.error.message).toBe("Workspace acme is at its project limit, so acme/second was not created. The approval was used and this device code is spent.");
+    expect(out.hint).toContain(`The plan page at ${PLAN_PAGE} shows the workspace's project limit.`);
     expect(out.hint).toContain("extension_project_create (project: '<another-workspace>/second', newWorkspace: true)");
     expect(out.value.trackUrl).toBe(PLAN_PAGE);
     expect(JSON.stringify(out)).not.toContain(PROJECT_PAGE);

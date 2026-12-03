@@ -353,10 +353,12 @@ account holds. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the 
   Stable (`buildEnv: "production"`), and the server answers `ok: false`,
   `status: "promote-failed"`, `error.platformCode: "BUILD_ENV_MISMATCH"` and the hint "Preview
   takes any build; Stable and every other channel take Stable builds, and this build is not one.
-  Rebuild this commit for Stable (Builds, Rebuild in the console, or extension_builds_act
-  action:\"rebuild\" with this buildId and buildEnv:\"production\"), wait for it to pass, then
-  release it again. To ship this build as it is, release it to Preview instead."
-  (`promoteRefusalHint` in `src/tools/release-promote.ts`). Why: a Stable release is what the
+  Build for Stable with extension_builds_act action:\"rebuild\" and buildEnv:\"production\": with
+  no buildId it builds the source the platform holds now, which is the only source an uploaded
+  project can rebuild, and on a project built from a repository this buildId rebuilds this
+  commit. Wait for that build to pass, then release it. To ship this build as it is, release it
+  to Preview instead." with the platform's sentence on what the rebuild spends before the last
+  sentence when it sends one (`promoteRefusalHint` in the hosted server's `release-promote.ts`). Why: a Stable release is what the
   stores receive, and a staging build was not made for it. To replay after the www promote:
   whether the platform refuses before the approval is asked (`refusedBeforeApproval: true`, no
   approval spent) or only on the approved call.

@@ -89,10 +89,12 @@ export function storeConfigView(raw: unknown, store?: string): StoreConfigView |
     .map((name) => String(name ?? "").trim())
     .filter((name) => CREDENTIAL_NAME.test(name));
   const needed = neededCredentials(store, missing);
+  const enabled = raw.enabled === true;
+  const credentialsConfigured = raw.credentialsConfigured === true || (missing.length > 0 && needed.length === 0);
   const view: StoreConfigView = {
-    enabled: raw.enabled === true,
-    configured: raw.configured === true,
-    credentialsConfigured: raw.credentialsConfigured === true || (missing.length > 0 && needed.length === 0),
+    enabled,
+    configured: raw.configured === true && (enabled || credentialsConfigured || Boolean(str(raw.storeId) || str(raw.releaseChannel))),
+    credentialsConfigured,
     missingCredentials: needed,
   };
 

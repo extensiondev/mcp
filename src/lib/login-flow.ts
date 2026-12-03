@@ -25,6 +25,7 @@ import {
 } from "./project-batch";
 import { consoleBase, consoleProjectUrl } from "./console-urls";
 import { dropTrailing } from "./linear-text";
+import { localMoment } from "./device-wait";
 
 const DEFAULT_API = PROD_ORIGINS.www;
 
@@ -32,7 +33,8 @@ export function tokenTtlNote(
   workspaceSlug?: string,
   projectSlug?: string,
   api?: string,
-): string {
+  expiresAt?: number | null,
+): string | undefined {
   if (requestCredential()) {
     const connectedApps =
       workspaceSlug && projectSlug
@@ -42,16 +44,9 @@ export function tokenTtlNote(
     return `This connection renews on its own. Revoke it under the project's Settings, Connected apps: ${connectedApps}`;
   }
 
-  const tokensUrl =
-    workspaceSlug && projectSlug
-      ? consoleProjectUrl(
-          { workspace: workspaceSlug, project: projectSlug },
-          "settings/access-tokens",
-          api,
-        )
-      : consoleBase(api);
+  if (!expiresAt || expiresAt * 1000 <= Date.now()) return undefined;
 
-  return `extension.dev CLI tokens live at most 7 days (server-enforced). CI pipelines must re-mint before expiry on the console's Access tokens page: ${tokensUrl}`;
+  return `This login on this machine ends ${localMoment(new Date(expiresAt * 1000).toISOString())}; after that, extension_auth_login (action: login) signs in again.`;
 }
 
 type FetchImpl = typeof fetch;

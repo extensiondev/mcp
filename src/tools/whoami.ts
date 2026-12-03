@@ -342,7 +342,7 @@ export async function readIdentityWith(local: AuthLocal, deps?: {
     },
     hint: message,
     warnings: [
-      tokenTtlNote(creds.workspaceSlug, namedProject || undefined, creds.api),
+      tokenTtlNote(creds.workspaceSlug, namedProject || undefined, creds.api, creds.expiresAt),
       server.warning,
       serverIdentityMismatch,
       envTokenNote,

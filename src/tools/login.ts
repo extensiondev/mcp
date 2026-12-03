@@ -20,7 +20,6 @@ import {
   persistWorkspaceTokenResponse,
   resolveApiBase,
   safeApiBase,
-  tokenTtlNote,
 } from "../lib/login-flow";
 import { envelope, type ErrorCode } from "../lib/envelope";
 import {
@@ -116,7 +115,6 @@ function success(creds: {
         ? `EXTENSION_DEV_TOKEN is set, so an unnamed extension_publish still sends it; pass project: "${creds.workspaceSlug}/${creds.projectSlug}" to use this stored login.`
         : "extension_publish can now use the stored token."
     } The login ${endsSentence(expiresAt)} and stops working by itself then.`,
-    warnings: [tokenTtlNote(creds.workspaceSlug, creds.projectSlug, creds.api)],
   });
 }
 
@@ -744,7 +742,6 @@ export async function loginToProjects(args: {
     status: "logged-in",
     value: { workspaceSlug: parsed.batch.workspace, logins },
     hint: `Logged in to ${logins.length} project${logins.length === 1 ? "" : "s"} in ${parsed.batch.workspace}: ${logins.map((login) => login.projectSlug).join(", ")}. Each has its own stored token; token-scoped tools take \`project\` to pick one, and extension_auth_read (action: status) lists them. The default login was left as it was unless none existed. Every token ${endsSentence(logins[0]?.expiresAt)}, so one batch login renews them together.`,
-    warnings: [tokenTtlNote(undefined, undefined, apiBase)],
   });
 }
 
@@ -935,8 +932,7 @@ export async function loginToWorkspace(args: {
         logins: [{ project: memberLabel(member), kind: "member", workspaceSlug: workspace, projects: projects.map((project) => `${workspace}/${project}`), expiresAt }],
       },
       hint: `Logged in to ${workspace} as a member: one stored login reads its ${projects.length} project${projects.length === 1 ? "" : "s"} (${projects.join(", ")}), each call naming the project it is for with \`project\` (or projectPath), and extension_workspace_read reads the workspace with it. A project created later is not covered: run this login again to add it. The login ${endsSentence(expiresAt)}.`,
-      warnings: [tokenTtlNote(undefined, undefined, apiBase)],
-    });
+      });
   }
 
   const logins = stored.map((creds) => ({
@@ -954,6 +950,5 @@ export async function loginToWorkspace(args: {
     status: "logged-in",
     value: { workspaceSlug: workspace, projects: WORKSPACE_WILDCARD, logins },
     hint: `Logged in to all ${logins.length} project${logins.length === 1 ? "" : "s"} of ${workspace} the approver saw: ${logins.map((login) => login.projectSlug).join(", ")}. Each has its own stored token; token-scoped tools take \`project\` to pick one, and extension_workspace_read reads the workspace with any of them. A project created later is not covered: run this login again to add it. Every token ${endsSentence(logins[0]?.expiresAt)}.`,
-    warnings: [tokenTtlNote(undefined, undefined, apiBase)],
   });
 }

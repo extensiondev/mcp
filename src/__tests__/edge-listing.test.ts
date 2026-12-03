@@ -36,6 +36,15 @@ describe("Edge listing links", () => {
     expect(storeConfigView({ credentialsConfigured: false, missingSecrets: ["STORE_EDGE_API_KEY"] }, "edge")).toMatchObject({ credentialsConfigured: false, missingCredentials: ["STORE_EDGE_API_KEY"] });
   });
 
+  it("reads a store as configured only when something on it is set up, not on the platform's default row", () => {
+    const fresh = { enabled: false, configured: true, credentialsConfigured: false, missingSecrets: ["STORE_FIREFOX_API_KEY", "STORE_FIREFOX_API_SECRET"], storeUrl: "", storeId: "", submissionMode: { id: "unlisted" } };
+
+    expect(storeConfigView(fresh, "firefox")).toMatchObject({ configured: false, enabled: false, credentialsConfigured: false });
+    expect(storeConfigView({ ...fresh, enabled: true }, "firefox")?.configured).toBe(true);
+    expect(storeConfigView({ ...fresh, storeId: "{a1b2c3d4-0000-4000-8000-000000000000}" }, "firefox")?.configured).toBe(true);
+    expect(storeConfigView({ ...fresh, credentialsConfigured: true, missingSecrets: [] }, "firefox")?.configured).toBe(true);
+  });
+
   it("859: a submission read by id says whether its upload was signed, a boolean and the record's sentence, nothing else under that name", () => {
     const sentence = "This upload was signed with the project's Verified uploads key.";
     const row = { id: "c3151505", status: "draft", version: "0.1.0" };

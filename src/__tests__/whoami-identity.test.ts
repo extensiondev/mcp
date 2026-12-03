@@ -210,25 +210,26 @@ describe("7-day token TTL disclosure", () => {
     expect(auth.schema.description).toContain("Access tokens");
   });
 
-  it("whoami carries the TTL note with the deep console access-tokens URL", async () => {
+  it("whoami warns of the stored login's own end, never a CI re-mint, on a device login", async () => {
     if (process.platform === "win32") return;
 
+    const expiresAt = Math.floor(Date.now() / 1000) + 86_400;
     writeCredentials({
       version: 1,
       token: "claims.sig",
       workspaceSlug: "acme",
       projectSlug: "widget",
-      expiresAt: Math.floor(Date.now() / 1000) + 3600,
+      expiresAt,
       api: "https://www.extension.dev",
     });
 
     const result = JSON.parse(await auth.handler({}));
+    const warnings = result.warnings.join(" ");
 
-    const ttlNote = result.warnings.find((w: string) => w.includes("7 days"));
-    expect(ttlNote).toContain("7 days");
-    expect(ttlNote).toContain(
-      "https://console.extension.dev/acme/widget/settings/access-tokens",
-    );
+    expect(result.value.expiresAt).toBe(new Date(expiresAt * 1000).toISOString());
+    expect(warnings).toContain("This login on this machine ends ");
+    expect(warnings).toContain("extension_auth_login (action: login) signs in again");
+    expect(warnings).not.toMatch(/7 days|re-mint|CI pipelines|Access tokens|access-tokens/);
   });
 
   it("token-gated tools state the TTL wherever they point at Access tokens", async () => {
