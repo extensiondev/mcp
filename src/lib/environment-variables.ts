@@ -171,6 +171,7 @@ export function registryEnvironmentVariables(): Array<Record<string, unknown>> {
   return userVariables().map(({ name, description, isSecret, format, default: fallback, choices, placeholder }) => ({
     name,
     description,
+    isRequired: false,
     ...(isSecret ? { isSecret } : {}),
     ...(format ? { format } : {}),
     ...(fallback !== undefined ? { default: fallback } : {}),

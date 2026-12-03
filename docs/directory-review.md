@@ -1,9 +1,9 @@
 # Directory review: the hosted server
 
-The hosted server at `https://mcp.extension.dev/mcp` serves seven tools from its own platform
-code (`apps/web/mcp.extension.dev/server/mcp-platform.ts` in the extension.dev monorepo; this
-package's `src/hosted.ts` and `./hosted` export left with 11.0.0). This page is the audit of
-those seven against the Claude connector review
+The hosted server at `https://mcp.extension.dev/mcp` lists nine tools: seven from its own
+platform code (`apps/web/mcp.extension.dev/server/mcp-platform.ts` in the extension.dev monorepo;
+this package's `src/hosted.ts` and `./hosted` export left with 11.0.0) and the two of its
+stateless group, `extension_docs_search` and `extension_templates_read`. This page is the audit of those nine against the Claude connector review
 (https://claude.com/docs/connectors/building/review-criteria, read 2026-11-11) and the OpenAI
 plugin review (https://developers.openai.com/apps-sdk/app-submission-guidelines, read 2026-11-11).
 It is kept current by the hosted server's endpoint spec, which pins the title and the four hints
@@ -34,6 +34,8 @@ every upload. A call with no stored login is refused locally and sends nothing.
 | `extension_builds_act` | 20 | Rebuild and configure builds | false | true | false | true | No: `rebuild`, `recheck`, `configure`, `create-channel`, `configure-channel` all write; `delete-channel` answers console only | None; a spent allowance answers its reset and the billing page |
 | `extension_release_read` | 24 | Read the release status | true | false | true | false | No: one read with `include` | None |
 | `extension_release_promote` | 25 | Promote a release | false | true | false | true | No: `promote`, `cut`, `rollback` all write | None; a spent monthly allowance answers the limit reached, when it resets and the billing page (`value.limitReached`, `value.resetsAt`, `value.billingUrl`), never a price or an upgrade link |
+| `extension_docs_search` | 21 | Search the docs | true | false | true | true | No: one read of the published docs | None |
+| `extension_templates_read` | 24 | List the templates | true | false | true | true | No: `list` and `source` both read the public catalog | None |
 
 Every hosted answer names only steps the hosted server serves: an `approval-required` answer
 says to open the approval page in the browser and call the same tool again with `approvalId`,
@@ -48,15 +50,15 @@ title and hints in the hosted server's `mcp-platform.ts`; the rest come from the
 action and its `to` input are not served hosted: they save a package to the caller's disk, which
 a hosted server does not have.
 
-The table holds the tools the hosted server lists with none of its tool groups switched on. Four
-switches in the hosted server's `config.ts` each add a group to `tools/list`, and no tool of
-those groups was replayed for this page, so none has a row above:
+The table holds the tools production lists: the seven every deployment lists and the stateless
+group, whose switch production has on. The other three switches in the hosted server's
+`config.ts` each add a group to `tools/list`, and no tool of those groups was replayed for this
+page, so none has a row above:
 
 - `MCP_HOSTED_PLATFORM_TOOLS`: `extension_approvals_request`, `extension_approvals_read`,
   `extension_approvals_revoke`, `extension_workspace_configure`, `extension_shares_read`,
   `extension_shares_manage`, `extension_submission_read`, `extension_submit`,
   `extension_publish` and `extension_workspace_create`.
-- `MCP_HOSTED_STATELESS_TOOLS`: `extension_docs_search` and `extension_templates_read`.
 - `MCP_HOSTED_PROJECT_TOOLS`: `extension_build`, `extension_preview_web`,
   `extension_theme_verify`, `extension_source_read` and `extension_source_write`.
 - `MCP_HOSTED_BROWSER_TOOLS`: `extension_dev`, `extension_start`, `extension_stop`,
@@ -224,9 +226,8 @@ Gaps, each with what it needs:
   workspace (the burst limit is 12 an hour, so about nine hours of builds) or an operator change to
   the allowance, which is the owner's call.
 
-The hosted server listed nine tools on 2026-12-03, not the seven of the table above: the
-stateless group (`extension_docs_search`, `extension_templates_read`) is switched on in
-production. The seven carry the titles and hints of the table.
+The hosted server listed the nine tools of the table on 2026-12-03, each with the title and
+hints the table gives.
 
 ## Reviewer test cases
 

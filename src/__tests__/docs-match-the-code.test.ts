@@ -296,11 +296,15 @@ describe("the docs say what the code does", () => {
     const [pkg] = server.packages;
     expect(pkg.transport.type).toBe("stdio");
 
-    const named = (pkg.packageArguments ?? []).filter((arg) => arg.type === "named");
-    expect(named.map((arg) => arg.name)).toEqual(["--features", "--project", "--no-ship"]);
-    for (const arg of named) expect(isServerFlag(arg.name!), arg.name).toBe(true);
-    const noShip = named.find((arg) => arg.name === "--no-ship")! as { format?: string; default?: string; value?: string };
-    expect([noShip.format, noShip.default, noShip.value]).toEqual([undefined, undefined, undefined]);
+    const named = (pkg.packageArguments ?? []).filter((arg) => arg.type === "named") as Array<{ name?: string; choices?: string[]; default?: string; isRequired?: boolean }>;
+    expect(named.map((arg) => arg.name)).toEqual(["--features"]);
+
+    for (const arg of named) {
+      expect(isServerFlag(arg.name!), arg.name).toBe(true);
+      expect([arg.isRequired, typeof arg.default], arg.name).toEqual([false, "string"]);
+      expect(resolveServerOptions([arg.name!, arg.default!], {}), arg.name).toMatchObject({ ok: true, options: DEFAULT_SERVER_OPTIONS });
+    }
+
     expect(resolveServerOptions(["--no-ship"], {})).toMatchObject({ ok: true, options: { noShip: true } });
     const features = named.find((arg) => arg.name === "--features")!;
     expect(features.choices).toEqual(["local", "local,platform", "local,extras", "local,platform,extras"]);
@@ -312,6 +316,7 @@ describe("the docs say what the code does", () => {
 
     const env = pkg.environmentVariables ?? [];
     expect(env).toEqual(registryEnvironmentVariables());
+    expect(env.filter((v) => (v as { isRequired?: boolean }).isRequired !== false).map((v) => v.name)).toEqual([]);
     expect(env.filter((v) => (v as { isSecret?: boolean }).isSecret).map((v) => v.name)).toEqual(["EXTENSION_DEV_TOKEN"]);
 
     expect(env.find((v) => v.name === FEATURES_ENV)?.choices).toEqual(features.choices);
