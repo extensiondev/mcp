@@ -34,6 +34,7 @@ import {
 } from "./chrome-theme-color-math";
 import {
   CHROME_CAPTION_BUTTON_OPAQUE_ALPHA,
+  CHROME_NTP_UNTHEMED,
   CHROME_OMNIBOX_TOOLBAR_MIN_CONTRAST,
   CHROME_TAB_FOREGROUND_CONTRAST,
   CHROME_TAB_INACTIVE_WINDOW_FG_BLEND,
@@ -74,6 +75,8 @@ export interface ResolvedChromeTheme {
   ntpHeader: string;
   ntpSectionBorder: string;
   ntpLogoAlternate: 0 | 1;
+  ntpPageText: string;
+  ntpPageLogo: string | null;
   omniboxFieldBackground: string;
   omniboxFieldText: string;
   omniboxResultsBackground: string;
@@ -529,6 +532,8 @@ export function resolveChromeTheme(
     ntpHeader: toHexColor(ntpHeader),
     ntpSectionBorder,
     ntpLogoAlternate,
+    ntpPageText: hasNtpImage ? CHROME_NTP_UNTHEMED.text : toHexColor(ntpText),
+    ntpPageLogo: hasNtpImage ? CHROME_NTP_UNTHEMED.logoLight : null,
     omniboxFieldBackground: toHexColor(omniboxFieldBackground),
     omniboxFieldText: toHexColor(omniboxFieldText),
     omniboxResultsBackground: toHexColor(omniboxResultsBackground),

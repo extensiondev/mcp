@@ -130,6 +130,11 @@ export const CHROME_THEME_DEFAULTS = {
   omniboxTextOpaquifyBase: "#f1f3f4",
 } as const;
 
+export const CHROME_NTP_UNTHEMED = {
+  text: "#f8f9fa",
+  logoLight: "#eeeeee",
+} as const;
+
 export const CHROME_THEME_DEFAULT_TINTS = {
   frame: { h: -1, s: -1, l: -1 },
   frame_inactive: { h: -1, s: -1, l: 0.642 },
