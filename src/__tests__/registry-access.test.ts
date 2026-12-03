@@ -228,38 +228,50 @@ describe("private projects", () => {
     expect(JSON.stringify(fetchImpl.mock.calls)).not.toContain("stored-long-lived-token");
   });
 
-  it("shares one mint across a fan-out of concurrent reads", async () => {
+  it("asks one file bare, then shares one mint and sends every other file of a concurrent fan-out once, with the grant, and asks bare again after the grant expires only for a public project", async () => {
     let mints = 0;
+    let now = Math.floor(Date.now() / 1000);
+    let isPrivate = true;
+    const reads: string[] = [];
     const fetchImpl = vi.fn(async (url: any, init?: any) => {
       const href = String(url);
 
       if (href.includes("/api/access-grant")) {
         mints += 1;
 
-        return jsonResponse({
-          token: "short-lived-token",
-          expiresAt: Math.floor(Date.now() / 1000) + 600,
-        });
+        return isPrivate ? jsonResponse({ token: `short-lived-${mints}`, expiresAt: now + 600 }) : jsonResponse({ visibility: "public" }, 400);
       }
 
-      if (bearerOf(init) === "short-lived-token") return jsonResponse({ ok: 1 });
+      reads.push(`${href.split("/_extension-dev/")[1]} ${bearerOf(init)}`);
+
+      if (!isPrivate || bearerOf(init).startsWith("short-lived-")) return jsonResponse({ ok: 1 });
 
       return jsonResponse({}, 401);
     });
 
-    const tokens = new RegistryAccessTokens({ fetchImpl: fetchImpl as any });
-    const results = await Promise.all(
-      ["channels.json", "meta.json", "builds/index.json"].map((file) =>
-        fetchRegistryJson(
-          `https://registry.extension.land/acme/widget/_extension-dev/${file}`,
-          fetchImpl as any,
-          { ref: REF, tokens },
-        ),
-      ),
-    );
+    const tokens = new RegistryAccessTokens({ fetchImpl: fetchImpl as any, nowSeconds: () => now });
+    const FILES = ["channels.json", "meta.json", "builds/index.json", "stores/health.json", "stores/status.json", "stores/submissions.json"];
+    const fanOut = () => Promise.all(FILES.map((file) => fetchRegistryJson(`https://registry.extension.land/acme/widget/_extension-dev/${file}`, fetchImpl as any, { ref: REF, tokens })));
 
-    expect(results.every((r) => r.ok)).toBe(true);
+    expect((await fanOut()).every((r) => r.ok)).toBe(true);
     expect(mints).toBe(1);
+    expect(reads.filter((read) => read.endsWith(" "))).toEqual(["channels.json "]);
+    expect(reads.filter((read) => read.endsWith(" short-lived-1")).sort()).toEqual(FILES.map((file) => `${file} short-lived-1`).sort());
+
+    now += 3600;
+    reads.length = 0;
+
+    expect((await fanOut()).every((r) => r.ok)).toBe(true);
+    expect(mints).toBe(2);
+    expect(reads.sort()).toEqual(FILES.map((file) => `${file} short-lived-2`).sort());
+
+    now += 3600;
+    isPrivate = false;
+    reads.length = 0;
+
+    expect((await fanOut()).every((r) => r.ok)).toBe(true);
+    expect(mints).toBe(3);
+    expect(reads.sort()).toEqual(FILES.map((file) => `${file} `).sort());
   });
 
   it.each([

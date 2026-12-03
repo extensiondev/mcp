@@ -80,8 +80,20 @@ export interface AccessTokenCacheOptions {
   nowSeconds?: () => number;
 }
 
+export type RegistryVisibility = "public" | "private";
+
+export interface VisibilityProbe {
+  known: RegistryVisibility | null;
+  settle?: (seen: RegistryVisibility | null) => void;
+}
+
+function visibilityKey(ref: ProjectRef, apiHint?: string): string {
+  return `${resolveApiBase(apiHint)}\n${ref.workspace.toLowerCase()}/${ref.project.toLowerCase()}`;
+}
+
 export class RegistryAccessTokens {
   private readonly cache = new Map<string, CacheEntry>();
+  private readonly visibility = new Map<string, RegistryVisibility | Promise<RegistryVisibility | null>>();
   private readonly fetchImpl?: typeof fetch;
   private readonly nowSeconds: () => number;
 
@@ -89,6 +101,54 @@ export class RegistryAccessTokens {
     this.fetchImpl = options?.fetchImpl;
     this.nowSeconds =
       options?.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
+  }
+
+  /* @invariant A PROJECT'S REGISTRY IS ASKED BLIND ONCE, NOT ONCE PER FILE.
+   * Until the registry has answered a read of a project, the first read goes
+   * out alone and every other read of the same project waits for its status:
+   * a 401 or 403 marks the project private, so the waiting reads ask for the
+   * one shared grant first and send each file once, with it; any other
+   * answer that came back marks it public and they go out bare; a read that
+   * failed to arrive teaches nothing and the next read asks blind again. The
+   * mark is the project's, never a credential's: a credential that cannot get
+   * a grant reads bare and is refused as before. A grant door that says the
+   * project is public, or a refused bare read of a public one, moves the mark.
+   */
+  visibilityOf(ref: ProjectRef, apiHint?: string): Promise<VisibilityProbe> | VisibilityProbe {
+    const key = visibilityKey(ref, apiHint);
+    const known = this.visibility.get(key);
+
+    if (known instanceof Promise) return known.then((seen) => ({ known: seen }));
+    if (known) return { known };
+
+    let settle: (seen: RegistryVisibility | null) => void = () => undefined;
+    const learning = new Promise<RegistryVisibility | null>((resolve) => {
+      settle = (seen) => {
+        if (this.visibility.get(key) === learning) {
+          if (seen) this.noteVisibility(ref, apiHint, seen);
+          else this.visibility.delete(key);
+        }
+
+        resolve(seen);
+      };
+    });
+
+    this.visibility.set(key, learning);
+
+    return { known: null, settle };
+  }
+
+  noteVisibility(ref: ProjectRef, apiHint: string | undefined, seen: RegistryVisibility): void {
+    const key = visibilityKey(ref, apiHint);
+
+    this.visibility.delete(key);
+    this.visibility.set(key, seen);
+
+    for (const oldest of this.visibility.keys()) {
+      if (this.visibility.size <= CACHE_LIMIT) break;
+
+      this.visibility.delete(oldest);
+    }
   }
 
   peek(ref: ProjectRef, apiHint?: string): string {

@@ -89,6 +89,29 @@ function rememberProjectId(key: string, projectId: string): void {
   }
 }
 
+/* @invariant A WHOAMI ANSWER THE HOST ALREADY HOLDS IS NOT ASKED AGAIN.
+ * A host that checked a token at whoami with no project header, and was told
+ * the project that token speaks for by workspace, slug and prj_ id, hands
+ * that id over for exactly that project: a read named for the same project
+ * resolves to the same project, so its whoami cannot answer another id. Any
+ * other project the token covers is not touched and is asked as before, and
+ * an answer that does not name all three is never kept.
+ */
+export function rememberWhoamiProject(args: { api: string; token: string; answer: unknown }): boolean {
+  const body = args.answer && typeof args.answer === "object" ? (args.answer as Record<string, unknown>) : {};
+  const projectId = String(body.projectId ?? "").trim();
+  const workspace = String(body.workspaceSlug ?? "").trim();
+  const project = String(body.projectSlug ?? "").trim();
+  const token = String(args.token ?? "").trim();
+  const check = safeApiBase(resolveApiBase(args.api), args.api);
+
+  if (!token || !workspace || !project || !projectId.startsWith("prj_") || !check.ok) return false;
+
+  rememberProjectId(projectIdCacheKey(dropTrailing(check.base, "/"), token, { workspace, project }), projectId);
+
+  return true;
+}
+
 function sameRef(a: CredentialRef, b: CredentialRef): boolean {
   return (
     a.workspace.toLowerCase() === b.workspace.toLowerCase() &&

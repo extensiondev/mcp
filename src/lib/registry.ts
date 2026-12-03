@@ -256,27 +256,45 @@ async function fetchRegistry(
   const ref = options?.ref ?? null;
 
   const cached = ref ? tokens.peek(ref, options?.api) : "";
+  const probe = ref && !cached ? await tokens.visibilityOf(ref, options?.api) : null;
+  const early = ref && probe?.known === "private" ? await tokens.get(ref, options?.api) : null;
+
+  if (ref && early?.status === "public") tokens.noteVisibility(ref, options?.api, "public");
+
+  const granted = cached || (early?.status === "ok" ? early.token : "");
 
   let res: Response;
 
   try {
-    res = cached ? await grantedRead(fetchImpl, url, cached, options?.api) : await fetchImpl(url);
+    res = granted ? await grantedRead(fetchImpl, url, granted, options?.api) : await fetchImpl(url);
   } catch (err: any) {
+    probe?.settle?.(null);
+
     return { ok: false, message: `Could not reach ${url}: ${err?.message || err}` };
   }
 
-  if (res.ok) return { ok: true, res };
+  if (res.ok) {
+    probe?.settle?.("public");
+
+    return { ok: true, res };
+  }
 
   const refusal = await readRefusal(res);
   const held = sawPlatformHold(res, refusal.body);
-
   const authFailed = res.status === 401 || res.status === 403;
+
+  probe?.settle?.(held ? null : authFailed ? "private" : "public");
 
   if (held || !authFailed || !ref) {
     return refusalResult(url, res, refusal);
   }
 
-  const grant = await tokens.get(ref, options?.api);
+  if (early?.status === "ok") return refusalResult(url, res, refusal, " even with an access token");
+
+  const grant = early ?? (await tokens.get(ref, options?.api));
+
+  if (grant.status === "ok") tokens.noteVisibility(ref, options?.api, "private");
+  if (grant.status === "public") tokens.noteVisibility(ref, options?.api, "public");
 
   if (grant.status !== "ok") {
     const expired = grant.status === "no-credential" ? expiredLoginFor(ref, options?.api) : null;

@@ -77,7 +77,7 @@ export { earlierSubmissions, findStoreSubmission, readPlatformStoreRecords, read
 export type { StoreHistoryEntry, SubmissionLookup } from "./lib/platform-store-records";
 export type { uploadPreview } from "./lib/preview-upload";
 export { projectApiBytes } from "./lib/project-api-bytes";
-export { OWNER_REQUIRED_CODE, loginMissing, openProjectApi, platformApiGet, projectApiGet, projectApiOpenFailure, projectApiReadFailure, projectApiSend, tokenRefusal } from "./lib/project-api";
+export { OWNER_REQUIRED_CODE, loginMissing, openProjectApi, platformApiGet, projectApiGet, projectApiOpenFailure, projectApiReadFailure, projectApiSend, rememberWhoamiProject, tokenRefusal } from "./lib/project-api";
 export type { ProjectApi, ProjectApiOpen, ProjectApiRead, ProjectApiRefusal } from "./lib/project-api";
 export { BATCH_UNSUPPORTED_MESSAGE, DEFAULT_CREATE_PROJECTS_PER_APPROVAL, MAX_BATCH_PROJECTS, PLATFORM_CREATES_PER_HOUR, WORKSPACE_WILDCARD, createCapNote, createRateLimitNote, parseProjectBatch, sameProjectSet } from "./lib/project-batch";
 export { carriesRegistryToken, carriesShareToken, heldRunLine, longHeldLines, nameMismatchNote, publishLinkFields, publishNotes, runCommandsOf, shellUrl, shortenPageShas, spokenDate, unshellUrl } from "./lib/publish-link";

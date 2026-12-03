@@ -94,6 +94,8 @@ describe("the published client had no hold awareness at all, so this file is the
       peek: () => "",
       get: vi.fn(async () => ({ status: "ok" as const, token: "grant" })),
       forget: () => {},
+      visibilityOf: () => ({ known: null }),
+      noteVisibility: () => {},
     };
 
     const result = await fetchRegistryJson(
