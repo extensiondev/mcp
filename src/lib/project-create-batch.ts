@@ -479,7 +479,7 @@ const GRANT_LEVEL_STOP_CODES = new Set([
   "INSTALLATION_AMBIGUOUS",
 ]);
 
-function refusalHint(code: string, ref: string, retryAfterSeconds?: number, grantSecondsLeft?: number): string | undefined {
+function refusalHint(code: string, ref: string, retryAfterSeconds?: number, grantSecondsLeft?: number, platformWords = ""): string | undefined {
   if (code === "PROJECT_EXISTS") {
     return `${ref} already exists, so there was nothing to create and no token came back. Sign in to it with extension_auth_login (action: login).`;
   }
@@ -505,7 +505,7 @@ function refusalHint(code: string, ref: string, retryAfterSeconds?: number, gran
   }
 
   if (code === "RESERVED_PROJECT_SLUG") {
-    return "That slug is reserved on extension.dev. Pick another name for this project.";
+    return platformWords || "extension.dev keeps that name for one of its own pages. Pick another name for this project.";
   }
 
   return undefined;
@@ -694,7 +694,8 @@ async function createOne(local: BatchCreateLocal, session: Session, entry: Batch
     const retryAfterSeconds =
       Number(data.retryAfterSeconds || res.headers.get("retry-after") || 0) ||
       undefined;
-    const hint = refusalHint(code, entry.ref, retryAfterSeconds, session.grantExpiresAt - Math.floor(Date.now() / 1000));
+    const platformWords = String(data.message || (data as { error?: unknown }).error || "").trim().slice(0, 500);
+    const hint = refusalHint(code, entry.ref, retryAfterSeconds, session.grantExpiresAt - Math.floor(Date.now() / 1000), platformWords);
     const row: Row = {
       project: entry.ref,
       status: "refused",

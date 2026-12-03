@@ -865,6 +865,25 @@ describe("extension_project_create with projects: every project keeps its own an
     },
   );
 
+  it.each([
+    [
+      "the platform's own reason when it gives one",
+      { error: 'A project cannot be named "settings" because every workspace\'s settings page lives at /<workspace>/settings. Pick another name.' },
+      'A project cannot be named "settings" because every workspace\'s settings page lives at /<workspace>/settings. Pick another name.',
+    ],
+    ["a neutral sentence when the platform gives none", {}, "extension.dev keeps that name for one of its own pages. Pick another name for this project."],
+  ])("answers a reserved project name with %s", async (_name, body, hint) => {
+    harness({
+      token: [grant(SLUGS)],
+      create: (_ref, slug) =>
+        slug === "alpha" ? { status: 409, body: { code: "RESERVED_PROJECT_SLUG", ...body } } : created(slug),
+    });
+
+    const out = await run({ projects: THREE, deviceCode: "dev-code" });
+
+    expect(out.value.results[0]).toMatchObject({ status: "refused", code: "RESERVED_PROJECT_SLUG", hint });
+  });
+
   it("answers the hold envelope when the hold refuses the first project", async () => {
     harness({
       token: [grant(SLUGS)],
