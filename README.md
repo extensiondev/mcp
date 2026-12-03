@@ -73,7 +73,7 @@ The agent scaffolds from a template, starts the dev session, a browser opens wit
 
 `extension_submit` sends a built extension into review at the four stores through extension.dev, which holds your store credentials. It defaults to a dry run, and a real submit waits for a workspace owner to approve that exact act on extension.dev: the server never submits or publishes on its own. Reaching the App Store needs no Mac: the Safari lane signs with keys the platform holds encrypted at rest, under the same approval.
 
-The platform tools need a login once. You approve a code at [extension.dev/device](https://extension.dev/device); the project-scoped token stays on this machine, is never returned to the agent, and lives at most 7 days. No project yet? Request access at [extension.dev](https://extension.dev).
+The platform tools need a login once. You approve a code at [extension.dev/device](https://extension.dev/device); the project-scoped token stays on this machine, is never returned to the agent, and its answer states when the login ends. No project yet? Request access at [extension.dev](https://extension.dev).
 
 ```bash
 npx -y @extension.dev/mcp@latest login --project <workspace>/<project>
@@ -256,7 +256,7 @@ Every refusal carries an error code and a hint (`error.hint`) naming what to cha
 
 - **`E_TOOL_DISABLED`**: the tool's group is off, or the call reaches outside this machine in no-ship mode. Add the group the hint names (`platform` or `extras`) to `--features`, or drop `--no-ship`, in the client's config, then call again.
 - **`approval-required`**: have a workspace owner approve the act at the link, then repeat the call with the same arguments and the returned `approvalId`.
-- **`E_AUTH_REQUIRED`** or **`E_AUTH_EXPIRED`**: the login lives at most 7 days. Run `extension_auth_login` (`project: "<workspace>/<project>"`), then call again.
+- **`E_AUTH_REQUIRED`** or **`E_AUTH_EXPIRED`**: the login has ended. Run `extension_auth_login` (`project: "<workspace>/<project>"`), then call again.
 - **`E_NO_SESSION`**: nothing is running. Start `extension_dev`, then `extension_wait` for ready.
 - **`extension_eval` refused**: the session started without the gate. Call `extension_dev` again with `allowEval: true` and `replace: true`; reads need no eval.
 
@@ -265,6 +265,11 @@ Every refusal carries an error code and a hint (`error.hint`) naming what to cha
 ## Community
 
 Help and feedback on [Discord](https://discord.gg/BRqbPDfPxb); templates at [templates.extension.dev](https://templates.extension.dev); issues at [extensiondev/mcp](https://github.com/extensiondev/mcp/issues).
+
+## Privacy and support
+
+- **Privacy policy:** [extension.dev/privacy](https://www.extension.dev/privacy).
+- **Support:** [extension.dev/support](https://www.extension.dev/support) or [hello@extension.dev](mailto:hello@extension.dev).
 
 ## License
 
