@@ -27,6 +27,8 @@ export interface PageOpening {
   note: string;
 }
 
+export type ReaderClock = "local" | "relative";
+
 export interface KernelHooks {
   shapeStoreAnswer(command: string, args: Args, result: string): string;
   openApprovalOnce(result: string, options: { noShip: boolean }): string;
@@ -45,6 +47,7 @@ export interface KernelHooks {
   approvalState(): ApprovalState;
   guideStoreConnect?(result: string, args: Args): Promise<string>;
   guideFirstListing?(result: string, args: Args): Promise<string | null>;
+  readerClock?(): ReaderClock;
 }
 
 let registered: Partial<KernelHooks> = {};
@@ -55,6 +58,10 @@ export function registerKernelHooks(hooks: Partial<KernelHooks>): void {
 
 export function registeredKernelHooks(): Array<keyof KernelHooks> {
   return Object.keys(registered) as Array<keyof KernelHooks>;
+}
+
+export function optionalKernelHook<K extends keyof KernelHooks>(name: K): KernelHooks[K] | undefined {
+  return registered[name];
 }
 
 export function kernelHook<K extends keyof KernelHooks>(name: K): KernelHooks[K] {

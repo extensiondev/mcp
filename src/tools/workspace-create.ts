@@ -38,7 +38,7 @@ import {
   expiredSentence,
   firstCallWaitWarning,
   forgetCodeExpiry,
-  localClock,
+  codeDeadlineSentence,
   rememberCodeExpiry,
   resumeWaitSentence,
   waitRanOutSentence,
@@ -134,7 +134,7 @@ function pendingEnvelope(start: {
   const hasCompleteLink = complete.length > 0 && complete !== start.verificationUri;
   const expiresAt = codeExpiryFromStart(start.expiresIn);
   rememberCodeExpiry(start.deviceCode, expiresAt);
-  const deadline = `The code expires at ${localClock(expiresAt)} and the approval dies with it. ${resumeWaitSentence(COMMAND, expiresAt, SAME_ARGUMENTS)}`;
+  const deadline = codeDeadlineSentence(COMMAND, expiresAt, SAME_ARGUMENTS);
   const message = hasCompleteLink
     ? `Open ${complete} and approve creating the workspace (code ${start.userCode} is pre-filled). If the page asks for a code, enter ${start.userCode} at ${start.verificationUri}. The account that approves becomes the workspace owner. ${deadline}`
     : `Open ${start.verificationUri}, enter code ${start.userCode} and approve creating the workspace. The account that approves becomes the workspace owner. ${deadline}`;

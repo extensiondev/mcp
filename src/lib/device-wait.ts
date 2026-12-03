@@ -6,6 +6,8 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { optionalKernelHook, type ReaderClock } from "./kernel-hooks";
+
 export const DEVICE_WAIT_MAX_SECONDS = 900;
 
 const DEVICE_CODE_LIFE_SECONDS = 900;
@@ -144,29 +146,36 @@ export function localizedStamps<T>(value: T, now: Date = new Date(), sentence = 
   return value;
 }
 
-function clock(expiresAt: string): string {
-  return localClock(expiresAt);
-}
-
-export function resumeWaitSentence(tool: string, expiresAt: string | null, extra = ""): string {
-  const left = secondsLeft(expiresAt);
-  const bound = left === null ? DEVICE_WAIT_MAX_SECONDS : Math.min(DEVICE_WAIT_MAX_SECONDS, left);
-
-  return `Show the link, then call ${tool} again with this deviceCode${extra} and waitSeconds: ${bound} so that one call blocks until the owner approves and answers the result${
-    left === null ? "" : ` (the code lives until ${clock(expiresAt as string)}, ${left} s from now)`
-  }.`;
+export function readerClock(): ReaderClock {
+  return optionalKernelHook("readerClock")?.() === "relative" ? "relative" : "local";
 }
 
 function lifeWords(seconds: number): string {
-  if (seconds > 0 && seconds % 60 === 0) return `${seconds / 60} minute${seconds === 60 ? "" : "s"}`;
+  if (seconds < 60) return `${seconds} s`;
 
-  return `${seconds} s`;
+  const minutes = Math.round(seconds / 60);
+
+  return `${minutes} minute${minutes === 1 ? "" : "s"}`;
 }
 
-export function codeLifeSentence(tool: string, expiresInSeconds: number, extra = ""): string {
-  const life = Math.max(0, Math.floor(expiresInSeconds));
+function resumeWait(tool: string, expiresAt: string | null, extra: string, life: boolean): string {
+  const left = secondsLeft(expiresAt);
+  const bound = left === null ? DEVICE_WAIT_MAX_SECONDS : Math.min(DEVICE_WAIT_MAX_SECONDS, left);
+  const lives = left === null || !life ? "" : readerClock() === "relative" ? ` (the code lives ${lifeWords(left)} more, ${left} s)` : ` (the code lives until ${localClock(expiresAt as string)}, ${left} s from now)`;
 
-  return `The code expires ${lifeWords(life)} from now and the approval dies with it. Show the link, then call ${tool} again with this deviceCode${extra} and waitSeconds: ${Math.min(DEVICE_WAIT_MAX_SECONDS, life)} so that one call blocks until the owner approves and answers the result.`;
+  return `Show the link, then call ${tool} again with this deviceCode${extra} and waitSeconds: ${bound} so that one call blocks until the owner approves and answers the result${lives}.`;
+}
+
+export function resumeWaitSentence(tool: string, expiresAt: string | null, extra = ""): string {
+  return resumeWait(tool, expiresAt, extra, true);
+}
+
+export function codeDeadlineSentence(tool: string, expiresAt: string, extra = ""): string {
+  if (readerClock() === "relative") {
+    return `The code expires ${lifeWords(secondsLeft(expiresAt) ?? DEVICE_CODE_LIFE_SECONDS)} from now and the approval dies with it. ${resumeWait(tool, expiresAt, extra, false)}`;
+  }
+
+  return `The code expires at ${localClock(expiresAt)} and the approval dies with it. ${resumeWait(tool, expiresAt, extra, true)}`;
 }
 
 export function waitRanOutSentence(args: {
@@ -178,16 +187,21 @@ export function waitRanOutSentence(args: {
   const waited = waitedSeconds(args.wait);
   const left = secondsLeft(args.expiresAt);
   const again = `call ${args.tool} again with this deviceCode${args.extra ?? ""} and waitSeconds`;
+  const relative = readerClock() === "relative";
 
   if (left === null) {
     return `Waited ${waited} s and the owner has not approved yet. The code lives ${DEVICE_CODE_LIFE_SECONDS / 60} minutes from the first call; ${again}: ${DEVICE_WAIT_MAX_SECONDS} to keep waiting in one call, or 0 to read once.`;
   }
 
   if (left === 0) {
-    return `Waited ${waited} s and the owner has not approved; the code's life (until ${clock(args.expiresAt as string)}) is over, so the next read answers expired. A new code is needed: call ${args.tool} again without deviceCode.`;
+    const life = relative ? "the code's life" : `the code's life (until ${localClock(args.expiresAt as string)})`;
+
+    return `Waited ${waited} s and the owner has not approved; ${life} is over, so the next read answers expired. A new code is needed: call ${args.tool} again without deviceCode.`;
   }
 
-  return `Waited ${waited} s and the owner has not approved yet. The code is still live for ${left} s (until ${clock(args.expiresAt as string)}); ${again}: ${Math.min(DEVICE_WAIT_MAX_SECONDS, left)} to keep waiting in one call, or 0 to read once.`;
+  const until = relative ? "" : ` (until ${localClock(args.expiresAt as string)})`;
+
+  return `Waited ${waited} s and the owner has not approved yet. The code is still live for ${left} s${until}; ${again}: ${Math.min(DEVICE_WAIT_MAX_SECONDS, left)} to keep waiting in one call, or 0 to read once.`;
 }
 
 export function expiredSentence(tool: string, said: string, extra = ""): string {

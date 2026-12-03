@@ -5,7 +5,8 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readCredentials } from "../lib/credentials";
-import { localizedStamps } from "../lib/device-wait";
+import { codeDeadlineSentence, localizedStamps, resumeWaitSentence, waitRanOutSentence } from "../lib/device-wait";
+import { registerKernelHooks } from "../lib/kernel-hooks";
 import { rememberPendingCreate } from "../lib/pending-creates";
 import { schema as authSchema } from "../tools/auth";
 import { loginToProject } from "../tools/login";
@@ -294,6 +295,40 @@ describe("extension_auth login waits inside the call (ledger 292)", () => {
       expect(out.hint).toContain("the code lives until 09:19 -03");
       expect(out.hint).not.toContain("UTC");
     } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
+
+  it("states a code's life relative to now, with no clock, when the lane cannot know its reader's clock, and keeps the local clock otherwise", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "America/Sao_Paulo";
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-11-30T12:04:00Z") });
+    const expiresAt = "2026-11-30T12:19:00.000Z";
+    const wait = { waiting: true, bound: 30, budgetMs: 30_000, startedAt: Date.now() };
+    const sentences = () => [
+      codeDeadlineSentence("extension_workspace_create", expiresAt, " and the same arguments"),
+      resumeWaitSentence("extension_project_create", expiresAt),
+      waitRanOutSentence({ tool: "extension_project_create", wait, expiresAt }),
+      waitRanOutSentence({ tool: "extension_project_create", wait, expiresAt: "2026-11-30T12:00:00.000Z" }),
+    ];
+
+    try {
+      const local = sentences();
+
+      registerKernelHooks({ readerClock: () => "relative" });
+      const relative = sentences();
+
+      expect(local.join(" ")).toContain("The code expires at 09:19 -03");
+      expect(local.join(" ")).toContain("the code lives until 09:19 -03");
+      expect(relative[0]).toContain("The code expires 15 minutes from now and the approval dies with it.");
+      expect(relative[0]).toContain("waitSeconds: 900");
+      expect(relative[1]).toContain("(the code lives 15 minutes more, 900 s)");
+      expect(relative[2]).toContain("The code is still live for 900 s;");
+      expect(relative[3]).toContain("the code's life is over");
+      expect(relative.join(" ")).not.toMatch(/\d{2}:\d{2}|UTC|[+-]\d{2}\b/);
+    } finally {
+      registerKernelHooks({ readerClock: () => "local" });
       if (zone === undefined) delete process.env.TZ;
       else process.env.TZ = zone;
     }

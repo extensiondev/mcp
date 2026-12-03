@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-export { kernelHook, registerKernelHooks, registeredKernelHooks, type KernelHooks, type PathLoginRead, type UnloggedProjectStep } from "./lib/kernel-hooks";
+export { kernelHook, registerKernelHooks, registeredKernelHooks, type KernelHooks, type PathLoginRead, type ReaderClock, type UnloggedProjectStep } from "./lib/kernel-hooks";
 export { createToolDispatcher, installToolHandlers, listedTools, toolResultFrame, type ToolModule } from "./lib/tool-dispatch";
 export { envelope, isEnvelope, okOrRefusal, reframed, type Envelope, type ParsedFrame } from "./lib/envelope";
 export { composedRefusal } from "./lib/composed-refusal";
@@ -50,7 +50,7 @@ export { bothGrants, CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, 
 export { answerRefused, pairGrantsOf, pairIntentUnknown, pairLaneClosed, pairRefusal, pairStartInvalid, spendWorkspaceGrant, twoApprovalsAnswer, withWorkspaceMade, workspaceUnsureAnswer } from "./lib/workspace-and-project";
 export type { PairGrants, WorkspaceSpend } from "./lib/workspace-and-project";
 export type { DeviceCodeStart, DeviceIntent, DeviceLifetime } from "./lib/device-flow";
-export { DEVICE_WAIT_MAX_SECONDS, codeExpiresAt, codeExpiryFromStart, codeLifeSentence, deviceWait, deviceWaitDescription, expiredHint, expiredSentence, firstCallWaitWarning, forgetCodeExpiry, localClock, localMoment, rememberCodeExpiry, resumeWaitSentence, waitRanOutSentence, waitValue } from "./lib/device-wait";
+export { DEVICE_WAIT_MAX_SECONDS, codeExpiresAt, codeDeadlineSentence, codeExpiryFromStart, deviceWait, deviceWaitDescription, expiredHint, expiredSentence, firstCallWaitWarning, forgetCodeExpiry, localClock, localMoment, readerClock, rememberCodeExpiry, resumeWaitSentence, waitRanOutSentence, waitValue } from "./lib/device-wait";
 export type { DeviceWait } from "./lib/device-wait";
 export { LOGIN_LIFETIMES, readLoginLifetime } from "./lib/login-lifetime";
 export { repairEdgeStoreUrl } from "./lib/edge-listing";

@@ -59,7 +59,7 @@ import {
   expiredSentence,
   firstCallWaitWarning,
   forgetCodeExpiry,
-  localClock,
+  codeDeadlineSentence,
   rememberCodeExpiry,
   resumeWaitSentence,
   waitRanOutSentence,
@@ -356,7 +356,7 @@ function prepareUpload(root: string, defaulted: boolean, local: ProjectCreateLoc
  * resume right after approving.
  */
 function deadlineSentence(expiresAt: string): string {
-  return `The code expires at ${localClock(expiresAt)} and the approval dies with it. ${resumeWaitSentence("extension_project_create", expiresAt, " and the same arguments")}`;
+  return codeDeadlineSentence("extension_project_create", expiresAt, " and the same arguments");
 }
 
 const REFUSABLE_PAGE = " If the page says project creation is off for the signed-in account, that account cannot approve this code; pressing Cancel this request there ends the wait at once with the platform's reason.";
