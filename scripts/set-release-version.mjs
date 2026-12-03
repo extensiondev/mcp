@@ -35,6 +35,16 @@ write("server.json", (j) => {
   for (const pkg of j.packages || []) pkg.version = version;
 });
 
+write("gemini-extension.json", (j) => {
+  j.version = version;
+
+  for (const server of Object.values(j.mcpServers || {})) {
+    server.args = (server.args || []).map((arg) =>
+      arg.startsWith("@extension.dev/mcp@") ? `@extension.dev/mcp@${version}` : arg,
+    );
+  }
+});
+
 for (const rel of ["docs/tools.json", "docs/clients.json", "docs/store-md-fields.json"]) {
   write(rel, (j) => {
     if ("version" in j) j.version = version;

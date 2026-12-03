@@ -33,7 +33,7 @@ PKG="$(node -p 'require("./package.json").name')"
 ACCESS="$(node -p 'require("./package.json").publishConfig?.access || "public"')"
 
 restore() {
-  git checkout --quiet -- package.json server.json docs/tools.json docs/clients.json docs/store-md-fields.json
+  git checkout --quiet -- package.json server.json gemini-extension.json docs/tools.json docs/clients.json docs/store-md-fields.json
 }
 trap restore EXIT
 

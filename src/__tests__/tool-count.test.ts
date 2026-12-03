@@ -38,7 +38,7 @@ const RETIRED_TOOL_NAMES = [
   "extension_preview",
 ];
 
-const COUNT_FREE_FILES = ["package.json", "server.json", "glama.json"];
+const COUNT_FREE_FILES = ["package.json", "server.json", "glama.json", "gemini-extension.json"];
 const TOOL_NAMING_FILES = [...COUNT_FREE_FILES, "README.md"];
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -108,5 +108,25 @@ describe("the tool count is derived, never typed", () => {
     for (const retired of RETIRED_TOOL_NAMES) {
       expect(registeredNames).not.toContain(retired);
     }
+  });
+});
+
+describe("the Gemini CLI gallery manifest", () => {
+  it("runs the package version package.json ships with npx, under the registry entry's first line", () => {
+    const pkg = JSON.parse(read("package.json")) as { version: string };
+    const server = JSON.parse(read("server.json")) as { description: string };
+    const gemini = JSON.parse(read("gemini-extension.json")) as {
+      name: string;
+      version: string;
+      description: string;
+      mcpServers: Record<string, { command: string; args: string[] }>;
+    };
+
+    expect(gemini.name).toBe("extension-dev");
+    expect(gemini.version).toBe(pkg.version);
+    expect(gemini.description).toBe(server.description);
+    expect(gemini.mcpServers).toEqual({
+      "extension-dev": { command: "npx", args: ["-y", `@extension.dev/mcp@${pkg.version}`] },
+    });
   });
 });
