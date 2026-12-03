@@ -158,25 +158,25 @@ export function workspacePlanAnswer(overrides: Body = {}): Body {
     billingOpen: true,
     aiTopUpOpen: true,
     ai: { generationsLeft: 20, generationsIncluded: 20 },
-    limits: { projects: 1, buildsPerMonth: 25, buildBurstPerWindow: 5, buildBurstWindowMinutes: 10, unattendedBuildsPerMonth: 0, shareTtlDays: 7, safariSubmissions: 0, safariSubmissionsPeriod: "month" },
-    used: { projects: 1, buildsThisMonth: 1, unattendedBuildsThisMonth: 0, sharesThisMonth: 0, safariSubmissions: 0 },
+    limits: { projects: 2, buildsPerMonth: 25, buildBurstPerWindow: 5, buildBurstWindowMinutes: 10, unattendedBuildsPerMonth: 0, shareTtlDays: 7, safariSubmissions: 0, safariSubmissionsPeriod: "month" },
+    used: { projects: 2, buildsThisMonth: 1, unattendedBuildsThisMonth: 0, sharesThisMonth: 0, safariSubmissions: 0 },
     refusals: { total: 0, byReason: {}, lastReason: null },
     ...overrides,
   };
 }
 
 export function projectLimitAnswer(overrides: Body = {}): Body {
-  const message = "This workspace is on a plan that includes 1 project, and it already has 1. Your existing projects keep working. Upgrade the workspace to add another one.";
+  const message = "This workspace is on a plan that includes 2 projects, and it already has 2. Your existing projects keep working. Upgrade the workspace to add another one.";
 
-  return { error: message, message, code: "PROJECT_LIMIT_EXCEEDED", details: { current: 1, limit: 1 }, ...overrides };
+  return { error: message, message, code: "PROJECT_LIMIT_EXCEEDED", details: { current: 2, limit: 2 }, ...overrides };
 }
 
 export function workspaceFullAtApprovalAnswer(overrides: Body = {}): Body {
   return {
     error: "access_denied",
     code: "PROJECT_LIMIT_EXCEEDED",
-    message: "This workspace is on a plan that includes 1 project, and it already has 1. Your existing projects keep working. Upgrade the workspace to add another one. Or create the project in another workspace: start again with a workspace that has room, or create a new workspace first.",
-    details: { current: 1, limit: 1 },
+    message: "This workspace is on a plan that includes 2 projects, and it already has 2. Your existing projects keep working. Upgrade the workspace to add another one. Or create the project in another workspace: start again with a workspace that has room, or create a new workspace first.",
+    details: { current: 2, limit: 2 },
     planUrl: "https://console.extension.dev/acme/settings/plan",
     authorizationValid: false,
     refusedAt: "approval",
