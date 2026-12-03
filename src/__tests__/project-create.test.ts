@@ -211,8 +211,10 @@ describe("extension_project_create", () => {
     expect(out.error.message).not.toContain("GitHub only");
     expect(out.hint).toContain("projectPath");
     expect(out.hint).toContain("nothing has to be pushed");
-    expect(out.hint).toContain(`${API}/import`);
-    expect(out.value.needs).toBe("source");
+    expect(out.hint).not.toContain("repository only");
+    expect(out.value).toMatchObject({ needs: "source", createUrl: expect.stringMatching(/\/new$/), importUrl: expect.stringMatching(/\/import$/) });
+    expect(out.hint).toContain(`new project page at ${out.value.createUrl} makes a project from a template or a blank one with no repository`);
+    expect(out.hint).toContain(`import page at ${out.value.importUrl} takes a repository`);
     expect(calls.some((c) => c.url.endsWith("/api/cli/device/code"))).toBe(true);
     expect(calls.some((c) => c.url.endsWith("/api/cli/device/token"))).toBe(false);
   });
@@ -776,6 +778,33 @@ describe("extension_project_create", () => {
       verificationUriComplete: "https://extension.dev/device?code=ABCD-1234",
       expiresAt: out.value.expiresAt,
     });
+
+    expect(out.hint).not.toContain("invited");
+  });
+
+  it("leads the pending answer with the invited-only fact when the platform opens terminal creates to invited accounts only", async () => {
+    const { fn } = createFetch({
+      code: {
+        status: 200,
+        body: {
+          device_code: "dev-code",
+          user_code: "ABCD-1234",
+          verification_uri: "https://extension.dev/device",
+          verification_uri_complete: "https://extension.dev/device?code=ABCD-1234",
+          interval: 30,
+          expires_in: 900,
+          createOpenTo: "invited",
+        },
+      },
+      token: [{ status: 400, body: { error: "authorization_pending" } }],
+    });
+    vi.stubGlobal("fetch", fn);
+
+    const out = JSON.parse(await handler(baseArgs));
+
+    expect(out.status).toBe("authorization-pending");
+    expect(out.value.createOpenTo).toBe("invited");
+    expect(out.hint).toMatch(/^Creating a project from a terminal is open to invited accounts only on this platform, so tell the person before they open the page: an account that is not invited cannot approve this code\. Open /);
   });
 
   it("drops the pending create record once the code is spent", async () => {

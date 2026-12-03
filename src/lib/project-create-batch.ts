@@ -505,7 +505,7 @@ function refusalHint(code: string, ref: string, retryAfterSeconds?: number, gran
   }
 
   if (code === "RESERVED_PROJECT_SLUG") {
-    return platformWords || "extension.dev keeps that name for one of its own pages. Pick another name for this project.";
+    return platformWords ? undefined : "extension.dev keeps that name for one of its own pages. Pick another name for this project.";
   }
 
   return undefined;

@@ -49,7 +49,7 @@ export { bothGrants, CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, 
 export { answerRefused, pairGrantsOf, pairIntentUnknown, pairLaneClosed, pairRefusal, pairStartInvalid, spendWorkspaceGrant, twoApprovalsAnswer, withWorkspaceMade, workspaceUnsureAnswer } from "./lib/workspace-and-project";
 export type { PairGrants, WorkspaceSpend } from "./lib/workspace-and-project";
 export type { DeviceCodeStart, DeviceIntent, DeviceLifetime } from "./lib/device-flow";
-export { DEVICE_WAIT_MAX_SECONDS, codeExpiresAt, codeExpiryFromStart, deviceWait, deviceWaitDescription, expiredSentence, firstCallWaitWarning, forgetCodeExpiry, localMoment, rememberCodeExpiry, resumeWaitSentence, waitRanOutSentence, waitValue } from "./lib/device-wait";
+export { DEVICE_WAIT_MAX_SECONDS, codeExpiresAt, codeExpiryFromStart, deviceWait, deviceWaitDescription, expiredSentence, firstCallWaitWarning, forgetCodeExpiry, localClock, localMoment, rememberCodeExpiry, resumeWaitSentence, waitRanOutSentence, waitValue } from "./lib/device-wait";
 export type { DeviceWait } from "./lib/device-wait";
 export { LOGIN_LIFETIMES, readLoginLifetime } from "./lib/login-lifetime";
 export { repairEdgeStoreUrl } from "./lib/edge-listing";
@@ -70,7 +70,7 @@ export type { CallDeadline, WaitCut } from "./lib/outcome-clock";
 export { GRANT_QUERY, REGISTRY_TOKEN_QUERY, artifactWithAddress, channelXpiAddress, isPackageArtifact, packageAddress, packageAddressMode, packageFileOf, shareGrantOf, updateManifestAddress } from "./lib/package-address";
 export type { PackageScope } from "./lib/package-address";
 export { PLATFORM_DISPATCH_TIMEOUT_MS, bearerFetch, platformFetch, withoutRedirects } from "./lib/platform-fetch";
-export { PLATFORM_HOLD_CODE, PLATFORM_HOLD_STATUS, PLATFORM_HOLD_STILL_WORKS, allowanceRefusal, allowanceValue, closedForOf, laneClosedFacts, laneClosedHint, platformHoldEnvelope, platformHoldMessage, pricedRefusal, readPlatformCode, readPlatformMessage, refusedAtApproval, sawPlatformHold, templatesOrigin } from "./lib/platform-hold";
+export { PLATFORM_HOLD_CODE, PLATFORM_HOLD_STATUS, PLATFORM_HOLD_STILL_WORKS, allowanceRefusal, allowanceValue, closedForOf, closedForThisAccount, laneClosedFacts, laneClosedHint, platformHoldEnvelope, platformHoldMessage, pricedRefusal, readPlatformCode, readPlatformMessage, refusedAtApproval, sawPlatformHold, templatesOrigin } from "./lib/platform-hold";
 export type { CreatePrefill } from "./lib/platform-hold";
 export { earlierSubmissions, findStoreSubmission, readPlatformStoreRecords, readStoreSubmissionById } from "./lib/platform-store-records";
 export type { StoreHistoryEntry, SubmissionLookup } from "./lib/platform-store-records";

@@ -170,7 +170,7 @@ describe("extension_workspace_create", () => {
     expect(out.status).toBe("authorization-pending");
     expect(out.error).toBeNull();
     expect(out.value.deviceCode).toBe("dev-code");
-    expect(out.hint).toContain("becomes the workspace owner");
+    expect(out.hint).toContain("The account that approves becomes the workspace owner.");
 
     const start = calls.find((c) => c.url.endsWith("/api/cli/device/code"));
     const body = JSON.parse(String(start?.init?.body));
@@ -238,7 +238,9 @@ describe("extension_workspace_create", () => {
     expect(out.value.workspaceSlug).toBe("new-org");
     expect(out.value.ownerGithubLogin).toBe("octocat");
     expect(out.hint).toContain("owned by octocat");
-    expect(out.value.nextSteps[0]).toContain("extension_project_create");
+    expect(out.value.ownerUsername).toBe("octocat");
+    expect(out.value.nextSteps[0]).toContain("projectPath");
+    expect(out.hint).toContain("ownership follows the account that approved the code");
 
     const create = calls.find((c) => c.url.endsWith("/api/cli/workspaces/create"));
     expect((create?.init?.headers as Record<string, string>).authorization).toBe(

@@ -23,6 +23,7 @@ export interface DeviceCodeStart {
   interval: number;
   expiresIn: number;
   lifetime?: DeviceLifetime;
+  createOpenTo?: string;
 }
 
 export type DeviceIntent = "login" | "create" | "create-workspace" | "create-workspace-and-project";
@@ -204,6 +205,7 @@ export async function requestDeviceCode(args: {
     interval: positiveNumber(data.interval, 5),
     expiresIn: positiveNumber(data.expires_in, 900),
     ...(sentLifetime ? { lifetime: sentLifetime } : {}),
+    ...(typeof data.createOpenTo === "string" && data.createOpenTo.trim() ? { createOpenTo: data.createOpenTo.trim() } : {}),
   };
 }
 

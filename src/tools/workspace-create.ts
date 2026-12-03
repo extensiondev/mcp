@@ -135,8 +135,8 @@ function pendingEnvelope(start: {
   rememberCodeExpiry(start.deviceCode, expiresAt);
   const deadline = `The code expires at ${localClock(expiresAt)} and the approval dies with it. ${resumeWaitSentence(COMMAND, expiresAt, SAME_ARGUMENTS)}`;
   const message = hasCompleteLink
-    ? `Open ${complete} and approve creating the workspace (code ${start.userCode} is pre-filled). If the page asks for a code, enter ${start.userCode} at ${start.verificationUri}. The GitHub account that approves becomes the workspace owner. ${deadline}`
-    : `Open ${start.verificationUri}, enter code ${start.userCode} and approve creating the workspace. The GitHub account that approves becomes the workspace owner. ${deadline}`;
+    ? `Open ${complete} and approve creating the workspace (code ${start.userCode} is pre-filled). If the page asks for a code, enter ${start.userCode} at ${start.verificationUri}. The account that approves becomes the workspace owner. ${deadline}`
+    : `Open ${start.verificationUri}, enter code ${start.userCode} and approve creating the workspace. The account that approves becomes the workspace owner. ${deadline}`;
   const asked = deviceWait({ waitSeconds, fallbackMs: 0 });
 
   return envelope({
@@ -555,7 +555,7 @@ async function sendCreate(ctx: CreateContext, kept: boolean, keepGrant: () => vo
           startedAt: age.startedAtIso,
           consoleUrl: workspaceUrl,
           ...(kept ? { deviceCode: ctx.deviceCode } : {}),
-          nextSteps: [workspaceUrl, `extension_project_create (project: '${ctx.workspace}/<project>', repo: '<owner>/<repo>')`],
+          nextSteps: [workspaceUrl, `extension_project_create (project: '${ctx.workspace}/<project>', projectPath: '<folder>')`, `extension_project_create (project: '${ctx.workspace}/<project>', repo: '<owner>/<repo>')`],
         },
         hint: `Open ${workspaceUrl} to see whether the workspace is there; if it is, go on to extension_project_create with project '${ctx.workspace}/<project>'. To keep waiting instead, call ${COMMAND} again with this same deviceCode in about ${waitSeconds} s${kept ? `; the grant stays held until ${heldUntilSentence(ctx.held)}` : ""}.`,
       });
@@ -654,12 +654,14 @@ async function sendCreate(ctx: CreateContext, kept: boolean, keepGrant: () => vo
       workspaceSlug: finalSlug,
       workspaceId: createdAnswer.id,
       displayName: data.displayName ?? finalSlug,
+      ownerUsername: owner || null,
       ownerGithubLogin: owner || null,
       consoleUrl: `${consoleBase(ctx.apiBase)}/${encodeURIComponent(finalSlug)}`,
       nextSteps: [
+        `extension_project_create (project: '${finalSlug}/<project>', projectPath: '<folder>')`,
         `extension_project_create (project: '${finalSlug}/<project>', repo: '<owner>/<repo>')`,
       ],
     },
-    hint: `Workspace ${finalSlug} exists${owner ? `, owned by ${owner}` : ""}.${data.replayed === true ? " The platform read this back from its record of the earlier create request with this grant; nothing was created twice." : ""} The provisioning grant stays valid until it expires and is no longer kept on this machine; the only other file this tool leaves is its install id (install.json). If ${owner || "the approver"} is not who you meant to own it, stop here: ownership follows the GitHub account that approved the code. Next: extension_project_create with project '${finalSlug}/<project>'.`,
+    hint: `Workspace ${finalSlug} exists${owner ? `, owned by ${owner}` : ""}.${data.replayed === true ? " The platform read this back from its record of the earlier create request with this grant; nothing was created twice." : ""} The provisioning grant stays valid until it expires and is no longer kept on this machine; the only other file this tool leaves is its install id (install.json). If ${owner || "the approver"} is not who you meant to own it, stop here: ownership follows the account that approved the code. Next: extension_project_create with project '${finalSlug}/<project>'.`,
   });
 }

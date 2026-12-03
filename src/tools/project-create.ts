@@ -270,6 +270,8 @@ type CreateSource =
 
 function sourceRequired(apiBase: string, local: ProjectCreateLocal): string {
   const cwd = local.cwd();
+  const createUrl = `${consoleBase(apiBase)}/new`;
+  const importUrl = `${mcpOrigins(apiBase).www}${wwwImportPath()}`;
 
   return envelope({
     ok: false,
@@ -280,8 +282,8 @@ function sourceRequired(apiBase: string, local: ProjectCreateLocal): string {
       name: "BadRequest",
       message: `Name the source: projectPath, the folder holding the extension's manifest.json (uploaded as it is, no push needed), or repo '<owner>/<repo>', a GitHub repository the platform reads the source from. Neither was given and the server's cwd (${cwd}) holds no manifest.json or extension.config.*.`,
     },
-    value: { needs: "source", createUrl: `${mcpOrigins(apiBase).www}${wwwImportPath()}` },
-    hint: `Call extension_project_create again with projectPath, the folder extension_create answered as projectPath (absolute, or relative to ${cwd}); the platform builds the upload on its own lane and nothing has to be pushed. A GitHub repository the approving account can read works too, with repo '<owner>/<repo>'; the console's create form at ${mcpOrigins(apiBase).www}${wwwImportPath()} takes a repository only.`,
+    value: { needs: "source", createUrl, importUrl },
+    hint: `Call extension_project_create again with projectPath, the folder extension_create answered as projectPath (absolute, or relative to ${cwd}); the platform builds the upload on its own lane and nothing has to be pushed. A GitHub repository the approving account can read works too, with repo '<owner>/<repo>'. In a browser, the console's new project page at ${createUrl} makes a project from a template or a blank one with no repository, and the import page at ${importUrl} takes a repository.`,
   });
 }
 
@@ -358,6 +360,8 @@ function deadlineSentence(expiresAt: string): string {
 
 const REFUSABLE_PAGE = " If the page says project creation is off for the signed-in account, that account cannot approve this code; pressing Cancel this request there ends the wait at once with the platform's reason.";
 
+const INVITED_ONLY = "Creating a project from a terminal is open to invited accounts only on this platform, so tell the person before they open the page: an account that is not invited cannot approve this code. ";
+
 async function pendingEnvelope(start: {
   deviceCode: string;
   userCode: string;
@@ -365,6 +369,7 @@ async function pendingEnvelope(start: {
   verificationUriComplete?: string;
   expiresIn: number;
   lifetime?: DeviceLifetime;
+  createOpenTo?: string;
 }, pendingFor: { apiBase: string; project: string; newWorkspace?: boolean; ref?: string; install?: { rootDirectory: string; workspaceRoot: string } }, waitSeconds: unknown): Promise<string> {
   const complete = String(start.verificationUriComplete || "").trim();
   const hasCompleteLink =
@@ -388,7 +393,8 @@ async function pendingEnvelope(start: {
   const installWarning = pendingFor.install ? installDirectoryWarning(pendingFor.install) : null;
   const installs = pendingFor.install?.rootDirectory ? ` Its dependencies will install in ${installDirectoryWords(installDirectoryOf(pendingFor.install))}.` : "";
   const signsIn = ` Approving also signs this machine in to the project for ${createSignInWords(start)}.`;
-  const said = `${message}${built}${installs}${signsIn}${REFUSABLE_PAGE}`;
+  const invitedOnly = start.createOpenTo === "invited" ? INVITED_ONLY : "";
+  const said = `${invitedOnly}${message}${built}${installs}${signsIn}${REFUSABLE_PAGE}`;
   const asked = deviceWait({ waitSeconds, fallbackMs: 0 });
   const warnings = [...(asked.waiting ? [firstCallWaitWarning("extension_project_create", asked.bound)] : []), ...(installWarning ? [installWarning] : [])];
 
@@ -403,6 +409,7 @@ async function pendingEnvelope(start: {
       deviceCode: start.deviceCode,
       expiresAt,
       expiresInSeconds: start.expiresIn,
+      ...(start.createOpenTo ? { createOpenTo: start.createOpenTo } : {}),
       ...(pendingFor.ref ? { ref: pendingFor.ref } : {}),
       ...(pendingFor.install ? { installDirectory: installDirectoryOf(pendingFor.install) } : {}),
     },

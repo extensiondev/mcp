@@ -867,12 +867,18 @@ describe("extension_project_create with projects: every project keeps its own an
 
   it.each([
     [
-      "the platform's own reason when it gives one",
+      "the platform's own reason once, in the message and not again as a hint",
       { error: 'A project cannot be named "settings" because every workspace\'s settings page lives at /<workspace>/settings. Pick another name.' },
       'A project cannot be named "settings" because every workspace\'s settings page lives at /<workspace>/settings. Pick another name.',
+      undefined,
     ],
-    ["a neutral sentence when the platform gives none", {}, "extension.dev keeps that name for one of its own pages. Pick another name for this project."],
-  ])("answers a reserved project name with %s", async (_name, body, hint) => {
+    [
+      "a neutral hint when the platform gives no reason",
+      {},
+      expect.any(String),
+      "extension.dev keeps that name for one of its own pages. Pick another name for this project.",
+    ],
+  ])("answers a reserved project name with %s", async (_name, body, message, hint) => {
     harness({
       token: [grant(SLUGS)],
       create: (_ref, slug) =>
@@ -881,7 +887,8 @@ describe("extension_project_create with projects: every project keeps its own an
 
     const out = await run({ projects: THREE, deviceCode: "dev-code" });
 
-    expect(out.value.results[0]).toMatchObject({ status: "refused", code: "RESERVED_PROJECT_SLUG", hint });
+    expect(out.value.results[0]).toMatchObject({ status: "refused", code: "RESERVED_PROJECT_SLUG", message });
+    expect(out.value.results[0].hint).toBe(hint);
   });
 
   it("answers the hold envelope when the hold refuses the first project", async () => {
