@@ -224,6 +224,10 @@ describe("buildRecipe", () => {
 
     expect(JSON.parse(atob(new URL(hosted("cursor").deeplink!).searchParams.get("config")!))).toEqual({ url: HOSTED_URL });
     expect(JSON.parse(new URL(hosted("kiro").deeplink!).searchParams.get("config")!)).toEqual({ url: HOSTED_URL, disabled: false, autoApprove: [] });
+    expect(hosted("vscode").deeplink!.startsWith("vscode:mcp/install?")).toBe(true);
+    expect(JSON.parse(decodeURIComponent(hosted("vscode").deeplink!.slice("vscode:mcp/install?".length)))).toEqual({ name: "extension-dev", type: "http", url: HOSTED_URL });
+    const goose = new URL(hosted("goose").deeplink!);
+    expect([goose.protocol, goose.host, ...goose.searchParams.entries()]).toEqual(["goose:", "extension", ["url", HOSTED_URL], ["type", "streamable_http"], ["id", "extension-dev"], ["name", "extension.dev"]]);
     expect(hosted("chatgpt").steps!.join(" ")).toContain(`Server URL ${HOSTED_URL}`);
     expect(hosted("chatgpt")).toEqual({ steps: hosted("chatgpt").steps });
     expect(hosted("android-studio").config!.path).toBe("<Android Studio configuration directory>/mcp.json");

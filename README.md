@@ -4,8 +4,14 @@
 [npm-downloads-url]: https://www.npmjs.com/package/@extension.dev/mcp
 [discord-image]: https://img.shields.io/discord/1253608412890271755?label=Discord&logo=discord&style=flat&labelColor=f4f4f5&color=1c1c1e&logoColor=1c1c1e
 [discord-url]: https://discord.gg/BRqbPDfPxb
+[glama-image]: https://glama.ai/mcp/servers/extensiondev/mcp/badges/score.svg
+[glama-url]: https://glama.ai/mcp/servers/extensiondev/mcp
+[registry-image]: https://img.shields.io/badge/MCP_Registry-io.github.extensiondev%2Fmcp-1c1c1e?labelColor=f4f4f5
+[registry-url]: https://registry.modelcontextprotocol.io/v0/servers?search=io.github.extensiondev/mcp
+[hosted-image]: https://img.shields.io/badge/Hosted_server-mcp.extension.dev%2Fmcp-1c1c1e?labelColor=f4f4f5
+[hosted-url]: https://docs.extension.dev/tools/mcp/clients
 
-# extension.dev MCP [![Version][npm-version-image]][npm-version-url] [![Downloads][npm-downloads-image]][npm-downloads-url] [![Discord][discord-image]][discord-url]
+# extension.dev MCP [![Version][npm-version-image]][npm-version-url] [![Downloads][npm-downloads-image]][npm-downloads-url] [![Discord][discord-image]][discord-url] [![Glama][glama-image]][glama-url] [![MCP Registry][registry-image]][registry-url] [![Hosted server][hosted-image]][hosted-url]
 
 > Build, run, debug, test and ship Chrome, Firefox, Edge and Safari extensions from your AI agent.
 
@@ -18,6 +24,12 @@ extension.dev MCP is the MCP server for building browser extensions in Claude Co
 ## Install
 
 <!-- setup:start (generated from src/clients, run pnpm readme:clients) -->
+
+**No install:** add `https://mcp.extension.dev/mcp` to any client that takes a remote MCP server and sign in to extension.dev when it asks. It works on your extension.dev projects, builds and releases, not on files on your machine.
+
+[![Hosted server in Grok Build](https://img.shields.io/badge/Hosted-Grok_Build-1c1c1e?style=flat-square&labelColor=f4f4f5)](https://cursor.com/en/install-mcp?name=extension-dev&config=eyJ1cmwiOiJodHRwczovL21jcC5leHRlbnNpb24uZGV2L21jcCJ9) [![Hosted server in VS Code](https://img.shields.io/badge/Hosted-VS_Code-1c1c1e?style=flat-square&labelColor=f4f4f5)](https://insiders.vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%7B%22name%22%3A%22extension-dev%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fmcp.extension.dev%2Fmcp%22%7D) [![Hosted server in Kiro](https://img.shields.io/badge/Hosted-Kiro-1c1c1e?style=flat-square&labelColor=f4f4f5)](https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22url%22%3A%22https%3A%2F%2Fmcp.extension.dev%2Fmcp%22%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D)
+
+**Local server**, which also builds, runs and inspects the extension on your machine:
 
 ```bash
 claude mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform

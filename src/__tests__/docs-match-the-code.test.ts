@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
 
 import { SERVER_TITLE, tools } from "../index";
-import { PACKAGE_SPEC, SERVER_NAME } from "../clients";
+import { PACKAGE_SPEC, SERVER_NAME, buildRecipe } from "../clients";
 import { renderToolsDoc, tableCell } from "../lib/docs-tools";
 import { renderClientsJson, renderToolsJson } from "../lib/docs-json";
 import { renderStoreMdFieldsDoc, renderStoreMdFieldsJson } from "../lib/docs-store-md-fields";
@@ -362,6 +362,8 @@ describe("the docs say what the code does", () => {
     expect(JSON.parse(install.match(/```json\n([\s\S]*?)```/)![1])).toEqual({
       mcpServers: { "extension-dev": { command: "npx", args: ["-y", PACKAGE_SPEC] } },
     });
+
+    expect(JSON.parse(install.slice(install.indexOf("## No local install")).match(/```json\n([\s\S]*?)```/)![1])).toEqual(JSON.parse(buildRecipe({ client: "json", reach: "everything", project: "" }).hosted!.config!.text));
 
     expect(install).toMatch(/extension_doctor\(\{\}\)/);
     expect(install).toContain('"status": "healthy"');

@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { buildRecipe, type ClientId, type Recipe } from "./index";
+import { HOSTED_URL, buildRecipe, type ClientId, type HostedRecipe, type Recipe } from "./index";
 
 export const README_SETUP_START = "<!-- setup:start (generated from src/clients, run pnpm readme:clients) -->";
 export const README_SETUP_END = "<!-- setup:end -->";
@@ -16,6 +16,8 @@ const CURSOR_BADGE = "https://cursor.com/deeplink/mcp-install-dark.svg";
 const KIRO_BADGE = "https://kiro.dev/images/add-to-kiro.svg";
 const VSCODE_BADGE =
   "https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white";
+
+const hostedBadge = (client: string): string => `https://img.shields.io/badge/Hosted-${client.replace(/ /g, "_")}-1c1c1e?style=flat-square&labelColor=f4f4f5`;
 
 const fence = (language: string, text: string): string =>
   [`\`\`\`${language}`, text, "```"].join("\n");
@@ -33,6 +35,27 @@ export function vscodeInstallLink(deeplink: string): string {
   return `https://insiders.vscode.dev/redirect?url=${encodeURIComponent(decodeURIComponent(deeplink))}`;
 }
 
+function hostedOf(client: ClientId): HostedRecipe {
+  const hosted = recipe(client).hosted;
+  if (!hosted?.deeplink) throw new Error(`the hosted ${client} install link is missing`);
+
+  return hosted;
+}
+
+export function renderHostedSetup(): string[] {
+  const links = [
+    ["Grok Build", hostedOf("cursor").deeplink],
+    ["VS Code", vscodeInstallLink(hostedOf("vscode").deeplink!)],
+    ["Kiro", hostedOf("kiro").deeplink],
+  ];
+
+  return [
+    `**No install:** add \`${HOSTED_URL}\` to any client that takes a remote MCP server and sign in to extension.dev when it asks. It works on your extension.dev projects, builds and releases, not on files on your machine.`,
+    "",
+    links.map(([client, link]) => `[![Hosted server in ${client}](${hostedBadge(client!)})](${link})`).join(" "),
+  ];
+}
+
 export function renderReadmeSetup(): string {
   const claude = recipe("claude-code");
   const cursor = recipe("cursor");
@@ -46,6 +69,10 @@ export function renderReadmeSetup(): string {
 
   return [
     README_SETUP_START,
+    "",
+    ...renderHostedSetup(),
+    "",
+    "**Local server**, which also builds, runs and inspects the extension on your machine:",
     "",
     fence("bash", claude.command),
     "",

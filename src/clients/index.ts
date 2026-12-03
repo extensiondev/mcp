@@ -136,6 +136,11 @@ const jsonConfig = (path: string, entry: unknown, key = "mcpServers"): RecipeCon
 const cursorLink = (entry: unknown): string =>
   `https://cursor.com/en/install-mcp?name=${SERVER_NAME}&config=${encodeURIComponent(base64(JSON.stringify(entry)))}`;
 
+export const vscodeLink = (entry: object): string => `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: SERVER_NAME, ...entry }))}`;
+
+export const gooseRemoteLink = (url: string): string =>
+  `goose://extension?url=${encodeURIComponent(url)}&type=streamable_http&id=${SERVER_NAME}&name=${encodeURIComponent("extension.dev")}`;
+
 const kiroLink = (entry: object): string =>
   `https://kiro.dev/launch/mcp/add?name=${SERVER_NAME}&config=${encodeURIComponent(
     JSON.stringify({ ...entry, disabled: false, autoApprove: [] }),
@@ -192,7 +197,7 @@ function localRecipe(input: RecipeInput): Recipe {
     case "vscode":
       return {
         client: "vscode",
-        deeplink: `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: SERVER_NAME, ...stdio }))}`,
+        deeplink: vscodeLink(stdio),
         config: jsonConfig(VSCODE_CONFIG_PATH, { type: "stdio", ...stdio, tools: ["*"] }),
         login,
       };
@@ -281,7 +286,7 @@ function hostedRecipes(): Record<ClientId, HostedRecipe> {
       config: jsonConfig(".cursor/mcp.json", remote),
       note: GROK_HOSTED_NOTE,
     },
-    vscode: { config: jsonConfig(VSCODE_CONFIG_PATH, { type: "http", ...remote, tools: ["*"] }) },
+    vscode: { deeplink: vscodeLink({ type: "http", ...remote }), config: jsonConfig(VSCODE_CONFIG_PATH, { type: "http", ...remote, tools: ["*"] }) },
     codex: {
       command: `codex mcp add ${SERVER_NAME} --url ${HOSTED_URL}`,
       config: {
@@ -319,7 +324,7 @@ function hostedRecipes(): Record<ClientId, HostedRecipe> {
       note: DEVIN_CLI_NOTE,
     },
     json: { config: jsonConfig(".mcp.json", { type: "http", ...remote }) },
-    goose: { config: gooseConfig(["type: streamable_http", `uri: ${HOSTED_URL}`]) },
+    goose: { deeplink: gooseRemoteLink(HOSTED_URL), config: gooseConfig(["type: streamable_http", `uri: ${HOSTED_URL}`]) },
     opencode: {
       config: opencodeConfig({ type: "remote", ...remote }),
       login: `opencode mcp auth ${SERVER_NAME}`,

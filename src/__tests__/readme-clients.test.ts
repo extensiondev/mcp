@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { renderReadmeSetup, spliceReadmeSetup } from "../clients/readme";
+import { renderReadmeSetup, spliceReadmeSetup, vscodeInstallLink } from "../clients/readme";
 
 import snapshot from "../lib/templates-meta.snapshot.json";
 
@@ -49,10 +49,39 @@ describe("the README setup is generated from src/clients", () => {
     expect(setup).toContain("](https://insiders.vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%7B%22name%22%3A%22extension-dev%22");
     expect(setup).toContain("[![Add to Kiro](https://kiro.dev/images/add-to-kiro.svg)](https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22command%22%3A%22npx%22");
   });
+
+  it("opens with the hosted server, its install buttons labeled apart from the local ones and each the hosted recipe docs/clients.json carries", () => {
+    const setup = renderReadmeSetup();
+    const documented = JSON.parse(fs.readFileSync(path.resolve(path.dirname(readmePath), "docs", "clients.json"), "utf8")) as {
+      clients: Array<{ id: string; recipes: { everything: { hosted?: { deeplink?: string } } } }>;
+    };
+    const hostedLink = (id: string) => documented.clients.find((client) => client.id === id)!.recipes.everything.hosted!.deeplink!;
+    const buttons = [...setup.matchAll(/\[!\[([^\]]+)\]\([^)]+\)\]\(([^)]+)\)/g)].map(([, label, link]) => [label, link]);
+
+    expect(setup.indexOf("https://mcp.extension.dev/mcp")).toBeLessThan(setup.indexOf("```bash"));
+    expect(buttons.filter(([label]) => label!.startsWith("Hosted server in "))).toEqual([
+      ["Hosted server in Grok Build", hostedLink("cursor")],
+      ["Hosted server in VS Code", vscodeInstallLink(hostedLink("vscode"))],
+      ["Hosted server in Kiro", hostedLink("kiro")],
+    ]);
+
+    expect(buttons.filter(([label]) => !label!.startsWith("Hosted server in ")).map(([label]) => label)).toEqual(["Install in Grok Build (formerly Cursor)", "Install in VS Code", "Add to Kiro"]);
+    expect(buttons.map(([, link]) => link).filter((link) => !link!.startsWith("https://"))).toEqual([]);
+  });
 });
 
 describe("the README tables state what the repository's own data says", () => {
   const readme = fs.readFileSync(readmePath, "utf8");
+
+  it("badges the Glama listing, the registry entry server.json names and the hosted server the recipes connect", () => {
+    const server = JSON.parse(fs.readFileSync(path.resolve(path.dirname(readmePath), "server.json"), "utf8")) as { name: string; remotes: Array<{ url: string }> };
+    const heading = readme.split("\n").find((line) => line.startsWith("# "))!;
+
+    expect(heading).toMatch(/\[!\[Glama\]\[glama-image\]\]\[glama-url\] \[!\[MCP Registry\]\[registry-image\]\]\[registry-url\] \[!\[Hosted server\]\[hosted-image\]\]\[hosted-url\]/);
+    expect(readme).toContain("[glama-url]: https://glama.ai/mcp/servers/extensiondev/mcp\n");
+    expect(readme).toContain(`[registry-url]: https://registry.modelcontextprotocol.io/v0/servers?search=${server.name}\n`);
+    expect(readme).toContain(`[hosted-image]: https://img.shields.io/badge/Hosted_server-${encodeURIComponent(new URL(server.remotes[0]!.url).host + new URL(server.remotes[0]!.url).pathname)}-`);
+  });
 
   it("connects Codex the way docs/clients.json does", () => {
     const documented = JSON.parse(fs.readFileSync(path.resolve(path.dirname(readmePath), "docs", "clients.json"), "utf8")) as {

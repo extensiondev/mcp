@@ -83,6 +83,7 @@
           },
           "login": "npx -y @extension.dev/mcp@latest login --project ''",
           "hosted": {
+            "deeplink": "vscode:mcp/install?%7B%22name%22%3A%22extension-dev%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fmcp.extension.dev%2Fmcp%22%7D",
             "config": {
               "language": "json",
               "path": "~/.copilot/mcp-config.json",
@@ -315,6 +316,7 @@
           },
           "login": "npx -y @extension.dev/mcp@latest login --project ''",
           "hosted": {
+            "deeplink": "goose://extension?url=https%3A%2F%2Fmcp.extension.dev%2Fmcp&type=streamable_http&id=extension-dev&name=extension.dev",
             "config": {
               "language": "yaml",
               "path": "~/.config/goose/config.yaml",

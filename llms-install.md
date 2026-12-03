@@ -31,6 +31,23 @@ Add it to the client's MCP settings file under `mcpServers`, with the name `exte
 
 This starts the local tools alone: create, dev, build, inspect, assert and the rest of what runs on this machine.
 
+## No local install
+
+If the client takes a remote MCP server and the person wants only their extension.dev projects, builds and releases, connect the hosted server instead: no Node.js, no `npx` and nothing installed. Add it under the same name, in place of the local server, not beside it:
+
+```json
+{
+  "mcpServers": {
+    "extension-dev": {
+      "type": "http",
+      "url": "https://mcp.extension.dev/mcp"
+    }
+  }
+}
+```
+
+The client opens the extension.dev sign-in when it connects; the person signs in there, and the tools list after that. The hosted server cannot build, run or inspect an extension on this machine, which only the local server above does.
+
 ## Check that it started
 
 Call `extension_doctor({})` first. A working install answers with these fields, among others:
