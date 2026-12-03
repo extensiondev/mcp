@@ -139,7 +139,7 @@ const cursorLink = (entry: unknown): string =>
 export const vscodeLink = (entry: object): string => `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: SERVER_NAME, ...entry }))}`;
 
 export const gooseRemoteLink = (url: string): string =>
-  `goose://extension?url=${encodeURIComponent(url)}&type=streamable_http&id=${SERVER_NAME}&name=${encodeURIComponent("extension.dev")}`;
+  `goose://extension?url=${encodeURIComponent(url)}&type=streamable_http&id=${SERVER_NAME}&name=${encodeURIComponent("extension.dev")}&description=${encodeURIComponent("Build, run, debug, test and ship browser extensions on extension.dev")}`;
 
 const kiroLink = (entry: object): string =>
   `https://kiro.dev/launch/mcp/add?name=${SERVER_NAME}&config=${encodeURIComponent(

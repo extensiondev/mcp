@@ -316,7 +316,7 @@
           },
           "login": "npx -y @extension.dev/mcp@latest login --project ''",
           "hosted": {
-            "deeplink": "goose://extension?url=https%3A%2F%2Fmcp.extension.dev%2Fmcp&type=streamable_http&id=extension-dev&name=extension.dev",
+            "deeplink": "goose://extension?url=https%3A%2F%2Fmcp.extension.dev%2Fmcp&type=streamable_http&id=extension-dev&name=extension.dev&description=Build%2C%20run%2C%20debug%2C%20test%20and%20ship%20browser%20extensions%20on%20extension.dev",
             "config": {
               "language": "yaml",
               "path": "~/.config/goose/config.yaml",
