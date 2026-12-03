@@ -19,7 +19,7 @@ const DEFAULT_CATALOG_URL = `${PROD_ORIGINS.registry}/extension-dev/catalog/late
 
 const CATALOG_SCHEMA = "templates-catalog/v1";
 
-export const PINNED_COMMIT = "255e7b57c6be400bde4ed8744257bc64e27e4012";
+export const PINNED_COMMIT = "c361968af29397402685fb6b094f55c6a28e206d";
 
 const CHANNEL_CACHE_TTL_MS = 5 * 60 * 1000;
 
