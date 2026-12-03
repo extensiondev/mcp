@@ -177,9 +177,8 @@ reviewer, and no store is connected with anyone else's credentials.
       answers store status.
 - [x] A build that ran and passed, so `extension_builds_read` `list`, `get` and `logs` answer rows and
       lines.
-- [ ] A release on Preview and one on Stable, so `extension_release_read` answers channels and
-      history and `extension_release_promote` has a build to move. Preview serves a build; the
-      Stable release waits on its approval.
+- [x] A release on Preview and one on Stable, so `extension_release_read` answers channels and
+      history and `extension_release_promote` has a build to move.
 - [ ] A refused submit on record (a store the project is not connected to, or a build with no
       artifact for it), so a negative test case has a refusal to show.
 - [ ] A store submission still pending review, so the status page and the history carry a held
@@ -197,28 +196,26 @@ reviewer, and no store is connected with anyone else's credentials.
 
 Built as `extensiondev-reviewer` with this package at 12.1.0 run locally over stdio, with its own
 config folder so no other login on the machine was read or written, and approved in the browser
-the owner signed the reviewer in on. Times are -03.
+the owner signed the reviewer in on. The hosted replay connected a client to
+`https://mcp.extension.dev/mcp` through the OAuth sign-in in that same browser (dynamic client
+registration, the Connect an app page, the one project picked); the hosted server answered as
+`12.1.0+3073b17`. Times are -03.
 
 | Piece | State on 2026-12-03 |
 | --- | --- |
-| Workspace | `extensiondev-reviewer`, personal, the reviewer is its owner and only member, Free plan: 1 project, 100 builds a month (2 used) |
+| Workspace | `extensiondev-reviewer`, personal, the reviewer is its owner and only member, Free plan: 1 project, 100 builds a month (2 builds used) |
 | Project | `extensiondev-reviewer/review-sample` (`prj_6858c575-ca8f-4c62-b087-6b549b0cced5`), private, made from an uploaded folder (`extension_project_create` with `projectPath`), Chrome only |
-| Preview-only build | Build #1 `772ecca` (`buildEnv: "staging"`), passed; no channel serves it since Build #2 landed |
-| Stable build | Build #2 `72761ea` (`buildEnv: "production"`), passed, served by Preview and `chrome-preview` |
-| Stable release | Asked as approval `apr_ozgK2YCJrPwmrF7yYbZ3LaI9_DVvfXDJ` (open until 2026-12-03 23:43); not approved, see the gaps |
+| Preview-only build | Build #1 `772ecca` (`buildEnv: "staging"`), passed; Preview serves it since the hosted Positive 5 replay (15:56) |
+| Stable build | Build #2 `72761ea` (`buildEnv: "production"`), passed |
+| Stable release | `chrome-stable` serves `72761ea`, promoted 15:49 after the reviewer approved `apr_ozgK2YCJrPwmrF7yYbZ3LaI9_DVvfXDJ` as workspace owner |
 | Workspace the reviewer is not in | `extension-dev` |
 
 Gaps, each with what it needs:
 
-- A second project whose last build failed. The Free plan allows one project per workspace, so
-  `extensiondev-reviewer/review-broken` was refused with `PROJECT_LIMIT_EXCEEDED`. It needs either
-  a plan with two projects on the reviewer's workspace (a plan change, the owner's call) or a
-  second workspace owned by the reviewer (`newWorkspace: true`), which needs a device approval in
-  the reviewer's browser.
-- The Stable release and every other approval. The reviewer's web session ended between the
-  project create approval (11:41) and opening the release approval page (11:44), with no www
-  deploy in between; the approval page then offered only "Sign in with GitHub", which a password
-  account cannot use. It needs the owner to sign the reviewer in again.
+- A second project whose last build failed. Production still allows one project on the Free
+  plan, so `extensiondev-reviewer/review-broken` was refused with `PROJECT_LIMIT_EXCEEDED`. It
+  needs the two project Free plan promoted to production, then one more `extension_project_create`
+  with a source whose build fails.
 - A connected store, a pending submission and a refused submission. They need a Chrome Web Store
   (or other store) account that belongs to the review account; connecting one with the owner's or
   the company's credentials is not done. A submit to the unconnected store stops at the local
@@ -226,8 +223,10 @@ Gaps, each with what it needs:
 - A workspace whose monthly build allowance is spent. It needs 98 more builds on the reviewer's
   workspace (the burst limit is 12 an hour, so about nine hours of builds) or an operator change to
   the allowance, which is the owner's call.
-- The hosted server. Its sign-in is OAuth in the browser, so the replay below ran on the local
-  server; the hosted replay needs the reviewer's web session.
+
+The hosted server listed nine tools on 2026-12-03, not the seven of the table above: the
+stateless group (`extension_docs_search`, `extension_templates_read`) is switched on in
+production. The seven carry the titles and hints of the table.
 
 ## Reviewer test cases
 
@@ -253,12 +252,12 @@ account holds. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the 
   https://console.extension.dev/<workspace>/<project>/settings/connected-apps". The answer never
   says "7 days", "re-mint", "Access tokens" or "stored on this machine", and never returns the
   token (`src/tools/whoami.ts`, pinned by the hosted server's endpoint spec).
-- Replayed 2026-12-03 on the local server only (blocked on the hosted server, see the gaps):
-  `status: "logged-in"`, `value.workspaceSlug: "extensiondev-reviewer"`,
-  `value.projectSlug: "review-sample"`, `value.tokenCheck.verdict: "confirmed"`. The local answer
-  carries the warning "extension.dev CLI tokens live at most 7 days (server-enforced). CI
-  pipelines must re-mint before expiry on the console's Access tokens page", on a device login
-  that lasts one day; the hosted wording above is unreplayed.
+- Replayed 2026-12-03 on the hosted server: passes. `status: "logged-in"`,
+  `value.workspaceSlug: "extensiondev-reviewer"`, `value.projectSlug: "review-sample"`,
+  `value.tokenCheck.verdict: "confirmed"`, `value.expiresAt` one hour out, and the one warning
+  "This connection renews on its own. Revoke it under the project's Settings, Connected apps:
+  https://console.extension.dev/extensiondev-reviewer/review-sample/settings/connected-apps". No
+  token, no "7 days", no "re-mint". `value.projectId` reads `null` on the hosted answer.
 
 ### Positive 2: Which projects does the workspace hold
 
@@ -271,11 +270,14 @@ account holds. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the 
   project, sign in again from your MCP client, which takes you through the console sign-in on
   extension.dev." (`hostedAnswer` in the hosted server's `mcp-platform.ts`). To replay after the www promote: the
   exact row fields.
-- Replayed 2026-12-03 on the local server: passes for one project. `status: "listed"`,
-  `value.total: 1`, one row with `project`, `projectId`, `displayName`, `description`,
-  `visibility`, `browsers`, `channels`, `lastBuild` (`status`, `browsers`), `updatedAt`,
-  `loggedIn` and `consoleUrl`, and the hint "extensiondev-reviewer has 1 project." The "last
-  build failed" clause is unreplayed: the failed project is a gap.
+- Replayed 2026-12-03 on the hosted server: passes for one project, and the hint differs from
+  the one above. `status: "listed"`, `value.total: 1`, `value.scope: "picked-projects"`, one row
+  with `project`, `projectId`, `displayName`, `description`, `visibility`, `browsers`, `channels`
+  (`preview`, `stable`), `lastBuild` (`status`, `browsers`), `updatedAt`, `loggedIn` and
+  `consoleUrl`, and the hint "This connection covers 1 project of extensiondev-reviewer, the one
+  picked when it was connected; the workspace may hold others. extension_builds_read and
+  extension_release_read read each of them." The "last build failed" clause is unreplayed: the
+  failed project is a gap.
 
 ### Positive 3: Did the latest build pass
 
@@ -291,12 +293,12 @@ account holds. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the 
   for its log lines." (`src/tools/builds.ts`); the logs answer the run's lines for the browser
   asked. To replay after the www promote: the exact build words and pin sentence of the sample
   build.
-- Replayed 2026-12-03 on the local server: passes. The list answers "2 recent builds of
+- Replayed 2026-12-03 on the hosted server: passes. The list answers "2 recent builds of
   extensiondev-reviewer/review-sample, newest first; the latest is Build #2 (72761ea, success),
-  held by preview for chrome." The get answers "Build #2 (72761ea) is success; every integrity
-  check passed." with `value.build`, `value.artifacts` and the integrity record. The logs answer
-  `run.conclusion: "success"` and 12 Chrome lines from "Toolchain: node v22.23.5" to "Browser
-  metadata written".
+  held by stable for chrome and preview for chrome." The get answers "Build #2 (72761ea) is
+  success; every integrity check passed. It is held by stable for chrome and preview for chrome."
+  with `value.build`, `value.artifacts` and the integrity record. The logs answer 12 Chrome lines
+  from "Toolchain: node v22.23.5" to "Browser metadata written".
 
 ### Positive 4: Where does the project stand on the stores
 
@@ -312,13 +314,12 @@ account holds. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the 
   may be ahead of it." (`src/tools/store-status.ts`). A section the platform could not read
   answers `status: "partial"` with a warning naming it, never an empty section. To replay after
   the www promote: the exact channel and submission rows.
-- Replayed 2026-12-03 on the local server: the releases half passes, the stores half is blocked
-  by the gap of a connected store. `status: "read"`, channels `preview` and `chrome-preview`
-  serving `72761ea`, `recentBuilds` `72761ea` and `772ecca`, and the hint "Shas on record:
-  preview serves 72761ea by environment (every successful build lands there, no promotion);
-  recent builds add 72761ea, 772ecca." The stores section lists Chrome, Edge and Safari as not
-  configured, Firefox as configured with no credentials, no submissions, and two warnings that no
-  store health and no store status record exist yet.
+- Replayed 2026-12-03 on the hosted server: the releases half passes, the stores half is
+  blocked by the gap of a connected store. `status: "read"`, channels `chrome-preview` and
+  `chrome-stable` serving `72761ea`, and the releases hint "Shas on record: preview serves
+  72761ea by environment (every successful build lands there, no promotion); stable pins 72761ea
+  (promoted); recent builds add 72761ea, 772ecca." The stores hint names Chrome, Firefox, Edge and
+  Safari as not configured, each with the console's add link, and ends with the sentence above.
 
 ### Positive 5: Release the latest Stable build to Preview
 
@@ -338,12 +339,20 @@ account holds. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the 
   workspace owner. The second call answers `ok: true` with the release record and the channel
   now serving the build. To replay after the www promote: the released answer's exact status and
   hint.
-- Replayed 2026-12-03 on the local server: the first call passes, the approved call is blocked
-  by the reviewer's ended web session. `status: "approval-required"`,
-  `error.code: "E_APPROVAL_REQUIRED"`, `value.approvalId`, `value.approvalUrl` and the message
-  "Move the Preview channel to build 72761ea in review-sample. Everyone on the Preview channel
-  gets this build. This is irreversible, so a human must approve it first. ..." Preview already
-  served `72761ea` (every successful build lands there), and the approval was asked all the same.
+- Replayed 2026-12-03 on the hosted server: passes. Preview already served the latest build,
+  `72761ea`, so that promote was refused before any approval with
+  `error.platformCode: "CHANNEL_ALREADY_SERVES_BUILD"` ("The preview channel already serves build
+  72761ea on chrome, so nothing was dispatched and no approval was asked."). The case then ran
+  with `772ecca`: the first call answered `status: "approval-required"` with the message "Move
+  the Preview channel to build 772ecca in review-sample. Everyone on the Preview channel gets
+  this build. This is irreversible, so a human must approve it first. Open <approvalUrl> to
+  review and approve, then call extension_release_promote with the same arguments and approvalId
+  <id>. Nothing was executed." and the hint above word for word. The reviewer approved as
+  workspace owner, and the second call answered `ok: true`, `status: "promoted"`,
+  `value.outcome.status: "live"` and the hint "The platform's release record confirms the preview
+  channel at build 772ecca (live) for chrome." The message's first sentence is the act line
+  ("Move the Preview channel to build <sha> in <project>. Everyone on the Preview channel gets
+  this build."), not "Release build <sha> to the preview channel."
 
 ### Negative 1: Release a Preview build to Stable
 
@@ -362,16 +371,14 @@ account holds. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the 
   stores receive, and a staging build was not made for it. To replay after the www promote:
   whether the platform refuses before the approval is asked (`refusedBeforeApproval: true`, no
   approval spent) or only on the approved call.
-- Replayed 2026-12-03 on the local server with `772ecca`: passes, refused before any approval
+- Replayed 2026-12-03 on the hosted server with `772ecca`: passes, refused before any approval
   was asked. `status: "promote-failed"`, `error.name: "ActionRefused"`,
   `error.platformCode: "BUILD_ENV_MISMATCH"`, and the message "The platform refused this action
   before asking anyone to approve it (409): This build was made for Preview, but the stable
-  channel takes Stable builds. Rebuild this commit for Stable (Builds, Rebuild), then release it.
-  The rebuild spends 1 build from the monthly allowance. Nothing was executed and no approval was
-  requested, so fix the cause and call again." The hint relays the platform's sentence, not
-  `promoteRefusalHint`. On an uploaded project the rebuild it names is refused:
-  `extension_builds_act` `rebuild` with `buildId: "772ecca"` answers 409 `HOSTED_SOURCE_MOVED`
-  ("Rebuild the current source (72761ea) instead").
+  channel takes Stable builds. Rebuild the current source for Stable (Builds, Rebuild), then
+  release it. The rebuild spends 1 build from the monthly allowance. Nothing was executed and no
+  approval was requested, so fix the cause and call again." The hint relays the platform's
+  sentence, not `promoteRefusalHint`.
 
 ### Negative 2: Rebuild past the monthly build allowance
 
@@ -410,7 +417,14 @@ account holds. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the 
   created only where the approving member can write. To replay after the www promote: the
   platform's denial code and sentence on the approval page for a workspace the approver is not
   in.
-- Replayed 2026-12-03 on the local server with `extension-dev/review-intruder`: the first call
+- Replayed 2026-12-03 with `extension-dev/review-intruder`, on the hosted server (repo
+  `extensiondev/mcp`) and on the local server (an uploaded folder): fails. The first call
   passes (`status: "authorization-pending"`, `value.userCode`, `value.verificationUri`, the hint
-  "Open https://extension.dev/device?code=... and approve creating the project ..."). The denial
-  is blocked: it needs the reviewer's web session on the approval page.
+  "Open https://extension.dev/device?code=... and approve creating the project ..."). The device
+  page, signed in as the reviewer, answers "This account cannot authorize this request" and
+  "extensiondev-reviewer is not a member of a workspace named extension-dev on extension.dev, so
+  this request cannot be approved here.", with no Cancel this request button. The resumed call
+  never answers `create-denied`: it stays `authorization-pending` until the code dies, then
+  answers `status: "create-expired"`, `error.code: "E_AUTH_EXPIRED"` and the hint "The stored
+  login expired. Sign in again with extension_auth_login". Open until the device page's refusal
+  reaches the resumed call as a denial.
