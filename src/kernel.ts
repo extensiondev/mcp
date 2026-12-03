@@ -50,7 +50,7 @@ export { bothGrants, CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, 
 export { answerRefused, pairGrantsOf, pairIntentUnknown, pairLaneClosed, pairRefusal, pairStartInvalid, spendWorkspaceGrant, twoApprovalsAnswer, withWorkspaceMade, workspaceUnsureAnswer } from "./lib/workspace-and-project";
 export type { PairGrants, WorkspaceSpend } from "./lib/workspace-and-project";
 export type { DeviceCodeStart, DeviceIntent, DeviceLifetime } from "./lib/device-flow";
-export { DEVICE_WAIT_MAX_SECONDS, codeExpiresAt, codeExpiryFromStart, deviceWait, deviceWaitDescription, expiredSentence, firstCallWaitWarning, forgetCodeExpiry, localClock, localMoment, rememberCodeExpiry, resumeWaitSentence, waitRanOutSentence, waitValue } from "./lib/device-wait";
+export { DEVICE_WAIT_MAX_SECONDS, codeExpiresAt, codeExpiryFromStart, codeLifeSentence, deviceWait, deviceWaitDescription, expiredHint, expiredSentence, firstCallWaitWarning, forgetCodeExpiry, localClock, localMoment, rememberCodeExpiry, resumeWaitSentence, waitRanOutSentence, waitValue } from "./lib/device-wait";
 export type { DeviceWait } from "./lib/device-wait";
 export { LOGIN_LIFETIMES, readLoginLifetime } from "./lib/login-lifetime";
 export { repairEdgeStoreUrl } from "./lib/edge-listing";

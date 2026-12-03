@@ -157,6 +157,18 @@ export function resumeWaitSentence(tool: string, expiresAt: string | null, extra
   }.`;
 }
 
+function lifeWords(seconds: number): string {
+  if (seconds > 0 && seconds % 60 === 0) return `${seconds / 60} minute${seconds === 60 ? "" : "s"}`;
+
+  return `${seconds} s`;
+}
+
+export function codeLifeSentence(tool: string, expiresInSeconds: number, extra = ""): string {
+  const life = Math.max(0, Math.floor(expiresInSeconds));
+
+  return `The code expires ${lifeWords(life)} from now and the approval dies with it. Show the link, then call ${tool} again with this deviceCode${extra} and waitSeconds: ${Math.min(DEVICE_WAIT_MAX_SECONDS, life)} so that one call blocks until the owner approves and answers the result.`;
+}
+
 export function waitRanOutSentence(args: {
   tool: string;
   wait: DeviceWait;
@@ -180,6 +192,10 @@ export function waitRanOutSentence(args: {
 
 export function expiredSentence(tool: string, said: string, extra = ""): string {
   return `${said ? `${said} ` : ""}The code is dead and the approval with it, so a new code is needed: call ${tool} again without deviceCode${extra}, show the owner the new link, and resume with waitSeconds so the approval is read in the same call.`;
+}
+
+export function expiredHint(tool: string, extra = ""): string {
+  return `A new code is needed: call ${tool} again without deviceCode${extra}, then show the owner the new link. No stored login is involved, so there is nothing to sign in again.`;
 }
 
 export function firstCallWaitWarning(tool: string, bound: number): string {

@@ -133,6 +133,13 @@ function mtimeOf(file: string): string | null {
  * a refusal is where an agent asks which build answered, and refusals are
  * few enough that the stamp costs little there.
  */
+function builtAtOf(file: string, compiledAt: string): string | null {
+  const mtime = mtimeOf(file);
+  if (!compiledAt || Number.isNaN(Date.parse(compiledAt))) return mtime;
+
+  return !mtime || mtime < compiledAt ? compiledAt : mtime;
+}
+
 export function createServerStamp(entry: string): {
   entry: string;
   stamp: () => ServerStamp;
@@ -140,7 +147,8 @@ export function createServerStamp(entry: string): {
   apply: (result: string) => string;
   brand: (result: string) => string;
 } {
-  const loadedAt = mtimeOf(entry);
+  const compiledAt = process.env.EXTENSION_MCP_COMPILED_AT ?? "";
+  const loadedAt = builtAtOf(entry, compiledAt);
   const startedAt = processStartedAt();
   let introduced = false;
 
@@ -163,7 +171,7 @@ export function createServerStamp(entry: string): {
   };
 
   const rebuiltSince = (): string | null => {
-    const now = mtimeOf(entry);
+    const now = builtAtOf(entry, compiledAt);
 
     return now && loadedAt && now > loadedAt ? now : null;
   };

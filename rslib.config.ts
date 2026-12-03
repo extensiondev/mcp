@@ -43,6 +43,7 @@ export default defineConfig({
   source: {
     define: {
       "process.env.EXTENSION_MCP_BUILD_ID": JSON.stringify(readBuildId(__dirname)),
+      "process.env.EXTENSION_MCP_COMPILED_AT": JSON.stringify(new Date().toISOString()),
     },
   },
   lib: [

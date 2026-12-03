@@ -154,6 +154,7 @@ export const ENVIRONMENT_VARIABLES: EnvironmentVariable[] = [
   { name: "EXTENSION_TEMPLATES_COMMIT", internal: true, why: "template catalog development override" },
   { name: APPROVAL_GATE_ENV, internal: true, why: "approval gate test switch" },
   { name: "EXTENSION_MCP_BUILD_ID", internal: true, why: "written at compile time" },
+  { name: "EXTENSION_MCP_COMPILED_AT", internal: true, why: "written at compile time" },
   { name: "EXTENSION_OUTPUT", internal: true, why: "set by the server for the engine it runs" },
   { name: "EXTENSION_CREATE_TEMPLATE_REF", internal: true, why: "set by the server for the scaffold it runs" },
 ];

@@ -55,6 +55,7 @@ import {
   deviceWait,
   deviceWaitDescription,
   DEVICE_WAIT_MAX_SECONDS,
+  expiredHint,
   expiredSentence,
   firstCallWaitWarning,
   forgetCodeExpiry,
@@ -798,6 +799,7 @@ async function finishFromPoll(
         ),
         "create-expired",
         "E_AUTH_EXPIRED",
+        expiredHint("extension_project_create", " and the same arguments"),
       );
     }
 

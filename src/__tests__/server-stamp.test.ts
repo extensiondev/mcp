@@ -64,6 +64,28 @@ describe("every platform answer says which server answered", () => {
     expect(JSON.parse(stamp.apply(refusal)).value.server).toMatchObject({ version, pid: process.pid });
   });
 
+  it("answers the compile time as builtAt when a deployment rewrote the file's mtime to an older fixed instant", () => {
+    const file = entryFile();
+    fs.utimesSync(file, new Date(1540000000000), new Date(1540000000000));
+
+    const previous = process.env.EXTENSION_MCP_COMPILED_AT;
+
+    try {
+      process.env.EXTENSION_MCP_COMPILED_AT = "2026-12-03T18:00:00.000Z";
+      const deployed = createServerStamp(file);
+
+      expect(deployed.stamp().builtAt).toBe("2026-12-03T18:00:00.000Z");
+      expect(deployed.rebuiltSince()).toBeNull();
+
+      process.env.EXTENSION_MCP_COMPILED_AT = "2026-10-20T09:59:00.000Z";
+
+      expect(createServerStamp(entryFile()).stamp().builtAt).toBe("2026-10-20T10:00:00.000Z");
+    } finally {
+      if (previous === undefined) delete process.env.EXTENSION_MCP_COMPILED_AT;
+      else process.env.EXTENSION_MCP_COMPILED_AT = previous;
+    }
+  });
+
   it("warns to reconnect once when the file on disk is newer than the one running", () => {
     const file = entryFile();
     const stamp = createServerStamp(file);

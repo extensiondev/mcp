@@ -34,6 +34,7 @@ import {
   deviceWait,
   deviceWaitDescription,
   DEVICE_WAIT_MAX_SECONDS,
+  expiredHint,
   expiredSentence,
   firstCallWaitWarning,
   forgetCodeExpiry,
@@ -376,6 +377,7 @@ async function finishFromPoll(
         expiredSentence(COMMAND, poll.message || "The device code has expired or is unknown."),
         "create-expired",
         "E_AUTH_EXPIRED",
+        expiredHint(COMMAND, SAME_ARGUMENTS),
       );
     }
 

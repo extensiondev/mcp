@@ -831,6 +831,9 @@ describe("extension_project_create", () => {
     expect(out.error.message).toContain("fifteen minutes");
     expect(out.error.message).toContain("no project was created");
     expect(out.error.message).toContain("without the old deviceCode");
+    expect(out.error.hint).toContain("call extension_project_create again without deviceCode and the same arguments");
+    expect(out.error.hint).not.toContain("extension_auth_login");
+    expect(out.hint).toBe(out.error.hint);
   });
 
   it("relays the server's closed-lane message verbatim", async () => {
