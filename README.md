@@ -129,7 +129,7 @@ Any other MCP client takes the same `.mcp.json` block, and goose, OpenCode, Amp 
 
 | | Build a browser extension with | Ask your agent |
 | --- | --- | --- |
-| <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/react.svg" width="24" height="24" alt=""> | **React** (11 templates) | "Create a React side panel extension and run it in Chrome" |
+| <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/react.svg" width="24" height="24" alt=""> | **React** (12 templates) | "Create a React side panel extension and run it in Chrome" |
 | <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/preact.svg" width="24" height="24" alt=""> | **Preact** (6 templates) | "Build a Preact new tab page with a router and test it in Firefox" |
 | <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/vue.svg" width="24" height="24" alt=""> | **Vue** (6 templates) | "Make a Vue popup that saves notes to chrome.storage" |
 | <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/svelte.svg" width="24" height="24" alt=""> | **Svelte** (6 templates) | "Scaffold a Svelte content script that highlights links" |
