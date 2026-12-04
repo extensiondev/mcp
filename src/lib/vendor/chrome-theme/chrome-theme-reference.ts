@@ -76,7 +76,7 @@ export const CHROME_THEME_COLOR_KEYS: Record<string, ChromeThemeColorKeyInfo> =
     ntp_section: {
       status: "alias",
       aliasFor: "ntp_header",
-      note: "Legacy fallback only when ntp_header is absent (browser_theme_pack.cc:1243-1250 at 157.0.8103.0).",
+      note: "Legacy fallback only when ntp_header is absent, and the one key Chromium compares exactly, so NTP_Section is not read (browser_theme_pack.cc:1243-1250 at 157.0.8103.0).",
     },
     tab_text_inactive: { status: "dropped" },
     tab_text_incognito: { status: "dropped" },
@@ -117,6 +117,40 @@ export const CHROME_THEME_PROPERTY_KEYS = [
   "ntp_background_repeat",
   "ntp_logo_alternate",
 ] as const;
+
+export function foldChromeThemeKey(key: string): string {
+  return key.replace(/[A-Z]+/g, (run) => run.toLowerCase());
+}
+
+export function chromeThemeEntries<T>(
+  section: Record<string, T> | null | undefined,
+): Array<{ key: string; name: string; value: T }> {
+  if (!section || typeof section !== "object" || Array.isArray(section)) {
+    return [];
+  }
+
+  return Object.keys(section)
+    .sort()
+    .map((key) => ({
+      key,
+      name: foldChromeThemeKey(key),
+      value: section[key] as T,
+    }));
+}
+
+export function chromeThemeColorKeyInfo(
+  key: string,
+): ChromeThemeColorKeyInfo | undefined {
+  const name = foldChromeThemeKey(key);
+
+  if (!Object.prototype.hasOwnProperty.call(CHROME_THEME_COLOR_KEYS, name)) {
+    return undefined;
+  }
+
+  const info = CHROME_THEME_COLOR_KEYS[name];
+
+  return info?.status === "alias" && key !== name ? undefined : info;
+}
 
 export const CHROME_THEME_DEFAULTS = {
   frame: "#dee1e6",

@@ -39,9 +39,10 @@ import {
   CHROME_TAB_FOREGROUND_CONTRAST,
   CHROME_TAB_INACTIVE_WINDOW_FG_BLEND,
   CHROME_TAB_SURFACE_BLENDS,
-  CHROME_THEME_COLOR_KEYS,
   CHROME_THEME_DEFAULTS,
   CHROME_THEME_DEFAULT_TINTS,
+  chromeThemeColorKeyInfo,
+  chromeThemeEntries,
 } from "./chrome-theme-reference";
 
 export interface ChromeThemeManifestTheme {
@@ -124,13 +125,41 @@ export function parseManifestColorValue(
   return { color: rgba(r as number, g as number, b as number, a) };
 }
 
-function parseManifestColors(
+/* @invariant
+ * THEME KEYS MATCH WITHOUT REGARD TO ASCII CASE, AND OF TWO SPELLINGS OF ONE
+ * KEY THE ONE THAT SORTS LAST BY BYTE WINS, WHATEVER THE MANIFEST'S ORDER.
+ * SOURCE-READ at refs/tags/157.0.8103.0: colors, tints and display
+ * properties resolve a key through GetIdForString and images through
+ * GetPersistentIDByName, both base::EqualsCaseInsensitiveASCII
+ * (browser_theme_pack.cc:171, :311). Each section is walked as a sorted
+ * dictionary and every value that parses is written over the one before it,
+ * while a value that does not parse writes nothing (:1141-1164, :1200-1254,
+ * :1269-1289, :1314, :1339). ntp_section alone is compared exactly (:1243)
+ * and yields to any ntp_header, which always sorts before it. The property
+ * values fold too (theme_properties.cc:148-179).
+ * OBSERVED headless on Chromium 157.0.8103.0, 2026-12-03, in
+ * chrome://theme/colors.css and on the New Tab page. colors: Frame 200,10,10
+ * paints frame-active c80a0a; beside frame 10,10,200 it paints 0a0ac8 in
+ * either order, beside FRAME 10,10,200 it paints c80a0a, and beside a frame
+ * of 300,0,0 it paints c80a0a. NTP_Section leaves new-tab-page-header at
+ * 969696 where ntp_section sets it, and ntp_section sets it beside an
+ * ntp_header of 300,0,0. tints: Frame shifts frame-active to ecf0eb as frame
+ * does, and frame wins beside it. images: Theme_NTP_Background serves its
+ * 40x30 file as IDR_THEME_NTP_BACKGROUND, and theme_ntp_background's 50x20
+ * wins beside it. properties: NTP_Background_Alignment, NTP_Background_Repeat
+ * and the values "Bottom LEFT" and "Repeat-X" place the background left
+ * bottom repeating on x, NTP_Logo_Alternate 0 turns new-tab-page-logo from
+ * ffffff to eeeeee, the lowercase key wins beside either, a lowercase value
+ * of the wrong type leaves the other spelling standing, and an
+ * ntp_logo_alternate of 0.5 is not read.
+ */
+export function parseManifestColors(
   colors: Record<string, number[]> | undefined,
-  ignoredKeys: ResolvedChromeTheme["ignoredKeys"],
+  ignoredKeys: ResolvedChromeTheme["ignoredKeys"] = [],
 ): Map<string, RgbaColor> {
   const out = new Map<string, RgbaColor>();
-  if (!colors) return out;
-  for (const [key, value] of Object.entries(colors)) {
+  const written = new Map<string, string>();
+  for (const { key, name, value } of chromeThemeEntries(colors)) {
     const parsed = parseManifestColorValue(value);
     if ("reason" in parsed) {
       ignoredKeys.push({ key, reason: parsed.reason });
@@ -138,7 +167,7 @@ function parseManifestColors(
     }
     const color = parsed.color;
 
-    const info = CHROME_THEME_COLOR_KEYS[key];
+    const info = chromeThemeColorKeyInfo(key);
     if (!info) {
       ignoredKeys.push({ key, reason: "unknown key (dropped by Chrome)" });
       continue;
@@ -159,14 +188,19 @@ function parseManifestColors(
       continue;
     }
     if (info.status === "alias" && info.aliasFor) {
-      if (!out.has(info.aliasFor) && !(colors[info.aliasFor] != null)) {
+      if (!out.has(info.aliasFor)) {
         out.set(info.aliasFor, color);
       } else {
         ignoredKeys.push({ key, reason: `superseded by ${info.aliasFor}` });
       }
       continue;
     }
-    out.set(key, color);
+    const earlier = written.get(name);
+    if (earlier !== undefined) {
+      ignoredKeys.push({ key: earlier, reason: `superseded by ${key}` });
+    }
+    written.set(name, key);
+    out.set(name, color);
   }
   return out;
 }
@@ -175,15 +209,36 @@ export function parseManifestTints(
   tints: Record<string, number[]> | undefined,
 ): Map<string, HslTint> {
   const out = new Map<string, HslTint>();
-  if (!tints) return out;
-  for (const [key, value] of Object.entries(tints)) {
+  for (const { name, value } of chromeThemeEntries(tints)) {
     if (!Array.isArray(value) || value.length !== 3) continue;
     const [h, s, l] = value;
     if ([h, s, l].some((channel) => typeof channel !== "number")) continue;
     out.set(
-      key,
+      name,
       makeHslShiftValid({ h: h as number, s: s as number, l: l as number }),
     );
+  }
+  return out;
+}
+
+function foldManifestImages(
+  images: Record<string, string> | undefined,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const { name, value } of chromeThemeEntries(images)) out[name] = value;
+  return out;
+}
+
+function foldManifestProperties(
+  properties: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const { name, value } of chromeThemeEntries(properties)) {
+    const parses =
+      name === "ntp_logo_alternate"
+        ? Number.isInteger(value)
+        : typeof value === "string";
+    if (parses) out[name] = value;
   }
   return out;
 }
@@ -265,7 +320,8 @@ export function resolveChromeTheme(
   const caveats: string[] = [];
   const colors = parseManifestColors(theme.colors, ignoredKeys);
   const tints = parseManifestTints(theme.tints);
-  const images = theme.images ?? {};
+  const images = foldManifestImages(theme.images);
+  const properties = foldManifestProperties(theme.properties);
 
   if (imageAnalysis) {
     for (const [key, color] of Object.entries(imageAnalysis.colors)) {
@@ -373,7 +429,7 @@ export function resolveChromeTheme(
   }
   const ntpText =
     colors.get("ntp_text") ?? parseHexColor(CHROME_THEME_DEFAULTS.ntpText);
-  const logoAlternateRaw = theme.properties?.ntp_logo_alternate;
+  const logoAlternateRaw = properties.ntp_logo_alternate;
   const ntpLogoAlternate: 0 | 1 =
     typeof logoAlternateRaw === "number"
       ? logoAlternateRaw
@@ -543,11 +599,9 @@ export function resolveChromeTheme(
     newTabButtonBackground: toHexColor(tabBackgroundInactiveFrameActive),
     properties: {
       ntpBackgroundAlignment: normalizeAlignment(
-        theme.properties?.ntp_background_alignment,
+        properties.ntp_background_alignment,
       ),
-      ntpBackgroundRepeat: normalizeTiling(
-        theme.properties?.ntp_background_repeat,
-      ),
+      ntpBackgroundRepeat: normalizeTiling(properties.ntp_background_repeat),
     },
     ignoredKeys,
     caveats,

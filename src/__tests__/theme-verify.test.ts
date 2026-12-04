@@ -141,24 +141,33 @@ describe("leg [4] D4 acceptance gap: keys Chrome silently discards", () => {
     expect(finding.detail).toMatch(/incognito/i);
   });
 
-  it("flags a color value out of Chrome's byte range", async () => {
-    const r = await verify({
-      manifest: { ...CLEAN, theme: { colors: { frame: [300, 0, 0] } } },
-    });
-    expect(r.status).toBe("diverged");
-    expect(
-      r.value.findings.some(
-        (f: { key?: string; class: string }) =>
-          f.key === "colors.frame" && f.class === "D4",
-      ),
-    ).toBe(true);
+  it("flags a color value out of Chrome's byte range once, whatever the key's case", async () => {
+    for (const key of ["frame", "Frame"]) {
+      const r = await verify({
+        manifest: { ...CLEAN, theme: { colors: { [key]: [300, 0, 0] } } },
+      });
+      expect(r.status).toBe("diverged");
+      expect(r.value.legs.chromeAccepts.discarded).toEqual([
+        { key: `colors.${key}`, detail: `Chromium discards theme.colors.${key}: channel out of range.` },
+      ]);
+    }
   });
 
   it("reads keys the way Chromium does: ASCII case folds, an image path outside the folder and a -0 channel refuse, a fractional logo flag is discarded", async () => {
     const folded = await verify({ manifest: { ...CLEAN, theme: { colors: { Frame: [1, 2, 3] }, images: { Theme_Frame: "images/frame.png" } } } });
 
-    expect(folded.status).toBe("headless-clean");
-    expect(folded.value.findings).toEqual([]);
+    expect(folded.status).toBe("headless-partial");
+    expect(folded.value.findings.map((f: { class: string }) => f.class)).toEqual(["D3"]);
+    expect(folded.value.findings[0].detail).toContain("frame/toolbar/tab images present");
+    expect(folded.value.legs.chromeAccepts.discarded).toEqual([]);
+    expect(folded.value.legs.chromePaints.resolver.resolved.frameActive).toBe("#010203");
+
+    const collided = await verify({ manifest: { ...CLEAN, theme: { colors: { frame: [10, 10, 200], Frame: [200, 10, 10] } } } });
+
+    expect(collided.value.legs.chromePaints.resolver.resolved.frameActive).toBe("#0a0ac8");
+    expect(collided.value.legs.chromeAccepts.discarded).toEqual([
+      { key: "colors.Frame", detail: "Chromium discards theme.colors.Frame: superseded by frame." },
+    ]);
 
     const refused = await verify({ manifest: { ...CLEAN, theme: { colors: { frame: [-0, 0, 0] }, images: { theme_frame: "../frame.png" } } } });
 

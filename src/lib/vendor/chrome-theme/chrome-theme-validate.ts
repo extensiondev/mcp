@@ -15,10 +15,11 @@
 // ╚══════╝╚═╝     ╚═╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝   ╚═╝    ╚═════╝ ╚═╝  ╚═╝
 
 import {
-  CHROME_THEME_COLOR_KEYS,
   CHROME_THEME_IMAGE_KEYS,
   CHROME_THEME_PROPERTY_KEYS,
   CHROME_THEME_TINT_KEYS,
+  chromeThemeColorKeyInfo,
+  foldChromeThemeKey,
 } from "./chrome-theme-reference";
 
 export type ChromeThemeFindingSeverity = "refusal" | "warning" | "ignored";
@@ -439,7 +440,7 @@ export function discardedProperties(
   const out: Discarded[] = [];
 
   for (const [key, value] of sectionEntries(properties)) {
-    const name = key.toLowerCase();
+    const name = foldChromeThemeKey(key);
 
     if (name === "ntp_logo_alternate" && !isChromeInt(value)) {
       out.push(
@@ -483,7 +484,7 @@ export function chromeThemeIgnoredKeys(theme: unknown): ChromeThemeFinding[] {
   const out: ChromeThemeFinding[] = [];
 
   for (const [key] of sectionEntries(block.colors)) {
-    const status = CHROME_THEME_COLOR_KEYS[key.toLowerCase()]?.status;
+    const status = chromeThemeColorKeyInfo(key)?.status;
 
     if (!status) out.push(ignored("key-unknown", "colors", key));
     if (status === "dropped") out.push(ignored("key-dropped", "colors", key));
@@ -501,7 +502,7 @@ export function chromeThemeIgnoredKeys(theme: unknown): ChromeThemeFinding[] {
 
   for (const [section, known] of listedSections) {
     for (const [key] of sectionEntries(block[section])) {
-      const name = key.toLowerCase();
+      const name = foldChromeThemeKey(key);
 
       if (!known.includes(name)) {
         out.push(ignored("key-unknown", section, key));

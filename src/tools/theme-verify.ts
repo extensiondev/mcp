@@ -10,7 +10,7 @@ import {
   resolveChromeTheme,
   type ChromeThemeManifestTheme,
 } from "../lib/vendor/chrome-theme/chrome-theme-resolve";
-import { CHROME_THEME_COLOR_KEYS } from "../lib/vendor/chrome-theme/chrome-theme-reference";
+import { chromeThemeColorKeyInfo, foldChromeThemeKey } from "../lib/vendor/chrome-theme/chrome-theme-reference";
 import { envelope, okOrRefusal } from "../lib/envelope";
 import {
   chromeThemeIgnoredKeys,
@@ -294,7 +294,7 @@ export async function handler(args: {
   const ignoredKeys = chromeThemeIgnoredKeys(theme);
   const keyed = new Set(ignoredKeys.map(({ slot }) => slot));
   const droppedValues = resolved.ignoredKeys
-    .filter(({ key }) => CHROME_THEME_COLOR_KEYS[key] && !keyed.has(`colors.${key}`))
+    .filter(({ key }) => chromeThemeColorKeyInfo(key) && !keyed.has(`colors.${key}`))
     .map(({ key, reason }) => ({ slot: `colors.${key}`, message: `Chromium discards theme.colors.${key}: ${reason}` }));
   const discarded = [...ignoredKeys, ...droppedValues, ...discardedProperties(declaredProps)].filter(({ slot }) => !refused.has(slot));
 
@@ -309,7 +309,7 @@ export async function handler(args: {
   }
 
   for (const [key, value] of Object.entries(declaredColors)) {
-    if (DERIVABLE_COLOR_KEYS.has(key) && isFabricationBlack(value)) {
+    if (DERIVABLE_COLOR_KEYS.has(foldChromeThemeKey(key)) && isFabricationBlack(value)) {
       findings.push({
         class: "D1",
         severity: "info",
