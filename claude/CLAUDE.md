@@ -1,6 +1,6 @@
 # extension.dev, Claude Code Instructions
 
-You are working on a browser extension project built with the [extension.dev](https://extension.dev) platform, a zero-config cross-browser extension framework.
+You are working on a browser extension project built with the [extension.dev](https://www.extension.dev) platform, a zero-config cross-browser extension framework.
 
 ## Core concepts
 

@@ -1,6 +1,6 @@
 # extension.dev, Claude Code Integration
 
-Drop-in instructions, rules, and example prompts for building browser extensions with the [extension.dev](https://extension.dev) platform using Claude Code.
+Drop-in instructions, rules, and example prompts for building browser extensions with the [extension.dev](https://www.extension.dev) platform using Claude Code.
 
 **Looking for the MCP server?** See the root [`README.md`](../README.md).
 

@@ -85,7 +85,7 @@ The agent scaffolds from a template, starts the dev session, a browser opens wit
 
 `extension_submit` sends a built extension into review at the four stores through extension.dev, which holds your store credentials. It defaults to a dry run, and a real submit waits for a workspace owner to approve that exact act on extension.dev: the server never submits or publishes on its own. Reaching the App Store needs no Mac: the Safari lane signs with keys the platform holds encrypted at rest, under the same approval.
 
-The platform tools need a login once. You approve a code at [extension.dev/device](https://extension.dev/device); the project-scoped token stays on this machine, is never returned to the agent, and its answer states when the login ends. No project yet? Request access at [extension.dev](https://extension.dev).
+The platform tools need a login once. You approve a code at [extension.dev/device](https://www.extension.dev/device); the project-scoped token stays on this machine, is never returned to the agent, and its answer states when the login ends. No project yet? Request access at [extension.dev](https://extension.dev).
 
 ```bash
 npx -y @extension.dev/mcp@latest login --project <workspace>/<project>

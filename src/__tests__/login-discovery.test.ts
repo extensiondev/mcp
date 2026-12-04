@@ -14,7 +14,7 @@ describe("extension_auth login names where the project slug lives", () => {
       "console.extension.dev/<workspace>/<project>",
     );
 
-    expect(result.error.message).toMatch(/extension\.dev\/new/);
+    expect(result.error.message).toContain("www.extension.dev/new");
   });
 
   it("gives a missing project argument the same remedy", async () => {

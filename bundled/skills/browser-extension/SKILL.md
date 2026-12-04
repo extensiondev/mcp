@@ -5,13 +5,13 @@ license: Apache-2.0
 compatibility: Needs extension.dev MCP connected, or Node.js 22.12 or later with npx, and network access.
 metadata:
   author: Cezar Augusto
-  version: "2.0.1"
+  version: "2.0.2"
 ---
 
 # Cross-Browser Extension Development
 
-This skill covers the full lifecycle of a browser extension built on
-[extension.dev](https://extension.dev), powered by the open-source
+This skill covers the lifecycle of a browser extension built on
+[extension.dev](https://www.extension.dev), powered by the open-source
 [Extension.js](https://extension.js.org) framework: scaffold, develop,
 verify in a live browser, build per browser and publish.
 

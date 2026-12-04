@@ -80,7 +80,7 @@ To turn them on, add `"--features=local,platform"` to `args`, restart the server
 extension_auth_login({ project: "<workspace>/<project>" })
 ```
 
-The person approves a code at https://extension.dev/device. The token stays on the machine and is never returned to the agent.
+The person approves a code at https://www.extension.dev/device. The token stays on the machine and is never returned to the agent.
 
 ## Environment variables
 
