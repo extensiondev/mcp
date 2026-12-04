@@ -732,6 +732,7 @@ Verify a Chrome theme manifest, not an extension's: the colors Chrome paints and
 | --- | --- | --- | --- | --- |
 | `manifest` | object | no |  | Theme manifest object; or manifestPath. |
 | `manifestPath` | string | no |  | Path to a theme manifest.json. |
+| `themeEditorUrl` | string | no |  | share.themeEditorUrl from extension_preview_web share:true; the check left for a person then names it. |
 
 ## extension_try
 

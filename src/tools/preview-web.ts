@@ -29,6 +29,7 @@ import { PREVIEW_WEB_LOCAL } from "./preview-web-local";
 import { renderableContentScripts, renderableSurfaces } from "../lib/surface-names";
 import { dropTrailing } from "../lib/linear-text";
 import { jsonReadFailure } from "../lib/manifest-path";
+import { THEME_EDITOR_NOTE, carriesTheme, themeEditorUrl } from "../lib/theme-editor-link";
 
 import type { uploadPreview } from "../lib/preview-upload";
 import type { recordSharedPreview } from "../lib/share-record";
@@ -244,6 +245,7 @@ async function buildShare(
       ? await probeShareCors({ zipUrl: result.data.zipUrl, origin })
       : null;
 
+  const themeEditor = carriesTheme(manifest) ? themeEditorUrl(result.data.artifactId) : null;
   const sharedAt = new Date().toISOString();
   const sharedAtFrom = "this machine's clock at the moment the platform answered, not the platform's record";
   const record = local.recordSharedPreview(projectPath, {
@@ -265,6 +267,7 @@ async function buildShare(
     requested: true,
     ok: true,
     previewUrl,
+    ...(themeEditor ? { themeEditorUrl: themeEditor } : {}),
     artifactId: result.data.artifactId,
     sharedAt,
     ...(result.data.expiresAt ? { expiresAt: result.data.expiresAt } : {}),
@@ -288,7 +291,7 @@ async function buildShare(
         : `keep it: ${record.note}` 
       } To find this link again later, or to pull it back once it has left this conversation, run extension_shares_read: it lists every link this token has shared with its live or dead state, and extension_shares_manage revokes one by artifactId or by pasting any of its URLs.${ 
       result.data.zipUrl ? ` ${ZIP_URL_REDIRECT_NOTE}` : "" 
-      }${record.warning ? ` ${record.warning}` : ""}${leftOutNote(result.data.leftOut.secrets)}`,
+      }${record.warning ? ` ${record.warning}` : ""}${leftOutNote(result.data.leftOut.secrets)}${themeEditor ? ` ${THEME_EDITOR_NOTE}` : ""}`,
   };
 }
 

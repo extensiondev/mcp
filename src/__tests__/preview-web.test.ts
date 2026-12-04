@@ -279,6 +279,23 @@ describe("extension_preview_web", () => {
       expect(local.recordSharedPreview).toHaveBeenCalledWith("/work/widget", expect.objectContaining({ previewUrl: out.value.share.previewUrl }));
     });
 
+    it("answers a theme editor link beside the preview link only when the shared build carries a theme", async () => {
+      const themed = linkLocal();
+      themed.readManifest.mockImplementation(() => ({ ...MANIFEST, theme: { colors: { frame: [0, 0, 0] } } }));
+      const plain = linkLocal();
+      const share = async (local: ReturnType<typeof linkLocal>) =>
+        JSON.parse(await previewWebWith({ projectPath: "/work/widget", share: true, probe: false }, local)).value.share;
+
+      const withTheme = await share(themed);
+      const withoutTheme = await share(plain);
+
+      expect(withTheme.themeEditorUrl).toBe("https://themes.extension.dev/?artifact=gen_link&source=mcp");
+      expect(withTheme.note).toContain("themeEditorUrl opens this theme in the theme editor");
+      expect(withTheme.note.slice(withTheme.note.indexOf("themeEditorUrl"))).not.toContain("extension.dev");
+      expect(withoutTheme).not.toHaveProperty("themeEditorUrl");
+      expect(withoutTheme.note).not.toContain("themeEditorUrl");
+    });
+
     it("answers an unknown surface plainly before it builds or uploads anything", async () => {
       const local = linkLocal();
       const out = JSON.parse(await previewWebWith({ projectPath: "/work/widget", surface: "inspect", share: true }, local));

@@ -3249,6 +3249,12 @@
           "type": "string",
           "required": false,
           "description": "Path to a theme manifest.json."
+        },
+        {
+          "name": "themeEditorUrl",
+          "type": "string",
+          "required": false,
+          "description": "share.themeEditorUrl from extension_preview_web share:true; the check left for a person then names it."
         }
       ]
     },

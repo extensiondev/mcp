@@ -23,6 +23,7 @@ import {
 } from "../lib/theme-manifest-discards";
 import { engineManifestView } from "../lib/engine-manifest-view";
 import { readManifestFile } from "../lib/manifest-path";
+import { readThemeEditorLink } from "../lib/theme-editor-link";
 
 const COMMAND = "extension_theme_verify";
 
@@ -42,6 +43,11 @@ export const schema = {
         type: "string",
         description:
           "Path to a theme manifest.json.",
+      },
+      themeEditorUrl: {
+        type: "string",
+        description:
+          "share.themeEditorUrl from extension_preview_web share:true; the check left for a person then names it.",
       },
     },
     required: [],
@@ -127,8 +133,23 @@ function coerceInput(raw: unknown): {
 export async function handler(args: {
   manifest?: Record<string, unknown>;
   manifestPath?: string;
+  themeEditorUrl?: string;
 }): Promise<string> {
   let raw: unknown;
+  const editor = readThemeEditorLink(args.themeEditorUrl);
+
+  if (!editor.ok) {
+    return envelope({
+      ok: false,
+      command: COMMAND,
+      status: "bad-request",
+      error: {
+        code: "E_BAD_REQUEST",
+        name: "InputError",
+        message: "themeEditorUrl is not a theme editor link. Pass the share.themeEditorUrl extension_preview_web share:true answered, or leave it out.",
+      },
+    });
+  }
 
   if (args.manifestPath) {
     const read = readManifestFile(args.manifestPath);
@@ -341,8 +362,10 @@ export async function handler(args: {
   const attended = [
     {
       leg: "app-shows",
-      proves: "the themes.extension.dev app renders exactly resolve(manifest)",
-      how: "open the theme in the theme editor at themes.extension.dev and compare its preview with the colors above",
+      proves: "the theme editor renders exactly the colors resolved above",
+      how: editor.url
+        ? `open ${editor.url} in a browser and compare the theme editor's preview with the colors above`
+        : "share the built theme with extension_preview_web share:true, open the share.themeEditorUrl it answers in a browser, and compare the theme editor's preview with the colors above",
     },
     {
       leg: "chrome-paints (real pixels)",
@@ -380,7 +403,7 @@ export async function handler(args: {
         appShows: {
           status: "needs-attended",
           detail:
-            "Not run here (needs a browser). The app self-verifies app == resolve(manifest) via the seed door.",
+            "Not run here (needs a browser). A person opens the theme in the theme editor and compares its preview with the resolved colors; how says where.",
           how: attended[0].how,
         },
         manifestSays: {

@@ -73,6 +73,7 @@ export type { PackageScope } from "./lib/package-address";
 export { PLATFORM_DISPATCH_TIMEOUT_MS, bearerFetch, platformFetch, withoutRedirects } from "./lib/platform-fetch";
 export { PLATFORM_HOLD_CODE, PLATFORM_HOLD_STATUS, PLATFORM_HOLD_STILL_WORKS, allowanceRefusal, allowanceValue, closedForOf, closedForThisAccount, laneClosedFacts, laneClosedHint, platformHoldEnvelope, platformHoldMessage, pricedRefusal, readPlatformCode, readPlatformMessage, refusedAtApproval, sawPlatformHold, templatesOrigin } from "./lib/platform-hold";
 export type { CreatePrefill } from "./lib/platform-hold";
+export { THEME_EDITOR_NOTE, THEME_EDITOR_SOURCE, carriesTheme, themeEditorUrl } from "./lib/theme-editor-link";
 export { earlierSubmissions, findStoreSubmission, readPlatformStoreRecords, readStoreSubmissionById } from "./lib/platform-store-records";
 export type { StoreHistoryEntry, SubmissionLookup } from "./lib/platform-store-records";
 export type { uploadPreview } from "./lib/preview-upload";

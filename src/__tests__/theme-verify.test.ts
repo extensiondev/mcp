@@ -51,9 +51,23 @@ describe("happy path is honest about what it did NOT verify", () => {
     expect(r.value.legs.appShows.status).toBe("needs-attended");
     expect(r.value.legs.chromePaints.realPaint.status).toBe("needs-attended");
     expect(r.value.legs.chromeAccepts.live.status).toBe("needs-attended");
-    expect(JSON.stringify(r.value.attended)).toMatch(/themes\.extension\.dev/);
+    expect(JSON.stringify(r.value.attended)).toMatch(/extension_preview_web share:true, open the share\.themeEditorUrl/);
     expect(JSON.stringify(r.value.attended)).toMatch(/extension_dev/);
-    expect(JSON.stringify(r.value)).not.toMatch(/assert:theme|install-parity|build-scripts/);
+    expect(JSON.stringify(r.value)).not.toMatch(/assert:theme|install-parity|build-scripts|seed door/);
+  });
+
+  it("points the person at the theme editor link the call carries, and refuses one that is not a link", async () => {
+    const link = "https://themes.extension.dev/?artifact=gen_ab&source=mcp";
+    const r = await verify({ manifest: CLEAN, themeEditorUrl: link });
+
+    expect(r.ok).toBe(true);
+    expect(r.value.legs.appShows.how).toBe(`open ${link} in a browser and compare the theme editor's preview with the colors above`);
+    expect(r.value.attended[0].how).toBe(r.value.legs.appShows.how);
+
+    const bad = await verify({ manifest: CLEAN, themeEditorUrl: "the theme editor" });
+
+    expect(bad).toMatchObject({ ok: false, status: "bad-request", error: { code: "E_BAD_REQUEST" } });
+    expect(bad.error.message).toContain("share.themeEditorUrl");
   });
 
   it("derives the paint colors as the headless resolver proxy for leg [3]", async () => {
