@@ -3236,7 +3236,7 @@
       "destructive": false,
       "idempotent": true,
       "openWorld": true,
-      "untrusted": false,
+      "untrusted": true,
       "inputs": [
         {
           "name": "manifest",

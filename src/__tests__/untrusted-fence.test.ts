@@ -317,6 +317,7 @@ describe("the server fences tools that read a page or an extension", () => {
       "extension_storage",
       "extension_storage_read",
       "extension_storage_write",
+      "extension_theme_verify",
       "extension_wait",
     ]);
   });

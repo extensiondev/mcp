@@ -121,7 +121,7 @@ export const TOOL_POLICY: Record<string, ToolPolicy> = {
   },
   extension_stop: { group: "local", annotations: TOOL_ANNOTATIONS.extension_stop },
   extension_manifest_validate: { group: "local", annotations: TOOL_ANNOTATIONS.extension_manifest_validate },
-  extension_theme_verify: { group: "extras", annotations: TOOL_ANNOTATIONS.extension_theme_verify },
+  extension_theme_verify: { group: "extras", annotations: TOOL_ANNOTATIONS.extension_theme_verify, untrusted: true },
   extension_analyze: { group: "local", annotations: TOOL_ANNOTATIONS.extension_analyze },
   extension_assert: {
     group: "local",
