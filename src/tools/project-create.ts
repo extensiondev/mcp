@@ -130,6 +130,10 @@ export const schema = {
         type: "string",
         description: "New '{workspace}/{project}'.",
       },
+      template: {
+        type: "string",
+        description: "A template slug extension_templates_read lists, such as 'javascript': the platform copies that template into the new project and keeps it on extension.dev, with no GitHub repository. Instead of repo.",
+      },
       projectPath: {
         type: "string",
         description: `Folder holding manifest.json, uploaded as it is (absolute or relative to the server cwd; default: the cwd when it holds manifest.json or extension.config.*). ${SOURCE_SKIPPED_FOLDERS.join(", ")}, ${SOURCE_SKIPPED_EXTENSIONS.join(", ")}, .env*, key files and .gitignore entries stay out; 4 MB zipped at most. On an uploaded project with a login this re-seeds and rebuilds it after an approval; extension_builds_act rebuild rebuilds its stored tree without a new upload.`,
@@ -267,8 +271,11 @@ function reseedClosed(message: string, api: string, project: string): string {
 }
 
 type CreateSource =
+  | { kind: "template"; template: string }
   | { kind: "github"; repo: string }
   | { kind: "upload"; root: string; defaulted: boolean; zip: Buffer; bytes: number; files: number; leftOut: { secrets: string[] } };
+
+const TEMPLATE_SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
 function sourceRequired(apiBase: string, local: ProjectCreateLocal): string {
   const cwd = local.cwd();
@@ -422,6 +429,7 @@ async function pendingEnvelope(start: {
 
 export type ProjectCreateArgs = {
   project?: string;
+  template?: string;
   repo?: string;
   rootDirectory?: string;
   workspaceRoot?: string;
@@ -508,6 +516,25 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
   const apiBase = apiCheck.base;
   const repo = String(args.repo || "").trim();
   const projectPathArg = String(args.projectPath || "").trim();
+  const template = String(args.template || "").trim().toLowerCase();
+
+  if (template && (repo || projectPathArg)) {
+    return fail(
+      "BadRequest",
+      "Pass one source: template copies a catalog template into a project kept on extension.dev, repo names a GitHub repository, projectPath uploads a folder.",
+      "bad-request",
+      "E_BAD_REQUEST",
+    );
+  }
+
+  if (template && !TEMPLATE_SLUG.test(template)) {
+    return fail(
+      "BadRequest",
+      "template must be a slug extension_templates_read lists, such as 'javascript' or 'typescript'.",
+      "bad-request",
+      "E_BAD_REQUEST",
+    );
+  }
 
   if (repo && projectPathArg) {
     return fail(
@@ -542,7 +569,7 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
   if (!ref.ok) return fail("RefInvalid", `${REF_INVALID}, such as 'main', 'v1.2.0' or a 40-character sha.`, "bad-request", "E_BAD_REQUEST");
   if (ref.ref && !repo) return fail("RefWithUpload", `${REF_WITH_UPLOAD}.`, "bad-request", "E_BAD_REQUEST");
 
-  let source: CreateSource | null = repo ? { kind: "github", repo } : null;
+  let source: CreateSource | null = template ? { kind: "template", template } : repo ? { kind: "github", repo } : null;
 
   if (!source) {
     const root = local.uploadRoot(projectPathArg);
@@ -720,6 +747,7 @@ async function finishFromPoll(
     apiBase: string;
     project: string;
     args: {
+      template?: string;
       repo?: string;
       rootDirectory?: string;
       workspaceRoot?: string;
@@ -964,6 +992,7 @@ function replaceGate(ctx: { project: string; args: CreateArgs; source: CreateSou
 }
 
 type CreateArgs = {
+  template?: string;
   repo?: string;
   rootDirectory?: string;
   workspaceRoot?: string;
@@ -1125,7 +1154,9 @@ async function sendCreate(
   let bodySource: CreateBodySource;
   let uploaded: { bytes: number; files: number } | null = null;
 
-  if (ctx.source.kind === "github") {
+  if (ctx.source.kind === "template") {
+    bodySource = { kind: "template", template: ctx.source.template };
+  } else if (ctx.source.kind === "github") {
     const [owner = "", repoName = ""] = ctx.source.repo.split("/");
     bodySource = { kind: "github", owner, repoName, installationId: ctx.args.installationId };
   } else {
@@ -1448,10 +1479,15 @@ async function sendCreate(
       ? builtSha
         ? `extension_builds_read (action: get, buildId: '${builtSha}', project: '${ref}', waitSeconds: ${WAIT_SECONDS_MAX}), which blocks until the build finishes`
         : `extension_builds_read (action: list, project: '${ref}', waitSeconds: ${WAIT_SECONDS_MAX}), which blocks until its newest build finishes`
-      : ctx.source.kind === "upload"
+      : ctx.source.kind !== "github"
         ? `extension_builds_read (action: list, project: '${ref}') until a build is listed`
         : `extension_release_read (include: ['releases'], project: '${ref}') until a build is listed`;
-  const uploadWords = ctx.source.kind === "upload" ? `the upload of ${ctx.source.root} (${uploaded?.files ?? ctx.source.files} files, ${formatBytes(uploaded?.bytes ?? ctx.source.bytes)} zipped), nothing was pushed` : "";
+  const uploadWords =
+    ctx.source.kind === "upload"
+      ? `the upload of ${ctx.source.root} (${uploaded?.files ?? ctx.source.files} files, ${formatBytes(uploaded?.bytes ?? ctx.source.bytes)} zipped), nothing was pushed`
+      : ctx.source.kind === "template"
+        ? `the ${ctx.source.template} template, kept on extension.dev with no GitHub repository`
+        : "";
   const opening = reseeded
     ? `Project ${ref} was re-seeded from ${uploadWords}: the platform wrote ${reseedFiles.written} files and removed ${reseedFiles.removed} the new archive no longer holds, and created nothing, since the project already existed.`
     : `Project ${ref} exists${uploadWords ? `, created from ${uploadWords}` : ""}.${data.replayed === true ? " The platform read this back from its record of the earlier create request with this grant; nothing was created twice." : ""}`;
@@ -1472,7 +1508,9 @@ async function sendCreate(
       source: ctx.source.kind,
       ...(ctx.source.kind === "github"
         ? { sourceRepo: ctx.source.repo, ...(data.ref && typeof data.ref === "object" ? { ref: data.ref } : {}), installDirectory }
-        : { projectPath: ctx.source.root, uploaded: uploaded ?? { bytes: ctx.source.bytes, files: ctx.source.files }, leftOut: ctx.source.leftOut }),
+        : ctx.source.kind === "template"
+          ? { template: ctx.source.template }
+          : { projectPath: ctx.source.root, uploaded: uploaded ?? { bytes: ctx.source.bytes, files: ctx.source.files }, leftOut: ctx.source.leftOut }),
       ...(reseeded ? { reseeded: true, files: reseedFiles } : {}),
       outcome: recordedOutcome(reseeded ? "reseeded" : data.replayed === true ? "created-earlier" : "created"),
       ...(data.stored && typeof data.stored === "object" ? { stored: data.stored } : {}),
@@ -1612,7 +1650,7 @@ function createdByRead(found: ProjectFoundByRead, source: CreateSource, apiBase:
       projectId: found.projectId,
       consoleUrl,
       source: source.kind,
-      ...(source.kind === "github" ? { sourceRepo: source.repo } : { projectPath: source.root }),
+      ...(source.kind === "github" ? { sourceRepo: source.repo } : source.kind === "template" ? { template: source.template } : { projectPath: source.root }),
       confirmedBy: "project-read",
       outcome: recordedOutcome("created"),
       links,

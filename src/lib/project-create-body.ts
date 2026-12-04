@@ -8,7 +8,8 @@
 
 export type CreateBodySource =
   | { kind: "github"; owner: string; repoName: string; installationId?: string }
-  | { kind: "upload"; uploadId: string };
+  | { kind: "upload"; uploadId: string }
+  | { kind: "template"; template: string };
 
 export const ROOT_DIRECTORY_MAX_LENGTH = 512;
 export const REF_MAX_LENGTH = 250;
@@ -170,7 +171,9 @@ export function buildCreateBody(args: {
 
   const source = args.source;
   const origin =
-    source.kind === "github"
+    source.kind === "template"
+      ? { template: source.template }
+      : source.kind === "github"
       ? {
           github: {
             owner: source.owner,
@@ -187,9 +190,12 @@ export function buildCreateBody(args: {
           createdFrom: { kind: "upload", ref: source.uploadId },
         };
   const describedAs =
-    source.kind === "github"
-      ? `Browser extension project for ${source.owner}/${source.repoName}.`
-      : `Browser extension project ${args.projectSlug}.`;
+    source.kind === "template"
+      ? ""
+      : source.kind === "github"
+        ? `Browser extension project for ${source.owner}/${source.repoName}.`
+        : `Browser extension project ${args.projectSlug}.`;
+  const description = String(args.description || describedAs).trim();
 
   const browser = (name: string) => ({
     enabled: wanted.has(name),
@@ -203,7 +209,7 @@ export function buildCreateBody(args: {
       id: "",
       name: args.projectSlug,
       ...(String(args.displayName || "").trim() ? { displayName: String(args.displayName).trim() } : {}),
-      description: String(args.description || describedAs).trim(),
+      ...(description ? { description } : {}),
     },
     build: {
       chrome: browser("chrome"),

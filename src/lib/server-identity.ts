@@ -11,7 +11,7 @@ import { withoutRedirects } from "./platform-fetch";
 import { dropTrailing } from "./linear-text";
 
 export type ServerIdentityAnswer =
-  | { kind: "confirmed"; login: string; live: boolean }
+  | { kind: "confirmed"; login: string; live: boolean; user?: string }
   | { kind: "refused" }
   | { kind: "unavailable"; detail: string };
 
@@ -47,6 +47,7 @@ export async function askServerIdentity(args: {
       const data = (await res.json().catch(() => null)) as {
         login?: unknown;
         live?: unknown;
+        user?: unknown;
       } | null;
       const login = String(data?.login || "").trim();
 
@@ -57,7 +58,9 @@ export async function askServerIdentity(args: {
         };
       }
 
-      return { kind: "confirmed", login, live: data?.live === true };
+      const user = typeof data?.user === "string" ? data.user.trim() : "";
+
+      return { kind: "confirmed", login, live: data?.live === true, ...(user ? { user } : {}) };
     }
 
     if (res.status === 401) return { kind: "refused" };

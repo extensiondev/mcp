@@ -453,6 +453,7 @@ Create an extension.dev project from a folder (projectPath, uploaded, no push; a
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `project` | string | no |  | New '{workspace}/{project}'. |
+| `template` | string | no |  | A template slug extension_templates_read lists, such as 'javascript': the platform copies that template into the new project and keeps it on extension.dev, with no GitHub repository. Instead of repo. |
 | `projectPath` | string | no |  | Folder holding manifest.json, uploaded as it is (absolute or relative to the server cwd; default: the cwd when it holds manifest.json or extension.config.*). node_modules, dist, .git, .extension-dev, .zip, .crx, .xpi, .env*, key files and .gitignore entries stay out; 4 MB zipped at most. On an uploaded project with a login this re-seeds and rebuilds it after an approval; extension_builds_act rebuild rebuilds its stored tree without a new upload. |
 | `repo` | string | no |  | GitHub '{owner}/{repo}' the platform reads the source from, never writes to; instead of projectPath. |
 | `rootDirectory` | string | no |  | With repo: the folder inside it to build, e.g. 'examples/action'. |

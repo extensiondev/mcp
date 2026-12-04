@@ -1942,6 +1942,12 @@
           "description": "New '{workspace}/{project}'."
         },
         {
+          "name": "template",
+          "type": "string",
+          "required": false,
+          "description": "A template slug extension_templates_read lists, such as 'javascript': the platform copies that template into the new project and keeps it on extension.dev, with no GitHub repository. Instead of repo."
+        },
+        {
           "name": "projectPath",
           "type": "string",
           "required": false,

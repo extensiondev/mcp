@@ -258,6 +258,10 @@ export async function readIdentityWith(local: AuthLocal, deps?: {
 
   const server = describeServer(check, askApi);
 
+  if (requestCredential() && requestCredential()?.kind !== "forward") {
+    return connectionIdentity({ creds, check, server, expired, now });
+  }
+
   const hosted = Boolean(requestCredential());
   const forwarded = requestCredential()?.kind === "forward";
   const slugs = member && !namedProject ? memberLabel(creds) : `${creds.workspaceSlug}/${creds.projectSlug}`;
@@ -348,6 +352,55 @@ export async function readIdentityWith(local: AuthLocal, deps?: {
       envTokenNote,
       driftNote,
     ],
+  });
+}
+
+/* @invariant A CONNECTION'S STATUS NAMES ITS ACCOUNT AND THE PROJECTS ITS
+ * TOKEN COVERS, AND NOTHING ELSE. The kernel reads the covered projects as one
+ * stored login each, so the machine report listed every project but one as an
+ * inactive login stored on this machine. A connection stores nothing: its one
+ * token covers every project it lists, and a tool names the project it acts
+ * on.
+ */
+function connectionIdentity(args: {
+  creds: StoredCredentials;
+  check: ServerCheck;
+  server: ReturnType<typeof describeServer>;
+  expired: boolean;
+  now: number;
+}): string {
+  const { creds, check, server, expired, now } = args;
+  const projects = (requestCredential()?.projects ?? []).map((entry) => `${entry.workspace}/${entry.project}`.toLowerCase());
+  const account = check.kind === "confirmed" && check.user ? check.user : null;
+  const covers = projects.length ? projects.join(", ") : "no project yet";
+  const who = account ? `${account} in workspace ${creds.workspaceSlug}` : `workspace ${creds.workspaceSlug}`;
+  const verdict =
+    check.kind === "confirmed"
+      ? "extension.dev confirms this token."
+      : check.kind === "refused"
+        ? "extension.dev refused this token: sign in again from your MCP client."
+        : check.kind === "unavailable"
+          ? `extension.dev could not confirm this token (${check.detail}).`
+          : "";
+  const identity = expired
+    ? "This connection's token has expired. Sign in again from your MCP client."
+    : `Signed in as ${who} through this connection's OAuth token, which covers ${covers}; each tool takes \`project\` to name the one it acts on.`;
+
+  return envelope({
+    ok: true,
+    command: "extension_auth",
+    status: expired ? "expired" : server.status,
+    value: {
+      ...(account ? { account } : {}),
+      workspaceSlug: creds.workspaceSlug,
+      projects,
+      expiresAt: creds.expiresAt ? new Date(creds.expiresAt * 1000).toISOString() : null,
+      expiresInSeconds: creds.expiresAt ? creds.expiresAt - now : null,
+      expired,
+      tokenCheck: server.value,
+    },
+    hint: [identity, verdict].filter(Boolean).join(" "),
+    warnings: [tokenTtlNote(creds.workspaceSlug, projects[0]?.split("/")[1], creds.api, creds.expiresAt)],
   });
 }
 

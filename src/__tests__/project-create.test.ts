@@ -489,6 +489,33 @@ describe("extension_project_create", () => {
     expect(fn.mock.calls.some(([url]) => String(url).endsWith("/api/cli/projects/source"))).toBe(false);
   });
 
+  it("creates from a template with no upload and no repository, leaving the description to the template, and refuses a template beside another source", async () => {
+    const { fn, calls } = createFetch({ token: [{ status: 200, body: grantBody }], create: CREATED });
+    vi.stubGlobal("fetch", fn);
+
+    const out = JSON.parse(await handler({ project: "acme/ghost-app", template: "JavaScript", deviceCode: "dev-code" }));
+    const body = JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/projects/create"))!.init!.body));
+
+    expect(out).toMatchObject({ ok: true, status: "created", value: { source: "template", template: "javascript" } });
+    expect(out.hint).toContain("created from the javascript template, kept on extension.dev with no GitHub repository");
+    expect(body).toMatchObject({ template: "javascript", info: { name: "ghost-app" } });
+    expect(body.github).toBeUndefined();
+    expect(body.source).toBeUndefined();
+    expect(body.info).not.toHaveProperty("description");
+    expect(fn.mock.calls.some(([url]) => String(url).endsWith("/api/cli/projects/source"))).toBe(false);
+
+    fn.mockClear();
+
+    for (const other of [{ repo: baseArgs.repo }, { projectPath: extensionFolder("beside-template") }]) {
+      const refused = JSON.parse(await handler({ project: "acme/ghost-app", template: "javascript", ...other }));
+
+      expect(refused).toMatchObject({ ok: false, error: { code: "E_BAD_REQUEST" } });
+    }
+
+    expect(JSON.parse(await handler({ project: "acme/ghost-app", template: "../etc" })).error.code).toBe("E_BAD_REQUEST");
+    expect(fn).not.toHaveBeenCalled();
+  });
+
   it("489: uploads the server's cwd when neither repo nor projectPath is given and the cwd holds a manifest, and says so", async () => {
     const dir = extensionFolder("ext");
     vi.spyOn(process, "cwd").mockReturnValue(dir);
