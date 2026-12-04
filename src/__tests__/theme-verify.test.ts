@@ -152,6 +152,26 @@ describe("leg [4] D4 acceptance gap: keys Chrome silently discards", () => {
     ).toBe(true);
   });
 
+  it("reads keys the way Chromium does: ASCII case folds, an image path outside the folder and a -0 channel refuse, a fractional logo flag is discarded", async () => {
+    const folded = await verify({ manifest: { ...CLEAN, theme: { colors: { Frame: [1, 2, 3] }, images: { Theme_Frame: "images/frame.png" } } } });
+
+    expect(folded.status).toBe("headless-clean");
+    expect(folded.value.findings).toEqual([]);
+
+    const refused = await verify({ manifest: { ...CLEAN, theme: { colors: { frame: [-0, 0, 0] }, images: { theme_frame: "../frame.png" } } } });
+
+    expect(refused.status).toBe("invalid");
+    expect(refused.error.message).toContain("Invalid path for theme images.");
+    expect(refused.error.message).toContain("colors must be integers");
+    expect(refused.value.legs.chromeAccepts.discarded).toEqual([]);
+
+    const logo = await verify({ manifest: { ...CLEAN, theme: { colors: { frame: [1, 2, 3] }, properties: { ntp_logo_alternate: 0.5 } } } });
+
+    expect(logo.value.legs.chromeAccepts.discarded).toEqual([
+      { key: "properties.ntp_logo_alternate", detail: "Chromium discards theme.properties.ntp_logo_alternate: not an integer (Chrome reads 0 or 1), the logo falls back to the derived default." },
+    ]);
+  });
+
   it("flags an unknown image key and an unknown tint key", async () => {
     const r = await verify({
       manifest: {

@@ -17,7 +17,7 @@ import { apiUsesIn, resolveNamespaceAliases, type ApiUse } from "../lib/guarded-
 import { droppedRuntimePages } from "../lib/dropped-runtime-pages";
 import { icon128Fix } from "../lib/store-review";
 import { geckoIdWarning, proposedGeckoId } from "../lib/firefox-addon-id";
-import { chromeThemeRefusalLines } from "../lib/theme-manifest-discards";
+import { chromeThemeRefusalLines } from "../lib/vendor/chrome-theme/chrome-theme-validate";
 import { chromiumRefusedKeys } from "../lib/chromium-manifest-load";
 import { findProjectManifest, readManifestFile } from "../lib/manifest-path";
 import { toolListed } from "../lib/tool-policy";

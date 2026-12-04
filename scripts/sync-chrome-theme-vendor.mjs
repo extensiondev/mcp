@@ -22,6 +22,7 @@ const FILES = [
   "chrome-theme-color-math.ts",
   "chrome-theme-reference.ts",
   "chrome-theme-resolve.ts",
+  "chrome-theme-validate.ts",
 ];
 
 function header(file) {

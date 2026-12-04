@@ -33,6 +33,7 @@ const filesOverTheLineBudgetOnOctoberSeventh2026 = [
   "src/lib/project-create-batch.ts",
   "src/lib/rdp.ts",
   "src/lib/vendor/chrome-theme/chrome-theme-resolve.ts",
+  "src/lib/vendor/chrome-theme/chrome-theme-validate.ts",
   "src/tools/assert.ts",
   "src/tools/build.ts",
   "src/tools/detect-browsers.ts",

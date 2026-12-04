@@ -7,20 +7,18 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import {
-  CHROME_THEME_IMAGE_KEYS,
-  CHROME_THEME_PROPERTY_KEYS,
-  CHROME_THEME_TINT_KEYS,
-} from "../lib/vendor/chrome-theme/chrome-theme-reference";
-import {
   resolveChromeTheme,
   type ChromeThemeManifestTheme,
 } from "../lib/vendor/chrome-theme/chrome-theme-resolve";
+import { CHROME_THEME_COLOR_KEYS } from "../lib/vendor/chrome-theme/chrome-theme-reference";
 import { envelope, okOrRefusal } from "../lib/envelope";
 import {
+  chromeThemeIgnoredKeys,
   chromeThemeRefusalLines,
   chromeThemeRefusals,
   discardedProperties,
-} from "../lib/theme-manifest-discards";
+  isValidChromeVersion,
+} from "../lib/vendor/chrome-theme/chrome-theme-validate";
 import { engineManifestView } from "../lib/engine-manifest-view";
 import { readManifestFile } from "../lib/manifest-path";
 import { readThemeEditorLink } from "../lib/theme-editor-link";
@@ -83,15 +81,6 @@ const DERIVABLE_COLOR_KEYS = new Set([
 ]);
 
 const FABRICATION_SENTINEL = [0, 0, 0];
-
-function isValidChromeVersion(version: string): boolean {
-  const parts = version.split(".");
-  if (parts.length < 1 || parts.length > 4) return false;
-
-  return parts.every(
-    (part) => /^(0|[1-9]\d{0,4})$/.test(part) && Number(part) <= 65535,
-  );
-}
 
 function isFabricationBlack(value: unknown): boolean {
   return (
@@ -248,84 +237,25 @@ export async function handler(args: {
 
   const resolved = resolveChromeTheme(theme);
   const refusals = chromeThemeRefusals(theme);
-  const refused = new Set([...refusals.colors, ...refusals.tints].map(({ slot }) => slot));
+  const refused = new Set([...refusals.colors, ...refusals.tints, ...refusals.images].map(({ slot }) => slot));
 
   grammarErrors.push(...chromeThemeRefusalLines(theme));
 
-  const discarded = [
-    ...resolved.ignoredKeys.map(({ key, reason }) => ({
-      slot: `colors.${key}`,
-      reason,
-    })),
-    ...discardedProperties(declaredProps),
-  ].filter(({ slot }) => !refused.has(slot));
+  const ignoredKeys = chromeThemeIgnoredKeys(theme);
+  const keyed = new Set(ignoredKeys.map(({ slot }) => slot));
+  const droppedValues = resolved.ignoredKeys
+    .filter(({ key }) => CHROME_THEME_COLOR_KEYS[key] && !keyed.has(`colors.${key}`))
+    .map(({ key, reason }) => ({ slot: `colors.${key}`, message: `Chromium discards theme.colors.${key}: ${reason}` }));
+  const discarded = [...ignoredKeys, ...droppedValues, ...discardedProperties(declaredProps)].filter(({ slot }) => !refused.has(slot));
 
-  for (const { slot, reason } of discarded) {
+  for (const { slot, message } of discarded) {
     findings.push({
       class: "D4",
       severity: "warn",
       leg: "chrome-accepts",
       key: slot,
-      detail: `Chrome discards ${slot}: ${reason}`,
+      detail: `${message}.`,
     });
-  }
-
-  const imageKeys = new Set<string>(CHROME_THEME_IMAGE_KEYS);
-
-  for (const key of Object.keys(declaredImages)) {
-    if (!imageKeys.has(key)) {
-      findings.push({
-        class: "D4",
-        severity: "warn",
-        leg: "chrome-accepts",
-        key: `images.${key}`,
-        detail: `Chrome does not recognize images.${key} (not in kPersistingImages); it is dropped at parse.`,
-      });
-    } else if (key.includes("incognito")) {
-      findings.push({
-        class: "D4",
-        severity: "warn",
-        leg: "chrome-accepts",
-        key: `images.${key}`,
-        detail: `images.${key} parses but incognito windows never render extension themes (theme_service.cc:741).`,
-      });
-    }
-  }
-
-  const tintKeys = new Set<string>(CHROME_THEME_TINT_KEYS);
-
-  for (const key of Object.keys(declaredTints)) {
-    if (!tintKeys.has(key)) {
-      findings.push({
-        class: "D4",
-        severity: "warn",
-        leg: "chrome-accepts",
-        key: `tints.${key}`,
-        detail: `Chrome does not recognize tints.${key} (not in kTintTable); it is ignored.`,
-      });
-    } else if (key.includes("incognito")) {
-      findings.push({
-        class: "D4",
-        severity: "warn",
-        leg: "chrome-accepts",
-        key: `tints.${key}`,
-        detail: `tints.${key} parses but incognito windows never render extension themes (theme_service.cc:741).`,
-      });
-    }
-  }
-
-  const propKeys = new Set<string>(CHROME_THEME_PROPERTY_KEYS);
-
-  for (const key of Object.keys(declaredProps)) {
-    if (!propKeys.has(key)) {
-      findings.push({
-        class: "D4",
-        severity: "warn",
-        leg: "chrome-accepts",
-        key: `properties.${key}`,
-        detail: `Chrome does not recognize properties.${key} (not in kDisplayProperties); it is ignored.`,
-      });
-    }
   }
 
   for (const [key, value] of Object.entries(declaredColors)) {
