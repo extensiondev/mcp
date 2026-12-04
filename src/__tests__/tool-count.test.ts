@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { CODEX_TOOL_TIMEOUT_SECONDS } from "../clients";
 import { tools as ALL_TOOLS } from "../index";
 import { TOOL_POLICY } from "../lib/tool-policy";
 
@@ -112,21 +113,25 @@ describe("the tool count is derived, never typed", () => {
 });
 
 describe("the Gemini CLI gallery manifest", () => {
-  it("runs the package version package.json ships with npx, under the registry entry's first line", () => {
+  it("runs the package version package.json ships with npx, under the registry entry's first line, with the build-length tool timeout", () => {
     const pkg = JSON.parse(read("package.json")) as { version: string };
     const server = JSON.parse(read("server.json")) as { description: string };
     const gemini = JSON.parse(read("gemini-extension.json")) as {
       name: string;
       version: string;
       description: string;
-      mcpServers: Record<string, { command: string; args: string[] }>;
+      mcpServers: Record<string, { command: string; args: string[]; timeout: number }>;
     };
 
     expect(gemini.name).toBe("extension-dev");
     expect(gemini.version).toBe(pkg.version);
     expect(gemini.description).toBe(server.description);
     expect(gemini.mcpServers).toEqual({
-      "extension-dev": { command: "npx", args: ["-y", `@extension.dev/mcp@${pkg.version}`] },
+      "extension-dev": {
+        command: "npx",
+        args: ["-y", `@extension.dev/mcp@${pkg.version}`],
+        timeout: CODEX_TOOL_TIMEOUT_SECONDS * 1000,
+      },
     });
   });
 });
