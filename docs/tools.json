@@ -3235,7 +3235,7 @@
       "readOnly": true,
       "destructive": false,
       "idempotent": true,
-      "openWorld": false,
+      "openWorld": true,
       "untrusted": false,
       "inputs": [
         {
@@ -3255,6 +3255,19 @@
           "type": "string",
           "required": false,
           "description": "share.themeEditorUrl from extension_preview_web share:true; the check left for a person then names it."
+        },
+        {
+          "name": "sendBack",
+          "type": "string",
+          "required": false,
+          "description": "The link the theme editor sent back (source=themes) or its gen_ id: verifies that theme merged into the project's manifest (pass it too, so its name and version stay) and answers the files to write."
+        },
+        {
+          "name": "takeIcons",
+          "type": "boolean",
+          "required": false,
+          "default": false,
+          "description": "sendBack: true takes the theme's icons over the project's; ask the person first."
         }
       ]
     },

@@ -2,13 +2,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { handler } from "../tools/theme-verify";
+import { storedZip } from "./fixtures/stored-zip";
 
 const tmp: string[] = [];
 afterEach(() => {
   for (const f of tmp.splice(0)) fs.rmSync(f, { force: true, recursive: true });
+  vi.unstubAllGlobals();
 });
 
 function verify(input: Record<string, unknown>) {
@@ -57,7 +59,7 @@ describe("happy path is honest about what it did NOT verify", () => {
   });
 
   it("points the person at the theme editor link the call carries, and refuses one that is not a link", async () => {
-    const link = "https://themes.extension.dev/?artifact=gen_ab&source=mcp";
+    const link = "https://themes.extension.dev/chromium?artifact=gen_ab&source=mcp";
     const r = await verify({ manifest: CLEAN, themeEditorUrl: link });
 
     expect(r.ok).toBe(true);
@@ -346,5 +348,69 @@ describe("input handling", () => {
       expect(refused.error.hint).toMatch(/^Put the manifest\.json itself in the project folder/);
       expect(JSON.stringify(refused)).not.toMatch(/SECRET|hunter2|Outside Secret/);
     }
+  });
+});
+
+describe("a theme the theme editor sends back", () => {
+  const SENT_ID = `gen_${"ab".repeat(16)}`;
+  const SENT_LINK = `https://themes.extension.dev/chromium?source=themes&artifact=${SENT_ID}`;
+  const EDITED = {
+    manifest_version: 3,
+    name: "Edited in the editor",
+    version: "0.0.1",
+    icons: { "16": "icons/icon16.png" },
+    theme: { colors: { frame: [200, 10, 10], toolbar: [250, 250, 250] }, images: { theme_frame: "images/theme_frame.png" } },
+  };
+  const PROJECT = { ...CLEAN, description: "Kept", icons: { "16": "brand/16.png" } };
+
+  function serve(status = 200) {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls.push(String(url));
+
+      return status === 200
+        ? new Response(storedZip({ "manifest.json": JSON.stringify(EDITED), "images/theme_frame.png": Buffer.from([1, 2, 3]), "icons/icon16.png": Buffer.from([4, 5]), "README.md": "stray" }))
+        : new Response("Artifact not found.", { status });
+    });
+
+    return calls;
+  }
+
+  it("verifies the edited theme merged into the project's manifest, keeping its name, version, keys and icons", async () => {
+    const calls = serve();
+    const r = await verify({ manifest: PROJECT, sendBack: SENT_LINK });
+    const files = r.value.sendBack.files as Array<{ path: string; encoding: string; content: string }>;
+    const written = JSON.parse(files.find((file) => file.path === "manifest.json")!.content);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatch(new RegExp(`/api/artifacts/${SENT_ID}/source\\.zip$`));
+    expect(r.ok).toBe(true);
+    expect(written).toMatchObject({ name: "Clean", version: "1.0", description: "Kept", icons: PROJECT.icons, theme: EDITED.theme });
+    expect(r.value.legs.manifestSays.name).toBe("Clean");
+    expect(r.value.legs.manifestSays.declared.images).toEqual(["theme_frame"]);
+    expect(files.map((file) => file.path)).toEqual(["manifest.json", "images/theme_frame.png"]);
+    expect(files[1]).toEqual({ path: "images/theme_frame.png", encoding: "base64", content: Buffer.from([1, 2, 3]).toString("base64") });
+    expect(r.value.sendBack).toMatchObject({ artifactId: SENT_ID, kept: { name: "Clean", version: "1.0" }, icons: "project", iconsLeftOut: ["icons/icon16.png"], skipped: ["README.md"] });
+    expect(r.value.sendBack.next).toContain("extension_source_write");
+    expect(r.value.sendBack.next).toContain("store screenshots");
+    expect(r.value.sendBack.next).not.toContain("extension.dev");
+  });
+
+  it("takes the theme's icons only when asked, and reads a send-back passed as the theme editor link", async () => {
+    serve();
+    const r = await verify({ manifest: PROJECT, themeEditorUrl: SENT_LINK, takeIcons: true });
+    const files = r.value.sendBack.files as Array<{ path: string; content: string }>;
+
+    expect(files.map((file) => file.path)).toEqual(["manifest.json", "images/theme_frame.png", "icons/icon16.png"]);
+    expect(JSON.parse(files[0]!.content).icons).toEqual(EDITED.icons);
+    expect(r.value.sendBack.icons).toBe("theme");
+  });
+
+  it("answers a revoked or expired send-back as not found", async () => {
+    serve(404);
+    const r = await verify({ sendBack: SENT_ID });
+
+    expect(r).toMatchObject({ ok: false, status: "send-back-not-found", error: { code: "E_PLATFORM" } });
+    expect(r.error.message).toContain(`No live share ${SENT_ID}`);
   });
 });

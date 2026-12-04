@@ -21,9 +21,11 @@ import {
 } from "../lib/vendor/chrome-theme/chrome-theme-validate";
 import { engineManifestView } from "../lib/engine-manifest-view";
 import { readManifestFile } from "../lib/manifest-path";
-import { readThemeEditorLink } from "../lib/theme-editor-link";
+import { mergeSentBackTheme, readThemeEditorLink, readThemeSendBack, type SentBackFile } from "../lib/theme-editor-link";
 
 const COMMAND = "extension_theme_verify";
+
+const SEND_BACK_CODES = { "bad-request": "E_BAD_REQUEST", "not-found": "E_PLATFORM", unreachable: "E_NETWORK", unreadable: "E_PARSE" } as const;
 
 export const schema = {
   name: "extension_theme_verify",
@@ -46,6 +48,17 @@ export const schema = {
         type: "string",
         description:
           "share.themeEditorUrl from extension_preview_web share:true; the check left for a person then names it.",
+      },
+      sendBack: {
+        type: "string",
+        description:
+          "The link the theme editor sent back (source=themes) or its gen_ id: verifies that theme merged into the project's manifest (pass it too, so its name and version stay) and answers the files to write.",
+      },
+      takeIcons: {
+        type: "boolean",
+        default: false,
+        description:
+          "sendBack: true takes the theme's icons over the project's; ask the person first.",
       },
     },
     required: [],
@@ -123,9 +136,12 @@ export async function handler(args: {
   manifest?: Record<string, unknown>;
   manifestPath?: string;
   themeEditorUrl?: string;
+  sendBack?: string;
+  takeIcons?: boolean;
 }): Promise<string> {
   let raw: unknown;
   const editor = readThemeEditorLink(args.themeEditorUrl);
+  const sendBackRef = typeof args.sendBack === "string" && args.sendBack.trim() ? args.sendBack : editor.ok && editor.sentBack ? args.themeEditorUrl : undefined;
 
   if (!editor.ok) {
     return envelope({
@@ -160,7 +176,7 @@ export async function handler(args: {
     raw = read.manifest;
   } else if (args.manifest) {
     raw = args.manifest;
-  } else {
+  } else if (!sendBackRef) {
     return envelope({
       ok: false,
       command: COMMAND,
@@ -171,6 +187,40 @@ export async function handler(args: {
         message: "Pass `manifest` (an object) or `manifestPath` (a file path).",
       },
     });
+  }
+
+  let sendBack: Record<string, unknown> | null = null;
+
+  if (sendBackRef) {
+    const sent = await readThemeSendBack(sendBackRef);
+
+    if (!sent.ok) {
+      return envelope({
+        ok: false,
+        command: COMMAND,
+        status: sent.status === "bad-request" ? "bad-request" : `send-back-${sent.status}`,
+        error: { code: SEND_BACK_CODES[sent.status], name: "SendBackError", message: sent.message },
+      });
+    }
+
+    const merged = mergeSentBackTheme(raw, sent.manifest, args.takeIcons === true && sent.icons.length > 0);
+    const files: SentBackFile[] = [
+      { path: "manifest.json", encoding: "utf8", content: `${JSON.stringify(merged.manifest, null, 2)}\n` },
+      ...sent.images,
+      ...(merged.iconsFrom === "theme" ? sent.icons : []),
+    ];
+
+    raw = merged.manifest;
+    sendBack = {
+      artifactId: sent.artifactId,
+      files,
+      kept: merged.kept,
+      icons: merged.iconsFrom,
+      ...(merged.iconsFrom === "project" && sent.icons.length ? { iconsLeftOut: sent.icons.map((file) => file.path) } : {}),
+      ...(sent.skipped.length ? { skipped: sent.skipped } : {}),
+      ...(merged.hadProject ? {} : { warning: "No project manifest was passed, so the theme's name and version are answered as they are. Pass manifestPath or manifest to keep the project's." }),
+      next: `Before writing, ask the person whether to keep the project's icons${merged.iconsFrom === "theme" ? " (this answer takes the theme's)" : sent.icons.length ? " (kept here; takeIcons: true takes the theme's)" : ""} and whether to keep the project's store screenshots, which may still show the old theme. Then, with the person's approval, write files into the project, with paths relative to the folder that holds its manifest.json: extension_source_write for source the platform stores (add remove for any screenshots the person drops), or the project folder on this machine. Only these files are added or replaced; every other file stays.`,
+    };
   }
 
   let coerced: ReturnType<typeof coerceInput>;
@@ -369,6 +419,7 @@ export async function handler(args: {
       },
       findings,
       attended,
+      ...(sendBack ? { sendBack } : {}),
     },
   });
 }

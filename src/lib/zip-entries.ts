@@ -213,6 +213,29 @@ export function readZipEntry(bytes: Buffer, name: string, limits: { maxEntries: 
   return typeof data === "string" ? { ok: false, message: data, absent: false } : { ok: true, data };
 }
 
+export type ZipFilesRead = { ok: true; files: Array<{ name: string; data: Buffer }> } | { ok: false; message: string };
+
+export function readZipFiles(bytes: Buffer, limits: { maxEntries: number; maxBytes: number }): ZipFilesRead {
+  const directory = readZipDirectory(bytes, limits.maxEntries);
+  if (!directory.ok) return directory;
+
+  const entries = directory.entries.filter((entry) => !entry.name.endsWith("/"));
+  const total = entries.reduce((sum, entry) => sum + entry.size, 0);
+
+  if (total > limits.maxBytes) return { ok: false, message: `the archive unpacks to ${total} bytes, over the ${limits.maxBytes} allowed` };
+
+  const files: Array<{ name: string; data: Buffer }> = [];
+
+  for (const entry of entries) {
+    const data = readZipEntryData(bytes, entry);
+    if (typeof data === "string") return { ok: false, message: data };
+
+    files.push({ name: entry.name, data });
+  }
+
+  return { ok: true, files };
+}
+
 /* @invariant AN ARCHIVE NEVER WRITES OUTSIDE THE FOLDER IT IS UNPACKED INTO.
  * A build zip comes from the network, so an entry naming an absolute path, a
  * drive, a backslash or a ".." segment refuses the whole archive before any

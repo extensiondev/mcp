@@ -41,7 +41,7 @@ export const TOOL_ANNOTATIONS = {
   extension_wait: reads(),
   extension_stop: acts({ idempotentHint: true, destructiveHint: true }),
   extension_manifest_validate: reads(),
-  extension_theme_verify: reads(),
+  extension_theme_verify: reads(true),
   extension_analyze: reads(),
   extension_assert: acts({ idempotentHint: true }),
   extension_inspect: acts({ idempotentHint: true }),

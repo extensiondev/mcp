@@ -733,6 +733,8 @@ Verify a Chrome theme manifest, not an extension's: the colors Chrome paints and
 | `manifest` | object | no |  | Theme manifest object; or manifestPath. |
 | `manifestPath` | string | no |  | Path to a theme manifest.json. |
 | `themeEditorUrl` | string | no |  | share.themeEditorUrl from extension_preview_web share:true; the check left for a person then names it. |
+| `sendBack` | string | no |  | The link the theme editor sent back (source=themes) or its gen_ id: verifies that theme merged into the project's manifest (pass it too, so its name and version stay) and answers the files to write. |
+| `takeIcons` | boolean | no | `false` | sendBack: true takes the theme's icons over the project's; ask the person first. |
 
 ## extension_try
 

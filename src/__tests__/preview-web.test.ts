@@ -289,7 +289,7 @@ describe("extension_preview_web", () => {
       const withTheme = await share(themed);
       const withoutTheme = await share(plain);
 
-      expect(withTheme.themeEditorUrl).toBe("https://themes.extension.dev/?artifact=gen_link&source=mcp");
+      expect(withTheme.themeEditorUrl).toBe("https://themes.extension.dev/chromium?artifact=gen_link&source=mcp");
       expect(withTheme.note).toContain("themeEditorUrl opens this theme in the theme editor");
       expect(withTheme.note.slice(withTheme.note.indexOf("themeEditorUrl"))).not.toContain("extension.dev");
       expect(withoutTheme).not.toHaveProperty("themeEditorUrl");
