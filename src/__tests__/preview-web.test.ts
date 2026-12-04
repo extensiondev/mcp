@@ -11,6 +11,22 @@ import { handler, previewWebWith, schema } from "../tools/preview-web";
 import { PREVIEW_WEB_LOCAL } from "../tools/preview-web-local";
 
 import type * as CdpPortModule from "../lib/cdp-port";
+import type * as UrlsPathsModule from "@extension.dev/urls/paths";
+
+const urlsShape = vi.hoisted(() => ({ chromiumPage: false }));
+
+vi.mock("@extension.dev/urls/paths", async (importOriginal) => {
+  const real = await importOriginal<typeof UrlsPathsModule>();
+
+  return {
+    ...real,
+    previewLocalPath: (...args: Parameters<typeof real.previewLocalPath>) => {
+      const local = real.previewLocalPath(...args);
+
+      return urlsShape.chromiumPage ? local.replace(/^\/\?/, "/chromium?") : local;
+    },
+  };
+});
 
 vi.mock("../lib/cdp-port", async (importOriginal) => ({
   ...(await importOriginal<typeof CdpPortModule>()),
@@ -718,7 +734,20 @@ describe("extension_preview_web", () => {
         expect([firefoxWhole.pathname, firefoxWhole.searchParams.get("engine")]).toEqual(["/firefox", "firefox"]);
         await expect(fetch(`${address}v1/build`, { headers })).rejects.toThrow();
         expect((await fetch(`${firefoxWhole.searchParams.get("url")}v1/build`)).status).toBe(403);
+
+        urlsShape.chromiumPage = true;
+        const pages = [];
+
+        for (const extra of [{}, { surface: "popup" }, { browser: "firefox" }]) {
+          const relinked = new URL(JSON.parse(await handler({ projectPath: dir, build: false, distPath: dir, ...extra })).value.localLink);
+
+          pages.push(relinked.pathname);
+          expect(relinked.searchParams.get("url")).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
+        }
+
+        expect(pages).toEqual(["/chromium", "/chromium/surface", "/firefox"]);
       } finally {
+        urlsShape.chromiumPage = false;
         global.fetch = realFetch;
         fs.rmSync(dir, { recursive: true, force: true });
       }
