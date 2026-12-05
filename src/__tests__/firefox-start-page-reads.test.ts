@@ -239,7 +239,7 @@ describe("extension_inspect on a Firefox page the extension holds no host access
     expect(result.value.probes[0].count).toBe(1);
     expect(rdpReads[rdpReads.length - 1]?.picked?.actor).toBe("tab3");
     expect(result.warnings.join(" ")).toContain("the extension holds no host permission or activeTab grant for that tab");
-    expect(result.warnings.join(" ")).toContain("Firefox also ends it when the tab reloads");
+    expect(result.warnings.join(" ")).toContain("Firefox also ends it on a reload");
   });
 });
 

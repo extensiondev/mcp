@@ -87,13 +87,13 @@ vi.mock("../lib/cdp", () => {
     static async discoverUserAgent() {
       return browserUserAgent;
     }
-    async connect() {}
+    connect = async () => undefined;
     async attachToTarget(id: string) {
       attachedId = id;
 
       return "session-1";
     }
-    async enableDomains() {}
+    enableDomains = async () => undefined;
     async navigate(_s: string, url: string) {
       cdpTargets = cdpTargets.map((t) => (t.id === attachedId ? { ...t, url } : t));
     }
@@ -431,6 +431,78 @@ describe("extension_open on a headed Chromium popup that no focused window could
       expect(result.value.renderedAsTab.surface).toBe("popup");
       expect(warnings).toContain("could not focus the session's window to try again: the browser has no normal window");
       expect(warnings).not.toContain("activeTab, which the browser grants");
+    } finally {
+      done();
+    }
+  });
+});
+
+describe("extension_open on a headed Firefox popup refused for an inactive window", () => {
+  const refuseInactive = () =>
+    envelope({
+      ok: false,
+      command: "extension_open",
+      status: "failed",
+      error: {
+        code: "E_HEADED_WINDOW_REQUIRED",
+        name: "Unsupported",
+        message: "openPopup: Cannot show popup for an inactive window, only for the currently focused window.",
+        engine: "firefox",
+      },
+      hint: "Run extension_doctor to check the browser window.",
+    });
+
+  function headedFirefox(p: { dir: string }): () => void {
+    registerSession({ pid: process.pid, browser: "firefox", projectPath: p.dir, command: "dev", headless: false });
+
+    return () => {
+      removeSession(p.dir, "firefox");
+      removeSessionMarker(p.dir, "firefox");
+    };
+  }
+
+  it("focuses the window through a background windows.update and opens the real popup", async () => {
+    const p = project("firefox");
+    const done = headedFirefox(p);
+    let opens = 0;
+    engineReply = (cli) =>
+      cli[0] === "eval"
+        ? envelope({ ok: true, command: "extension_open", status: "ok", value: { windowId: 3 } })
+        : ++opens === 1
+          ? refuseInactive()
+          : envelope({ ok: true, command: "extension_open", status: "ok", value: { opened: "popup" } });
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, browser: "firefox", surface: "popup" }));
+
+      expect(actCalls.map((cli) => cli[0])).toEqual(["open", "eval", "open"]);
+      expect(actCalls[1].join(" ")).toContain("windows.update");
+      expect(result.ok).toBe(true);
+      expect(bridgeNavigations).toEqual([]);
+      expect(result.warnings.join(" ")).toContain("Firefox refused the popup at first because no browser window had the focus");
+      expect(result.warnings.join(" ")).toContain("(window 3)");
+    } finally {
+      done();
+    }
+  });
+
+  it("renders the popup as a tab and names the person's click when the window cannot be focused", async () => {
+    const p = project("firefox");
+    const done = headedFirefox(p);
+    engineReply = (cli) =>
+      cli[0] === "eval"
+        ? envelope({ ok: false, command: "extension_open", status: "eval-disabled", error: { code: "E_EVAL_DISABLED", name: "EvalDisabled", message: "eval is disabled for this session" } })
+        : refuseInactive();
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, browser: "firefox", surface: "popup" }));
+      const warnings = result.warnings.join(" ");
+
+      expect(result.ok).toBe(true);
+      expect(bridgeNavigations).toEqual(["moz-extension://abc/action/index.html"]);
+      expect(warnings).toContain("could not focus the session's window to try again");
+      expect(warnings).toContain("eval is disabled for this session");
+      expect(warnings).toContain("ask the person to click the extension's toolbar button in the session's window");
     } finally {
       done();
     }

@@ -712,7 +712,7 @@ describe("the refusals that stay refusals read true", () => {
     expect(refused.hint).not.toMatch(/inside the page/);
     expect(refused.hint).toContain("ran in the extension's background, not in a page");
     expect(refused.hint).toContain("no host permission and no activeTab grant for that tab");
-    expect(refused.hint).toContain("Firefox also ends it when the tab reloads");
+    expect(refused.hint).toContain("Firefox also ends it on a reload");
 
     respond = () => threw("x is not defined");
     const plain = JSON.parse(

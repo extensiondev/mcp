@@ -16,7 +16,7 @@
 export const HOST_ACCESS_REFUSED = /missing host permission/i;
 
 export const ACTIVE_TAB_LIFETIME =
-  "An activeTab grant covers only the tab the person clicked the toolbar button on and ends when that tab navigates; Firefox also ends it when the tab reloads (Chrome kept it through a reload in testing), and this server cannot read whether a tab holds it.";
+  "The grant is per tab and ends when that tab navigates or closes (Firefox also ends it on a reload, which Chrome's grant survived in testing), and this server cannot read whether a tab holds it, so no answer says it does.";
 
 export function hostAccessCause(browser: string): string {
   return `${browser} refused the call because the extension holds no host permission and no activeTab grant for that tab. ${ACTIVE_TAB_LIFETIME} To restore it, ask the person to click the extension's toolbar button on that tab again, or add a host permission for the site to the manifest.`;
