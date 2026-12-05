@@ -1233,8 +1233,12 @@ function withSessionHeadless(raw: string, projectPath: string, browser: string):
   return actFrameJson(frame);
 }
 
-const HEADED_RELAUNCH =
-  "call extension_dev again with headless: false and replace: true, which stops this session and opens a browser window the person can see";
+function headedRelaunch(projectPath: string, browser: string): string {
+  const launched = findSessionInfo(projectPath, browser)?.command;
+  const launcher = launched === "start" || launched === "preview" ? "extension_start" : "extension_dev";
+
+  return `call ${launcher} again with headless: false and replace: true, which stops this session and opens a browser window the person can see`;
+}
 
 /* @invariant A HEADED SESSION IS NEVER TOLD TO GO HEADED. On 2026-10-21 a
  * headed dev session opened an options page declared open_in_tab: false, no
@@ -1505,7 +1509,7 @@ async function openOnce(args: OpenArgs): Promise<string> {
       if (parsedTab?.ok) {
         addWarning(
           parsedTab,
-          `The dev browser reports itself headless, and a headless browser closes a popup window before the next call and never shows an options or sidebar window, so the ${args.surface} was rendered as a tab instead (the same document and APIs). For the real window, ${HEADED_RELAUNCH}.`,
+          `The dev browser reports itself headless, and a headless browser closes a popup window before the next call and never shows an options or sidebar window, so the ${args.surface} was rendered as a tab instead (the same document and APIs). For the real window, ${headedRelaunch(args.projectPath, browser)}.`,
         );
 
         return actFrameJson(parsedTab);
@@ -1579,7 +1583,7 @@ async function openOnce(args: OpenArgs): Promise<string> {
     if (parsedFallback?.status === "no-surface" || parsedFallback?.status === "no-manifest") return fallback;
 
     if (parsedFallback?.ok) {
-      addWarning(parsedFallback, windowRefusalWarning(refusal, args.surface, browser));
+      addWarning(parsedFallback, windowRefusalWarning(refusal, args.surface, browser, args.projectPath));
 
       return actFrameJson(parsedFallback);
     }
@@ -1593,7 +1597,7 @@ async function openOnce(args: OpenArgs): Promise<string> {
       refusal.frame.hint =
         refusal.kind === "gesture"
           ? "This surface can only open from a real user gesture, which automation cannot produce. Retry with asTab: true to render the surface document in a tab instead."
-          : `The dev browser has no window for this surface. Retry with asTab: true to render the surface document in a tab, or for the real window, ${HEADED_RELAUNCH}.`;
+          : `The dev browser has no window for this surface. Retry with asTab: true to render the surface document in a tab, or for the real window, ${headedRelaunch(args.projectPath, browser)}.`;
     }
 
     return actFrameJson(refusal.frame);
@@ -1620,7 +1624,7 @@ async function openOnce(args: OpenArgs): Promise<string> {
       parsedFallback,
       headed
         ? headedFallbackWarning(args.surface, extensionId)
-        : `The engine reported the ${args.surface} as opened, but no document for it appeared within 3s (a headless browser never shows an options or popup window), so the ${args.surface} document was rendered in a tab instead (the same document and APIs). For the real window, ${HEADED_RELAUNCH}.`,
+        : `The engine reported the ${args.surface} as opened, but no document for it appeared within 3s (a headless browser never shows an options or popup window), so the ${args.surface} document was rendered in a tab instead (the same document and APIs). For the real window, ${headedRelaunch(args.projectPath, browser)}.`,
     );
 
     patchValue(parsedFallback, { engineResult: parsedConfirmed.value?.engineResult ?? null });
@@ -1719,6 +1723,7 @@ function windowRefusalWarning(
   refusal: WindowRefusal,
   surface: string,
   browser: string,
+  projectPath: string,
 ): string {
   const noun = surface === "side-panel" ? "side-panel" : surface === "options" ? "options page" : "popup";
   const said = String(refusal.frame.error?.message ?? "").replace(/\s+/g, " ").trim();
@@ -1729,9 +1734,13 @@ function windowRefusalWarning(
       : `The engine refused to open the ${noun} on ${browser} (${said}), so the ${noun} document was rendered in a tab instead: the same document and APIs, without the toolbar anchoring and without a user gesture or an activeTab grant.`;
   }
 
+  const realWindow = sessionIsHeadless(projectPath, browser)
+    ? `${headedRelaunch(projectPath, browser)}${refusal.kind === "gesture" ? " and click the toolbar icon" : ""}`
+    : `ask the person to ${noun === "popup" ? "click the extension's toolbar icon" : `open the ${noun}`} in the browser window this session already shows; this session stays as it is`;
+
   return refusal.kind === "gesture"
-    ? `Chromium opens the ${noun} only from a real user gesture, and the engine refused before asking the browser because its open verb carries none (${said}), so the ${noun} document was rendered in a tab instead (the same document and APIs, without a user gesture or an activeTab grant). For the real window, ${HEADED_RELAUNCH} and click the toolbar icon.`
-    : `The engine reported no window to show the ${noun} in (${said}), so the ${noun} document was rendered in a tab instead (the same document and APIs, without a user gesture or an activeTab grant). For the real window, ${HEADED_RELAUNCH}.`;
+    ? `Chromium opens the ${noun} only from a real user gesture, and the engine refused before asking the browser because its open verb carries none (${said}), so the ${noun} document was rendered in a tab instead (the same document and APIs, without a user gesture or an activeTab grant). For the real window, ${realWindow}.`
+    : `The engine reported no window to show the ${noun} in (${said}), so the ${noun} document was rendered in a tab instead (the same document and APIs, without a user gesture or an activeTab grant). For the real window, ${realWindow}.`;
 }
 
 const DEVTOOLS_PANEL_BUDGET_MS = 15_000;

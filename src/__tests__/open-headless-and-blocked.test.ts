@@ -7,6 +7,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { envelope } from "../lib/envelope";
 import { readyContract } from "./fixtures/engine-answers";
 import { unpackedExtensionId } from "../lib/extension-identity";
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 
 import type * as ActModule from "../lib/act";
 import type * as BridgeTabsModule from "../lib/bridge-tabs";
@@ -222,23 +223,45 @@ describe("extension_open reads headlessness off the browser, not the environment
   });
 });
 
+const refuseGesture = (cli: string[]) =>
+  cli[1] === "popup"
+    ? envelope({
+        ok: false,
+        command: "extension_open",
+        status: "refused",
+        error: {
+          code: open.E_USER_GESTURE_REQUIRED,
+          name: "UserGestureRequired",
+          message: "Chromium opens the popup only in response to a user gesture, so extension open popup can't open it from the command line.",
+        },
+      })
+    : envelope({ ok: true, command: "extension_open", status: "ok", value: {} });
+
 describe("extension_open falls back to the tab route on any window refusal, however the session was launched", () => {
+  it.each([
+    ["a headed session started by extension_start", false, /ask the person to click the extension's toolbar icon in the browser window this session already shows/, /replace: true|headless: false/],
+    ["a headless session started by extension_start", true, /call extension_start again with headless: false and replace: true[^.]* and click the toolbar icon\./, /extension_dev/],
+  ])("names the real-window route that fits %s, never the other launcher or a relaunch it does not need", async (_label, headless, says, never) => {
+    const p = project();
+    cdpTargets = [{ id: "watched", type: "page", url: "https://example.com/" }];
+    engineReply = refuseGesture;
+    registerSession({ pid: process.pid, browser: "chrome", projectPath: p.dir, command: "start", headless });
+
+    try {
+      const warning = (JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup" })) as { warnings: string[] }).warnings.join(" ");
+
+      expect(warning).toMatch(says);
+      expect(warning).not.toMatch(never);
+    } finally {
+      removeSession(p.dir, "chrome");
+      removeSessionMarker(p.dir, "chrome");
+    }
+  });
+
   it("renders the popup as a tab when Chromium refuses it for lack of a gesture", async () => {
     const p = project();
     cdpTargets = [{ id: "watched", type: "page", url: "https://example.com/" }];
-    engineReply = (cli) =>
-      cli[1] === "popup"
-        ? envelope({
-            ok: false,
-            command: "extension_open",
-            status: "refused",
-            error: {
-              code: open.E_USER_GESTURE_REQUIRED,
-              name: "UserGestureRequired",
-              message: "Chromium opens the popup only in response to a user gesture, so extension open popup can't open it from the command line.",
-            },
-          })
-        : envelope({ ok: true, command: "extension_open", status: "ok", value: {} });
+    engineReply = refuseGesture;
 
     const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup" }));
 
