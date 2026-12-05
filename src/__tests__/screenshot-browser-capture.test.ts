@@ -11,7 +11,7 @@ import { encodeRdpPacket, RdpPacketDecoder } from "../lib/rdp";
 import { readyContractPath } from "../lib/session-paths";
 import { readyContract, safariDevContract } from "./fixtures/engine-answers";
 import { onlyFakeChromeFetch, startFakeChrome, type FakeChrome } from "./fixtures/fake-chrome";
-import { solidPng } from "./fixtures/png";
+import { noisePng, solidPng } from "./fixtures/png";
 
 const screenshot = await import("../tools/screenshot");
 
@@ -62,7 +62,7 @@ interface FakeSafari {
   routes: Array<{ route: string; body: unknown }>;
 }
 
-async function safari(browserVersion: string | null): Promise<FakeSafari> {
+async function safari(browserVersion: string | null, png: Buffer = solidPng(1024, 768)): Promise<FakeSafari> {
   const state: FakeSafari = { port: 0, routes: [] };
   const server = http.createServer((req, res) => {
     let raw = "";
@@ -78,7 +78,7 @@ async function safari(browserVersion: string | null): Promise<FakeSafari> {
 
       if (route === "GET ") value = browserVersion ? { capabilities: { browserName: "Safari", browserVersion } } : { capabilities: { browserName: "Safari" } };
       if (route === "POST /execute/sync") value = "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15";
-      if (route === "GET /screenshot") value = solidPng(1024, 768).toString("base64");
+      if (route === "GET /screenshot") value = png.toString("base64");
 
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify({ value }));
@@ -124,6 +124,16 @@ async function firefox(version: string | null): Promise<{ port: number; asked: s
 }
 
 const run = async (args: Parameters<typeof screenshot.handler>[0]) => JSON.parse(await screenshot.handler(args));
+
+const { createToolDispatcher } = await import("../lib/tool-dispatch");
+const { wireFrame } = await import("../lib/tool-frames");
+
+const answered = async (args: Record<string, unknown>) => {
+  const frame = wireFrame(await createToolDispatcher({ tools: [screenshot], options: { features: ["local", "extras"], noShip: false } })({ name: "extension_screenshot", arguments: { projectPath: dir, ...args } }));
+
+  return { content: frame.content as Array<{ type: string; data?: string }>, answer: frame.structuredContent as { ok: boolean; value: Record<string, unknown>; warnings: string[]; hint: string } };
+};
+
 const index = (browser: string) => JSON.parse(fs.readFileSync(path.join(dir, "captures", browser, "captures.json"), "utf8"));
 const door = (browser: string) => `One call per surface; extension_publish action:"sync-captures" browsers:["${browser}"] sends captures/${browser}/ to the public build page after a workspace owner approves.`;
 
@@ -287,5 +297,37 @@ describe("extension_screenshot browserCapture files the capture under captures/<
     expect(out.value.capturedIn).toEqual({ name: "Firefox", version: "145.0.1" });
     expect(gecko.asked).toContain("server1.conn1.device2:getDescription");
     expect(out.hint).toBe(`${out.value.path} (1366 x 683 pixels) is the page as captured in Firefox 145. ${door("firefox")}`);
+  });
+});
+
+describe("extension_screenshot answers the picture itself as an MCP image block beside the path", () => {
+  it("attaches the captured PNG after the envelope on Chrome, Firefox and Safari, and keeps the file path", async () => {
+    const sessions: Array<[string, () => Promise<unknown>]> = [["chrome", () => chromium()], ["firefox", () => firefox("146.0")], ["safari", () => safari("26.0")]];
+
+    for (const [browser, start] of sessions) {
+      await start();
+
+      const { content, answer } = await answered({ browser, url: "rebeccat" });
+      const file = String(answer.value.path);
+
+      expect(answer.ok, browser).toBe(true);
+      expect(answer.value.inline, browser).toBe(true);
+      expect(content.map((part) => part.type), browser).toEqual(["text", "image"]);
+      expect(content[1], browser).toEqual({ type: "image", mimeType: "image/png", data: fs.readFileSync(file).toString("base64") });
+      expect(answer.hint, browser).toContain(file);
+    }
+  });
+
+  it("answers only the path above the 2.75 MB ceiling, with a field and a warning saying it was too large to inline", async () => {
+    const big = noisePng(1100, 900);
+    await safari("26.0", big);
+
+    const { content, answer } = await answered({ browser: "safari", url: "rebeccat" });
+
+    expect(big.length).toBeGreaterThan(2.75 * 1024 * 1024);
+    expect(content.map((part) => part.type)).toEqual(["text"]);
+    expect(answer.value).toMatchObject({ inline: false, tooLargeToInline: true, bytes: big.length });
+    expect(fs.readFileSync(String(answer.value.path)).equals(big)).toBe(true);
+    expect(answer.warnings.join(" ")).toContain("over the 2.75 MB ceiling");
   });
 });

@@ -55,6 +55,7 @@ import {
   type CaptureSize,
 } from "../lib/capture";
 import { flattenPngAlpha, pngHeader } from "../lib/png-flat";
+import { attachAnswerImage, tooLargeToInlineSentence } from "../lib/answer-images";
 import { clearsStoreRow, STORE_SCREENSHOT_SPECS, storeSizeSentence } from "../lib/store-screenshot-sizes";
 import {
   browserPageStoreRefusal,
@@ -98,7 +99,7 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 export const schema = {
   name: COMMAND,
   description:
-    "Take a .png of one surface, page or targetId in a live session; a closed surface is opened first, answering opened: true. Answers the file path and pixel size; extension_dom_snapshot answers the same surface as text. Safari: pages only.",
+    "Take a .png of one surface, page or targetId in a live session, opening a closed surface first (opened: true). Answers the picture inline (to 2.75 MB), its path and pixel size; extension_dom_snapshot reads it as text. Safari: pages only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -210,14 +211,17 @@ function captured(
   if (!written.ok) return refuse("bad-request", "E_BAD_REQUEST", written.message, written.hint);
 
   const file = written.file;
+  const inline = attachAnswerImage(png);
 
   return envelope({
     ok: true,
     command: COMMAND,
     status: "captured",
-    value: { browser, context, url, ...(targetId ? { targetId } : {}), ...(behindWindow?.tried ? { behindWindow } : {}), ...(hiddenTab ? { hiddenTab } : {}), path: file, width: size.width, height: size.height, bytes: png.length, transport },
-    warnings: [...warnings, sizeNote],
-    hint: `The image is ${file} (${size.width} x ${size.height} pixels). Open it with your image reader to look at it.`,
+    value: { browser, context, url, ...(targetId ? { targetId } : {}), ...(behindWindow?.tried ? { behindWindow } : {}), ...(hiddenTab ? { hiddenTab } : {}), path: file, width: size.width, height: size.height, bytes: png.length, inline, ...(inline ? {} : { tooLargeToInline: true }), transport },
+    warnings: [...warnings, sizeNote, inline ? null : tooLargeToInlineSentence(png.length)],
+    hint: inline
+      ? `The picture is attached to this answer as an image, and saved at ${file} (${size.width} x ${size.height} pixels).`
+      : `The image is ${file} (${size.width} x ${size.height} pixels). Open it with your image reader to look at it.`,
   });
 }
 
@@ -250,7 +254,8 @@ function capturedForBrowser(
 
   const index = recordCapture(args.projectPath, browser, { file: path.basename(file), surface, width: flat.width, height: flat.height, capturedAt: new Date().toISOString() }, capturedIn);
   const made = majorVersion(capturedIn) || majorVersion(index.capturedIn);
-  const notes = [...warnings, capturedIn ? null : `The ${sessionBrowser} session did not answer its version, so ${capturesFolder(browser)}/captures.json ${index.capturedIn ? "keeps the browser it recorded before" : "records no capturedIn"}; the build page then says the browser without a version.`];
+  const inline = attachAnswerImage(flat.png);
+  const notes = [...warnings, inline ? null : tooLargeToInlineSentence(flat.png.length), capturedIn ? null : `The ${sessionBrowser} session did not answer its version, so ${capturesFolder(browser)}/captures.json ${index.capturedIn ? "keeps the browser it recorded before" : "records no capturedIn"}; the build page then says the browser without a version.`];
 
   return envelope({
     ok: true,
@@ -267,6 +272,8 @@ function capturedForBrowser(
       width: flat.width,
       height: flat.height,
       bytes: flat.png.length,
+      inline,
+      ...(inline ? {} : { tooLargeToInline: true }),
       ...(index.capturedIn ? { capturedIn: index.capturedIn } : {}),
       folder: capturesFolder(browser),
       transport,

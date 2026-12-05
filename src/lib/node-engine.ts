@@ -9,9 +9,9 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { engines as bundledEngines, version as bundledVersion } from "extension-develop/package.json";
-
 import { resolveEngineOverride } from "./engine-override";
+
+import { engines as bundledEngines, version as bundledVersion } from "extension-develop/package.json";
 
 export type EngineRangeSource = "override" | "project" | "bundled";
 

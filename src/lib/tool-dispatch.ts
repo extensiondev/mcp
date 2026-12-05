@@ -51,7 +51,7 @@ import { answeredAs } from "./submit-action-safety";
 import { bulkDeleteRefusal } from "./bulk-delete";
 import { TOOL_RENAMES, TOOL_TWINS, acceptedSchema, movedReadSentence, renamedSentence, twinArgs } from "./tool-twins";
 import { withComposedRefusals } from "./composed-refusal";
-import { annotate, frameText, refusedFrame, toolResultFrame, withStructuredContent } from "./tool-frames";
+import { annotate, frameText, framedWithImages, refusedFrame, toolResultFrame, wireFrame, withImages, withStructuredContent } from "./tool-frames";
 import { attachTrack } from "./track-url";
 import {
   inputValidationError,
@@ -306,7 +306,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
     );
     const told = stale ? markListStale(said, listedAt, rebuilt) : said;
 
-    return told === text ? outcome.frame : toolResultFrame(told, untrusted);
+    return told === text ? outcome.frame : withImages(toolResultFrame(told, untrusted), outcome.frame);
   };
 
   const heldLocal = (rebuilt: string, active: ActiveBuild | { reloadError: string }, failure: string | null): HeldLocal =>
@@ -318,7 +318,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
 
   const listedWords = (frame: ToolFrame, command: string): ToolFrame => frameWithoutUnlistedTools(frame, command, options);
 
-  const dispatchOnce = async (call: RebuiltCall): Promise<ToolFrame> => withStructuredContent(listedWords(aliasNoted(await withComposedRefusals(() => dispatched(call)), call, served, toolMap.get(call.name)?.schema.inputSchema), call.name), call.name);
+  const dispatchOnce = (call: RebuiltCall): Promise<ToolFrame> => framedWithImages(async () => withStructuredContent(listedWords(aliasNoted(await withComposedRefusals(() => dispatched(call)), call, served, toolMap.get(call.name)?.schema.inputSchema), call.name), call.name));
 
   const dispatch = async (call: RebuiltCall): Promise<ToolFrame> => {
     const args = (call.arguments ?? {}) as Record<string, unknown>;
@@ -391,7 +391,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
       const acted = requesting ? await runAsAct({ act: actTool, args: innerArgs, requested: true }, actInner) : await actInner();
       const shown = (text: string): string => (requesting ? withRunWhenApproved(answeredAs(text, name, actTool), actTool, requestedArgs(aliasedArgs)) : answeredAs(text, name, actTool));
 
-      return { isError: acted.isError, content: acted.content.map((part) => ({ ...part, text: shown(part.text) })) };
+      return { isError: acted.isError, content: acted.content.map((part) => ({ ...part, text: shown(part.text) })), ...(acted.images?.length ? { images: acted.images } : {}) };
     }
 
     const untrusted = TOOL_POLICY[name]?.untrusted === true;
@@ -558,7 +558,7 @@ export function installToolHandlers(server: Server, setup: ToolHandlerOptions): 
     async (request, ctx) =>
       clientRootsRequest(server, ctx.mcpReq) ??
       withCallProgress(request.params._meta?.progressToken, (notice) => ctx.mcpReq.notify(notice), () =>
-        answeredThroughClient({ client: clientOf(request.params.name, server, ctx), call: request.params, dispatch, signal: ctx.mcpReq.signal }) as Promise<CallToolResult | InputRequiredResult>,
+        answeredThroughClient({ client: clientOf(request.params.name, server, ctx), call: request.params, dispatch, signal: ctx.mcpReq.signal }).then(wireFrame) as Promise<CallToolResult | InputRequiredResult>,
       ),
   );
 }

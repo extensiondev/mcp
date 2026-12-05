@@ -546,7 +546,7 @@ Reload a running session's background, or one tab, through the control channel (
 
 ## extension_screenshot
 
-Take a .png of one surface, page or targetId in a live session; a closed surface is opened first, answering opened: true. Answers the file path and pixel size; extension_dom_snapshot answers the same surface as text. Safari: pages only.
+Take a .png of one surface, page or targetId in a live session, opening a closed surface first (opened: true). Answers the picture inline (to 2.75 MB), its path and pixel size; extension_dom_snapshot reads it as text. Safari: pages only.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |

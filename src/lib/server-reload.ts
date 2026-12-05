@@ -14,8 +14,11 @@ import { adoptKeptLogins, keptLoginEntries } from "./session-login";
 import { DEFAULT_SERVER_OPTIONS, setServerOptions, type ServerOptions, type ToolAnnotations } from "./tool-policy";
 import { ASSERT_CHECKS } from "./verdict";
 
+import type { ImageBlock } from "./answer-images";
+
 export type ToolFrame = {
   content: Array<{ type: "text"; text: string }>;
+  images?: ImageBlock[];
   isError?: boolean;
   structuredContent?: Record<string, unknown>;
 };

@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { cappedAnswer } from "./answer-cap";
+import { collectAnswerImages } from "./answer-images";
 import { composedInThisCall } from "./composed-refusal";
 import { hintedAnswer, isEnvelope, type Envelope, reframed } from "./envelope";
 import { fenceUntrusted } from "./untrusted-fence";
@@ -120,6 +121,24 @@ export function refusedFrame(text: string): ToolFrame {
 
 export function frameText(frame: ToolFrame): string {
   return frame.content[0]?.text ?? "";
+}
+
+export async function framedWithImages(run: () => Promise<ToolFrame>): Promise<ToolFrame> {
+  const { result, images } = await collectAnswerImages(run);
+
+  return images.length && result.isError !== true ? { ...result, images } : result;
+}
+
+export function withImages(frame: ToolFrame, from: ToolFrame): ToolFrame {
+  return from.images?.length ? { ...frame, images: from.images } : frame;
+}
+
+export function wireFrame<T>(frame: T): T {
+  if (!frame || typeof frame !== "object" || !("images" in frame)) return frame;
+
+  const { images, ...rest } = frame as T & ToolFrame;
+
+  return (images?.length ? { ...rest, content: [...rest.content, ...images] } : rest) as T;
 }
 
 export function annotate(result: string, said: { note?: string; warning?: string }): string {
