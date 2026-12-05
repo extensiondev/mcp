@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { STORE_SECTIONS, SUBSECTION_KEYS } from "../lib/store-md-declarations";
 import { buildSummaryPath } from "../lib/session-paths";
 import { reviewDistReport, reviewRisksReport, storeMdLine, wasmGrantLine } from "../lib/store-review";
-import { reviewerNoteBuildLine, reviewerNoteToolchainCheck } from "../lib/store-md-toolchain";
+import { lockfileInstall, reviewerNoteBuildLine, reviewerNoteToolchainCheck } from "../lib/store-md-toolchain";
 
 let dist: string;
 
@@ -348,6 +348,33 @@ describe("949: Firefox reviewer notes with no build line are named, with the lin
     expect(reviewerNoteToolchainCheck({ projectPath: dist, storeMd: "# Store metadata\n\n## Chrome Web Store\n\n### Permissions justification\n\n- storage: saves the list.\n", toolchain })).toBeNull();
     expect(reviewerNoteToolchainCheck({ projectPath: dist, storeMd: `## Firefox Add-ons\n\n### Reviewer notes\n\n${sentence}\n`, toolchain })).toBeNull();
     expect(reviewerNoteToolchainCheck({ projectPath: "", storeMd: NOTES_WITHOUT_A_LINE, toolchain })).toBeNull();
+  });
+
+  it("1542: asks for the lockfile install when the project holds a lockfile and the note says a plain install", () => {
+    write("pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
+    const frozen = sentence.replace("run pnpm install,", "run pnpm install --frozen-lockfile,");
+
+    const check = reviewerNoteToolchainCheck({ projectPath: dist, storeMd: `## Firefox Add-ons\n\n### Reviewer notes\n\n${sentence}\n`, toolchain })!;
+
+    expect(check).toMatchObject({ status: "warn", expected: frozen, actual: "pnpm install", write: { replace: sentence, with: frozen } });
+    expect(check.message).toBe(
+      `The Firefox reviewer note in STORE.md does not install from the lockfile: the project holds pnpm-lock.yaml, so the reviewer installs with pnpm install --frozen-lockfile to get the versions the upload was built with. Replace the sentence under \`### Reviewer notes\` in \`## Firefox Add-ons\` of STORE.md with: ${frozen}`,
+    );
+
+    expect(reviewerNoteToolchainCheck({ projectPath: dist, storeMd: `## Firefox Add-ons\n\n### Reviewer notes\n\n${frozen}\n`, toolchain })).toBeNull();
+  });
+
+  it.each([
+    ["npm", undefined, "package-lock.json", "npm ci"],
+    ["pnpm", undefined, "pnpm-lock.yaml", "pnpm install --frozen-lockfile"],
+    ["yarn", "4.5.0", "yarn.lock", "yarn install --immutable"],
+    ["yarn", "1.22.22", "yarn.lock", "yarn install --frozen-lockfile"],
+    ["bun", undefined, "bun.lock", "bun install --frozen-lockfile"],
+    ["npm", undefined, null, "npm install"],
+  ] as const)("1542: %s %s with lockfile %s installs with %s", (pm, version, lockfile, command) => {
+    if (lockfile) write(lockfile, "");
+
+    expect(lockfileInstall(dist, pm, version)).toEqual({ command, lockfile });
   });
 
   it("says the same in the build's STORE.md line for a file that is there, and nothing without a Firefox section", () => {

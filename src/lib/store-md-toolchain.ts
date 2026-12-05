@@ -61,19 +61,52 @@ export interface BuiltToolchain {
 export interface ScaffoldToolchainNote extends Toolchain {
   file: string;
   buildCommand: string;
+  lockfile: string | null;
   sentence: string;
 }
 
-export function detectPackageManager(projectPath: string): string {
-  const byLockfile: Array<[string, string]> = [
-    ["bun.lock", "bun"],
-    ["bun.lockb", "bun"],
-    ["pnpm-lock.yaml", "pnpm"],
-    ["yarn.lock", "yarn"],
-    ["package-lock.json", "npm"],
-  ];
+export interface LockfileInstall {
+  command: string;
+  lockfile: string | null;
+}
 
-  for (const [lockfile, pm] of byLockfile) {
+const LOCKFILES: Array<[string, string]> = [
+  ["bun.lock", "bun"],
+  ["bun.lockb", "bun"],
+  ["pnpm-lock.yaml", "pnpm"],
+  ["yarn.lock", "yarn"],
+  ["package-lock.json", "npm"],
+];
+
+const NPM_LOCKFILE = "package-lock.json";
+
+/* @invariant THE REVIEWER INSTALLS FROM THE LOCKFILE. A reviewer note that
+ * says "npm install" lets the reviewer's install resolve other versions than
+ * the upload was built with, so the rebuilt package can differ from the
+ * upload (ledger 1542). The note names the lockfile install of the package
+ * manager whose lockfile the project holds: npm ci, pnpm install
+ * --frozen-lockfile, yarn install --immutable (--frozen-lockfile on Yarn 1)
+ * or bun install --frozen-lockfile. With no lockfile there is none to name,
+ * so the note keeps the plain install and the answer says to commit one.
+ */
+export function lockfileInstall(projectPath: string, packageManager: string, version?: string): LockfileInstall {
+  const lockfile = LOCKFILES.find(([file, pm]) => pm === packageManager && fs.existsSync(path.join(projectPath, file)))?.[0] ?? null;
+
+  if (!lockfile) return { command: `${packageManager} install`, lockfile: null };
+  if (packageManager === "npm") return { command: "npm ci", lockfile };
+  if (packageManager === "yarn") return { command: /^1\./.test(version ?? "") ? "yarn install --frozen-lockfile" : "yarn install --immutable", lockfile };
+
+  return { command: `${packageManager} install --frozen-lockfile`, lockfile };
+}
+
+export function noLockfileNote(packageManager: string): string {
+  const file = LOCKFILES.find(([, pm]) => pm === packageManager)?.[0] ?? NPM_LOCKFILE;
+
+  return `The project has no lockfile, so a reviewer's ${packageManager} install can resolve other versions than the upload was built with. Run ${packageManager} install and commit the ${file} it writes; the reviewer note then names the lockfile install.`;
+}
+
+export function detectPackageManager(projectPath: string): string {
+  for (const [lockfile, pm] of LOCKFILES) {
     if (fs.existsSync(path.join(projectPath, lockfile))) return pm;
   }
 
@@ -237,11 +270,12 @@ export async function writeScaffoldToolchainNote(projectPath: string, packageMan
     ...(extensionJs ? { extensionJs } : {}),
   };
   const buildCommand = firefoxBuildCommand(projectPath, packageManager);
-  const sentence = toolchainSentence(chain, { install: `${packageManager} install`, build: buildCommand });
+  const install = lockfileInstall(projectPath, packageManager, version);
+  const sentence = toolchainSentence(chain, { install: install.command, build: buildCommand });
 
   fs.writeFileSync(file, content.replace(found[0], wrapped(sentence)));
 
-  return { ...chain, file, buildCommand, sentence };
+  return { ...chain, file, buildCommand, lockfile: install.lockfile, sentence };
 }
 
 export function localBuildToolchain(projectPath: string): BuiltToolchain | null {
@@ -285,8 +319,9 @@ export function reviewerNoteBuildSentence(projectPath: string): string | null {
   if (!built) return null;
 
   const packageManager = built.chain.packageManager?.name || detectPackageManager(projectPath);
+  const install = lockfileInstall(projectPath, packageManager, built.chain.packageManager?.version).command;
 
-  return toolchainSentence(built.chain, { install: `${packageManager} install`, build: firefoxBuildCommand(projectPath, packageManager) });
+  return toolchainSentence(built.chain, { install, build: firefoxBuildCommand(projectPath, packageManager) });
 }
 
 export function firefoxReviewerNotesOf(content: string | null): string | null {
@@ -334,11 +369,13 @@ export function reviewerNoteToolchainCheck(project: ToolchainProject): Row | nul
   const line = notes ? reviewerNoteBuildLine(notes) : null;
   if (!line && !firefoxNotesLackBuildLine(project.storeMd)) return null;
 
-  const differences = line && built ? toolchainDifferences(line, built.chain) : [];
-  if (line && !line.sample && !differences.length) return null;
-
   const packageManager = built?.chain.packageManager?.name || line?.packageManager?.name || (project.toolchain?.packageManager ?? "npm");
-  const replacement = built ? toolchainSentence(built.chain, { install: `${packageManager} install`, build: firefoxBuildCommandOf(project.toolchain?.firefoxBuildScript ?? null, packageManager) }) : null;
+  const install = lockfileInstall(project.projectPath, packageManager, built?.chain.packageManager?.version ?? line?.packageManager?.version);
+  const differences = line && built ? toolchainDifferences(line, built.chain) : [];
+  const plainInstall = Boolean(line && install.lockfile && !line.sentence.replace(/\s+/g, " ").includes(`run ${install.command},`));
+  if (line && !line.sample && !differences.length && !plainInstall) return null;
+
+  const replacement = built ? toolchainSentence(built.chain, { install: install.command, build: firefoxBuildCommandOf(project.toolchain?.firefoxBuildScript ?? null, packageManager) }) : null;
 
   if (!line) {
     const place = `\`${REVIEWER_NOTE_HEADING}\` in \`${REVIEWER_NOTE_SECTION}\` of ${STORE_MD_FILENAME}`;
@@ -366,9 +403,12 @@ export function reviewerNoteToolchainCheck(project: ToolchainProject): Row | nul
   const ran = built ? `${built.from} ran ${toolchainWords(built.chain)}` : "";
   const where = `the sentence under \`${REVIEWER_NOTE_HEADING}\` in \`${REVIEWER_NOTE_SECTION}\` of ${STORE_MD_FILENAME}`;
   const fix = replacement ? `Replace ${where} with: ${replacement}` : NO_BUILD_READ;
+  const lockfileSaid = `the project holds ${install.lockfile}, so the reviewer installs with ${install.command} to get the versions the upload was built with`;
   const message = line.sample
     ? `The Firefox reviewer note in ${STORE_MD_FILENAME} still carries the template's sample build line (${said}, with the "replace both" instruction), and Mozilla's reviewers rebuild the add-on from that line.${ran ? ` ${ran}.` : ""} ${fix}`
-    : `The Firefox reviewer note in ${STORE_MD_FILENAME} says ${said}, and ${ran}; Mozilla's reviewers rebuild the add-on from the note, so a version it misstates fails the source review. ${fix}`;
+    : differences.length
+      ? `The Firefox reviewer note in ${STORE_MD_FILENAME} says ${said}, and ${ran}; Mozilla's reviewers rebuild the add-on from the note, so a version it misstates fails the source review. ${fix}`
+      : `The Firefox reviewer note in ${STORE_MD_FILENAME} does not install from the lockfile: ${lockfileSaid}. ${replacement ? fix : `Write ${install.command} as the install command in ${where}.`}`;
 
   return {
     id: REVIEWER_NOTE_TOOLCHAIN_CHECK,
@@ -377,7 +417,7 @@ export function reviewerNoteToolchainCheck(project: ToolchainProject): Row | nul
     severity: "advisory",
     stage: "review",
     expected: replacement ?? "the Node, package manager and Extension.js versions of the build that is uploaded",
-    actual: said,
+    actual: line.sample || differences.length ? said : /\brun (.+?), then\b/.exec(line.sentence.replace(/\s+/g, " "))?.[1] ?? said,
     message,
     ...(built ? { built: { from: built.from, ...built.chain } } : {}),
     write: {

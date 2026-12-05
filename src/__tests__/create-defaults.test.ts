@@ -18,6 +18,7 @@ let recordRef: string | null = null;
 let refSeen: string | undefined;
 let withStoreMd = false;
 let depsLeftOut = false;
+let withLockfile = false;
 
 const SAMPLE_STORE_MD = `# Store metadata
 
@@ -54,6 +55,7 @@ vi.mock("extension-create", () => ({
     fs.writeFileSync(path.join(manifestDir, "manifest.json"), "{}");
     if (withGit) fs.mkdirSync(path.join(scaffoldTarget, ".git"));
     if (withStoreMd) fs.writeFileSync(path.join(scaffoldTarget, "STORE.md"), SAMPLE_STORE_MD);
+    if (withLockfile) fs.writeFileSync(path.join(scaffoldTarget, "bun.lock"), "{}");
 
     refSeen = process.env.EXTENSION_CREATE_TEMPLATE_REF;
 
@@ -127,6 +129,7 @@ afterEach(() => {
 
   withStoreMd = false;
   depsLeftOut = false;
+  withLockfile = false;
 
   for (const dir of tmpDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -239,6 +242,23 @@ describe("extension_create defaultsApplied", () => {
     expect(storeMd.replace(/\s+/g, " ")).toContain(`${note.sentence} The upload is dist/firefox, byte for byte.`);
     expect(storeMd.split("\n").every((line) => line.length <= 76)).toBe(true);
     expect(reviewerNoteBuildLine(parseStoreMd(storeMd).firefox!.approvalNotes!)).toMatchObject({ sample: false, node, extensionJs: "4.1.39", packageManager: { name: "bun" } });
+    expect(note.lockfile).toBeNull();
+    expect(result.value.nextSteps).toContain("The project has no lockfile, so a reviewer's bun install can resolve other versions than the upload was built with. Run bun install and commit the bun.lock it writes; the reviewer note then names the lockfile install.");
+  });
+
+  it("1542: names the lockfile install in the reviewer note when the scaffold holds the package manager's lockfile, and asks for no lockfile", async () => {
+    withScripts = true;
+    withStoreMd = true;
+    withLockfile = true;
+    scaffoldTarget = path.join(tmpDir(), "probe");
+
+    const result = JSON.parse(await create.handler({ projectName: "probe" }));
+    const storeMd = fs.readFileSync(path.join(scaffoldTarget, "STORE.md"), "utf8").replace(/\s+/g, " ");
+
+    expect(result.value.reviewerNoteToolchain.lockfile).toBe("bun.lock");
+    expect(result.value.reviewerNoteToolchain.sentence).toMatch(/: run bun install --frozen-lockfile, then bun run build:firefox\.$/);
+    expect(storeMd).toContain("run bun install --frozen-lockfile, then bun run build:firefox.");
+    expect(result.value.nextSteps.join(" ")).not.toContain("no lockfile");
   });
 
   it("answers no reviewerNoteToolchain when the scaffold wrote no STORE.md", async () => {
