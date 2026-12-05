@@ -507,6 +507,36 @@ describe("extension_open on a headed Firefox popup refused for an inactive windo
       done();
     }
   });
+
+  it("names an open panel as the cause when the retry after focus is refused, and asks only once more", async () => {
+    const p = project("firefox");
+    const done = headedFirefox(p);
+    let opens = 0;
+    engineReply = (cli) =>
+      cli[0] === "eval"
+        ? envelope({ ok: true, command: "extension_open", status: "ok", value: { windowId: 3 } })
+        : ++opens === 1
+          ? refuseInactive()
+          : envelope({
+              ok: false,
+              command: "extension_open",
+              status: "failed",
+              error: { code: "E_OPEN_FAILED", name: "Error", message: "openPopup() cannot be called while another panel is open", engine: "firefox" },
+            });
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, browser: "firefox", surface: "popup" }));
+      const warnings = result.warnings.join(" ");
+
+      expect(actCalls.map((cli) => cli[0]).filter((verb) => verb !== "inspect")).toEqual(["open", "eval", "open"]);
+      expect(result.ok).toBe(true);
+      expect(bridgeNavigations).toEqual(["moz-extension://abc/action/index.html"]);
+      expect(warnings).toContain("another popup or panel was already open in the session's window");
+      expect(warnings).toContain("close the open popup or panel");
+    } finally {
+      done();
+    }
+  });
 });
 
 describe("extension_open refuses a page the browser swapped for its own error page", () => {

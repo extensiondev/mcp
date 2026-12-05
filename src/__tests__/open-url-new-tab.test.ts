@@ -16,6 +16,7 @@ const actCalls: string[][] = [];
 let lastTabId = 9;
 let lastNavigateUrl = "";
 let attachedId = "";
+let openTabs: Array<{ id: number; url: string }> | null = null;
 vi.mock("../lib/act", async (importOriginal) => {
   const actual = await importOriginal<typeof ActModule>();
 
@@ -25,9 +26,14 @@ vi.mock("../lib/act", async (importOriginal) => {
       actCalls.push(cli);
 
       if (cli.includes("--list-tabs")) {
-        return JSON.stringify(
-          actFrame("inspect", tabRows([{ id: lastTabId, url: lastNavigateUrl, title: "Landed" }])),
-        );
+        const rows = openTabs ?? [{ id: lastTabId, url: lastNavigateUrl }];
+        openTabs = null;
+
+        return JSON.stringify(actFrame("inspect", tabRows(rows.map((row) => ({ ...row, title: "Landed" })))));
+      }
+
+      if (cli[0] === "eval") {
+        return envelope({ ok: true, command: "extension_open", status: "ok", value: { active: true, windowRaised: true, refused: null } });
       }
 
       lastTabId = cli.includes("--tab") ? Number(cli[cli.indexOf("--tab") + 1]) : 9;
@@ -48,6 +54,8 @@ vi.mock("../lib/cdp-port", async (importOriginal) => {
 
   return { ...actual, resolveCdpPort: async () => ({ port: 9222, source: "contract" as const }) };
 });
+
+vi.mock("../lib/frontmost-window", () => ({ readFrontmostApp: () => ({ app: "Firefox", pid: process.pid }) }));
 
 const navigations: string[] = [];
 const createdTabs: Array<{ url: string; background: boolean }> = [];
@@ -124,6 +132,8 @@ afterEach(() => {
   navigations.length = 0;
   createdTabs.length = 0;
   cdpTargets = [];
+  openTabs = null;
+  vi.unstubAllEnvs();
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
 
@@ -200,5 +210,39 @@ describe("extension_open with a url never takes over a page the agent was watchi
     expect(relative.ok).toBe(true);
     expect(navigates[1][1]).toBe("moz-extension://abc/pages/options.html");
     expect(web.value.created).toBe(true);
+  });
+
+  it("reloads the Firefox tab that already shows the url instead of opening a second one (ledger 1539)", async () => {
+    const p = project("firefox");
+    openTabs = [
+      { id: 4, url: "about:blank" },
+      { id: 12, url: "https://en.wikipedia.org/wiki/Web_browser#History" },
+    ];
+
+    const result = JSON.parse(
+      await open.handler({ projectPath: p.dir, browser: "firefox", url: "https://en.wikipedia.org/wiki/Web_browser" }),
+    );
+    const navigate = actCalls.find((c) => c[0] === "navigate") ?? [];
+
+    expect(result.ok).toBe(true);
+    expect(navigate).not.toContain("--new-tab");
+    expect(navigate[navigate.indexOf("--tab") + 1]).toBe("12");
+    expect(result.value).toMatchObject({ created: false, reused: true, tabId: 12 });
+  });
+
+  it("raises the Firefox window through the extension's windows.update for foreground: true (ledger 1539)", async () => {
+    const p = project("firefox");
+    vi.stubEnv("EXTENSION_HEADLESS", "0");
+    vi.stubEnv("EXTENSION_BROWSER_FLAGS", "");
+
+    const result = JSON.parse(
+      await open.handler({ projectPath: p.dir, browser: "firefox", url: "https://example.org/", foreground: true }),
+    );
+    const evalCall = actCalls.find((c) => c[0] === "eval") ?? [];
+
+    expect(result.ok).toBe(true);
+    expect(evalCall.join(" ")).toContain("windows.update(tab.windowId, { focused: true })");
+    expect(evalCall).toContain("background");
+    expect(result.value.foreground).toEqual({ requested: true, activated: true, windowRaised: true });
   });
 });

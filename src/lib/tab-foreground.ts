@@ -15,7 +15,7 @@ import type { CDPClient } from "./cdp";
 
 const FOREGROUND_COMMAND_MS = 3_000;
 
-const CHROMIUM_APP = /chrome|chromium|edge|brave|opera|vivaldi|yandex|arc/i;
+const BROWSER_APP = /chrome|chromium|edge|brave|opera|vivaldi|yandex|arc|firefox|librewolf|waterfox/i;
 
 export type WindowRaised = boolean | "unconfirmed";
 
@@ -55,14 +55,14 @@ export function confirmWindowRaised(foreground: Foreground, context: { headless:
   const named = `${read.app}${read.pid !== null ? ` (pid ${read.pid})` : ""}`;
 
   if (context.browserPid === null) {
-    if (CHROMIUM_APP.test(read.app)) return foreground;
+    if (BROWSER_APP.test(read.app)) return foreground;
 
     return { ...foreground, windowRaised: false, frontmost: read, reason: withReason(foreground, `the browser answered the raise, but the frontmost app afterward is ${named}, not the dev browser`) };
   }
 
   if (read.pid === context.browserPid) return foreground;
 
-  if (CHROMIUM_APP.test(read.app)) {
+  if (BROWSER_APP.test(read.app)) {
     return {
       ...foreground,
       windowRaised: "unconfirmed",

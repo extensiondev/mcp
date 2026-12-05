@@ -212,7 +212,16 @@ async function browserRunsHeadless(
 }
 
 function sameDocument(tabUrl: string, destination: string): boolean {
-  const strip = (value: string) => cutAt(value, "#");
+  const strip = (value: string) => {
+    try {
+      const parsed = new URL(value);
+      parsed.hash = "";
+
+      return parsed.href;
+    } catch {
+      return cutAt(value, "#");
+    }
+  };
 
   return Boolean(tabUrl) && strip(tabUrl) === strip(destination);
 }
@@ -296,6 +305,35 @@ async function navigateToUrlViaWebDriver(
   }
 }
 
+/* @invariant FIREFOX REUSES A TAB THAT ALREADY SHOWS THE URL, AS CHROMIUM
+ * DOES. The Gecko route asked the engine for a new tab on every call, so
+ * extension_open url without newTab opened a second tab (created: true)
+ * beside the tab already showing that url (ledger 1539). The tab list the
+ * engine reads (tabs.query) is consulted first, and a tab whose url, hash
+ * aside, is the destination is navigated in place by its tab id. Firefox's
+ * toolbar popup is not a tab and never appears in that list, so the person's
+ * open popup is never taken over. A list that cannot be read opens a new tab,
+ * as before. */
+async function bridgeTabShowing(projectPath: string, browser: string, url: string, timeout?: number): Promise<{ tabId: number } | null> {
+  const listed = await listBridgeTabs(projectPath, browser, timeout, "extension_open").catch(() => null);
+  if (!listed || "error" in listed) return null;
+
+  const matches = listed.tabs.filter((tab): tab is typeof tab & { tabId: number } => typeof tab.tabId === "number" && sameDocument(tab.url, url));
+  const chosen = matches.find((tab) => tab.active === true) ?? matches[0];
+
+  return chosen ? { tabId: chosen.tabId } : null;
+}
+
+function reloadedInPlace(raw: string, url: string, tabId: number): string {
+  const frame = parseFrameObject(raw);
+  if (frame?.ok !== true) return raw;
+
+  patchValue(frame, { created: false, reused: true, reloaded: true });
+  addWarning(frame, `Tab ${tabId} already showed ${url}, so it was reloaded in place instead of opening a second tab; newTab: true opens a second tab on purpose.`);
+
+  return actFrameJson(frame);
+}
+
 function noSessionAnswer(projectPath: string, browser: string, need: string): string {
   return noSessionEnvelope({
     command: schema.name,
@@ -323,7 +361,7 @@ export async function navigateToUrl(
     const headless = sessionIsHeadless(projectPath, browser);
 
     return withSessionHeadless(
-      options.foreground && isChromiumFamily(browser)
+      options.foreground && (isChromiumFamily(browser) || isGeckoFamily(browser))
         ? await withNavigatedTabForward(navigated, { projectPath, browser, headless, timeout }, options.tab)
         : navigated,
       projectPath,
@@ -336,11 +374,18 @@ export async function navigateToUrl(
   }
 
   if (!isChromiumFamily(browser)) {
+    const shown = options.newTab !== true && isGeckoFamily(browser) ? await bridgeTabShowing(projectPath, browser, url, timeout) : null;
+    const navigated = shown
+      ? reloadedInPlace(await navigateToUrlViaBridge(projectPath, browser, url, timeout, schema.name, { tab: shown.tabId }), url, shown.tabId)
+      : await navigateToUrlViaBridge(projectPath, browser, url, timeout, schema.name, {
+          newTab: true,
+          background: options.foreground !== true,
+        });
+
     return withSessionHeadless(
-      await navigateToUrlViaBridge(projectPath, browser, url, timeout, schema.name, {
-        newTab: true,
-        background: options.foreground !== true,
-      }),
+      options.foreground && isGeckoFamily(browser)
+        ? await withNavigatedTabForward(navigated, { projectPath, browser, headless: sessionIsHeadless(projectPath, browser), timeout }, shown?.tabId)
+        : navigated,
       projectPath,
       browser,
     );
@@ -1382,6 +1427,21 @@ async function focusSessionWindow(projectPath: string, browser: string): Promise
   return { focused: false, reason: reasons.join("; ") || "no extension background is running to focus the window from" };
 }
 
+/* @invariant A POPUP REFUSED BECAUSE ANOTHER PANEL IS OPEN SAYS SO. Firefox's
+ * openPopup answers "cannot be called while another panel is open" when a
+ * popup or panel already shows in that window, and the answer passed that
+ * through as a generic failure (ledger 1539). It is read as its own cause:
+ * the popup document is rendered in a tab, the warning names the open panel,
+ * and nothing is retried, since asking again changes nothing until that
+ * panel closes. */
+const PANEL_ALREADY_OPEN = /while another panel is open|another (popup|panel) is (already )?open/i;
+
+function panelOpenCause(browser: string): string {
+  return `${isGeckoFamily(browser) ? "Firefox" : "The browser"} shows one popup or panel per window, and another popup or panel was already open in the session's window`;
+}
+
+const PANEL_OPEN_ROUTE = "For the real popup, close the open popup or panel (or ask the person to) and call again, or ask the person to click the extension's toolbar button.";
+
 const NO_FOCUSED_WINDOW = /could not find an active browser window|inactive window/i;
 
 const FOCUS_GECKO_WINDOW = `(async () => { const api = globalThis.browser || globalThis.chrome; if (!api || !api.windows || typeof api.windows.update !== "function") return { reason: "no windows API in the background" }; let win = null; try { win = await api.windows.getLastFocused({ windowTypes: ["normal"] }); } catch (e) { win = null; } if (!win) { const all = await api.windows.getAll({ windowTypes: ["normal"] }); win = all[0] || null; } if (!win) return { reason: "the browser has no normal window" }; await api.windows.update(win.id, { focused: true }); return { windowId: win.id }; })()`;
@@ -1442,9 +1502,18 @@ function withForegroundRefusal(raw: string, projectPath: string, browser: string
 
   const openedActive = !isChromiumFamily(browser) && tab == null && frame.value?.tab?.active === true;
   const foreground: Foreground = openedActive
-    ? { requested: true, activated: true, windowRaised: false, reason: `raising the window rides the Chromium debug port, and this session runs ${browser}` }
+    ? {
+        requested: true,
+        activated: true,
+        windowRaised: false,
+        reason: isGeckoFamily(browser)
+          ? "the engine's answer named no tab id, so the window could not be focused through the extension's windows.update"
+          : `raising the window rides the Chromium debug port, and this session runs ${browser}`,
+      }
     : foregroundUnsupported(
-    !isChromiumFamily(browser)
+    isGeckoFamily(browser)
+      ? "the engine's answer named no tab id to bring forward through the extension's tabs.update"
+      : !isChromiumFamily(browser)
       ? `foreground rides the Chromium debug port, and this session runs ${browser}`
       : tab != null
         ? "a page navigated in place by `tab` has no debug-port target in the answer to bring forward"
@@ -1772,7 +1841,10 @@ async function openOnce(args: OpenArgs): Promise<string> {
       const again = await engineOpen();
       const still = readWindowRefusal(again, args.surface, browser);
 
-      if (still) {
+      if (still?.kind === "panel-open") {
+        focusFailure = `${name} refused the popup at first because no browser window had the focus; this server focused the session's window (window ${focused.windowId}) and asked once more, and that ask was refused because another popup or panel is open there, so it was not retried.`;
+        refusal = still;
+      } else if (still) {
         focusFailure = `${name} refused the popup because no browser window had the focus, and it refused again after this server focused the session's window (window ${focused.windowId}).${click}`;
         refusal = still;
       } else {
@@ -1852,7 +1924,9 @@ async function openOnce(args: OpenArgs): Promise<string> {
       `The browser refused the ${args.surface} window and the tab route failed too: ${String(parsedFallback?.error?.message ?? "no answer")}${typeof parsedFallback?.hint === "string" ? ` ${parsedFallback.hint}` : ""}`,
     );
 
-    if (focusFailure) {
+    if (refusal.kind === "panel-open") {
+      refusal.frame.hint = `${panelOpenCause(browser)}. ${PANEL_OPEN_ROUTE}`;
+    } else if (focusFailure) {
       refusal.frame.hint = `The session's window is headed but did not hold the focus, and the browser opens the popup only in the focused window. Ask the person to click the extension's toolbar button in the session's window, or retry with asTab: true to render the popup document in a tab.`;
     }
 
@@ -1940,7 +2014,7 @@ async function clickWithNothingToReplay(args: OpenArgs, browser: string, refusal
 }
 
 type WindowRefusal = {
-  kind: "gesture" | "no-window" | "unsupported";
+  kind: "gesture" | "no-window" | "unsupported" | "panel-open";
   frame: Record<string, any>;
 };
 
@@ -1969,6 +2043,8 @@ function readWindowRefusal(
     return null;
   }
 
+  if (PANEL_ALREADY_OPEN.test(message)) return { kind: "panel-open", frame: parsed };
+
   if (code === "E_TARGET_NOT_FOUND" || /active browser window|inactive window|no active|headless/i.test(message)) {
     return { kind: "no-window", frame: parsed };
   }
@@ -1992,6 +2068,10 @@ function windowRefusalWarning(
 ): string {
   const noun = surface === "side-panel" ? "side-panel" : surface === "options" ? "options page" : "popup";
   const said = String(refusal.frame.error?.message ?? "").replace(/\s+/g, " ").trim();
+
+  if (refusal.kind === "panel-open") {
+    return `The browser refused to open the ${noun} (${said}): ${panelOpenCause(browser)}. The ${noun} document was rendered in a tab instead (the same document and APIs, without the toolbar anchoring and without a user gesture or an activeTab grant). ${PANEL_OPEN_ROUTE}`;
+  }
 
   if (isGeckoFamily(browser)) {
     return refusal.kind === "gesture"

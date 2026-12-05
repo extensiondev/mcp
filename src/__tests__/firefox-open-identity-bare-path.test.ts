@@ -128,10 +128,23 @@ describe("the Firefox start warning names Firefox addresses, not Chromium ids (l
 });
 
 describe("extension_open {url} on Firefox opens a background tab unless foreground (ledger 333)", () => {
-  const navigateReply = (active: boolean) => (cli: string[]) =>
-    cli[0] === "navigate"
-      ? JSON.stringify({ ok: true, command: "navigate", status: "ok", value: { tabId: 7, url: "https://a.test/", created: true } })
-      : JSON.stringify(actFrame("inspect", tabRows([{ id: 7, url: "https://a.test/", title: "A", active }])));
+  const navigateReply = (active: boolean) => {
+    let navigated = false;
+
+    return (cli: string[]) => {
+      if (cli[0] === "navigate") {
+        navigated = true;
+
+        return JSON.stringify({ ok: true, command: "navigate", status: "ok", value: { tabId: 7, url: "https://a.test/", created: true } });
+      }
+
+      if (cli[0] === "eval") {
+        return envelope({ ok: true, command: "extension_eval", status: "ok", value: { active: true, windowRaised: false, refused: "No window with id: 3." } });
+      }
+
+      return JSON.stringify(actFrame("inspect", tabRows(navigated ? [{ id: 7, url: "https://a.test/", title: "A", active }] : [{ id: 2, url: "about:blank", title: "" }])));
+    };
+  };
 
   it("asks the engine for an inactive new tab by default", async () => {
     respond = navigateReply(false);
@@ -153,7 +166,7 @@ describe("extension_open {url} on Firefox opens a background tab unless foregrou
     const navigate = calls.find((cli) => cli[0] === "navigate")!;
 
     expect(navigate).not.toContain("--background");
-    expect(result.value.foreground).toMatchObject({ activated: true, windowRaised: false });
+    expect(result.value.foreground).toMatchObject({ activated: true, windowRaised: false, reason: "browser.windows.update refused: No window with id: 3." });
   });
 });
 
