@@ -5,14 +5,25 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { readyContract } from "./fixtures/engine-answers";
+import { unpackedExtensionId } from "../lib/extension-identity";
 
 import type * as ActModule from "../lib/act";
 import type * as CdpPortModule from "../lib/cdp-port";
+import type * as PageKindModule from "../lib/extension-page-kind";
 
+const NOT_USED = JSON.stringify({ ok: false, error: { message: "not used" } });
+let engineAnswer = NOT_USED;
 vi.mock("../lib/act", async (importOriginal) => {
   const actual = await importOriginal<typeof ActModule>();
 
-  return { ...actual, runActVerb: async () => JSON.stringify({ ok: false, error: { message: "not used" } }) };
+  return { ...actual, runActVerb: async () => engineAnswer };
+});
+
+const popupWindows = new Set<string>();
+vi.mock("../lib/extension-page-kind", async (importOriginal) => {
+  const actual = await importOriginal<typeof PageKindModule>();
+
+  return { ...actual, extensionPageKind: async (_port: number, targetId: string) => (popupWindows.has(targetId) ? "popup-window" : "unknown") };
 });
 
 vi.mock("../lib/cdp-port", async (importOriginal) => {
@@ -67,11 +78,18 @@ const open = await import("../tools/open");
 
 const dirs: string[] = [];
 
-function project(): string {
+function project(permissions?: string[]): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-open-reuse-"));
   dirs.push(dir);
   fs.mkdirSync(path.join(dir, "src"), { recursive: true });
   fs.writeFileSync(path.join(dir, "src", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "F" }));
+
+  fs.mkdirSync(path.join(dir, "dist", "chrome"), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, "dist", "chrome", "manifest.json"),
+    JSON.stringify({ manifest_version: 3, name: "F", action: { default_popup: "action/index.html" }, ...(permissions ? { permissions } : {}) }),
+  );
+
   const readyDir = path.join(dir, "dist", "extension-js", "chrome");
   fs.mkdirSync(readyDir, { recursive: true });
   fs.writeFileSync(path.join(readyDir, "ready.json"), JSON.stringify(readyContract("dev", "chrome", { distPath: path.join(dir, "dist", "chrome") })));
@@ -82,6 +100,8 @@ function project(): string {
 const SITE = "http://127.0.0.1:4322/";
 
 afterEach(() => {
+  engineAnswer = NOT_USED;
+  popupWindows.clear();
   cdpTargets = [];
   navigations.length = 0;
   created.length = 0;
@@ -139,7 +159,72 @@ describe("433: extension_open reloads a tab that already shows the url instead o
     expect(cdpTargets.map((t) => t.url)).toEqual(["https://example.com/", SITE]);
   });
 
+  it("says a reused tab lost any activeTab grant and that no answer can read the grant", async () => {
+    cdpTargets = [{ id: "site", type: "page", url: SITE }];
+
+    const result = JSON.parse(await open.handler({ projectPath: project(["activeTab", "scripting"]), url: SITE }));
+    const warnings = result.warnings.join(" ");
+
+    expect(result.value.reused).toBe(true);
+    expect(result.value.reloaded).toBe(true);
+    expect(warnings).toContain("navigated a tab that was already open (target site), which ends any activeTab grant that tab held");
+    expect(warnings).toContain("this server cannot read whether a tab holds it");
+  });
+
   it("names the reuse rule and the newTab switch in the schema", () => {
     expect((open.schema.inputSchema.properties as Record<string, { description: string }>).newTab.description).toContain("even if one shows the url");
+  });
+});
+
+describe("1537: extension_open never takes the toolbar popup the person opened for a tab", () => {
+  function popupProject(permissions?: string[]): { dir: string; popupUrl: string } {
+    const dir = project(permissions);
+    const popupUrl = `chrome-extension://${unpackedExtensionId(path.join(dir, "dist", "chrome"))}/action/index.html`;
+    popupWindows.add("pop");
+    cdpTargets = [{ id: "pop", type: "page", url: popupUrl, title: "Popup" }];
+
+    return { dir, popupUrl };
+  }
+
+  it("opens a new tab for surface popup with newTab: true and leaves the person's popup window alone", async () => {
+    const { dir, popupUrl } = popupProject();
+
+    const result = JSON.parse(await open.handler({ projectPath: dir, surface: "popup", newTab: true }));
+
+    expect(result.ok).toBe(true);
+    expect(created).toEqual([popupUrl]);
+    expect(navigations).toEqual([]);
+    expect(result.value.target.targetId).toBe("created-1");
+    expect(result.value.reused).toBeUndefined();
+    expect(result.value.renderedAsTab.surface).toBe("popup");
+  });
+
+  it("answers the popup window after a refused open, unreloaded, never called a tab, and says the grant cannot be read", async () => {
+    const { dir } = popupProject(["activeTab", "scripting"]);
+    engineAnswer = JSON.stringify({ ok: false, error: { code: open.E_USER_GESTURE_REQUIRED, message: "Chromium opens the popup only in response to a user gesture." } });
+
+    const result = JSON.parse(await open.handler({ projectPath: dir, surface: "popup" }));
+    const words = `${result.hint} ${result.warnings.join(" ")}`;
+
+    expect(result.status).toBe("popup-window-open");
+    expect(result.value).toMatchObject({ pageKind: "popup-window", reused: true, reloaded: false, target: { targetId: "pop" } });
+    expect(result.value.renderedAsTab).toBeUndefined();
+    expect(navigations).toEqual([]);
+    expect(created).toEqual([]);
+    expect(words).not.toMatch(/was rendered (in|as) a tab/);
+    expect(words).not.toContain("opened without that click");
+    expect(words).toContain("this server cannot read whether a tab holds it, so no answer says it does");
+  });
+
+  it("reloads the popup window in place, by url, only when reload: true asks", async () => {
+    const { dir, popupUrl } = popupProject();
+
+    const left = JSON.parse(await open.handler({ projectPath: dir, url: popupUrl }));
+    const reloaded = JSON.parse(await open.handler({ projectPath: dir, url: popupUrl, reload: true }));
+
+    expect(left.value).toMatchObject({ pageKind: "popup-window", reloaded: false });
+    expect(reloaded.value).toMatchObject({ pageKind: "popup-window", reused: true, reloaded: true, target: { targetId: "pop" } });
+    expect(navigations).toEqual([{ id: "pop", url: popupUrl }]);
+    expect(created).toEqual([]);
   });
 });

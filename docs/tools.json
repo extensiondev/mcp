@@ -1786,7 +1786,7 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "devtools: reload the inspected tab."
+          "description": "devtools: reload the inspected tab; popup or url: reload the toolbar popup the person opened."
         },
         {
           "name": "url",
@@ -1806,7 +1806,7 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "New tab even if one shows the url."
+          "description": "New tab even if one shows the url or the popup."
         },
         {
           "name": "tab",

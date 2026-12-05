@@ -419,10 +419,10 @@ Open what a user opens, in a running session: a surface, a url, or the toolbar c
 | `menuItemId` | string | no |  | action: replay contextMenus.onClicked for this menu item id instead of the toolbar click (Chromium, over the debug port). |
 | `panel` | string | no |  | devtools: panel title. |
 | `waitMs` | number | no |  | devtools: ms to wait (default 15000). |
-| `reload` | boolean | no | `false` | devtools: reload the inspected tab. |
+| `reload` | boolean | no | `false` | devtools: reload the inspected tab; popup or url: reload the toolbar popup the person opened. |
 | `url` | string | no |  | Url to open (a path resolves to the extension). |
 | `foreground` | boolean | no | `false` | Raise the tab; only for a page the person must act on. |
-| `newTab` | boolean | no | `false` | New tab even if one shows the url. |
+| `newTab` | boolean | no | `false` | New tab even if one shows the url or the popup. |
 | `tab` | number | no |  | With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId: the tab the click is for (default the active tab). |
 | `asTab` | boolean | no | `false` | Render the surface in a tab. |
 | `observe` | boolean \| string | no | `false` | true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one. |

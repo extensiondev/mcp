@@ -64,6 +64,7 @@ import {
 } from "../lib/bridge-tabs";
 import { evaluateOnExtensionPage, openSidePanelWithSyntheticGesture } from "../lib/cdp-extension-page";
 import { tabsWorkers } from "../lib/tab-switch-worker";
+import { extensionPageKind } from "../lib/extension-page-kind";
 import { openDevToolsPanel } from "../lib/cdp-devtools";
 import { listPageTargets, matchTargetsByUrl } from "../lib/cdp-targets";
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
@@ -250,6 +251,7 @@ export interface NavigateOptions {
   avoidUrls?: string[];
   reloadRetried?: boolean;
   foreground?: boolean;
+  reloadPopupWindow?: boolean;
 }
 
 const SETTLE_POLL_MS = 6000;
@@ -383,19 +385,46 @@ export async function navigateToUrl(
      * whose url, hash aside, is the destination is navigated in place, which
      * is a reload, and the answer says reused: true; newTab: true is the one
      * way to open a second tab on purpose. */
-    const sameUrl = options.newTab === true ? undefined : pageTargets.find((t) => sameDocument(String(t.url ?? ""), url));
+    /* @invariant THE PERSON'S TOOLBAR POPUP IS NEVER TAKEN FOR A TAB. Its
+     * document is a page target at the popup url, so the same-url rule above
+     * reloaded the popup the person had clicked open and answered that the
+     * popup "was rendered in a tab", even under newTab: true (ledger 1537).
+     * newTab: true always creates a target; otherwise a popup window that is
+     * the only match is answered as the popup window, left as it is unless
+     * the call asked for reload: true, and never called a tab. */
+    let sameUrl: (typeof pageTargets)[number] | undefined;
+    let popupWindow: (typeof pageTargets)[number] | undefined;
+
+    if (options.newTab !== true) {
+      for (const t of pageTargets.filter((target) => sameDocument(String(target.url ?? ""), url))) {
+        if ((await extensionPageKind(resolved.port, String(t.id), String(t.url ?? ""))) !== "popup-window") {
+          sameUrl = t;
+          break;
+        }
+
+        popupWindow ??= t;
+      }
+    }
+
+    if (!sameUrl && popupWindow && options.reloadPopupWindow !== true) {
+      return popupWindowLeftOpen(url, popupWindow, sessionIsHeadless(projectPath, browser));
+    }
+
     const reusable =
-      sameUrl ??
-      pageTargets.find(
-        (t) =>
-          isDisposableTab(String(t.url ?? ""), url, reuse, renderedTabTargets.has(String(t.id))) &&
-          (!avoid.has(cutAt(String(t.url ?? ""), "#")) || renderedTabTargets.has(String(t.id))),
-      );
+      options.newTab === true
+        ? undefined
+        : (sameUrl ?? (popupWindow && options.reloadPopupWindow === true ? popupWindow : undefined)) ??
+          pageTargets.find(
+            (t) =>
+              isDisposableTab(String(t.url ?? ""), url, reuse, renderedTabTargets.has(String(t.id))) &&
+              (!avoid.has(cutAt(String(t.url ?? ""), "#")) || renderedTabTargets.has(String(t.id))),
+          );
+    const reloadedPopupWindow = Boolean(popupWindow && reusable === popupWindow);
     let navigatedTargetId: string | undefined;
     let previousUrl: string | undefined;
     let openedNewTab = false;
-    const reused = Boolean(sameUrl) || Boolean(reusable && !isBlankTab(String(reusable.url ?? "")));
-    const replaced = !sameUrl && reusable && !isBlankTab(String(reusable.url ?? "")) ? String(reusable.url) : null;
+    const reused = Boolean(sameUrl) || reloadedPopupWindow || Boolean(reusable && !isBlankTab(String(reusable.url ?? "")));
+    const replaced = !sameUrl && !reloadedPopupWindow && reusable && !isBlankTab(String(reusable.url ?? "")) ? String(reusable.url) : null;
 
     if (reusable) {
       navigatedTargetId = String(reusable.id);
@@ -558,6 +587,8 @@ export async function navigateToUrl(
         navigated: url,
         ...(openedNewTab ? { openedNewTab: true } : {}),
         ...(reused ? { reused: true } : {}),
+        ...(sameUrl || reloadedPopupWindow ? { reloaded: true } : {}),
+        ...(reloadedPopupWindow ? { pageKind: "popup-window" } : {}),
         ...(replaced ? { replaced } : {}),
         ...(settled.redirectedFrom
           ? {
@@ -875,10 +906,17 @@ async function applyPopupBounds(
   }
 }
 
+type SurfaceTabOptions = { newTab?: boolean; reload?: boolean };
+
+function isPopupWindowAnswer(frame: Record<string, any> | null | undefined): boolean {
+  return frame?.ok === true && frame.value?.pageKind === "popup-window";
+}
+
 async function openSurfaceAsTab(
   projectPath: string,
   browser: string,
   surface: string,
+  tabOptions: SurfaceTabOptions = {},
 ): Promise<string> {
   const doc = surfaceDocument(projectPath, browser, surface);
 
@@ -947,10 +985,24 @@ async function openSurfaceAsTab(
   const raw = await navigateToUrl(projectPath, browser, url, undefined, {
     reuse: "surface",
     avoidUrls,
+    newTab: tabOptions.newTab === true,
+    reloadPopupWindow: tabOptions.reload === true,
   });
 
   try {
     const parsed = JSON.parse(raw);
+
+    if (isPopupWindowAnswer(parsed)) {
+      patchValue(parsed, { popupWindow: { surface, document: doc, extensionId } });
+
+      if (parsed.value?.reloaded === true) {
+        parsed.hint =
+          `Reloaded the toolbar popup the person opened, in place: it is the real popup window, not a tab, and reload: true asked for the reload. ` +
+          "Pass target.targetId as targetId to extension_screenshot, extension_dom_snapshot or extension_eval to read it. A popup closes when it loses focus, so read it before anything else takes the focus.";
+      }
+
+      return actFrameJson(parsed);
+    }
 
     if (parsed?.ok) {
       const renderedAsTab: Record<string, unknown> = {
@@ -1178,7 +1230,7 @@ export const schema = {
         type: "boolean",
         default: false,
         description:
-          "devtools: reload the inspected tab.",
+          "devtools: reload the inspected tab; popup or url: reload the toolbar popup the person opened.",
       },
       url: {
         type: "string",
@@ -1195,7 +1247,7 @@ export const schema = {
         type: "boolean",
         default: false,
         description:
-          "New tab even if one shows the url.",
+          "New tab even if one shows the url or the popup.",
       },
       tab: {
         type: "number",
@@ -1215,6 +1267,26 @@ export const schema = {
     required: ["projectPath"],
   },
 };
+
+function popupWindowLeftOpen(url: string, popup: { id: unknown; url?: unknown; title?: unknown }, headless: boolean): string {
+  return envelope({
+    ok: true,
+    command: schema.name,
+    status: "popup-window-open",
+    value: {
+      navigated: url,
+      pageKind: "popup-window",
+      reused: true,
+      reloaded: false,
+      target: { targetId: String(popup.id), title: popup.title, url: String(popup.url ?? "") },
+      headless,
+    },
+    hint:
+      `The toolbar popup the person opened already shows ${url}, so it was left as it is: not reloaded and not rendered in a tab. ` +
+      "Pass target.targetId as targetId to extension_screenshot, extension_dom_snapshot or extension_eval to read it. " +
+      "reload: true reloads this popup window in place; newTab: true renders a second copy in a new tab, which holds no user gesture and no activeTab grant.",
+  });
+}
 
 export function sessionIsHeadless(projectPath?: string, browser?: string): boolean {
   if (projectPath && browser) {
@@ -1258,8 +1330,15 @@ export function declaresActiveTab(projectPath: string, browser: string): boolean
   return Array.isArray(permissions) && permissions.includes("activeTab");
 }
 
-export function activeTabWithoutClick(projectPath: string, browser: string, from: "open" | "eval"): string | null {
+const ACTIVE_TAB_UNREADABLE =
+  "The grant is per tab and ends when that tab navigates or closes, and this server cannot read whether a tab holds it, so no answer says it does.";
+
+export function activeTabWithoutClick(projectPath: string, browser: string, from: "open" | "eval" | "popup-window"): string | null {
   if (!declaresActiveTab(projectPath, browser)) return null;
+
+  if (from === "popup-window") {
+    return `This extension declares activeTab, and this is the popup window the person's click opened, so the browser granted activeTab to the tab that was active at that click. ${ACTIVE_TAB_UNREADABLE} If a host-gated call (chrome.scripting.executeScript, tabs.captureVisibleTab) fails here, that tab has navigated or closed since the click: ask the person to click the toolbar button again.`;
+  }
 
   const click = sessionIsHeadless(projectPath, browser)
     ? `To show it working, ${headedRelaunch(projectPath, browser)}, then ask the person to click the toolbar button.`
@@ -1269,7 +1348,7 @@ export function activeTabWithoutClick(projectPath: string, browser: string, from
       ? "This popup was opened without that click, so its host-gated calls fail here too."
       : 'To read the popup without the click, extension_open surface: "popup" renders the popup page as a tab, which is not the real popup context and holds no grant either.';
 
-  return `This extension declares activeTab, which the browser grants only when the person clicks the extension's toolbar button (a user gesture), so host-gated calls on the page (chrome.scripting.executeScript, tabs.captureVisibleTab, a tab's url and title) fail until that click, and nothing this server does can grant it. ${here} ${click}`;
+  return `This extension declares activeTab, which the browser grants only when the person clicks the extension's toolbar button (a user gesture), so host-gated calls on the page (chrome.scripting.executeScript, tabs.captureVisibleTab, a tab's url and title) fail until that click, and nothing this server does can grant it. ${ACTIVE_TAB_UNREADABLE} ${here} ${click}`;
 }
 
 const FOCUS_SESSION_WINDOW = `(async () => { const windows = globalThis.chrome && globalThis.chrome.windows; if (!windows || typeof windows.update !== "function") return { reason: "no chrome.windows API" }; let win = null; try { win = await windows.getLastFocused({ windowTypes: ["normal"] }); } catch (e) { win = null; } if (!win) { const all = await windows.getAll({ windowTypes: ["normal"] }); win = all[0] || null; } if (!win) return { reason: "the browser has no normal window" }; await windows.update(win.id, { focused: true }); return { windowId: win.id }; })()`;
@@ -1469,13 +1548,28 @@ export async function handler(args: OpenArgs): Promise<string> {
   return observeAsked(args.observe).on ? observeOpened(raw, args, resolveSessionBrowser(args.projectPath, args.browser).browser) : raw;
 }
 
-function withActiveTabNote(raw: string, args: OpenArgs): string {
-  if (args.surface !== "popup" && args.surface !== "action") return raw;
+const EXTENSION_SCHEME = /^(chrome|moz|safari-web)-extension:\/\//i;
 
+function withActiveTabNote(raw: string, args: OpenArgs): string {
   const frame = parseFrameObject(raw);
   if (frame?.ok !== true) return raw;
 
-  const note = activeTabWithoutClick(args.projectPath, resolveSessionBrowser(args.projectPath, args.browser).browser, "open");
+  const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+  const popupWindow = isPopupWindowAnswer(frame);
+  const landed = String(frame.value?.target?.url ?? frame.value?.navigated ?? "");
+
+  if (args.surface !== "popup" && args.surface !== "action") {
+    if (!args.url || popupWindow || frame.value?.reused !== true || EXTENSION_SCHEME.test(landed) || !declaresActiveTab(args.projectPath, browser)) return raw;
+
+    addWarning(
+      frame,
+      `This extension declares activeTab, and this call navigated a tab that was already open (target ${String(frame.value?.target?.targetId ?? "unknown")}), which ends any activeTab grant that tab held. ${ACTIVE_TAB_UNREADABLE} To use the grant on this page, ask the person to click the extension's toolbar button on it.`,
+    );
+
+    return actFrameJson(frame);
+  }
+
+  const note = activeTabWithoutClick(args.projectPath, browser, popupWindow ? "popup-window" : "open");
   if (!note) return raw;
 
   addWarning(frame, note);
@@ -1508,6 +1602,7 @@ async function openOnce(args: OpenArgs): Promise<string> {
       tab: args.tab,
       foreground: args.foreground === true,
       newTab: args.newTab === true,
+      reloadPopupWindow: args.reload === true,
     });
 
     return args.foreground === true ? withForegroundRefusal(opened, args.projectPath, browser, args.tab) : opened;
@@ -1516,11 +1611,11 @@ async function openOnce(args: OpenArgs): Promise<string> {
   const AS_TAB_SURFACES = ["popup", "options", "side-panel", ...OVERRIDE_SURFACES];
 
   if (args.surface && OVERRIDE_SURFACES.includes(args.surface)) {
-    return openSurfaceAsTab(args.projectPath, browser, args.surface);
+    return openSurfaceAsTab(args.projectPath, browser, args.surface, { newTab: args.newTab === true });
   }
 
-  if (args.asTab && args.surface && AS_TAB_SURFACES.includes(args.surface)) {
-    return openSurfaceAsTab(args.projectPath, browser, args.surface);
+  if ((args.asTab || args.newTab === true) && args.surface && AS_TAB_SURFACES.includes(args.surface)) {
+    return openSurfaceAsTab(args.projectPath, browser, args.surface, { newTab: args.newTab === true, reload: args.reload === true });
   }
 
   if (!args.surface) {
@@ -1581,11 +1676,11 @@ async function openOnce(args: OpenArgs): Promise<string> {
     !sessionIsHeadless(args.projectPath, browser) &&
     (await browserRunsHeadless(args.projectPath, browser))
   ) {
-    const asTab = await openSurfaceAsTab(args.projectPath, browser, args.surface);
+    const asTab = await openSurfaceAsTab(args.projectPath, browser, args.surface, { reload: args.reload === true });
 
     try {
       const parsedTab = JSON.parse(asTab);
-      if (parsedTab?.status === "no-surface" || parsedTab?.status === "no-manifest") return asTab;
+      if (parsedTab?.status === "no-surface" || parsedTab?.status === "no-manifest" || isPopupWindowAnswer(parsedTab)) return asTab;
 
       if (parsedTab?.ok) {
         addWarning(
@@ -1700,10 +1795,11 @@ async function openOnce(args: OpenArgs): Promise<string> {
       }
     }
 
-    const fallback = await openSurfaceAsTab(args.projectPath, browser, args.surface);
+    const fallback = await openSurfaceAsTab(args.projectPath, browser, args.surface, { reload: args.reload === true });
     const parsedFallback = parseFrameObject(fallback);
 
     if (parsedFallback?.status === "no-surface" || parsedFallback?.status === "no-manifest") return fallback;
+    if (isPopupWindowAnswer(parsedFallback)) return noted(fallback);
 
     if (parsedFallback?.ok) {
       if (focusFailure) addWarning(parsedFallback, focusFailure);
@@ -1738,8 +1834,10 @@ async function openOnce(args: OpenArgs): Promise<string> {
   const parsedConfirmed = parseFrameObject(confirmed);
   if (parsedConfirmed?.status !== "surface-did-not-open") return noted(confirmed);
 
-  const fallback = await openSurfaceAsTab(args.projectPath, browser, args.surface);
+  const fallback = await openSurfaceAsTab(args.projectPath, browser, args.surface, { reload: args.reload === true });
   const parsedFallback = parseFrameObject(fallback);
+
+  if (isPopupWindowAnswer(parsedFallback)) return noted(fallback);
 
   if (parsedFallback?.ok) {
     const headed =
