@@ -732,6 +732,13 @@
           "required": false,
           "default": true,
           "description": "Install dependencies."
+        },
+        {
+          "name": "mcpJson",
+          "type": "boolean",
+          "required": false,
+          "default": true,
+          "description": "Keep the template's .mcp.json, set to this server's features; false leaves none. A folder's own .mcp.json is never overwritten."
         }
       ]
     },

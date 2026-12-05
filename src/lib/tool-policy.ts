@@ -432,6 +432,10 @@ export function setServerOptions(options: ServerOptions): void {
   activeServerOptions = options;
 }
 
+export function serverOptionsInUse(): ServerOptions {
+  return activeServerOptions;
+}
+
 export function toolListed(name: string): boolean {
   return isToolListed(name, activeServerOptions);
 }

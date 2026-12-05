@@ -23,7 +23,8 @@ import { withStoreCategoryExample } from "../lib/store-categories";
 import { STORE_MD_FILENAME } from "../lib/store-md";
 import { STORE_MD_DRAFT_SENTENCE } from "../lib/store-md-words";
 import { detectPackageManager, noLockfileNote, writeScaffoldToolchainNote } from "../lib/store-md-toolchain";
-import { FEATURES_ENV, toolListed } from "../lib/tool-policy";
+import { FEATURES_ENV, serverOptionsInUse, toolListed } from "../lib/tool-policy";
+import { projectMcpConfigPath, projectMcpConfigSentence, settleProjectMcpConfig } from "../lib/project-mcp-config";
 import { reportProgress } from "../lib/call-progress";
 
 const COMMAND = "extension_create";
@@ -122,6 +123,12 @@ export const schema = {
         default: true,
         description: "Install dependencies.",
       },
+      mcpJson: {
+        type: "boolean",
+        default: true,
+        description:
+          "Keep the template's .mcp.json, set to this server's features; false leaves none. A folder's own .mcp.json is never overwritten.",
+      },
     },
     required: ["projectName"],
   },
@@ -165,6 +172,7 @@ export async function handler(args: {
   parentDir?: string;
   template?: string;
   install?: boolean;
+  mcpJson?: boolean;
 }): Promise<string> {
   const start = Date.now();
 
@@ -230,6 +238,7 @@ export async function handler(args: {
 
   const gitBefore = fs.existsSync(path.join(path.resolve(projectInput), ".git"));
   const preExisting = fs.existsSync(projectInput);
+  const mcpConfigBefore = fs.existsSync(projectMcpConfigPath(path.resolve(projectInput)));
 
   const cleanPartial = (): void => {
     if (preExisting) return;
@@ -356,6 +365,15 @@ export async function handler(args: {
   const gitInit = !gitBefore && fs.existsSync(path.join(result.projectPath, ".git"));
 
   const storeMdWritten = fs.existsSync(path.join(result.projectPath, STORE_MD_FILENAME));
+  const mcpConfigSentence = projectMcpConfigSentence(
+    settleProjectMcpConfig({
+      projectPath: result.projectPath,
+      existedBefore: mcpConfigBefore,
+      keep: args.mcpJson !== false,
+      options: serverOptionsInUse(),
+    }),
+  );
+  const sayToPerson = [storeMdWritten ? STORE_MD_DRAFT_SENTENCE : null, mcpConfigSentence].filter(Boolean).join(" ");
   const catalogUrl = templateCatalogUrl(result.template, "mcp-create");
   const catalogCommit = pinnedTemplateCommit();
   const sourceCommit = scaffoldSourceCommit(result) ?? requestedRef;
@@ -398,7 +416,7 @@ export async function handler(args: {
       },
       scripts,
       ...(reviewerNoteToolchain ? { reviewerNoteToolchain } : {}),
-      ...(storeMdWritten ? { sayToPerson: STORE_MD_DRAFT_SENTENCE } : {}),
+      ...(sayToPerson ? { sayToPerson } : {}),
       manualAlternative: `Outside an agent only: cd ${shellPath(result.projectPath)} && ${runDev}`,
       duration: Date.now() - start,
       nextSteps: [
@@ -408,7 +426,7 @@ export async function handler(args: {
           : [`Dependencies were not installed: run \`${packageManager} install\` in ${result.projectPath} first.`]),
         openStep,
         "After an edit, call extension_manifest_validate, and build with extension_build (browser: \"firefox\" for Firefox), not a package script: value.scripts names the folder each script writes.",
-        ...(storeMdWritten ? ["Say value.sayToPerson to the person as it is, once."] : []),
+        ...(sayToPerson ? ["Say value.sayToPerson to the person as it is, once."] : []),
         ...(result.depsInstalled && reviewerNoteToolchain && !reviewerNoteToolchain.lockfile ? [noLockfileNote(packageManager)] : []),
         toolListed("extension_project_create")
           ? `To ship: extension_create scaffolds and runs locally, it does not host. When the person wants it on extension.dev, call extension_project_create (project: '<workspace>/${result.projectName}', projectPath: '${result.projectPath}') straight from this folder, no GitHub push needed (or repo: '<owner>/<repo>' instead of projectPath for a pushed repository); it answers an approval URL first. Never offer the www /new?template link, which makes an unrelated project.`

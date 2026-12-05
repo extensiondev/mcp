@@ -184,6 +184,7 @@ Create a new extension from a template (extension_templates_read), plain JavaScr
 | `parentDir` | string | no |  | Where to create it; default the MCP server process cwd. Aliases: parent, into. |
 | `template` | string | no | `"typescript"` | Catalog slug, e.g. 'react'. |
 | `install` | boolean | no | `true` | Install dependencies. |
+| `mcpJson` | boolean | no | `true` | Keep the template's .mcp.json, set to this server's features; false leaves none. A folder's own .mcp.json is never overwritten. |
 
 ## extension_dev
 
