@@ -395,6 +395,59 @@ export async function readBrowserVersion(
   };
 }
 
+export function resolveBrowserBinary(browser: string): {
+  binaryPath: string | null;
+  source: DetectedBrowser["source"];
+  systemBinaryPath: string | null;
+} {
+  const managedBinary = findManagedBinary(browser);
+  const systemBinaryPath = findSystemBinary(browser);
+
+  if (managedBinary) return { binaryPath: managedBinary, source: "managed", systemBinaryPath };
+
+  return { binaryPath: systemBinaryPath, source: systemBinaryPath ? "system" : "not_found", systemBinaryPath };
+}
+
+export interface EnvironmentBrowser {
+  browser: string;
+  found: boolean;
+  source: DetectedBrowser["source"];
+  binaryPath: string | null;
+  version: string | null;
+  remediation?: string;
+}
+
+/* @invariant
+ * The doctor's environment read of the browsers: the same resolution
+ * detectBrowsers uses, with the version read from the bundle's own files
+ * only, so no browser binary is ever started. The managed four are always
+ * answered, found or not; the rest only when this machine has them.
+ */
+export function environmentBrowsers(): EnvironmentBrowser[] {
+  const answered: EnvironmentBrowser[] = [];
+
+  for (const browser of ALL_BROWSERS) {
+    const { binaryPath, source } = resolveBrowserBinary(browser);
+    const installable = MANAGED_INSTALLABLE.has(browser);
+    if (!binaryPath && !installable) continue;
+
+    answered.push({
+      browser,
+      found: Boolean(binaryPath),
+      source,
+      binaryPath,
+      version: binaryPath ? readBundledVersion(binaryPath) : null,
+      ...(binaryPath
+        ? {}
+        : {
+            remediation: `extension_browsers_install with action: "install" and browser: "${browser}" downloads a managed ${browser}; for one installed elsewhere pass ${isGeckoFamily(browser) ? "geckoBinary" : "chromiumBinary"} to extension_dev.`,
+          }),
+    });
+  }
+
+  return answered;
+}
+
 export async function detectBrowsers(
   browsers?: string[],
 ): Promise<string> {
@@ -417,14 +470,7 @@ export async function detectBrowsers(
     const isGecko = isGeckoFamily(browser);
     const isWebkit = WEBKIT_FAMILY.has(browser);
 
-    let binaryPath = findManagedBinary(browser);
-    let source: DetectedBrowser["source"] = "managed";
-    const systemBinaryPath = findSystemBinary(browser);
-
-    if (!binaryPath) {
-      binaryPath = systemBinaryPath;
-      source = binaryPath ? "system" : "not_found";
-    }
+    const { binaryPath, source, systemBinaryPath } = resolveBrowserBinary(browser);
 
     let version: string | null = null;
     let versionProbe: DetectedBrowser["versionProbe"];

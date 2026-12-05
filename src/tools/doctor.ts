@@ -41,6 +41,7 @@ import {
   SAFARI_MCP_SETTING,
 } from "../lib/safari-automation";
 import { readLogEvents, type LogQuery } from "./logs-filter";
+import { environmentBrowsers, type EnvironmentBrowser } from "./detect-browsers";
 import {
   readyContractPath,
   sessionArtifactsRootDir,
@@ -111,7 +112,7 @@ function sightedContractBrowser(projectPath: string): string | null {
 export const schema = {
   name: "extension_doctor",
   description:
-    "Diagnose a dev session leg by leg, each with its remediation. Answers each check and value.capabilities (WebGPU, cross-origin isolation); with no projectPath it checks Node.js, the Extension.js CLI and the template cache. extension_logs_read answers the extension's own console instead.",
+    "Diagnose a dev session leg by leg, each with its remediation. Answers each check and value.capabilities (WebGPU, cross-origin isolation); with no projectPath, Node.js, the CLI, the template cache and the browsers a session can launch. extension_logs_read reads the extension's console.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -128,6 +129,29 @@ export const schema = {
     },
   },
 };
+
+function browsersCheck(browsers: EnvironmentBrowser[]): {
+  check: string;
+  status: "pass" | "warn";
+  detail: string;
+  remediation?: string;
+} {
+  const found = browsers.filter((b) => b.found);
+  const missing = browsers.filter((b) => !b.found);
+  const foundWords = found.map((b) => `${b.browser}${b.version ? ` ${b.version}` : ""} (${b.source})`).join(", ");
+  const missingWords = missing.map((b) => b.browser).join(", ");
+
+  return {
+    check: "browsers",
+    status: found.length ? "pass" : "warn",
+    detail: `${found.length ? `A session can launch ${foundWords}` : "No browser a session can launch was found"}${missing.length ? `; not found: ${missingWords}` : ""}. value.browsers has each path.`,
+    ...(missing.length
+      ? {
+          remediation: `Each missing entry in value.browsers carries its own remediation; ${found.length ? "a session runs on the browsers found without it" : "a session needs one of them first"}.`,
+        }
+      : {}),
+  };
+}
 
 async function environmentPreflight(): Promise<string> {
   const checks: Array<{
@@ -176,6 +200,9 @@ async function environmentPreflight(): Promise<string> {
       : "Template catalog not cached yet (extension_templates_read will fetch it)",
   });
 
+  const browsers = environmentBrowsers();
+  checks.push(browsersCheck(browsers));
+
   if (process.platform === "darwin") {
     const safariBinary = "/Applications/Safari.app/Contents/MacOS/Safari";
     const automation = await detectSafariAutomation(
@@ -204,7 +231,7 @@ async function environmentPreflight(): Promise<string> {
     ...okOrRefusal(healthy, () => unhealthyRefusal(checks)),
     command: schema.name,
     status: healthy ? "healthy" : "unhealthy",
-    value: { mode: "environment", checks, serverLog },
+    value: { mode: "environment", checks, browsers, serverLog },
     hint: `Pass projectPath to diagnose a live session (extension_dev or extension_start) end-to-end.${lastExitSentence(serverLog)}`,
   });
 }

@@ -228,7 +228,7 @@ Search the Extension.js and extension.dev docs (free) for a WebExtension API, a 
 
 ## extension_doctor
 
-Diagnose a dev session leg by leg, each with its remediation. Answers each check and value.capabilities (WebGPU, cross-origin isolation); with no projectPath it checks Node.js, the Extension.js CLI and the template cache. extension_logs_read answers the extension's own console instead.
+Diagnose a dev session leg by leg, each with its remediation. Answers each check and value.capabilities (WebGPU, cross-origin isolation); with no projectPath, Node.js, the CLI, the template cache and the browsers a session can launch. extension_logs_read reads the extension's console.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |

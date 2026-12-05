@@ -19,6 +19,7 @@ import { engineNodeRange, nodeCheck } from "../lib/node-engine";
 const saved = {
   dir: process.env[ENGINE_DIR_ENV],
   bin: process.env[ENGINE_BIN_ENV],
+  browsers: process.env.EXT_BROWSERS_CACHE_DIR,
 };
 const tmpDirs: string[] = [];
 
@@ -67,6 +68,7 @@ afterEach(() => {
   for (const [key, value] of [
     [ENGINE_DIR_ENV, saved.dir],
     [ENGINE_BIN_ENV, saved.bin],
+    ["EXT_BROWSERS_CACHE_DIR", saved.browsers],
   ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -180,6 +182,45 @@ describe("the doctor's node leg reads the engine the server will spawn", () => {
       expect(node.engine).toEqual({ source: "override", version: "9.9.9", range: ">=99.1" });
       expect(cli.detail).toContain(`from the engine override ${ENGINE_DIR_ENV}=${root}`);
       expect(result.ok).toBe(false);
+    },
+    20_000,
+  );
+});
+
+describe("the doctor's environment answer names the browsers a session can launch (ledger 1532)", () => {
+  posixOnly(
+    "answers each managed browser found or not, with path and version, without starting one",
+    async () => {
+      process.env[ENGINE_DIR_ENV] = fakeOverride("9.9.9", ">=18");
+      const cache = tmp("mcp-doctor-browsers-");
+      process.env.EXT_BROWSERS_CACHE_DIR = cache;
+      const started = path.join(cache, "started");
+      const firefoxDir = path.join(cache, "firefox", "146.0", "firefox");
+      const firefox = path.join(firefoxDir, "firefox");
+      fs.mkdirSync(firefoxDir, { recursive: true });
+      fs.writeFileSync(firefox, `#!/bin/sh\ntouch "${started}"\necho "Mozilla Firefox 146.0"\n`, { mode: 0o755 });
+      fs.writeFileSync(path.join(firefoxDir, "application.ini"), "[App]\nVersion=146.0\n");
+
+      const result = JSON.parse(await handler({}));
+      const browsers: Array<{ browser: string; found: boolean; source: string; binaryPath: string | null; version: string | null; remediation?: string }> = result.value.browsers;
+      const leg = result.value.checks.find((c: { check: string }) => c.check === "browsers");
+
+      expect(browsers.map((b) => b.browser)).toEqual(expect.arrayContaining(["chrome", "chromium", "edge", "firefox"]));
+      expect(browsers.find((b) => b.browser === "firefox")).toEqual({
+        browser: "firefox",
+        found: true,
+        source: "managed",
+        binaryPath: firefox,
+        version: "146.0",
+      });
+
+      for (const missing of browsers.filter((b) => !b.found)) {
+        expect(missing.remediation).toContain(`browser: "${missing.browser}"`);
+      }
+
+      expect(leg.status).toBe("pass");
+      expect(leg.detail).toContain("firefox 146.0 (managed)");
+      expect(fs.existsSync(started)).toBe(false);
     },
     20_000,
   );

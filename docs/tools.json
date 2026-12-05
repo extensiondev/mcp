@@ -942,7 +942,7 @@
       "name": "extension_doctor",
       "tier": "see",
       "group": "local",
-      "description": "Diagnose a dev session leg by leg, each with its remediation. Answers each check and value.capabilities (WebGPU, cross-origin isolation); with no projectPath it checks Node.js, the Extension.js CLI and the template cache. extension_logs_read answers the extension's own console instead.",
+      "description": "Diagnose a dev session leg by leg, each with its remediation. Answers each check and value.capabilities (WebGPU, cross-origin isolation); with no projectPath, Node.js, the CLI, the template cache and the browsers a session can launch. extension_logs_read reads the extension's console.",
       "gate": "a live dev or start session",
       "samplePrompt": "The session looks stuck. Diagnose it",
       "readOnly": true,
