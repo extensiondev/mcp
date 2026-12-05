@@ -55,7 +55,7 @@ group, whose switch production has on. The other three switches in the hosted se
 `config.ts` each add a group to `tools/list`, and no tool of those groups was replayed for this
 page, so none has a row above:
 
-- `MCP_HOSTED_PLATFORM_TOOLS`: `extension_approvals_request`, `extension_approvals_read`,
+- `MCP_HOSTED_RELEASE_TOOLS`: `extension_approvals_request`, `extension_approvals_read`,
   `extension_approvals_revoke`, `extension_workspace_configure`, `extension_shares_read`,
   `extension_shares_manage`, `extension_submission_read`, `extension_submit`,
   `extension_publish` and `extension_workspace_create`.
