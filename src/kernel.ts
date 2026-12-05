@@ -133,7 +133,7 @@ export { SUBMIT_ACTION_SAFETY, SUBMIT_CHECK_ACTIONS, SUBMIT_CHECK_TOOL, answered
 export { factOf, staleSentence, storeMdFileOf } from "./lib/submit-facts";
 export type { DraftFacts, GalleryFacts, IconOrigin, IconPick, IconStale, LocalIcon, ProjectFacts, SafariDescriptionRead, StoreMdRead, SubmitFacts } from "./lib/submit-facts";
 export { renderableContentScripts, renderableSurfaces } from "./lib/surface-names";
-export { trackFields, trackUrl } from "./lib/track-url";
+export { buildPageRef, numberedBuildUrl, trackFields, trackUrl } from "./lib/track-url";
 export type { InputIssue } from "./lib/validate-input";
 export { readZipEntry, unpackZip } from "./lib/zip-entries";
 export { LAST_VERSION_WITHOUT_RENAMES, LAST_VERSION_WITHOUT_TWINS, TOOL_RENAMES, namedForForwarder, renamedSentence, servesRenames, servesTwins } from "./lib/tool-twins";

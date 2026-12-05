@@ -142,11 +142,33 @@ function firstBrowser(args: Row): string {
 
 const FULL_SHA = /^[a-f0-9]{40}$/i;
 
+/* @invariant A BUILD PAGE LINK NAMES THE BUILD BY ITS NUMBER WHEN IT HAS
+ * ONE (ledger 1546). The console and the public build pages address a
+ * numbered build by its number and rewrite the commit form to it, so a
+ * link built from the sha is a redirect, not the page. www mints the number
+ * when it queues a build, so only a build made before numbering began has
+ * none, and its page keeps the commit.
+ */
+export function buildPageRef(buildId: string, buildNumber: unknown): string {
+  const number = typeof buildNumber === "number" ? buildNumber : Number(text(buildNumber) || NaN);
+  if (Number.isInteger(number) && number > 0) return String(number);
+
+  return FULL_SHA.test(buildId) ? buildId.slice(0, 7).toLowerCase() : buildId;
+}
+
+const SHA_BUILD_SEGMENT = /\/builds\/[0-9a-f]{7,40}(?=[/?#]|$)/i;
+
+export function numberedBuildUrl(url: string, buildNumber: unknown): string {
+  const ref = buildPageRef("", buildNumber);
+
+  return ref ? url.replace(SHA_BUILD_SEGMENT, `/builds/${ref}`) : url;
+}
+
 function buildOf(call: TrackCall): string {
   const build = isRow(call.value.build) ? call.value.build : {};
   const id = text(build.buildId) || text(call.value.buildSha) || text(call.value.buildId) || text(call.value.commit) || text(call.args.buildSha) || text(call.args.buildId);
 
-  return FULL_SHA.test(id) ? id.slice(0, 7).toLowerCase() : id;
+  return buildPageRef(id, build.buildNumber ?? call.value.buildNumber);
 }
 
 function shareSteps(buildId: string): TrackPlan {

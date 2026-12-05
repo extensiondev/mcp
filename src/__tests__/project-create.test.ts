@@ -1537,7 +1537,7 @@ describe("extension_project_create", () => {
       reseeded: true,
       createdByThisRequest: false,
       files: { written: 12, removed: 3 },
-      initialBuild: { dispatched: true, buildUrl: "https://console.test/acme/ghost-app/builds/b-42" },
+      initialBuild: { dispatched: true, buildUrl: "https://console.test/acme/ghost-app/builds/abc1234", buildId: "abc1234", buildNumber: 42 },
       tokenIssued: false,
       tokenCode: "PROJECT_TOKEN_NOT_ISSUED",
       tokenMessage: "The project was created, but its access token could not be issued.",
@@ -1606,12 +1606,12 @@ describe("extension_project_create", () => {
     expect(out.value.reseeded).toBe(true);
     expect(out.value.files).toEqual({ written: 12, removed: 3 });
     expect(out.value.outcome.status).toBe("reseeded");
-    expect(out.value.firstBuild).toEqual({ dispatched: true, buildUrl: "https://console.test/acme/ghost-app/builds/b-42", spent: 1 });
+    expect(out.value.firstBuild).toEqual({ dispatched: true, buildUrl: "https://console.test/acme/ghost-app/builds/42", spent: 1 });
     expect(out.value.login).toMatchObject({ stored: false, held: true, reason: "reseeded" });
-    expect(out.value.links.map((link: { url: string }) => link.url)).toContain("https://console.test/acme/ghost-app/builds/b-42");
+    expect(out.value.links.map((link: { url: string }) => link.url)).toContain("https://console.test/acme/ghost-app/builds/42");
     expect(out.hint).toContain("re-seeded from the upload of");
     expect(out.hint).toContain("wrote 12 files and removed 3");
-    expect(out.hint).toContain("Its build was dispatched; https://console.test/acme/ghost-app/builds/b-42 tracks it.");
+    expect(out.hint).toContain("Its build was dispatched; https://console.test/acme/ghost-app/builds/42 tracks it.");
     expect(out.hint).toContain("login this machine already holds for acme/ghost-app still serves it");
     expect(out.hint).not.toContain("one more approval");
     expect(out.hint).toContain("ran under the stored login for acme/ghost-app and approval apr_ok");

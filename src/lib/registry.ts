@@ -419,6 +419,7 @@ export function parseChannels(json: unknown): ChannelEntry[] {
 
 export interface BuildIndexItem {
   sha: string;
+  buildNumber?: number;
   commit?: string;
   buildEnv?: string;
   status?: string;
@@ -455,6 +456,7 @@ export function parseBuildIndex(json: unknown): BuildIndexItem[] {
     if (!sha) continue;
 
     const entry: BuildIndexItem = { sha };
+    if (typeof row.buildNumber === "number" && Number.isInteger(row.buildNumber) && row.buildNumber > 0) entry.buildNumber = row.buildNumber;
     if (row.commit) entry.commit = String(row.commit);
     if (row.buildEnv) entry.buildEnv = String(row.buildEnv);
     if (row.status) entry.status = String(row.status);

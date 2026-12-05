@@ -12,7 +12,7 @@ import path from "node:path";
 import { envelope } from "../lib/envelope";
 import { projectApiBytes } from "../lib/project-api-bytes";
 import { projectApiGet, projectApiReadFailure, type ProjectApi } from "../lib/project-api";
-import { trackUrl } from "../lib/track-url";
+import { buildPageRef, trackUrl } from "../lib/track-url";
 import { COMMAND, actRefusal, badRequest, isRow, openFor, text, type ActArgs } from "./builds-acts";
 
 export const DOWNLOAD_ACTION = "download";
@@ -62,6 +62,13 @@ async function expectedFromReport(api: ProjectApi, buildId: string, browser: str
   return SHA256.test(sha) ? sha : "";
 }
 
+async function recordedBuildNumber(api: ProjectApi, buildId: string): Promise<number | null> {
+  const read = await projectApiGet<unknown>(api, `builds/${encodeURIComponent(buildId)}`).catch(() => null);
+  const number = read?.ok && isRow(read.json) ? read.json.buildNumber : null;
+
+  return typeof number === "number" && Number.isInteger(number) && number > 0 ? number : null;
+}
+
 function expectedFromRelay(headers: Headers): string {
   if (text(headers.get("x-integrity-report")).toLowerCase() === "absent") return "";
 
@@ -90,7 +97,7 @@ export async function download(args: DownloadArgs, local: DownloadLocal): Promis
   const buildId = text(args.buildId);
   const browser = text(args.browser).toLowerCase();
   const projectPath = text(args.projectPath);
-  const value = { action: DOWNLOAD_ACTION, ...(buildId ? { buildId } : {}), ...(browser ? { browser } : {}) };
+  const value: Record<string, unknown> = { action: DOWNLOAD_ACTION, ...(buildId ? { buildId } : {}), ...(browser ? { browser } : {}) };
 
   if (!buildId) {
     return badRequest(DOWNLOAD_ACTION, "BuildsInputError", `action:"${DOWNLOAD_ACTION}" needs a buildId. Run action:"list" for the recent builds and pass one of their buildId values.`, value);
@@ -112,12 +119,14 @@ export async function download(args: DownloadArgs, local: DownloadLocal): Promis
 
   const api = opened.api;
   const dir = chosen || local.defaultArtifactsDir(api.ref.workspace, api.ref.project, sha);
-  const buildPage = trackUrl("build", { workspace: api.ref.workspace, project: api.ref.project, buildId: sha }, args.api);
   const fileName = `${browser}.zip`;
-  const [fetched, reportSha] = await Promise.all([
+  const [fetched, reportSha, buildNumber] = await Promise.all([
     projectApiBytes(api, `builds/${encodeURIComponent(buildId)}/artifacts/${fileName}`, { maxBytes: MAX_PACKAGE_BYTES }),
     expectedFromReport(api, buildId, browser),
+    recordedBuildNumber(api, buildId),
   ]);
+  const buildPage = trackUrl("build", { workspace: api.ref.workspace, project: api.ref.project, buildId: buildPageRef(sha, buildNumber) }, args.api);
+  if (buildNumber) value.buildNumber = buildNumber;
 
   if (!fetched.ok) {
     if (fetched.status === 404) {

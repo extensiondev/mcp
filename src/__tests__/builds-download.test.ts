@@ -102,6 +102,7 @@ describe("extension_builds download saves the platform's package through www", (
         }
 
         if (/\/integrity\/[a-z]+$/.test(url.pathname)) return json(platform.report.body ?? { message: "no report" }, platform.report.status);
+        if (/^\/api\/projects\/prj_leon\/builds\/[^/]+$/.test(url.pathname)) return json({ buildId: SHA, buildNumber: 12 });
 
         throw new Error(`builds-download cells never reach the network (${url.pathname})`);
       }),
@@ -145,7 +146,9 @@ describe("extension_builds download saves the platform's package through www", (
     expect(path.isAbsolute(out.value.path)).toBe(true);
     expect(out.value.path.startsWith(project)).toBe(false);
     expect(out.value.gitignored).toBeUndefined();
-    expect(out.value.trackUrl).toMatch(/\/acme\/leon\/builds\/7c80e15$/);
+    expect(out.value.trackUrl).toMatch(/\/acme\/leon\/builds\/12$/);
+    expect(out.hint).toContain("/acme/leon/builds/12.");
+    expect(raw).not.toContain("/builds/7c80e15");
     expect(out.value.sayToPerson).toBe(
       `Saved the platform's edge package for build ${SHA} at ${expectedPath}, byte-identical to what the integrity report describes (sha256 ${sha256(EDGE_ZIP)}). That is your cache directory, outside the project, whose files and .gitignore were not touched.`,
     );
@@ -291,7 +294,7 @@ describe("extension_builds download saves the platform's package through www", (
       expect(out.status, String(status)).toBe("refused");
       expect(out.error.code, String(status)).toBe("E_AUTH_DENIED");
       expect(out.error.platformCode, String(status)).toBe(code);
-      expect(out.value.trackUrl, String(status)).toMatch(/\/builds\/7c80e15$/);
+      expect(out.value.trackUrl, String(status)).toMatch(/\/builds\/12$/);
       expect(fs.existsSync(path.join(project, ".extension.dev")), String(status)).toBe(false);
       expect(fs.existsSync(cache), String(status)).toBe(false);
     }

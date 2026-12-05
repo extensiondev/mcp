@@ -6,6 +6,8 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { numberedBuildUrl } from "./track-url";
+
 export type FirstBuild =
   | { state: "dispatched"; buildUrl?: string }
   | { state: "withheld"; reason: string }
@@ -45,7 +47,7 @@ export function readFirstBuild(body: unknown): FirstBuild {
   const dispatched = (fact as Record<string, unknown>).dispatched;
 
   if (dispatched === true) {
-    const buildUrl = String((fact as Record<string, unknown>).buildUrl ?? "").trim();
+    const buildUrl = numberedBuildUrl(String((fact as Record<string, unknown>).buildUrl ?? "").trim(), (fact as Record<string, unknown>).buildNumber);
 
     return buildUrl ? { state: "dispatched", buildUrl } : { state: "dispatched" };
   }

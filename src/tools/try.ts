@@ -17,6 +17,7 @@ import { packageAddress } from "../lib/package-address";
 import { PRODUCTION_DEBUG_PORT_FLOOR } from "../lib/production-launch";
 import { userlandProjectUrl, type ProjectRef } from "../lib/registry";
 import { DEFAULT_IDLE_MINUTES, IDLE_MINUTES_SCHEMA, idleSentence } from "../lib/session-idle";
+import { buildPageRef } from "../lib/track-url";
 import { downloadTryPackage, pickTryBuild, readTryBuilds, type TryRefusal } from "../lib/try-package";
 import { readTryPermissions, type TryPermissionFacts } from "../lib/try-permissions";
 import {
@@ -261,7 +262,7 @@ export async function handler(args: Args): Promise<string> {
     version: build.version ?? null,
     buildId,
     browser,
-    buildPage: userlandProjectUrl(ref, `builds/${buildId}`),
+    buildPage: userlandProjectUrl(ref, `builds/${buildPageRef(buildId, build.buildNumber)}`),
     packageAddress: packageAddress(ref, buildId, `${browser}.zip`),
   };
   const download = await downloadTryPackage(ref, buildId, browser);

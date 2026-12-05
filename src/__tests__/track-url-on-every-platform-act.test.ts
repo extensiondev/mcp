@@ -257,6 +257,18 @@ describe("every platform act answers the console page that tracks it", () => {
     );
   });
 
+  it("1546: links a numbered build's page by its number, and a build made before numbering by its commit", () => {
+    const got = (build: Row) =>
+      JSON.parse(attachTrack("extension_builds", { action: "get", buildId: "603fc8a", project: "acme/widget", api: WORLD_API }, envelope({ ok: true, command: "extension_builds", status: "read", value: { action: "get", build }, hint: "Read." })));
+    const numbered = got({ buildId: "603fc8a", buildNumber: 1 });
+    const shared = envelope({ ok: true, command: "extension_publish", status: "published", value: { project: "acme/widget", buildSha: "603fc8a", buildNumber: 4 }, hint: "Shared." });
+
+    expect(numbered.value.trackUrl).toBe(`${CONSOLE}/acme/widget/builds/1`);
+    expect(numbered.hint).toBe(`Read. Track it at ${CONSOLE}/acme/widget/builds/1.`);
+    expect(got({ buildId: "603fc8a" }).value.trackUrl).toBe(`${CONSOLE}/acme/widget/builds/603fc8a`);
+    expect(JSON.parse(attachTrack("extension_publish", { api: WORLD_API }, shared)).value.trackLinks[1]).toBe(`${CONSOLE}/acme/widget/builds/4`);
+  });
+
   it("builds each act's page from the call's api, never the env", () => {
     process.env.EXTENSION_DEV_API_URL = WORLD_API;
 

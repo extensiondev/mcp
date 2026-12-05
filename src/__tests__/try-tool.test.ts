@@ -49,7 +49,7 @@ const BUILDS = {
   schemaVersion: 3,
   items: [
     build("aaaaaaa", "0.3.0", "2026-11-03T10:00:00Z", { browsers: ["firefox"] }),
-    build("bbbbbbb", "0.3.0", "2026-11-02T10:00:00Z"),
+    build("bbbbbbb", "0.3.0", "2026-11-02T10:00:00Z", { buildNumber: 2 }),
     build("ccccccc", "0.4.0", "2026-11-04T10:00:00Z", { status: "failure", summaryStatus: "failure" }),
     build("ddddddd", "0.2.0", "2026-10-30T10:00:00Z"),
     build("dddd111", "0.1.0", "2026-10-01T10:00:00Z"),
@@ -121,6 +121,7 @@ describe("extension_try runs only the published build the person asked for, and 
 
     expect(answer.status).toBe("integrity-mismatch");
     expect(answer.value).toMatchObject({ buildId: sha, version: expected, browser, integrity: "mismatch", packageBytes: bytes.length });
+    expect(answer.value.buildPage).toMatch(new RegExp(`/notes/builds/${sha === "bbbbbbb" ? "2" : sha}$`));
     expect(fetched).toContain(`/acme/notes/builds/${sha}/${browser}.zip`);
     expect(triesLeft()).toEqual([]);
   });
