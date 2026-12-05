@@ -220,6 +220,29 @@ describe("page reads on a Firefox MV3 start session go over the debugger protoco
   });
 });
 
+describe("extension_inspect on a Firefox page the extension holds no host access to", () => {
+  it("reads the tab over the debugger protocol when tabs.executeScript is refused for host access", async () => {
+    const dir = project(2, "dev");
+    respond = (cli) =>
+      isListTabs(cli)
+        ? tabList()
+        : cli.includes("background")
+          ? envelope({ ok: true, command: "extension_inspect", status: "ok", value: { error: "Missing host permission for the tab" } })
+          : noScripting();
+
+    const result = JSON.parse(
+      await inspectTool.handler({ projectPath: dir, browser: "firefox", url: "127.0.0.1:8731", probe: ["#h"] }),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.value.transport).toBe("rdp");
+    expect(result.value.probes[0].count).toBe(1);
+    expect(rdpReads[rdpReads.length - 1]?.picked?.actor).toBe("tab3");
+    expect(result.warnings.join(" ")).toContain("the extension holds no host permission or activeTab grant for that tab");
+    expect(result.warnings.join(" ")).toContain("Firefox also ends it when the tab reloads");
+  });
+});
+
 describe("extension_dom_snapshot on a Firefox MV3 start session reads the tab it resolved (ledger 331)", () => {
   it("snapshots the tab tabUrl resolved instead of asking for a tabId", async () => {
     const dir = project(3);

@@ -328,7 +328,8 @@ describe("extension_eval on MV2 Gecko reaches a tab through tabs.executeScript",
     expect(result.ok).toBe(false);
     expect(result.error.code).toBe("E_EVAL");
     expect(result.error.message).toBe("Missing host permission for the tab");
-    expect(result.hint).toContain("host permissions");
+    expect(result.hint).toContain("no host permission and no activeTab grant for that tab");
+    expect(result.hint).toContain("Firefox also ends it when the tab reloads");
     expect(result.hint).not.toContain("until: {}");
   });
 

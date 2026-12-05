@@ -125,6 +125,7 @@ import {
 import { safariContextAskedOutOfReach, safariContextRefusal, type SafariPageRoute } from "../lib/safari-eval";
 import { readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
 import { cutAt } from "../lib/linear-text";
+import { contextWords, hostAccessCause, HOST_ACCESS_REFUSED } from "../lib/active-tab-grant";
 
 import type { RdpPortRead } from "../lib/rdp-port-notes";
 
@@ -1207,8 +1208,6 @@ async function evaluatePagePastSiteCsp(
   );
 }
 
-const HOST_ACCESS_REFUSAL = /missing host permission/i;
-
 const WEB_DOCUMENT = /^(?:https?|file):/i;
 
 const NAMES_OTHER_SCHEME = /^(?!(?:https?|file|\*):)[a-z][a-z0-9+.-]*:/i;
@@ -1225,7 +1224,7 @@ async function evaluatePagePastHostAccess(
 
   const refused = parseFrameObject(raw);
   if (!refused || refused.ok !== false || refused.error?.code !== "E_PAGE_NOT_SCRIPTABLE") return null;
-  if (!HOST_ACCESS_REFUSAL.test(String(refused.error?.message ?? ""))) return null;
+  if (!HOST_ACCESS_REFUSED.test(String(refused.error?.message ?? ""))) return null;
 
   const resolved = await resolveRdpPort(args.projectPath, browser, { waitMs: 1_000, graceMs: 500 });
   if (!resolved?.port) return null;
@@ -1392,12 +1391,27 @@ async function evaluateThroughExecuteScript(
       });
     }
 
+    const hostRefused = HOST_ACCESS_REFUSED.test(value.error);
+
+    if (hostRefused) {
+      const refusal = envelope({
+        ok: false,
+        command: schema.name,
+        status: "page-not-scriptable",
+        error: { code: "E_PAGE_NOT_SCRIPTABLE", name: "InjectionRefused", message: value.error },
+      });
+      const overProtocol = await evaluatePagePastHostAccess(args, browser, context, refusal);
+      if (overProtocol !== null) return overProtocol;
+    }
+
     return envelope({
       ok: false,
       command: schema.name,
       status: "eval-failed",
       error: { code: "E_EVAL", name: "EvalError", message: value.error },
-      hint: `Because ${why}, the expression went through tabs.executeScript from the background and that call failed. The tab must be a web page the extension holds host permissions for; extension pages cannot be injected into.${INJECTION_REFUSED.test(value.error) ? extensionPageRoutes(args.projectPath, browser) : ""}`,
+      hint: hostRefused
+        ? `Because ${why}, the expression went through tabs.executeScript from the background, and ${hostAccessCause(browser)}${extensionPageRoutes(args.projectPath, browser)}`
+        : `Because ${why}, the expression went through tabs.executeScript from the background and that call failed. The tab must be a web page the extension holds host permissions for; extension pages cannot be injected into.${INJECTION_REFUSED.test(value.error) ? extensionPageRoutes(args.projectPath, browser) : ""}`,
     });
   }
 
@@ -1788,8 +1802,36 @@ async function evaluateOnce(
 ): Promise<string> {
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
   const raw = await readOpeningIfClosed(() => evaluateRouted(args, browser), surfaceOpening(schema.name, { ...args, browser }));
+  const named = nameThrowingContext(raw, args.context ?? resolveDefaultEvalContext(args.projectPath, browser), browser);
 
-  return safariContextRefusal(schema.name, raw, browser, args.context, safariPageRoute(args.projectPath, browser)) ?? raw;
+  return safariContextRefusal(schema.name, named, browser, args.context, safariPageRoute(args.projectPath, browser)) ?? named;
+}
+
+const BLAMES_THE_PAGE = /threw inside the page/i;
+
+/* @invariant AN EXPRESSION THAT THREW IS BLAMED ON THE CONTEXT IT RAN IN.
+ * The engine's E_EVAL hint says "threw inside the page" whatever the
+ * context, so a background eval whose tabs.executeScript call Firefox
+ * refused for want of host access read as a page error and as the
+ * expression's own fault (ledger 1540). Outside the page and content
+ * contexts the hint names the context that threw, and a host-access refusal
+ * is named as that, with the activeTab grant's lifetime.
+ */
+function nameThrowingContext(raw: string, context: string, browser: string): string {
+  if (context === "page" || context === "content") return raw;
+
+  const frame = parseFrameObject(raw);
+  if (!frame || frame.ok !== false || frame.error?.code !== "E_EVAL") return raw;
+  if (typeof frame.hint === "string" && !BLAMES_THE_PAGE.test(frame.hint)) return raw;
+
+  const where = contextWords(context);
+  const message = String(frame.error?.message ?? "");
+
+  frame.hint = HOST_ACCESS_REFUSED.test(message)
+    ? `The expression ran in ${where}, not in a page, and a browser API call in it was refused: ${hostAccessCause(browser)}`
+    : `The expression threw in ${where}, not in a page. Check the expression itself.`;
+
+  return actFrameJson(frame);
 }
 
 async function evaluateRouted(

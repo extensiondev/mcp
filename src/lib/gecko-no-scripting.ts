@@ -151,7 +151,7 @@ export function contentWorldUnreachable(tool: string, projectPath: string, brows
   });
 }
 
-export function noDebuggerForTab(tool: string, projectPath: string, browser: string, what: string, miss: RdpPortAnswer = null): string {
+export function noDebuggerForTab(tool: string, projectPath: string, browser: string, what: string, miss: RdpPortAnswer = null, reason = noScriptingReason(projectPath, browser)): string {
   return envelope({
     ok: false,
     command: tool,
@@ -159,7 +159,7 @@ export function noDebuggerForTab(tool: string, projectPath: string, browser: str
     error: {
       code: "E_PAGE_NOT_SCRIPTABLE",
       name: "PageUnreachable",
-      message: `${what} was not read: ${noScriptingReason(projectPath, browser)}, and this session's contract records no debugger (RDP) port to read the tab over instead.`,
+      message: `${what} was not read: ${reason}, and this session's contract records no debugger (RDP) port to read the tab over instead.`,
     },
     hint: miss?.port === null
       ? rdpPortMissingHint(miss)
@@ -167,8 +167,8 @@ export function noDebuggerForTab(tool: string, projectPath: string, browser: str
   });
 }
 
-export function overProtocolNote(projectPath: string, browser: string, label: string): string {
-  return `Because ${noScriptingReason(projectPath, browser)}, ${label} was read over the debugger protocol, in the page's own world (not the content-script world).`;
+export function overProtocolNote(projectPath: string, browser: string, label: string, reason = noScriptingReason(projectPath, browser)): string {
+  return `Because ${reason}, ${label} was read over the debugger protocol, in the page's own world (not the content-script world).`;
 }
 
 export async function readGeckoTabWithoutScripting(
@@ -176,12 +176,13 @@ export async function readGeckoTabWithoutScripting(
   browser: string,
   expression: string,
   tool: string,
+  reason = noScriptingReason(args.projectPath, browser),
 ): Promise<{ value: unknown; url: string; title: string; note: string } | { error: string }> {
   const pick = await geckoTabPick(args.projectPath, browser, { url: args.url, tab: args.tab }, args.timeout, tool);
   if ("error" in pick) return pick;
 
   const resolved = await resolveRdpPort(args.projectPath, browser, { waitMs: 3_000, graceMs: 1_000 });
-  if (!resolved?.port) return { error: noDebuggerForTab(tool, args.projectPath, browser, pick.label, resolved) };
+  if (!resolved?.port) return { error: noDebuggerForTab(tool, args.projectPath, browser, pick.label, resolved, reason) };
 
   let outcome: Awaited<ReturnType<typeof rdpEvaluateInTab>>;
 
@@ -196,7 +197,7 @@ export async function readGeckoTabWithoutScripting(
       value: outcome.value,
       url: outcome.tab.url,
       title: outcome.tab.title,
-      note: overProtocolNote(args.projectPath, browser, pick.label),
+      note: overProtocolNote(args.projectPath, browser, pick.label, reason),
     };
   }
 
@@ -211,7 +212,7 @@ export async function readGeckoTabWithoutScripting(
         code: missing ? "E_NO_MATCHING_TARGET" : "E_RDP",
         name: missing ? "NoMatchingTarget" : outcome.name,
         message: missing
-          ? `No open tab matches ${pick.label}, so it was not read over the debugger protocol, the one route to a page on this session because ${noScriptingReason(args.projectPath, browser)}.`
+          ? `No open tab matches ${pick.label}, so it was not read over the debugger protocol, the one route to a page on this session because ${reason}.`
           : `${pick.label} could not be read over the debugger protocol: ${outcome.message}.`,
       },
       hint: missing

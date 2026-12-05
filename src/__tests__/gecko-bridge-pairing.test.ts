@@ -491,7 +491,8 @@ describe("extension_inspect on Gecko (bridge inspection)", () => {
     expect(result.error.name).toBe("InspectFailed");
     expect(result.error.code).toBe("E_BRIDGE");
     expect(result.error.message).toContain("host permission");
-    expect(result.hint).toContain("host permissions");
+    expect(result.hint).toContain("no host permission and no activeTab grant for that tab");
+    expect(result.hint).toContain("records no debugger port");
   });
 
   it("warns when a probe looks like JavaScript instead of a CSS selector", async () => {

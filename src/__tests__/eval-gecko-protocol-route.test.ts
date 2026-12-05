@@ -498,6 +498,31 @@ describe("985: a web page the extension holds no host access to", () => {
     expect(result.warnings.join("\n")).toMatch(/no host access to http:\/\/127\.0\.0\.1:4173\/note\.html/);
   });
 
+  it("reads an MV2 page over the debugger protocol when tabs.executeScript has no host access to it", async () => {
+    const dir = project({ ...MV2, permissions: ["activeTab"] });
+    respond = (_call, index) =>
+      index === 0
+        ? envelope({
+            ok: false,
+            command: "extension_eval",
+            status: "failed",
+            error: { code: "E_NOT_IMPLEMENTED", name: "Unsupported", message: "chrome.scripting is not available on this engine (MV2 has no scripting API); use --context background" },
+          })
+        : value({ error: "Missing host permission for the tab" });
+
+    openTabs = [{ actor: "tab1", url: "https://en.wikipedia.org/wiki/Web_browser", title: "Web browser", selected: true }];
+
+    const result = JSON.parse(
+      await evalTool.handler({ projectPath: dir, browser: "firefox", context: "page", url: "en.wikipedia.org/wiki/Web_browser", expression: "document.title" }),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.value).toBe("over-protocol");
+    expect(rdpCalls).toHaveLength(1);
+    expect(rdpCalls[0].picked?.actor).toBe("tab1");
+    expect(result.warnings.join("\n")).toMatch(/no host access to en\.wikipedia\.org\/wiki\/Web_browser/);
+  });
+
   it("keeps the refusal for a privileged about: page, which no route may script", async () => {
     const dir = project(MV3);
     respond = () => refusedHostAccess();
@@ -668,6 +693,33 @@ describe("the refusals that stay refusals read true", () => {
 
     expect(result.error.name).toBe("NotOneExpression");
     expect(result.error.code).toBe("E_BAD_REQUEST");
+  });
+
+  it("names the background, not the page, when a call there throws, and maps a host refusal to the activeTab grant", async () => {
+    const dir = project({ ...MV2, permissions: ["activeTab"] });
+    const threw = (message: string) =>
+      actVerbAnswer(
+        evalRefusal({ code: "E_EVAL", name: "Error", message, engine: "firefox", hint: "The expression threw inside the page. Check the expression itself." }),
+        "extension_eval",
+      );
+
+    respond = () => threw("Missing host permission for the tab");
+    const refused = JSON.parse(
+      await evalTool.handler({ projectPath: dir, browser: "firefox", context: "background", expression: "browser.tabs.executeScript(3, { code: '1' })" }),
+    );
+
+    expect(refused.error.message).toBe("Missing host permission for the tab");
+    expect(refused.hint).not.toMatch(/inside the page/);
+    expect(refused.hint).toContain("ran in the extension's background, not in a page");
+    expect(refused.hint).toContain("no host permission and no activeTab grant for that tab");
+    expect(refused.hint).toContain("Firefox also ends it when the tab reloads");
+
+    respond = () => threw("x is not defined");
+    const plain = JSON.parse(
+      await evalTool.handler({ projectPath: dir, browser: "firefox", context: "background", expression: "x" }),
+    );
+
+    expect(plain.hint).toBe("The expression threw in the extension's background, not in a page. Check the expression itself.");
   });
 
   it("leaves a real control-channel failure alone", async () => {

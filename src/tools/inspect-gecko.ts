@@ -20,6 +20,7 @@ import {
 } from "../lib/cdp-page-scripts";
 import { normalizeDomSnapshot } from "../lib/cdp";
 import { lacksScriptingOnMv3, readGeckoTabWithoutScripting } from "../lib/gecko-no-scripting";
+import { ACTIVE_TAB_LIFETIME, hostAccessCause, HOST_ACCESS_REFUSED } from "../lib/active-tab-grant";
 import {
   restoredTabWarning,
   sessionProfileReused,
@@ -322,6 +323,8 @@ async function readTabByTargetId(
   }
 }
 
+const NO_HOST_ACCESS = "the extension holds no host permission or activeTab grant for that tab";
+
 export async function inspectViaBridge(
   args: {
     projectPath: string;
@@ -438,6 +441,11 @@ export async function inspectViaBridge(
     notes.push(read.note);
   }
 
+  let hostRefused: string | null =
+    value === null && !surface && !byTargetId && HOST_ACCESS_REFUSED.test(String(parsed?.error?.message ?? ""))
+      ? String(parsed.error.message)
+      : null;
+
   if (
     value === null &&
     /scripting is not available/i.test(String(parsed?.error?.message ?? ""))
@@ -470,6 +478,8 @@ export async function inspectViaBridge(
 
     if (parsed?.ok === true && frame && typeof frame === "object") {
       value = frame;
+    } else if (parsed?.ok === true && HOST_ACCESS_REFUSED.test(String(parsed?.value?.error ?? ""))) {
+      hostRefused = String(parsed.value.error);
     } else if (parsed?.ok === true) {
       return envelope({
         ok: false,
@@ -485,6 +495,27 @@ export async function inspectViaBridge(
         hint: "The MV2 fallback inspects via tabs.executeScript, which needs the extension to hold host permissions for the target url.",
       });
     }
+  }
+
+  if (value === null && hostRefused && !surface && !byTargetId) {
+    const resolved = await resolveRdpPort(args.projectPath, browser, { waitMs: 1_000, graceMs: 500 });
+
+    if (!resolved?.port) {
+      return envelope({
+        ok: false,
+        command: TOOL,
+        status: parsed?.ok === false && typeof parsed.status === "string" ? parsed.status : "inspect-failed",
+        error: parsed?.ok === false && parsed.error ? parsed.error : { code: "E_BRIDGE", name: "InspectFailed", message: hostRefused },
+        hint: `The page is read through the extension's own access on this session, and ${hostAccessCause(browser)} This session's contract records no debugger port, the route that reads a page without the extension's access.`,
+      });
+    }
+
+    const read = await readGeckoTabWithoutScripting(args, browser, expression, TOOL, NO_HOST_ACCESS);
+    if ("error" in read) return read.error;
+
+    value = read.value && typeof read.value === "object" ? read.value : {};
+    transport = "rdp";
+    notes.push(`${read.note} The extension itself still has no access to that tab. ${ACTIVE_TAB_LIFETIME}`);
   }
 
   if (value === null) return raw;
