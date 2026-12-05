@@ -40,6 +40,7 @@ const mouse: Array<Record<string, unknown>> = [];
 let pageAnswer: (kind: ScriptKind, polls: number) => unknown = () => ({ matches: 0 });
 let attached = 0;
 let disconnected = 0;
+let page: { loaderId: string; entryId: number; url: string } | null = null;
 
 function scriptKind(expression: string): ScriptKind {
   if (expression.includes("scrollIntoView")) return "point";
@@ -77,6 +78,14 @@ vi.mock("../lib/cdp", () => {
       }
 
       if (method === "Input.dispatchMouseEvent") mouse.push({ ...params, sessionId });
+
+      if (page && method === "Page.getFrameTree") {
+        return { frameTree: { frame: { id: "F1", loaderId: page.loaderId, url: page.url, domainAndRegistry: "", securityOrigin: "chrome-extension://x", mimeType: "text/html", adFrameStatus: { adFrameType: "none" }, secureContextType: "Secure", crossOriginIsolatedContextType: "NotIsolated", gatedAPIFeatures: [] } } };
+      }
+
+      if (page && method === "Page.getNavigationHistory") {
+        return { currentIndex: 1, entries: [{ id: 2, url: "about:blank", userTypedURL: "about:blank", title: "", transitionType: "typed" }, { id: page.entryId, url: page.url, userTypedURL: page.url, title: "Popup", transitionType: "link" }] };
+      }
 
       return {};
     }
@@ -140,6 +149,7 @@ afterEach(() => {
   pageAnswer = () => ({ matches: 0 });
   attached = 0;
   disconnected = 0;
+  page = null;
 
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -488,5 +498,82 @@ describe("extension_element sends trusted input over the debug port", () => {
     const refused = JSON.parse(await element.handler({ projectPath: p.dir, context: "popup", action: "key", key: "Hyperspace" }));
     expect(refused).toMatchObject({ ok: false, status: "bad-request" });
     expect(attached).toBe(0);
+  });
+});
+
+describe("extension_element tells a stale handle from a wrong selector", () => {
+  const status = { ...button, tag: "p", id: "status", type: undefined };
+
+  async function readHandle(p: { dir: string; id: string }): Promise<string> {
+    page = { loaderId: "5B1C2D8E9F0A1B2C3D4E5F6A7B8C9D0E", entryId: 7, url: `chrome-extension://${p.id}/popup.html` };
+    pageAnswer = () => ({ matches: 1, element: status, text: "Saved", truncated: false });
+
+    const read = JSON.parse(await element.handler({ projectPath: p.dir, action: "text", selector: "#status", context: "popup", browser: "chrome" }));
+
+    expect(read.status).toBe("text");
+    expect(typeof read.value.handle).toBe("string");
+
+    return read.value.handle;
+  }
+
+  it("acts on the page the handle names with no selector or target repeated, while the page is unchanged", async () => {
+    const p = project(MV3);
+    cdpTargets = [{ id: "web", type: "page", url: "https://example.com/", title: "Example" }, popupOpen(p.id)];
+    const handle = await readHandle(p);
+    pageAnswer = () => ({ matches: 1, element: status, point: { x: 50, y: 35 }, covered: false });
+
+    const result = JSON.parse(await element.handler({ projectPath: p.dir, action: "click", handle, browser: "chrome" }));
+
+    expect(result.status).toBe("acted");
+    expect(result.value).toMatchObject({ selector: "#status", target: { targetId: "pop" } });
+    expect(mouse.map((m) => m.type)).toEqual(["mouseMoved", "mousePressed", "mouseReleased"]);
+  });
+
+  it("answers E_TARGET_STALE naming the navigation or the reload, and the one read that refreshes the handle, with nothing done", async () => {
+    const p = project(MV3);
+    cdpTargets = [popupOpen(p.id)];
+    const handle = await readHandle(p);
+    const cases: Array<[string, { loaderId: string; entryId: number; url: string }, string]> = [
+      ["another document", { loaderId: "A0B1C2D3E4F5061728394A5B6C7D8E9F", entryId: 9, url: `chrome-extension://${p.id}/next.html` }, `now shows chrome-extension://${p.id}/next.html`],
+      ["a reload", { loaderId: "0F1E2D3C4B5A69788796A5B4C3D2E1F0", entryId: 7, url: `chrome-extension://${p.id}/popup.html` }, "reloaded since the read"],
+      ["a history entry in the same document", { loaderId: "5B1C2D8E9F0A1B2C3D4E5F6A7B8C9D0E", entryId: 8, url: `chrome-extension://${p.id}/popup.html#done` }, "navigated since the read"],
+    ];
+
+    for (const [label, now, words] of cases) {
+      page = now;
+      evaluations.length = 0;
+      pageAnswer = () => ({ matches: 1, element: status, point: { x: 50, y: 35 }, covered: false });
+
+      const result = JSON.parse(await element.handler({ projectPath: p.dir, action: "click", handle, browser: "chrome" }));
+
+      expect(result.ok, label).toBe(false);
+      expect(result.status, label).toBe("stale-target");
+      expect(result.error.code, label).toBe("E_TARGET_STALE");
+      expect(result.error.message, label).toContain(words);
+      expect(result.value.stale, label).toBe("navigated");
+      expect(result.hint, label).toContain('extension_element_read {action: "wait", selector: "#status", targetId: "pop"}');
+      expect(evaluations, label).toEqual([]);
+    }
+
+    expect(mouse).toEqual([]);
+  });
+
+  it("answers E_TARGET_STALE re-rendered when the read's selector no longer names one element, and E_ELEMENT_NOT_FOUND for a new selector on the same page", async () => {
+    const p = project(MV3);
+    cdpTargets = [popupOpen(p.id)];
+    const handle = await readHandle(p);
+    pageAnswer = () => ({ matches: 0 });
+
+    const rerendered = JSON.parse(await element.handler({ projectPath: p.dir, action: "fill", value: "x", handle, browser: "chrome" }));
+
+    expect(rerendered.error.code).toBe("E_TARGET_STALE");
+    expect(rerendered.value).toMatchObject({ stale: "re-rendered", matches: 0, selector: "#status" });
+    expect(rerendered.error.message).toContain('"#status" matched one element then and matches 0 now');
+
+    const wrong = JSON.parse(await element.handler({ projectPath: p.dir, action: "click", selector: "#nope", handle, browser: "chrome" }));
+
+    expect(wrong.status).toBe("no-match");
+    expect(wrong.error.code).toBe("E_ELEMENT_NOT_FOUND");
+    expect(mouse).toEqual([]);
   });
 });

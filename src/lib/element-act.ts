@@ -9,6 +9,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { CDPClient } from "./cdp";
+import { navigatedSince, pageStateOf, type ElementHandle, type PageState, type StaleReason } from "./element-handle";
 import { INPUT_ACTIONS, isInputAction, sendInput, type InputOutcome, type InputRequest } from "./element-input";
 import { unresolved, type ElementSummary, type NotEditableReason, type PageRead } from "./element-types";
 
@@ -26,8 +27,9 @@ export const TEXT_CAP = 4_000;
 
 export type ElementOutcome =
   | { kind: "acted"; action: "click" | "fill"; element: ElementSummary; input: "mouse" | "dom"; note?: string }
-  | { kind: "text"; element: ElementSummary; text: string; truncated: boolean }
-  | { kind: "visible"; element: ElementSummary; polls: number; elapsedMs: number }
+  | { kind: "text"; element: ElementSummary; text: string; truncated: boolean; state?: PageState }
+  | { kind: "visible"; element: ElementSummary; polls: number; elapsedMs: number; state?: PageState }
+  | { kind: "stale"; reason: StaleReason; now: PageState; matches?: number }
   | { kind: "no-match"; polls?: number; elapsedMs?: number }
   | { kind: "ambiguous"; matches: number; elements: ElementSummary[] }
   | { kind: "not-editable"; element: ElementSummary; reason: NotEditableReason }
@@ -197,6 +199,17 @@ export class PageSession {
     return value as PageRead;
   }
 
+  async state(): Promise<PageState | null> {
+    try {
+      const tree = await this.cdp.sendCommand("Page.getFrameTree", {}, this.sessionId, this.commandTimeoutMs);
+      const history = await this.cdp.sendCommand("Page.getNavigationHistory", {}, this.sessionId, this.commandTimeoutMs);
+
+      return pageStateOf(tree, history);
+    } catch {
+      return null;
+    }
+  }
+
   async send(method: string, params: Record<string, unknown>): Promise<void> {
     await this.cdp.sendCommand(method, params, this.sessionId, this.commandTimeoutMs);
   }
@@ -300,23 +313,42 @@ async function textOnce(page: PageSession, selector: string): Promise<ElementOut
   return { kind: "text", element: read.element, text: read.text ?? "", truncated: read.truncated === true };
 }
 
+async function actOnce(page: PageSession, request: ElementRequest): Promise<ElementOutcome> {
+  if (isInputAction(request.action)) return sendInput(page, { ...request, action: request.action }, { point: pointScript, focus: focusScript });
+  if (request.action === "wait") return waitVisible(page, request);
+  if (request.action === "click") return clickOnce(page, request.selector ?? "");
+  if (request.action === "fill") return fillOnce(page, request);
+
+  return textOnce(page, request.selector ?? "");
+}
+
+const READS = new Set<ElementAction>(["text", "wait"]);
+
 export async function actOnElement(
   port: number,
   targetId: string,
   request: ElementRequest,
   commandTimeoutMs?: number,
+  handle: ElementHandle | null = null,
 ): Promise<ElementOutcome> {
   const page = new PageSession(port, targetId, commandTimeoutMs);
 
   try {
     await page.open();
 
-    if (isInputAction(request.action)) return await sendInput(page, { ...request, action: request.action }, { point: pointScript, focus: focusScript });
-    if (request.action === "wait") return await waitVisible(page, request);
-    if (request.action === "click") return await clickOnce(page, request.selector ?? "");
-    if (request.action === "fill") return await fillOnce(page, request);
+    const before = handle || READS.has(request.action) ? await page.state() : null;
 
-    return await textOnce(page, request.selector ?? "");
+    if (handle && before && navigatedSince(handle, before)) return { kind: "stale", reason: "navigated", now: before };
+
+    const outcome = await actOnce(page, request);
+
+    if (handle && before && request.selector === handle.selector && (outcome.kind === "no-match" || outcome.kind === "ambiguous")) {
+      return { kind: "stale", reason: "re-rendered", now: before, matches: outcome.kind === "ambiguous" ? outcome.matches : 0 };
+    }
+
+    const read = outcome.kind === "visible" ? await page.state() : before;
+
+    return read && (outcome.kind === "text" || outcome.kind === "visible") ? { ...outcome, state: read } : outcome;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 

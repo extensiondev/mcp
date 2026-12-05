@@ -127,6 +127,7 @@ export const REFUSAL_HINTS: Record<ErrorCode, string> = {
   E_SURFACE_NOT_CAPTURABLE: 'Capture this surface on a Chromium or Firefox session, or a web page here with context: "page".',
   E_TAB_NOT_FOUND: "Pass a tab id from extension_dom_snapshot with listTabs: true, or omit tab to use the active tab.",
   E_TARGET_NOT_FOUND: "extension_dom_snapshot with listTargets: true lists what is open; extension_open opens the page or surface first.",
+  E_TARGET_STALE: 'The page changed since the read that made the handle. Read the element again with extension_element_read action: "wait", then call {command} with the handle it answers.',
   E_TEAM_UNKNOWN_TO_XCODE: "Sign in to that Apple team in Xcode (Settings, Accounts), or pass a team Xcode already lists.",
   E_TEMPLATE_FETCH: 'The template could not be downloaded. Check the network and call {command} again; extension_templates_read with action: "list" names the slugs.',
   E_TEMPLATE_NOT_FOUND: 'Call extension_templates_read with action: "list" and pass one of its slugs.',

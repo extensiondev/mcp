@@ -230,7 +230,7 @@ export const TOOL_TWINS: ToolTwin[] = [
   },
   {
     name: "extension_element_read",
-    drop: ["value", "x", "y", "points", "button", "text", "key", "modifiers", "deltaX", "deltaY"],
+    drop: ["value", "x", "y", "points", "button", "text", "key", "modifiers", "deltaX", "deltaY", "handle"],
     of: "extension_element",
     actions: ["text", "wait"],
     group: "local",

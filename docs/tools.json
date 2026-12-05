@@ -1176,6 +1176,12 @@
           "description": "Page targetId (extension_open, extension_dom_snapshot listTargets); wins over url."
         },
         {
+          "name": "handle",
+          "type": "string",
+          "required": false,
+          "description": "value.handle of an extension_element_read answer: its page and selector; a changed page answers E_TARGET_STALE."
+        },
+        {
           "name": "browser",
           "type": "string",
           "required": false,

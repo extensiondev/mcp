@@ -277,6 +277,7 @@ Click or fill one element by CSS selector, or send trusted mouse and key input t
 | `context` | "popup" \| "options" \| "side-panel" \| "newtab" \| "devtools" \| "history" \| "bookmarks" | no |  | An open surface (extension_open first). |
 | `url` | string | no |  | A web page's tab by url. |
 | `targetId` | string | no |  | Page targetId (extension_open, extension_dom_snapshot listTargets); wins over url. |
+| `handle` | string | no |  | value.handle of an extension_element_read answer: its page and selector; a changed page answers E_TARGET_STALE. |
 | `browser` | string | no |  | Running session's browser; needed when several run. |
 | `timeout` | number | no |  | Timeout ms (default 10000, max 30000). |
 

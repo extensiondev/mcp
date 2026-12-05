@@ -19,6 +19,7 @@ import {
   type ElementOutcome,
 } from "../lib/element-act";
 import { inputRequestRefusal, isInputAction, MODIFIERS, MOUSE_BUTTONS, type InputOutcome } from "../lib/element-input";
+import { mintHandle, readHandle, type ElementHandle } from "../lib/element-handle";
 import { envelope, type EnvelopeInit } from "../lib/envelope";
 import { EXTENSION_PAGE_CONTEXTS } from "../lib/extension-surfaces";
 import { noSessionEnvelope } from "../lib/production-receipt";
@@ -61,6 +62,7 @@ export const schema = {
       },
       url: { type: "string", description: "A web page's tab by url." },
       targetId: TARGET_ID_PROPERTY,
+      handle: { type: "string", description: "value.handle of an extension_element_read answer: its page and selector; a changed page answers E_TARGET_STALE." },
       browser: SESSION_BROWSER,
       timeout: { type: "number", description: `Timeout ms; wait polls until it (default ${WAIT_DEFAULT_MS}, max ${WAIT_MAX_MS}).` },
     },
@@ -85,6 +87,7 @@ export interface ElementArgs {
   context?: string;
   url?: string;
   targetId?: string;
+  handle?: string;
   browser?: string;
   timeout?: number;
 }
@@ -144,11 +147,39 @@ function sentAnswer(args: ElementArgs, picked: Picked, outcome: Extract<InputOut
   });
 }
 
-function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome): string {
+function refreshCall(args: ElementArgs, targetId: string): string {
+  return `extension_element_read {action: "wait", selector: ${JSON.stringify(args.selector ?? "")}, targetId: "${targetId}"}`;
+}
+
+function staleAnswer(args: ElementArgs, picked: Picked, handle: ElementHandle, outcome: Extract<ElementOutcome, { kind: "stale" }>): string {
+  const reloaded = outcome.now.url === handle.url;
+  const message =
+    outcome.reason === "navigated"
+      ? reloaded
+        ? `The page in ${picked.where} reloaded since the read that made this handle, so it is a new document and nothing was done.`
+        : `The page in ${picked.where} navigated since the read that made this handle: it showed ${handle.url} and now shows ${outcome.now.url}, so nothing was done.`
+      : `The page in ${picked.where} re-rendered since the read that made this handle: ${JSON.stringify(handle.selector)} matched one element then and matches ${outcome.matches ?? 0} now, so nothing was done.`;
+
+  return refuse({
+    status: "stale-target",
+    error: { code: "E_TARGET_STALE", name: "TargetStale", message },
+    value: { action: args.action, selector: args.selector, target: picked.target, stale: outcome.reason, url: outcome.now.url, ...(outcome.reason === "re-rendered" ? { matches: outcome.matches ?? 0 } : {}) },
+    warnings: picked.warnings,
+    hint: `Read the element again with ${refreshCall(args, picked.target.targetId)}; its answer carries a fresh handle for this call.`,
+  });
+}
+
+function withHandle(value: Record<string, unknown>, picked: Picked, args: ElementArgs, state: Extract<ElementOutcome, { kind: "text" }>["state"]): Record<string, unknown> {
+  return state && args.selector ? { ...value, handle: mintHandle(picked.target.targetId, state, args.selector) } : value;
+}
+
+function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, handle: ElementHandle | null = null): string {
   const base = { action: args.action, selector: args.selector, target: picked.target };
   const warnings = picked.warnings;
 
   switch (outcome.kind) {
+    case "stale":
+      return staleAnswer(args, picked, handle!, outcome);
     case "input":
       return sentAnswer(args, picked, outcome);
     case "no-box":
@@ -180,7 +211,7 @@ function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome): str
         ok: true,
         command: schema.name,
         status: "text",
-        value: { ...base, element: outcome.element, text: outcome.text, truncated: outcome.truncated },
+        value: withHandle({ ...base, element: outcome.element, text: outcome.text, truncated: outcome.truncated }, picked, args, outcome.state),
         warnings,
         hint: `value.text is the element's ${/^(input|textarea|select)$/.test(outcome.element.tag) ? "current value" : "rendered text"} in ${picked.where}${outcome.truncated ? `, cut at ${outcome.text.length} characters` : ""}.`,
       });
@@ -189,7 +220,7 @@ function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome): str
         ok: true,
         command: schema.name,
         status: "visible",
-        value: { ...base, element: outcome.element, polls: outcome.polls, elapsedMs: outcome.elapsedMs },
+        value: withHandle({ ...base, element: outcome.element, polls: outcome.polls, elapsedMs: outcome.elapsedMs }, picked, args, outcome.state),
         warnings,
         hint: `The element is visible in ${picked.where} after ${outcome.elapsedMs} ms; act on it with action: "click" or "fill".`,
       });
@@ -292,6 +323,24 @@ export async function handler(args: ElementArgs): Promise<string> {
   const ambiguous = ambiguousSessionRefusal(schema.name, args.projectPath, args.browser);
   if (ambiguous) return ambiguous;
 
+  const handle = args.handle === undefined ? null : readHandle(args.handle);
+
+  if (args.handle !== undefined && !handle) {
+    return refuse({
+      status: "bad-request",
+      error: { code: "E_BAD_REQUEST", name: "BadRequest", message: "handle is not one this server made, so nothing was done." },
+      hint: 'Pass value.handle exactly as an extension_element_read answer gave it, or drop handle and name the element with selector and targetId.',
+    });
+  }
+
+  if (handle) {
+    args = {
+      ...args,
+      selector: args.selector ?? handle.selector,
+      ...(args.targetId || args.context || args.url ? {} : { targetId: handle.targetId }),
+    };
+  }
+
   if (args.action === "fill" && typeof args.value !== "string") {
     return refuse({
       status: "bad-request",
@@ -335,6 +384,16 @@ export async function handler(args: ElementArgs): Promise<string> {
   const picked = await pickTargetFor(resolved.port, args, browser);
   if (typeof picked === "string") return picked;
 
+  const heldHandle = handle && handle.targetId === picked.target.targetId ? handle : null;
+
+  if (handle && !heldHandle) {
+    return refuse({
+      status: "bad-request",
+      error: { code: "E_BAD_REQUEST", name: "BadRequest", message: `handle was read in targetId ${handle.targetId}, and this call names ${picked.where}; nothing was done.` },
+      hint: "Drop context, url and targetId so the handle names its own page, or drop handle.",
+    });
+  }
+
   const outcome = await actOnElement(
     resolved.port,
     picked.target.targetId,
@@ -354,7 +413,8 @@ export async function handler(args: ElementArgs): Promise<string> {
       deltaY: args.deltaY,
     },
     args.action === "wait" ? undefined : args.timeout,
+    heldHandle,
   );
 
-  return answer(args, picked, outcome);
+  return answer(args, picked, outcome, heldHandle);
 }
