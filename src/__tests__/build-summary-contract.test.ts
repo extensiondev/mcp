@@ -144,16 +144,36 @@ describe("build consumes the engine's persisted BuildSummary when the frame on s
   });
 
   it("hands the reading of the build to extension_analyze, with the projectPath and browser it takes", async () => {
-    const project = completeProject();
+    setServerOptions({ features: ["local", "extras"], noShip: false });
 
-    const result = JSON.parse(await build.handler({ projectPath: project }));
+    try {
+      const project = completeProject();
 
-    expect(result.ok).toBe(true);
-    expect(result.hint).toMatch(/call extension_analyze with this projectPath and browser "chrome"/);
-    expect(result.hint).toMatch(/sizes, entry points, store checks/);
-    expect(result.hint).toMatch(/instead of listing or grepping the folder/);
-    expect(result.hint).toMatch(/each built browser's emitted manifest in manifestByBrowser/);
-    expect(result.hint).toContain(result.value.outputPath);
+      const result = JSON.parse(await build.handler({ projectPath: project }));
+
+      expect(result.ok).toBe(true);
+      expect(result.hint).toMatch(/call extension_analyze with this projectPath and browser "chrome"/);
+      expect(result.hint).toMatch(/sizes, entry points, store checks/);
+      expect(result.hint).toMatch(/instead of listing or grepping the folder/);
+      expect(result.hint).toMatch(/each built browser's emitted manifest in manifestByBrowser/);
+      expect(result.hint).toContain(result.value.outputPath);
+    } finally {
+      setServerOptions(DEFAULT_SERVER_OPTIONS);
+    }
+  });
+
+  it("names the --features flag that lists extension_analyze when the server runs without extras, instead of pointing at a tool the client cannot call", async () => {
+    setServerOptions({ features: ["local", "platform"], noShip: false });
+
+    try {
+      const result = JSON.parse(await build.handler({ projectPath: completeProject() }));
+
+      expect(result.ok).toBe(true);
+      expect(result.hint).not.toContain("call extension_analyze");
+      expect(result.hint).toContain("extension_analyze reads what is in it (sizes, entry points, store checks), and it is in the extras feature group this server was started without: start it with --features=local,platform,extras (or EXTENSION_DEV_FEATURES) to list it.");
+    } finally {
+      setServerOptions(DEFAULT_SERVER_OPTIONS);
+    }
   });
 
   it("names the folder it read as outputPath even when the engine reported no summary", async () => {

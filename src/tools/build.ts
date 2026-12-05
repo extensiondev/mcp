@@ -43,7 +43,7 @@ import {
   storeMdRepositoryNote,
 } from "../lib/session-paths";
 import { type Envelope, envelope, isEnvelope } from "../lib/envelope";
-import { platformListed } from "../lib/tool-policy";
+import { FEATURES_ENV, featuresFlagWith, platformListed, toolListed } from "../lib/tool-policy";
 import { manifestDivergence } from "../lib/manifest-by-browser";
 import { droppedRuntimePages, engineNamesDroppedPage, isDroppedRuntimePageWarning } from "../lib/dropped-runtime-pages";
 import { specialFolderEntrypoints, specialFolderMissingNote, specialFolderSettings } from "../lib/special-folder-entries";
@@ -1248,7 +1248,7 @@ export async function handler(args: {
         ...(signingFrame?.warnings ?? []),
         ...(signingFrame?.hints ?? []),
       ],
-      hint: `The ${mode === "none" ? "" : `${mode} `}build is in ${distDir}.${modeSentence(mode) ? ` ${modeSentence(mode)}` : ""} To read what is in it, call extension_analyze with this projectPath and browser "${browser}" (sizes, entry points, store checks and each built browser's emitted manifest in manifestByBrowser) instead of listing or grepping the folder.${zipPath ? ` The store zip is ${zipPath}.` : ""}${dependenciesNote}${platformListed() ? " To send the extension to someone, extension_publish gives the project's build on extension.dev a page with a download and a run command for each browser (the platform builds the source it holds, not this folder: extension_builds_act action:\"rebuild\" starts that build with no push)." : ""}`,
+      hint: `The ${mode === "none" ? "" : `${mode} `}build is in ${distDir}.${modeSentence(mode) ? ` ${modeSentence(mode)}` : ""} ${toolListed("extension_analyze") ? `To read what is in it, call extension_analyze with this projectPath and browser "${browser}" (sizes, entry points, store checks and each built browser's emitted manifest in manifestByBrowser) instead of listing or grepping the folder.` : `extension_analyze reads what is in it (sizes, entry points, store checks), and it is in the extras feature group this server was started without: start it with ${featuresFlagWith("extras")} (or ${FEATURES_ENV}) to list it.`}${zipPath ? ` The store zip is ${zipPath}.` : ""}${dependenciesNote}${platformListed() ? " To send the extension to someone, extension_publish gives the project's build on extension.dev a page with a download and a run command for each browser (the platform builds the source it holds, not this folder: extension_builds_act action:\"rebuild\" starts that build with no push)." : ""}`,
     });
   }
 

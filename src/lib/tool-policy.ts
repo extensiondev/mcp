@@ -436,6 +436,10 @@ export function toolListed(name: string): boolean {
   return isToolListed(name, activeServerOptions);
 }
 
+export function featuresFlagWith(group: FeatureGroup): string {
+  return `--features=${FEATURE_GROUPS.filter((name) => name === group || activeServerOptions.features.includes(name)).join(",")}`;
+}
+
 export function platformListed(): boolean {
   return isToolListed("extension_publish", activeServerOptions);
 }

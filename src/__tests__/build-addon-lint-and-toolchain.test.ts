@@ -275,7 +275,7 @@ describe("916: a build answer says each review risk once and stays light", () =>
     expect(text.length, `${text.length} characters`).toBeLessThanOrEqual(3_000);
     expect(result.hint.length, result.hint).toBeLessThanOrEqual(300);
     expect(result.hint).toMatch(/^The production build is in \/work\/dist\/firefox\. /);
-    expect(result.hint).toContain('call extension_analyze with this projectPath and browser "firefox"');
+    expect(result.hint).toContain("extension_analyze reads what is in it");
     expect(result.value).not.toHaveProperty("output");
     expect(result.value.outputPath).toBe("/work/dist/firefox");
   });
