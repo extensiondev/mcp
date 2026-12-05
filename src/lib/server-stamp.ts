@@ -115,9 +115,8 @@ function mtimeOf(file: string): string | null {
   }
 }
 
-/* @invariant A PROCESS SAYS WHICH SERVER ANSWERED ONCE, AND ON EVERY
- * EXTENSION_DOCTOR ANSWER, AND SAYS ON EVERY ANSWER WHEN A NEWER BUILD IS
- * WAITING. The operation rebuilds this server from source on the person's
+/* @invariant EVERY ANSWER SAYS WHICH SERVER ANSWERED, AND SAYS WHEN A
+ * NEWER BUILD IS WAITING. The operation rebuilds this server from source on the person's
  * machine several times a night, and the only sign that a fix is live was
  * the person reconnecting on a guess: five reconnects in one session. The
  * stamp is the package version and the build time of the file this process
@@ -131,7 +130,11 @@ function mtimeOf(file: string): string | null {
  * carries it and `brand` leaves a stamp a rebuilt build already wrote alone.
  * Since ledger 953 every refusal carries it again, as the instructions say:
  * a refusal is where an agent asks which build answered, and refusals are
- * few enough that the stamp costs little there.
+ * few enough that the stamp costs little there. Since ledger 1535 every
+ * answer carries it again: the first answer of a long-lived process was
+ * usually a read the agent had long scrolled past, so a dev, open, eval or
+ * screenshot answer could not say which build ran it. The stamp is built
+ * once per process and the same object is reused on every answer.
  */
 function builtAtOf(file: string, compiledAt: string): string | null {
   const mtime = mtimeOf(file);
@@ -150,24 +153,12 @@ export function createServerStamp(entry: string): {
   const compiledAt = process.env.EXTENSION_MCP_COMPILED_AT ?? "";
   const loadedAt = builtAtOf(entry, compiledAt);
   const startedAt = processStartedAt();
-  let introduced = false;
+  let built: ServerStamp | null = null;
 
-  const stamp = (): ServerStamp => ({ version: serverVersion(), commit: serverCommit(), builtAt: loadedAt, startedAt, pid: process.pid });
+  const stamp = (): ServerStamp => {
+    built ??= { version: serverVersion(), commit: serverCommit(), builtAt: loadedAt, startedAt, pid: process.pid };
 
-  const stampDue = (command: string, ok: unknown): boolean => {
-    if (command === "extension_doctor") return true;
-
-    if (ok === false) {
-      introduced = true;
-
-      return true;
-    }
-
-    if (introduced) return false;
-
-    introduced = true;
-
-    return true;
+    return { ...built };
   };
 
   const rebuiltSince = (): string | null => {
@@ -189,7 +180,7 @@ export function createServerStamp(entry: string): {
 
     const value: Row = parsed.value && typeof parsed.value === "object" && !Array.isArray(parsed.value) ? { ...(parsed.value as Row) } : {};
     const rebuilt = rebuiltSince();
-    const due = value.server === undefined && stampDue(parsed.command, parsed.ok);
+    const due = value.server === undefined;
     if (!rebuilt && !due) return result;
 
     const warnings = [...(Array.isArray(parsed.warnings) ? parsed.warnings : []), ...(rebuilt ? [rebuiltWarning(rebuilt)] : [])];
@@ -212,7 +203,7 @@ export function createServerStamp(entry: string): {
     if (Array.isArray(parsed.value) || (parsed.value !== null && typeof parsed.value !== "object")) return result;
 
     const value: Row = parsed.value ? (parsed.value as Row) : {};
-    if (value.server !== undefined || !stampDue(parsed.command, parsed.ok)) return result;
+    if (value.server !== undefined) return result;
 
     return reframed({
       ok: parsed.ok,

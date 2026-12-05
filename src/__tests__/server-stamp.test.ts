@@ -37,22 +37,21 @@ describe("every platform answer says which server answered", () => {
     expect(out.warnings).toEqual([]);
   });
 
-  it("says which server answered once per process and on every extension_doctor answer, not on the answers between (ledger 503)", () => {
+  it("says which server answered on every answer, built once and reused", () => {
     const stamp = createServerStamp(entryFile());
     const answer = (command: string) => envelope({ ok: true, command, status: "done", value: { n: 1 } });
     const stamped = { version, commit: null, startedAt: expect.any(String), pid: process.pid, builtAt: "2026-10-20T10:00:00.000Z" };
+    const first = JSON.parse(stamp.apply(answer("extension_builds"))).value.server;
 
-    expect(JSON.parse(stamp.apply(answer("extension_builds"))).value).toEqual({ n: 1, server: stamped });
-    expect(stamp.apply(answer("extension_builds"))).toBe(answer("extension_builds"));
-    expect(stamp.brand(answer("extension_logs_read"))).toBe(answer("extension_logs_read"));
-    expect(JSON.parse(stamp.brand(answer("extension_doctor"))).value).toEqual({ n: 1, server: stamped });
-    expect(JSON.parse(stamp.apply(answer("extension_doctor"))).value).toEqual({ n: 1, server: stamped });
+    expect(first).toEqual(stamped);
+    expect(JSON.parse(stamp.apply(answer("extension_open"))).value).toEqual({ n: 1, server: first });
+    expect(JSON.parse(stamp.brand(answer("extension_logs_read"))).value).toEqual({ n: 1, server: first });
+    expect(JSON.parse(stamp.brand(answer("extension_screenshot"))).value).toEqual({ n: 1, server: first });
+    expect(JSON.parse(stamp.brand(answer("extension_doctor"))).value).toEqual({ n: 1, server: first });
 
-    const fresh = createServerStamp(entryFile());
-    const refusal = JSON.parse(fresh.brand(envelope({ ok: false, command: "extension_assert", status: "bad-request", error: { code: "E_BAD_REQUEST", message: "no" } })));
+    const refusal = JSON.parse(stamp.brand(envelope({ ok: false, command: "extension_assert", status: "bad-request", error: { code: "E_BAD_REQUEST", message: "no" } })));
 
-    expect(refusal.value).toEqual({ server: stamped });
-    expect(fresh.brand(answer("extension_assert"))).toBe(answer("extension_assert"));
+    expect(refusal.value).toEqual({ server: first });
   });
 
   it("953: says which server answered on every refusal, after the first answer too", () => {
