@@ -55,14 +55,15 @@ import {
 import { safariNoBaseUrlRefusal } from "../lib/safari-base-url";
 import { readWebDriverSession, WebDriverClient } from "../lib/webdriver";
 import { verifyGuestLoaded } from "../lib/guest-load-oracle";
-import { manifestCandidates } from "../lib/project-manifest";
+import { manifestCandidates, readBuiltManifest } from "../lib/project-manifest";
 import {
   navigateToUrlViaBridge,
   resolveBridgeBaseUrl,
   listBridgeTabs,
   TAB_ID_HINT,
 } from "../lib/bridge-tabs";
-import { openSidePanelWithSyntheticGesture } from "../lib/cdp-extension-page";
+import { evaluateOnExtensionPage, openSidePanelWithSyntheticGesture } from "../lib/cdp-extension-page";
+import { tabsWorkers } from "../lib/tab-switch-worker";
 import { openDevToolsPanel } from "../lib/cdp-devtools";
 import { listPageTargets, matchTargetsByUrl } from "../lib/cdp-targets";
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
@@ -1240,6 +1241,72 @@ function headedRelaunch(projectPath: string, browser: string): string {
   return `call ${launcher} again with headless: false and replace: true, which stops this session and opens a browser window the person can see`;
 }
 
+/* @invariant AN ACTIVETAB EXTENSION IS NEVER SHOWN WORKING WITHOUT THE
+ * PERSON'S CLICK, AND THE ANSWER SAYS SO. The browser grants activeTab only
+ * when the person clicks the toolbar button; a popup rendered as a tab, or
+ * one chrome.action.openPopup opened, holds no grant, so the popup's
+ * chrome.scripting call failed with "Cannot access contents of url" and no
+ * answer said this extension's core action could not run without that click
+ * (ledger 1535). Every popup or action answer for such an extension, and an
+ * eval that failed on a host-gated or window-gated call, says so and names
+ * the one honest next step: the person clicks the button. Nothing here fakes
+ * a gesture or claims a grant.
+ */
+export function declaresActiveTab(projectPath: string, browser: string): boolean {
+  const permissions = readBuiltManifest(projectPath, browser)?.manifest.permissions;
+
+  return Array.isArray(permissions) && permissions.includes("activeTab");
+}
+
+export function activeTabWithoutClick(projectPath: string, browser: string, from: "open" | "eval"): string | null {
+  if (!declaresActiveTab(projectPath, browser)) return null;
+
+  const click = sessionIsHeadless(projectPath, browser)
+    ? `To show it working, ${headedRelaunch(projectPath, browser)}, then ask the person to click the toolbar button.`
+    : "To show it working, ask the person to click the extension's toolbar button in the session's window.";
+  const here =
+    from === "open"
+      ? "This popup was opened without that click, so its host-gated calls fail here too."
+      : 'To read the popup without the click, extension_open surface: "popup" renders the popup page as a tab, which is not the real popup context and holds no grant either.';
+
+  return `This extension declares activeTab, which the browser grants only when the person clicks the extension's toolbar button (a user gesture), so host-gated calls on the page (chrome.scripting.executeScript, tabs.captureVisibleTab, a tab's url and title) fail until that click, and nothing this server does can grant it. ${here} ${click}`;
+}
+
+const FOCUS_SESSION_WINDOW = `(async () => { const windows = globalThis.chrome && globalThis.chrome.windows; if (!windows || typeof windows.update !== "function") return { reason: "no chrome.windows API" }; let win = null; try { win = await windows.getLastFocused({ windowTypes: ["normal"] }); } catch (e) { win = null; } if (!win) { const all = await windows.getAll({ windowTypes: ["normal"] }); win = all[0] || null; } if (!win) return { reason: "the browser has no normal window" }; await windows.update(win.id, { focused: true }); return { windowId: win.id }; })()`;
+
+/* @invariant A HEADED POPUP THAT CHROME REFUSED FOR WANT OF A FOCUSED WINDOW
+ * IS OPENED AFTER FOCUSING THE SESSION'S WINDOW, ONCE. Chrome's
+ * action.openPopup needs no gesture since Chrome 127, but it answers "Could
+ * not find an active browser window" while another app holds the focus,
+ * which on a person's desktop is the usual case (ledger 1535). Focusing the
+ * window through chrome.windows.update in the extension's own background
+ * made the same openPopup open the popup on Chromium 146; the answer says
+ * the window was brought forward, and that the popup holds no activeTab
+ * grant, which only a click gives.
+ */
+async function focusSessionWindow(projectPath: string, browser: string): Promise<{ focused: true; windowId: number } | { focused: false; reason: string }> {
+  const resolved = await resolveCdpPort(projectPath, browser, { waitMs: 2000 }).catch(() => null);
+  if (!resolved?.port) return { focused: false, reason: "the session records no debug port to reach the browser through" };
+
+  const found = await tabsWorkers(resolved.port, projectPath, browser);
+  if ("reason" in found) return { focused: false, reason: found.reason };
+
+  const reasons: string[] = [];
+
+  for (const worker of found.workers) {
+    const out = await evaluateOnExtensionPage(resolved.port, worker.targetId, FOCUS_SESSION_WINDOW, 3_000);
+    const value = out.ok ? (out.value as { windowId?: unknown; reason?: unknown } | null) : null;
+
+    if (value && typeof value.windowId === "number") return { focused: true, windowId: value.windowId };
+
+    reasons.push(out.ok ? String(value?.reason ?? "the background answered no window") : out.message);
+  }
+
+  return { focused: false, reason: reasons.join("; ") || "no extension background is running to focus the window from" };
+}
+
+const NO_FOCUSED_WINDOW = /could not find an active browser window|inactive window/i;
+
 /* @invariant A HEADED SESSION IS NEVER TOLD TO GO HEADED. On 2026-10-21 a
  * headed dev session opened an options page declared open_in_tab: false, no
  * page target for it appeared, and the fallback blamed a headless browser and
@@ -1397,9 +1464,23 @@ export async function handler(args: OpenArgs): Promise<string> {
   const ambiguous = ambiguousSessionRefusal(schema.name, args.projectPath, args.browser);
   if (ambiguous) return ambiguous;
 
-  const raw = await openOnce(args);
+  const raw = withActiveTabNote(await openOnce(args), args);
 
   return observeAsked(args.observe).on ? observeOpened(raw, args, resolveSessionBrowser(args.projectPath, args.browser).browser) : raw;
+}
+
+function withActiveTabNote(raw: string, args: OpenArgs): string {
+  if (args.surface !== "popup" && args.surface !== "action") return raw;
+
+  const frame = parseFrameObject(raw);
+  if (frame?.ok !== true) return raw;
+
+  const note = activeTabWithoutClick(args.projectPath, resolveSessionBrowser(args.projectPath, args.browser).browser, "open");
+  if (!note) return raw;
+
+  addWarning(frame, note);
+
+  return actFrameJson(frame);
 }
 
 async function openOnce(args: OpenArgs): Promise<string> {
@@ -1535,7 +1616,9 @@ async function openOnce(args: OpenArgs): Promise<string> {
   cli.push("--browser", browser);
   if (args.timeout != null) cli.push("--timeout", String(args.timeout));
 
-  const raw = inToolSurfaceWords(await runActVerb(cli, args.projectPath, args.timeout, schema.name), args.surface);
+  const { surface } = args;
+  const engineOpen = async (): Promise<string> => inToolSurfaceWords(await runActVerb(cli, args.projectPath, args.timeout, schema.name), surface);
+  let raw = await engineOpen();
 
   if (args.surface === "action" && isChromiumFamily(browser)) {
     const idle = parseFrameObject(raw);
@@ -1543,7 +1626,47 @@ async function openOnce(args: OpenArgs): Promise<string> {
     if (idle?.ok === false && IDLE_ACTION_REFUSAL.test(String(idle.error?.message ?? ""))) return clickWithNothingToReplay(args, browser, idle);
   }
 
-  const refusal = readWindowRefusal(raw, args.surface, browser);
+  let refusal = readWindowRefusal(raw, args.surface, browser);
+  let focusNote: string | null = null;
+  let focusFailure: string | null = null;
+
+  if (
+    refusal?.kind === "no-window" &&
+    (args.surface === "popup" || args.surface === "action") &&
+    isChromiumFamily(browser) &&
+    NO_FOCUSED_WINDOW.test(String(refusal.frame.error?.message ?? "")) &&
+    !sessionIsHeadless(args.projectPath, browser) &&
+    !(await browserRunsHeadless(args.projectPath, browser))
+  ) {
+    const focused = await focusSessionWindow(args.projectPath, browser);
+
+    if (focused.focused) {
+      const again = await engineOpen();
+      const still = readWindowRefusal(again, args.surface, browser);
+
+      if (still) {
+        focusFailure = `Chrome refused the popup because no browser window had the focus, and it refused again after this server focused the session's window (window ${focused.windowId}).`;
+        refusal = still;
+      } else {
+        raw = again;
+        refusal = null;
+        focusNote = `Chrome refused the popup at first because no browser window had the focus (another app was in front), so this server focused the session's window (window ${focused.windowId}) through the extension's background and opened the popup again; that window is now in front of the person's other apps.`;
+      }
+    } else {
+      focusFailure = `Chrome refused the popup because no browser window had the focus, and this server could not focus the session's window to try again: ${focused.reason}.`;
+    }
+  }
+
+  const noted = (text: string): string => {
+    if (!focusNote) return text;
+
+    const frame = parseFrameObject(text);
+    if (!frame) return text;
+
+    addWarning(frame, focusNote);
+
+    return actFrameJson(frame);
+  };
 
   if (refusal) {
     if (
@@ -1583,10 +1706,14 @@ async function openOnce(args: OpenArgs): Promise<string> {
     if (parsedFallback?.status === "no-surface" || parsedFallback?.status === "no-manifest") return fallback;
 
     if (parsedFallback?.ok) {
+      if (focusFailure) addWarning(parsedFallback, focusFailure);
+
       addWarning(parsedFallback, windowRefusalWarning(refusal, args.surface, browser, args.projectPath));
 
       return actFrameJson(parsedFallback);
     }
+
+    if (focusFailure) addWarning(refusal.frame, focusFailure);
 
     addWarning(
       refusal.frame,
@@ -1605,11 +1732,11 @@ async function openOnce(args: OpenArgs): Promise<string> {
 
   if (args.surface === "action" && isGeckoFamily(browser)) return noteReplayWithoutGesture(raw, geckoSidebarAction, clickFailure);
 
-  if (!AS_TAB_SURFACES.includes(args.surface)) return raw;
+  if (!AS_TAB_SURFACES.includes(args.surface)) return noted(raw);
 
   const confirmed = await confirmSurfaceTarget(args.projectPath, browser, args.surface, raw);
   const parsedConfirmed = parseFrameObject(confirmed);
-  if (parsedConfirmed?.status !== "surface-did-not-open") return confirmed;
+  if (parsedConfirmed?.status !== "surface-did-not-open") return noted(confirmed);
 
   const fallback = await openSurfaceAsTab(args.projectPath, browser, args.surface);
   const parsedFallback = parseFrameObject(fallback);
@@ -1629,10 +1756,10 @@ async function openOnce(args: OpenArgs): Promise<string> {
 
     patchValue(parsedFallback, { engineResult: parsedConfirmed.value?.engineResult ?? null });
 
-    return actFrameJson(parsedFallback);
+    return noted(actFrameJson(parsedFallback));
   }
 
-  return confirmed;
+  return noted(confirmed);
 }
 
 async function clickWithNothingToReplay(args: OpenArgs, browser: string, refusal: Record<string, any>): Promise<string> {

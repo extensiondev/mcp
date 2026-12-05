@@ -12,6 +12,7 @@ import { registerSession, removeSession, removeSessionMarker } from "../lib/proc
 import type * as ActModule from "../lib/act";
 import type * as BridgeTabsModule from "../lib/bridge-tabs";
 import type * as CdpPortModule from "../lib/cdp-port";
+import type * as CdpExtensionPageModule from "../lib/cdp-extension-page";
 
 const actCalls: string[][] = [];
 let attachedId = "";
@@ -49,6 +50,21 @@ vi.mock("../lib/cdp-port", async (importOriginal) => {
   const actual = await importOriginal<typeof CdpPortModule>();
 
   return { ...actual, resolveCdpPort: async () => ({ port: 9222, source: "contract" as const }) };
+});
+
+const backgroundEvals: string[] = [];
+let backgroundAnswer: () => { ok: true; value: unknown } | { ok: false; message: string; thrown: boolean } = () => ({ ok: true, value: { windowId: 7 } });
+vi.mock("../lib/cdp-extension-page", async (importOriginal) => {
+  const actual = await importOriginal<typeof CdpExtensionPageModule>();
+
+  return {
+    ...actual,
+    evaluateOnExtensionPage: async (_port: number, targetId: string) => {
+      backgroundEvals.push(targetId);
+
+      return backgroundAnswer();
+    },
+  };
 });
 
 let browserProduct = "Chrome/151.0.7922.71";
@@ -112,7 +128,7 @@ const open = await import("../tools/open");
 
 const dirs: string[] = [];
 
-function project(browser = "chrome"): { dir: string; id: string } {
+function project(browser = "chrome", permissions?: string[]): { dir: string; id: string } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-open-headless-"));
   dirs.push(dir);
   fs.mkdirSync(path.join(dir, "src"), { recursive: true });
@@ -130,6 +146,7 @@ function project(browser = "chrome"): { dir: string; id: string } {
           name: "F",
           action: { default_popup: "action/index.html" },
           options_ui: { page: "options.html" },
+          ...(permissions ? { permissions } : {}),
         };
   fs.writeFileSync(path.join(dir, "src", "manifest.json"), JSON.stringify(manifest));
   const distPath = path.join(dir, "dist", browser);
@@ -157,6 +174,8 @@ afterEach(() => {
   }
 
   actCalls.length = 0;
+  backgroundEvals.length = 0;
+  backgroundAnswer = () => ({ ok: true, value: { windowId: 7 } });
   createdTabs.length = 0;
   bridgeNavigations.length = 0;
   cdpTargets = [];
@@ -183,6 +202,18 @@ describe("extension_open reads headlessness off the browser, not the environment
     expect(createdTabs).toEqual([`chrome-extension://${p.id}/action/index.html`]);
     expect(actCalls).toEqual([]);
     expect(result.warnings.join(" ")).toContain("reports itself headless");
+  });
+
+  it("says a popup rendered as a tab holds no activeTab grant when the extension declares activeTab", async () => {
+    const p = project("chrome", ["activeTab", "scripting"]);
+    browserProduct = "HeadlessChrome/151.0.7922.71";
+    cdpTargets = [{ id: "watched", type: "page", url: "https://example.com/" }];
+
+    const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup" }));
+
+    expect(result.ok).toBe(true);
+    expect(result.warnings.join(" ")).toContain("This extension declares activeTab, which the browser grants only when the person clicks the extension's toolbar button");
+    expect(result.warnings.join(" ")).toContain("This popup was opened without that click, so its host-gated calls fail here too.");
   });
 
   it("does the same for options", async () => {
@@ -333,6 +364,76 @@ describe("extension_open falls back to the tab route on any window refusal, howe
     expect(result.ok).toBe(true);
     expect(bridgeNavigations).toEqual(["moz-extension://abc/action/index.html"]);
     expect(result.warnings.join(" ")).toContain("The engine refused to open the popup on zen before asking the browser");
+  });
+});
+
+const refuseUnfocused = () =>
+  envelope({
+    ok: false,
+    command: "extension_open",
+    status: "failed",
+    error: { code: "E_HEADED_WINDOW_REQUIRED", name: "Unsupported", message: "openPopup: Could not find an active browser window." },
+  });
+
+describe("extension_open on a headed Chromium popup that no focused window could host", () => {
+  function headed(p: { dir: string }): () => void {
+    registerSession({ pid: process.pid, browser: "chrome", projectPath: p.dir, command: "dev", headless: false });
+
+    return () => {
+      removeSession(p.dir, "chrome");
+      removeSessionMarker(p.dir, "chrome");
+    };
+  }
+
+  it("focuses the session's window through the extension's background and opens the real popup, saying the window came forward and the popup holds no activeTab grant", async () => {
+    const p = project("chrome", ["activeTab", "scripting"]);
+    const done = headed(p);
+    let asked = 0;
+    engineReply = () => (++asked === 1 ? refuseUnfocused() : envelope({ ok: true, command: "extension_open", status: "ok", value: { opened: "popup" } }));
+    cdpTargets = [
+      { id: "sw", type: "service_worker", url: `chrome-extension://${p.id}/background.js` },
+      { id: "pop", type: "page", url: `chrome-extension://${p.id}/action/index.html` },
+    ];
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup" }));
+      const warnings = result.warnings.join(" ");
+
+      expect(actCalls).toHaveLength(2);
+      expect(backgroundEvals).toEqual(["sw"]);
+      expect(result.ok).toBe(true);
+      expect(result.value.renderedAsTab).toBeUndefined();
+      expect(result.value.surfaceTarget.targetId).toBe("pop");
+      expect(warnings).toContain("this server focused the session's window (window 7)");
+      expect(warnings).toContain("This extension declares activeTab");
+      expect(warnings).toContain("This popup was opened without that click");
+      expect(warnings).toContain("ask the person to click the extension's toolbar button in the session's window");
+    } finally {
+      done();
+    }
+  });
+
+  it("renders the popup as a tab and says why when the window could not be focused", async () => {
+    const p = project();
+    const done = headed(p);
+    engineReply = refuseUnfocused;
+    backgroundAnswer = () => ({ ok: true, value: { reason: "the browser has no normal window" } });
+    cdpTargets = [
+      { id: "sw", type: "service_worker", url: `chrome-extension://${p.id}/background.js` },
+      { id: "watched", type: "page", url: "https://example.com/" },
+    ];
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup" }));
+      const warnings = result.warnings.join(" ");
+
+      expect(actCalls).toHaveLength(1);
+      expect(result.value.renderedAsTab.surface).toBe("popup");
+      expect(warnings).toContain("could not focus the session's window to try again: the browser has no normal window");
+      expect(warnings).not.toContain("activeTab, which the browser grants");
+    } finally {
+      done();
+    }
   });
 });
 

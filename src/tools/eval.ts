@@ -89,6 +89,7 @@ import {
   type TargetRef,
 } from "../lib/target-pick";
 import {
+  activeTabWithoutClick,
   declaredSurfaces,
   resolveExtensionId,
   surfaceDocument,
@@ -1707,7 +1708,7 @@ export async function handler(args: EvalArgs): Promise<string> {
       );
   if (outOfReach) return outOfReach;
 
-  const raw = await evaluateAsAsked(args);
+  const raw = withGrantNote(await evaluateAsAsked(args), args);
   const ask = observeAsked(args.observe);
   if (!ask.on) return raw;
 
@@ -1733,6 +1734,31 @@ export async function handler(args: EvalArgs): Promise<string> {
     },
     { surfaceDocument, resolveExtensionId },
   );
+
+  return actFrameJson(frame);
+}
+
+const WINDOW_GATED = /could not find an active browser window|cannot show popup for an inactive window/i;
+
+const HOST_GATED = /cannot access contents of (?:the page|url)|must request permission to access (?:this|the respective) host/i;
+
+function withGrantNote(raw: string, args: EvalArgs): string {
+  const frame = parseFrameObject(raw);
+  if (!frame) return raw;
+
+  const said = frame.ok === false ? String(frame.error?.message ?? "") : JSON.stringify(frame.value ?? null).slice(0, 4_000);
+  const windowGated = WINDOW_GATED.test(said);
+  if (!windowGated && !HOST_GATED.test(said)) return raw;
+
+  const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+  const grant = activeTabWithoutClick(args.projectPath, browser, "eval");
+  const focus = windowGated
+    ? 'chrome.action.openPopup opens only in a focused browser window, and none had the focus: extension_open surface: "popup" focuses a headed session\'s window and opens the popup there, and a popup opened that way holds no activeTab grant either.'
+    : null;
+  if (!grant && !focus) return raw;
+
+  if (focus) addWarning(frame, focus);
+  if (grant) addWarning(frame, grant);
 
   return actFrameJson(frame);
 }

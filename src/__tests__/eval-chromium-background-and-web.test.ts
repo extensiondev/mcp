@@ -480,3 +480,40 @@ describe("the debug-port eval honors the caller's timeout and says when it ran o
     }
   });
 });
+
+describe("extension_eval says what a gesture-gated failure needs", () => {
+  const openPopupRefused = () => ({ exceptionDetails: { text: "Uncaught", exception: { description: "Error: Could not find an active browser window." } } });
+
+  it("names the focused window openPopup needs and the click an activeTab extension waits for", async () => {
+    const p = project({ ...MV3, permissions: ["activeTab", "scripting"] });
+    cdpTargets = [{ id: "sw", type: "service_worker", url: `chrome-extension://${p.id}/background.js`, title: "" }];
+    evaluateResponse = openPopupRefused;
+
+    const result = JSON.parse(await evalTool.handler({ projectPath: p.dir, browser: "chrome", context: "background", expression: "chrome.action.openPopup()" }));
+    const warnings = result.warnings.join(" ");
+
+    expect(result.ok).toBe(false);
+    expect(warnings).toContain("chrome.action.openPopup opens only in a focused browser window");
+    expect(warnings).toContain("This extension declares activeTab, which the browser grants only when the person clicks the extension's toolbar button");
+    expect(warnings).toMatch(/ask the person to click the (extension's )?toolbar button/);
+  });
+
+  it("names the missing grant when a host-gated call the expression returned failed, and says nothing of activeTab when it is not declared", async () => {
+    const declared = project({ ...MV3, permissions: ["activeTab", "scripting"] });
+    cdpTargets = [{ id: "sw", type: "service_worker", url: `chrome-extension://${declared.id}/background.js`, title: "" }];
+    evaluateResponse = () => ({ result: { type: "object", value: { error: "Cannot access contents of url \"https://en.wikipedia.org/\". Extension manifest must request permission to access this host." } } });
+
+    const granted = JSON.parse(await evalTool.handler({ projectPath: declared.dir, browser: "chrome", context: "background", expression: "run()" }));
+
+    expect(granted.ok).toBe(true);
+    expect(granted.warnings.join(" ")).toContain("This extension declares activeTab");
+    expect(granted.warnings.join(" ")).not.toContain("openPopup");
+
+    const plain = project(MV3);
+    cdpTargets = [{ id: "sw", type: "service_worker", url: `chrome-extension://${plain.id}/background.js`, title: "" }];
+
+    const bare = JSON.parse(await evalTool.handler({ projectPath: plain.dir, browser: "chrome", context: "background", expression: "run()" }));
+
+    expect(bare.warnings.join(" ")).not.toContain("activeTab");
+  });
+});
