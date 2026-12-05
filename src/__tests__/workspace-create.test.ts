@@ -197,7 +197,7 @@ describe("extension_workspace_create", () => {
     expect(out.status).toBe("authorization-pending");
     expect(Date.parse(out.value.expiresAt) - Date.now()).toBeGreaterThan(890_000);
     expect(out.value.expiresInSeconds).toBe(900);
-    expect(out.hint).toContain("call extension_workspace_create again with this deviceCode and the same arguments and waitSeconds: 900");
+    expect(out.hint).toContain("call extension_workspace_create again with this deviceCode and the same arguments and waitSeconds: 60, and repeat");
     expect(out.warnings[0]).toContain("waitSeconds applies to the call that carries deviceCode");
     expect(schema.inputSchema.properties.waitSeconds).toMatchObject({ type: "number", maximum: 900 });
   });

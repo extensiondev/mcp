@@ -69,7 +69,7 @@ Sign in to an extension.dev project (a code on the linked device page, then devi
 | `workspace` | string | no |  | login with projects: "*": the workspace. |
 | `deviceCode` | string | no |  | login: resume token. |
 | `lifetime` | "hour" \| "day" \| "week" | no | `"day"` | login: how long it lasts. |
-| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900). |
+| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while it answers pending, since many clients end a tool call at about 120 s. |
 | `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
 
 ## extension_auth_read
@@ -470,7 +470,7 @@ Create an extension.dev project from a folder (projectPath, uploaded, no push; a
 | `outputDirectories` | object | no |  | Per-browser outputDirectory overrides. |
 | `projects` | array of object | no |  | Instead of project and its source: 1 to 10 (max 20) { project, repo (and rootDirectory, workspaceRoot, ref) or projectPath } of one workspace, up to 10 per approval and at most 10 per hour, never split silently. |
 | `deviceCode` | string | no |  | Resume token; reuse re-reads the outcome. |
-| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900). |
+| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while it answers pending, since many clients end a tool call at about 120 s. |
 | `login` | boolean | no | `true` | Store the minted login. |
 | `approvalId` | string | no |  | Re-seed approval. |
 | `newWorkspace` | boolean | no |  | The workspace in project does not exist yet: one approval creates it, owned by the approver, and the project in it. |
@@ -794,7 +794,7 @@ Create a missing extension.dev workspace, before extension_project_create; the p
 | `description` | string | no |  | Short description. |
 | `developerUrl` | string | no |  | Public URL. |
 | `deviceCode` | string | no |  | Resume token. |
-| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900). |
+| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while it answers pending, since many clients end a tool call at about 120 s. |
 | `api` | string | no |  | Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev. |
 
 ## extension_workspace_read

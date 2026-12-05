@@ -193,7 +193,7 @@ describe("extension_project_create waits inside the call (ledger 292)", () => {
     expect(out.status).toBe("authorization-pending");
     expect(h.tokenPolls()).toBe(1);
     expect(out.warnings[0]).toContain("waitSeconds applies to the call that carries deviceCode");
-    expect(out.hint).toContain("waitSeconds: 900");
+    expect(out.hint).toContain("waitSeconds: 60");
   });
 
   it("respects slow_down from the platform while it waits", async () => {
@@ -210,12 +210,13 @@ describe("extension_project_create waits inside the call (ledger 292)", () => {
     expect(h.tokenPolls()).toBe(3);
   });
 
-  it("declares waitSeconds 0 to 900 and says the call blocks", () => {
+  it("declares waitSeconds 0 to 900, says the call blocks, and suggests a short wait repeated under the client's tool limit", () => {
     const wait = createSchema.inputSchema.properties.waitSeconds;
 
     expect(wait.minimum).toBe(0);
     expect(wait.maximum).toBe(900);
     expect(wait.description).toContain("blocks");
+    expect(wait.description).toContain("pass 60 to 90 and call again with the same deviceCode");
   });
 });
 
@@ -236,7 +237,7 @@ describe("extension_auth login waits inside the call (ledger 292)", () => {
 
     expect(first.status).toBe("authorization-pending");
     expect(first.value.expiresInSeconds).toBe(900);
-    expect(first.hint).toContain("waitSeconds: 900");
+    expect(first.hint).toContain("waitSeconds: 60");
 
     fakeClock();
     const out = await settle(login({ deviceCode: "dev-code", waitSeconds: 60 }), 60);
@@ -322,7 +323,7 @@ describe("extension_auth login waits inside the call (ledger 292)", () => {
       expect(local.join(" ")).toContain("The code expires at 09:19 -03");
       expect(local.join(" ")).toContain("the code lives until 09:19 -03");
       expect(relative[0]).toContain("The code expires 15 minutes from now and the approval dies with it.");
-      expect(relative[0]).toContain("waitSeconds: 900");
+      expect(relative[0]).toContain("waitSeconds: 60");
       expect(relative[1]).toContain("(the code lives 15 minutes more, 900 s)");
       expect(relative[2]).toContain("The code is still live for 900 s;");
       expect(relative[3]).toContain("the code's life is over");

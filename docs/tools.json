@@ -245,7 +245,7 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "With deviceCode, seconds the call blocks for approval (0 to 900)."
+          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while it answers pending, since many clients end a tool call at about 120 s."
         },
         {
           "name": "api",
@@ -2051,7 +2051,7 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "With deviceCode, seconds the call blocks for approval (0 to 900)."
+          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while it answers pending, since many clients end a tool call at about 120 s."
         },
         {
           "name": "login",
@@ -3526,7 +3526,7 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "With deviceCode, seconds the call blocks for approval (0 to 900)."
+          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while it answers pending, since many clients end a tool call at about 120 s."
         },
         {
           "name": "api",

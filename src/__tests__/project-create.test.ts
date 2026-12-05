@@ -796,8 +796,9 @@ describe("extension_project_create", () => {
     expect(out.value.expiresInSeconds).toBe(900);
     expect(Date.parse(out.value.expiresAt) - Date.now()).toBeGreaterThan(890_000);
     expect(out.hint).toContain("The code expires at");
-    expect(out.hint).toContain("waitSeconds: 900");
-    expect(out.hint).toContain("blocks until the owner approves");
+    expect(out.hint).toContain("waitSeconds: 60, and repeat that call while it answers pending");
+    expect(out.hint).toContain("many clients end a tool call at about 120 s");
+    expect(out.hint).not.toContain("waitSeconds: 900");
     expect(out.hint).toMatch(/If the page says project creation is off for the signed-in account, that account cannot approve this code; pressing Cancel this request there ends the wait at once with the platform's reason\.$/);
     expect(pendingCreate(API, "acme/ghost-app")).toEqual({
       userCode: "ABCD-1234",
