@@ -267,14 +267,14 @@ describe("extension_screenshot on Chromium captures the page over CDP", () => {
     expect(chrome.methods).not.toContain("Target.activateTarget");
   });
 
-  it("renders at the asked viewport and scale, then gives the page its own size back, at the asked path", async () => {
+  it("renders at the asked viewport and scale and answers the asked size, the pixels and the devicePixelRatio, then gives the page its own size back", async () => {
     const { dir, chrome } = await chromeSession(() => [{ id: "W1", type: "page", url: "https://example.com/" }]);
     const file = path.join(dir, "shots", "home.png");
 
     const out = await run({ projectPath: dir, browser: "chrome", url: "example.com", width: 400, height: 300, deviceScaleFactor: 2, path: file });
 
-    expect(out.ok).toBe(true);
-    expect(out.value.path).toBe(file);
+    expect(out).toMatchObject({ ok: true, value: { path: file, asked: { width: 400, height: 300 }, width: 800, height: 600, devicePixelRatio: 2 } });
+    expect(out.hint).toContain("800 x 600 pixels: the asked 400 x 300 CSS px at devicePixelRatio 2");
     expect(pngSize(file)).toEqual({ width: 800, height: 600 });
     expect(chrome.overrides[0]).toMatchObject({ width: 400, height: 300, deviceScaleFactor: 2, mobile: false });
     expect(chrome.methods.indexOf("Emulation.clearDeviceMetricsOverride")).toBeGreaterThan(

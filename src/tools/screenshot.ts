@@ -212,17 +212,53 @@ function captured(
 
   const file = written.file;
   const inline = attachAnswerImage(png);
+  const ratio = askedRatio(asked?.width && asked.height ? asked : args, size);
+  const pixels = ratio ? `${size.width} x ${size.height} pixels: the asked ${ratio.asked.width} x ${ratio.asked.height} CSS px at devicePixelRatio ${ratio.devicePixelRatio}` : `${size.width} x ${size.height} pixels`;
 
   return envelope({
     ok: true,
     command: COMMAND,
     status: "captured",
-    value: { browser, context, url, ...(targetId ? { targetId } : {}), ...(behindWindow?.tried ? { behindWindow } : {}), ...(hiddenTab ? { hiddenTab } : {}), path: file, width: size.width, height: size.height, bytes: png.length, inline, ...(inline ? {} : { tooLargeToInline: true }), transport },
+    value: {
+      browser,
+      context,
+      url,
+      ...(targetId ? { targetId } : {}),
+      ...(behindWindow?.tried ? { behindWindow } : {}),
+      ...(hiddenTab ? { hiddenTab } : {}),
+      path: file,
+      ...(ratio ? { asked: ratio.asked } : {}),
+      width: size.width,
+      height: size.height,
+      ...(ratio ? { devicePixelRatio: ratio.devicePixelRatio } : {}),
+      bytes: png.length,
+      inline,
+      ...(inline ? {} : { tooLargeToInline: true }),
+      transport,
+    },
     warnings: [...warnings, sizeNote, inline ? null : tooLargeToInlineSentence(png.length)],
     hint: inline
-      ? `The picture is attached to this answer as an image, and saved at ${file} (${size.width} x ${size.height} pixels).`
-      : `The image is ${file} (${size.width} x ${size.height} pixels). Open it with your image reader to look at it.`,
+      ? `The picture is attached to this answer as an image, and saved at ${file} (${pixels}).`
+      : `The image is ${file} (${pixels}). Open it with your image reader to look at it.`,
   });
+}
+
+/* @invariant A SIZED CAPTURE NAMES THE ASKED SIZE, THE PIXEL SIZE AND THE
+ * RATIO BETWEEN THEM TOGETHER. A 272 x 160 capture answered 544 x 320 on a
+ * Retina display and said nothing of the display's pixel ratio (ledger
+ * 1535), so the agent could not tell a doubled picture from a wrong one. The
+ * ratio is read off the image against the CSS size that was asked, and is
+ * left out when width and height disagree on it, as a crop clamped by the
+ * page does.
+ */
+function askedRatio(asked: CaptureSize, size: { width: number; height: number }): { asked: { width: number; height: number }; devicePixelRatio: number } | null {
+  if (!asked.width || !asked.height) return null;
+
+  const across = size.width / asked.width;
+  const down = size.height / asked.height;
+  if (Math.abs(across - down) > 0.02) return null;
+
+  return { asked: { width: asked.width, height: asked.height }, devicePixelRatio: Math.round(across * 100) / 100 };
 }
 
 /* @invariant A BROWSER CAPTURE IS FILED FLAT, NUMBERED PER SURFACE, AND
