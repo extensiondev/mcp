@@ -944,7 +944,9 @@ describe("extension_preview_web", () => {
       }
     });
 
-    function shareFleet(zipHops: Record<string, Response | (() => Response)>) {
+    const htmlPage = () => new Response("<!doctype html>", { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+
+    function shareFleet(zipHops: Record<string, Response | (() => Response)>, page: () => Response = htmlPage) {
       const uploaded = {
         artifactId: "gen_cors",
         previewUrl: "https://preview.extension.dev/?preview=gen_cors",
@@ -968,6 +970,8 @@ describe("extension_preview_web", () => {
             headers: { "content-type": "text/plain" },
           });
         }
+
+        if (url.startsWith("https://preview.extension.dev/")) return page();
 
         const hop = zipHops[url];
         if (!hop) throw new Error(`unrouted ${url}`);
@@ -1153,6 +1157,30 @@ describe("extension_preview_web", () => {
       }
     });
 
+    it("1544: opens the share page the way a visitor does and never calls a link whose page fails checked", async () => {
+      const dir = tmpDist(MANIFEST);
+      process.env.EXTENSION_DEV_TOKEN = "tok_test";
+      shareFleet(
+        {
+          "https://www.extension.dev/api/artifacts/gen_cors/source.zip": () =>
+            new Response(null, { status: 200, headers: { "content-type": "application/zip", "access-control-allow-origin": "*" } }),
+        },
+        () => new Response("gone", { status: 404, headers: { "content-type": "text/plain" } }),
+      );
+
+      try {
+        const out = JSON.parse(await handler({ projectPath: dir, build: false, distPath: dir, share: true }));
+        expect(out.value.share.browserCheck.ok).toBe(true);
+        expect(out.value.share.pageCheck).toMatchObject({ ok: false, status: 404, checkedUrl: out.value.share.previewUrl });
+        expect(out.value.share.browserLoadable).toBe(false);
+        expect(out.status).toBe("shared-unverified");
+        expect(out.warnings.join(" ")).toContain("The share page answered 404");
+        expect(out.warnings.join(" ")).not.toMatch(/works/);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     it("uploads the local dist and returns the platform's preview link", async () => {
       const dir = tmpDist(MANIFEST);
       process.env.EXTENSION_DEV_TOKEN = "tok_test";
@@ -1203,7 +1231,7 @@ describe("extension_preview_web", () => {
       }
     });
 
-    it("keeps a successful share ok when the local dev lane is unreachable", async () => {
+    it("1544: answers a share with no local preview server without the local lane's fields, and says what was and was not checked", async () => {
       const dir = tmpDist(MANIFEST);
       process.env.EXTENSION_DEV_TOKEN = "tok_test";
       global.fetch = (async (url: string, init: any) => {
@@ -1221,6 +1249,10 @@ describe("extension_preview_web", () => {
                 expiresAt: "2026-08-23T00:00:00.000Z",
               }),
           };
+        }
+
+        if (String(url).startsWith("https://preview.extension.dev/")) {
+          return new Response("<!doctype html>", { status: 200, headers: { "content-type": "text/html" } });
         }
 
         if (String(url).includes("/source.zip")) {
@@ -1248,9 +1280,14 @@ describe("extension_preview_web", () => {
           "https://preview.extension.dev/?preview=gen_abc123&engine=chromium",
         );
 
-        expect(out.value.hostReachable).toBe(false);
-        expect(out.value.previewLoadable).toBe(false);
-        expect(out.warnings.join(" ")).toMatch(/share link works/);
+        expect(out.value).not.toHaveProperty("hostReachable");
+        expect(out.value).not.toHaveProperty("previewLoadable");
+        expect(out.value).not.toHaveProperty("probe");
+        expect(out.value.share.pageCheck).toMatchObject({ ok: true, status: 200 });
+        expect(out.value.share.checked.join(" ")).toMatch(/share page: .*200.*build zip: /);
+        expect(out.value.share.notChecked.join(" ")).toContain("No real browser opened share.previewUrl");
+        expect(out.warnings.join(" ")).not.toMatch(/works/);
+        expect(out.warnings.join(" ")).toContain("No real browser opened the link");
         expect(out.hint).toMatch(/needs no local server/);
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });

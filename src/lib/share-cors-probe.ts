@@ -163,3 +163,98 @@ export async function probeShareCors(options: {
     reason: `The build's zip redirected more than ${MAX_HOPS} times, so nothing could be read from it.`,
   });
 }
+
+export interface SharePageVerdict {
+  ok: boolean;
+  checkedUrl: string;
+  finalUrl: string;
+  status: number;
+  contentType: string | null;
+  held: boolean;
+  reason: string;
+}
+
+export const SHARE_PAGE_NOT_CHECKED =
+  "No real browser opened share.previewUrl: the page's own scripts, the session it mints for a visitor and any challenge it runs in the visitor's browser were not exercised, so a failure there would not show in this answer.";
+
+export async function probeSharePage(options: {
+  previewUrl: string;
+  fetchImpl?: FetchImpl;
+}): Promise<SharePageVerdict> {
+  const doFetch = options.fetchImpl ?? fetch;
+  const checkedUrl = options.previewUrl;
+  let res: Response;
+
+  try {
+    res = await doFetch(checkedUrl, {
+      method: "GET",
+      redirect: "follow",
+      headers: { accept: "text/html", "sec-fetch-mode": "navigate" },
+    });
+  } catch (err) {
+    return {
+      ok: false,
+      checkedUrl,
+      finalUrl: checkedUrl,
+      status: 0,
+      contentType: null,
+      held: false,
+      reason: `Could not reach the share page ${checkedUrl}: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+
+  const status = res.status;
+  const contentType = res.headers.get("content-type");
+  const finalUrl = res.url || checkedUrl;
+  let body: unknown;
+
+  if (status >= 400) {
+    try {
+      body = JSON.parse((await res.text()).slice(0, 4096));
+    } catch {
+      body = undefined;
+    }
+  } else {
+    try {
+      await res.body?.cancel();
+    } catch {
+      body = undefined;
+    }
+  }
+
+  const base = { checkedUrl, finalUrl, status, contentType };
+
+  if (sawPlatformHold(res, body)) {
+    return {
+      ...base,
+      ok: false,
+      held: true,
+      reason: `The share page answered ${status} with the platform hold, so it does not open for strangers until extension.dev opens.`,
+    };
+  }
+
+  if (status < 200 || status >= 300) {
+    return {
+      ...base,
+      ok: false,
+      held: false,
+      reason: `The share page answered ${status}, so a visitor opening the link gets an error page.`,
+    };
+  }
+
+  if (!contentType || !contentType.toLowerCase().includes("text/html")) {
+    return {
+      ...base,
+      ok: false,
+      held: false,
+      reason: `The share page answered ${status} with ${contentType ? `content-type ${contentType}` : "no content-type"}, not an HTML page, so a browser would not render the preview.`,
+    };
+  }
+
+  return {
+    ...base,
+    ok: true,
+    held: false,
+    reason: `The share page answered ${status} with an HTML page, fetched once from this machine as a plain request.`,
+  };
+}

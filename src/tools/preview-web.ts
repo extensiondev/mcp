@@ -18,7 +18,7 @@ import { requestCredential } from "../lib/credential-scope";
 import { LOCAL_BUILD_LIMITS, LOCAL_BUILD_ORIGIN, type LocalBuildStart } from "../lib/local-build-server";
 import { LOGIN_STEPS, PROJECT_TOKEN_INPUT } from "../lib/credentials";
 import { spendNarration, ALLOWANCE_PHRASE  } from "../lib/allowance";
-import { probeShareCors } from "../lib/share-cors-probe";
+import { probeShareCors, probeSharePage, SHARE_PAGE_NOT_CHECKED } from "../lib/share-cors-probe";
 import { envelope } from "../lib/envelope";
 import {
   PLATFORM_HOLD_CODE,
@@ -244,6 +244,8 @@ async function buildShare(
     verifyInBrowserTerms && result.data.zipUrl && origin
       ? await probeShareCors({ zipUrl: result.data.zipUrl, origin })
       : null;
+  const pageCheck = verifyInBrowserTerms ? await probeSharePage({ previewUrl }) : null;
+  const loadVerdict = shareLoadVerdict(browserCheck, pageCheck);
 
   const themeEditor = carriesTheme(manifest) ? themeEditorUrl(result.data.artifactId) : null;
   const sharedAt = new Date().toISOString();
@@ -278,11 +280,7 @@ async function buildShare(
     leftOut: result.data.leftOut,
     allowance: spendNarration({ what: "This share upload", body: result.body }),
     sharedAtFrom,
-    ...(browserCheck
-      ? browserCheck.held
-        ? { browserLoadable: null, heldFromPublic: true, browserCheck }
-        : { browserLoadable: browserCheck.ok, browserCheck }
-      : { browserLoadable: null }),
+    ...loadVerdict,
     record,
     note:
       `Anyone with this link can open the build you just made, running in the emulator. No install, no sign-in, no dev server. They can also download the whole build as a zip from zipUrl, so the link hands over the built code. It stays live until expiresAt; DELETE revokeUrl with the same token to kill it sooner, and a revoked link stays dead. revokeUrl is the handle that pulls this link early. Re-sharing an unchanged build returns this same link rather than a second one, and only a revoked link is replaced by a different one, so ${ 
@@ -292,6 +290,73 @@ async function buildShare(
       } To find this link again later, or to pull it back once it has left this conversation, run extension_shares_read: it lists every link this token has shared with its live or dead state, and extension_shares_manage revokes one by artifactId or by pasting any of its URLs.${ 
       result.data.zipUrl ? ` ${ZIP_URL_REDIRECT_NOTE}` : "" 
       }${record.warning ? ` ${record.warning}` : ""}${leftOutNote(result.data.leftOut.secrets)}${themeEditor ? ` ${THEME_EDITOR_NOTE}` : ""}`,
+  };
+}
+
+function sharedAnswer(
+  result: Record<string, unknown>,
+  previewWarnings: string[],
+  localLane: { hostBase: string; error: string } | null,
+): string {
+  const shared = result.share as { browserLoadable?: unknown; heldFromPublic?: unknown; zipUrl?: unknown };
+  const linkChecked =
+    shared.browserLoadable === true && shared.heldFromPublic !== true && typeof shared.zipUrl === "string";
+  const laneNote = localLane
+    ? ` The local ${SURFACE.label} dev lane at ${localLane.hostBase} did not answer, which is expected outside the extension.dev monorepo; hostReachable and previewLoadable describe that lane only, not the share.`
+    : "";
+  const linkNote =
+    shared.heldFromPublic === true
+      ? "The share uploaded, but the platform is holding share pages from the public, so the link does not open for strangers yet."
+      : shared.browserLoadable === false
+        ? "The share uploaded, but a check on its page or zip failed, so the link will not render for anyone until that is fixed; see share.checked."
+        : linkChecked
+          ? `The share page answered as an HTML page and the build's zip is readable from the preview origin (share.checked). No real browser opened the link (share.notChecked), so a failure that only shows in a visitor's browser, such as a sign-in or challenge step, would not show here.${laneNote}`
+          : `The share uploaded, but whether its link renders was not checked (no probe verdict).${laneNote}`;
+
+  return envelope({
+    ok: true,
+    command: COMMAND,
+    status: linkChecked ? "shared" : "shared-unverified",
+    value: localLane
+      ? {
+          ...result,
+          hostReachable: false,
+          previewLoadable: false,
+          previewLoadableLane: "local-dev-host",
+          probe: { error: localLane.error },
+        }
+      : result,
+    hint: linkChecked
+      ? `share.previewUrl answered as a page, needs no local server, and its zip is readable; share.checked and share.notChecked say exactly what that covers, so hand it out as checked to that extent, not as proven in a browser.${localLane ? " The deepLink lane is separate: it only resolves against a preview.extension.dev dev server on this machine, and none answered." : ""}`
+      : `share.previewUrl exists but is not confirmed to render; read share.checked before handing the link to anyone.${localLane ? " The deepLink lane is separate and needs a local preview.extension.dev dev server, which did not answer." : ""}`,
+    warnings: [...previewWarnings, linkNote],
+  });
+}
+
+function shareLoadVerdict(
+  browserCheck: Awaited<ReturnType<typeof probeShareCors>> | null,
+  pageCheck: Awaited<ReturnType<typeof probeSharePage>> | null,
+): Record<string, unknown> {
+  if (!browserCheck && !pageCheck) {
+    return { browserLoadable: null, checked: [], notChecked: [SHARE_PAGE_NOT_CHECKED] };
+  }
+
+  const checked = [
+    ...(pageCheck ? [`share page: ${pageCheck.reason}`] : []),
+    ...(browserCheck ? [`build zip: ${browserCheck.reason}`] : []),
+  ];
+  const notChecked = [SHARE_PAGE_NOT_CHECKED, ...(browserCheck ? [] : ["The build's zip was not fetched: the platform answered no zipUrl."])];
+  const held = browserCheck?.held === true || pageCheck?.held === true;
+  const failed = browserCheck?.ok === false && !browserCheck.held ? true : pageCheck?.ok === false && !pageCheck.held;
+  const browserLoadable = failed ? false : held ? null : browserCheck?.ok === true && pageCheck?.ok === true ? true : null;
+
+  return {
+    browserLoadable,
+    ...(held ? { heldFromPublic: true } : {}),
+    ...(browserCheck ? { browserCheck } : {}),
+    ...(pageCheck ? { pageCheck } : {}),
+    checked,
+    notChecked,
   };
 }
 
@@ -647,16 +712,22 @@ export async function previewWebWith(args: PreviewWebArgs, local: PreviewWebLoca
     }
 
     if (share.ok === true && share.browserLoadable === false) {
-      const check = share.browserCheck as { reason?: string } | undefined;
+      const zip = share.browserCheck as { ok?: boolean; reason?: string } | undefined;
+      const page = share.pageCheck as { ok?: boolean; reason?: string } | undefined;
+      const reason = page?.ok === false ? page.reason : zip?.ok === false ? zip.reason : undefined;
       previewWarnings.push(
         `The link uploaded, but it will not render for anyone: ${
-          check?.reason ?? "its zip is not readable from the preview origin."
+          reason ?? "its zip is not readable from the preview origin."
         } Do not hand this link out as working until that is fixed.`,
       );
     }
   }
 
-  if (!hostBase && (result.share as { ok?: unknown } | undefined)?.ok !== true) return shareOnlyFailed(result, previewWarnings);
+  if (!hostBase) {
+    return (result.share as { ok?: unknown } | undefined)?.ok === true
+      ? sharedAnswer(result, previewWarnings, null)
+      : shareOnlyFailed(result, previewWarnings);
+  }
 
   if (args.probe === false) {
     return envelope({
@@ -674,8 +745,6 @@ export async function previewWebWith(args: PreviewWebArgs, local: PreviewWebLoca
   )}`;
 
   try {
-    if (!hostBase) throw new Error("no local preview server address was passed or found");
-
     const res = await fetch(probeUrl, {
       headers: { accept: "application/json" },
     });
@@ -812,46 +881,12 @@ export async function previewWebWith(args: PreviewWebArgs, local: PreviewWebLoca
       warnings: previewWarnings,
     });
   } catch (err) {
-    const shared = result.share as
-      | { ok?: unknown; browserLoadable?: unknown; heldFromPublic?: unknown; zipUrl?: unknown }
-      | undefined;
-
-    if (args.share && shared?.ok === true) {
-      const linkWorks =
-        shared.browserLoadable === true &&
-        shared.heldFromPublic !== true &&
-        typeof shared.zipUrl === "string";
-      const linkNote =
-        shared.browserLoadable === true && shared.heldFromPublic === true
-          ? "The share uploaded and its zip answers, but the platform is holding share pages from the public, so the link does not open for strangers yet."
-          : shared.browserLoadable === false
-            ? "The share uploaded, but the probe could not read its zip the way a browser would, so the link will not render for anyone until that is fixed; see share.loadCheck."
-            : shared.browserLoadable === true
-              ? hostBase
-                ? `The share link works; only the local ${SURFACE.label} dev lane at ${hostBase} is unreachable, which is expected outside the extension.dev monorepo.`
-                : "The share link works and needs no local server."
-              : "The share uploaded, but whether its link renders was not checked (no probe verdict).";
-
-      return envelope({
-        ok: true,
-        command: COMMAND,
-        status: linkWorks ? "shared" : "shared-unverified",
-        value: {
-          ...result,
-          hostReachable: false,
-          previewLoadable: false,
-          probe: {
-            error: err instanceof Error ? err.message : String(err),
-          },
-        },
-        hint: linkWorks
-          ? "share.previewUrl is live and needs no local server. The deepLink lane is separate: it only resolves against a preview.extension.dev dev server on this machine, and none answered."
-          : "share.previewUrl exists but is not confirmed to render; read share.loadCheck before handing the link to anyone. The deepLink lane is separate and needs a local preview.extension.dev dev server, which did not answer.",
-        warnings: [...previewWarnings, linkNote],
+    if (args.share && (result.share as { ok?: unknown } | undefined)?.ok === true) {
+      return sharedAnswer(result, previewWarnings, {
+        hostBase,
+        error: err instanceof Error ? err.message : String(err),
       });
     }
-
-    if (!hostBase) return shareOnlyFailed(result, previewWarnings);
 
     return envelope({
       ok: false,
