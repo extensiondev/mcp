@@ -58,7 +58,7 @@ export { envelopeObject } from "./lib/envelope";
 export type { ErrorCode } from "./lib/envelope";
 export { FIREFOX_AGREEMENT_CHECK, FIREFOX_AGREEMENT_URL, firefoxAgreementCheck, firefoxAgreementOf, firefoxEnterpriseChannelOf } from "./lib/firefox-enterprise";
 export { AMO_API_KEY_PAGE, firefoxConnectSentences, firefoxConnectUrl, firefoxKeyPairFailedSentences, firefoxKeyPairState, firefoxKeyPairUnverifiedSentences, firefoxNotConnected, firefoxSourceArchiveLine, firefoxSourceArchiveView, firefoxSourcesOutcome, firefoxWorkspaceKeyPairSentences, sourceArchiveOf } from "./lib/firefox-store";
-export { withHandUploadRows } from "./lib/hand-upload";
+export { SOURCE_FIRST_ROUTE, sourceFirstSentence, withHandUploadRows } from "./lib/hand-upload";
 export { CREATE_IN_PROGRESS_CODE, grantExpiresAt, heldUntilSentence } from "./lib/held-create-grant-words";
 export type { HeldCreateGrant } from "./lib/held-create-grant-words";
 export type { PageOpening } from "./lib/kernel-hooks";

@@ -13,8 +13,9 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { writeCredentials } from "../lib/credentials";
-import { handUploadHow, handUploadOf, handUploadSentence } from "../lib/hand-upload";
+import { handUploadHow, handUploadOf, handUploadSentence, withHandUploadRows } from "../lib/hand-upload";
 import { namesRegistryOrToken } from "../lib/package-address";
+import { itemLinkUrls, linkItemSentences } from "../lib/store-connection";
 
 type Row = Record<string, unknown>;
 
@@ -66,5 +67,41 @@ describe("the hand-upload sentence is one helper for every store that takes a fi
     expect(edge).toContain(`${VERSION_NOTE}; the next one is 0.1.0.1.`);
     expect(edge).toContain("Product ID");
     expect(handUploadHow("firefox.add_on_id", handUploadOf({ ref: REF, sha: SHA, api: PROD, browser: "firefox" }))).toBe("");
+  });
+});
+
+describe("a first package is never a build older than the checked out source (ledger 1549)", () => {
+  const HEAD = "b765693";
+  const STALE = "a7fe956";
+  const scope = { ref: REF, sha: STALE, api: PROD, head: `${HEAD}0123456789abcdef0123456789abcdef`.slice(0, 40) };
+  const lead = `Build your current source first: build ${STALE} is older than your source, and HEAD ${HEAD} has no platform build yet; build it with extension_builds_act (action: "rebuild")`;
+
+  it("leads the chrome and edge rows with building HEAD and names HEAD's build as the first package", () => {
+    const rows = withHandUploadRows([requirement("chrome.item", "x"), requirement("edge.product", "x")] as never, scope);
+
+    for (const row of rows) {
+      const browser = row.id === "chrome.item" ? "chrome" : "edge";
+      expect(row.how.startsWith(lead)).toBe(true);
+      expect(row.how).toContain("extension_project_create with this projectPath");
+      expect(row.how).toContain(`Then download ${browser}.zip of build ${HEAD} from its extension.dev build page once it completes`);
+      expect(row.how).toContain(`buildId: "${HEAD}"`);
+      expect(row.how).not.toContain(`of build ${STALE}`);
+      expect(row.how).not.toContain(ADDRESS(browser).replace(SHA, STALE));
+    }
+  });
+
+  it("leads the link-item sentence the preflight says to the owner with the same step", () => {
+    const say = linkItemSentences(itemLinkUrls([], `${PROD}/settings`, { ...scope, browser: "chrome", headRoute: "re-seed it with extension_project_create (projectPath)" }));
+
+    expect(say.startsWith(`Build your current source first: build ${STALE} is older than your source, and HEAD ${HEAD} has no platform build yet; re-seed it with extension_project_create (projectPath). Then one step is yours, once: create the item`)).toBe(true);
+    expect(say).toContain(`download chrome.zip of build ${HEAD}`);
+    expect(say).not.toContain(`chrome.zip of build ${STALE}`);
+  });
+
+  it("keeps today's words when HEAD is the build the checks read", () => {
+    const same = { ref: REF, sha: SHA, api: PROD, head: SHA, browser: "chrome" };
+
+    expect(handUploadHow("chrome.item", handUploadOf(same))).toContain(SENTENCE("chrome"));
+    expect(linkItemSentences(itemLinkUrls([], `${PROD}/settings`, same)).startsWith("One step is yours, once: create the item")).toBe(true);
   });
 });

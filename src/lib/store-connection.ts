@@ -12,7 +12,7 @@ import { approvalSubjectPhrase, subjectOf } from "./approval-subject";
 import { consoleBase, consoleProjectUrl } from "./console-urls";
 import { composedDashboardUrl } from "./dashboard-url-meter";
 import { envelope, isEnvelope, reframed } from "./envelope";
-import { handUploadSentence, platformVersionNote } from "./hand-upload";
+import { handUploadSentence, platformVersionNote, sourceFirstSentence } from "./hand-upload";
 import { itemPackageUrl, packageAddressMode, packageFileOf, packagePathOf, type PackageScope } from "./package-address";
 import { isRow, text } from "./row";
 import { dropTrailing } from "./linear-text";
@@ -63,6 +63,8 @@ export interface ItemLinkUrls {
   newItemUrl: string;
   packageUrl: string;
   linkItemUrl: string;
+  head?: string;
+  headRoute?: string;
 }
 
 export type NextStepKind = "connect" | "configure" | "link-item" | "submit" | "approve" | "publish" | "resubmit" | "preflight" | "watch" | "sync-listing" | "screenshot" | "dashboard" | "release" | "login" | "done";
@@ -380,9 +382,10 @@ export function withApproveStep(out: string, reviewSentence: boolean | string): 
 
 export function linkItemSentences(urls: ItemLinkUrls): string {
   const parsed = packageFileOf(urls.packageUrl);
-  const upload = { browser: parsed?.browser || "chrome", sha: parsed?.sha ?? "", address: parsed ? urls.packageUrl : "" };
+  const upload = { browser: parsed?.browser || "chrome", sha: parsed?.sha ?? "", address: parsed ? urls.packageUrl : "", head: urls.head, headRoute: urls.headRoute };
+  const first = sourceFirstSentence(upload);
 
-  return `One step is yours, once: create the item in the Chrome Web Store dashboard at ${urls.newItemUrl}. ${handUploadSentence(upload)} ${platformVersionNote()} Then fill its Store listing and Privacy tabs there (your synced listing text is on the extension.dev store settings page to copy) and paste the item's dashboard address at ${urls.linkItemUrl}. After that I upload every build as a draft that is not published, and nothing goes to review until you publish; set the item's visibility (public or unlisted) once in that dashboard, since no store API sets it.`;
+  return `${first ? `${first} Then one step is yours, once` : "One step is yours, once"}: create the item in the Chrome Web Store dashboard at ${urls.newItemUrl}. ${handUploadSentence(upload)} ${platformVersionNote()} Then fill its Store listing and Privacy tabs there (your synced listing text is on the extension.dev store settings page to copy) and paste the item's dashboard address at ${urls.linkItemUrl}. After that I upload every build as a draft that is not published, and nothing goes to review until you publish; set the item's visibility (public or unlisted) once in that dashboard, since no store API sets it.`;
 }
 
 export function itemLinkUrls(rows: unknown[], settingsUrl: string, scope?: PackageScope): ItemLinkUrls {
@@ -392,6 +395,8 @@ export function itemLinkUrls(rows: unknown[], settingsUrl: string, scope?: Packa
     newItemUrl: pick("newItemUrl") || composedDashboardUrl(CHROME_DASHBOARD),
     packageUrl: itemPackageUrl(rows, scope, settingsUrl),
     linkItemUrl: pick("linkItemUrl") || `${settingsUrl}?connect=chrome`,
+    ...(text(scope?.head) ? { head: text(scope?.head) } : {}),
+    ...(text(scope?.headRoute) ? { headRoute: text(scope?.headRoute) } : {}),
   };
 }
 

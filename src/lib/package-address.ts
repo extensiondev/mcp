@@ -32,6 +32,8 @@ export interface PackageScope {
   sha?: string;
   browser?: string;
   api?: string;
+  head?: string;
+  headRoute?: string;
 }
 
 function text(value: unknown): string {
