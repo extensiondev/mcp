@@ -86,6 +86,18 @@ export const STORE_SECTIONS: Record<ListingStore, string> = {
   safari: "## Safari",
 };
 
+export function classifyStore(text: string): ListingStore[] {
+  const lower = text.toLowerCase();
+  const found: ListingStore[] = [];
+
+  if (/\bchrome\b|chrome-web-store/.test(lower)) found.push("chrome");
+  if (/\bfirefox\b|\bamo\b/.test(lower)) found.push("firefox");
+  if (/\bedge\b/.test(lower)) found.push("edge");
+  if (/\bsafari\b|app store/.test(lower)) found.push("safari");
+
+  return found;
+}
+
 export const STORE_OWN_LINES: Partial<Record<ListingStore, ListingField[]>> = {
   safari: ["appStoreName", "reviewContactName", "reviewContactEmail", "reviewContactPhone", "releaseMode", "copyright"],
   chrome: ["visibility"],

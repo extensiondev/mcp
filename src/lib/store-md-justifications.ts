@@ -9,13 +9,13 @@
 import { stripHtmlComments } from "./html-comments";
 import { isRow } from "./row";
 import { stripQuotes } from "./store-md-bullets";
-
-import type { PermissionJustification } from "./store-md-declarations";
+import { classifyStore, type ListingStore, type PermissionJustification } from "./store-md-declarations";
 
 export interface JustificationBullet {
   key: string;
   value: string;
   text: string;
+  stores?: ListingStore[];
 }
 
 export interface ManifestRequests {
@@ -43,6 +43,8 @@ const BACKTICKED = /`([^`]+)`/g;
 
 const KEYED = /^([\s\S]*?):(?:\s+([\s\S]*))?$/;
 
+const KEY_NOTE = /^(.*?\S)\s*\(([^()]*)\)$/;
+
 const PLACEHOLDER = /^(?:TODO|TBD)(?![\p{L}\p{N}])/u;
 
 const CHROMIUM_PREFIXES = ["", "chromium:", "chrome:"];
@@ -68,6 +70,22 @@ const labelOf = (bullet: JustificationBullet): string => {
   return line.length > LABEL_LIMIT ? `${line.slice(0, LABEL_LIMIT - 1).trimEnd()}…` : line;
 };
 
+/* @invariant A NOTE BETWEEN THE PERMISSION AND THE COLON IS READ, NOT KEPT
+ * IN THE KEY (MCP ledger 1551). "- scripting (Chrome and Edge): <reason>"
+ * is keyed by scripting, and the stores its note names are the only ones
+ * the reason goes to; a note that names no store is a remark and the key is
+ * still the permission before it.
+ */
+function keyOf(raw: string): { key: string; stores?: ListingStore[] } {
+  const key = stripQuotes(raw);
+  const noted = KEY_NOTE.exec(key);
+  if (!noted) return { key };
+
+  const stores = classifyStore(noted[2]!);
+
+  return { key: stripQuotes(noted[1]!), ...(stores.length ? { stores } : {}) };
+}
+
 export function justificationBullets(body: string): JustificationBullet[] {
   const out: JustificationBullet[] = [];
   let current: string[] | null = null;
@@ -76,9 +94,9 @@ export function justificationBullets(body: string): JustificationBullet[] {
     if (current) {
       const text = current.join("\n").trim();
       const keyed = KEYED.exec(text);
-      const key = keyed ? stripQuotes(keyed[1]!) : "";
+      const { key, stores } = keyed ? keyOf(keyed[1]!) : { key: "", stores: undefined };
 
-      if (text) out.push(keyed && key ? { key, value: (keyed[2] ?? "").trim(), text } : { key: "", value: text, text });
+      if (text) out.push(keyed && key ? { key, value: (keyed[2] ?? "").trim(), text, ...(stores ? { stores } : {}) } : { key: "", value: text, text });
     }
 
     current = null;
@@ -171,13 +189,15 @@ function namedInWords(text: string): string[] {
 const requestedKey = (key: string, requests: ManifestRequests): string | undefined =>
   requests.hostPatterns.find((pattern) => pattern === key) ?? requests.permissions.find((name) => name.toLowerCase() === key.toLowerCase());
 
-export function mapJustifications(bullets: JustificationBullet[], requests: ManifestRequests | null): MappedJustifications {
+export function mapJustifications(bullets: JustificationBullet[], requests: ManifestRequests | null, store?: ListingStore): MappedJustifications {
   const rows: PermissionJustification[] = [];
   const leftOut: JustificationLeftOut[] = [];
   const keyed = new Set<string>();
   const pending: JustificationBullet[] = [];
 
   for (const bullet of bullets) {
+    if (store && bullet.stores && !bullet.stores.includes(store)) continue;
+
     const own = bullet.key ? (requests ? requestedKey(bullet.key, requests) : keyLooksRequested(bullet.key) ? bullet.key : undefined) : undefined;
 
     if (!own) {
@@ -229,8 +249,8 @@ export function mapJustifications(bullets: JustificationBullet[], requests: Mani
 
 const leftOutSentence = (row: JustificationLeftOut): string => `the permission justification bullet "${row.line}" ${row.reason}, so it was left out`;
 
-export function justifyInto(into: { permissionJustifications?: PermissionJustification[] }, bullets: JustificationBullet[], requests: ManifestRequests | null): string[] {
-  const mapped = mapJustifications(bullets, requests);
+export function justifyInto(into: { permissionJustifications?: PermissionJustification[] }, bullets: JustificationBullet[], requests: ManifestRequests | null, store?: ListingStore): string[] {
+  const mapped = mapJustifications(bullets, requests, store);
 
   if (mapped.rows.length) into.permissionJustifications = mapped.rows;
   else delete into.permissionJustifications;

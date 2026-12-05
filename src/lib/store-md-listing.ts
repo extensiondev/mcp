@@ -13,6 +13,7 @@ import {
   STORE_FIELDS,
   STORE_SECTIONS,
   SUBSECTION_KEYS,
+  classifyStore,
   type ListingField,
   type ListingStore,
   type ListingText,
@@ -107,18 +108,6 @@ function splitSections(content: string, level: number): Section[] {
   }
 
   return sections;
-}
-
-export function classifyStore(text: string): ListingStore[] {
-  const lower = text.toLowerCase();
-  const found: ListingStore[] = [];
-
-  if (/\bchrome\b|chrome-web-store/.test(lower)) found.push("chrome");
-  if (/\bfirefox\b|\bamo\b/.test(lower)) found.push("firefox");
-  if (/\bedge\b/.test(lower)) found.push("edge");
-  if (/\bsafari\b|app store/.test(lower)) found.push("safari");
-
-  return found;
 }
 
 function dedent(lines: string[]): string {
@@ -441,7 +430,7 @@ export function parseStoreMdListing(content: string): StoreMdListing {
           if (read.length) result.justificationBullets = { ...result.justificationBullets, [store]: read };
           if (prose !== undefined) result.justificationProse = { ...result.justificationProse, [store]: stripHtmlComments(prose).trim() };
 
-          justifyInto(text, read, null);
+          justifyInto(text, read, null, store);
 
           continue;
         }
@@ -538,7 +527,7 @@ export function listingForStore(parsed: StoreMdListing, store: ListingStore, req
   const skipped: string[] = [];
   const justified = STORE_FIELDS[store].includes("permissionJustifications") ? parsed.justificationBullets?.[borrowed.permissionJustifications ? "chrome" : store] : undefined;
 
-  if (justified) skipped.push(...justifyInto(merged, justified, requests));
+  if (justified) skipped.push(...justifyInto(merged, justified, requests, store));
 
   const unread: Partial<Record<ListingField, UnreadLine>> = {};
   const overLimit: FieldOverLimit[] = [];

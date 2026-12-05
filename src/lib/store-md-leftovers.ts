@@ -168,7 +168,7 @@ function justificationLeftover(parsed: StoreMdListing, store: ListingStore, requ
 
   const own = store === "edge" && parsed.justificationProse?.edge === undefined && !parsed.justificationBullets?.edge ? "chrome" : store;
   const prose = parsed.justificationProse?.[own] ?? "";
-  const rows = mapJustifications(parsed.justificationBullets?.[own] ?? [], requests).rows;
+  const rows = mapJustifications(parsed.justificationBullets?.[own] ?? [], requests, store).rows;
   const justified = new Set(rows.map((row) => row.permission.toLowerCase()));
   const missing = declared.filter((name) => !justified.has(name.toLowerCase()));
   const where = `"${JUSTIFICATION_HEADING}" in STORE.md`;

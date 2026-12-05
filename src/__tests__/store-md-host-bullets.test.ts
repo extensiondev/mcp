@@ -146,6 +146,16 @@ describe("a justification is recorded only for what the manifest requests (ledge
       'the permission justification bullet "- tabs: Finds the open board." is keyed by tabs, which the manifest does not request, so it was left out',
     ]);
   });
+
+  it("keys a bullet with a store note before the colon by its permission and gives the reason to the stores the note names (ledger 1551)", () => {
+    const storeMd = VISIONARIO("- scripting (Chrome and Edge): Draws the board on the page.\n- tabs (Edge only): Finds the open board.\n- activeTab (optional): Reads the tab the user clicks on.\n");
+    const parsed = parseStoreMdListing(storeMd);
+    const requests = { permissions: ["storage", "scripting", "tabs", "activeTab"], hostPatterns: [VISIONARIO_MATCH] };
+
+    expect(listingForStore(parsed, "chrome").listing.permissionJustifications).toContainEqual({ permission: "scripting", justification: "Draws the board on the page." });
+    expect(listingForStore(parsed, "chrome", requests).listing.permissionJustifications!.map((entry) => entry.permission)).toEqual(["storage", "scripting", "activeTab", VISIONARIO_MATCH]);
+    expect(listingForStore(parsed, "edge", requests).listing.permissionJustifications!.map((entry) => entry.permission)).toEqual(["storage", "scripting", "tabs", "activeTab", VISIONARIO_MATCH]);
+  });
 });
 
 const NO_BULLETS = "STORE.md has no `### Permissions justification` bullets";
