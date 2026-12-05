@@ -19,17 +19,9 @@ class FakeNode {
   ownText: string;
   hidden = false;
   display = "";
-  disabled?: boolean;
-  readOnly?: boolean;
-  checked?: boolean;
-  value?: string;
-  open?: boolean;
-  multiple?: boolean;
-  size?: number;
-  options?: FakeNode[];
-  selectedIndex?: number;
-  labels?: FakeNode[];
-  shadowRoot?: FakeRoot;
+  disabled?: boolean; readOnly?: boolean; checked?: boolean; open?: boolean; multiple?: boolean;
+  value?: string; size?: number; selectedIndex?: number;
+  options?: FakeNode[]; labels?: FakeNode[]; shadowRoot?: FakeRoot;
   isContentEditable = false;
 
   constructor(tagName: string, attrs: Attrs, ownText: string, ownerDocument: FakeRoot) {
@@ -95,6 +87,7 @@ class FakeRoot {
   nodeType: number;
   children: FakeNode[] = [];
   title = "Popup";
+  body?: FakeNode;
   readyState = "complete";
   defaultView = { getComputedStyle: (el: FakeNode) => ({ display: el.display || "block", visibility: "visible" }) };
   getAnimations?: () => unknown[];
@@ -166,6 +159,7 @@ function popup(): { document: FakeRoot; body: FakeNode; el: ReturnType<typeof pa
   const { document, el } = page();
   const html = el("html");
   const body = el("body", {}, "", html);
+  document.body = body;
 
   return { document, body, el };
 }
@@ -285,16 +279,18 @@ describe("the observation a page answers once it settled", () => {
 
     const snap = await observed(document, 100);
 
-    expect(snap).toEqual({
-      elements: [{ role: "button", name: "OK", selector: "#ok" }],
-      elementCount: 1,
-      elementsTruncated: false,
-      settled: true,
-      url: "chrome-extension://abc/popup.html",
-      title: "Popup",
-    });
+    expect(snap).toEqual({ elements: [{ role: "button", name: "OK", selector: "#ok" }], elementCount: 1, elementsTruncated: false, settled: true, url: "chrome-extension://abc/popup.html", title: "Popup", text: "OK" });
 
-    expect(readObservation(snap)).toEqual(snap);
+    expect(readObservation(snap)).toEqual({ ...snap, scope: "interactive" });
+  });
+
+  it("carries the visible text so a page with no interactive elements is not read as empty, clipped with textTruncated", async () => {
+    const { document, body, el } = popup();
+    el("p", {}, "Words: 42", body);
+    el("p", {}, "  Paste   text to count.", body);
+    expect(readObservation(await observed(document, 50))).toEqual({ settled: true, url: "chrome-extension://abc/popup.html", title: "Popup", scope: "interactive", elements: [], elementCount: 0, elementsTruncated: false, text: "Words: 42 Paste text to count." });
+    el("p", {}, ` ${"x".repeat(400)}`, body);
+    expect(readObservation(await observed(document, 50))).toMatchObject({ text: expect.stringMatching(/^Words: 42 Paste text to count\. x{269}$/), textTruncated: true });
   });
 
   it("waits for a finite animation to finish, and says settled: false when it outlives the wait", async () => {
@@ -414,6 +410,8 @@ const observation = {
   settled: true,
   url: "chrome-extension://abc/popup.html",
   title: "Popup",
+  scope: "interactive" as const,
+  text: "Save",
 };
 
 afterEach(() => {
@@ -497,6 +495,10 @@ describe("resolving what an act touched to a page the debug port can read", () =
     attachObservation(scalar, { unavailable: "no open page shows the popup", target: { kind: "unavailable", reason: "x", label: "the popup" } }, "popup");
     expect(scalar.value).toEqual({ result: 5, observation: null });
     expect(scalar.warnings[0]).toBe('observe: true could not read the popup: no open page shows the popup. Read it once it is open with extension_dom_snapshot {context: "popup", include: ["elements"]}.');
+
+    const textOnly: Record<string, any> = { ok: true, value: {}, warnings: [] };
+    attachObservation(textOnly, { observation: { ...observation, elements: [], elementCount: 0, text: "Words: 42" }, waitedMs: 1_500, target }, "popup");
+    expect(textOnly.warnings[0]).toBe('observation.elements is empty because it lists interactive elements only (scope: "interactive"); the popup shows text, in observation.text. Read its structure with extension_dom_snapshot {targetId: "pop", include: ["html"]}.');
   });
 
   it("reads observe as off, on for the act's own surface, on for a named surface, or refused for a name that is no surface", () => {

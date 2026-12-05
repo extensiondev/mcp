@@ -50,7 +50,7 @@ export const OBSERVE_PROPERTY = {
   type: ["boolean", "string"],
   default: false,
   description:
-    "true adds value.observation, the settled surface's elements; a surface name (e.g. popup) reads that one.",
+    "true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one.",
 };
 
 export type ObserveAsk = { on: false } | { on: true; context?: string; refused?: string };
@@ -268,11 +268,11 @@ export async function readObservationOn(target: ObserveTarget, timeoutMs?: numbe
     : { unavailable: "the page answered the observe read with a value this server could not read as an observation", target };
 }
 
-export function snapshotCallFor(target: ObserveTarget, context?: string): string {
-  if (target.kind === "cdp") return `extension_dom_snapshot {targetId: "${target.targetId}", include: ["elements"]}`;
-  if (context && SURFACE_CONTEXTS.includes(context)) return `extension_dom_snapshot {context: "${context}", include: ["elements"]}`;
+export function snapshotCallFor(target: ObserveTarget, context?: string, include: "elements" | "html" = "elements"): string {
+  if (target.kind === "cdp") return `extension_dom_snapshot {targetId: "${target.targetId}", include: ["${include}"]}`;
+  if (context && SURFACE_CONTEXTS.includes(context)) return `extension_dom_snapshot {context: "${context}", include: ["${include}"]}`;
 
-  return 'extension_dom_snapshot {include: ["elements"]}';
+  return `extension_dom_snapshot {include: ["${include}"]}`;
 }
 
 export function attachObservation(frame: Record<string, any>, read: ObservationRead, context?: string): void {
@@ -287,6 +287,13 @@ export function attachObservation(frame: Record<string, any>, read: ObservationR
   }
 
   patchValue(frame, { observation: read.observation });
+
+  if (read.observation.elementCount === 0 && read.observation.text) {
+    addWarning(
+      frame,
+      `observation.elements is empty because it lists interactive elements only (scope: "interactive"); ${read.target.label} shows text, in observation.text. Read its structure with ${snapshotCallFor(read.target, context, "html")}.`,
+    );
+  }
 
   if (!read.observation.settled) {
     addWarning(

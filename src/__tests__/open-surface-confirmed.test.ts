@@ -91,6 +91,8 @@ const observation = {
   settled: true,
   url: "chrome-extension://x/options.html",
   title: "Options",
+  scope: "interactive",
+  text: "Save",
 };
 vi.mock("../lib/cdp-extension-page", async (importOriginal) => {
   const actual = await importOriginal<typeof CdpExtensionPageModule>();

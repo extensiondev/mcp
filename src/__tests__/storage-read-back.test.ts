@@ -47,7 +47,7 @@ vi.mock("../lib/session-browser", () => ({
 
 const observe = vi.hoisted(() => ({
   picks: [] as Array<Record<string, unknown>>,
-  answer: { elements: [], elementCount: 0, elementsTruncated: false, settled: true, url: "chrome-extension://x/popup.html", title: "Popup" },
+  answer: { elements: [], elementCount: 0, elementsTruncated: false, settled: true, url: "chrome-extension://x/popup.html", title: "Popup", scope: "interactive" as const, text: "" },
 }));
 vi.mock("../lib/observe-surface", async (importOriginal) => {
   const actual = await importOriginal<typeof ObserveModule>();

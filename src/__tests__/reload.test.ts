@@ -56,6 +56,8 @@ const observe = vi.hoisted(() => ({
     settled: true,
     url: "chrome-extension://x/popup.html",
     title: "Popup",
+    scope: "interactive" as const,
+    text: "Save",
   },
 }));
 vi.mock("../lib/observe-surface", async (importOriginal) => {

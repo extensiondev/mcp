@@ -11,6 +11,7 @@ export const SURFACE_CONTEXTS = ["popup", "options", "side-panel", "devtools", "
 export const ELEMENT_LIST_CAP = 200;
 export const ELEMENT_NAME_MAX = 80;
 export const ELEMENT_VALUE_MAX = 40;
+export const OBSERVE_TEXT_MAX = 300;
 export const SETTLE_WAIT_MS = 1_500;
 export const SETTLE_WAIT_CEILING_MS = 5_000;
 
@@ -41,6 +42,9 @@ export interface Observation extends ElementList {
   settled: boolean;
   url: string;
   title: string;
+  scope: "interactive";
+  text: string;
+  textTruncated?: true;
 }
 
 export const ELEMENT_LIST_FUNCTION = `function (cap) {
@@ -275,6 +279,10 @@ export function observeExpression(waitMs: number = SETTLE_WAIT_MS, cap: number =
         snap.settled = isLoaded && quiet;
         snap.url = String(location.href);
         snap.title = String(document.title || "");
+        var root = document.body || document.documentElement;
+        var raw = root ? String((typeof root.innerText === "string" ? root.innerText : root.textContent) || "").replace(/\\s+/g, " ").trim() : "";
+        snap.text = raw.slice(0, ${OBSERVE_TEXT_MAX});
+        if (raw.length > ${OBSERVE_TEXT_MAX}) snap.textTruncated = true;
         return snap;
       });
     });
@@ -309,13 +317,16 @@ export function readObservation(value: unknown): Observation | null {
   const list = readElementList(value);
   if (!list) return null;
 
-  const { settled, url, title } = value as Record<string, unknown>;
+  const { settled, url, title, text, textTruncated } = value as Record<string, unknown>;
 
   return {
     settled: settled === true,
     url: typeof url === "string" ? url : "",
     title: typeof title === "string" ? title : "",
+    scope: "interactive",
     ...list,
+    text: typeof text === "string" ? text : "",
+    ...(textTruncated === true ? { textTruncated: true as const } : {}),
   };
 }
 

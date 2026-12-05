@@ -308,7 +308,7 @@ Evaluate JavaScript in an extension's background, surface, content script, page 
 | `url` | string | no |  | content/page: the tab by url. |
 | `tab` | number | no |  | chrome.tabs id to break a url tie. |
 | `targetId` | string | no |  | Page targetId (extension_open, extension_dom_snapshot listTargets); wins over url. |
-| `observe` | boolean \| string | no | `false` | true adds value.observation, the settled surface's elements; a surface name (e.g. popup) reads that one. |
+| `observe` | boolean \| string | no | `false` | true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one. |
 | `browser` | string | no |  | Running session's browser; needed when several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 | `until` | object | no |  | Re-run until the value is truthy; {} for the default interval and limit. |
@@ -425,7 +425,7 @@ Open what a user opens, in a running session: a surface, a url, or the toolbar c
 | `newTab` | boolean | no | `false` | New tab even if one shows the url. |
 | `tab` | number | no |  | With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId: the tab the click is for (default the active tab). |
 | `asTab` | boolean | no | `false` | Render the surface in a tab. |
-| `observe` | boolean \| string | no | `false` | true adds value.observation, the settled surface's elements; a surface name (e.g. popup) reads that one. |
+| `observe` | boolean \| string | no | `false` | true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one. |
 | `browser` | string | no |  | Running session's browser; needed when several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 
@@ -541,7 +541,7 @@ Reload a running session's background, or one tab, through the control channel (
 | `projectPath` | string | yes |  | Project root of a running session: extension_dev, extension_start, or `npx extension dev\|start` by hand |
 | `context` | "background" \| "content" \| "page" | no | `"background"` | Background, or a content or page tab. |
 | `tab` | number | no |  | content/page: the tab id. |
-| `observe` | boolean \| string | no | `false` | true adds value.observation, the settled surface's elements; a surface name (e.g. popup) reads that one. |
+| `observe` | boolean \| string | no | `false` | true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one. |
 | `browser` | string | no |  | Running session's browser; needed when several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 
@@ -646,7 +646,7 @@ Read the extension's storage (chrome.storage or browser.storage) from its backgr
 | `action` | "get" | no | `"get"` | get: a key's value, or the whole area with no key. |
 | `area` | "local" \| "sync" \| "session" \| "managed" | no | `"local"` | local (this device), sync (the browser account), session (until restart) or managed (policy, read-only). |
 | `key` | string | no |  | Key to read; omitted, the whole area answers. |
-| `observe` | boolean \| string | no | `false` | true adds value.observation, the settled surface's elements; a surface name (e.g. popup) reads that one. |
+| `observe` | boolean \| string | no | `false` | true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one. |
 | `browser` | string | no |  | Running session's browser; needed when several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 
@@ -662,7 +662,7 @@ Write one key of the extension's storage (chrome.storage or browser.storage) fro
 | `key` | string | no |  | Key to write. |
 | `value` | any | no |  | Value to set; for null or "" use valueJson. |
 | `valueJson` | string | no |  | Value as JSON text; not with value. |
-| `observe` | boolean \| string | no | `false` | true adds value.observation, the settled surface's elements; a surface name (e.g. popup) reads that one. |
+| `observe` | boolean \| string | no | `false` | true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one. |
 | `browser` | string | no |  | Running session's browser; needed when several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 

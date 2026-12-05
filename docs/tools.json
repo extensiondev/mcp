@@ -1313,7 +1313,7 @@
           "type": "boolean | string",
           "required": false,
           "default": false,
-          "description": "true adds value.observation, the settled surface's elements; a surface name (e.g. popup) reads that one."
+          "description": "true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one."
         },
         {
           "name": "browser",
@@ -1826,7 +1826,7 @@
           "type": "boolean | string",
           "required": false,
           "default": false,
-          "description": "true adds value.observation, the settled surface's elements; a surface name (e.g. popup) reads that one."
+          "description": "true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one."
         },
         {
           "name": "browser",
@@ -2378,7 +2378,7 @@
           "type": "boolean | string",
           "required": false,
           "default": false,
-          "description": "true adds value.observation, the settled surface's elements; a surface name (e.g. popup) reads that one."
+          "description": "true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one."
         },
         {
           "name": "browser",
@@ -2867,7 +2867,7 @@
           "type": "boolean | string",
           "required": false,
           "default": false,
-          "description": "true adds value.observation, the settled surface's elements; a surface name (e.g. popup) reads that one."
+          "description": "true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one."
         },
         {
           "name": "browser",
@@ -2939,7 +2939,7 @@
           "type": "boolean | string",
           "required": false,
           "default": false,
-          "description": "true adds value.observation, the settled surface's elements; a surface name (e.g. popup) reads that one."
+          "description": "true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one."
         },
         {
           "name": "browser",

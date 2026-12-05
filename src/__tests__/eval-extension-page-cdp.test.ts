@@ -427,6 +427,8 @@ describe("extension_eval observe", () => {
     settled: true,
     url: "chrome-extension://x/chrome_url_overrides/newtab.html",
     title: "New Tab",
+    scope: "interactive",
+    text: "Docs",
   };
 
   it("appends the surface's settled element list after the expression ran in it, moving a scalar result under result", async () => {
