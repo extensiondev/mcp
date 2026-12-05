@@ -12,7 +12,7 @@ import { hostedOnly } from "../lib/hosted-only";
 
 export const schema = {
   name: "extension_release_promote",
-  description: "Release a build to a channel on extension.dev, cut a version-bump pull request, or roll a channel back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. Preview takes any build; Stable and every other channel take Stable builds. Stores are extension_submit; extension_release_read answers where things stand.",
+  description: "Release a build to a channel on extension.dev, cut a version-bump PR, or roll one back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. Preview needs no promote: it follows the latest build unless pinned. Stable and others take Stable builds. Stores: extension_submit; extension_release_read answers status.",
   inputSchema: {
     type: "object" as const,
     properties: {

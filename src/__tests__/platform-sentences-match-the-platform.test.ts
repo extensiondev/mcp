@@ -25,6 +25,8 @@ describe("publish, promote, builds, the share probe and the grant refusal", () =
     expect(buildSha).toMatch(/echoes the sha back/);
     const browsers = (promoteSchema.inputSchema.properties as Record<string, { description: string }>).browsers.description;
     expect(browsers).toMatch(/falls back to chrome alone/);
+    expect(promoteSchema.description).toMatch(/Preview needs no promote: it follows the latest build unless pinned\./);
+    expect(promoteSchema.description).not.toMatch(/Preview takes any build/);
   });
 
   it("does not call a partial build successful", () => {
