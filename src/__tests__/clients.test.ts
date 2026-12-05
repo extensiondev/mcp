@@ -244,7 +244,7 @@ describe("buildRecipe", () => {
       expect(recipe(client.id, "local").hosted, client.id).toBeUndefined();
     }
 
-    expect(HOSTED_NOTE).toMatch(/creates projects.+cannot build, read or change files on your machine.+cannot run or inspect a browser there.+name extension-dev.+local server or the hosted one.+not both/);
+    expect(HOSTED_NOTE).toMatch(/creates projects.+builds and changes their stored source.+cloud browser session that you approve at each start.+cannot read or change files on your machine or run a browser there.+name extension-dev.+local server or the hosted one.+not both/);
     expect(HOSTED_NOTE).not.toMatch(/creating|stay there/);
   });
 

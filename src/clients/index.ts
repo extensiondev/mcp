@@ -84,7 +84,7 @@ export const PACKAGE = "@extension.dev/mcp";
 export const PACKAGE_SPEC = `${PACKAGE}@latest`;
 export const HOSTED_URL = "https://mcp.extension.dev/mcp";
 export const HOSTED_NOTE =
-  "The hosted server signs in through OAuth and works on extension.dev itself: it creates projects, reads builds and releases, and promotes a release. It cannot build, read or change files on your machine, and it cannot run or inspect a browser there; the local server does, and it reaches the same platform tools. Both register under the name extension-dev, so add the local server or the hosted one to a given client, not both.";
+  "The hosted server signs in through OAuth and works on extension.dev itself: it creates projects, builds and changes their stored source, runs them in a cloud browser session that you approve at each start, and moves releases. It cannot read or change files on your machine or run a browser there; the local server does, and it reaches the same platform tools. Both register under the name extension-dev, so add the local server or the hosted one to a given client, not both.";
 export const ANTIGRAVITY_TIMEOUT_SECONDS = 1260;
 export const CODEX_STARTUP_TIMEOUT_SECONDS = 60;
 export const CODEX_TOOL_TIMEOUT_SECONDS = 1260;
