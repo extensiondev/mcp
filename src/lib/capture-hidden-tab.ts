@@ -8,6 +8,7 @@
 
 import { CDPClient } from "./cdp";
 import { evaluateOnExtensionPage } from "./cdp-extension-page";
+import { extensionPageKind } from "./extension-page-kind";
 import { scriptLiteral } from "./script-literal";
 import { tabsWorker, windowOf } from "./tab-switch-worker";
 
@@ -19,6 +20,18 @@ export type HiddenTab =
 
 export interface HiddenTabShowing {
   restore: () => Promise<HiddenTab | undefined>;
+}
+
+export type PopupWindowCheck = () => Promise<boolean>;
+
+export function popupWindowCheck(port: number, targetId: string): PopupWindowCheck {
+  let asked: Promise<boolean> | null = null;
+
+  return () => {
+    asked ??= targetUrl(port, targetId).then((url) => (url ? extensionPageKind(port, targetId, url) : "unknown")).then((kind) => kind === "popup-window");
+
+    return asked;
+  };
 }
 
 export const SETTLE_ANIMATIONS_SCRIPT =
@@ -60,9 +73,11 @@ export async function showHiddenTab(
   port: number,
   targetId: string,
   session: { projectPath: string; browser: string },
+  isPopupWindow: PopupWindowCheck = popupWindowCheck(port, targetId),
 ): Promise<HiddenTabShowing> {
   const visibility = await evaluateOnExtensionPage(port, targetId, "document.visibilityState", 2_000);
   if (!visibility.ok || visibility.value !== "hidden") return done();
+  if (await isPopupWindow()) return done();
 
   const refused = (reason: string) => done({ hidden: true, shown: false, reason });
   const url = await targetUrl(port, targetId);

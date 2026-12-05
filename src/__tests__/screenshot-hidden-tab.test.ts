@@ -172,4 +172,34 @@ describe("extension_screenshot of a hidden tab shows it for the capture instead 
     expect(result.warnings.join(" ")).toContain("extension_open foreground: true");
     expect(evaluated("chrome.tabs.update(11")).toHaveLength(0);
   }, 20_000);
+
+  it("1536: gives no hidden-tab note and no reopen advice for the toolbar popup the person opened", async () => {
+    const popup = { id: "POPUP1", type: "page", url: `chrome-extension://${EXTENSION_ID}/action/index.html` };
+
+    chrome = await startFakeChrome([popup, WORKER], (command) => {
+      if (command.method === "Runtime.evaluate") {
+        const expression = String(command.params.expression);
+
+        if (expression === "document.visibilityState") return { result: { type: "string", value: "hidden" } };
+        if (expression.includes("getViews({ type: \"popup\" })")) return { result: { type: "string", value: "popup-window" } };
+      }
+
+      if (command.method === "Page.captureScreenshot") return { data: solidPng(320, 480).toString("base64") };
+
+      return undefined;
+    });
+
+    vi.stubGlobal("fetch", onlyFakeChromeFetch(() => chrome!.port));
+    const file = readyContractPath(dir, "chrome");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(readyContract("dev", "chrome", { extensionId: EXTENSION_ID, cdpPort: chrome.port, distPath: path.join(dir, "dist", "chrome") })));
+
+    const result = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: popup.id }));
+
+    expect(result.status).toBe("captured");
+    expect(result.value).not.toHaveProperty("hiddenTab");
+    expect(result.warnings.join(" ")).not.toContain("extension_open");
+    expect(evaluated("getViews")[0]!.sessionId).toBe("S-POPUP1");
+    expect(evaluated("chrome.tabs.query")).toHaveLength(0);
+  }, 20_000);
 });

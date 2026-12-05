@@ -281,6 +281,28 @@ describe("extension_screenshot captures the shown tab of a window behind other w
     expect(result.value?.behindWindow ?? result.behindWindow).toBeUndefined();
   }, 30_000);
 
+  it("1536: a toolbar popup that does not paint gets no blank tab and no advice to reopen it", async () => {
+    const popup = { id: "POPUP1", type: "page", url: `chrome-extension://${EXTENSION_ID}/action/index.html` };
+
+    chrome = await startFakeChrome([popup, WORKER], (command) => {
+      if (command.method === "Runtime.evaluate" && String(command.params.expression).includes("getViews({ type: \"popup\" })")) {
+        return { result: { type: "string", value: "popup-window" } };
+      }
+
+      return command.method === "Page.captureScreenshot" ? HANG : undefined;
+    });
+
+    session(chrome.port);
+
+    const result = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: popup.id, timeout: 1_500 }));
+
+    expect(result.status).toBe("capture-timeout");
+    expect(result.hint).toContain("toolbar popup the person opened");
+    expect(result.hint).not.toContain("foreground: true");
+    expect(result.hint).toContain("Do not reopen it with extension_open");
+    expect(evaluated("chrome.tabs.create")).toHaveLength(0);
+  }, 30_000);
+
   it("437: a timeout under the first-try bound is spent once and named as given", async () => {
     await browserWithPageBehindOtherWindows([PAGE]);
 

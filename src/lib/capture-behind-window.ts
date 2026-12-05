@@ -8,7 +8,7 @@
 
 import { captureCdpTarget, settleCaptureSize, type CaptureOutcome, type CaptureSize } from "./capture";
 import { evaluateOnExtensionPage } from "./cdp-extension-page";
-import { showHiddenTab, type HiddenTab } from "./capture-hidden-tab";
+import { popupWindowCheck, showHiddenTab, type HiddenTab, type PopupWindowCheck } from "./capture-hidden-tab";
 import { tabsWorkers, windowStateOf } from "./tab-switch-worker";
 
 export const FIRST_CAPTURE_MS = 4_000;
@@ -17,7 +17,7 @@ const MIN_SECOND_CAPTURE_MS = 3_000;
 
 export type BehindWindow =
   | { tried: false }
-  | { tried: true; shown: false; reason: string; windowState: string | null }
+  | { tried: true; shown: false; reason: string; windowState: string | null; popupWindow?: true }
   | { tried: true; shown: true; restored: boolean; windowState: string | null };
 
 interface PaintedCapture {
@@ -40,9 +40,10 @@ export async function captureCdpPage(
   timeoutMs: number,
   session: { projectPath: string; browser: string },
 ): Promise<BehindWindowCapture> {
-  const hidden = await showHiddenTab(port, targetId, session);
+  const isPopupWindow = popupWindowCheck(port, targetId);
+  const hidden = await showHiddenTab(port, targetId, session, isPopupWindow);
   const settled = await settleCaptureSize(port, targetId, size, Math.min(timeoutMs, FIRST_CAPTURE_MS));
-  const capture = await capturePaintedPage(port, targetId, settled, timeoutMs, session);
+  const capture = await capturePaintedPage(port, targetId, settled, timeoutMs, session, isPopupWindow);
 
   return { ...capture, size: settled, hiddenTab: await hidden.restore() };
 }
@@ -114,6 +115,7 @@ async function capturePaintedPage(
   size: CaptureSize,
   timeoutMs: number,
   session: { projectPath: string; browser: string },
+  isPopupWindow: PopupWindowCheck,
 ): Promise<PaintedCapture> {
   const firstMs = Math.min(timeoutMs, FIRST_CAPTURE_MS);
   const first = await captureCdpTarget(port, targetId, size, firstMs);
@@ -123,13 +125,17 @@ async function capturePaintedPage(
   const restMs = timeoutMs - firstMs;
   const { windowId, windowState } = await windowStateOf(port, targetId);
 
-  const giveUp = async (reason: string): Promise<PaintedCapture> => {
+  const giveUp = async (reason: string, popupWindow = false): Promise<PaintedCapture> => {
     const again = restMs > 0 ? wholeBudget(await captureCdpTarget(port, targetId, size, restMs), firstMs, restMs) : first;
 
-    return { outcome: again, behindWindow: { tried: true, shown: false, reason, windowState } };
+    return { outcome: again, behindWindow: { tried: true, shown: false, reason, windowState, ...(popupWindow ? { popupWindow: true as const } : {}) } };
   };
 
-  if (windowId === null) return giveUp("the browser did not say which window holds the page");
+  if (windowId === null) {
+    if (await isPopupWindow()) return giveUp("the page is the toolbar popup the person opened, which has no tab to show", true);
+
+    return giveUp("the browser did not say which window holds the page");
+  }
 
   const found = await tabsWorkers(port, session.projectPath, session.browser);
   if ("reason" in found) return giveUp(found.reason);

@@ -60,6 +60,7 @@ import {
   productionSessionCommand,
 } from "../lib/extension-surfaces";
 import { resolveExtensionId, surfaceDocument } from "./open";
+import { extensionPageKind } from "../lib/extension-page-kind";
 import { readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
 import { listBridgeTabs, matchTabsByUrl } from "../lib/bridge-tabs";
 import { lacksScriptingOnMv3, readGeckoTabWithoutScripting } from "../lib/gecko-no-scripting";
@@ -440,6 +441,34 @@ async function cdpPortOrError(
   return { port: resolved.port };
 }
 
+type SurfaceKind = "popup-window" | "popup-tab" | "extension-tab" | "unknown";
+
+const POPUP_WINDOW_NOTE =
+  "kind \"popup-window\" is the toolbar popup the person opened, which holds any activeTab grant from that click; capture or read it by its targetId and never reopen it with extension_open, which renders a separate copy in a tab without the grant. kind \"popup-tab\" is the popup document rendered in a tab.";
+
+function isPopupDocument(url: string, popup: string | null): boolean {
+  if (!popup) return false;
+
+  try {
+    return new URL(url).pathname.replace(/^\//, "") === popup.split(/[?#]/)[0];
+  } catch {
+    return false;
+  }
+}
+
+async function withSurfaceKinds(port: number, targets: PageTarget[], popup: string | null): Promise<Array<PageTarget & { kind?: SurfaceKind }>> {
+  return Promise.all(
+    targets.map(async (target) => {
+      if (!/^(chrome|moz)-extension:\/\//i.test(target.url)) return target;
+
+      const seen = await extensionPageKind(port, target.targetId, target.url);
+      const kind: SurfaceKind = seen === "tab" ? (isPopupDocument(target.url, popup) ? "popup-tab" : "extension-tab") : seen;
+
+      return { ...target, kind };
+    }),
+  );
+}
+
 export async function handler(args: Parameters<typeof snapshot>[0]): Promise<string> {
   return withHtmlCap(await readOpeningIfClosed(() => snapshot(args), surfaceOpening(schema.name, args)), args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, READ_LESS);
 }
@@ -522,14 +551,15 @@ async function snapshot(
     if ("error" in cdp) return cdp.error;
 
     try {
-      const targets = await listPageTargets(cdp.port);
+      const targets = await withSurfaceKinds(cdp.port, await listPageTargets(cdp.port), surfaceDocument(args.projectPath, browser, "popup"));
+      const popupNote = targets.some((t) => t.kind === "popup-window") ? POPUP_WINDOW_NOTE : null;
 
       return envelope({
         ok: true,
         command: schema.name,
         status: "listed-targets",
         value: { browser, targets },
-        warnings: [TARGET_ID_NOTE],
+        warnings: [TARGET_ID_NOTE, popupNote],
       });
     } catch (e) {
       return envelope({

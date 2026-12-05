@@ -1,3 +1,7 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 
 import { actFrame, tabRows } from "./fixtures/engine-answers";
@@ -43,6 +47,7 @@ vi.mock("../lib/cdp", () => {
 const pageReads: Array<{ targetId: string; expression: string }> = [];
 const elementsAnswer = { elements: [{ role: "button", name: "Save", selector: "#save" }], elementCount: 1, elementsTruncated: false };
 let pageAnswer: Record<string, unknown> | null = null;
+let kindAnswers: Record<string, unknown> = {};
 vi.mock("../lib/cdp-extension-page", async (importOriginal) => {
   const actual = await importOriginal<typeof CdpExtensionPageModule>();
 
@@ -50,6 +55,7 @@ vi.mock("../lib/cdp-extension-page", async (importOriginal) => {
     ...actual,
     evaluateOnExtensionPage: async (_port: number, targetId: string, expression: string) => {
       pageReads.push({ targetId, expression });
+      if (expression.includes("getViews")) return kindAnswers[targetId] ?? { ok: false, message: "no answer", thrown: false };
 
       return { ok: true, value: pageAnswer ?? elementsAnswer };
     },
@@ -76,13 +82,12 @@ afterEach(() => {
   calls.length = 0;
   pageReads.length = 0;
   pageAnswer = null;
+  kindAnswers = {};
 });
 
 describe("dom_snapshot listTargets", () => {
   it("returns page targets with targetId/url/title/type and never shells out", async () => {
-    const result = JSON.parse(
-      await domSnapshot.handler({ projectPath: "/p", listTargets: true, browser: "chrome" }),
-    );
+    const result = JSON.parse(await domSnapshot.handler({ projectPath: "/p", listTargets: true, browser: "chrome" }));
 
     expect(result.ok).toBe(true);
     expect(result.status).toBe("listed-targets");
@@ -94,10 +99,23 @@ describe("dom_snapshot listTargets", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("1536: tells the toolbar popup window from the popup rendered in a tab, and says unknown rather than guess", async () => {
+    const project = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-list-kinds-"));
+    fs.writeFileSync(path.join(project, "manifest.json"), JSON.stringify({ action: { default_popup: "action/index.html" } }));
+    const page = (id: string, file: string) => ({ id, type: "page", url: `chrome-extension://gilebldjbffpkjnbciipghplepdmpjde/${file}`, title: file });
+    cdpTargets = [cdpTargets[0]!, page("POP1", "action/index.html"), page("POP2", "action/index.html"), page("OPT1", "options/index.html"), page("GONE", "action/index.html")];
+    kindAnswers = { POP1: { ok: true, value: "popup-window" }, POP2: { ok: true, value: "tab" }, OPT1: { ok: true, value: "tab" } };
+
+    const result = JSON.parse(await domSnapshot.handler({ projectPath: project, listTargets: true, browser: "chrome" }));
+    fs.rmSync(project, { recursive: true, force: true });
+
+    expect(Object.fromEntries(result.value.targets.map((t: { targetId: string; kind?: string }) => [t.targetId, t.kind ?? null]))).toEqual({ AAA1: null, POP1: "popup-window", POP2: "popup-tab", OPT1: "extension-tab", GONE: "unknown" });
+    expect(pageReads.map((r) => r.targetId)).not.toContain("AAA1");
+    expect(result.warnings.join(" ")).toContain("never reopen it with extension_open");
+  });
+
   it("carries the targetId-vs-chrome.tabs-id trap warning", async () => {
-    const result = JSON.parse(
-      await domSnapshot.handler({ projectPath: "/p", listTargets: true, browser: "chrome" }),
-    );
+    const result = JSON.parse(await domSnapshot.handler({ projectPath: "/p", listTargets: true, browser: "chrome" }));
 
     expect(result.warnings[0]).toContain("NOT a chrome.tabs id");
     expect(result.warnings[0]).toContain("listTabs: true");
@@ -106,9 +124,7 @@ describe("dom_snapshot listTargets", () => {
   it("says there is no session when no CDP port resolves", async () => {
     cdpPort = null;
 
-    const result = JSON.parse(
-      await domSnapshot.handler({ projectPath: "/p", listTargets: true, browser: "chrome" }),
-    );
+    const result = JSON.parse(await domSnapshot.handler({ projectPath: "/p", listTargets: true, browser: "chrome" }));
 
     expect(result.ok).toBe(false);
     expect(result.error.name).toBe("NoSession");
@@ -116,9 +132,7 @@ describe("dom_snapshot listTargets", () => {
   });
 
   it("reports a missing Gecko session as NoSession with the rdpPort hint", async () => {
-    const result = JSON.parse(
-      await domSnapshot.handler({ projectPath: "/p", listTargets: true, browser: "firefox" }),
-    );
+    const result = JSON.parse(await domSnapshot.handler({ projectPath: "/p", listTargets: true, browser: "firefox" }));
 
     expect(result.ok).toBe(false);
     expect(result.error.name).toBe("NoSession");
