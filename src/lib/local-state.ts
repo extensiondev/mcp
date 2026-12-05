@@ -21,6 +21,7 @@ export interface LocalState {
   registrations: Map<string, RegistrationStamp>;
   extensionTargets: Map<string, string>;
   recoveredSessions: Set<string>;
+  announcedReloads?: Map<string, string>;
 }
 
 export function createLocalState(): LocalState {
@@ -29,6 +30,7 @@ export function createLocalState(): LocalState {
     registrations: new Map(),
     extensionTargets: new Map(),
     recoveredSessions: new Set(),
+    announcedReloads: new Map(),
   };
 }
 
@@ -55,6 +57,12 @@ let state: LocalState = createLocalState();
 
 export function localState(): LocalState {
   return state;
+}
+
+export function announcedReloads(): Map<string, string> {
+  state.announcedReloads ??= new Map();
+
+  return state.announcedReloads;
 }
 
 export function isLocalState(candidate: unknown): candidate is LocalState {

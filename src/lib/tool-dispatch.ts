@@ -23,6 +23,7 @@ import { kernelHook, registeredKernelHooks } from "./kernel-hooks";
 import { crashAnswerFields, watchCall } from "./server-crash-log";
 import { resolveApiBase } from "./login-flow";
 import { stubbedReadWarning } from "./network-stubs";
+import { reloadEndedGrantWarning } from "./active-tab-grant";
 import { hostedServerOnly, storedSourceClosed } from "./hosted-only";
 import {
   HOSTED_FEATURE_GROUP,
@@ -53,13 +54,7 @@ import { TOOL_RENAMES, TOOL_TWINS, acceptedSchema, movedReadSentence, renamedSen
 import { withComposedRefusals } from "./composed-refusal";
 import { annotate, frameText, framedWithImages, refusedFrame, toolResultFrame, wireFrame, withImages, withStructuredContent } from "./tool-frames";
 import { attachTrack } from "./track-url";
-import {
-  inputValidationError,
-  type InputIssue,
-  normalizeArgAliases,
-  projectFolderIssues,
-  validateToolInput,
-} from "./validate-input";
+import { inputValidationError, type InputIssue, normalizeArgAliases, projectFolderIssues, validateToolInput } from "./validate-input";
 
 import type { MintedApproval } from "./approval-state";
 import type { CallToolResult, InputRequiredResult, Server, Tool } from "@modelcontextprotocol/server";
@@ -471,7 +466,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
             if (!platform) {
               const starting = TOOL_POLICY[name]?.liveSession ? await sessionStartingAnswer(name, normalizedArgs, isToolListed(WAIT_TOOL, options)) : null;
 
-              return annotate(
+              const answered = annotate(
                 starting ?? await withCallWaits(() =>
                   inSessionOrder(sessionLaneKey(normalizedArgs), name, () =>
                     withSessionIdle(normalizedArgs, async () => (TOOL_POLICY[name]?.liveSession ? await sessionStartingAnswer(name, { ...normalizedArgs, timeout: 0 }, isToolListed(WAIT_TOOL, options)) : null) ?? tool.handler(normalizedArgs)),
@@ -479,6 +474,8 @@ export function createToolSurface(setup: ToolHandlerOptions): {
                 ),
                 { note: bound.note, warning: stubbedReadWarning(name, normalizedArgs) },
               );
+
+              return annotate(answered, { warning: reloadEndedGrantWarning(name, normalizedArgs) });
             }
 
             const scoped = bindCallProject(name, normalizedArgs, tool.schema.inputSchema, options);

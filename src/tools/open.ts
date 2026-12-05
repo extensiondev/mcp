@@ -55,8 +55,8 @@ import {
 import { safariNoBaseUrlRefusal } from "../lib/safari-base-url";
 import { readWebDriverSession, WebDriverClient } from "../lib/webdriver";
 import { verifyGuestLoaded } from "../lib/guest-load-oracle";
-import { manifestCandidates, readBuiltManifest } from "../lib/project-manifest";
-import { ACTIVE_TAB_LIFETIME } from "../lib/active-tab-grant";
+import { manifestCandidates } from "../lib/project-manifest";
+import { ACTIVE_TAB_LIFETIME, declaresActiveTab } from "../lib/active-tab-grant";
 import {
   navigateToUrlViaBridge,
   resolveBridgeBaseUrl,
@@ -1370,11 +1370,7 @@ function headedRelaunch(projectPath: string, browser: string): string {
  * the one honest next step: the person clicks the button. Nothing here fakes
  * a gesture or claims a grant.
  */
-export function declaresActiveTab(projectPath: string, browser: string): boolean {
-  const permissions = readBuiltManifest(projectPath, browser)?.manifest.permissions;
-
-  return Array.isArray(permissions) && permissions.includes("activeTab");
-}
+export { declaresActiveTab };
 
 export function activeTabWithoutClick(projectPath: string, browser: string, from: "open" | "eval" | "popup-window"): string | null {
   if (!declaresActiveTab(projectPath, browser)) return null;

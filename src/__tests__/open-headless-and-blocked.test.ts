@@ -125,6 +125,7 @@ vi.mock("../lib/cdp", () => {
 });
 
 const open = await import("../tools/open");
+const { reloadEndedGrantWarning } = await import("../lib/active-tab-grant");
 
 const dirs: string[] = [];
 
@@ -569,5 +570,35 @@ describe("extension_open refuses a page the browser swapped for its own error pa
 
     expect(result.ok).toBe(true);
     expect(result.status).toBe("navigated");
+  });
+});
+
+describe("a session tool answer after a source edit reloaded an activeTab extension", () => {
+  const reloaded = (dir: string, reloadedAt: string): void =>
+    fs.writeFileSync(
+      path.join(dir, "dist", "extension-js", "chrome", "ready.json"),
+      JSON.stringify(readyContract("dev", "chrome", { distPath: path.join(dir, "dist", "chrome"), runId: `run-${path.basename(dir)}`, reloadedAt, reloadKind: "full", reloadLabel: "extension" })),
+    );
+
+  it("says once that the reload ended the person's grant, and nothing for a reload from before this run or without activeTab", () => {
+    const p = project("chrome", ["activeTab", "scripting"]);
+    reloaded(p.dir, "2026-10-05T12:00:05.000Z");
+
+    const said = reloadEndedGrantWarning("extension_eval", { projectPath: p.dir, browser: "chrome" });
+
+    expect(said).toContain("The extension reloaded at 2026-10-05T12:00:05.000Z after a source edit (a full reload: extension), so any activeTab grant a toolbar click gave before then has ended.");
+    expect(said).toContain("ask the person to click the extension's toolbar button on that tab again");
+    expect(reloadEndedGrantWarning("extension_open", { projectPath: p.dir, browser: "chrome" })).toBeUndefined();
+
+    reloaded(p.dir, "2026-10-05T12:00:09.000Z");
+    expect(reloadEndedGrantWarning("extension_screenshot", { projectPath: p.dir, browser: "chrome" })).toContain("reloaded at 2026-10-05T12:00:09.000Z");
+
+    const before = project("chrome", ["activeTab"]);
+    reloaded(before.dir, "2026-10-05T11:59:00.000Z");
+    expect(reloadEndedGrantWarning("extension_open", { projectPath: before.dir, browser: "chrome" })).toBeUndefined();
+
+    const hostOnly = project("chrome", ["scripting"]);
+    reloaded(hostOnly.dir, "2026-10-05T12:00:05.000Z");
+    expect(reloadEndedGrantWarning("extension_inspect", { projectPath: hostOnly.dir, browser: "chrome" })).toBeUndefined();
   });
 });
