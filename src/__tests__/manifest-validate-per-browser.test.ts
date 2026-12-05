@@ -347,6 +347,25 @@ describe("924: a theme Chromium cannot load is a Chromium issue, and a theme man
     expect(extension.value.storeReadiness.join("\n")).toContain("no browser_specific_settings.gecko.data_collection_permissions");
     expect(extension.value.warnings.join("\n")).not.toContain("data_collection_permissions");
   });
+
+  it("1543: storeReadiness names a STORE.md that says no permissions for a manifest that declares some, the template's single purpose and the template's icon, once for Chrome and Edge", async () => {
+    const dir = project({ manifest_version: 3, name: "Word count", version: "1.0.0", icons: { "128": "images/icon-128.png" }, "chromium:permissions": ["activeTab", "scripting"] });
+    fs.mkdirSync(path.join(dir, "src", "images"), { recursive: true });
+    fs.copyFileSync(path.join(__dirname, "fixtures", "template-action-icon-128.png"), path.join(dir, "src", "images", "icon-128.png"));
+    fs.writeFileSync(
+      path.join(dir, "STORE.md"),
+      "# Store metadata\n\n## Chrome Web Store\n\n### Single purpose\n\nAdds a toolbar popup to the browser.\n\n### Permissions justification\n\nThis template requests no permissions and no host access, so there is\nnothing to justify.\n",
+    );
+
+    const out = JSON.parse(await manifestValidate.handler({ projectPath: dir, browsers: ["chrome", "edge"], include: ["storeReadiness"] }));
+    const lines: string[] = out.value.storeReadiness;
+
+    expect(lines).toEqual([
+      'Chrome Web Store and Edge Add-ons: "### Permissions justification" in STORE.md says the extension requests no permissions, and the manifest declares activeTab, scripting; a justification that contradicts the manifest is rejected in review. Write one "- <permission>: <reason>" bullet there for each, saying what the extension does with it.',
+      expect.stringMatching(/^Chrome Web Store and Edge Add-ons: "### Single purpose" in STORE\.md is still the template's text/),
+      `Chrome Web Store and Edge Add-ons: the listing icon ${path.join("src", "images", "icon-128.png")} is the template's placeholder icon, and stores reject a listing whose icon is a generic starter logo. Replace the icon files with the extension's own.`,
+    ]);
+  });
 });
 
 describe("934: a project that loads WebAssembly is told about the 'wasm-unsafe-eval' grant", () => {

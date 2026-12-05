@@ -202,6 +202,57 @@ describe("ledger 287: a directory whose project has no login is not ambiguous", 
     expect(sent).toEqual([]);
   });
 
+  it("1543: names a justification that claims no permissions, the template's single purpose and the template's icon in the local half", async () => {
+    signedIn("leon");
+    const storeMd = [
+      "# Store metadata",
+      "",
+      "## Listing",
+      "",
+      "- Name: Word count",
+      "- Summary: Counts the words on the page you are reading.",
+      "",
+      "## Chrome Web Store",
+      "",
+      "### Single purpose",
+      "",
+      "Adds a toolbar popup to the browser.",
+      "",
+      "### Permissions justification",
+      "",
+      "<!-- One bullet per permission. -->",
+      "",
+      "This template requests no permissions and no host access, so there is",
+      "nothing to justify.",
+      "",
+    ].join("\n");
+    const dir = extensionDir("word-count", "word-count", storeMd);
+    const manifest = { manifest_version: 3, name: "Word count", version: "1.0.0", icons: { "128": "images/icon-128.png" }, "chromium:permissions": ["activeTab", "scripting"] };
+    fs.mkdirSync(path.join(dir, "src", "images"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "src", "manifest.json"), JSON.stringify(manifest));
+    fs.copyFileSync(path.join(__dirname, "fixtures", "template-action-icon-128.png"), path.join(dir, "src", "images", "icon-128.png"));
+
+    const out = await call("extension_submit", { ...preflightArgs(dir), browsers: ["chrome", "edge", "firefox"] });
+    const chrome: string[] = out.value.local.chrome.reviewRisks;
+
+    expect(chrome).toHaveLength(3);
+    expect(chrome[0]).toBe('Chrome Web Store: "### Permissions justification" in STORE.md says the extension requests no permissions, and the manifest declares activeTab, scripting; a justification that contradicts the manifest is rejected in review. Write one "- <permission>: <reason>" bullet there for each, saying what the extension does with it.');
+    expect(chrome[1]).toContain('"### Single purpose" in STORE.md is still the template\'s text ("Adds a toolbar popup to the browser.")');
+    expect(chrome[2]).toMatch(/^Chrome Web Store: the listing icon \S*icon-128\.png is the template's placeholder icon/);
+    expect(out.value.local.edge.reviewRisks).toHaveLength(3);
+    expect(out.value.local.firefox.reviewRisks).toEqual([expect.stringMatching(/^Firefox Add-ons: the listing icon /)]);
+
+    fs.writeFileSync(path.join(dir, "STORE.md"), storeMd.replace(/This template[\s\S]*$/, "- activeTab: reads the page the person asks to count.\n"));
+    fs.writeFileSync(path.join(dir, "src", "images", "icon-128.png"), Buffer.from("not the template icon"));
+
+    const partly = await call("extension_submit", preflightArgs(dir));
+
+    expect(partly.value.local.chrome.reviewRisks).toEqual([
+      'Chrome Web Store: "### Permissions justification" in STORE.md gives no reason for scripting, and the store asks one for each permission the manifest declares. Write one "- <permission>: <reason>" bullet there for each, saying what the extension does with it.',
+      expect.stringContaining("Single purpose"),
+    ]);
+  });
+
   it("says when the directory has no STORE.md, and carries no local half for a submit", async () => {
     signedIn("leon");
     const dir = extensionDir("hands-free", "hands-free");

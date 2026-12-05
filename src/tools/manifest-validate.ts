@@ -21,6 +21,10 @@ import { chromeThemeRefusalLines } from "../lib/vendor/chrome-theme/chrome-theme
 import { chromiumRefusedKeys } from "../lib/chromium-manifest-load";
 import { findProjectManifest, readManifestFile } from "../lib/manifest-path";
 import { toolListed } from "../lib/tool-policy";
+import { storeMdPath } from "../lib/session-paths";
+import { LISTING_STORES, parseStoreMdListing, type ListingStore } from "../lib/store-md-listing";
+import { manifestRequestsOf } from "../lib/store-md-justifications";
+import { fileSha256, storeMdLeftoversAcross } from "../lib/store-md-leftovers";
 import { CONTENT_SCRIPT_SENTENCE, UNSAFE_EVAL_PHRASE, WASM_GRANT, WASM_POLICY, WASM_POLICY_BLOCK, WASM_POLICY_KEY, WASM_WARNING_PREFIX, needsWasmGrant, wasmEvidence, wasmPolicyOf, wasmSignIn, type WasmSeen } from "../lib/wasm-policy";
 import { ADMIN_INSTALL_ONLY_KEY, ENTERPRISE_CHANNEL_SENTENCE, adminInstallOnlyOf, adminInstallOnlyTypeIssue } from "../lib/firefox-enterprise";
 
@@ -440,6 +444,27 @@ const DEFAULT_BROWSERS = ["chrome", "firefox", "edge"];
 const DEFAULT_TARGET = "chrome";
 const KNOWN_TARGETS = [...CHROMIUM_FAMILY, ...GECKO_FAMILY, ...WEBKIT_FAMILY];
 
+function storeMdReadiness(projectRoot: string, roots: string[], manifest: Record<string, unknown>, chromiumManifest: Record<string, unknown>, browsers: string[]): string[] {
+  let content: string;
+
+  try {
+    content = fs.readFileSync(storeMdPath(projectRoot), "utf8");
+  } catch {
+    return [];
+  }
+
+  const stores = [...new Set(browsers)].filter((browser): browser is ListingStore => (LISTING_STORES as readonly string[]).includes(browser));
+  const declared = (chromiumManifest.icons as Record<string, unknown> | undefined)?.["128"];
+  const iconFile = typeof declared === "string" ? roots.map((root) => path.resolve(root, declared)).find((file) => fs.existsSync(file)) : undefined;
+  const sha256 = iconFile ? fileSha256(iconFile) : null;
+
+  try {
+    return storeMdLeftoversAcross(parseStoreMdListing(content), stores, manifestRequestsOf(manifest), sha256 && iconFile ? { sha256, file: path.relative(projectRoot, iconFile) } : null);
+  } catch {
+    return [];
+  }
+}
+
 export async function handler(args: {
   manifest?: Record<string, unknown> | string;
   manifestPath?: string;
@@ -639,6 +664,8 @@ export async function handler(args: {
       `No 128x128 icon declared ("128" key in icons). The Chrome Web Store requires one for a store listing, and Edge Add-ons expects it too. ${icon128Fix(manifestPath ? path.resolve(manifestPath) : null)}`,
     );
   }
+
+  if (manifestPath) storeReadiness.push(...storeMdReadiness(projectRoot, roots, manifest, chromiumManifest, browsers));
 
   const declaredPermSet = new Set<string>();
 

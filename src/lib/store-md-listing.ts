@@ -47,6 +47,7 @@ export interface StoreMdListing {
   screenshotFiles?: number;
   screenshotPaths?: string[];
   justificationBullets?: Partial<Record<ListingStore, JustificationBullet[]>>;
+  justificationProse?: Partial<Record<ListingStore, string>>;
 }
 
 export interface UnreadLine {
@@ -316,8 +317,7 @@ function privacyProse(body: string): string {
   return usable(kept.join("\n").trim());
 }
 
-const justificationSection = (body: string, prefix: string): JustificationBullet[] =>
-  justificationBullets(splitSections(body, 3).find((sub) => sub.heading.toLowerCase().startsWith(prefix))?.body ?? "");
+const justificationBody = (body: string, prefix: string): string | undefined => splitSections(body, 3).find((sub) => sub.heading.toLowerCase().startsWith(prefix))?.body;
 
 /* @invariant STORE.md CARRIES NO SCREENSHOT. A "- Screenshots:" line, in
  * the bare form or with a note, is recorded by its key and read for no
@@ -435,9 +435,11 @@ export function parseStoreMdListing(content: string): StoreMdListing {
 
       for (const { field, prefix } of SUBSECTION_KEYS) {
         if (field === "permissionJustifications") {
-          const read = justificationSection(section.body, prefix);
+          const prose = justificationBody(section.body, prefix);
+          const read = justificationBullets(prose ?? "");
 
           if (read.length) result.justificationBullets = { ...result.justificationBullets, [store]: read };
+          if (prose !== undefined) result.justificationProse = { ...result.justificationProse, [store]: stripHtmlComments(prose).trim() };
 
           justifyInto(text, read, null);
 

@@ -106,6 +106,7 @@ function localStoreRead(projectPath: string, store: ListingStore): Args {
       notFound: linesNotFound(local).map((miss) => ({ line: miss.line, section: miss.section })),
       ...(local.skipped.length ? { skipped: local.skipped } : {}),
     },
+    ...(local.reviewRisks ? { reviewRisks: local.reviewRisks } : {}),
     icon: local.icon ?? { missing: local.iconMissing ?? "no icon found" },
   };
 }

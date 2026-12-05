@@ -12,6 +12,7 @@ import { chromeWebStoreHeld, chromeWebStoreHeldSentence, chromeWebStoreMdOf } fr
 import { STORE_MD_FILENAME } from "./store-md";
 import { STORE_FIELDS, listingForStore, parseStoreMdListing, type ListingField, type ListingStore, type StoreMdPrivacy, type UnreadLine } from "./store-md-listing";
 import { localizedListingFor, type LocalizedListing } from "./store-md-locales";
+import { storeMdLeftovers } from "./store-md-leftovers";
 import { storeMdOverLimitOf, type StoreMdOverLimit } from "./store-md-over-limit";
 import { screenshotsLineSentence } from "./store-md-screenshots";
 import { factOf, storeMdFileOf, type IconOrigin, type IconStale, type LocalIcon, type ProjectFacts } from "./submit-facts";
@@ -44,6 +45,7 @@ export interface LocalListing {
   screenshotsNamed?: number;
   pasteLines?: PasteLines;
   localized?: LocalizedListing;
+  reviewRisks?: string[];
 }
 
 export type LocalListingRead = LocalListing | { problem: string } | null;
@@ -77,6 +79,8 @@ export function localListingOf(
   const screenshotsLine = parsed.screenshotsLine && !screenshots?.length ? screenshotsLineSentence(parsed.screenshotsLine, parsed.screenshotFiles ?? 0) : "";
 
   if ("icon" in icon) patch.icons = [icon.icon];
+
+  const reviewRisks = storeMdLeftovers(parsed, store, project.manifestRequests ?? null, "icon" in icon ? { sha256: icon.icon.sha256, file: icon.origin.file } : null);
   if (screenshots?.length) patch.screenshots = screenshots;
 
   return {
@@ -96,5 +100,6 @@ export function localListingOf(
     ...(localized.localized ? { localized: localized.localized } : {}),
     ...("icon" in icon ? { icon: icon.origin } : { iconMissing: icon.missing }),
     ...("stale" in icon && icon.stale ? { iconStale: icon.stale } : {}),
+    ...(reviewRisks.length ? { reviewRisks } : {}),
   };
 }
