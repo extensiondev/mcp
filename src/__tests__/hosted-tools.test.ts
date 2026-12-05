@@ -6,6 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -241,6 +242,114 @@ describe("the forwarder", () => {
     const blocked = JSON.parse(await forwardCall("extension_submit", { action: "sync-listing", browsers: ["chrome", "firefox"], projectPath: project }, async () => "local", { ...FORWARDING, platform: "darwin", guideFirstListing: shut }));
 
     expect(blocked.value.notSynced[0].guidedFill).toEqual({ opened: false, note: `No guided window was opened, since the chrome first listing is not ready yet: ${NOT_READY}` });
+
+    const OFF = "Chrome Web Store is turned off for this project: turn it on with extension_submit {action: \"configure-store\", store: \"chrome\", storeSettings: {enabled: true}}.";
+
+    stubLane([synced(), JSON.parse(envelopeOf({ ok: false, command: "extension_submit", status: "first-submission-blocked", error: { code: "E_BAD_REQUEST", message: NOT_READY }, value: { action: "first-submission", store: "chrome", project: "acme/web", state: "blocked", blockedBy: [{ id: "store.enabled", label: "Chrome Web Store enabled on the project", fix: OFF }] } }))]);
+
+    const off = JSON.parse(await forwardCall("extension_submit", { action: "sync-listing", browsers: ["chrome", "firefox"], projectPath: project }, async () => "local", { ...FORWARDING, platform: "darwin", guideFirstListing: shut }));
+    const offSay: string = off.value.nextStep.say;
+    const [firstSentence] = offSay.split(". ");
+
+    expect(off.value.sayToPerson.startsWith(offSay)).toBe(true);
+    expect(firstSentence!.indexOf('action: "configure-store", store: "chrome", storeSettings: {enabled: true}')).toBeGreaterThan(-1);
+    expect(firstSentence!.indexOf('action: "first-submission", store: "chrome", project: "acme/web"')).toBeGreaterThan(firstSentence!.indexOf("configure-store"));
+  });
+
+  it("1553: every answer that would hand the person the first-listing dashboard steps leads with the guided window, after the store switch and a build of the current source", async () => {
+    const HAND = "Create the item once on the Chrome Web Store dashboard. Download chrome.zip of build a7fe956 at https://acme.extension.dev/web/builds/a7fe956/chrome.zip; upload it once as the item's first package. Then paste the item's dashboard address on the project's store settings page.";
+    const LINK = `One step is yours, once: create the item in the Chrome Web Store dashboard at https://chrome.google.com/webstore/devconsole. ${HAND}`;
+    const stale = { read: ["a7fe956"], head: "b765693", say: "chrome: the package checks read build a7fe956; HEAD b765693 has no platform build yet; build it with extension_builds_act action:\"rebuild\" so the package checks read it." };
+    const preflight = (packageBuild?: unknown) => JSON.parse(envelopeOf({ ok: true, command: "extension_submit", status: "preflight-read", value: { action: "preflight", project: "acme/web", stores: { chrome: { ...(packageBuild ? { packageBuild } : {}), requirements: { items: [{ id: "chrome.item", status: "missing", how: HAND }, { id: "chrome.icon", status: "have", how: "" }] } } }, sayToPerson: `Chrome is one step from a draft. ${LINK}`, nextStep: { kind: "link-item", say: LINK, url: "https://console.extension.dev/acme/web/settings/stores?connect=chrome" } }, hint: "Say value.sayToPerson." }));
+    const WINDOW = 'extension_submit {action: "first-submission", store: "chrome", project: "acme/web"} opens the guided Chrome Web Store window';
+    const ask = async (args: Record<string, unknown>) => JSON.parse(await forwardCall("extension_submit", args, async () => "local", { ...FORWARDING, platform: "darwin" }));
+
+    stubLane([preflight()]);
+    const read = await ask({ action: "preflight", browsers: ["chrome"], project: "acme/web" });
+
+    expect(read.value.nextStep).toMatchObject({ kind: "dashboard", url: null });
+    expect(read.value.nextStep.say.startsWith(`Next I open the guided window: ${WINDOW}`)).toBe(true);
+    expect(read.value.sayToPerson.startsWith(read.value.nextStep.say)).toBe(true);
+    expect(read.value.sayToPerson).toContain("Chrome is one step from a draft.");
+    expect(read.value.stores.chrome.requirements.items[0].how.startsWith(WINDOW)).toBe(true);
+    expect(JSON.stringify(read)).not.toMatch(/paste the item|Create the item once|upload it once/);
+
+    stubLane([preflight(stale)]);
+    const behind = await ask({ action: "preflight", browsers: ["chrome"], project: "acme/web" });
+
+    expect(behind.value.nextStep.say.startsWith("First build the current source, since the package checks read build a7fe956; HEAD b765693 has no platform build yet")).toBe(true);
+    expect(behind.value.nextStep.say.indexOf(WINDOW)).toBeGreaterThan(behind.value.nextStep.say.indexOf("rebuild"));
+
+    stubLane([JSON.parse(envelopeOf({ ok: true, command: "extension_builds", status: "fetched", value: { project: "acme/web", build: { id: "b765693", status: "completed" } }, hint: "Build b765693 completed." }))]);
+    const built = JSON.parse(await forwardCall("extension_builds", { action: "get", buildId: "b765693", project: "acme/web" }, async () => "local", FORWARDING));
+
+    expect(built.value.nextSteps).toEqual(['extension_submit {action: "first-submission", store: "chrome", project: "acme/web"}']);
+    expect(built.hint).toContain("Once this build completes, extension_submit {action: \"first-submission\"");
+
+    stubLane([JSON.parse(envelopeOf({ ok: false, command: "extension_submit", status: "store-item-not-linked", error: { code: "E_PLATFORM", message: "No Chrome Web Store item is linked to this project yet." }, value: { browsers: ["chrome"], sayToPerson: LINK, nextStep: { kind: "link-item", say: "Say value.sayToPerson.", url: null } }, hint: "Say value.sayToPerson to the owner as it is." }))]);
+    const refused = await ask({ action: "submit", browsers: ["chrome"], buildSha: "b765693", project: "acme/web", dryRun: false });
+
+    expect(refused.value.sayToPerson.startsWith(`Next I open the guided window: ${WINDOW}`)).toBe(true);
+    expect(refused.value.sayToPerson).not.toContain("paste the item");
+    expect(refused.hint.startsWith('Call extension_submit {action: "first-submission", store: "chrome", project: "acme/web"} yourself')).toBe(true);
+
+    const configured = JSON.parse(envelopeOf({ ok: true, command: "extension_submit", status: "store-configured", value: { action: "configure-store", store: "chrome", project: "acme/web", sayToPerson: "The chrome store settings are saved: enabled. Say preflight and I read the store's readiness now.", nextStep: { kind: "preflight", say: "Say preflight.", url: null } }, hint: "Saved." }));
+
+    const sheet = (status: string, value: Record<string, unknown> = {}) => {
+      const shown = { command: "extension_submit", status, value: { action: "first-submission", store: "chrome", project: "acme/web", ...value } };
+
+      return JSON.parse(status === "first-submission-blocked" ? envelopeOf({ ...shown, ok: false, error: { code: "E_BAD_REQUEST", message: "Not ready." } }) : envelopeOf({ ...shown, ok: true }));
+    };
+
+    const turnOn = { action: "configure-store", store: "chrome", project: "acme/web", storeSettings: { enabled: true } };
+
+    const { lane } = stubLane([configured, sheet("first-submission-to-do")]);
+    const on = await ask(turnOn);
+
+    expect(lane()[1]!.body.args).toMatchObject({ action: "first-submission", store: "chrome", project: "acme/web", waitSeconds: 0 });
+    expect(on.value.nextStep.say.startsWith(`Next I open the guided window: ${WINDOW}`)).toBe(true);
+    expect(on.value.sayToPerson.startsWith(on.value.nextStep.say)).toBe(true);
+    expect(on.value.sayToPerson).not.toContain("Say preflight");
+
+    stubLane([configured, sheet("first-submission-blocked", { blockedBy: [{ id: "store.credentials_present", label: "Chrome Web Store key connected", fix: "No Chrome Web Store key is connected: connect it with extension_submit {action: \"connect\", store: \"chrome\"}." }] })]);
+    const keyless = await ask(turnOn);
+
+    expect(keyless.value.nextStep.kind).toBe("configure");
+    expect(keyless.value.nextStep.say.indexOf(WINDOW)).toBeGreaterThan(keyless.value.nextStep.say.indexOf('action: "connect"'));
+
+    stubLane([configured, sheet("first-submission-done")]);
+    expect((await ask(turnOn)).value.nextStep.kind).toBe("preflight");
+  });
+
+  it("1553: a first-submission call opens no window on a build older than the source, and leads with building it", async () => {
+    const project = path.join(tmp, "behind");
+    fs.mkdirSync(project, { recursive: true });
+    fs.writeFileSync(path.join(project, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "x", version: "1.0.0" }));
+    for (const args of [["init", "-q"], ["-c", "user.email=a@b.c", "-c", "user.name=a", "commit", "-q", "--allow-empty", "-m", "x"]]) execFileSync("git", args, { cwd: project });
+    const todo = JSON.parse(envelopeOf({ ok: true, command: "extension_submit", status: "first-submission-to-do", value: { action: "first-submission", store: "chrome", project: "acme/web", pageUrl: "https://console.extension.dev/acme/web/submissions/chrome" } }));
+    const read = (packageBuild?: unknown) => JSON.parse(envelopeOf({ ok: true, command: "extension_submit", status: "preflight-read", value: { action: "preflight", stores: { chrome: packageBuild ? { packageBuild } : {} } } }));
+    const handed: unknown[] = [];
+
+    const guideFirstListing = async (answer: string) => {
+      handed.push(JSON.parse(answer));
+
+      return envelopeOf({ ok: true, command: "extension_submit", status: "first-listing-guided", value: { store: "chrome" } });
+    };
+
+    const ask = async () => JSON.parse(await forwardCall("extension_submit", { action: "first-submission", store: "chrome", project: "acme/web", projectPath: project }, async () => "local", { ...FORWARDING, platform: "darwin", guideFirstListing }));
+
+    const { lane } = stubLane([todo, read({ read: ["a7fe956"], head: "b765693", say: "chrome: the package checks read build a7fe956; HEAD b765693 has no platform build yet; build it with extension_builds_act action:\"rebuild\" so the package checks read it." })]);
+    const behind = await ask();
+
+    expect(lane()[1]!.body.args).toMatchObject({ action: "preflight", browsers: ["chrome"], project: "acme/web" });
+    expect(behind).toMatchObject({ status: "first-submission-build-first", value: { opened: false } });
+    expect(behind.value.nextStep.say.startsWith("First build the current source, since the package checks read build a7fe956")).toBe(true);
+    expect(handed).toEqual([]);
+
+    stubLane([todo, read({ read: ["a7fe956"], head: "b765693", say: "chrome: the package checks read build a7fe956; HEAD b765693 changes docs only and a7fe956, the newest build, carries the same package." })]);
+
+    expect((await ask()).status).toBe("first-listing-guided");
+    expect(handed).toHaveLength(1);
   });
 
   it("1230: hands an Edge store logo sync-listing left open to the guided first listing, and leaves it alone once the product was published", async () => {

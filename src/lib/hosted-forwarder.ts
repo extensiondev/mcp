@@ -34,6 +34,7 @@ import { bearerFetch, unreachedBy } from "./platform-fetch";
 import { PROJECT_HEADER } from "./request-fetch";
 import { identityHeaders } from "./session-identity";
 import { readSharedPreviews } from "./share-record";
+import { WINDOW_BUILD_FIRST_STATUS, blockedRowsOf, blockedWindowStep, forgetWindowAfterBuild, guidedWindowCall, guidedWindowStep, isWindowStore, rememberWindowAfterBuild, staleBuildClause, withGuidedWindow, withWindowAfterBuild, type BlockedRow } from "./guided-window-step";
 import { listingFillable, workspaceConnectAnswer } from "./store-connection";
 import { forwardSubmitFacts, imagesTheLaneWants, labeledScreenshots, withProjectRoot, type ForwardFactsArgs, type WantedImage } from "./submit-facts-forward";
 import { clientProjectPathNote, clientHoldsNoFolder, storeMdSourceNote, withClientProjectPath } from "./submit-facts-local";
@@ -183,18 +184,84 @@ async function guidedProjectConnect(command: string, args: Args, shown: Args, de
   return status === GUIDED_STATUS || status === CONNECTED_STATUS ? answer : null;
 }
 
-async function guidedFirstListing(command: string, args: Args, shown: Args, deps: ForwarderDeps): Promise<string | null> {
-  if (command !== "extension_submit" || actionOf(args, "") !== "first-submission" || Number(args.waitSeconds ?? 0) > 0) return null;
+const GUIDED_LISTING_STATUS = "first-listing-guided";
+
+const FIRST_SUBMISSION_BLOCKED = "first-submission-blocked";
+
+const FIRST_SUBMISSION_WAITING = new Set(["first-submission-to-do", "first-submission-waiting"]);
+
+async function guidedFirstListing(call: LaneCall, args: Args, shown: Args, deps: ForwarderDeps): Promise<string | null> {
+  if (call.command !== "extension_submit" || actionOf(args, "") !== "first-submission" || Number(args.waitSeconds ?? 0) > 0) return null;
 
   const guide = deps.guideFirstListing ?? (registeredKernelHooks().includes("guideFirstListing") ? kernelHook("guideFirstListing") : undefined);
   if (!guide) return null;
 
-  return guide(JSON.stringify(shown), args);
+  const stale = await buildFirstAnswer(call, args, shown);
+  if (stale) return laneEnvelope(call.command, stale, deps);
+
+  const answer = await guide(JSON.stringify(shown), args);
+  const value = shown.value && typeof shown.value === "object" ? (shown.value as Args) : {};
+
+  if (laneStatus(readAnswer(answer ?? "")) === GUIDED_LISTING_STATUS) forgetWindowAfterBuild(text(value.project));
+
+  return answer;
 }
 
-const GUIDED_LISTING_STATUS = "first-listing-guided";
+/* @invariant THE GUIDED WINDOW UPLOADS THE CURRENT BUILD, NEVER AN OLDER ONE
+ * (MCP ledgers 1549 and 1553). Before a first-submission call opens the
+ * window for a project whose HEAD this machine read, it reads that store's
+ * preflight once; when its packageBuild says the newest platform build is
+ * older than HEAD, nothing opens and the answer leads with building the
+ * current source, then the window call, which then uploads that build.
+ */
+async function buildFirstAnswer(call: LaneCall, args: Args, shown: Args): Promise<Args | null> {
+  const value = shown.value && typeof shown.value === "object" ? (shown.value as Args) : null;
+  const store = text(value?.store);
+  const project = text(value?.project);
 
-const FIRST_SUBMISSION_BLOCKED = "first-submission-blocked";
+  if (!value || !isWindowStore(store) || !project || !FIRST_SUBMISSION_WAITING.has(laneStatus(shown))) return null;
+
+  const ask: Args = { action: "preflight", browsers: [store], project, ...(text(args.api) ? { api: text(args.api) } : {}) };
+  const local = withClientProjectPath("extension_submit", { ...ask, ...(text(args.projectPath) ? { projectPath: text(args.projectPath) } : {}) });
+  if (!text(local.projectPath)) return null;
+
+  const facts = await forwardSubmitFacts(local as ForwardFactsArgs);
+  if (!facts.project.gitHead) return null;
+
+  const read = await askLane({ ...call, reads: true, key: crypto.randomBytes(24).toString("base64url"), sent: hostedArgs(ask, { facts }, call.session.resource) });
+  if (read.kind !== "answer") return null;
+
+  const preflight = takeMemory(call.session.resource, read.body) as Args;
+  const stores = preflight.value && typeof preflight.value === "object" ? ((preflight.value as Args).stores as Args | undefined) : undefined;
+  const row = stores && typeof stores[store] === "object" ? (stores[store] as Args) : null;
+  const first = staleBuildClause(row?.packageBuild);
+  if (!first) return null;
+
+  const step = guidedWindowStep(store, { project, first });
+  const kept = Object.fromEntries(Object.entries(value).filter(([key]) => !["opened", "openedNote", "openPages", "nextStep", "sayToPerson"].includes(key)));
+
+  rememberWindowAfterBuild(project, store, true);
+
+  return {
+    ok: true,
+    command: call.command,
+    status: WINDOW_BUILD_FIRST_STATUS,
+    value: { ...kept, opened: false, packageBuild: row!.packageBuild, sayToPerson: step.say, nextStep: step },
+    hint: `No window was opened, so the item is not created from the older build. Run the build value.nextStep names first; once it completes, call ${guidedWindowCall(store, project)} again and it uploads that build.`,
+  };
+}
+
+function windowedAnswer(command: string, args: Args, body: Args): Args {
+  if (command !== "extension_submit" && command !== "extension_submit_check") return body;
+  if (actionOf(args, "") !== "first-submission") return withGuidedWindow(body, args);
+
+  const value = body.value && typeof body.value === "object" ? (body.value as Args) : null;
+  const store = text(value?.store);
+  const rows = blockedRowsOf(value);
+  const step = value && isWindowStore(store) && laneStatus(body) === FIRST_SUBMISSION_BLOCKED && rows[0]?.id === "store.enabled" ? blockedWindowStep(store, text(value.project), rows) : null;
+
+  return step ? { ...body, value: { ...value, nextStep: step } } : body;
+}
 
 function storesToFill(value: Args): Array<"chrome" | "edge"> {
   const gaps = Array.isArray(value.notSynced) ? (value.notSynced as Args[]) : [];
@@ -228,8 +295,9 @@ async function guidedFillOf(call: LaneCall, args: Args, store: "chrome" | "edge"
     const error = sheet.ok === false && sheet.error && typeof sheet.error === "object" ? text((sheet.error as Args).message) : "";
     const why = laneStatus(sheet) === FIRST_SUBMISSION_BLOCKED ? `the ${store} first listing is not ready yet` : `the ${store} first-submission sheet could not be read`;
     const note = error ? `No guided window was opened, since ${why}: ${error}` : "";
+    const blocked = laneStatus(sheet) === FIRST_SUBMISSION_BLOCKED ? blockedRowsOf(sheetValue) : [];
 
-    return note ? { hint: note, guidedFill: { opened: false, note } } : null;
+    return note ? { hint: note, guidedFill: { opened: false, note }, ...(blocked.length ? { blocked } : {}) } : null;
   }
 
   let guided: Args;
@@ -292,6 +360,8 @@ async function guidedListingFill(call: LaneCall, args: Args, shown: Args, deps: 
   const gaps = Array.isArray(value.notSynced) ? (value.notSynced as Args[]) : [];
   const stores = value.stores && typeof value.stores === "object" ? (value.stores as Args) : {};
   const edgeRow = stores.edge && typeof stores.edge === "object" ? (stores.edge as Args) : null;
+  const held = (["chrome", "edge"] as const).find((store) => Array.isArray(fills[store]?.blocked));
+  const step = held ? blockedWindowStep(held, project, fills[held]!.blocked as BlockedRow[]) : null;
 
   return {
     ...shown,
@@ -299,9 +369,46 @@ async function guidedListingFill(call: LaneCall, args: Args, shown: Args, deps: 
       ...value,
       ...(fills.chrome ? { notSynced: gaps.map((gap) => (text(gap?.store) === "chrome" ? { ...gap, guidedFill: fills.chrome!.guidedFill } : gap)) } : {}),
       ...(fills.edge && edgeRow ? { stores: { ...stores, edge: { ...edgeRow, guidedFill: fills.edge.guidedFill } } } : {}),
+      ...(step ? { nextStep: step, sayToPerson: [step.say, text(value.sayToPerson)].filter(Boolean).join(" ") } : {}),
     },
-    hint: [text(fills.chrome?.hint), text(fills.edge?.hint), text(shown.hint)].filter(Boolean).join(" "),
+    hint: [step ? `Say value.sayToPerson; ${step.say}` : "", text(fills.chrome?.hint), text(fills.edge?.hint), text(shown.hint)].filter(Boolean).join(" "),
   };
+}
+
+/* @invariant TURNING A STORE ON HANDS STRAIGHT TO ITS GUIDED WINDOW (MCP
+ * ledger 1553). On 2026-12-05 configure-store turned Chrome on and answered
+ * "Say preflight", and the guided window was never offered. A configure-store
+ * that turns on a store with a guided window reads that store's
+ * first-submission sheet once: while the first listing is still to do, the
+ * window call is the next step; when the window's own check finds a row red,
+ * that row and then the window are. A store whose item exists keeps the
+ * answer as the lane gave it.
+ */
+async function enabledStoreWindow(call: LaneCall, args: Args, shown: Args): Promise<Args | null> {
+  const store = text(args.store).toLowerCase();
+  const settings = args.storeSettings && typeof args.storeSettings === "object" ? (args.storeSettings as Args) : {};
+  const value = shown.value && typeof shown.value === "object" ? (shown.value as Args) : null;
+  const project = text(value?.project) || text(args.project);
+
+  if (call.command !== "extension_submit" || actionOf(args, "") !== "configure-store" || settings.enabled !== true || !isWindowStore(store) || laneStatus(shown) !== "store-configured" || !value || !project) return null;
+
+  const ask: Args = { action: "first-submission", store, project, waitSeconds: 0, ...(text(args.api) ? { api: text(args.api) } : {}) };
+  const read = await askLane({ ...call, reads: true, key: crypto.randomBytes(24).toString("base64url"), sent: hostedArgs(ask, sentFactsOf(call.sent), call.session.resource) });
+  if (read.kind !== "answer") return null;
+
+  const sheet = takeMemory(call.session.resource, read.body);
+  const status = laneStatus(sheet);
+  const step = FIRST_SUBMISSION_WAITING.has(status)
+    ? guidedWindowStep(store, { project })
+    : status === FIRST_SUBMISSION_BLOCKED
+      ? blockedWindowStep(store, project, blockedRowsOf((sheet as Args).value))
+      : null;
+
+  if (!step) return null;
+
+  const said = text(value.sayToPerson).replace(/\s*Say preflight and I read the store's readiness now\./, "");
+
+  return { ...shown, value: { ...value, sayToPerson: [step.say, said].filter(Boolean).join(" "), nextStep: step }, hint: [`Say value.sayToPerson, then follow value.nextStep: ${step.say}`, text(shown.hint)].filter(Boolean).join(" ") };
 }
 
 /* @invariant AN ASK-ONLY CALL REACHES THE LANE UNDER THE ASK-ONLY TOOL'S NAME,
@@ -321,8 +428,6 @@ const reading =
   (fallback: string, ...actions: string[]) =>
   (args: Args): boolean =>
     actions.includes(actionOf(args, fallback));
-
-const FIRST_SUBMISSION_WAITING = new Set(["first-submission-to-do", "first-submission-waiting"]);
 
 function firstSubmissionWaitRereads(args: Args, body: Args): boolean {
   return actionOf(args, "") === "first-submission" && Number(args.waitSeconds ?? 0) > 0 && FIRST_SUBMISSION_WAITING.has(laneStatus(body));
@@ -794,7 +899,7 @@ export async function forwardCall(command: string, given: Args, local: (args: Ar
 
   const session: ForwardSession = { api: checked.base, login: login.token, project: refOf(login.ref), resource, ...(deps.fetchImpl ? { fetchImpl: deps.fetchImpl } : {}) };
   const ranHere = startsHere ? await withForwardSession(session, () => local(args)) : null;
-  const answer = ranHere === null ? await forwardedAnswer({ command, tool, rule, args, session }, local, deps) : rule.resumesWhereStarted ? rememberStart(checked.base, args, "session", ranHere) : ranHere;
+  const answer = withWindowAfterBuild(command, args, ranHere === null ? await forwardedAnswer({ command, tool, rule, args, session }, local, deps) : rule.resumesWhereStarted ? rememberStart(checked.base, args, "session", ranHere) : ranHere);
   const answered = readAnswer(answer);
   const closed = CLOSED_STATUSES.includes(text(answered?.status));
   if (!answered || (!closed && !(command === "extension_auth" && actionOf(args, "status") === "status"))) return answer;
@@ -997,17 +1102,18 @@ async function forwardedAnswer(asked: { command: string; tool: string; rule: For
 
   body = withOneNotice(body);
 
-  const shown = (rule.answered ? rule.answered(args, body) : body) as Args;
-  const guided = (await guidedProjectConnect(command, args, shown, deps)) ?? (await guidedFirstListing(command, args, shown, deps));
+  const relayed = windowedAnswer(command, args, (rule.answered ? rule.answered(args, body) : body) as Args);
+  const guided = (await guidedProjectConnect(command, args, relayed, deps)) ?? (await guidedFirstListing(call, args, relayed, deps));
   if (guided) return guided;
 
+  const shown = (await enabledStoreWindow(call, args, relayed)) ?? relayed;
   const filled = await guidedListingFill(call, args, shown, deps);
   if (filled) return laneEnvelope(command, filled, deps);
 
   const opening = openLanePages(shown, deps);
   const retold = opening.unopened ? await retoldUnopened(call, shaped, facts, shown, opening.unopened) : null;
 
-  return laneEnvelope(command, (retold ? ((rule.answered ? rule.answered(args, retold) : retold) as Args) : (opening.body as Args)), deps);
+  return laneEnvelope(command, (retold ? windowedAnswer(command, args, (rule.answered ? rule.answered(args, retold) : retold) as Args) : (opening.body as Args)), deps);
 }
 
 export function forwardable<T extends ToolModule>(module: T, deps: ForwarderDeps = {}): T {
