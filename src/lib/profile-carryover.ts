@@ -12,6 +12,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { findSessionInfo } from "./process-manager";
+import { gatedToolPointer } from "./tool-policy";
 import {
   EXTENSION_CONFIG_FILENAMES,
   PERSISTED_PROFILE_DIR_NAME,
@@ -164,10 +165,17 @@ export function profileReusedAt(
   return snapped ?? heldBefore(key, launchedAt);
 }
 
-export function reusedProfileNote(profilePath?: unknown): string {
-  const where = typeof profilePath === "string" && profilePath.trim() ? ` (${profilePath})` : "";
+export const STORAGE_BY_EVAL = 'extension_eval {context: "background", expression: "chrome.storage.local.get(null)"}';
 
-  return `Not a fresh start: this session runs on a browser profile that already held state from an earlier run${where}. The extension's chrome.storage, the permissions it was granted and any restored tabs all come from that earlier run, so read storage with extension_storage_read before acting on a toggle, a setting or a first-run assumption (clicking a toggle that is already on turns it off). extension_inspect with no target ranks whatever is open and can land on a restored tab; it flags this session as profileReused for that reason. Pass url, or open the surface you mean with extension_open, before reading anything.`;
+export function reusedProfileNote(profilePath?: unknown, session: { allowEval?: boolean } = {}): string {
+  const where = typeof profilePath === "string" && profilePath.trim() ? ` (${profilePath})` : "";
+  const read = gatedToolPointer("extension_storage_read", {
+    listed: "extension_storage_read reads it.",
+    instead: session.allowEval ? `${STORAGE_BY_EVAL} reads it on this session, which has allowEval on.` : null,
+    does: "reads it without eval",
+  });
+
+  return `Not a fresh start: this session runs on a browser profile that already held state from an earlier run${where}. The extension's chrome.storage, the permissions it was granted and any restored tabs all come from that earlier run, so read storage before acting on a toggle, a setting or a first-run assumption (clicking a toggle that is already on turns it off). ${read} extension_inspect with no target ranks whatever is open and can land on a restored tab; it flags this session as profileReused for that reason. Pass url, or open the surface you mean with extension_open, before reading anything.`;
 }
 
 export function sessionProfileReused(

@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { HOSTED_FEATURE_GROUP, TOOL_POLICY, isToolListed, type ServerOptions } from "./tool-policy";
+import { HOSTED_FEATURE_GROUP, TOOL_POLICY, featuresFlagFor, isToolListed, type ServerOptions } from "./tool-policy";
 import { fenceUntrusted } from "./untrusted-fence";
 
 import type { ToolFrame } from "./server-reload";
@@ -49,13 +49,18 @@ const callable = (name: string, options: ServerOptions): boolean => isToolListed
 
 const unlistedTools = (options: ServerOptions): string[] => POLICY_TOOLS().filter((name) => !callable(name, options));
 
-function hiddenBy(name: string, options: ServerOptions): { word: string; how: string } {
+function hiddenBy(name: string, options: ServerOptions): { word: string; how: string; mark: string } {
   const group = TOOL_POLICY[name]!.group;
 
-  if (group === HOSTED_FEATURE_GROUP) return { word: "hosted", how: "only the hosted MCP server lists it" };
-  if (!options.features.includes(group)) return { word: group, how: `add ${group} to --features in this server's MCP config to list it` };
+  if (group === HOSTED_FEATURE_GROUP) return { word: "hosted", how: "only the hosted MCP server lists it", mark: "only the hosted MCP server lists it" };
 
-  return { word: "shipping", how: "this server runs with --no-ship, which hides it" };
+  if (!options.features.includes(group)) {
+    const flag = featuresFlagFor(group, options);
+
+    return { word: group, how: `start this server with ${flag} to list it`, mark: flag };
+  }
+
+  return { word: "shipping", how: "this server runs with --no-ship, which hides it", mark: "this server runs with --no-ship, which hides it" };
 }
 
 const toolPattern = (names: string[]): RegExp => new RegExp(`\\b(?:${names.join("|")})\\b`, "g");
@@ -97,8 +102,8 @@ export function withoutUnlistedTools(text: string, command: string, options: Ser
   const explained = new Set<string>();
 
   return waited.replace(toolPattern(unlisted), (name: string, offset: number) => {
-    const { word, how } = hiddenBy(name, options);
-    if (quoted(waited, offset, name) || waited.includes(how.replace(/ to list it$/, ""))) return name;
+    const { word, how, mark } = hiddenBy(name, options);
+    if (quoted(waited, offset, name) || waited.includes(mark)) return name;
 
     const said = `the ${word} ${shortName(name)} tool${explained.has(how) ? "" : ` (${how})`}`;
     explained.add(how);

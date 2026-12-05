@@ -436,8 +436,29 @@ export function toolListed(name: string): boolean {
   return isToolListed(name, activeServerOptions);
 }
 
+export function featuresFlagFor(group: FeatureGroup, options: ServerOptions): string {
+  return `--features=${FEATURE_GROUPS.filter((name) => name === group || options.features.includes(name)).join(",")}`;
+}
+
 export function featuresFlagWith(group: FeatureGroup): string {
-  return `--features=${FEATURE_GROUPS.filter((name) => name === group || activeServerOptions.features.includes(name)).join(",")}`;
+  return featuresFlagFor(group, activeServerOptions);
+}
+
+/* @invariant A HINT THAT POINTS AT A FEATURE-GATED TOOL FOLLOWS ONE RULE.
+ * A listed tool is named by its name; when a listed tool already does the
+ * job (extension_eval reading chrome.storage with allowEval on), that call
+ * is named instead; otherwise one sentence gives the exact --features value
+ * that lists the tool. A profileReused warning sent the agent to "the extras
+ * storage read tool (add extras to --features ...)" while extension_eval
+ * could read storage on the same session (ledger 1548).
+ */
+export function gatedToolPointer(tool: string, said: { listed: string; does: string; instead?: string | null }): string {
+  if (toolListed(tool)) return said.listed;
+  if (said.instead) return said.instead;
+
+  const group = TOOL_POLICY[tool]?.group ?? "extras";
+
+  return `${tool} ${said.does}, and it is in the ${group} feature group this server was started without: start it with ${featuresFlagWith(group)} (or ${FEATURES_ENV}) to list it.`;
 }
 
 export function platformListed(): boolean {
@@ -455,7 +476,7 @@ export function disabledToolEnvelope(
   const needs: FeatureGroup = policy.platformWhen?.(args) ? "platform" : policy.group;
 
   if (!options.features.includes(needs)) {
-    const add = `--features=${FEATURE_GROUPS.filter((group) => group === needs || options.features.includes(group)).join(",")}`;
+    const add = featuresFlagFor(needs, options);
 
     return envelope({
       ok: false,

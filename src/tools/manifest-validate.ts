@@ -20,7 +20,7 @@ import { geckoIdWarning, proposedGeckoId } from "../lib/firefox-addon-id";
 import { chromeThemeRefusalLines } from "../lib/vendor/chrome-theme/chrome-theme-validate";
 import { chromiumRefusedKeys } from "../lib/chromium-manifest-load";
 import { findProjectManifest, readManifestFile } from "../lib/manifest-path";
-import { toolListed } from "../lib/tool-policy";
+import { gatedToolPointer } from "../lib/tool-policy";
 import { storeMdPath } from "../lib/session-paths";
 import { LISTING_STORES, parseStoreMdListing, type ListingStore } from "../lib/store-md-listing";
 import { manifestRequestsOf } from "../lib/store-md-justifications";
@@ -1166,8 +1166,9 @@ export async function handler(args: {
   result.valid = result.errors.length === 0;
 
   const isTheme = [chromiumManifest, ...effectiveByBrowser.values()].some((view) => Boolean(view.theme) && typeof view.theme === "object");
+  const themeTarget = manifestPath ? `manifestPath "${path.resolve(manifestPath)}"` : "the same manifest object";
   const themeStep = isTheme
-    ? `This is a theme manifest: extension_theme_verify with ${manifestPath ? `manifestPath "${path.resolve(manifestPath)}"` : "the same manifest object"} reads the colors Chromium paints from it and the keys it drops; ${toolListed("extension_theme_verify") ? "call it next." : "it is in the extras feature group, so add extras to --features in this server's MCP config, or ask the user to, then call it."}`
+    ? `This is a theme manifest: ${gatedToolPointer("extension_theme_verify", { listed: `extension_theme_verify with ${themeTarget} reads the colors Chromium paints from it and the keys it drops; call it next.`, does: `with ${themeTarget} reads the colors Chromium paints from it and the keys it drops` })}`
     : "";
 
   const refusedStep = result.refusedKeys?.length ? ` (the Chromium family refuses to load ${result.refusedKeys.join(", ")})` : "";

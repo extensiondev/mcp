@@ -499,7 +499,7 @@ export async function handler(
     deadStop,
     warnings: [
       profileReused && !args.noBrowser
-        ? `${reusedProfileNote(freshContract?.profilePath ?? carryover.profilePath)}${settled.copyId && !settled.keyId && !isGeckoFamily(browser) ? ` That carry-over does not reach this controlled copy: its id ${loaded.extensionId ?? settled.copyId} is its own, so its chrome.storage starts empty and it holds no grants from the plain build's runs.` : ""}`
+        ? `${reusedProfileNote(freshContract?.profilePath ?? carryover.profilePath, { allowEval })}${settled.copyId && !settled.keyId && !isGeckoFamily(browser) ? ` That carry-over does not reach this controlled copy: its id ${loaded.extensionId ?? settled.copyId} is its own, so its chrome.storage starts empty and it holds no grants from the plain build's runs.` : ""}`
         : null,
       ...sessionIdentityWarnings(settled, loaded, args.projectPath, browser),
       ...boot.warnings,

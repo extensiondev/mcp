@@ -8,7 +8,9 @@ import {
   PERSISTED_PROFILE_DIR_NAME,
   browserProfileRootDir,
 } from "../lib/session-paths";
-import { profileCarryoverBeforeLaunch } from "../lib/profile-carryover";
+import { frameWithoutUnlistedTools } from "../lib/listed-tools";
+import { profileCarryoverBeforeLaunch, reusedProfileNote } from "../lib/profile-carryover";
+import { DEFAULT_SERVER_OPTIONS, setServerOptions } from "../lib/tool-policy";
 
 const carriesOver = (...args: Parameters<typeof profileCarryoverBeforeLaunch>) =>
   profileCarryoverBeforeLaunch(...args).reused;
@@ -77,5 +79,28 @@ describe("profileCarryoverBeforeLaunch", () => {
 
   it("ignores an empty profile argument", () => {
     expect(carriesOver(tmpProject(), "chrome", "   ")).toBe(false);
+  });
+});
+
+describe("reusedProfileNote", () => {
+  const dispatched = (note: string): string =>
+    JSON.parse(frameWithoutUnlistedTools({ content: [{ type: "text", text: JSON.stringify({ ok: true, warnings: [note] }) }] }, "extension_dev", DEFAULT_SERVER_OPTIONS).content[0]!.text).warnings[0];
+
+  afterEach(() => setServerOptions(DEFAULT_SERVER_OPTIONS));
+
+  it("names the storage read that works on this session: the eval with allowEval on, else the exact flag that lists the extras tool, else the tool", () => {
+    const withEval = dispatched(reusedProfileNote("/p", { allowEval: true }));
+
+    expect(withEval).toContain('extension_eval {context: "background", expression: "chrome.storage.local.get(null)"} reads it on this session, which has allowEval on.');
+    expect(withEval).not.toContain("--features");
+    expect(withEval).not.toContain("storage read tool");
+
+    const withoutEval = dispatched(reusedProfileNote("/p"));
+
+    expect(withoutEval).toContain("extension_storage_read reads it without eval, and it is in the extras feature group this server was started without: start it with --features=local,extras (or EXTENSION_DEV_FEATURES) to list it.");
+    expect(withoutEval).not.toContain("storage read tool");
+
+    setServerOptions({ features: ["local", "extras"], noShip: false });
+    expect(reusedProfileNote("/p", { allowEval: true })).toContain("so read storage before acting on a toggle, a setting or a first-run assumption (clicking a toggle that is already on turns it off). extension_storage_read reads it.");
   });
 });

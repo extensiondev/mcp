@@ -637,7 +637,7 @@ export async function handler(
       logPath,
     },
     warnings: [
-      profileReused && !args.noBrowser ? reusedProfileNote(launchedProfile) : null,
+      profileReused && !args.noBrowser ? reusedProfileNote(launchedProfile, { allowEval: Boolean(args.allowEval) }) : null,
       portNote,
       portKeptNote,
       ...boot.warnings,

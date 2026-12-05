@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { describe, it, expect, vi, afterEach } from "vitest";
 
+import { frameWithoutUnlistedTools } from "../lib/listed-tools";
 import { DEFAULT_SERVER_OPTIONS, setServerOptions } from "../lib/tool-policy";
 import {
   browserFromCliArgs,
@@ -171,6 +172,7 @@ describe("build consumes the engine's persisted BuildSummary when the frame on s
       expect(result.ok).toBe(true);
       expect(result.hint).not.toContain("call extension_analyze");
       expect(result.hint).toContain("extension_analyze reads what is in it (sizes, entry points, store checks), and it is in the extras feature group this server was started without: start it with --features=local,platform,extras (or EXTENSION_DEV_FEATURES) to list it.");
+      expect(JSON.parse(frameWithoutUnlistedTools({ content: [{ type: "text", text: JSON.stringify(result) }] }, "extension_build", { features: ["local", "platform"], noShip: false }).content[0]!.text).hint).toBe(result.hint);
     } finally {
       setServerOptions(DEFAULT_SERVER_OPTIONS);
     }
