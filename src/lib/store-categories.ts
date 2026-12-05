@@ -149,6 +149,23 @@ export function chromeCategoryRefusal(names: readonly string[]): string | null {
   return `${choices}. ${group ? `The closest is ${pick}` : `For example ${pick}`}: write \`- Category: ${wrong} (Chrome: ${pick})\` to keep ${wrong} for the other stores`;
 }
 
+const PRODUCTIVITY = CHROME_CATEGORY_GROUPS.find((row) => row.group === "Productivity")!;
+
+export const STORE_MD_CATEGORY_EXAMPLE = `Productivity (Chrome: ${PRODUCTIVITY.closest}, Firefox: Other, Safari: Utilities)`;
+
+const TEMPLATE_CATEGORY_EXAMPLE = /Productivity \(Chrome Web Store,(\s+)Firefox Add-ons, Edge Add-ons\), Utilities \(App Store\)/;
+
+/* @invariant THE STORE.md EXAMPLE CATEGORY IS ONE EVERY STORE TAKES (MCP
+ * ledger 1550). The scaffold templates give Productivity for Chrome, which
+ * is only a group heading there, so the example an author copies is
+ * rewritten to the store note form the preflight reads: Productivity where
+ * Edge has it, the closest Chrome category, Firefox's Other and an App Store
+ * category.
+ */
+export function withStoreCategoryExample(content: string): string {
+  return content.replace(TEMPLATE_CATEGORY_EXAMPLE, (_match, gap: string) => STORE_MD_CATEGORY_EXAMPLE.replace(" Firefox:", `${gap}Firefox:`));
+}
+
 export function amoCategoriesOf(names: readonly string[]): string[] {
   return names.filter((name) => storeHasCategory("firefox", name));
 }

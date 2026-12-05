@@ -19,6 +19,7 @@ import { envelope } from "../lib/envelope";
 import { inputValidationError } from "../lib/validate-input";
 import { shellPath } from "../lib/shell-words";
 import { scaffoldScripts } from "../lib/scaffold-scripts";
+import { withStoreCategoryExample } from "../lib/store-categories";
 import { STORE_MD_FILENAME } from "../lib/store-md";
 import { STORE_MD_DRAFT_SENTENCE } from "../lib/store-md-words";
 import { detectPackageManager, noLockfileNote, writeScaffoldToolchainNote } from "../lib/store-md-toolchain";
@@ -76,6 +77,21 @@ function scaffoldEnginePin(projectPath: string): string | null {
   } catch {
     return null;
   }
+}
+
+function rewriteStoreCategoryExample(projectPath: string): void {
+  const file = path.join(projectPath, STORE_MD_FILENAME);
+
+  let content: string;
+
+  try {
+    content = fs.readFileSync(file, "utf8");
+  } catch {
+    return;
+  }
+
+  const next = withStoreCategoryExample(content);
+  if (next !== content) fs.writeFileSync(file, next);
 }
 
 export const schema = {
@@ -314,6 +330,7 @@ export async function handler(args: {
   const scripts = Object.fromEntries(
     scaffoldScripts(result.projectPath, packageManager).flatMap((script) => (script.writes ? [[script.name, script.writes]] : [])),
   );
+  rewriteStoreCategoryExample(result.projectPath);
   const reviewerNoteToolchain = await writeScaffoldToolchainNote(result.projectPath, packageManager);
   const addDev = (spec: string): string =>
     packageManager === "npm"

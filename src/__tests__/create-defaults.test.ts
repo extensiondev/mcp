@@ -8,6 +8,7 @@ import { ENGINE_BIN_ENV, ENGINE_DIR_ENV } from "../lib/engine-override";
 import { DEFAULT_SERVER_OPTIONS, setServerOptions } from "../lib/tool-policy";
 import { PINNED_COMMIT } from "../lib/template-artifact-source";
 import { parseStoreMd } from "../lib/store-md";
+import { listingForStore, parseStoreMdListing } from "../lib/store-md-listing";
 import { reviewerNoteBuildLine } from "../lib/store-md-toolchain";
 import { scaffoldScripts } from "./fixtures/scaffolder-answers";
 
@@ -25,6 +26,11 @@ const SAMPLE_STORE_MD = `# Store metadata
 ## Listing
 
 - Name: javascript
+- Category: TODO one per store, for example Productivity (Chrome Web Store,
+  Firefox Add-ons, Edge Add-ons), Utilities (App Store)
+  <!-- One category per store, the store names in parentheses stay out of
+  the value. One of them must be an App Store category (Productivity or
+  Utilities): Apple refuses an upload without a primary category. -->
 
 ## Firefox Add-ons
 
@@ -259,6 +265,26 @@ describe("extension_create defaultsApplied", () => {
     expect(result.value.reviewerNoteToolchain.sentence).toMatch(/: run bun install --frozen-lockfile, then bun run build:firefox\.$/);
     expect(storeMd).toContain("run bun install --frozen-lockfile, then bun run build:firefox.");
     expect(result.value.nextSteps.join(" ")).not.toContain("no lockfile");
+  });
+
+  it("1550: rewrites the template's example Category to one the preflight takes for every store", async () => {
+    withStoreMd = true;
+    scaffoldTarget = path.join(tmpDir(), "probe");
+
+    await create.handler({ projectName: "probe" });
+    const storeMd = fs.readFileSync(path.join(scaffoldTarget, "STORE.md"), "utf8");
+    const example = /- Category: TODO one per store, for example ([^<]*?)\n {2}<!--/.exec(storeMd)![1]!.replace(/\s+/g, " ");
+    const parsed = parseStoreMdListing(`## Listing\n\n- Category: ${example}\n`);
+
+    expect(example).toBe("Productivity (Chrome: Tools, Firefox: Other, Safari: Utilities)");
+    expect(storeMd.split("\n").every((line) => line.length <= 76)).toBe(true);
+
+    for (const [store, category] of [["chrome", "Tools"], ["edge", "Productivity"], ["firefox", "Other"], ["safari", "Utilities"]] as const) {
+      const read = listingForStore(parsed, store);
+
+      expect(read.listing.categories).toEqual([category]);
+      expect(read.unread.categories).toBeUndefined();
+    }
   });
 
   it("answers no reviewerNoteToolchain when the scaffold wrote no STORE.md", async () => {
