@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createInterface } from "node:readline";
 
 import { describe, it, expect, afterEach, afterAll } from "vitest";
 
@@ -391,17 +393,14 @@ describe("a ready contract that dates its own pids is believed before any stamp 
     "reads a live dev server as alive from the start time the engine reads off its own clock, as 4.1.40 stamps it on Windows",
     async () => {
       const projectPath = tmpProject();
-      const stampFile = path.join(projectPath, "own-clock.txt");
-      const script = `require("node:fs").writeFileSync(${JSON.stringify(stampFile)}, new Date(Date.now() - process.uptime() * 1000).toISOString()); setInterval(() => {}, 1000);`;
-      const child = spawn(process.execPath, ["-e", script], { detached: true, stdio: "ignore", windowsHide: true });
-      child.unref();
+      const script = `process.stdout.write(new Date(Date.now() - process.uptime() * 1000).toISOString() + "\\n"); setInterval(() => {}, 1000);`;
+      const child = spawn(process.execPath, ["-e", script], { detached: true, stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
       const serverPid = child.pid as number;
       holders.push(serverPid);
 
-      const deadline = Date.now() + 10_000;
-      while (!fs.existsSync(stampFile) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
-
-      const ownClock = fs.readFileSync(stampFile, "utf8");
+      const ownClock = (await once(createInterface({ input: child.stdout }), "line"))[0] as string;
+      child.stdout.destroy();
+      child.unref();
       const contract = readyContract("dev", "chrome", { pid: serverPid, pidStartedAt: ownClock });
 
       expect(contractPidStartedAt(projectPath, "chrome", contract, "engine")).toBe(ownClock);
