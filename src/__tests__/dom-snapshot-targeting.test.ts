@@ -75,6 +75,26 @@ describe("518: dom_snapshot opens a closed surface before reading it", () => {
     expect(result.warnings.join(" ")).toContain('opened it the way extension_open surface: "popup" does');
   });
 
+  it("says where a popup it opened rendered and that a tab-rendered one cannot see the person's active tab", async () => {
+    const asTab = () => JSON.stringify({ ok: true, command: "extension_open", status: "navigated", value: { renderedAsTab: { surface: "popup" }, target: { url: "moz-extension://abc/popup.html" } } });
+    const toolbar = () => JSON.stringify({ ok: true, command: "extension_open", status: "ok", value: { opened: "popup" } });
+
+    for (const [reply, renderedAs, words] of [
+      [asTab, "tab", "tabs.query({active: true, currentWindow: true}) answers this tab itself, not the page the person is on"],
+      [toolbar, "toolbar-popup", "opened by the extension's own openPopup call, not by the person's click"],
+    ] as const) {
+      engineAnswers.push(closedPopup, () => JSON.stringify({ ok: true, value: { count: 0 } }));
+      openReply = reply;
+
+      const result = JSON.parse(await evalTool.handler({ projectPath: "/p", browser: "firefox", context: "popup", expression: "1" }));
+      const warnings = result.warnings.join(" ");
+
+      expect(result.value).toMatchObject({ opened: true, renderedAs });
+      expect(warnings).toContain(words);
+      expect(warnings).toContain("ask the person to click the extension's toolbar button on their page");
+    }
+  });
+
   it("refuses with the open's own reason when the popup does not open, reading nothing twice", async () => {
     engineAnswers.push(closedPopup);
     openReply = () =>

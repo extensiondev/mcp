@@ -122,6 +122,37 @@ function stillClosedHint(request: OpenRequest, answer: Record<string, any>): str
   return `This call opened the ${request.surface.replace("-", " ")} (extension_open answered ${String(answer.status ?? "ok")}) and the read that followed still found it closed; a popup window closes when focus leaves it. Open it as a tab with extension_open surface: "${request.surface}", asTab: true and pass the targetId it answers.`;
 }
 
+/* @invariant A POPUP THIS SERVER OPENED SAYS WHERE IT RENDERED AND WHAT IT
+ * CANNOT SEE. A read that opened the popup answered opened: true, and the
+ * popup's host-gated call on the person's page failed with nothing to tell
+ * an extension bug from an artifact of how the server opened it (ledger
+ * 1541). A popup rendered as a tab answers an active-tab query with its own
+ * tab; one the openPopup call opened is the real toolbar popup but holds no
+ * activeTab grant. Either way the answer names the honest route: the
+ * person's click on the toolbar button, then the same read.
+ */
+function popupRendering(answer: Record<string, any>): { as: "tab" | "toolbar-popup"; words: string } {
+  const value = answer.value && typeof answer.value === "object" ? answer.value : {};
+  const warned = (Array.isArray(answer.warnings) ? answer.warnings : []).some((w: unknown) => /declares activeTab/.test(String(w)));
+  const grant = warned ? "" : " It holds no activeTab grant either, which only the person's click gives.";
+  const after = "To read the popup as the person sees it, ask the person to click the extension's toolbar button on their page, then read it again with the same call: a popup that is already open is read as it is, never reopened.";
+
+  if (value.renderedAsTab) {
+    const target = value.target ?? answer.target;
+    const where = typeof target?.url === "string" ? ` (${target.url})` : "";
+
+    return {
+      as: "tab",
+      words: `This popup was rendered as a tab${where}, not in the real toolbar popup, so it is not the real popup context: in it, tabs.query({active: true, currentWindow: true}) answers this tab itself, not the page the person is on.${grant} ${after}`,
+    };
+  }
+
+  return {
+    as: "toolbar-popup",
+    words: `This popup was opened by the extension's own openPopup call, not by the person's click: it is the real toolbar popup over the focused window, and its active-tab query sees the person's page.${grant} ${after}`,
+  };
+}
+
 export async function readOpeningIfClosed(read: () => Promise<string>, request: OpenRequest | null): Promise<string> {
   const first = await read();
   if (!request) return first;
@@ -145,6 +176,12 @@ export async function readOpeningIfClosed(read: () => Promise<string>, request: 
     frame,
     `The ${request.surface.replace("-", " ")} was closed, so this call opened it the way ${openCall(request)} does, then read it; value.opened says so${wrapped ? " and value.result holds what the read answered" : ""}.`,
   );
+
+  if (request.surface === "popup") {
+    const rendering = popupRendering(open.answer);
+    patchValue(frame, { renderedAs: rendering.as });
+    addWarning(frame, rendering.words);
+  }
 
   if (surfaceClosed(frame)) frame.hint = stillClosedHint(request, open.answer);
 
