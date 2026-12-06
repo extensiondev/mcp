@@ -39,6 +39,7 @@ import {
 import { recentErrorLogs } from "./doctor";
 import { jsonReadFailure } from "../lib/manifest-path";
 import { readUnpackedRefusal, unpackedRefusalLifted, unpackedRefusalSays, type UnpackedRefusal } from "../lib/unpacked-refusal";
+import { THEME_READY_SAYS, helperNewTabNote, projectIsTheme } from "../lib/theme-session";
 
 import type { ReadyContract } from "../lib/types";
 
@@ -309,6 +310,10 @@ export async function handler(args: {
           });
         }
 
+        if (!attached && projectIsTheme(args.projectPath, browser) && contractPidState(args.projectPath, browser, contract, "browser") !== "dead") {
+          return themeReadyAnswer(contract, { projectPath: args.projectPath, browser, budgetMs, elapsedMs: Date.now() - start, warnings: [clampNote, staleContractNote] });
+        }
+
         if (!attached && browserUpNotAttached(contract) && refusal === undefined) {
           refusal = await readUnpackedRefusal(args.projectPath, browser);
         }
@@ -523,4 +528,36 @@ function productionContractHint(code: unknown, command: "start" | "preview"): st
   }
 
   return `A ${command} session builds once and does not rebuild after a fix: fix the cause in value.errors, then call ${relaunch}.`;
+}
+
+function themeReadyAnswer(
+  contract: ReadyContract,
+  ctx: { projectPath: string; browser: string; budgetMs: number; elapsedMs: number; warnings: Array<string | null> },
+): string {
+  const newTab = helperNewTabNote(ctx.projectPath, ctx.browser);
+
+  return envelope({
+    ok: true,
+    command: schema.name,
+    status: "ready",
+    value: {
+      compiled: true,
+      browserAttached: false,
+      theme: true,
+      nothingToAttach: "a theme runs no code: it has no background and no page, so no executor ever attaches and the browser's target list never shows it",
+      ...sessionCommandSinceEnvelopeOwnsCommand(contract),
+      browser: contract.browser,
+      ...sessionPorts(contract),
+      pid: contract.pid,
+      ...(typeof contract.browserPid === "number" ? { browserPid: contract.browserPid } : {}),
+      distPath: contract.distPath,
+      manifestPath: contract.manifestPath,
+      compiledAt: contract.compiledAt,
+      startedAt: contract.startedAt,
+      budgetMs: ctx.budgetMs,
+      elapsedMs: ctx.elapsedMs,
+    },
+    warnings: [...ctx.warnings, newTab],
+    hint: THEME_READY_SAYS,
+  });
 }

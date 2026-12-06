@@ -113,6 +113,23 @@ describe("extension_wait answers the engine's own attach diagnosis as soon as re
     expect(result.value.nextStep).toBeUndefined();
   }, 10_000);
 
+  it("answers a theme ready at once, since a theme has nothing to attach, and names the helper's new tab", async () => {
+    registerSession({ pid: process.pid, browser: "chrome", projectPath: dir, command: "dev" });
+    fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Simple Dark", version: "1.0.0", theme: { colors: { frame: [20, 20, 20] } } }));
+    writeCompiledUnattachedContract(dir, "chrome", { pid: process.pid, browserPid: process.pid });
+
+    const result = JSON.parse(await handler({ projectPath: dir, browser: "chrome", timeoutMs: 5000 }));
+
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe("ready");
+    expect(result.value).toMatchObject({ compiled: true, browserAttached: false, theme: true });
+    expect(result.value.elapsedMs).toBeLessThan(2000);
+    expect(result.hint).not.toContain("never loaded");
+    expect(result.hint).toContain("extension_theme_verify");
+    expect(result.hint).toContain("No tool can capture the browser's own window");
+    expect(result.warnings.join(" ")).toContain("dev helper overrides chrome://newtab");
+  }, 10_000);
+
   it("leaves the Safari not-enabled answer without the engine-update sentence, since Safari's cause is already named", async () => {
     registerSession({ pid: process.pid, browser: "safari", projectPath: dir, command: "dev" });
     writeCompiledUnattachedContract(dir, "safari", { pid: process.pid });

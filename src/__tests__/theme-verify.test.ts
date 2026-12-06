@@ -53,6 +53,9 @@ describe("happy path is honest about what it did NOT verify", () => {
     expect(r.value.legs.appShows.status).toBe("needs-attended");
     expect(r.value.legs.chromePaints.realPaint.status).toBe("needs-attended");
     expect(r.value.legs.chromeAccepts.live.status).toBe("needs-attended");
+    expect(r.value.legs.chromePaints.realPaint.how).toContain("No tool can capture the browser's own window today");
+    expect(r.value.legs.chromePaints.realPaint.how).toContain("is the Extension.js dev helper's, not Chrome's own");
+    expect(r.value.legs.chromeAccepts.live.how).toContain("no tool can capture the browser's own window today");
     expect(JSON.stringify(r.value.attended)).toMatch(/extension_preview_web share:true, open the share\.themeEditorUrl/);
     expect(JSON.stringify(r.value.attended)).toMatch(/extension_dev/);
     expect(JSON.stringify(r.value)).not.toMatch(/assert:theme|install-parity|build-scripts|seed door/);

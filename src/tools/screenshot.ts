@@ -88,6 +88,7 @@ import { capturedInChromium, capturedInGecko, capturedInWebKit } from "../lib/ca
 import { readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
 import { mcpOrigins } from "../lib/origins";
 import { readBuiltManifest } from "../lib/project-manifest";
+import { NO_FRAME_CAPTURE, newTabNoteFor, projectIsTheme } from "../lib/theme-session";
 import { resolveExtensionId, surfaceDocument, SURFACE_MANIFEST_KEYS } from "./open";
 
 import type { ListingStore } from "../lib/store-md-declarations";
@@ -461,6 +462,14 @@ function writeStoreFile(file: string, png: Buffer): { ok: true; file: string } {
   return { ok: true, file };
 }
 
+function themeCaptureNotes(projectPath: string, browser: string, url: string): string[] {
+  const notes = [newTabNoteFor(projectPath, browser, url)];
+
+  if (projectIsTheme(projectPath, browser)) notes.push(`This capture shows the page only, not the browser window the theme paints. ${NO_FRAME_CAPTURE} extension_theme_verify resolves.`);
+
+  return notes.filter((note): note is string => note !== null);
+}
+
 function themeWithNoPage(projectPath: string, browser: string): boolean {
   const read = readBuiltManifest(projectPath, browser);
   const theme = read?.manifest.theme;
@@ -603,7 +612,7 @@ async function onChromium(args: Args, browser: string, context: string, timeoutM
   const { outcome, behindWindow, hiddenTab, size } = await captureCdpPage(resolved.port, target.targetId, args, timeoutMs, session);
   const behindNote = behindWindow.tried && behindWindow.shown && outcome.ok ? BEHIND_WINDOW_CAPTURED : null;
 
-  return captured(args, browser, context, outcome, target.url, "cdp", [warning, behindNote, hiddenTabSentence(hiddenTab)], target.targetId, behindWindow, hiddenTab, capturedIn, size);
+  return captured(args, browser, context, outcome, target.url, "cdp", [warning, behindNote, hiddenTabSentence(hiddenTab), ...themeCaptureNotes(args.projectPath, browser, target.url)], target.targetId, behindWindow, hiddenTab, capturedIn, size);
 }
 
 async function onGecko(args: Args, browser: string, context: string, timeoutMs: number): Promise<string> {
@@ -774,7 +783,7 @@ export async function handler(args: Args): Promise<string> {
     return refuse(
       "theme-has-no-page",
       "E_SURFACE_NOT_CAPTURABLE",
-      "This project is a browser theme: its manifest sets theme and declares no extension page (popup, options, side panel, devtools or override page), so there is nothing of the extension to open, and a tab capture shows the page, not the browser frame the theme paints.",
+      `This project is a browser theme: its manifest sets theme and declares no extension page (popup, options, side panel, devtools or override page), so there is nothing of the extension to open, and a tab capture shows the page, not the browser frame the theme paints. ${NO_FRAME_CAPTURE} extension_theme_verify resolves.`,
       `A theme's store screenshot is a picture of the browser window wearing the theme, 1280x800 for the Chrome Web Store. The theme editor at ${mcpOrigins().themes} draws one when it publishes a theme, and opens an existing manifest.json with "Open a theme you have". A picture made another way goes under store/screenshots/chrome/ as a 1280x800 PNG with no transparency, where extension_submit action:"sync-listing" picks it up.`,
     );
   }

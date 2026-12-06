@@ -6,6 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { NO_FRAME_CAPTURE } from "../lib/theme-session";
 import {
   resolveChromeTheme,
   type ChromeThemeManifestTheme,
@@ -350,12 +351,12 @@ export async function handler(args: {
     {
       leg: "chrome-paints (real pixels)",
       proves: "real Chrome paints exactly what the resolver derived",
-      how: "run the theme with extension_dev and look at the browser window: the frame, toolbar, tabs and new tab page should show the colors above",
+      how: `${NO_FRAME_CAPTURE} above. The new tab page of a dev profile is the Extension.js dev helper's, not Chrome's own, so the ntp_* colors show only in a Chrome profile without that helper.`,
     },
     {
       leg: "chrome-accepts (live)",
       proves: "real Chrome loads the theme with no errors or warnings",
-      how: "a Chrome theme is an unpacked extension: extension_dev then extension_logs_read on the exported theme dir (headless, focus-safe)",
+      how: `a Chrome theme is an unpacked extension: extension_dev on the exported theme dir, then extension_installed_read (it lists the theme as ownExtension) and extension_logs_read for load errors. Whether Chrome applied it shows only in the window: ${NO_FRAME_CAPTURE.charAt(0).toLowerCase()}${NO_FRAME_CAPTURE.slice(1)} above.`,
     },
   ];
 

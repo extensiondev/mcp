@@ -47,6 +47,7 @@ import { guardSameBrowserSession } from "../lib/same-browser-session";
 import { IDLE_MINUTES_SCHEMA, armSessionIdle, idleSentence, resolveIdleMinutes } from "../lib/session-idle";
 import { FIRST_RUN_NOTE } from "../lib/session-starting";
 import { toolListed } from "../lib/tool-policy";
+import { THEME_READY_SAYS, newTabNoteFor } from "../lib/theme-session";
 import { sessionInstallGate } from "../lib/project-install";
 import { handler as waitHandler } from "./wait";
 import { handler as logsHandler } from "./logs";
@@ -609,7 +610,10 @@ export async function handler(
         ? enableReadTheWaitMade(awaited.safariEnableRead, signingFrame?.hints ?? [])
         : safariEnableFrame(args.projectPath, browser, Boolean(args.enableExtension), { identity: signingFrame?.signing.identity })
       : null;
-  const nextStep = sessionReady
+  const themeReady = sessionReady && (readiness?.ready as Record<string, unknown> | undefined)?.theme === true;
+  const nextStep = themeReady
+    ? THEME_READY_SAYS
+    : sessionReady
     ? "The session is ready (ready.status: ready) and the first log lines are in firstLogs, so no extension_wait is needed: extension_inspect reads the live state and extension_logs_read the console."
     : stillStarting
       ? `The session is still starting (ready.status: starting, waiting on ${String((readiness?.ready as Record<string, unknown>).waitingOn)}), not ready: ${toolListed("extension_wait") ? `call extension_wait until it answers ready, and call it again if it runs out. ${FIRST_RUN_NOTE} Until then the session tools answer E_SESSION_STARTING` : `call the session tool you need next (extension_open, extension_eval, extension_dom_snapshot and the rest): each waits for the session to be ready within its own timeout before it runs. ${FIRST_RUN_NOTE} A call that still finds it starting answers E_SESSION_STARTING and is safe to repeat`}; do not start or replace the session.`
@@ -654,6 +658,7 @@ export async function handler(
       ...(signingFrame?.warnings ?? []),
       ...droppedRuntimePages(args.projectPath, browser, readyDistPath(readiness?.ready)).map((page) => page.say),
       readiness ? safariStartingUrlWarning(args.projectPath, browser, args.startingUrl) : null,
+      readiness ? newTabNoteFor(args.projectPath, browser, args.startingUrl) : null,
       markerWarning,
       idleWarning,
     ],
