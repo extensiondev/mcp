@@ -38,6 +38,8 @@ afterAll(() => {
   fs.rmSync(sessionDir, { recursive: true, force: true });
 });
 
+const victims = new Map<number, ChildProcess>();
+
 function spawnVictim(): number {
   const child = spawn(
     process.execPath,
@@ -45,11 +47,15 @@ function spawnVictim(): number {
     { detached: true, stdio: "ignore" },
   );
   child.unref();
+  victims.set(child.pid!, child);
 
   return child.pid!;
 }
 
 function isAlive(pid: number): boolean {
+  const victim = victims.get(pid);
+  if (victim) return victim.exitCode === null && victim.signalCode === null;
+
   try {
     process.kill(pid, 0);
 
@@ -151,7 +157,7 @@ describe("extension_stop", () => {
     );
 
     expect(result.value.pid).toBe(pid);
-    expect(result.value.stopped).toBe(true);
+    expect(result.value.stopped, result.value.detail).toBe(true);
     expect(await waitGone(pid)).toBe(true);
     expect(inMemorySession(projectPath, "chrome")).toBeUndefined();
   });
@@ -190,7 +196,7 @@ describe("extension_stop", () => {
     );
 
     expect(result.value.pid).toBe(pid);
-    expect(result.value.stopped).toBe(true);
+    expect(result.value.stopped, result.value.detail).toBe(true);
     expect(await waitGone(pid)).toBe(true);
     expect(fs.existsSync(readyPath)).toBe(false);
   });
@@ -236,7 +242,7 @@ describe("extension_stop after an MCP restart", () => {
     );
 
     expect(result.value.pid).toBe(pid);
-    expect(result.value.stopped).toBe(true);
+    expect(result.value.stopped, result.value.detail).toBe(true);
     expect(await waitGone(pid)).toBe(true);
     expect(
       listSessionMarkers().some(
@@ -251,6 +257,7 @@ const posixOnly = process.platform === "win32" ? it.skip : it;
 function spawnHolder(command: string, args: string[]): number {
   const child = spawn(command, args, { detached: true, stdio: "ignore" });
   child.unref();
+  victims.set(child.pid!, child);
 
   return child.pid!;
 }
@@ -779,6 +786,7 @@ describe("extension_stop judges a session by its pid and its start time", () => 
       stdio: "ignore",
     });
     child.unref();
+    victims.set(child.pid!, child);
 
     return child;
   }
@@ -836,7 +844,7 @@ describe("extension_stop judges a session by its pid and its start time", () => 
 
       const result = JSON.parse(await stop.handler({ projectPath, browser: "chrome" }));
 
-      expect(result.value.stopped).toBe(true);
+      expect(result.value.stopped, result.value.detail).toBe(true);
       expect(result.value.detail).toContain("Terminated");
       expect(await waitGone(pid)).toBe(true);
     },

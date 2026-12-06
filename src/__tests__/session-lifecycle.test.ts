@@ -117,18 +117,24 @@ const { registerSession, removeSession, removeSessionMarker, listSessionMarkers 
   "../lib/process-manager"
 );
 
+const victims = new Map<number, ChildProcess>();
+
 function spawnVictim(): number {
   const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
     detached: true,
     stdio: "ignore",
   });
   child.unref();
+  victims.set(child.pid!, child);
   spawned.push(child);
 
   return child.pid!;
 }
 
 function isAlive(pid: number): boolean {
+  const victim = victims.get(pid);
+  if (victim) return victim.exitCode === null && victim.signalCode === null;
+
   try {
     process.kill(pid, 0);
 
