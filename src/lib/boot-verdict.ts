@@ -163,7 +163,11 @@ function contractVerdict(
   };
 }
 
-function bootFailureCause(code: string | undefined, tool: string): string {
+const NO_DISPLAY = /no display to draw its window on/i;
+
+function bootFailureCause(code: string | undefined, tool: string, message = ""): string {
+  if (saysNoDisplay(message)) return noDisplayStep(tool);
+
   switch (code) {
     case "compile_failed":
       return `The compiler failed outside a module (a plugin hook or extension.config.js threw), which the dev server's watcher does not recover from: fix the cause the engine names above, then call ${tool} again.`;
@@ -178,11 +182,19 @@ function bootFailureCause(code: string | undefined, tool: string): string {
   }
 }
 
+export function noDisplayStep(tool: string): string {
+  return `This machine has no display (DISPLAY and WAYLAND_DISPLAY are both unset), so a browser window cannot open here. Call ${tool} again with headless: true.`;
+}
+
+export function saysNoDisplay(output: string): boolean {
+  return NO_DISPLAY.test(output.replace(/\s+/g, " "));
+}
+
 export function bootFailureHint(
   code: string | undefined,
-  stop: { sessionStopped: boolean; tool: string },
+  stop: { sessionStopped: boolean; tool: string; message?: string },
 ): string {
-  const cause = bootFailureCause(code, stop.tool);
+  const cause = bootFailureCause(code, stop.tool, stop.message);
 
   return stop.sessionStopped
     ? `This call stopped the session it started, so nothing is left running and the next call starts fresh. ${cause}`

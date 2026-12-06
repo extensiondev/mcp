@@ -320,7 +320,7 @@ export async function handler(
         output: cleanOutput.slice(0, 2000),
         ...(cleanOutput.length > 2000 ? { outputTruncated: { shown: 2000, total: cleanOutput.length, kept: "head" } } : {}),
       },
-      hint: bootFailureHint(code, { sessionStopped: stop.sessionStopped, tool: schema.name }),
+      hint: bootFailureHint(code, { sessionStopped: stop.sessionStopped, tool: schema.name, message }),
       warnings: boot.warnings,
     });
   }

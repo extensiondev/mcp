@@ -12,6 +12,8 @@ import path from "node:path";
 import { LAUNCH_BROWSER, PROJECT_PATH } from "../lib/common-schema";
 import { pollBootVerdict,
   bootFailureHint,
+  noDisplayStep,
+  saysNoDisplay,
   bootFailureMessage,
 } from "../lib/boot-verdict";
 import { isDeadContractCode, stopFailedBoot } from "../lib/boot-failed-stop";
@@ -345,7 +347,9 @@ export async function handler(
         output: cleanOutput.slice(0, 2000),
         ...(cleanOutput.length > 2000 ? { outputTruncated: { shown: 2000, total: cleanOutput.length, kept: "head" } } : {}),
       },
-      hint: building
+      hint: saysNoDisplay(cleanOutput)
+        ? noDisplayStep(schema.name)
+        : building
         ? "Read `value.output` above for the cause: a failed production build, a port already in use, or a missing browser binary are the common ones. extension_build will surface a build error on its own."
         : "Read `value.output` above for the cause: a missing or broken dist/ (run extension_build first, or drop build:false), or a missing browser binary are the common ones.",
       warnings: boot.warnings,
@@ -371,7 +375,7 @@ export async function handler(
         output: cleanOutput.slice(0, 2000),
         ...(cleanOutput.length > 2000 ? { outputTruncated: { shown: 2000, total: cleanOutput.length, kept: "head" } } : {}),
       },
-      hint: bootFailureHint(code, { sessionStopped: stop.sessionStopped, tool: schema.name }),
+      hint: bootFailureHint(code, { sessionStopped: stop.sessionStopped, tool: schema.name, message }),
       warnings: boot.warnings,
     });
   }

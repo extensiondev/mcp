@@ -157,6 +157,9 @@ export const ENVIRONMENT_VARIABLES: EnvironmentVariable[] = [
   { name: "EXTENSION_MCP_COMPILED_AT", internal: true, why: "written at compile time" },
   { name: "EXTENSION_OUTPUT", internal: true, why: "set by the server for the engine it runs" },
   { name: "EXTENSION_CREATE_TEMPLATE_REF", internal: true, why: "set by the server for the scaffold it runs" },
+  { name: "EXTENSION_VERBOSITY", internal: true, why: "passed on to the engine, which picks its log level from it" },
+  { name: "EXTENSION_DEBUG", internal: true, why: "passed on to the engine, which picks its log level from it" },
+  { name: "EXTENSION_AUTHOR_MODE", internal: true, why: "passed on to the engine, which picks its log level from it" },
 ];
 
 export function userVariables(): UserVariable[] {

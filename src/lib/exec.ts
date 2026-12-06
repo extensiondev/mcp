@@ -266,7 +266,7 @@ export function runExtensionCli(
       child = crossSpawn(command, [...prefixArgs, ...args], {
         cwd: options?.cwd,
         stdio: ["ignore", outFd, errFd],
-        env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" },
+        env: engineEnv(),
       });
     } catch (err) {
       cleanup();
@@ -428,6 +428,13 @@ export function argumentFailure(err: unknown): string | null {
   return refused ? err.message : null;
 }
 
+function engineEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
+  const env = { ...process.env, ...extra };
+  const debug = env.EXTENSION_VERBOSITY === "debug" || /^(1|true)$/i.test(env.EXTENSION_DEBUG ?? env.EXTENSION_AUTHOR_MODE ?? "");
+
+  return { ...env, EXTENSION_VERBOSITY: debug ? "debug" : "info", FORCE_COLOR: "0", NO_COLOR: "1" };
+}
+
 export interface SpawnedCli {
   child: ChildProcess;
   logPath: string;
@@ -474,7 +481,7 @@ export function spawnExtensionCli(
       cwd: options?.cwd ?? options?.projectDir,
       detached: true,
       stdio: ["ignore", fd, fd],
-      env: { ...process.env, ...options?.env, FORCE_COLOR: "0", NO_COLOR: "1" },
+      env: engineEnv(options?.env),
     });
   } catch (err) {
     fs.closeSync(fd);

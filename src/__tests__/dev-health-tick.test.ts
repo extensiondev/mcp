@@ -164,16 +164,16 @@ describe("extension_dev health tick", () => {
     expect(result.hint).toContain("extension_wait");
   }, 20_000);
 
-  it("calls a browser launch failure a boot failure, not a compile story", async () => {
+  it.each([
+    ["spawn ENOENT", "the browser process could not start: spawn ENOENT", /could not start/],
+    ["no display", "Chrome was not started, this session has no display to draw its window on.", /Call extension_dev again with headless: true/],
+  ])("calls a browser launch failure a boot failure, not a compile story: %s", async (said, message, step) => {
     const project = tmpProject();
 
     nextChild = () => {
       const cli = fakeCli('console.log("building"); setTimeout(()=>{}, 60000);');
       setTimeout(() => {
-        writeSchema1ContractError(project, "chrome", {
-          code: "browser_launch_failed",
-          message: "the browser process could not start: spawn ENOENT",
-        });
+        writeSchema1ContractError(project, "chrome", { code: "browser_launch_failed", message });
       }, 300);
 
       return cli;
@@ -185,9 +185,9 @@ describe("extension_dev health tick", () => {
     expect(result.status).toBe("boot-failed");
     expect(result.error.code).toBe("E_CONTRACT_ERROR");
     expect(result.error.message).toContain("browser_launch_failed");
-    expect(result.error.message).toContain("spawn ENOENT");
+    expect(result.error.message).toContain(said);
     expect(result.value.engineCode).toBe("browser_launch_failed");
-    expect(result.hint).toMatch(/could not start/);
+    expect(result.hint).toMatch(step);
     expect(JSON.stringify(result)).not.toMatch(/recompile/);
   }, 20_000);
 

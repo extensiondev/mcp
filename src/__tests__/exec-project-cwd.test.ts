@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 
 import {
   describeExtensionInvocation,
@@ -61,6 +61,17 @@ describe("the engine runs in the project, not where the MCP client started the s
 
     expect(fs.realpathSync(printed)).toBe(fs.realpathSync(project));
     expect(printed).not.toBe(process.cwd());
+  });
+
+  posixOnly("keeps the engine's info lines whatever level the shell asks for, and leaves debug on", async () => {
+    const project = fakeProject('echo "$EXTENSION_VERBOSITY"');
+    cleanups.push(() => vi.unstubAllEnvs());
+
+    vi.stubEnv("EXTENSION_VERBOSITY", "silent");
+    expect((await runExtensionCli(["build"], { cwd: project })).stdout.trim()).toBe("info");
+
+    vi.stubEnv("EXTENSION_DEBUG", "1");
+    expect((await runExtensionCli(["build"], { cwd: project })).stdout.trim()).toBe("debug");
   });
 
   it("names the project's own engine when the project has one", () => {
