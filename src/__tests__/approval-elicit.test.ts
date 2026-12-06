@@ -6,6 +6,10 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import fs from "node:fs";
+import os from "node:os";
+import { join } from "node:path";
+
 import { Client, InMemoryTransport, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,11 +43,13 @@ let opened: string[];
 let asked: Array<Record<string, unknown>>;
 let decisions: string[];
 let mintedUrl: string;
+let decidedBy: string | undefined;
 let restoreOpener: () => void;
 
 function ownerDecides(...states: string[]): void {
   decisions = states;
   mintedUrl = APPROVAL_URL;
+  decidedBy = undefined;
   let fingerprint = "";
 
   world.routes.push(
@@ -55,7 +61,7 @@ function ownerDecides(...states: string[]): void {
         return { body: approvalMintAnswer({ approvalId: "apr_world", approvalUrl: mintedUrl, expiresAt: EXPIRES_AT }) };
       },
     ],
-    [/^GET \/api\/cli\/approvals\/apr_world$/, () => ({ body: approvalRecord(fingerprint, { approvalId: "apr_world", expiresAt: EXPIRES_AT, status: decisions.length > 1 ? decisions.shift() : decisions[0] }) })],
+    [/^GET \/api\/cli\/approvals\/apr_world$/, () => ({ body: approvalRecord(fingerprint, { approvalId: "apr_world", approver: decidedBy, expiresAt: EXPIRES_AT, status: decisions.length > 1 ? decisions.shift() : decisions[0] }) })],
   );
 }
 
@@ -167,6 +173,30 @@ describe.each(ERAS)("a gated act on a %s client that shows a link", (era) => {
     expect(opened).toEqual([]);
     expect(out.ok).toBe(true);
     expect(promotes().map((call) => call.body.approvalId)).toEqual(["apr_world"]);
+  });
+
+  it.each([
+    { approver: "octocat", said: "(approved by octocat on the approval page this call opened)" },
+    { approver: undefined, said: "(approved on the approval page this call opened)" },
+  ])("1594: a re-seed says it was approved on the page this call opened, by $approver", async ({ approver, said }) => {
+    ownerDecides("approved");
+    decidedBy = approver;
+    world.routes.push(
+      [/^POST \/api\/cli\/projects\/source$/, () => ({ body: { uploadId: "upl_1", bytes: 10, files: 1, approvalRequest: { action: "extension_project.source", scope: { person: "octocat", sourceSha: "c".repeat(40) } } } })],
+      [/^POST \/api\/cli\/projects\/create$/, () => ({ body: { success: true, projectId: "prj_world", projectSlug: "widget", workspaceSlug: "acme", reseeded: true, files: { written: 1, removed: 0 }, initialBuild: { dispatched: true } } })],
+    );
+
+    const projectPath = fs.mkdtempSync(join(os.tmpdir(), "extdev-reseed-"));
+    fs.writeFileSync(join(projectPath, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Widget", version: "1.0.0" }));
+    const client = await connected(era, "accept");
+
+    const out = JSON.parse(textOf(await client.callTool({ name: "extension_project_create", arguments: { project: "acme/widget", projectPath, api: WORLD_API } })));
+    fs.rmSync(projectPath, { recursive: true, force: true });
+
+    expect(asked).toHaveLength(1);
+    expect(out.status).toBe("reseeded");
+    expect(out.value.approval).toEqual({ approvalId: "apr_world", given: "page-this-call-opened", ...(approver ? { approvedBy: approver } : {}) });
+    expect(out.hint).toContain(`approval apr_world, which is spent ${said}`);
   });
 
   it("waits for an approval that arrives during the call, on the poll and the bound an approvalId call has", async () => {

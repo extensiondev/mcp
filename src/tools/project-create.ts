@@ -76,6 +76,7 @@ import {
 } from "../lib/first-build";
 import { PROJECT_CREATE_LOCAL } from "./project-create-local";
 import { bearerFetch } from "../lib/platform-fetch";
+import { approvalPageHandedHere } from "../lib/approval-wait";
 import { evaluateApproval, platformRequiresApproval, requestApprovalAfterRefusal, type ApprovalGateInput } from "../lib/approval-gate";
 import { projectHeader } from "../lib/request-fetch";
 import { namedRefusalOf } from "../lib/named-refusal";
@@ -991,6 +992,30 @@ function replaceGate(ctx: { project: string; args: CreateArgs; source: CreateSou
   };
 }
 
+interface ReplaceApproval {
+  approvalId: string;
+  approvedBy?: string;
+  given: "page-this-call-opened" | "approvalId-in-this-call" | "earlier-request";
+}
+
+/* @invariant A RE-SEED SAYS WHO APPROVED IT AND HOW, AS FAR AS THIS SERVER
+ * KNOWS. The name is the approver on the platform's approval record and is
+ * left out when the record names none. The page counts as opened by this call
+ * only when the client was handed it inside the call (approval-elicit.ts); an
+ * approvalId the caller sent, or an earlier request's approval found still
+ * unspent, is said to be that (ledger 1594).
+ */
+function replaceApprovalSentence(approval: ReplaceApproval): string {
+  const approved = approval.approvedBy ? `approved by ${approval.approvedBy}` : "approved";
+  const how = {
+    "page-this-call-opened": `${approved} on the approval page this call opened`,
+    "approvalId-in-this-call": `${approved}; this call opened no approval page and used the approvalId it was given`,
+    "earlier-request": `${approved} for an earlier request of this same change; this call opened no approval page`,
+  }[approval.given];
+
+  return ` and approval ${approval.approvalId}, which is spent (${how})`;
+}
+
 type CreateArgs = {
   template?: string;
   repo?: string;
@@ -1121,7 +1146,7 @@ async function sendCreate(
 ): Promise<string | null> {
   const token = ctx.held.grant;
   const named = ctx.login ? projectHeader({ workspace: ctx.project.split("/")[0], project: ctx.project.split("/")[1] }) : {};
-  let replaceApprovalId = "";
+  let replaceApproval: ReplaceApproval | null = null;
   const [wantWorkspace = "", wantProject = ""] = ctx.project.split("/");
   const url = projectCreateUrl(ctx.apiBase);
 
@@ -1171,10 +1196,19 @@ async function sendCreate(
     if (ctx.login) {
       if (!upload.receipt.replace) return null;
 
-      const gate = await evaluateApproval({ ...replaceGate(ctx, ctx.login, upload.receipt.replace), approvalId: String(ctx.args.approvalId || "").trim() || undefined });
+      const carried = String(ctx.args.approvalId || "").trim();
+      const gate = await evaluateApproval({ ...replaceGate(ctx, ctx.login, upload.receipt.replace), approvalId: carried || undefined });
       if (gate.blocked) return gate.envelope;
 
-      replaceApprovalId = gate.approvalId || String(ctx.args.approvalId || "").trim();
+      const approvalId = gate.approvalId || carried;
+
+      if (approvalId) {
+        replaceApproval = {
+          approvalId,
+          ...(gate.approver ? { approvedBy: gate.approver } : {}),
+          given: approvalPageHandedHere() ? "page-this-call-opened" : carried ? "approvalId-in-this-call" : "earlier-request",
+        };
+      }
     }
 
     uploaded = { bytes: upload.receipt.bytes || ctx.source.bytes, files: upload.receipt.files || ctx.source.files };
@@ -1196,7 +1230,7 @@ async function sendCreate(
     browsers: ctx.args.browsers,
     outputDirectories: ctx.args.outputDirectories,
   });
-  const sent = ctx.login ? { ...body, project: ctx.project, ...(replaceApprovalId ? { approvalId: replaceApprovalId } : {}) } : body;
+  const sent = ctx.login ? { ...body, project: ctx.project, ...(replaceApproval ? { approvalId: replaceApproval.approvalId } : {}) } : body;
   let res: Response;
   const deadline = createRequestDeadline(ctx.callStartedAt, ctx.callBlocks);
   const send = (signal: AbortSignal) =>
@@ -1489,7 +1523,7 @@ async function sendCreate(
         ? `the ${ctx.source.template} template, kept on extension.dev with no GitHub repository`
         : "";
   const opening = reseeded
-    ? `Project ${ref} was re-seeded from ${uploadWords}: the platform wrote ${reseedFiles.written} files and removed ${reseedFiles.removed} the new archive no longer holds, and created nothing, since the project already existed.`
+    ? `Project ${ref} was re-seeded from ${uploadWords}: the platform wrote ${reseedFiles.written} files and removed ${reseedFiles.removed} the new archive no longer holds, and created nothing, since the project already existed.${reseedFiles.removed > 0 ? " The platform's answer counts the removed files without naming them." : ""}`
     : `Project ${ref} exists${uploadWords ? `, created from ${uploadWords}` : ""}.${data.replayed === true ? " The platform read this back from its record of the earlier create request with this grant; nothing was created twice." : ""}`;
   const act = reseeded ? "This re-seed" : "This project creation";
   const install = { rootDirectory: rootDirectoryOf(ctx.args.rootDirectory), workspaceRoot: workspaceRootOf(ctx.args.workspaceRoot, rootDirectoryOf(ctx.args.rootDirectory)) };
@@ -1511,7 +1545,7 @@ async function sendCreate(
         : ctx.source.kind === "template"
           ? { template: ctx.source.template }
           : { projectPath: ctx.source.root, uploaded: uploaded ?? { bytes: ctx.source.bytes, files: ctx.source.files }, leftOut: ctx.source.leftOut }),
-      ...(reseeded ? { reseeded: true, files: reseedFiles } : {}),
+      ...(reseeded ? { reseeded: true, files: reseedFiles, ...(replaceApproval ? { approval: replaceApproval } : {}) } : {}),
       outcome: recordedOutcome(reseeded ? "reseeded" : data.replayed === true ? "created-earlier" : "created"),
       ...(data.stored && typeof data.stored === "object" ? { stored: data.stored } : {}),
       links,
@@ -1534,7 +1568,7 @@ async function sendCreate(
         buildStep,
       ],
     },
-    hint: `${opening}${installDirectory ? ` Its builds install dependencies in ${installDirectoryWords(installDirectory)}.` : ""} ${reseeded ? reseedBuildSentence(firstBuild, ref, buildsPageUrl) : firstBuildSentence(firstBuild, buildsPageUrl)} ${login.sentence} ${ctx.login ? `It ran under the stored login for ${ref}${replaceApprovalId ? ` and approval ${replaceApprovalId}, which is spent` : ""}; no provisioning grant was asked for, and the files` : "The provisioning grant is spent and not kept on this machine; the other files"} this tool leaves are its install id (install.json) and a note that ${ref} exists on this server (created-projects.json), so extension_auth_login does not doubt it. Next: ${
+    hint: `${opening}${installDirectory ? ` Its builds install dependencies in ${installDirectoryWords(installDirectory)}.` : ""} ${reseeded ? reseedBuildSentence(firstBuild, ref, buildsPageUrl) : firstBuildSentence(firstBuild, buildsPageUrl)} ${login.sentence} ${ctx.login ? `It ran under the stored login for ${ref}${replaceApproval ? replaceApprovalSentence(replaceApproval) : ""}; no provisioning grant was asked for, and the files` : "The provisioning grant is spent and not kept on this machine; the other files"} this tool leaves are its install id (install.json) and a note that ${ref} exists on this server (created-projects.json), so extension_auth_login does not doubt it. Next: ${
       signedIn ? "" : `extension_auth_login (action: login, project: '${ref}') to mint the project token, then `
     }${buildStep}. ${madeSentence(links)}`,
     warnings: [

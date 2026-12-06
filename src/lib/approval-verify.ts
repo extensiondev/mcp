@@ -73,7 +73,7 @@ export interface ApprovalGateInput {
 }
 
 export type ApprovalGateResult =
-  | { blocked: false; approvalId?: string }
+  | { blocked: false; approvalId?: string; approver?: string }
   | { blocked: true; envelope: string };
 
 export interface ExpiredApproval {
@@ -448,5 +448,7 @@ export async function verifyApproval(params: {
     };
   }
 
-  return { blocked: false, approvalId };
+  const approver = typeof data.approver === "string" ? data.approver.trim() : "";
+
+  return { blocked: false, approvalId, ...(approver ? { approver } : {}) };
 }

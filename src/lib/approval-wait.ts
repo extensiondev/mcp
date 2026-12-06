@@ -26,6 +26,10 @@ export function waitingAsHanded<T>(seconds: number, run: () => Promise<T>): Prom
   return handedWaits.run(seconds, run);
 }
 
+export function approvalPageHandedHere(): boolean {
+  return handedWaits.getStore() !== undefined;
+}
+
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }

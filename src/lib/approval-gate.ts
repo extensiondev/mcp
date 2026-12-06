@@ -430,7 +430,7 @@ export async function evaluateApproval(
 
     if (standing) {
       const held = await verifyApproval({ base: apiCheck.base, fingerprint, input: { ...input, approvalId: standing.approvalId }, doFetch, minted: standing });
-      if (!held.blocked) return { blocked: false, approvalId: standing.approvalId };
+      if (!held.blocked) return held;
       if (statusOf(held.envelope) === APPROVAL_PENDING_STATUS) return held;
     }
 

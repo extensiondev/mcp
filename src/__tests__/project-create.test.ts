@@ -1546,9 +1546,9 @@ describe("extension_project_create", () => {
 
   const REPLACE = { action: "extension_project.source", scope: { person: "octocat", sourceSha: "c".repeat(40) } };
 
-  async function storedLogin() {
+  async function storedLogin(token = "ghost.sig") {
     const { writeCredentials } = await import("../lib/credentials");
-    writeCredentials({ version: 1, token: "ghost.sig", workspaceSlug: "acme", projectSlug: "ghost-app", expiresAt: FUTURE + 3600, api: API });
+    writeCredentials({ version: 1, token, workspaceSlug: "acme", projectSlug: "ghost-app", expiresAt: FUTURE + 3600, api: API });
   }
 
   function loginFetch(routes: { source?: Route; create?: Route; approval?: Route }) {
@@ -1620,6 +1620,28 @@ describe("extension_project_create", () => {
     expect(out.value.nextSteps.join(" ")).not.toContain("extension_auth");
     expect(out.warnings ?? []).toEqual([]);
     expect(readCredentials({ project: "acme/ghost-app" })?.token).toBe("ghost.sig");
+  });
+
+  it.each([
+    { how: "the approvalId it was sent", approver: "octocat", carried: true, given: "approvalId-in-this-call", said: "(approved by octocat; this call opened no approval page and used the approvalId it was given)" },
+    { how: "the approvalId it was sent, on a record that names nobody", approver: undefined, carried: true, given: "approvalId-in-this-call", said: "(approved; this call opened no approval page and used the approvalId it was given)" },
+    { how: "an earlier request's approval", approver: "octocat", carried: false, given: "earlier-request", said: "(approved by octocat for an earlier request of this same change; this call opened no approval page)" },
+  ])("1594: a re-seed says who approved it when it ran on $how", async ({ approver, carried, given, said }) => {
+    await storedLogin(`${Buffer.from(JSON.stringify({ u: "acme", p: "ghost-app" })).toString("base64url")}.sig`);
+    const args = { project: "acme/ghost-app", projectPath: extensionFolder("ext") };
+    loginFetch({
+      create: RESEEDED,
+      approval: { status: 200, body: { status: "approved", fingerprint: actionFingerprint(REPLACE.action, REPLACE.scope), expiresAt: "2099-01-01T00:00:00.000Z", used: false, approver } },
+    });
+
+    const asked = JSON.parse(await handler(args));
+    const out = JSON.parse(await handler({ ...args, ...(carried ? { approvalId: "apr_new" } : {}) }));
+
+    expect(asked.status).toBe("approval-required");
+    expect(out.status).toBe("reseeded");
+    expect(out.value.approval).toEqual({ approvalId: "apr_new", given, ...(approver ? { approvedBy: approver } : {}) });
+    expect(out.hint).toContain(`approval apr_new, which is spent ${said}`);
+    expect(out.hint).toContain("counts the removed files without naming them");
   });
 
   it("539: the same archive uploaded twice says the project already built that tree and names the existing build, asking for no upload and no login", async () => {
