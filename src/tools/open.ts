@@ -73,7 +73,7 @@ import { openDevToolsPanel } from "../lib/cdp-devtools";
 import { listPageTargets, matchTargetsByUrl } from "../lib/cdp-targets";
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
 import { SURFACE_CONTEXTS } from "../lib/element-list";
-import { loadedExtensionIds, sessionGuestIdentity } from "../lib/extension-identity";
+import { answeredExtensionId, loadedExtensionIds, sessionGuestIdentity } from "../lib/extension-identity";
 import { clickGeckoToolbarButton, declaredToolbarButton } from "../lib/gecko-toolbar-click";
 import { activePageAccess, SIMULATED_CLICK, simulateToolbarClick } from "../lib/chromium-toolbar-click";
 import { geckoSidebarPanel, sidebarOpenedAnswer } from "../lib/gecko-sidebar";
@@ -694,6 +694,9 @@ export async function resolveExtensionId(
   projectPath: string,
   browser: string,
 ): Promise<string | null> {
+  const answered = answeredExtensionId(projectPath, browser);
+  if (answered) return answered;
+
   const distPath = readDistPath(projectPath, browser);
   const computedIds: string[] = distPath ? loadedExtensionIds(distPath) : [];
 

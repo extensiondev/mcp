@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { isGeckoFamily } from "./browser-family";
-import { unpackedExtensionId } from "./extension-identity";
+import { idSourceAnswered, unpackedExtensionId } from "./extension-identity";
 import { geckoAddonId } from "./gecko-addon";
 import { manifestKeyExtensionId } from "./manifest-key";
 import { browserArtifactsDir } from "./session-paths";
@@ -37,7 +37,6 @@ import type { ReadyContract } from "./types";
  * keyId is that ID, set when the copy's ID comes from the key: the answer
  * then names one ID and prints no folder warning.
  */
-const ANSWERED_SOURCES = new Set(["browser", "packager"]);
 const ID_SHAPE = /^[a-p]{32}$/;
 
 export type ControlledIdentity = {
@@ -140,9 +139,7 @@ export function resolveLoadedId(
     return { extensionId: valid, source: valid ? "contract" : null, replacedPlainId: false };
   }
 
-  const source = String(contract?.extensionIdSource ?? "").trim().toLowerCase();
-
-  if (valid && ANSWERED_SOURCES.has(source)) {
+  if (valid && idSourceAnswered(contract?.extensionIdSource)) {
     return { extensionId: valid, source: "browser", replacedPlainId: false };
   }
 

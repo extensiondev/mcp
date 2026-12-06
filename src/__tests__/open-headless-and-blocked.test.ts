@@ -717,6 +717,28 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
     }
   });
 
+  it("1604: clicks the controlled copy an extension_start session runs, not the dist copy the profile also loaded", async () => {
+    const p = project("chrome", ["activeTab"]);
+    const copyId = "ahfnlcgcepomkbjegepcaiikekghihnp";
+    const ready = path.join(p.dir, "dist", "extension-js", "chrome", "ready.json");
+    fs.writeFileSync(ready, JSON.stringify({ ...JSON.parse(fs.readFileSync(ready, "utf8")), command: "preview", extensionId: copyId, extensionIdSource: "browser" }));
+    const done = launched(p);
+    tabTargets = [web("page", "https://example.com/", true, 0)];
+    cdpTargets = [
+      { id: "old", type: "service_worker", url: `chrome-extension://${p.id}/background.js` },
+      { id: "pop", type: "page", url: `chrome-extension://${copyId}/action/index.html` },
+    ];
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true }));
+
+      expect(browserCalls[browserCalls.length - 1]).toEqual(["Extensions.triggerAction", { id: copyId, targetId: "page" }]);
+      expect(result.value.target.targetId).toBe("pop");
+    } finally {
+      done();
+    }
+  });
+
   it("activates the chrome.tabs id it is given and clicks on that tab's target in its window", async () => {
     const p = project("chrome", ["activeTab"]);
     const done = launched(p);

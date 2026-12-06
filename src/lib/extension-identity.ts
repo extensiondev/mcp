@@ -53,6 +53,23 @@ export function loadedExtensionIds(distPath: string): string[] {
   return ids;
 }
 
+const ANSWERED_SOURCES = new Set(["browser", "packager"]);
+
+export function idSourceAnswered(source: unknown): boolean {
+  return ANSWERED_SOURCES.has(String(source ?? "").trim().toLowerCase());
+}
+
+export function answeredExtensionId(projectPath: string, browser: string): string | null {
+  try {
+    const contract = JSON.parse(fs.readFileSync(readyContractPath(projectPath, browser), "utf8"));
+    const id = String(contract?.extensionId ?? "").trim().toLowerCase();
+
+    return idSourceAnswered(contract?.extensionIdSource) && /^[a-p]{32}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface GuestIdentity {
   expectedIds: string[];
   companionIds: Set<string>;

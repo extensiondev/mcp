@@ -28,7 +28,7 @@ import {
   ambiguousSessionRefusal,
   resolveSessionBrowser,
 } from "../lib/session-browser";
-import { sessionGuestIdentity } from "../lib/extension-identity";
+import { answeredExtensionId, sessionGuestIdentity } from "../lib/extension-identity";
 import { readyContractPath } from "../lib/session-paths";
 import { listSafariExtensions } from "../lib/safari-enable-read";
 
@@ -122,9 +122,11 @@ interface ProfileExtension {
   id: string;
   name?: string;
   version?: string;
+  unpacked: boolean;
 }
 
 const COMPONENT_LOCATIONS = new Set([5, 10]);
+const UNPACKED_LOCATIONS = new Set([4, 8]);
 
 function readProfileExtensions(
   projectPath: string,
@@ -181,10 +183,27 @@ function readProfileExtensions(
     const version =
       typeof manifest?.version === "string" ? manifest.version : undefined;
 
-    found.push({ id, name, version });
+    found.push({ id, name, version, unpacked: UNPACKED_LOCATIONS.has(Number(entry?.location)) });
   }
 
   return found;
+}
+
+interface LoadedExtension {
+  id: string;
+  name?: string;
+  version?: string;
+  path?: string;
+}
+
+async function readLoadedExtensions(cdp: CDPClient): Promise<LoadedExtension[] | null> {
+  try {
+    const answer = (await cdp.sendCommand("Extensions.getExtensions")) as { extensions?: LoadedExtension[] } | undefined;
+
+    return Array.isArray(answer?.extensions) ? answer.extensions : null;
+  } catch {
+    return null;
+  }
 }
 
 const UNRESOLVED_NOTE =
@@ -301,7 +320,40 @@ export async function handler(args: {
       extensions.push(entry);
     }
 
+    /* @invariant THE BROWSER, NOT THE PROFILE FILE, SAYS WHICH UNPACKED COPY IS
+     * LOADED. Chrome writes Secure Preferences late, so early in a session the
+     * file still holds the copy an earlier run loaded and not this run's. On
+     * 2026-12-06 the old dist copy was marked as own by its name while the
+     * controlled copy was missing (ledger 1604), and on a fresh profile the
+     * list was empty (ledger 1607).
+     */
+    const loaded = await readLoadedExtensions(cdp);
+    const loadedPaths = new Map((loaded ?? []).map((e) => [e.id, e.path]));
+    const answeredId = answeredExtensionId(args.projectPath, browser);
+
+    for (const unpacked of loaded ?? []) {
+      const live = extensions.find((e) => e.id === unpacked.id);
+
+      if (live) {
+        live.name ??= unpacked.name;
+        live.version ??= unpacked.version;
+        continue;
+      }
+
+      extensions.push({
+        id: unpacked.id,
+        name: unpacked.name,
+        version: unpacked.version,
+        running: false,
+        contexts: [],
+        source: "extensions-domain",
+        ...(own?.ids.includes(unpacked.id) ? { ownExtension: true } : {}),
+      });
+    }
+
     for (const installed of readProfileExtensions(args.projectPath, browser)) {
+      if (loaded && installed.unpacked && !loadedPaths.has(installed.id) && !byId.has(installed.id)) continue;
+
       const live = extensions.find((e) => e.id === installed.id);
 
       if (live) {
@@ -332,13 +384,32 @@ export async function handler(args: {
       extensions.push(entry);
     }
 
-    if (own?.name && !extensions.some((e) => e.ownExtension)) {
+    const profileBehind = !loaded && !extensions.some((e) => own?.ids.includes(e.id));
+
+    if (answeredId && !extensions.some((e) => e.id === answeredId)) {
+      extensions.push({
+        id: answeredId,
+        name: own?.name,
+        version: own?.version,
+        running: false,
+        contexts: [],
+        source: "session-contract",
+        ownExtension: true,
+      });
+    }
+
+    if (own?.name && !answeredId && !extensions.some((e) => e.ownExtension)) {
       const byName = extensions.filter((e) => e.name === own.name);
       if (byName.length === 1) byName[0].ownExtension = true;
     }
 
     for (const entry of extensions) {
       if (entry.name === undefined) entry.note = UNRESOLVED_NOTE;
+
+      if (answeredId && entry.id !== answeredId && own?.name && entry.name === own.name) {
+        const from = loadedPaths.get(entry.id);
+        entry.note = `Another copy with this project's name${from ? `, loaded from ${from}` : ", recorded in the profile"}. This session drives ${answeredId}, not this one.`;
+      }
     }
 
     extensions.sort((a, b) => {
@@ -363,6 +434,9 @@ export async function handler(args: {
         extensions,
       },
       warnings: [
+        profileBehind
+          ? "This list may not be complete yet: this browser does not say which extensions it loaded, and the profile file, which it writes some seconds after launch, does not name this session's extension. Call extension_installed_read again in a few seconds."
+          : null,
         "Lists every extension installed in the session profile plus any with a live context: running:true carries the live contexts (service worker or open page), running:false is installed with nothing running right now, such as a dormant MV3 service worker. ownExtension marks the extension this dev session serves, identified from the session's ready contract. Other identity is read read-only via the Extensions domain; other extensions' contexts are never attached to or evaluated in.",
       ],
     });

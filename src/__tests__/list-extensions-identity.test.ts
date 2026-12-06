@@ -11,6 +11,7 @@ import type * as CdpPortModule from "../lib/cdp-port";
 
 let cdpTargets: Array<{ type: string; url: string }> = [];
 let domainInfo: Record<string, { name: string; version: string }> = {};
+let loadedExtensions: Array<{ id: string; name: string; version: string; path: string }> | null = null;
 
 vi.mock("../lib/cdp-port", async (importOriginal) => {
   const actual = await importOriginal<typeof CdpPortModule>();
@@ -28,6 +29,12 @@ vi.mock("../lib/cdp", () => {
       return cdpTargets;
     }
     async sendCommand(method: string, params?: Record<string, unknown>) {
+      if (method === "Extensions.getExtensions") {
+        if (!loadedExtensions) throw new Error("'Extensions.getExtensions' wasn't found");
+
+        return { extensions: loadedExtensions };
+      }
+
       if (method === "Extensions.getExtensionInfo") {
         const info = domainInfo[String(params?.extensionId)];
         if (!info) throw new Error("Extension not found");
@@ -91,6 +98,7 @@ function project(
 afterEach(() => {
   cdpTargets = [];
   domainInfo = {};
+  loadedExtensions = null;
 
   for (const dir of tmpDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -118,6 +126,63 @@ describe("ownExtension is the contract's identity", () => {
     const out = JSON.parse(await listExtensions.handler({ projectPath: p.dir }));
     const rows = out.value.extensions as Array<{ id: string; ownExtension?: boolean }>;
     expect(rows.find((r) => r.id === companion)?.ownExtension).not.toBe(true);
+  });
+});
+
+describe("an extension_start session read before Chrome writes its profile file", () => {
+  const COPY = "ahfnlcgcepomkbjegepcaiikekghihnp";
+  const STALE = "abcdabcdabcdabcdabcdabcdabcdabcd";
+
+  function started(extra: Record<string, unknown> = {}) {
+    const p = project({ command: "preview", extensionName: "word-count", extensionVersion: "1.0.0", extensionId: COPY, extensionIdSource: "browser", ...extra });
+    const profilePath = path.join(p.dir, "profile");
+    const ready = path.join(p.dir, "dist", "extension-js", "chrome", "ready.json");
+    fs.writeFileSync(ready, JSON.stringify({ ...JSON.parse(fs.readFileSync(ready, "utf8")), profilePath }));
+
+    return {
+      ...p,
+      profile(ids: string[]) {
+        fs.mkdirSync(path.join(profilePath, "Default"), { recursive: true });
+        const settings = Object.fromEntries(ids.map((id) => [id, { location: 4, manifest: { name: "word-count", version: "1.0.0" } }]));
+        fs.writeFileSync(path.join(profilePath, "Default", "Secure Preferences"), JSON.stringify({ extensions: { settings } }));
+      },
+    };
+  }
+
+  it("1604: marks the running copy, notes the old dist copy Chrome also loaded and drops a leftover it did not load", async () => {
+    const p = started();
+    p.profile([p.id, STALE]);
+    loadedExtensions = [
+      { id: p.id, name: "word-count", version: "1.0.0", path: p.distPath },
+      { id: COPY, name: "word-count", version: "1.0.0", path: path.join(p.dir, "controlled") },
+    ];
+
+    const { value } = JSON.parse(await listExtensions.handler({ projectPath: p.dir }));
+
+    expect(value.ownExtensionId).toBe(COPY);
+    expect(value.extensions.map((e: { id: string }) => e.id)).toEqual([COPY, p.id]);
+    expect(value.extensions[1].ownExtension).toBeUndefined();
+    expect(value.extensions[1].note).toContain(`loaded from ${p.distPath}`);
+  });
+
+  it("1604, 1607: on a browser with no loaded list, lists the id it answered at load and says the rest may be missing", async () => {
+    const p = started();
+    p.profile([p.id]);
+
+    const out = JSON.parse(await listExtensions.handler({ projectPath: p.dir }));
+
+    expect(out.value.ownExtensionId).toBe(COPY);
+    expect(out.value.extensions.find((e: { id: string }) => e.id === p.id).ownExtension).toBeUndefined();
+    expect(out.warnings.join(" ")).toContain("This list may not be complete yet");
+  });
+
+  it("1607: warns instead of answering a bare empty list when nothing names the extension yet", async () => {
+    const p = started({ extensionIdSource: undefined });
+
+    const out = JSON.parse(await listExtensions.handler({ projectPath: p.dir }));
+
+    expect(out.value.count).toBe(0);
+    expect(out.warnings.join(" ")).toContain("This list may not be complete yet");
   });
 });
 
