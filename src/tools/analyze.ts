@@ -102,6 +102,42 @@ function walkDir(dir: string, base: string = ""): FileEntry[] {
   return entries;
 }
 
+interface StoreZip {
+  path: string;
+  size: number;
+  sizeFormatted: string;
+  writtenAt: string;
+  olderThanDist: boolean;
+}
+
+const MTIME_SLACK_MS = 1000;
+
+function storeZipBeside(distPath: string, browser: string, files: FileEntry[]): StoreZip | null {
+  const distRoot = path.dirname(distPath);
+  const suffixes = [browser, engineBrowserName(browser)].map((name) => `-${name}.zip`);
+  let newest: { path: string; size: number; mtimeMs: number } | null = null;
+
+  for (const name of fs.readdirSync(distRoot)) {
+    if (!suffixes.some((suffix) => name.toLowerCase().endsWith(suffix))) continue;
+
+    const full = path.join(distRoot, name);
+    const stat = fs.statSync(full, { throwIfNoEntry: false });
+    if (stat?.isFile() && (!newest || stat.mtimeMs > newest.mtimeMs)) newest = { path: full, size: stat.size, mtimeMs: stat.mtimeMs };
+  }
+
+  if (!newest) return null;
+
+  const distWritten = files.reduce((latest, f) => Math.max(latest, f.type === "unreadable" ? 0 : fs.statSync(path.join(distPath, f.path), { throwIfNoEntry: false })?.mtimeMs ?? 0), 0);
+
+  return {
+    path: newest.path,
+    size: newest.size,
+    sizeFormatted: formatBytes(newest.size),
+    writtenAt: new Date(newest.mtimeMs).toISOString(),
+    olderThanDist: newest.mtimeMs < distWritten - MTIME_SLACK_MS,
+  };
+}
+
 export async function handler(args: {
   projectPath: string;
   browser?: string;
@@ -175,6 +211,7 @@ export async function handler(args: {
     byType[f.type].size += f.size;
   }
 
+  const storeZip = storeZipBeside(distPath, browser, files);
   const sourcemapSize = byType.sourcemap?.size ?? 0;
   const buildTypeReading = readBuildType(distPath, files);
   const buildType = buildTypeReading.buildType;
@@ -309,6 +346,7 @@ export async function handler(args: {
     totalSizeFormatted: formatBytes(totalSize),
     shippableSize,
     shippableSizeFormatted: formatBytes(shippableSize),
+    storeZip,
     fileCount: files.length,
     manifest: {
       name: manifest.name,
@@ -387,6 +425,9 @@ export async function handler(args: {
       ...duplicates.map(duplicateAssetSentence),
       note,
       archiveNote,
+      storeZip?.olderThanDist
+        ? `${storeZip.path} (${storeZip.sizeFormatted}, written ${storeZip.writtenAt}) is older than ${distPath}, so it may not hold this build. Run extension_build with browser: "${browser}" and zip: true before you upload it.`
+        : undefined,
       unreadable.length
         ? `${unreadable.length} entr${unreadable.length === 1 ? "y" : "ies"} could not be read and count as 0 bytes: ${unreadable.join(", ")}.`
         : undefined,

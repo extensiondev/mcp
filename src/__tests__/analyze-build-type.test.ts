@@ -105,6 +105,28 @@ describe("extension_analyze tells a development build from a production one", ()
     expect(answer.warnings.join("\n")).toMatch(/sourcemaps; they ship unless the build strips them/);
   });
 
+  it("1605: answers the store zip beside the dist and says when it is older than the build", async () => {
+    const dir = project();
+    const out = dist(dir, "chrome");
+    const zip = path.join(dir, "dist", "leon-1.0.0-chrome.zip");
+    fs.writeFileSync(path.join(dir, "dist", "leon-1.0.0-firefox.zip"), "other");
+
+    expect(JSON.parse(await analyze({ projectPath: dir })).value.storeZip).toBeNull();
+
+    fs.writeFileSync(zip, "x".repeat(2048));
+    const fresh = JSON.parse(await analyze({ projectPath: dir }));
+
+    expect(fresh.value.storeZip).toMatchObject({ path: zip, size: 2048, olderThanDist: false });
+    expect(fresh.warnings.join(" ")).not.toContain("is older than");
+
+    const before = new Date(fs.statSync(path.join(out, "manifest.json")).mtimeMs - 60_000);
+    fs.utimesSync(zip, before, before);
+    const stale = JSON.parse(await analyze({ projectPath: dir }));
+
+    expect(stale.value.storeZip.olderThanDist).toBe(true);
+    expect(stale.warnings.join(" ")).toContain(`is older than ${out}`);
+  });
+
   it("919: names the missing 128 pixel icon as a review risk and says once where the permission justifications go, and neither for a development build", async () => {
     const dir = project();
     const out = dist(dir, "chrome", { ...MANIFEST, permissions: ["storage"], background: { service_worker: "bg.js" } });
