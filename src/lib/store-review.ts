@@ -11,7 +11,7 @@ import path from "node:path";
 
 import { isGeckoFamily, WEBKIT_FAMILY } from "./browser-family";
 import { isDevelopmentBuild } from "./build-type";
-import { ENTERPRISE_CHANNEL_SENTENCE, adminInstallOnlyOf } from "./firefox-enterprise";
+import { DATA_COLLECTION_CONFIRM, ENTERPRISE_CHANNEL_SENTENCE, adminInstallOnlyOf, dataCollectionDeclared } from "./firefox-enterprise";
 import { declaredIcon128, readPngSize } from "./store-listing-media";
 import { STORE_SECTIONS, SUBSECTION_KEYS } from "./store-md-declarations";
 import { STORE_MD_FILENAME } from "./store-md";
@@ -25,6 +25,7 @@ export type ReviewRiskCode =
   | "REMOTE_CODE"
   | "WASM_GRANT_MISSING"
   | "FIREFOX_DATA_COLLECTION_MISSING"
+  | "FIREFOX_DATA_COLLECTION_DECLARED"
   | "FIREFOX_ENTERPRISE_CHANNEL"
   | "ICON_128_MISSING"
   | "UNUSED_PERMISSION";
@@ -321,6 +322,10 @@ export function reviewRisksReport(input: {
         fix: 'Ask the owner what the extension collects and write "browser_specific_settings": { "gecko": { "data_collection_permissions": ... } } with the categories they state (https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/). Do not fill it in for them or suggest a value. This rule is about the declaration alone.',
       });
     }
+
+    const declared = dataCollectionDeclared(input.manifest);
+
+    if (declared) risks.push({ code: "FIREFOX_DATA_COLLECTION_DECLARED", message: `The Firefox manifest's ${declared}`, fix: DATA_COLLECTION_CONFIRM });
 
     if (adminInstallOnlyOf(input.manifest) === true) {
       risks.push({

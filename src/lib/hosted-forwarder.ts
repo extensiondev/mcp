@@ -25,6 +25,7 @@ import { CONNECTED_STATUS, GUIDED_CONNECT_STORES, GUIDED_STATUS } from "./guided
 import { loadHeldBatch } from "./held-batches";
 import { ACT_SETTLE_WINDOW_MS, FOLLOW_READ_TOOL, FORWARD_TIMEOUT_MS, IN_FLIGHT_RECHECK_MS, LOCAL_TOOLS_STILL_WORK, MEMORY_KEY, buildFollowOf, carriedMemory, followSettled, followedBuildAnswer, hostedWaitOf, lostAnswer, readLane, takeMemory, unreadableAnswer, withOneNotice, withWholeWait, withoutHostedWait } from "./forward-lane-answer";
 import { CLOSED_STATUSES, readAnswer, readLanePreflight, withLanePreflight } from "./forward-lane-preflight";
+import { DATA_COLLECTION_CONFIRM, dataCollectionDeclared, firefoxManifestOf } from "./firefox-enterprise";
 import { kernelHook, registeredKernelHooks } from "./kernel-hooks";
 import { expiredLoginRefusal } from "./login-expired";
 import { resolveApiBase, safeApiBase } from "./login-flow";
@@ -120,6 +121,17 @@ function readinessOnRecord(body: unknown): boolean {
   return Array.isArray(onRecord) && onRecord.length > 0;
 }
 
+function firefoxDeclarationNote(args: Args): string | null {
+  const browsers = Array.isArray(args.browsers) ? args.browsers.map((entry) => text(entry).toLowerCase()) : [];
+  const projectPath = text(args.projectPath);
+  if (actionOf(args, "") !== "preflight" || !projectPath || (browsers.length && !browsers.includes("firefox"))) return null;
+
+  const read = firefoxManifestOf(projectPath);
+  const declared = read ? dataCollectionDeclared(read.manifest) : null;
+
+  return read && declared ? `Firefox (read from ${read.from}): ${declared} ${DATA_COLLECTION_CONFIRM}` : null;
+}
+
 function folderNote(args: Args, body: unknown): string | null {
   return clientHoldsNoFolder(args) && readinessOnRecord(body) ? null : clientProjectPathNote(args);
 }
@@ -141,7 +153,7 @@ const SUBMIT_RULE: ForwardRule = {
 
     return guidedConnectStore(args) ? { ...shaped, waitSeconds: 0 } : shaped;
   },
-  answered: (args, body) => withStoreMdSource(withStoreMdSource(withProjectRoot(body, args.projectPath), storeMdSourceNote(args)), folderNote(args, body)),
+  answered: (args, body) => withStoreMdSource(withStoreMdSource(withStoreMdSource(withProjectRoot(body, args.projectPath), storeMdSourceNote(args)), folderNote(args, body)), firefoxDeclarationNote(args)),
 };
 
 function guidedConnectStore(args: Args): string {

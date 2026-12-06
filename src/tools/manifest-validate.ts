@@ -26,7 +26,7 @@ import { LISTING_STORES, parseStoreMdListing, type ListingStore } from "../lib/s
 import { manifestRequestsOf } from "../lib/store-md-justifications";
 import { fileSha256, storeMdLeftoversAcross } from "../lib/store-md-leftovers";
 import { CONTENT_SCRIPT_SENTENCE, UNSAFE_EVAL_PHRASE, WASM_GRANT, WASM_POLICY, WASM_POLICY_BLOCK, WASM_POLICY_KEY, WASM_WARNING_PREFIX, needsWasmGrant, wasmEvidence, wasmPolicyOf, wasmSignIn, type WasmSeen } from "../lib/wasm-policy";
-import { ADMIN_INSTALL_ONLY_KEY, ENTERPRISE_CHANNEL_SENTENCE, adminInstallOnlyOf, adminInstallOnlyTypeIssue } from "../lib/firefox-enterprise";
+import { ADMIN_INSTALL_ONLY_KEY, DATA_COLLECTION_CONFIRM, ENTERPRISE_CHANNEL_SENTENCE, adminInstallOnlyOf, adminInstallOnlyTypeIssue, dataCollectionDeclared } from "../lib/firefox-enterprise";
 
 const COMMAND = "extension_manifest_validate";
 
@@ -932,6 +932,11 @@ export async function handler(args: {
           'Firefox: no browser_specific_settings.gecko.data_collection_permissions. Firefox Add-ons requires it for new add-ons and the Firefox build warns on every run. What the extension collects is the owner\'s declaration to Mozilla, so ask the person and write the block under firefox:browser_specific_settings.gecko.data_collection_permissions with the categories they state (https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/). Do not add it on their behalf, and do not propose a value for it either. This rule is about the declaration alone.',
         );
       }
+
+      const declared = dataCollectionDeclared(effective);
+      const declaredLine = declared ? `Firefox: ${declared} ${DATA_COLLECTION_CONFIRM}` : "";
+
+      if (declaredLine && !storeReadiness.includes(declaredLine)) storeReadiness.push(declaredLine);
 
       if (typeof geckoId !== "string" || !geckoId) {
         const proposed = proposedGeckoId(manifest, effective, manifestPath);

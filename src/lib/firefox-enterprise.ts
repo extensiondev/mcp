@@ -41,6 +41,25 @@ export function adminInstallOnlyTypeIssue(value: unknown): string | null {
   return `${ADMIN_INSTALL_ONLY_KEY} must be true or false, got ${JSON.stringify(value)}; Mozilla's linter refuses the upload with MANIFEST_FIELD_INVALID ("must be boolean").`;
 }
 
+const TEMPLATE_DATA_COLLECTION = JSON.stringify({ required: ["none"] });
+
+export const DATA_COLLECTION_CONFIRM = "It is the owner's declaration to Mozilla, not the agent's: confirm it with the person before submitting, and change it only to what they state.";
+
+const names = (value: unknown): string[] => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : []);
+
+export function dataCollectionDeclared(manifest: Row): string | null {
+  const bss = isRow(manifest.browser_specific_settings) ? manifest.browser_specific_settings : null;
+  const value = bss && isRow(bss.gecko) ? bss.gecko.data_collection_permissions : undefined;
+  if (!isRow(value)) return null;
+
+  const said = JSON.stringify(value);
+  const optional = names(value.optional);
+  const collected = [...names(value.required).filter((entry) => entry !== "none"), ...optional.map((entry) => `${entry} (optional)`)];
+  const claim = collected.length ? `the extension collects ${collected.join(", ")}` : "the extension collects no data";
+
+  return `browser_specific_settings.gecko.data_collection_permissions is ${said}${said === TEMPLATE_DATA_COLLECTION ? ", the value the Extension.js templates write, so a template may have written it and nobody certified it" : ""}. It tells Firefox Add-ons ${claim}.`;
+}
+
 function readJson(file: string): Row | null {
   try {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8"));

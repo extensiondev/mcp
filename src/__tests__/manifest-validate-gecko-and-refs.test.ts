@@ -137,7 +137,7 @@ describe("the Firefox report names what Firefox itself would say", () => {
     expect(warnings.find((w) => w.includes("chromium:side_panel is declared and no firefox:sidebar_action"))).toBeDefined();
   });
 
-  it("is quiet about the gecko id when the manifest sets it, and asks for data_collection_permissions until it is there", async () => {
+  it("is quiet about the gecko id when the manifest sets it, and asks for data_collection_permissions until it is there, then names its claim", async () => {
     const dir = project(
       {
         ...BASE,
@@ -168,8 +168,31 @@ describe("the Firefox report names what Firefox itself would say", () => {
       },
       ["public/images/icon-16.png"],
     );
-    const quiet = JSON.parse(await manifestValidate.handler({ projectPath: complete, browsers: ["firefox"], include: ["storeReadiness"] }));
-    expect(quiet.value.storeReadiness.find((w: string) => w.includes("data_collection_permissions"))).toBeUndefined();
+    const declared = JSON.parse(await manifestValidate.handler({ projectPath: complete, browsers: ["firefox"], include: ["storeReadiness"] }));
+    const lines = declared.value.storeReadiness.filter((w: string) => w.includes("data_collection_permissions"));
+
+    expect(lines).toEqual([
+      'Firefox: browser_specific_settings.gecko.data_collection_permissions is {"required":["none"]}, the value the Extension.js templates write, so a template may have written it and nobody certified it. It tells Firefox Add-ons the extension collects no data. It is the owner\'s declaration to Mozilla, not the agent\'s: confirm it with the person before submitting, and change it only to what they state.',
+    ]);
+  });
+
+  it("names what a declaration other than the template's claims, still as the owner's to confirm (ledger 1567)", async () => {
+    const dir = project(
+      {
+        ...BASE,
+        "firefox:browser_specific_settings": {
+          gecko: { id: "f@example.com", data_collection_permissions: { required: ["locationInfo"], optional: ["technicalAndInteraction"] } },
+        },
+      },
+      ["public/images/icon-16.png"],
+    );
+    const result = JSON.parse(await manifestValidate.handler({ projectPath: dir, browsers: ["firefox"], include: ["storeReadiness"] }));
+    const line = result.value.storeReadiness.find((w: string) => w.includes("data_collection_permissions")) ?? "";
+
+    expect(line).toContain("It tells Firefox Add-ons the extension collects locationInfo, technicalAndInteraction (optional).");
+    expect(line).toContain("confirm it with the person before submitting");
+    expect(line).not.toContain("template");
+    expect(result.value.buildBlocking).not.toBe(true);
   });
 
   it("gives an MV2 Firefox manifest the keys to port for Chromium", async () => {

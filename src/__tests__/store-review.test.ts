@@ -84,6 +84,15 @@ describe("reviewDistReport risks", () => {
     });
 
     expect(codes("firefox")).not.toContain("FIREFOX_DATA_COLLECTION_MISSING");
+
+    const declared = reviewDistReport(dist, "firefox").risks.find((r) => r.code === "FIREFOX_DATA_COLLECTION_DECLARED");
+
+    expect(declared?.message).toBe(
+      'The Firefox manifest\'s browser_specific_settings.gecko.data_collection_permissions is {"required":["none"]}, the value the Extension.js templates write, so a template may have written it and nobody certified it. It tells Firefox Add-ons the extension collects no data.',
+    );
+
+    expect(declared?.fix).toContain("confirm it with the person before submitting");
+    expect(codes("chrome")).not.toContain("FIREFOX_DATA_COLLECTION_DECLARED");
   });
 
   it("flags API permissions no shipped script uses, and leaves activeTab and hosts alone", () => {

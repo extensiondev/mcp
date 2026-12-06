@@ -115,3 +115,26 @@ describe("the forwarder sends the lane what this repository proves about the bui
     fs.rmSync(project.root, { recursive: true, force: true });
   });
 });
+
+describe("a Firefox preflight names the data collection declaration the manifest makes (ledger 1567)", () => {
+  it("adds the claim as a warning for the owner to confirm, and only for a Firefox preflight", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "extdev-preflight-dcp-"));
+    fs.mkdirSync(path.join(root, "src"));
+    fs.writeFileSync(
+      path.join(root, "src", "manifest.json"),
+      JSON.stringify({ name: "Leon", version: "0.1.0", "firefox:browser_specific_settings": { gecko: { id: "leon@example.com", data_collection_permissions: { required: ["none"] } } } }),
+    );
+
+    const answered = FORWARDED_TOOLS.extension_submit!.answered!;
+    const warnings = (args: Record<string, unknown>) => ((answered({ ...args, projectPath: root }, { ok: true, warnings: ["lane"] }) as { warnings: string[] }).warnings);
+    const [, line] = warnings({ action: "preflight", browsers: ["firefox"] });
+
+    expect(line).toMatch(/^Firefox \(read from the source src\/manifest\.json\): browser_specific_settings\.gecko\.data_collection_permissions is \{"required":\["none"\]\}, the value the Extension\.js templates write/);
+    expect(line).toContain("It tells Firefox Add-ons the extension collects no data.");
+    expect(line).toContain("confirm it with the person before submitting");
+    expect(warnings({ action: "preflight", browsers: ["chrome"] })).toEqual(["lane"]);
+    expect(warnings({ action: "status", browsers: ["firefox"] })).toEqual(["lane"]);
+
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+});
