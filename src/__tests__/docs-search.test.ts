@@ -204,3 +204,81 @@ describe("extension_docs_search", () => {
     );
   });
 });
+
+describe("1633: the first result carries its whole section", () => {
+  const PAGE = "https://extension.js.org/docs/implementation-guide/side-panel";
+  const filler = (count: number, word: string) => Array.from({ length: count }, (_, index) => `${word} paragraph ${index} ${"says more about it ".repeat(8)}ends here.`).join("\n\n");
+  const second = { title: "implementation-guide/html", url: "https://extension.js.org/docs/implementation-guide/html", snippet: "Use a side panel when ...", score: 2 };
+
+  async function search(top: { title: string; snippet: string; url?: string }, page: () => Response | Promise<Response>) {
+    const first = { url: PAGE, score: 9, ...top };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        calls.push(String(url));
+
+        return String(url).includes("/api/docs/search") ? Response.json({ results: [first, second] }) : page();
+      }),
+    );
+
+    return { first, out: JSON.parse(await handler({ query: "side panel" })) };
+  }
+
+  const markdown = (text: string) => () => new Response(text, { headers: { "content-type": "text/markdown; charset=utf-8" } });
+
+  it("from its heading to the next one of its level, in place of the snippet, past # lines in a code block", async () => {
+    const section = ["## Declare it", "Add the panel to the manifest.", "```sh\n# install it\n\n## then run it\npnpm dev\n```", "### Permission", "Chrome needs `sidePanel`."].join("\n\n");
+    const text = `# Side panel\n\nIntro.\n\n${section}\n\n## Next steps\n\nRead on.\n`;
+
+    for (const [title, page] of [
+      ["side-panel > Declare it", text],
+      ["side-panel > Declare it", text.replaceAll("\n", "\r\n")],
+      ["side-panel > install it", text],
+    ] as const) {
+      const { out } = await search({ title, snippet: title.endsWith("install it") ? "pnpm dev" : "Add the panel to ..." }, markdown(page));
+
+      expect(out.value.results).toEqual([{ title, url: PAGE, score: 9, section }, second]);
+      expect(out.hint).toBeUndefined();
+    }
+
+    expect(calls[1]).toBe(`${PAGE}.md`);
+  });
+
+  it("cut between blocks at 4,000 characters, keeping the matched text, with a hint naming the page", async () => {
+    const code = "```js\nopen();\n\nclose();\n```";
+    const page = `## Open it\n\n${filler(40, "early")}\n\nThe matched text names sidePanel here.\n\n${code}\n\n${filler(40, "late")}\n\n## Next\n\nRead on.`;
+    const { out } = await search({ title: "side-panel > Open it (cont.)", snippet: "The matched text names ..." }, markdown(page));
+    const [top] = out.value.results;
+
+    expect(top.section.startsWith(`## Open it\n\n...\n\nThe matched text names sidePanel here.\n\n${code}\n\nlate paragraph 0`)).toBe(true);
+    expect(top.section).toMatch(/ends here\.$/);
+    expect(top.section.length).toBeGreaterThan(3500);
+    expect(top.section.length).toBeLessThanOrEqual(4000);
+    expect(top.cut).toBe(true);
+    expect(out.hint).toBe(`The section from ${PAGE} is cut; read the rest there.`);
+  });
+
+  it("closes a code block too long to fit whole", async () => {
+    const page = `## Open it\n\n\`\`\`js\nopenPanel();\n${"nextLine();\n".repeat(600)}\`\`\`\n`;
+    const { out } = await search({ title: "side-panel > Open it", snippet: "openPanel(); ..." }, markdown(page));
+
+    expect(out.value.results[0].section).toMatch(/nextLine\(\);\n```$/);
+    expect(out.value.results[0].section.length).toBeLessThanOrEqual(4000);
+    expect(out.value.results[0].cut).toBe(true);
+  });
+
+  it.each<[string, () => Response | Promise<Response>, string?]>([
+    ["cannot be reached", () => Promise.reject(new Error("offline"))],
+    ["answers an error", () => new Response("## Open it\n\nOpen the panel.", { status: 503, headers: { "content-type": "text/markdown" } })],
+    ["answers HTML", () => new Response("## Open it\n\nOpen the panel.", { headers: { "content-type": "text/html" } })],
+    ["is over the size limit", markdown(`## Open it\n\nOpen the panel.\n\n## Next\n\n${"x".repeat(600_000)}`)],
+    ["no longer holds the section", markdown("## Something else\n\nNothing.")],
+    ["is not on a docs host", markdown("## Open it\n\nOpen the panel."), "https://docs.example.com/side-panel"],
+  ])("keeps the snippet and says it is cut when the page %s", async (_why, page, url = PAGE) => {
+    const { first, out } = await search({ title: "side-panel > Open it", snippet: "Open the panel ...", url }, page);
+
+    expect(out).toMatchObject({ ok: true, status: "found", hint: `The snippet from ${url} is cut; read the rest there.` });
+    expect(out.value.results).toEqual([first, second]);
+    expect(calls).toHaveLength(url === PAGE ? 2 : 1);
+  });
+});

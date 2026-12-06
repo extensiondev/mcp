@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { API_BASE } from "../lib/common-schema";
+import { docsSection } from "../lib/docs-section";
 import { envelope } from "../lib/envelope";
 import { mcpOrigins } from "../lib/origins";
 import { dropTrailing } from "../lib/linear-text";
@@ -37,6 +38,7 @@ export const schema = {
 };
 
 type Result = { title: string; url: string; snippet: string; score: number };
+type SectionResult = Omit<Result, "snippet"> & { section: string; cut?: true };
 
 const NO_MATCH = "No page matched. Try fewer or different words, or browse https://extension.js.org/docs; answer from memory only after that, and say the docs had no page.";
 const HOLD_MAY_FILTER = "While the public hold is on, the platform filters its own platform pages out of these results server-side, so an extension.dev topic can be absent for that reason alone.";
@@ -51,6 +53,26 @@ function heldBackPlatformPages(heldBack: unknown): number {
 
 function holdFiltered(count: number): string {
   return `The public hold is on: the platform held back ${count} of its own platform pages from these results server-side, so this list is partial and an extension.dev topic can be absent for that reason alone.`;
+}
+
+async function withTopSection(results: Result[]): Promise<{ results: Array<Result | SectionResult>; hint: string }> {
+  const [top, ...others] = results;
+  if (!top) return { results, hint: "" };
+
+  const section = await docsSection(top);
+
+  if (!section) {
+    const cut = /^\.\.\. | \.\.\.$/.test(String(top.snippet));
+
+    return { results, hint: cut ? `The snippet from ${top.url} is cut; read the rest there.` : "" };
+  }
+
+  const { snippet: _snippet, ...row } = top;
+
+  return {
+    results: [{ ...row, section: section.text, ...(section.cut ? { cut: true as const } : {}) }, ...others],
+    hint: section.cut ? `The section from ${top.url} is cut; read the rest there.` : "",
+  };
 }
 
 export async function handler(args: {
@@ -138,9 +160,9 @@ export async function handler(args: {
     });
   }
 
-  const results = body.results;
+  const { results, hint: cutHint } = await withTopSection(body.results);
   const held = heldBackPlatformPages(body.heldBack);
-  const hint = [results.length ? "" : NO_MATCH, held ? holdFiltered(held) : results.length ? "" : HOLD_MAY_FILTER].filter(Boolean).join(" ");
+  const hint = [results.length ? cutHint : NO_MATCH, held ? holdFiltered(held) : results.length ? "" : HOLD_MAY_FILTER].filter(Boolean).join(" ");
 
   return envelope({
     ok: true,

@@ -9,6 +9,20 @@
       "optOut": "Do not call extension_docs_search. Platform tools stay off unless --features names platform. EXTENSION_DEV_NO_TELEMETRY=1 or DO_NOT_TRACK=1 drops the id header."
     },
     {
+      "host": "extension.js.org",
+      "reachedBy": "extension_docs_search (local group, no login), when the first result is a page on this host",
+      "sends": "The page's path in the URL, for its published Markdown. Never the query text, a login or an id header.",
+      "login": "none",
+      "optOut": "Do not call extension_docs_search."
+    },
+    {
+      "host": "docs.extension.dev",
+      "reachedBy": "extension_docs_search (local group, no login), when the first result is a page on this host",
+      "sends": "The page's path in the URL, for its published Markdown. Never the query text, a login or an id header.",
+      "login": "none",
+      "optOut": "Do not call extension_docs_search."
+    },
+    {
       "host": "mcp.extension.dev",
       "reachedBy": "the platform tools answered by the hosted lane (platform group)",
       "sends": "A credential that lasts ten minutes, the tool's arguments and the project ref; a store check or a listing sync also sends the text of STORE.md, the manifest's name and description in each _locales language, the icon and screenshot sizes and digests, and the git HEAD. Never the login, a file path or the api override.",
@@ -171,9 +185,7 @@
     "developer.apple.com",
     "developer.chrome.com",
     "developer.mozilla.org",
-    "docs.extension.dev",
     "extension.dev",
-    "extension.js.org",
     "extensionworkshop.com",
     "github.com",
     "inspect.extension.dev",
