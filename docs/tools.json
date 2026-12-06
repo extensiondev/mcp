@@ -3272,7 +3272,7 @@
       "name": "extension_theme_verify",
       "tier": "see",
       "group": "extras",
-      "description": "Verify a Chrome theme manifest, not an extension's: the colors Chrome paints and the keys it drops. Answers the resolved colors, the discarded keys and the checks left for a person in a browser; extension_manifest_validate covers extension manifests. Static: no browser runs.",
+      "description": "Verify a Chrome theme manifest, not an extension's: the colors Chrome paints and the keys it drops. Answers the resolved colors, the discarded keys, the colors a live Chromium session applied and what a person checks; extension_manifest_validate covers extension manifests.",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras",
       "samplePrompt": "Does this theme manifest paint the colors it declares?",
       "readOnly": true,

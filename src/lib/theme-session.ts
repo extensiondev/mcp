@@ -6,9 +6,17 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import path from "node:path";
+
 import { isChromiumFamily } from "./browser-family";
+import { CDPClient } from "./cdp";
+import { resolveCdpPort } from "./cdp-port";
+import { onlyLiveSession } from "./only-live-session";
 import { readBuiltManifest } from "./project-manifest";
+import { liveProjectSessions } from "./session-browser";
 import { carriesTheme } from "./theme-editor-link";
+
+export const THEME_COLORS_URL = "chrome://theme/colors.css?sets=ui,chrome";
 
 const NEW_TAB_URL = /^chrome:\/\/(newtab|new-tab-page)(\/|$|\?|#)/i;
 
@@ -50,4 +58,81 @@ export function helperNewTabNote(projectPath: string, browser: string): string |
 
 export function newTabNoteFor(projectPath: string, browser: string, ...urls: Array<string | null | undefined>): string | null {
   return urls.some((url) => typeof url === "string" && NEW_TAB_URL.test(url)) ? helperNewTabNote(projectPath, browser) : null;
+}
+
+export type ThemeSessionFound =
+  | { kind: "none" }
+  | { kind: "other-engine"; projectPath: string; browser: string }
+  | { kind: "chromium"; projectPath: string; browser: string };
+
+function sessionIn(projectPath: string): ThemeSessionFound {
+  const sessions = liveProjectSessions(projectPath);
+  const chromium = sessions.find((session) => isChromiumFamily(session.browser));
+
+  if (chromium) return { kind: "chromium", projectPath, browser: chromium.browser };
+  if (sessions.length) return { kind: "other-engine", projectPath, browser: sessions[0]!.browser };
+
+  return { kind: "none" };
+}
+
+export function findThemeSession(manifestPath: string | undefined): ThemeSessionFound {
+  if (manifestPath) {
+    let dir = path.dirname(path.resolve(manifestPath));
+
+    for (let depth = 0; depth < 4; depth++) {
+      const found = sessionIn(dir);
+      if (found.kind !== "none") return found;
+
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+
+      dir = parent;
+    }
+
+    return { kind: "none" };
+  }
+
+  const only = onlyLiveSession();
+  if (only.kind !== "one") return { kind: "none" };
+
+  const found = sessionIn(only.projectPath);
+
+  return found.kind === "chromium" && !projectIsTheme(found.projectPath, found.browser) ? { kind: "none" } : found;
+}
+
+export async function readAppliedThemeSheet(
+  projectPath: string,
+  browser: string,
+  timeoutMs = 5_000,
+): Promise<{ ok: true; text: string; chromium: string } | { ok: false; reason: string }> {
+  const resolved = await resolveCdpPort(projectPath, browser, { waitMs: 0 }).catch(() => null);
+  if (!resolved) return { ok: false, reason: `the ${browser} session left no debugging port to read from` };
+
+  const client = new CDPClient();
+  let targetId = "";
+
+  try {
+    const chromium = (await CDPClient.discoverBrowserVersion(resolved.port)) ?? `${browser} (version not reported)`;
+    await client.connect(await CDPClient.discoverBrowserWsUrl(resolved.port));
+
+    const created = (await client.sendCommand("Target.createTarget", { url: "about:blank", background: true }, undefined, timeoutMs)) as { targetId?: string } | undefined;
+    targetId = created?.targetId ?? "";
+    if (!targetId) return { ok: false, reason: "the browser opened no tab to read chrome://theme/colors.css in" };
+
+    const sessionId = await client.attachToTarget(targetId);
+    await client.sendCommand("Page.enable", {}, sessionId, timeoutMs);
+    await client.navigate(sessionId, THEME_COLORS_URL);
+
+    const text = await client.evaluateAwaited(sessionId, "document.documentElement ? document.documentElement.textContent : ''", timeoutMs);
+
+    return typeof text === "string" && text.includes("--color-")
+      ? { ok: true, text, chromium }
+      : { ok: false, reason: `${chromium} served no color variables at ${THEME_COLORS_URL}` };
+  } catch (err) {
+    return { ok: false, reason: `reading ${THEME_COLORS_URL} failed: ${err instanceof Error ? err.message : String(err)}` };
+  } finally {
+    if (targetId) await client.sendCommand("Target.closeTarget", { targetId }, undefined, timeoutMs).catch(() => undefined);
+
+    client.disconnect();
+  }
 }

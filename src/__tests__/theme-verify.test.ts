@@ -4,13 +4,20 @@ import path from "node:path";
 
 import { describe, it, expect, afterEach, vi } from "vitest";
 
+import { findThemeSession, readAppliedThemeSheet } from "../lib/theme-session";
+import { parseThemeColorsCss } from "../lib/theme-applied-colors";
 import { handler } from "../tools/theme-verify";
 import { storedZip } from "./fixtures/stored-zip";
+
+vi.mock("../lib/theme-session", async (importOriginal) => ({ ...(await importOriginal<object>()), findThemeSession: vi.fn(() => ({ kind: "none" })), readAppliedThemeSheet: vi.fn() }));
+
+const SHEET_156 = fs.readFileSync(path.join(__dirname, "fixtures", "theme-colors-chrome-156.css"), "utf8");
 
 const tmp: string[] = [];
 afterEach(() => {
   for (const f of tmp.splice(0)) fs.rmSync(f, { force: true, recursive: true });
   vi.unstubAllGlobals();
+  vi.clearAllMocks();
 });
 
 function verify(input: Record<string, unknown>) {
@@ -53,9 +60,14 @@ describe("happy path is honest about what it did NOT verify", () => {
     expect(r.value.legs.appShows.status).toBe("needs-attended");
     expect(r.value.legs.chromePaints.realPaint.status).toBe("needs-attended");
     expect(r.value.legs.chromeAccepts.live.status).toBe("needs-attended");
-    expect(r.value.legs.chromePaints.realPaint.how).toContain("No tool can capture the browser's own window today");
+    expect(r.value.legs.chromePaints.realPaint.how).toMatch(/^Colors read from Chrome prove the colors only\. A person still has to look for what no color read proves: the theme's images \(theme_frame, .*its tints, and the layout/);
+    expect(r.value.legs.chromePaints.appliedColors).toEqual({
+      status: "no-session",
+      detail: "No live Chromium session runs this theme. Start extension_dev on the theme's project in a Chromium browser and call again with manifestPath; this leg then reads the colors Chrome applied from chrome://theme/colors.css?sets=ui,chrome.",
+    });
+
     expect(r.value.legs.chromePaints.realPaint.how).toContain("is the Extension.js dev helper's, not Chrome's own");
-    expect(r.value.legs.chromeAccepts.live.how).toContain("no tool can capture the browser's own window today");
+    expect(r.value.legs.chromeAccepts.live.how).toContain("Whether Chrome applied its colors is the appliedColors leg");
     expect(JSON.stringify(r.value.attended)).toMatch(/extension_preview_web share:true, open the share\.themeEditorUrl/);
     expect(JSON.stringify(r.value.attended)).toMatch(/extension_dev/);
     expect(JSON.stringify(r.value)).not.toMatch(/assert:theme|install-parity|build-scripts|seed door/);
@@ -93,9 +105,7 @@ describe("happy path is honest about what it did NOT verify", () => {
 
 describe("leg [2] grammar: an uninstallable manifest is invalid, not clean", () => {
   it("rejects a version Chrome cannot load", async () => {
-    const r = await verify({
-      manifest: { name: "X", version: "v1", theme: { colors: {} } },
-    });
+    const r = await verify({ manifest: { name: "X", version: "v1", theme: { colors: {} } } });
     expect(r.status).toBe("invalid");
     expect(r.value.legs.manifestSays.grammar.versionValid).toBe(false);
     expect(r.value.summary.errors).toBeGreaterThan(0);
@@ -103,9 +113,7 @@ describe("leg [2] grammar: an uninstallable manifest is invalid, not clean", () 
   });
 
   it("rejects an empty name", async () => {
-    const r = await verify({
-      manifest: { name: "  ", version: "1.0", theme: { colors: {} } },
-    });
+    const r = await verify({ manifest: { name: "  ", version: "1.0", theme: { colors: {} } } });
     expect(r.status).toBe("invalid");
     expect(r.value.legs.manifestSays.grammar.nameValid).toBe(false);
   });
@@ -113,30 +121,15 @@ describe("leg [2] grammar: an uninstallable manifest is invalid, not clean", () 
 
 describe("leg [4] D4 acceptance gap: keys Chrome silently discards", () => {
   it("flags a dead legacy color key instead of reporting clean", async () => {
-    const r = await verify({
-      manifest: {
-        ...CLEAN,
-        theme: { colors: { frame: [30, 60, 90], tab_text_inactive: [1, 2, 3] } },
-      },
-    });
+    const r = await verify({ manifest: { ...CLEAN, theme: { colors: { frame: [30, 60, 90], tab_text_inactive: [1, 2, 3] } } } });
     expect(r.status).toBe("diverged");
     const d4 = r.value.findings.filter((f: { class: string }) => f.class === "D4");
-    expect(d4.some((f: { key: string }) => f.key === "colors.tab_text_inactive")).toBe(
-      true,
-    );
-
-    expect(
-      JSON.stringify(r.value.legs.chromeAccepts.discarded),
-    ).toContain("tab_text_inactive");
+    expect(d4.some((f: { key: string }) => f.key === "colors.tab_text_inactive")).toBe(true);
+    expect(JSON.stringify(r.value.legs.chromeAccepts.discarded)).toContain("tab_text_inactive");
   });
 
   it("flags an incognito color key as parsed-but-never-rendered", async () => {
-    const r = await verify({
-      manifest: {
-        ...CLEAN,
-        theme: { colors: { frame: [1, 1, 1], frame_incognito: [2, 2, 2] } },
-      },
-    });
+    const r = await verify({ manifest: { ...CLEAN, theme: { colors: { frame: [1, 1, 1], frame_incognito: [2, 2, 2] } } } });
     const finding = r.value.findings.find(
       (f: { key?: string }) => f.key === "colors.frame_incognito",
     );
@@ -146,9 +139,7 @@ describe("leg [4] D4 acceptance gap: keys Chrome silently discards", () => {
 
   it("flags a color value out of Chrome's byte range once, whatever the key's case", async () => {
     for (const key of ["frame", "Frame"]) {
-      const r = await verify({
-        manifest: { ...CLEAN, theme: { colors: { [key]: [300, 0, 0] } } },
-      });
+      const r = await verify({ manifest: { ...CLEAN, theme: { colors: { [key]: [300, 0, 0] } } } });
       expect(r.status).toBe("diverged");
       expect(r.value.legs.chromeAccepts.discarded).toEqual([
         { key: `colors.${key}`, detail: `Chromium discards theme.colors.${key}: channel out of range.` },
@@ -187,16 +178,7 @@ describe("leg [4] D4 acceptance gap: keys Chrome silently discards", () => {
   });
 
   it("flags an unknown image key and an unknown tint key", async () => {
-    const r = await verify({
-      manifest: {
-        ...CLEAN,
-        theme: {
-          colors: { frame: [1, 1, 1] },
-          images: { not_a_real_image: "x.png" },
-          tints: { not_a_real_tint: [0.1, 0.2, 0.3] },
-        },
-      },
-    });
+    const r = await verify({ manifest: { ...CLEAN, theme: { colors: { frame: [1, 1, 1] }, images: { not_a_real_image: "x.png" }, tints: { not_a_real_tint: [0.1, 0.2, 0.3] } } } });
     const keys = r.value.findings.map((f: { key?: string }) => f.key);
     expect(keys).toContain("images.not_a_real_image");
     expect(keys).toContain("tints.not_a_real_tint");
@@ -238,14 +220,7 @@ describe("924: a value Chromium refuses fails the theme, it is not a key Chromiu
 
 describe("D1 fabrication candidate is advisory, not a false failure", () => {
   it("flags opaque black on a derivable key without flipping the verdict", async () => {
-    const r = await verify({
-      manifest: {
-        manifest_version: 3,
-        name: "Brand",
-        version: "1.0",
-        theme: { colors: { frame: [30, 60, 90], toolbar_text: [0, 0, 0] } },
-      },
-    });
+    const r = await verify({ manifest: { manifest_version: 3, name: "Brand", version: "1.0", theme: { colors: { frame: [30, 60, 90], toolbar_text: [0, 0, 0] } } } });
     expect(r.status).toBe("headless-clean");
     const d1 = r.value.findings.find((f: { class: string }) => f.class === "D1");
     expect(d1).toBeDefined();
@@ -255,24 +230,14 @@ describe("D1 fabrication candidate is advisory, not a false failure", () => {
   });
 
   it("does not cry fabrication over a required frame set to black", async () => {
-    const r = await verify({
-      manifest: { manifest_version: 3, name: "Dark", version: "1.0", theme: { colors: { frame: [0, 0, 0] } } },
-    });
+    const r = await verify({ manifest: { manifest_version: 3, name: "Dark", version: "1.0", theme: { colors: { frame: [0, 0, 0] } } } });
     expect(r.value.findings.some((f: { class: string }) => f.class === "D1")).toBe(false);
   });
 });
 
 describe("D3 parity gap: image-derived colors the resolver cannot model", () => {
   it("warns that real Chrome may paint image-derived colors differently", async () => {
-    const r = await verify({
-      manifest: {
-        ...CLEAN,
-        theme: {
-          colors: { frame: [1, 1, 1] },
-          images: { theme_frame: "images/frame.png" },
-        },
-      },
-    });
+    const r = await verify({ manifest: { ...CLEAN, theme: { colors: { frame: [1, 1, 1] }, images: { theme_frame: "images/frame.png" } } } });
     const d3 = r.value.findings.filter((f: { class: string }) => f.class === "D3");
     expect(d3.length).toBeGreaterThan(0);
     expect(d3[0].leg).toBe("chrome-paints");
@@ -424,5 +389,86 @@ describe("a theme the theme editor sends back", () => {
 
     expect(r).toMatchObject({ ok: false, status: "send-back-not-found", error: { code: "E_PLATFORM" } });
     expect(r.error.message).toContain(`No live share ${SENT_ID}`);
+  });
+});
+
+describe("appliedColors: the colors a live Chromium session applied, read from chrome://theme/colors.css", () => {
+  const ALL_KEYS = { frame: [30, 60, 90], frame_inactive: [40, 70, 100], toolbar: [200, 210, 220], toolbar_text: [10, 20, 30], toolbar_button_icon: [11, 22, 33], tab_text: [12, 24, 36], tab_background_text: [13, 26, 39], tab_background_text_inactive: [14, 28, 42], background_tab: [50, 80, 110], background_tab_inactive: [60, 90, 120], bookmark_text: [15, 30, 45], ntp_background: [230, 220, 210], ntp_text: [16, 32, 48], ntp_link: [17, 34, 51], ntp_header: [18, 36, 54], omnibox_text: [19, 38, 57], omnibox_background: [240, 241, 242], button_background: [70, 71, 72] };
+
+  function live(sheet: string, chromium = "Chrome/156.0.8078.4") {
+    vi.mocked(findThemeSession).mockReturnValueOnce({ kind: "chromium", projectPath: "/work/dark-theme", browser: "chrome" });
+    vi.mocked(readAppliedThemeSheet).mockResolvedValueOnce({ ok: true, text: sheet, chromium });
+  }
+
+  it("parses a captured Chrome 156 sheet into variable names and eight-digit hex, skipping what is not a color", () => {
+    const sheet = parseThemeColorsCss(SHEET_156);
+
+    expect(sheet.get("frame-active")).toBe("#1e3c5aff");
+    expect(sheet.get("toolbar-button-icon-disabled")).toBe("#0b162161");
+    expect(sheet.get("tab-background-active-frame-active")).toBe("#c8d2dcff");
+    expect(sheet.has("user-color-source")).toBe(false);
+    expect(sheet.size).toBe(25);
+    expect(parseThemeColorsCss("html{--color-a:#abc;--color-b:#abcd;--color-c:#123456}")).toEqual(new Map([["a", "#aabbccff"], ["b", "#aabbccdd"], ["c", "#123456ff"]]));
+  });
+
+  it("passes every color key the sheet shows, naming the part, the variable and the Chromium version", async () => {
+    live(SHEET_156);
+    const r = await verify({ manifest: { ...CLEAN, theme: { colors: ALL_KEYS } } });
+    const leg = r.value.legs.chromePaints.appliedColors;
+
+    expect(r.status).toBe("headless-clean");
+    expect(leg).toMatchObject({ status: "pass", chromium: "Chrome/156.0.8078.4", notReadable: [] });
+    expect(leg.colors.map((row: { status: string }) => row.status)).toEqual(Array(19).fill("pass"));
+    expect(leg.colors.find((row: { part: string }) => row.part === "active tab")).toEqual({ key: "toolbar", part: "active tab", cssVar: "tab-background-active-frame-active", status: "pass", expected: "#c8d2dcff", applied: "#c8d2dcff" });
+    expect(leg.detail).toContain("can change between Chromium releases");
+    expect(r.value.needsAttended).toBe(true);
+  });
+
+  it("fails a color Chrome applied differently, as a warning that turns the verdict to diverged", async () => {
+    live(SHEET_156);
+    const r = await verify({ manifest: { ...CLEAN, theme: { colors: { frame: [30, 60, 91], toolbar: [200, 210, 220] } } } });
+    const leg = r.value.legs.chromePaints.appliedColors;
+
+    expect(leg.status).toBe("fail");
+    expect(leg.colors[0]).toEqual({ key: "frame", part: "frame", cssVar: "frame-active", status: "fail", expected: "#1e3c5bff", applied: "#1e3c5aff" });
+    expect(r.status).toBe("diverged");
+    expect(r.value.findings).toContainEqual({ class: "D3", severity: "warn", leg: "chrome-paints", key: "colors.frame", detail: "Chrome/156.0.8078.4 applied #1e3c5aff to the frame (--color-frame-active), but the manifest's colors.frame is #1e3c5bff." });
+  });
+
+  it("lists a key the sheet lacks on this version, and a key Chrome discards, as not readable rather than as a pass", async () => {
+    live(SHEET_156.replace(/--color-new-tab-page-link:[^;]*;/, ""));
+    const r = await verify({ manifest: { ...CLEAN, theme: { colors: { frame: [30, 60, 90], ntp_link: [17, 34, 51], frame_incognito: [1, 1, 1] } } } });
+    const leg = r.value.legs.chromePaints.appliedColors;
+
+    expect(leg.status).toBe("pass");
+    expect(leg.colors.map((row: { key: string }) => row.key)).toEqual(["frame"]);
+    expect(leg.notReadable).toEqual([
+      { key: "ntp_link", reason: "not readable from Chrome: Chrome/156.0.8078.4's chrome://theme/colors.css has no --color-new-tab-page-link (new tab page links); its names can change between Chromium releases" },
+      { key: "frame_incognito", reason: "not readable from Chrome: Chrome discards it (incognito windows never render extension themes (theme_service.cc:741))" },
+    ]);
+  });
+
+  it("reads omnibox_background where the Chromium version read puts it: the omnibox field through 146, the suggestions from 156, either between", async () => {
+    const sheet = "html:not(#z){--color-location-bar-background:#f0f1f2ff;--color-omnibox-results-background:#ffffffff;}";
+    const manifest = { ...CLEAN, theme: { colors: { omnibox_background: [240, 241, 242] } } };
+
+    const read = async (chromium: string) => {
+      live(sheet, chromium);
+
+      return (await verify({ manifest })).value.legs.chromePaints.appliedColors.colors[0];
+    };
+
+    expect(await read("Chrome/146.0.7670.0")).toMatchObject({ part: "omnibox field", cssVar: "location-bar-background", status: "pass" });
+    expect(await read("Chrome/150.0.7800.0")).toMatchObject({ cssVar: "location-bar-background", status: "pass" });
+    expect(await read("Chrome/156.0.8078.4")).toMatchObject({ part: "omnibox suggestions", cssVar: "omnibox-results-background", status: "fail", applied: "#ffffffff" });
+  });
+
+  it("answers that it reads Chromium only when the theme's session runs Firefox, and reads nothing", async () => {
+    vi.mocked(findThemeSession).mockReturnValueOnce({ kind: "other-engine", projectPath: "/work/dark-theme", browser: "firefox" });
+    const r = await verify({ manifest: CLEAN });
+
+    expect(r.value.legs.chromePaints.appliedColors).toMatchObject({ status: "chromium-only", browser: "firefox" });
+    expect(r.value.legs.chromePaints.appliedColors.detail).toMatch(/^This leg reads Chromium only/);
+    expect(readAppliedThemeSheet).not.toHaveBeenCalled();
   });
 });

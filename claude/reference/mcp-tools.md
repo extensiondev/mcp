@@ -733,7 +733,7 @@ Browse the template catalog or read a template's files. Answers slugs with surfa
 
 ## extension_theme_verify
 
-Verify a Chrome theme manifest, not an extension's: the colors Chrome paints and the keys it drops. Answers the resolved colors, the discarded keys and the checks left for a person in a browser; extension_manifest_validate covers extension manifests. Static: no browser runs.
+Verify a Chrome theme manifest, not an extension's: the colors Chrome paints and the keys it drops. Answers the resolved colors, the discarded keys, the colors a live Chromium session applied and what a person checks; extension_manifest_validate covers extension manifests.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |

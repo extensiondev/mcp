@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { NO_FRAME_CAPTURE } from "../lib/theme-session";
+import { PIXELS_NEED_A_PERSON, readAppliedColors } from "../lib/theme-applied-colors";
 import {
   resolveChromeTheme,
   type ChromeThemeManifestTheme,
@@ -31,7 +31,7 @@ const SEND_BACK_CODES = { "bad-request": "E_BAD_REQUEST", "not-found": "E_PLATFO
 export const schema = {
   name: "extension_theme_verify",
   description:
-    "Verify a Chrome theme manifest, not an extension's: the colors Chrome paints and the keys it drops. Answers the resolved colors, the discarded keys and the checks left for a person in a browser; extension_manifest_validate covers extension manifests. Static: no browser runs.",
+    "Verify a Chrome theme manifest, not an extension's: the colors Chrome paints and the keys it drops. Answers the resolved colors, the discarded keys, the colors a live Chromium session applied and what a person checks; extension_manifest_validate covers extension manifests.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -330,6 +330,22 @@ export async function handler(args: {
     });
   }
 
+  const appliedColors = await readAppliedColors(theme, args.manifestPath, sendBack !== null);
+
+  const appliedRead = "colors" in appliedColors ? appliedColors : null;
+
+  for (const row of appliedRead?.colors ?? []) {
+    if (row.status !== "fail" || !appliedRead) continue;
+
+    findings.push({
+      class: "D3",
+      severity: "warn",
+      leg: "chrome-paints",
+      key: `colors.${row.key}`,
+      detail: `${appliedRead.chromium} applied ${row.applied} to the ${row.part} (--color-${row.cssVar}), but the manifest's colors.${row.key} is ${row.expected}.`,
+    });
+  }
+
   const hasError = grammarErrors.length > 0;
   const hasWarn = findings.some((f) => f.severity === "warn");
   const verdict: "invalid" | "diverged" | "headless-clean" | "headless-partial" = hasError
@@ -351,12 +367,12 @@ export async function handler(args: {
     {
       leg: "chrome-paints (real pixels)",
       proves: "real Chrome paints exactly what the resolver derived",
-      how: `${NO_FRAME_CAPTURE} above. The new tab page of a dev profile is the Extension.js dev helper's, not Chrome's own, so the ntp_* colors show only in a Chrome profile without that helper.`,
+      how: `${PIXELS_NEED_A_PERSON} No tool can capture the browser's own window, so with extension_dev headless: false a person looks at those. The new tab page of a dev profile is the Extension.js dev helper's, not Chrome's own, so the ntp_* colors show only in a Chrome profile without that helper.`,
     },
     {
       leg: "chrome-accepts (live)",
       proves: "real Chrome loads the theme with no errors or warnings",
-      how: `a Chrome theme is an unpacked extension: extension_dev on the exported theme dir, then extension_installed_read (it lists the theme as ownExtension) and extension_logs_read for load errors. Whether Chrome applied it shows only in the window: ${NO_FRAME_CAPTURE.charAt(0).toLowerCase()}${NO_FRAME_CAPTURE.slice(1)} above.`,
+      how: `a Chrome theme is an unpacked extension: extension_dev on the exported theme dir, then extension_installed_read (it lists the theme as ownExtension) and extension_logs_read for load errors. Whether Chrome applied its colors is the appliedColors leg, read from the live Chromium session.`,
     },
   ];
 
@@ -406,6 +422,7 @@ export async function handler(args: {
               `Headless proxy: the colors this resolver derives from the manifest, transcribed from Chromium main as fetched on 2026-07-04 (not a live Chrome read)${resolved.caveats.length ? "; the caveats name what it does not model" : ""}.`,
             resolved,
           },
+          appliedColors,
           realPaint: { status: "needs-attended", how: attended[1].how },
         },
         chromeAccepts: {
