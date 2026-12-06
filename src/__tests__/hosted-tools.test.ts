@@ -1160,8 +1160,12 @@ describe("the forwarder gives the person the wait they asked for and keeps what 
     warnings: ["The hosted lane cut this wait."],
   });
 
-  it("asks a read whose wait the lane cut again with the seconds still owed, and answers without the lane's notice", async () => {
-    const settled = { ok: true, command: "extension_builds", status: "found", value: { buildId: "abc1234", conclusion: "success", waited: { seconds: 22, settled: false } }, hint: "The 22s wait passed before build 12 settled; call get again with waitSeconds to keep waiting." };
+  it.each([
+    { read: "get", said: "The 22s wait passed before build 12 settled", whole: "The 80s wait passed before build 12 settled" },
+    { read: "list, its build finished", said: "Waited 22 s for build abc1234, the newest, to finish.", whole: "Waited 80 s for build abc1234, the newest, to finish." },
+    { read: "list, its build still going", said: "Waited 22 s on build abc1234, the newest, and it is still building", whole: "Waited 80 s on build abc1234, the newest, and it is still building" },
+  ])("asks a read whose wait the lane cut again with the seconds still owed, and answers one whole wait without the lane's notice ($read)", async ({ said, whole }) => {
+    const settled = { ok: true, command: "extension_builds", status: "found", value: { buildId: "abc1234", conclusion: "success", waited: { seconds: 22, settled: false } }, hint: `${said} Call it again with waitSeconds to keep waiting.` };
     const { lane } = stubLane([cut(40), cut(40), settled]);
     let calls = 0;
     const stubbed = globalThis.fetch;
@@ -1175,7 +1179,7 @@ describe("the forwarder gives the person the wait they asked for and keeps what 
     const out = await forwarded("extension_builds", { action: "get", buildId: "abc1234", project: "acme/web", waitSeconds: 180 });
 
     expect(out).toMatchObject({ ok: true, status: "found", value: { conclusion: "success", waited: { seconds: 80, settled: false } } });
-    expect(out.hint).toContain("The 80s wait passed before build 12 settled");
+    expect(out.hint).toContain(whole);
     expect(out.value).not.toHaveProperty("hostedWait");
     expect(lane().map((hit) => hit.body.args.waitSeconds)).toEqual([180, 180, 140]);
     expect(new Set(lane().map((hit) => hit.headers["idempotency-key"])).size).toBe(1);

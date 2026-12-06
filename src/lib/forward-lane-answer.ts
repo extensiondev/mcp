@@ -202,14 +202,15 @@ export function withOneNotice(body: Args): Args {
  * again with the seconds still owed, so the last answer knows only its own
  * leg. The seconds the person actually waited are counted here, from the
  * first send, and written over the last leg's figure in value.waited and in
- * the sentence that names it.
+ * the sentence that names it, the get wait's and the list wait's alike
+ * (ledger 1593).
  */
 export function withWholeWait(body: Args, seconds: number): Args {
   const waited = isRow(body.value) ? body.value.waited : null;
   if (!isRow(waited) || typeof waited.seconds !== "number" || waited.seconds >= seconds) return body;
 
-  const said = new RegExp(`\\bThe ${waited.seconds}( ?)s wait\\b`);
-  const hint = typeof body.hint === "string" ? body.hint.replace(said, (_all, gap: string) => `The ${seconds}${gap}s wait`) : body.hint;
+  const said = new RegExp(`\\b(The |Waited )${waited.seconds}(?= ?s (?:wait|on build|for build)\\b)`);
+  const hint = typeof body.hint === "string" ? body.hint.replace(said, (_all, opening: string) => `${opening}${seconds}`) : body.hint;
 
   return { ...body, value: { ...(body.value as Args), waited: { ...waited, seconds } }, ...(hint !== undefined ? { hint } : {}) };
 }
