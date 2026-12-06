@@ -86,6 +86,17 @@ describe("402: a build over a registered dev session's dist is refused before th
     expect(fs.existsSync(path.join(dir, "dist", "chrome", "manifest.json"))).toBe(false);
   });
 
+  it("1589: still answers the STORE.md store readiness lines the validator found, so a refused Chrome build says what an Edge build says", async () => {
+    const dir = project();
+    fs.writeFileSync(path.join(dir, "STORE.md"), "# Store metadata\n\n## Chrome Web Store\n\n### Single purpose\n\nAdds a toolbar popup to the browser.\n");
+    registerSession({ projectPath: dir, browser: "chrome", pid: process.pid, command: "dev" });
+
+    const result = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }));
+
+    expect(result.status).toBe("build-refused");
+    expect(result.warnings).toContainEqual(expect.stringMatching(/^Chrome Web Store: "### Single purpose" in STORE\.md is still the template's text/));
+  });
+
   it("says nothing about clobbering when the build failed for another reason", async () => {
     const dir = project();
     failTheBuild = true;

@@ -122,7 +122,7 @@ async function outDirEngineRefusal(projectPath: string): Promise<string | null> 
   });
 }
 
-function devSessionOwnsOutputRefusal(browser: string, pids: number[], start: number): string {
+function devSessionOwnsOutputRefusal(browser: string, pids: number[], start: number, warnings: string[]): string {
   const who = pids.length === 1 ? `A live dev session (pid ${pids[0]})` : `Live dev sessions (pids ${pids.join(", ")})`;
 
   return envelope({
@@ -134,6 +134,7 @@ function devSessionOwnsOutputRefusal(browser: string, pids: number[], start: num
       message: `${who} for ${browser} ${pids.length === 1 ? "is" : "are"} running on this project and ${pids.length === 1 ? "serves" : "serve"} dist/${browser}, the folder this build would write. A production bundle written over it pulls the files out from under that browser, so nothing was built and the session is untouched.`,
     },
     value: { browser, duration: Date.now() - start, livePids: pids, outputPath: `dist/${browser}` },
+    warnings,
     hint: `Pass outDir (for example "build", which writes build/${browser} and the zip beside it, and leaves dist/${browser} to the session) to build next to the session, or call extension_stop with this projectPath and browser "${browser}" first.`,
   });
 }
@@ -807,7 +808,9 @@ export async function handler(args: {
   const liveSameBrowser = liveProjectSessions(args.projectPath).filter((session) => session.browser === browser);
 
   if (!outDir && liveSameBrowser.length) {
-    return devSessionOwnsOutputRefusal(browser, liveSameBrowser.map((session) => session.pid), start);
+    const checked = args.skipValidation ? null : await validationPreflight(args.projectPath, browser);
+
+    return devSessionOwnsOutputRefusal(browser, liveSameBrowser.map((session) => session.pid), start, checked?.state === "ran" ? checked.preflight.warnings : []);
   }
 
   const signingTeam = safariBuildTeam(args.projectPath, browser, args.developmentTeam);
@@ -1329,7 +1332,7 @@ export async function handler(args: {
         duration,
         livePids: liveSameBrowser.map((session) => session.pid),
       },
-      warnings,
+      warnings: [...warnings, ...(preflight?.warnings ?? [])],
       hint: `A running dev session serves dist/${browser} and the engine refused to write over it, so nothing was built and the session is untouched. Pass outDir (for example "build", which writes build/${browser}) to build beside it, or call extension_stop with this projectPath and browser "${browser}" and build again.`,
     });
   }
@@ -1373,7 +1376,7 @@ export async function handler(args: {
       ...(compileErrors.length ? { errors: compileErrors } : {}),
       ...(tail && !compileErrors.length ? { output: withoutInstallNoise(tail).slice(-4000) } : {}),
     },
-    warnings,
+    warnings: [...warnings, ...(preflight?.warnings ?? [])],
     hint: compileErrors.length
       ? `Fix the ${compileErrors.length} compile error${compileErrors.length === 1 ? "" : "s"} in value.errors (file, loader and message as the bundler printed them) and build again. extension_manifest_validate covers the manifest; the engine installs dependencies only when none of the declared ones is present, so a missing one beside installed ones is yours to install`
       : "Read value.output for the bundler's own report. The manifest may live at the project root or under src; a failure here is usually a compile error, a manifest the engine refuses, or a Safari toolchain the host does not have.",
