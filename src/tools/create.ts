@@ -21,6 +21,7 @@ import { shellPath } from "../lib/shell-words";
 import { scaffoldScripts } from "../lib/scaffold-scripts";
 import { withStoreCategoryExample } from "../lib/store-categories";
 import { STORE_MD_FILENAME } from "../lib/store-md";
+import { withOwnerRowsUnanswered } from "../lib/store-md-owner-rows";
 import { STORE_MD_DRAFT_SENTENCE } from "../lib/store-md-words";
 import { detectPackageManager, noLockfileNote, writeScaffoldToolchainNote } from "../lib/store-md-toolchain";
 import { FEATURES_ENV, serverOptionsInUse, toolListed } from "../lib/tool-policy";
@@ -80,7 +81,7 @@ function scaffoldEnginePin(projectPath: string): string | null {
   }
 }
 
-function rewriteStoreCategoryExample(projectPath: string): void {
+function settleTemplateStoreMd(projectPath: string): void {
   const file = path.join(projectPath, STORE_MD_FILENAME);
 
   let content: string;
@@ -91,7 +92,7 @@ function rewriteStoreCategoryExample(projectPath: string): void {
     return;
   }
 
-  const next = withStoreCategoryExample(content);
+  const next = withOwnerRowsUnanswered(withStoreCategoryExample(content));
   if (next !== content) fs.writeFileSync(file, next);
 }
 
@@ -339,7 +340,7 @@ export async function handler(args: {
   const scripts = Object.fromEntries(
     scaffoldScripts(result.projectPath, packageManager).flatMap((script) => (script.writes ? [[script.name, script.writes]] : [])),
   );
-  rewriteStoreCategoryExample(result.projectPath);
+  settleTemplateStoreMd(result.projectPath);
   const reviewerNoteToolchain = await writeScaffoldToolchainNote(result.projectPath, packageManager);
   const addDev = (spec: string): string =>
     packageManager === "npm"

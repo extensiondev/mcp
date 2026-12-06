@@ -32,6 +32,18 @@ const SAMPLE_STORE_MD = `# Store metadata
   the value. One of them must be an App Store category (Productivity or
   Utilities): Apple refuses an upload without a primary category. -->
 
+## Privacy and data use
+
+- Firefox data collection: none
+  <!-- Mirrors the manifest. -->
+
+## Chrome Web Store
+
+### Permissions justification
+
+Remote code: none. Every script ships inside the package, which is the
+answer to the remote code question on Chrome and Edge.
+
 ## Firefox Add-ons
 
 ### Reviewer notes
@@ -265,6 +277,18 @@ describe("extension_create defaultsApplied", () => {
     expect(result.value.reviewerNoteToolchain.sentence).toMatch(/: run bun install --frozen-lockfile, then bun run build:firefox\.$/);
     expect(storeMd).toContain("run bun install --frozen-lockfile, then bun run build:firefox.");
     expect(result.value.nextSteps.join(" ")).not.toContain("no lockfile");
+  });
+
+  it("1585: leaves the template's remote code and Firefox data rows for the owner to answer", async () => {
+    withStoreMd = true;
+    scaffoldTarget = path.join(tmpDir(), "probe");
+
+    await create.handler({ projectName: "probe" });
+    const storeMd = fs.readFileSync(path.join(scaffoldTarget, "STORE.md"), "utf8");
+
+    expect(storeMd).toContain("Remote code: TODO (owner).");
+    expect(storeMd).toContain("- Firefox data collection: TODO (owner)\n");
+    expect(storeMd).not.toMatch(/Remote code: none|data collection: none/);
   });
 
   it("1550: rewrites the template's example Category to one the preflight takes for every store", async () => {
