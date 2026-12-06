@@ -7,12 +7,14 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import fs from "node:fs";
+import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { isChromiumFamily, WEBKIT_FAMILY } from "./browser-family";
 import { envelope } from "./envelope";
 import { executorAttached, RECOVERY_WATCH_MS, reloadUnattachedWorker } from "./executor-recovery";
 import { readyContractPath } from "./session-paths";
+import { SOURCE_SKIPPED_FOLDERS } from "./source-archive-words";
 
 import type { ReadyContract } from "./types";
 
@@ -32,6 +34,8 @@ export const WAIT_MODE_PROPERTIES = {
 };
 
 const REBUILD_POLL_MS = 200;
+const SOURCE_SCAN_ENTRY_CAP = 4_000;
+const SOURCE_SCAN_DEPTH = 8;
 const RELOAD_GRACE_MS = 5_000;
 const WEBKIT_RELOAD_GRACE_MS = 15_000;
 
@@ -171,6 +175,48 @@ async function reloadOverDebugPort(
   };
 }
 
+function newestSourceEditMs(projectPath: string): number | null {
+  const skipped = new Set(SOURCE_SKIPPED_FOLDERS);
+  const pending: Array<{ dir: string; depth: number }> = [{ dir: projectPath, depth: 0 }];
+  let newest: number | null = null;
+  let seen = 0;
+
+  while (pending.length) {
+    const { dir, depth } = pending.pop() as { dir: string; depth: number };
+    let entries: fs.Dirent[];
+
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+
+    for (const entry of entries) {
+      if (++seen > SOURCE_SCAN_ENTRY_CAP) return null;
+      if (entry.name.startsWith(".") || skipped.has(entry.name)) continue;
+
+      const full = path.join(dir, entry.name);
+
+      if (entry.isDirectory()) {
+        if (depth < SOURCE_SCAN_DEPTH) pending.push({ dir: full, depth: depth + 1 });
+
+        continue;
+      }
+
+      if (!entry.isFile()) continue;
+
+      try {
+        const mtime = fs.statSync(full).mtimeMs;
+        if (newest === null || mtime > newest) newest = mtime;
+      } catch {
+        continue;
+      }
+    }
+  }
+
+  return newest;
+}
+
 export async function waitForRebuild(
   command: string,
   projectPath: string,
@@ -194,10 +240,12 @@ export async function waitForRebuild(
 
   const sinceValid = since !== undefined && stampMs(since) !== null;
   const previousCompiledAt = typeof atCall.compiledAt === "string" ? atCall.compiledAt : null;
-  const baseline = sinceValid ? (since as string) : previousCompiledAt;
-  const compiledFloor = stampMs(baseline) ?? Number.NEGATIVE_INFINITY;
-  const errorFloor = sinceValid ? (stampMs(since) as number) : start;
-  const reloadFloor = Math.max(sinceValid ? (stampMs(since) as number) : Number.NEGATIVE_INFINITY, stampMs(atCall.reloadedAt) ?? Number.NEGATIVE_INFINITY);
+  const sourceEditMs = sinceValid ? null : newestSourceEditMs(projectPath);
+  const sourceEditedAt = sourceEditMs === null ? null : new Date(sourceEditMs).toISOString();
+  const baseline = sinceValid ? (since as string) : sourceEditedAt ?? previousCompiledAt;
+  const compiledFloor = sourceEditMs ?? stampMs(baseline) ?? Number.NEGATIVE_INFINITY;
+  const errorFloor = sinceValid ? (stampMs(since) as number) : sourceEditMs ?? start;
+  const reloadFloor = sourceEditMs ?? Math.max(sinceValid ? (stampMs(since) as number) : Number.NEGATIVE_INFINITY, stampMs(atCall.reloadedAt) ?? Number.NEGATIVE_INFINITY);
   const stampsReloads = typeof atCall.reloadedAt === "string";
   let last: ReadyContract = atCall;
 
@@ -233,7 +281,9 @@ export async function waitForRebuild(
       if (contract.status === "ready" && compiledMs !== null && compiledMs > compiledFloor) {
         const compiledAt = contract.compiledAt as string;
         const remaining = budgetMs - (Date.now() - start);
-        const graceCap = stampsReloads ? remaining : WEBKIT_FAMILY.has(browser) ? WEBKIT_RELOAD_GRACE_MS : RELOAD_GRACE_MS;
+        const landedBeforeCall = compiledAt === previousCompiledAt;
+        const engineGrace = WEBKIT_FAMILY.has(browser) ? WEBKIT_RELOAD_GRACE_MS : RELOAD_GRACE_MS;
+        const graceCap = landedBeforeCall ? engineGrace - Math.max(0, start - (compiledMs as number)) : stampsReloads ? remaining : engineGrace;
         const grace = Math.max(0, Math.min(remaining, graceCap));
         const unreached = await reloadOverDebugPort(projectPath, browser, contract, remaining);
         const watched = unreached ?? await watchReload(projectPath, browser, compiledAt, contract.ts, grace, reloadFloor, stampsReloads);
@@ -250,13 +300,14 @@ export async function waitForRebuild(
             compiledAt,
             previousCompiledAt,
             ...(sinceValid ? { since } : {}),
+            ...(sourceEditedAt ? { sourceEditedAt } : {}),
             errors: contract.errors ?? [],
             reload,
             browser,
             budgetMs,
             elapsedMs: Date.now() - start,
           },
-          hint: `The rebuild landed at ${compiledAt}. ${reload.note} To wait for the next edit's rebuild, pass since: "${compiledAt}".`,
+          hint: `The rebuild landed at ${compiledAt}.${landedBeforeCall && sourceEditedAt ? ` It landed before this call and after the newest source edit (${sourceEditedAt}), so it already holds that edit.` : ""} ${reload.note} To wait for the next edit's rebuild, pass since: "${compiledAt}".`,
         });
       }
     }

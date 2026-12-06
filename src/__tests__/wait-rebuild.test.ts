@@ -235,6 +235,35 @@ describe("extension_wait for: rebuild", () => {
     expect(result.value.compiledAt).toBe(compiledAt);
   });
 
+  it("with no since, answers at once with a compile that landed after the newest source edit but before the call", async () => {
+    const source = path.join(dir, "src", "action", "scripts.js");
+    fs.mkdirSync(path.dirname(source), { recursive: true });
+    fs.writeFileSync(source, "export {};\n");
+    const editedAt = new Date(Date.now() - 3000);
+    fs.utimesSync(source, editedAt, editedAt);
+    const compiledAt = later(-2000);
+    stamp("firefox", attachedDevContract("firefox", { compiledAt, ts: compiledAt }));
+
+    const result = JSON.parse(await handler({ projectPath: dir, browser: "firefox", for: "rebuild", timeoutMs: 8000 }));
+
+    expect(result.status).toBe("rebuilt");
+    expect(result.value.compiledAt).toBe(compiledAt);
+    expect(result.value.sourceEditedAt).toBe(editedAt.toISOString());
+    expect(result.value.elapsedMs).toBeLessThan(4000);
+  });
+
+  it("with no since, keeps waiting when the newest source edit follows the last compile", async () => {
+    const source = path.join(dir, "src", "action", "scripts.js");
+    fs.mkdirSync(path.dirname(source), { recursive: true });
+    fs.writeFileSync(source, "export {};\n");
+    stamp("chrome", attachedDevContract("chrome", { compiledAt: later(-5000), ts: later(-5000) }));
+
+    const result = JSON.parse(await handler({ projectPath: dir, browser: "chrome", for: "rebuild", timeoutMs: 1000 }));
+
+    expect(result.status).toBe("timeout");
+    expect(Date.parse(result.value.since)).toBeGreaterThan(Date.now() - 5000);
+  });
+
   it("answers the compile errors of a rebuild that failed", async () => {
     stamp("chrome", attachedDevContract("chrome", { compiledAt: EARLIER, ts: EARLIER }));
     const waiting = handler({ projectPath: dir, browser: "chrome", for: "rebuild", timeoutMs: 4000 });
