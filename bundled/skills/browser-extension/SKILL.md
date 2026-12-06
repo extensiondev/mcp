@@ -210,9 +210,9 @@ The platform fails silently when you get one of these wrong.
    warning.
 9. **`activeTab` only works from a real user gesture** (toolbar click, context
    menu, keyboard command, omnibox). A button inside a popup or side panel
-   is not one, and programmatic or replayed triggers carry no gesture, so
-   the grant never happens. The extension.dev event replay tools report
-   `gesture: false` for this reason. `permissions.request()` is
+   is not one, and replayed triggers carry none (`gesture: false`). On
+   Chromium, `extension_open` with `toolbarClick: true` simulates the
+   toolbar click, which grants it. `permissions.request()` is
    gesture-bound too: call it in the click handler of the page the person
    clicked, before any `await`.
 10. **`chrome.action` needs an `"action"` key in the manifest**, even an empty
@@ -223,11 +223,11 @@ The platform fails silently when you get one of these wrong.
     bundled file or a generated data URL, never a path that does not exist.
     An undeclared 128x128 PNG on disk: declare it and rebuild. With none,
     save a placeholder at `icons/icon-128.png` and tell the owner.
-12. **Use `async`/`await` with the promise-based APIs.** No `.then()` chains
-    or callbacks. In message listeners, return `true` only when you
-    respond asynchronously. Never `await` at the top level of a
-    content script: it is a classic script and the build refuses it. Put
-    the start-up reads in an `async function init()` and call it.
+12. **Use `async`/`await` with the promise-based APIs.** No `.then()` or
+    callbacks; Firefox MV2 `chrome.*` is callback-only: await `browser.*`.
+    Message listeners return `true` only to respond asynchronously. No
+    top-level `await` in a content script (the build refuses it): put
+    start-up reads in an `async function init()` you call.
 13. **Env vars need the `EXTENSION_PUBLIC_` prefix** to reach extension code.
     `import.meta.env.EXTENSION_PUBLIC_BROWSER` identifies the current target
     at runtime; use it for browser branching.

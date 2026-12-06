@@ -1,14 +1,14 @@
 {
   "repository": "https://github.com/extensiondev/skill",
-  "commit": "04791fe8bfa7db9e7c53aa76efd72cba1bb09754",
+  "commit": "5de392e43bf0f861309e0299087e2d6e94f728f4",
   "skills": {
     "browser-extension": {
       "version": "2.0.2",
-      "bytes": 183426,
+      "bytes": 183504,
       "files": {
         "SKILL.md": {
-          "sha256": "64fcf577981c30e21e084fb968370a9be028d986ea0b80dc78ec004f13071fc9",
-          "size": 23999
+          "sha256": "e741cd7c5e62c796a5b36d4b0dd53d46c7be38edcb09d92689406b80a396ed6c",
+          "size": 23992
         },
         "references/api-gotchas.md": {
           "sha256": "99ba53bc6f1c7f11c19447616f632c03dcaf52926311a500446486dd3d4a04f8",
@@ -19,8 +19,8 @@
           "size": 14766
         },
         "references/debugging.md": {
-          "sha256": "e4d2270f91b2df6195b76f729526a6fd834406dbdca4cec4a98fd14523b8d60d",
-          "size": 18246
+          "sha256": "190b36e6dedf069abe2e72b0b70be1feae549e682010eafce28649d2cf1e0396",
+          "size": 18331
         },
         "references/migrating-from-frameworks.md": {
           "sha256": "2a9119d7e834f91a3988904b249bf79eaf806ea9ced0ab8047dbb43647f22f5b",
