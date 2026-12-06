@@ -58,7 +58,7 @@ import { safariNoBaseUrlRefusal } from "../lib/safari-base-url";
 import { readWebDriverSession, WebDriverClient } from "../lib/webdriver";
 import { verifyGuestLoaded } from "../lib/guest-load-oracle";
 import { manifestCandidates } from "../lib/project-manifest";
-import { ACTIVE_TAB_LIFETIME, declaresActiveTab } from "../lib/active-tab-grant";
+import { ACTIVE_TAB_LIFETIME, declaresActiveTab, simulatedClickRoute } from "../lib/active-tab-grant";
 import {
   navigateToUrlViaBridge,
   resolveBridgeBaseUrl,
@@ -74,6 +74,7 @@ import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-
 import { SURFACE_CONTEXTS } from "../lib/element-list";
 import { loadedExtensionIds, sessionGuestIdentity } from "../lib/extension-identity";
 import { clickGeckoToolbarButton, declaredToolbarButton } from "../lib/gecko-toolbar-click";
+import { SIMULATED_CLICK, simulateToolbarClick } from "../lib/chromium-toolbar-click";
 import { geckoSidebarPanel, sidebarOpenedAnswer } from "../lib/gecko-sidebar";
 import { clickToolbarWithUserInput, declaresSidebarAction, noteReplayWithoutGesture } from "../lib/gecko-action-gesture";
 import { IDLE_ACTION_REFUSAL, readPanelBehavior } from "../lib/side-panel-click";
@@ -1304,7 +1305,11 @@ export const schema = {
       tab: {
         type: "number",
         description:
-          "With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId: the tab the click is for (default active).",
+          "With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId or toolbarClick: the tab the click is for (default active).",
+      },
+      toolbarClick: {
+        type: "boolean",
+        description: "popup or action, Chromium: simulate the toolbar click; grants activeTab.",
       },
       asTab: {
         type: "boolean",
@@ -1373,8 +1378,9 @@ function headedRelaunch(projectPath: string, browser: string): string {
  * answer said this extension's core action could not run without that click
  * (ledger 1535). Every popup or action answer for such an extension, and an
  * eval that failed on a host-gated or window-gated call, says so and names
- * the one honest next step: the person clicks the button. Nothing here fakes
- * a gesture or claims a grant.
+ * the one honest next step: the person clicks the button. On Chromium the
+ * other step is toolbarClick, which runs Chrome's own toolbar action and says
+ * it is a simulated click (ledger 1571); nothing else claims a grant.
  */
 export { declaresActiveTab };
 
@@ -1385,15 +1391,18 @@ export function activeTabWithoutClick(projectPath: string, browser: string, from
     return `This extension declares activeTab, and this is the popup window the person's click opened, so the browser granted activeTab to the tab that was active at that click. ${ACTIVE_TAB_LIFETIME} If a host-gated call (chrome.scripting.executeScript, tabs.captureVisibleTab) fails here, that tab has navigated or closed since the click: ask the person to click the toolbar button again.`;
   }
 
-  const click = sessionIsHeadless(projectPath, browser)
-    ? `To show it working, ${headedRelaunch(projectPath, browser)}, then ask the person to click the toolbar button.`
-    : "To show it working, ask the person to click the extension's toolbar button in the session's window.";
+  const person = sessionIsHeadless(projectPath, browser)
+    ? `${headedRelaunch(projectPath, browser)}, then ask the person to click the toolbar button`
+    : "ask the person to click the extension's toolbar button in the session's window";
+  const click = isChromiumFamily(browser)
+    ? `To show it working, call extension_open with surface: "popup" and toolbarClick: true, which simulates that click in a session this server launched (Chrome grants activeTab as for the person's click; a store user still clicks the button themselves), or ${person}.`
+    : `To show it working, ${person}.`;
   const here =
     from === "open"
       ? "This popup was opened without that click, so its host-gated calls fail here too."
       : 'To read the popup without the click, extension_open surface: "popup" renders the popup page as a tab, which is not the real popup context and holds no grant either.';
 
-  return `This extension declares activeTab, which the browser grants only when the person clicks the extension's toolbar button (a user gesture), so host-gated calls on the page (chrome.scripting.executeScript, tabs.captureVisibleTab, a tab's url and title) fail until that click, and nothing this server does can grant it. ${ACTIVE_TAB_LIFETIME} ${here} ${click}`;
+  return `This extension declares activeTab, which the browser grants only when the person clicks the extension's toolbar button (a user gesture), so host-gated calls on the page (chrome.scripting.executeScript, tabs.captureVisibleTab, a tab's url and title) fail until that click${isChromiumFamily(browser) ? "" : ", and nothing this server does can grant it"}. ${ACTIVE_TAB_LIFETIME} ${here} ${click}`;
 }
 
 const FOCUS_SESSION_WINDOW = `(async () => { const windows = globalThis.chrome && globalThis.chrome.windows; if (!windows || typeof windows.update !== "function") return { reason: "no chrome.windows API" }; let win = null; try { win = await windows.getLastFocused({ windowTypes: ["normal"] }); } catch (e) { win = null; } if (!win) { const all = await windows.getAll({ windowTypes: ["normal"] }); win = all[0] || null; } if (!win) return { reason: "the browser has no normal window" }; await windows.update(win.id, { focused: true }); return { windowId: win.id }; })()`;
@@ -1605,6 +1614,7 @@ type OpenArgs = ActArgs & {
   asTab?: boolean;
   foreground?: boolean;
   newTab?: boolean;
+  toolbarClick?: boolean;
   observe?: boolean | string;
 };
 
@@ -1654,7 +1664,7 @@ const EXTENSION_SCHEME = /^(chrome|moz|safari-web)-extension:\/\//i;
 
 function withActiveTabNote(raw: string, args: OpenArgs): string {
   const frame = parseFrameObject(raw);
-  if (frame?.ok !== true) return raw;
+  if (frame?.ok !== true || frame.value?.gesture === SIMULATED_CLICK) return raw;
 
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
   const popupWindow = isPopupWindowAnswer(frame);
@@ -1665,7 +1675,7 @@ function withActiveTabNote(raw: string, args: OpenArgs): string {
 
     addWarning(
       frame,
-      `This extension declares activeTab, and this call navigated a tab that was already open (target ${String(frame.value?.target?.targetId ?? "unknown")}), which ends any activeTab grant that tab held. ${ACTIVE_TAB_LIFETIME} To use the grant on this page, ask the person to click the extension's toolbar button on it.`,
+      `This extension declares activeTab, and this call navigated a tab that was already open (target ${String(frame.value?.target?.targetId ?? "unknown")}), which ends any activeTab grant that tab held. ${ACTIVE_TAB_LIFETIME} To use the grant on this page, ask the person to click the extension's toolbar button on it.${simulatedClickRoute(browser)}`,
     );
 
     return actFrameJson(frame);
@@ -1684,6 +1694,12 @@ async function openOnce(args: OpenArgs): Promise<string> {
 
   if (args.surface === "devtools") {
     return openDevToolsSurface(args, browser);
+  }
+
+  if (args.toolbarClick === true && (args.surface === "popup" || args.surface === "action")) {
+    if (args.tab !== undefined && !isTabId(args.tab)) return tabIdRefusal(args.tab);
+
+    return simulateToolbarClick(args.projectPath, browser, await resolveExtensionId(args.projectPath, browser).catch(() => null), args.tab);
   }
 
   if (typeof args.menuItemId === "string" && args.menuItemId.length > 0) {

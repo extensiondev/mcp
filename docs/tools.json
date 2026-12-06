@@ -1837,7 +1837,13 @@
           "name": "tab",
           "type": "number",
           "required": false,
-          "description": "With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId: the tab the click is for (default active)."
+          "description": "With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId or toolbarClick: the tab the click is for (default active)."
+        },
+        {
+          "name": "toolbarClick",
+          "type": "boolean",
+          "required": false,
+          "description": "popup or action, Chromium: simulate the toolbar click; grants activeTab."
         },
         {
           "name": "asTab",

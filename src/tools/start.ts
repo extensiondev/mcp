@@ -265,6 +265,7 @@ export async function handler(
 
   let markerWarning = registerSession({
     pid,
+    ...(typeof args.profile === "string" && args.profile.trim() ? { customProfile: true } : {}),
     browser,
     projectPath: args.projectPath,
     command,
@@ -449,6 +450,7 @@ export async function handler(
   if (!deadStop && profileReused !== carryover.reused) {
     markerWarning = registerSession({
       pid,
+      ...(typeof args.profile === "string" && args.profile.trim() ? { customProfile: true } : {}),
       browser,
       projectPath: args.projectPath,
       command,

@@ -125,6 +125,7 @@ export interface ProcessInfo {
   command: "dev" | "start" | "preview";
   noBrowser?: boolean;
   profileReused?: boolean;
+  customProfile?: boolean;
   serverPid?: number;
   serverStartedAt?: string;
   serverStartTicks?: number;

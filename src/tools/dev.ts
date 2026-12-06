@@ -237,6 +237,7 @@ export async function handler(
 
   let markerWarning = registerSession({
     pid,
+    ...(typeof args.profile === "string" && args.profile.trim() ? { customProfile: true } : {}),
     browser,
     port: args.port,
     projectPath: args.projectPath,
@@ -524,6 +525,7 @@ export async function handler(
   if ((boundPort !== null && boundPort !== args.port) || profileReused !== carryover.reused) {
     markerWarning = registerSession({
       pid,
+      ...(typeof args.profile === "string" && args.profile.trim() ? { customProfile: true } : {}),
       browser,
       port: boundPort ?? args.port,
       projectPath: args.projectPath,

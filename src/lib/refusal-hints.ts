@@ -132,6 +132,7 @@ export const REFUSAL_HINTS: Record<ErrorCode, string> = {
   E_TEMPLATE_FETCH: 'The template could not be downloaded. Check the network and call {command} again; extension_templates_read with action: "list" names the slugs.',
   E_TEMPLATE_NOT_FOUND: 'Call extension_templates_read with action: "list" and pass one of its slugs.',
   E_TOOL_DISABLED: "This server was started without this tool's feature group, or in no-ship mode. Change --features or drop --no-ship in its MCP config, or ask the user to.",
+  E_TOOLBAR_CLICK_REFUSED: "No click was simulated and no activeTab grant was given. Ask the person to click the extension's toolbar button on that tab.",
   E_UNHEALTHY: "Apply the remediation of each failing check in value.checks, then call extension_doctor again.",
   E_UNKNOWN_COMMAND: "Pass a name the manifest's `commands` declares.",
   E_UNKNOWN_TOOL: "Call one of the tools value.availableTools lists.",

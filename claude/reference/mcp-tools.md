@@ -427,7 +427,8 @@ Open what a user opens in a running session: a surface, a url, or a replayed too
 | `url` | string | no |  | Url to open (a path resolves to the extension). |
 | `foreground` | boolean | no | `false` | Raise the tab; only for a page the person must act on. |
 | `newTab` | boolean | no | `false` | New tab even if one shows the url or the popup. |
-| `tab` | number | no |  | With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId: the tab the click is for (default active). |
+| `tab` | number | no |  | With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId or toolbarClick: the tab the click is for (default active). |
+| `toolbarClick` | boolean | no |  | popup or action, Chromium: simulate the toolbar click; grants activeTab. |
 | `asTab` | boolean | no | `false` | Render the surface in a tab. |
 | `observe` | boolean \| string | no | `false` | true adds value.observation (settled controls, text); a surface name picks one. |
 | `browser` | string | no |  | Session browser if several run. |

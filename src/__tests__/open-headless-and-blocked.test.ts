@@ -73,6 +73,10 @@ type Target = { id: string; type: string; url: string; title?: string };
 let cdpTargets: Target[] = [];
 let afterLanding: ((targets: Target[]) => Target[]) | null = null;
 const createdTabs: string[] = [];
+type TabTarget = { targetId: string; type: "tab"; url: string; embedderData?: { tabActive: boolean; tabStripIndex: number }; windowId: number };
+let tabTargets: TabTarget[] = [];
+const browserCalls: Array<[string, Record<string, unknown> | undefined]> = [];
+let triggerRefusal: string | null = null;
 vi.mock("../lib/cdp", () => {
   class CDPClient {
     static async discoverTargets() {
@@ -101,6 +105,16 @@ vi.mock("../lib/cdp", () => {
       return null;
     }
     async sendCommand(method: string, params?: Record<string, unknown>) {
+      if (method === "Target.getTargets") return { targetInfos: tabTargets };
+      if (method === "Browser.getWindowForTarget") return { windowId: tabTargets.find((t) => t.targetId === params?.targetId)?.windowId };
+
+      if (method === "Target.activateTarget" || method === "Extensions.triggerAction") {
+        browserCalls.push([method, params]);
+        if (method === "Extensions.triggerAction" && triggerRefusal) throw new Error(triggerRefusal);
+
+        return {};
+      }
+
       if (method === "Target.createTarget") {
         const url = String(params?.url ?? "");
         createdTabs.push(url);
@@ -180,6 +194,9 @@ afterEach(() => {
   createdTabs.length = 0;
   bridgeNavigations.length = 0;
   cdpTargets = [];
+  tabTargets = [];
+  browserCalls.length = 0;
+  triggerRefusal = null;
   afterLanding = null;
   browserProduct = "Chrome/151.0.7922.71";
   browserUserAgent = "Mozilla/5.0 Chrome/151.0.0.0 Safari/537.36";
@@ -215,6 +232,8 @@ describe("extension_open reads headlessness off the browser, not the environment
     expect(result.ok).toBe(true);
     expect(result.warnings.join(" ")).toContain("This extension declares activeTab, which the browser grants only when the person clicks the extension's toolbar button");
     expect(result.warnings.join(" ")).toContain("This popup was opened without that click, so its host-gated calls fail here too.");
+    expect(result.warnings.join(" ")).toContain('call extension_open with surface: "popup" and toolbarClick: true');
+    expect(result.warnings.join(" ")).not.toContain("nothing this server does can grant it");
   });
 
   it("does the same for options", async () => {
@@ -621,5 +640,112 @@ describe("a session tool answer after a source edit reloaded an activeTab extens
     const hostOnly = project("chrome", ["scripting"]);
     reloaded(hostOnly.dir, "2026-10-05T12:00:05.000Z");
     expect(reloadEndedGrantWarning("extension_inspect", { projectPath: hostOnly.dir, browser: "chrome" })).toBeUndefined();
+  });
+});
+
+describe("extension_open toolbarClick simulates the toolbar click on Chromium", () => {
+  const web = (targetId: string, url: string, tabActive: boolean, tabStripIndex: number, windowId = 7): TabTarget => ({
+    targetId,
+    type: "tab",
+    url,
+    embedderData: { tabActive, tabStripIndex },
+    windowId,
+  });
+
+  function launched(p: { dir: string }, browser = "chrome", extra: { customProfile?: boolean } = {}): () => void {
+    registerSession({ pid: process.pid, browser, projectPath: p.dir, command: "dev", headless: true, ...extra });
+
+    return () => {
+      removeSession(p.dir, browser);
+      removeSessionMarker(p.dir, browser);
+    };
+  }
+
+  it("fires Chrome's toolbar action on the active web tab and answers the popup window, labeled as simulated", async () => {
+    const p = project("chrome", ["activeTab", "scripting"]);
+    const done = launched(p);
+    tabTargets = [web("welcome", `chrome-extension://${p.id}/welcome.html`, false, 0), web("page", "https://example.com/", true, 1)];
+    cdpTargets = [{ id: "pop", type: "page", url: `chrome-extension://${p.id}/action/index.html`, title: "Popup" }];
+    backgroundAnswer = () => ({ ok: true, value: "popup-window" });
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true }));
+      const warnings = result.warnings.join(" ");
+
+      expect(browserCalls).toEqual([
+        ["Target.activateTarget", { targetId: "page" }],
+        ["Extensions.triggerAction", { id: p.id, targetId: "page" }],
+      ]);
+
+      expect(actCalls).toEqual([]);
+      expect(result.ok).toBe(true);
+      expect(result.value).toMatchObject({ gesture: "simulated-toolbar-click", tab: { targetId: "page" }, pageKind: "popup-window", target: { targetId: "pop" } });
+      expect(warnings).toContain("Simulated toolbar click");
+      expect(warnings).toContain("a store user still clicks the button themselves");
+      expect(warnings).not.toContain("This extension declares activeTab");
+    } finally {
+      done();
+    }
+  });
+
+  it("activates the chrome.tabs id it is given and clicks on that tab's target in its window", async () => {
+    const p = project("chrome", ["activeTab"]);
+    const done = launched(p);
+    tabTargets = [web("other-window", "https://a.example/", true, 1, 9), web("asked", "https://b.example/", false, 1, 7), web("active", "https://c.example/", true, 0, 7)];
+    cdpTargets = [
+      { id: "sw", type: "service_worker", url: `chrome-extension://${p.id}/background.js` },
+      { id: "pop", type: "page", url: `chrome-extension://${p.id}/action/index.html` },
+    ];
+
+    backgroundAnswer = () => ({ ok: true, value: { windowId: 7, index: 1 } });
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, tab: 42 }));
+
+      expect(result.ok).toBe(true);
+      expect(browserCalls.map(([, params]) => params?.targetId)).toEqual(["asked", "asked"]);
+      expect(result.value.tab).toEqual({ targetId: "asked", url: "https://b.example/" });
+    } finally {
+      done();
+    }
+  });
+
+  it.each([
+    ["a browser this server did not launch", "chrome", null, "started outside this server"],
+    ["a profile the caller named", "chrome", { customProfile: true }, "launched with a profile the caller named"],
+    ["Firefox", "firefox", {}, "toolbarClick is Chromium only"],
+  ])("refuses in %s without clicking", async (_case, browser, session, says) => {
+    const p = project(browser, ["activeTab"]);
+    const done = session ? launched(p, browser, session) : () => undefined;
+    tabTargets = [web("page", "https://example.com/", true, 0)];
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, browser }));
+
+      expect(result.ok).toBe(false);
+      expect(result.status).toBe("toolbar-click-refused");
+      expect(result.error.message).toContain(says);
+      expect(browserCalls).toEqual([]);
+    } finally {
+      done();
+    }
+  });
+
+  it("answers the browser's exact refusal and claims no grant", async () => {
+    const p = project("chrome", ["activeTab"]);
+    const done = launched(p);
+    tabTargets = [web("page", "https://example.com/", true, 0)];
+    triggerRefusal = "'Extensions.triggerAction' wasn't found";
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true }));
+
+      expect(result.ok).toBe(false);
+      expect(result.error.message).toContain("(Extensions.triggerAction: 'Extensions.triggerAction' wasn't found), so no activeTab grant was given");
+      expect(result.value.granted).toBe(false);
+      expect(result.hint).toContain("Ask the person to click the extension's toolbar button");
+    } finally {
+      done();
+    }
   });
 });

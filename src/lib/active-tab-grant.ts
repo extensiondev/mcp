@@ -8,6 +8,7 @@
 
 import path from "node:path";
 
+import { isChromiumFamily } from "./browser-family";
 import { announcedReloads } from "./local-state";
 import { readBuiltManifest } from "./project-manifest";
 import { resolveSessionBrowser } from "./session-browser";
@@ -25,8 +26,14 @@ export const HOST_ACCESS_REFUSED = /missing host permission/i;
 export const ACTIVE_TAB_LIFETIME =
   "The grant is per tab and ends when that tab navigates or closes (Firefox also ends it on a reload, which Chrome's grant survived in testing), and this server cannot read whether a tab holds it, so no answer says it does.";
 
+export function simulatedClickRoute(browser: string): string {
+  return isChromiumFamily(browser)
+    ? ' On Chromium, extension_open surface: "popup" with toolbarClick: true simulates that click in a session this server launched, as a test step; a store user still clicks the button themselves.'
+    : "";
+}
+
 export function hostAccessCause(browser: string): string {
-  return `${browser} refused the call because the extension holds no host permission and no activeTab grant for that tab. ${ACTIVE_TAB_LIFETIME} To restore it, ask the person to click the extension's toolbar button on that tab again, or add a host permission for the site to the manifest.`;
+  return `${browser} refused the call because the extension holds no host permission and no activeTab grant for that tab. ${ACTIVE_TAB_LIFETIME} To restore it, ask the person to click the extension's toolbar button on that tab again, or add a host permission for the site to the manifest.${simulatedClickRoute(browser)}`;
 }
 
 export function contextWords(context: string): string {
@@ -82,10 +89,10 @@ export function reloadEndedGrantNote(projectPath: string, browser: string): stri
   const what = kind ? `a ${kind} reload${label}` : `a reload of an unrecorded kind${label}`;
 
   if (kind && RUNTIME_RESTARTS.has(kind)) {
-    return `The extension reloaded at ${contract.reloadedAt} after a source edit (${what}), so any activeTab grant a toolbar click gave before then has ended. ${ACTIVE_TAB_LIFETIME} Before a host-gated call on the page (chrome.scripting.executeScript, tabs.captureVisibleTab), ask the person to click the extension's toolbar button on that tab again.`;
+    return `The extension reloaded at ${contract.reloadedAt} after a source edit (${what}), so any activeTab grant a toolbar click gave before then has ended. ${ACTIVE_TAB_LIFETIME} Before a host-gated call on the page (chrome.scripting.executeScript, tabs.captureVisibleTab), ask the person to click the extension's toolbar button on that tab again.${simulatedClickRoute(browser)}`;
   }
 
-  return `The extension reloaded at ${contract.reloadedAt} after a source edit (${what}), which may have restarted it and ended any activeTab grant a toolbar click gave before then. ${ACTIVE_TAB_LIFETIME} If a host-gated call on the page (chrome.scripting.executeScript, tabs.captureVisibleTab) fails on host access, ask the person to click the extension's toolbar button on that tab again.`;
+  return `The extension reloaded at ${contract.reloadedAt} after a source edit (${what}), which may have restarted it and ended any activeTab grant a toolbar click gave before then. ${ACTIVE_TAB_LIFETIME} If a host-gated call on the page (chrome.scripting.executeScript, tabs.captureVisibleTab) fails on host access, ask the person to click the extension's toolbar button on that tab again.${simulatedClickRoute(browser)}`;
 }
 
 export function reloadEndedGrantWarning(name: string, args: Record<string, unknown>): string | undefined {
