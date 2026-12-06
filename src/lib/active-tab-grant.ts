@@ -49,8 +49,16 @@ export function declaresActiveTab(projectPath: string, browser: string): boolean
  * reloadKind, reloadLabel); the first open, eval, inspect or screenshot
  * answer after a stamp from this run, for an extension that declares
  * activeTab, says when the extension reloaded and that the person has to
- * click again. Each reload is said once per session.
+ * click again. Each reload is said once per session. Only a reload that
+ * restarts the extension ends the grant: a page reload (reloadKind "page",
+ * a popup, options or side panel page) leaves the runtime running, and the
+ * popup still ran executeScript after one (ledger 1574), so it says nothing.
+ * A content reload restarts the extension only for a static content script,
+ * and a kind this server does not know is not asserted either way: both say
+ * the grant may have ended.
  */
+const RUNTIME_RESTARTS = new Set(["full", "background", "safari-resync"]);
+const RUNTIME_KEEPS = new Set(["page"]);
 const GRANT_READERS = new Set(["extension_open", "extension_eval", "extension_inspect", "extension_screenshot"]);
 
 export function reloadEndedGrantNote(projectPath: string, browser: string): string | null {
@@ -62,15 +70,22 @@ export function reloadEndedGrantNote(projectPath: string, browser: string): stri
   if (!Number.isFinite(reloadedMs) || (Number.isFinite(startedMs) && reloadedMs <= startedMs)) return null;
   if (!declaresActiveTab(projectPath, browser)) return null;
 
+  const kind = typeof contract.reloadKind === "string" && contract.reloadKind ? contract.reloadKind : null;
+  if (kind && RUNTIME_KEEPS.has(kind)) return null;
+
   const key = `${path.resolve(projectPath)}|${browser}|${String(contract.runId ?? "")}`;
   if (announcedReloads().get(key) === contract.reloadedAt) return null;
 
   announcedReloads().set(key, contract.reloadedAt);
 
-  const kind = typeof contract.reloadKind === "string" && contract.reloadKind ? contract.reloadKind : "full";
   const label = typeof contract.reloadLabel === "string" && contract.reloadLabel ? `: ${contract.reloadLabel}` : "";
+  const what = kind ? `a ${kind} reload${label}` : `a reload of an unrecorded kind${label}`;
 
-  return `The extension reloaded at ${contract.reloadedAt} after a source edit (a ${kind} reload${label}), so any activeTab grant a toolbar click gave before then has ended. ${ACTIVE_TAB_LIFETIME} Before a host-gated call on the page (chrome.scripting.executeScript, tabs.captureVisibleTab), ask the person to click the extension's toolbar button on that tab again.`;
+  if (kind && RUNTIME_RESTARTS.has(kind)) {
+    return `The extension reloaded at ${contract.reloadedAt} after a source edit (${what}), so any activeTab grant a toolbar click gave before then has ended. ${ACTIVE_TAB_LIFETIME} Before a host-gated call on the page (chrome.scripting.executeScript, tabs.captureVisibleTab), ask the person to click the extension's toolbar button on that tab again.`;
+  }
+
+  return `The extension reloaded at ${contract.reloadedAt} after a source edit (${what}), which may have restarted it and ended any activeTab grant a toolbar click gave before then. ${ACTIVE_TAB_LIFETIME} If a host-gated call on the page (chrome.scripting.executeScript, tabs.captureVisibleTab) fails on host access, ask the person to click the extension's toolbar button on that tab again.`;
 }
 
 export function reloadEndedGrantWarning(name: string, args: Record<string, unknown>): string | undefined {

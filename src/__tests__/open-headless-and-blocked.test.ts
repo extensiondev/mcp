@@ -574,11 +574,32 @@ describe("extension_open refuses a page the browser swapped for its own error pa
 });
 
 describe("a session tool answer after a source edit reloaded an activeTab extension", () => {
-  const reloaded = (dir: string, reloadedAt: string): void =>
+  const reloaded = (dir: string, reloadedAt: string, reloadKind = "full", reloadLabel = "extension"): void =>
     fs.writeFileSync(
       path.join(dir, "dist", "extension-js", "chrome", "ready.json"),
-      JSON.stringify(readyContract("dev", "chrome", { distPath: path.join(dir, "dist", "chrome"), runId: `run-${path.basename(dir)}`, reloadedAt, reloadKind: "full", reloadLabel: "extension" })),
+      JSON.stringify(readyContract("dev", "chrome", { distPath: path.join(dir, "dist", "chrome"), runId: `run-${path.basename(dir)}`, reloadedAt, reloadKind, reloadLabel })),
     );
+
+  it("keeps quiet on a popup page reload, says ended only for a runtime restart, and says may for content or an unknown kind", () => {
+    const p = project("chrome", ["activeTab", "scripting"]);
+    const ask = (): string | undefined => reloadEndedGrantWarning("extension_open", { projectPath: p.dir, browser: "chrome" });
+
+    reloaded(p.dir, "2026-10-05T12:00:05.000Z", "page", "popup page (src/action/index.html)");
+    expect(ask()).toBeUndefined();
+
+    reloaded(p.dir, "2026-10-05T12:00:06.000Z", "background", "service_worker");
+    expect(ask()).toContain("(a background reload: service_worker), so any activeTab grant a toolbar click gave before then has ended.");
+
+    reloaded(p.dir, "2026-10-05T12:00:07.000Z", "content", "content_script");
+    const content = ask();
+    expect(content).toContain("(a content reload: content_script), which may have restarted it and ended any activeTab grant");
+    expect(content).not.toContain("has ended");
+
+    reloaded(p.dir, "2026-10-05T12:00:08.000Z", "module-swap");
+    const unknown = ask();
+    expect(unknown).toContain("(a module-swap reload: extension), which may have restarted it");
+    expect(unknown).not.toContain("has ended");
+  });
 
   it("says once that the reload ended the person's grant, and nothing for a reload from before this run or without activeTab", () => {
     const p = project("chrome", ["activeTab", "scripting"]);
