@@ -142,7 +142,8 @@ describe("extension_analyze answers the emitted manifest of every built browser"
 
     expect((await read()).stale).toBeUndefined();
 
-    fs.writeFileSync(path.join(dir, "src", "content.js"), "1");
+    fs.mkdirSync(path.join(dir, "pages"));
+    fs.writeFileSync(path.join(dir, "pages", "welcome.html"), "1");
 
     expect(Object.keys((await read()).stale).sort()).toEqual(["chrome", "edge"]);
   });
