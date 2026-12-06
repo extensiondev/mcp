@@ -35,8 +35,8 @@ import { bearerFetch, unreachedBy } from "./platform-fetch";
 import { PROJECT_HEADER } from "./request-fetch";
 import { identityHeaders } from "./session-identity";
 import { readSharedPreviews } from "./share-record";
-import { WINDOW_BUILD_FIRST_STATUS, blockedRowsOf, blockedWindowStep, forgetWindowAfterBuild, guidedWindowCall, guidedWindowStep, isWindowStore, rememberWindowAfterBuild, staleBuildClause, withGuidedWindow, withWindowAfterBuild, type BlockedRow } from "./guided-window-step";
-import { listingFillable, workspaceConnectAnswer } from "./store-connection";
+import { WINDOW_BUILD_FIRST_STATUS, blockedRowsOf, blockedWindowStep, forgetWindowAfterBuild, guidedWindowCall, guidedWindowStep, isWindowStore, rememberWindowAfterBuild, staleBuildClause, withGuidedWindow, withWindowAfterBuild, type BlockedRow, type WindowStore } from "./guided-window-step";
+import { chromeItemLive, listingFillable, workspaceConnectAnswer, type NextStep } from "./store-connection";
 import { forwardSubmitFacts, imagesTheLaneWants, labeledScreenshots, withProjectRoot, type ForwardFactsArgs, type WantedImage } from "./submit-facts-forward";
 import { clientProjectPathNote, clientHoldsNoFolder, storeMdSourceNote, withClientProjectPath } from "./submit-facts-local";
 import { submitDryRunAnswer } from "./submit-dry-run";
@@ -295,7 +295,14 @@ function sentFactsOf(sent: Args): Args | null {
   return Object.keys(facts).length ? facts : null;
 }
 
-async function guidedFillOf(call: LaneCall, args: Args, store: "chrome" | "edge", project: string, guide: (result: string, args: Args) => Promise<string | null>): Promise<Args | null> {
+interface ListingFill {
+  guidedFill: Args;
+  hint?: string;
+  step?: NextStep;
+  blocked?: BlockedRow[];
+}
+
+async function guidedFillOf(call: LaneCall, args: Args, store: "chrome" | "edge", project: string): Promise<ListingFill | null> {
   const ask: Args = { action: "first-submission", store, project, waitSeconds: 0, ...(text(args.api) ? { api: text(args.api) } : {}) };
   const read = await askLane({ ...call, reads: true, key: crypto.randomBytes(24).toString("base64url"), sent: hostedArgs(ask, sentFactsOf(call.sent), call.session.resource) });
   if (read.kind !== "answer") return null;
@@ -312,44 +319,21 @@ async function guidedFillOf(call: LaneCall, args: Args, store: "chrome" | "edge"
     return note ? { hint: note, guidedFill: { opened: false, note }, ...(blocked.length ? { blocked } : {}) } : null;
   }
 
-  let guided: Args;
+  const step = guidedWindowStep(store, { project, ...(store === "chrome" ? { replace: true, live: chromeItemLive(laneStatus(sheet), sheetValue) } : {}) });
 
-  try {
-    guided = JSON.parse((await guide(JSON.stringify(sheet), { ...ask, refill: true })) ?? "null") as Args;
-  } catch {
-    return null;
-  }
-
-  if (!guided || !guided.value || typeof guided.value !== "object") return null;
-
-  if (laneStatus(guided) !== GUIDED_LISTING_STATUS) {
-    const shut = (guided.value as Args).guidedBrowser;
-    const note = shut && typeof shut === "object" ? text((shut as Args).note) : "";
-
-    return note ? { hint: note, guidedFill: { opened: false, note } } : null;
-  }
-
-  const fill = guided.value as Args;
-
-  return {
-    hint: text(guided.hint),
-    guidedFill: { opened: true, ...(fill.progress ? { progress: fill.progress } : {}), ...(text(fill.sayToPerson) ? { sayToPerson: text(fill.sayToPerson) } : {}), ...(fill.nextStep ? { nextStep: fill.nextStep } : {}) },
-  };
+  return { step, guidedFill: { opened: false, nextCall: guidedWindowCall(store, project, store === "chrome") } };
 }
 
-/* @invariant A LISTING FIELD NO STORE API TAKES IS TYPED IN BY THE GUIDED
- * WINDOW WHEN IT CAN BE (MCP ledgers 1224 and 1230). Google's API takes none
- * of the Chrome listing fields, and Edge's takes no listing image, so a
- * sync-listing answer that names chrome under notSynced, or leaves Edge's
- * 300x300 store logo open, reads that store's first-submission sheet once
- * more; while the sheet is still to do or waiting, the same guided window a
- * first-submission call opens fills the dashboard (Edge's store logo is the
- * platform's own resize of the build icon) and stops before Submit for
- * review or Publish, and the sync answer carries its progress. A Chrome
- * item Chrome already serves is filled the same way for its update, leaving
- * its Distribution as served (ledger 1239). Any other item already sent for
- * review, a sheet that cannot be read, or a window that does not open leaves
- * the sync answer as the lane gave it.
+/* @invariant SYNC-LISTING WRITES THE LISTING AND OPENS NOTHING (MCP ledgers
+ * 1224, 1230 and 1599). Google's API takes none of the Chrome listing
+ * fields, and Edge's takes no listing image, so a sync-listing answer that
+ * names chrome under notSynced, or leaves Edge's 300x300 store logo open,
+ * reads that store's first-submission sheet once more. While the guided
+ * window can fill it, the answer names the first-submission call as the next
+ * step with the sentence for the person; only that call opens the window. A
+ * Chrome item Chrome already serves is filled the same way for its update
+ * (ledger 1239). Any other item already sent for review, or a sheet that
+ * cannot be read, leaves the sync answer as the lane gave it.
  */
 async function guidedListingFill(call: LaneCall, args: Args, shown: Args, deps: ForwarderDeps): Promise<Args | null> {
   if (call.command !== "extension_submit" || actionOf(args, "") !== "sync-listing") return null;
@@ -360,10 +344,10 @@ async function guidedListingFill(call: LaneCall, args: Args, shown: Args, deps: 
 
   if (!value || !project || !guide) return null;
 
-  const fills: Partial<Record<"chrome" | "edge", Args>> = {};
+  const fills: Partial<Record<WindowStore, ListingFill>> = {};
 
   for (const store of storesToFill(value)) {
-    const fill = await guidedFillOf(call, args, store, project, guide);
+    const fill = await guidedFillOf(call, args, store, project);
     if (fill) fills[store] = fill;
   }
 
@@ -372,8 +356,13 @@ async function guidedListingFill(call: LaneCall, args: Args, shown: Args, deps: 
   const gaps = Array.isArray(value.notSynced) ? (value.notSynced as Args[]) : [];
   const stores = value.stores && typeof value.stores === "object" ? (value.stores as Args) : {};
   const edgeRow = stores.edge && typeof stores.edge === "object" ? (stores.edge as Args) : null;
-  const held = (["chrome", "edge"] as const).find((store) => Array.isArray(fills[store]?.blocked));
-  const step = held ? blockedWindowStep(held, project, fills[held]!.blocked as BlockedRow[]) : null;
+  const steps = (["chrome", "edge"] as const).flatMap((store) => {
+    const fill = fills[store];
+    const step = fill?.blocked ? blockedWindowStep(store, project, fill.blocked) : fill?.step;
+
+    return step ? [step] : [];
+  });
+  const say = steps.map((step) => step.say).join(" ");
 
   return {
     ...shown,
@@ -381,9 +370,9 @@ async function guidedListingFill(call: LaneCall, args: Args, shown: Args, deps: 
       ...value,
       ...(fills.chrome ? { notSynced: gaps.map((gap) => (text(gap?.store) === "chrome" ? { ...gap, guidedFill: fills.chrome!.guidedFill } : gap)) } : {}),
       ...(fills.edge && edgeRow ? { stores: { ...stores, edge: { ...edgeRow, guidedFill: fills.edge.guidedFill } } } : {}),
-      ...(step ? { nextStep: step, sayToPerson: [step.say, text(value.sayToPerson)].filter(Boolean).join(" ") } : {}),
+      ...(steps[0] ? { nextStep: steps[0], sayToPerson: [say, text(value.sayToPerson)].filter(Boolean).join(" ") } : {}),
     },
-    hint: [step ? `Say value.sayToPerson; ${step.say}` : "", text(fills.chrome?.hint), text(fills.edge?.hint), text(shown.hint)].filter(Boolean).join(" "),
+    hint: [steps.length ? "No window was opened. Say value.sayToPerson, then follow value.nextStep." : "", text(fills.chrome?.hint), text(fills.edge?.hint), text(shown.hint)].filter(Boolean).join(" "),
   };
 }
 

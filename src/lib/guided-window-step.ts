@@ -34,6 +34,18 @@ const WINDOW_WORDS: Record<WindowStore, { name: string; does: string; yours: str
   },
 };
 
+const LIVE_ITEM_WORDS = {
+  does: "fills Store listing and Privacy of the item Chrome already serves from the project's listing, leaves Distribution as it is served and saves each tab as a draft",
+  yours: ["sign in with the Google account that holds the item", "press the panel's one button", "tick the certifications on the Privacy tab, which only the owner can make"],
+};
+
+export interface WindowStepOptions {
+  project?: string;
+  first?: string;
+  live?: boolean;
+  replace?: boolean;
+}
+
 function listed(items: string[]): string {
   return items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : (items[0] ?? "");
 }
@@ -42,8 +54,8 @@ export function isWindowStore(store: unknown): store is WindowStore {
   return store === "chrome" || store === "edge";
 }
 
-export function guidedWindowCall(store: WindowStore, project?: string): string {
-  return `extension_submit {action: "first-submission", store: "${store}"${text(project) ? `, project: "${text(project)}"` : ""}}`;
+export function guidedWindowCall(store: WindowStore, project?: string, replace = false): string {
+  return `extension_submit {action: "first-submission", store: "${store}"${text(project) ? `, project: "${text(project)}"` : ""}${replace ? ", replace: true" : ""}}`;
 }
 
 export function storeOnCall(store: WindowStore): string {
@@ -59,16 +71,16 @@ export function storeOnCall(store: WindowStore): string {
  * person's inside it, and puts what must come before it (the store switch,
  * a build of the current source) in the same sentence, in order.
  */
-export function guidedWindowSay(store: WindowStore, opts: { project?: string; first?: string } = {}): string {
-  const words = WINDOW_WORDS[store];
-  const call = guidedWindowCall(store, opts.project);
+export function guidedWindowSay(store: WindowStore, opts: WindowStepOptions = {}): string {
+  const words = { ...WINDOW_WORDS[store], ...(opts.live && store === "chrome" ? LIVE_ITEM_WORDS : {}) };
+  const call = guidedWindowCall(store, opts.project, opts.replace);
   const opens = `${call} opens the guided ${words.name} window, which ${words.does}, so nothing is copied or pasted by hand`;
   const lead = opts.first ? `${opts.first}, then ${opens}.` : `Next I open the guided window: ${opens}.`;
 
   return [lead, `What stays yours inside it: ${listed(words.yours)}.`, words.after].filter(Boolean).join(" ");
 }
 
-export function guidedWindowStep(store: WindowStore, opts: { project?: string; first?: string } = {}): NextStep {
+export function guidedWindowStep(store: WindowStore, opts: WindowStepOptions = {}): NextStep {
   return nextStep("dashboard", guidedWindowSay(store, opts));
 }
 
@@ -84,7 +96,9 @@ export function storeOffClause(store: WindowStore): string {
  * ledgers 1549 and 1553). The preflight's stores.<store>.packageBuild says
  * when the newest platform build is not the project's HEAD; a docs-only HEAD
  * or a HEAD whose build already completed is not stale. A stale one makes
- * building the current source the first clause of the window step.
+ * building the current source the first clause of the window step. An
+ * uploaded project has no HEAD on the platform (MCP ledger 1600), so only a
+ * last upload whose own build has not completed holds the window back.
  */
 export function staleBuildClause(packageBuild: unknown): string {
   if (!isRow(packageBuild)) return "";
@@ -93,6 +107,7 @@ export function staleBuildClause(packageBuild: unknown): string {
   if (!say || /changes docs only|has completed build/.test(say)) return "";
 
   const why = dropTrailing(say.replace(/^[a-z]+:\s*/, ""), ".", { whitespace: true });
+  if (text(packageBuild.source) === "upload") return `First get a completed build of the last upload, since ${why}; once that build completes`;
 
   return `First build the current source, since ${why}; once that build completes`;
 }
@@ -161,7 +176,10 @@ export function withGuidedWindow(body: Row, args: Row): Row {
   const said = text(value.sayToPerson);
   const rest = handed?.whole ? "" : stringsWithout(said, olds);
   const hint = handed?.whole ? "" : stringsWithout(text(body.hint), olds);
-  const call = windowStep ? `Call ${guidedWindowCall(stepStore!, project)} yourself${first ? " once the current source's build completes" : ""} and tell the person value.sayToPerson; never hand them the dashboard steps the window does.` : "";
+  const call = windowStep ? `Call ${guidedWindowCall(stepStore!, project)} yourself${first ? " once the build value.nextStep names completes" : ""} and tell the person value.sayToPerson; never hand them the dashboard steps the window does.` : "";
+
+  const guidedHint = [call, hint].filter(Boolean).join(" ");
+  const error = isRow(body.error) ? body.error : null;
 
   if (windowStep) rememberWindowAfterBuild(project, stepStore!, Boolean(first));
 
@@ -171,7 +189,8 @@ export function withGuidedWindow(body: Row, args: Row): Row {
       ...rows,
       ...(windowStep ? { nextStep: windowStep, sayToPerson: [windowStep.say, rest].filter(Boolean).join(" ") } : said ? { sayToPerson: rest } : {}),
     },
-    ...(call || hint ? { hint: [call, hint].filter(Boolean).join(" ") } : {}),
+    ...(guidedHint ? { hint: guidedHint } : {}),
+    ...(error ? { error: { ...error, message: stringsWithout(text(error.message), olds), ...(text(error.hint) ? { hint: windowStep ? guidedHint : stringsWithout(text(error.hint), olds) } : {}) } } : {}),
   };
 }
 
