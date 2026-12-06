@@ -395,6 +395,17 @@ export async function readBrowserVersion(
   };
 }
 
+/* @invariant
+ * The one version read both extension_browsers_read and the doctor answer:
+ * Safari through its binary plist, the rest from the bundle's own files, then
+ * the binary's --version only when those files carry none.
+ */
+export async function readInstalledVersion(browser: string, binaryPath: string): Promise<string | null> {
+  if (WEBKIT_FAMILY.has(browser)) return readSafariVersion(binaryPath);
+
+  return readBundledVersion(binaryPath) ?? (await probeVersion(binaryPath));
+}
+
 export function resolveBrowserBinary(browser: string): {
   binaryPath: string | null;
   source: DetectedBrowser["source"];
@@ -418,34 +429,32 @@ export interface EnvironmentBrowser {
 }
 
 /* @invariant
- * The doctor's environment read of the browsers: the same resolution
- * detectBrowsers uses, with the version read from the bundle's own files
- * only, so no browser binary is ever started. The managed four are always
- * answered, found or not; the rest only when this machine has them.
+ * The doctor's environment read of the browsers: the same resolution and
+ * readInstalledVersion detectBrowsers uses, so a browser whose bundle files
+ * carry its version is never started. The managed four are always answered,
+ * found or not; the rest only when this machine has them.
  */
-export function environmentBrowsers(): EnvironmentBrowser[] {
-  const answered: EnvironmentBrowser[] = [];
-
-  for (const browser of ALL_BROWSERS) {
+export async function environmentBrowsers(): Promise<EnvironmentBrowser[]> {
+  const answered = ALL_BROWSERS.map(async (browser): Promise<EnvironmentBrowser | null> => {
     const { binaryPath, source } = resolveBrowserBinary(browser);
     const installable = MANAGED_INSTALLABLE.has(browser);
-    if (!binaryPath && !installable) continue;
+    if (!binaryPath && !installable) return null;
 
-    answered.push({
+    return {
       browser,
       found: Boolean(binaryPath),
       source,
       binaryPath,
-      version: binaryPath ? readBundledVersion(binaryPath) : null,
+      version: binaryPath ? await readInstalledVersion(browser, binaryPath) : null,
       ...(binaryPath
         ? {}
         : {
             remediation: `extension_browsers_install with action: "install" and browser: "${browser}" downloads a managed ${browser}; for one installed elsewhere pass ${isGeckoFamily(browser) ? "geckoBinary" : "chromiumBinary"} to extension_dev.`,
           }),
-    });
-  }
+    };
+  });
 
-  return answered;
+  return (await Promise.all(answered)).filter((b): b is EnvironmentBrowser => b !== null);
 }
 
 export async function detectBrowsers(
@@ -478,7 +487,7 @@ export async function detectBrowsers(
     if (binaryPath && !isWebkit) {
       ({ version, versionProbe } = await readBrowserVersion(binaryPath));
     } else if (binaryPath && isWebkit) {
-      version = await readSafariVersion(binaryPath);
+      version = await readInstalledVersion(browser, binaryPath);
       versionProbe = version ? "ok" : "failed";
     }
 

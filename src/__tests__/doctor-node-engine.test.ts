@@ -13,6 +13,7 @@ import path from "node:path";
 import { describe, it, expect, afterEach } from "vitest";
 
 import { handler } from "../tools/doctor";
+import { detectBrowsers } from "../tools/detect-browsers";
 import { ENGINE_BIN_ENV, ENGINE_DIR_ENV } from "../lib/engine-override";
 import { engineNodeRange, nodeCheck } from "../lib/node-engine";
 
@@ -221,6 +222,32 @@ describe("the doctor's environment answer names the browsers a session can launc
       expect(leg.status).toBe("pass");
       expect(leg.detail).toContain("firefox 146.0 (managed)");
       expect(fs.existsSync(started)).toBe(false);
+    },
+    20_000,
+  );
+
+  posixOnly(
+    "answers the version extension_browsers_read detects, Safari's and a bundle without version files alike (ledger 1565)",
+    async () => {
+      process.env[ENGINE_DIR_ENV] = fakeOverride("9.9.9", ">=18");
+      const cache = tmp("mcp-doctor-browser-versions-");
+      process.env.EXT_BROWSERS_CACHE_DIR = cache;
+      const chromeDir = path.join(cache, "chrome", "140.0.7339.80", "chrome-linux64");
+      fs.mkdirSync(chromeDir, { recursive: true });
+      fs.writeFileSync(path.join(chromeDir, "chrome"), '#!/bin/sh\necho "Google Chrome for Testing 140.0.7339.80"\n', { mode: 0o755 });
+      const compared = ["chrome", ...(fs.existsSync("/Applications/Safari.app/Contents/MacOS/Safari") && process.platform === "darwin" ? ["safari"] : [])];
+
+      const result = JSON.parse(await handler({}));
+      const detected: Array<{ browser: string; version: string | null }> = JSON.parse(await detectBrowsers(compared)).value.detected;
+      const leg = result.value.checks.find((c: { check: string }) => c.check === "browsers");
+
+      for (const browser of compared) {
+        const fromDetect = detected.find((d) => d.browser === browser)?.version;
+        const fromDoctor = result.value.browsers.find((b: { browser: string }) => b.browser === browser);
+        expect(fromDetect).toBeTruthy();
+        expect(fromDoctor.version).toBe(fromDetect);
+        expect(leg.detail).toContain(`${browser} ${fromDetect} (${fromDoctor.source})`);
+      }
     },
     20_000,
   );

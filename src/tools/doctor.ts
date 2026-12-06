@@ -200,7 +200,7 @@ async function environmentPreflight(): Promise<string> {
       : "Template catalog not cached yet (extension_templates_read will fetch it)",
   });
 
-  const browsers = environmentBrowsers();
+  const browsers = await environmentBrowsers();
   checks.push(browsersCheck(browsers));
 
   if (process.platform === "darwin") {
