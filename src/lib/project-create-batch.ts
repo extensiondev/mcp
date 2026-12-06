@@ -602,6 +602,7 @@ async function createOne(local: BatchCreateLocal, session: Session, entry: Batch
       browsers: entry.browsers,
       outputDirectories: entry.outputDirectories,
     }),
+    ...(String(entry.displayName || "").trim() ? { displayNameGiven: true } : {}),
     project: entry.ref,
   };
   let res: Response;

@@ -583,6 +583,7 @@ describe("extension_project_create with projects: one approval", () => {
     expect(alpha.build.edge.enabled).toBe(true);
     expect(alpha.build.firefox.enabled).toBe(false);
     expect(alpha.info).not.toHaveProperty("displayName");
+    expect(alpha).not.toHaveProperty("displayNameGiven");
     expect(beta.build.firefox).toMatchObject({
       enabled: true,
       installCommand: "pnpm install",
@@ -591,6 +592,7 @@ describe("extension_project_create with projects: one approval", () => {
 
     expect(beta.build.chrome.enabled).toBe(false);
     expect(beta.info.displayName).toBe("Beta Tool");
+    expect(beta.displayNameGiven).toBe(true);
   });
 });
 

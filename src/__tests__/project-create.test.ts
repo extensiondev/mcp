@@ -258,14 +258,20 @@ describe("extension_project_create", () => {
       const source = from === "repo" ? { repo: baseArgs.repo } : { projectPath: extensionFolder(`named-${Object.keys(named).length}`) };
       await handler({ project: "acme/ghost-app", ...source, deviceCode: "dev-code", ...named });
 
-      return JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/projects/create"))!.init!.body)).info;
+      const { info, displayNameGiven } = JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/projects/create"))!.init!.body));
+
+      return { ...info, displayNameGiven };
     };
 
     for (const from of ["folder", "repo"] as const) {
       const unnamed = await sent(from, {});
       expect(unnamed.name).toBe("ghost-app");
       expect(unnamed).not.toHaveProperty("displayName");
-      expect(await sent(from, { displayName: "Moss Lantern" })).toMatchObject({ name: "ghost-app", displayName: "Moss Lantern" });
+      expect(unnamed.displayNameGiven).toBeUndefined();
+
+      for (const displayName of ["Moss Lantern", "ghost-app"]) {
+        expect(await sent(from, { displayName })).toMatchObject({ name: "ghost-app", displayName, displayNameGiven: true });
+      }
     }
   });
 

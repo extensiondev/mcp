@@ -1230,7 +1230,8 @@ async function sendCreate(
     browsers: ctx.args.browsers,
     outputDirectories: ctx.args.outputDirectories,
   });
-  const sent = ctx.login ? { ...body, project: ctx.project, ...(replaceApproval ? { approvalId: replaceApproval.approvalId } : {}) } : body;
+  const given = { ...body, ...(String(ctx.args.displayName || "").trim() ? { displayNameGiven: true } : {}) };
+  const sent = ctx.login ? { ...given, project: ctx.project, ...(replaceApproval ? { approvalId: replaceApproval.approvalId } : {}) } : given;
   let res: Response;
   const deadline = createRequestDeadline(ctx.callStartedAt, ctx.callBlocks);
   const send = (signal: AbortSignal) =>
