@@ -352,9 +352,10 @@ describe("open popup validates against the manifest", () => {
     const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "mcp-open-popup-"));
     dirs.push(dir);
 
-    await openTool.handler({ projectPath: dir, surface: "popup" });
+    const result = JSON.parse(await openTool.handler({ projectPath: dir, surface: "popup" }));
 
-    expect(calls).toHaveLength(1);
+    expect(result.status).not.toBe("no-surface");
+    expect(result.error?.code).toBe("E_NO_SESSION");
   });
 });
 
