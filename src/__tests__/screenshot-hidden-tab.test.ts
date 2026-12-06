@@ -228,6 +228,7 @@ describe("extension_screenshot of a hidden tab shows it for the capture instead 
     expect(evaluated("getViews")[0]!.sessionId).toBe("S-POPUP1");
     expect(evaluated("chrome.tabs.query")).toHaveLength(0);
   }, 20_000);
+
   it("1586: says a toolbar popup window cannot be laid out at store size and names the tab copy", async () => {
     const popup = { id: "POPUP2", type: "page", url: `chrome-extension://${EXTENSION_ID}/action/index.html` };
 

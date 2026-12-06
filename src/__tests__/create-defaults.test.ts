@@ -32,14 +32,7 @@ const SAMPLE_STORE_MD = `# Store metadata
   the value. One of them must be an App Store category (Productivity or
   Utilities): Apple refuses an upload without a primary category. -->
 
-## Privacy and data use
-
 - Firefox data collection: none
-  <!-- Mirrors the manifest. -->
-
-## Chrome Web Store
-
-### Permissions justification
 
 Remote code: none. Every script ships inside the package, which is the
 answer to the remote code question on Chrome and Edge.
@@ -279,19 +272,7 @@ describe("extension_create defaultsApplied", () => {
     expect(result.value.nextSteps.join(" ")).not.toContain("no lockfile");
   });
 
-  it("1585: leaves the template's remote code and Firefox data rows for the owner to answer", async () => {
-    withStoreMd = true;
-    scaffoldTarget = path.join(tmpDir(), "probe");
-
-    await create.handler({ projectName: "probe" });
-    const storeMd = fs.readFileSync(path.join(scaffoldTarget, "STORE.md"), "utf8");
-
-    expect(storeMd).toContain("Remote code: TODO (owner).");
-    expect(storeMd).toContain("- Firefox data collection: TODO (owner)\n");
-    expect(storeMd).not.toMatch(/Remote code: none|data collection: none/);
-  });
-
-  it("1550: rewrites the template's example Category to one the preflight takes for every store", async () => {
+  it("1550, 1585: rewrites the template's example Category to one every store takes and leaves owner rows unanswered", async () => {
     withStoreMd = true;
     scaffoldTarget = path.join(tmpDir(), "probe");
 
@@ -301,6 +282,8 @@ describe("extension_create defaultsApplied", () => {
     const parsed = parseStoreMdListing(`## Listing\n\n- Category: ${example}\n`);
 
     expect(example).toBe("Productivity (Chrome: Tools, Firefox: Other, Safari: Utilities)");
+    expect(storeMd).toMatch(/^- Firefox data collection: TODO \(owner\)$[^]*^Remote code: TODO \(owner\)\./m);
+    expect(storeMd).not.toMatch(/Remote code: none|data collection: none/);
     expect(storeMd.split("\n").every((line) => line.length <= 76)).toBe(true);
 
     for (const [store, category] of [["chrome", "Tools"], ["edge", "Productivity"], ["firefox", "Other"], ["safari", "Utilities"]] as const) {

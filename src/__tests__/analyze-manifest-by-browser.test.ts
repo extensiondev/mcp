@@ -130,12 +130,14 @@ describe("extension_analyze answers the emitted manifest of every built browser"
     const now = Date.now() / 1000;
 
     fs.utimesSync(path.join(dir, "src", "manifest.json"), now - 3600, now - 3600);
+
     for (const browser of ["chrome", "edge"]) {
       const file = path.join(dir, "dist", browser, "manifest.json");
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, JSON.stringify(source));
       fs.utimesSync(file, now - 600, now - 600);
     }
+
     fs.writeFileSync(path.join(dir, "package-lock.json"), "{}");
 
     const read = async () => JSON.parse(await analyze({ projectPath: dir, browser: "chrome" })).value.manifestByBrowser;
