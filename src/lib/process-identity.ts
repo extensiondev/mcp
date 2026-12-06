@@ -135,6 +135,7 @@ export function namedLikeSessionProcess(pid: number): boolean {
 }
 
 const SAME_START_TOLERANCE_MS = 2_000;
+const WINDOWS_CLOCK_READ_TOLERANCE_MS = 50;
 
 function isoStart(text: string): string | null {
   const parsed = Date.parse(text.trim());
@@ -373,6 +374,7 @@ export interface ProcessStart {
   startedAt: string | null;
   startTicks?: number;
   bootId?: string;
+  startedByMs?: number;
 }
 
 export type RecordedStart = string | ProcessStart | null | undefined;
@@ -408,9 +410,23 @@ export function serverStart(info: { serverStartedAt?: string; serverStartTicks?:
 }
 
 function recordOf(recorded: RecordedStart): ProcessStart {
-  return recorded && typeof recorded === "object"
-    ? startRecord(recorded.startedAt, recorded.startTicks, recorded.bootId)
-    : startRecord(recorded);
+  if (!recorded || typeof recorded !== "object") return startRecord(recorded);
+
+  return {
+    ...startRecord(recorded.startedAt, recorded.startTicks, recorded.bootId),
+    ...(recorded.startedByMs === undefined ? {} : { startedByMs: recorded.startedByMs }),
+  };
+}
+
+export function knownRunningAt(recorded: RecordedStart, startedByMs: number): ProcessStart {
+  return { ...recordOf(recorded), startedByMs };
+}
+
+function windowsPidTakenSince(current: string, startedAt: string | null, startedByMs: number): boolean {
+  const currentMs = Date.parse(current);
+  const sameInstant = startedAt !== null && Math.abs(currentMs - Date.parse(startedAt)) <= WINDOWS_CLOCK_READ_TOLERANCE_MS;
+
+  return !sameInstant && currentMs - startedByMs > WINDOWS_CLOCK_READ_TOLERANCE_MS;
 }
 
 export function linuxStartTicksFromStat(stat: string): number | null {
@@ -433,7 +449,8 @@ export function processStart(pid: number): ProcessStart {
 }
 
 function startedAsRecordedOrUnknown(pid: number, recorded: RecordedStart, readStartedAt?: string | null): boolean | null {
-  const { startedAt, startTicks, bootId } = recordOf(recorded);
+  const { startedAt, startTicks, bootId, startedByMs } = recordOf(recorded);
+  const heldSinceMs = process.platform === "win32" ? startedByMs : undefined;
   const bootNow = bootId === undefined ? null : linuxBootId();
 
   if (bootNow !== null && bootNow !== bootId) return false;
@@ -441,11 +458,13 @@ function startedAsRecordedOrUnknown(pid: number, recorded: RecordedStart, readSt
   const ticks = startTicks === undefined ? null : processStartTicks(pid);
 
   if (startTicks !== undefined && ticks !== null) return ticks === startTicks;
-  if (!startedAt) return null;
+  if (!startedAt && heldSinceMs === undefined) return null;
 
   const current = readStartedAt ?? processStartedAt(pid);
+  if (current === null) return null;
+  if (heldSinceMs !== undefined && windowsPidTakenSince(current, startedAt, heldSinceMs)) return false;
 
-  return current === null ? null : sameProcessStart(startedAt, current);
+  return startedAt ? sameProcessStart(startedAt, current) : null;
 }
 
 export function startedAsRecorded(pid: number, recorded: RecordedStart): boolean {

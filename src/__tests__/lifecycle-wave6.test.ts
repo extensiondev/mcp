@@ -1,25 +1,31 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 
 import { describe, it, expect, vi, afterEach, afterAll } from "vitest";
 
 import * as stop from "../tools/stop";
 import { writeCredentials } from "../lib/credentials";
+import { knownRunningAt, pidState } from "../lib/process-identity";
 import { registerSession, removeSession } from "../lib/process-manager";
 import { runCli } from "../index";
+import { readyContract } from "./fixtures/engine-answers";
 
 import type * as ChildProcessModule from "node:child_process";
 
 const taskkillCalls: string[][] = [];
-const windowsHost: { table: string | null } = { table: null };
+const windowsHost: { table: string | null; starts: Map<number, string>; taskkill: ((pid: number) => void) | null } = { table: null, starts: new Map(), taskkill: null };
 
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof ChildProcessModule>();
   const execFileSync = ((file: string, args?: readonly string[], options?: unknown) => {
     if (process.platform === "win32" && (file === "pgrep" || file === "ps")) {
       throw Object.assign(new Error(`spawnSync ${file} ENOENT`), { code: "ENOENT" });
+    }
+
+    if (file === "powershell" && windowsHost.starts.size > 0 && String(args?.[args.length - 1]).includes("CreationDate")) {
+      return [...windowsHost.starts].map(([pid, start]) => `${pid}\t${start}`).join("\r\n");
     }
 
     if (file === "powershell") {
@@ -39,7 +45,8 @@ vi.mock("node:child_process", async (importOriginal) => {
     if (file === "taskkill") {
       taskkillCalls.push([...(args ?? [])]);
       const pid = Number(args?.[1]);
-      process.kill(pid, "SIGKILL");
+      if (windowsHost.taskkill) windowsHost.taskkill(pid);
+      else process.kill(pid, "SIGKILL");
 
       return Buffer.from("");
     }
@@ -63,7 +70,12 @@ function tmpProject(): string {
   return dir;
 }
 
+const victims = new Map<number, ChildProcess>();
+
 function isAlive(pid: number): boolean {
+  const victim = victims.get(pid);
+  if (victim) return victim.exitCode === null && victim.signalCode === null;
+
   try {
     process.kill(pid, 0);
 
@@ -89,6 +101,7 @@ function spawnHolder(args: string[]): number {
     stdio: "ignore",
   });
   child.unref();
+  victims.set(child.pid!, child);
 
   return child.pid!;
 }
@@ -99,6 +112,9 @@ const posixOnly = process.platform === "win32" ? it.skip : it;
 afterEach(() => {
   vi.restoreAllMocks();
   windowsHost.table = null;
+  windowsHost.starts.clear();
+  windowsHost.taskkill = null;
+  taskkillCalls.length = 0;
   process.env.EXTENSION_MCP_SESSION_DIR = sessionDir;
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -212,6 +228,72 @@ describe("a Windows stop verifies what it ended from its own process table", () 
     },
     15_000,
   );
+
+  it.each([
+    { record: "a start time within two seconds of the new holder's", recorded: true },
+    { record: "no start time", recorded: false },
+  ])(
+    "1608: never kills a process that took the ended session's pid, when the record holds $record",
+    async ({ recorded }) => {
+      const projectPath = tmpProject();
+      const pid = spawnHolder([]);
+      const startedAt = new Date().toISOString();
+      windowsHost.table = "4\tSystem\t\r\n";
+      windowsHost.starts.set(pid, startedAt);
+      windowsHost.taskkill = () => windowsHost.starts.set(pid, new Date(Date.now() + 200).toISOString());
+
+      if (recorded) {
+        registerSession({ pid, processStartedAt: startedAt, browser: "chrome", projectPath, command: "dev" });
+      } else {
+        const readyDir = path.join(projectPath, "dist", "extension-js", "chrome");
+        fs.mkdirSync(readyDir, { recursive: true });
+        fs.writeFileSync(path.join(readyDir, "ready.json"), JSON.stringify(readyContract("dev", "chrome", { pid })));
+      }
+
+      try {
+        const result = JSON.parse(await onWindows(() => stop.handler({ projectPath, browser: "chrome" })));
+        expect(taskkillCalls).toEqual([["/PID", String(pid), "/T", "/F"]]);
+        expect(result.value.stopped, result.value.detail).toBe(true);
+        expect(result.value.detail).toContain("Terminated.");
+        expect(isAlive(pid)).toBe(true);
+      } finally {
+        removeSession(projectPath, "chrome");
+        realKill(pid, "SIGKILL");
+      }
+    },
+    15_000,
+  );
+
+  it("1608: says why taskkill failed when the process is still alive", async () => {
+    const projectPath = tmpProject();
+    const pid = spawnHolder([]);
+    const startedAt = new Date().toISOString();
+    windowsHost.table = "4\tSystem\t\r\n";
+    windowsHost.starts.set(pid, startedAt);
+
+    windowsHost.taskkill = () => {
+      throw Object.assign(new Error("Command failed: taskkill"), { status: 1, stderr: "ERROR: The process could not be terminated.\r\nReason: Access is denied.\r\n" });
+    };
+
+    registerSession({ pid, processStartedAt: startedAt, browser: "chrome", projectPath, command: "dev" });
+
+    try {
+      const result = JSON.parse(await onWindows(() => stop.handler({ projectPath, browser: "chrome" })));
+      expect(result.value.stopped).toBe(false);
+      expect(result.error.code).toBe("E_STOP_INCOMPLETE");
+      expect(result.error.message).toContain("taskkill exited 1: ERROR: The process could not be terminated. Reason: Access is denied.");
+    } finally {
+      removeSession(projectPath, "chrome");
+      realKill(pid, "SIGKILL");
+    }
+  }, 15_000);
+
+  it("1608: keeps a session whose recorded start matches after the clock was set back", async () => {
+    const startedAt = new Date(Date.now() + 3_600_000).toISOString();
+    windowsHost.starts.set(process.pid, startedAt);
+
+    expect(await onWindows(async () => pidState(process.pid, knownRunningAt(startedAt, Date.now())))).toBe("alive");
+  });
 
   posixOnly(
     "still says unverified when the process table cannot be read",

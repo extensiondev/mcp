@@ -13,7 +13,7 @@ import { credentialsPath } from "./credentials";
 import { killWindowsTree } from "./exec";
 import { GUIDED_BROWSERS, guidedProfileDir, type GuidedBrowser } from "./guided-browser";
 import { endGuidedWindow, guidedWindowEnded, leadsGuidedWindow, runningOwner } from "./guided-window-end";
-import { pidState, processStart, serverStart, startRecord } from "./process-identity";
+import { knownRunningAt, pidState, processStart, serverStart, startRecord } from "./process-identity";
 
 export interface GuidedWindowRecord {
   pid?: number;
@@ -124,7 +124,7 @@ export function readGuidedWindows(stateDir: string = path.dirname(credentialsPat
 }
 
 async function endedOnWindows(pid: number): Promise<boolean> {
-  const startedAt = processStart(pid);
+  const startedAt = knownRunningAt(processStart(pid), Date.now());
 
   killWindowsTree(pid);
   await new Promise((resolve) => setTimeout(resolve, 250));

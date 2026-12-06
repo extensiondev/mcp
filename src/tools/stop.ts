@@ -15,6 +15,7 @@ import { PROJECT_PATH } from "../lib/common-schema";
 import {
   describeForeignPid,
   describeRecycledPid,
+  knownRunningAt,
   linuxBootId,
   namedLikeSessionProcess,
   pidState,
@@ -221,6 +222,7 @@ export interface ContractProcessHints {
   startedAt?: Record<number, string>;
   startTicks?: Record<number, number>;
   bootId?: string;
+  startedByMs?: number;
 }
 
 export function contractProcessHints(
@@ -261,7 +263,9 @@ export function contractProcessHints(
 }
 
 function hintedStart(hints: ContractProcessHints, pid: number): ProcessStart {
-  return startRecord(hints.startedAt?.[pid], hints.startTicks?.[pid], hints.bootId);
+  const start = startRecord(hints.startedAt?.[pid], hints.startTicks?.[pid], hints.bootId);
+
+  return hints.startedByMs !== undefined && hints.pids.includes(pid) ? knownRunningAt(start, hints.startedByMs) : start;
 }
 
 function commandLineOf(
@@ -412,7 +416,7 @@ async function reapSessionProcesses(
 
   const startedAt = new Map<number, ProcessStart>();
 
-  for (const [pid, stamp] of processStartTimes(pids)) startedAt.set(pid, startRecord(stamp, processStartTicks(pid), linuxBootId()));
+  for (const [pid, stamp] of processStartTimes(pids)) startedAt.set(pid, knownRunningAt(startRecord(stamp, processStartTicks(pid), linuxBootId()), Date.now()));
   for (const pid of Object.keys(hints.startedAt ?? {})) startedAt.set(Number(pid), hintedStart(hints, Number(pid)));
 
   for (const pid of pids) {
@@ -438,22 +442,19 @@ async function reapSessionProcesses(
   return { reaped, unconfirmed };
 }
 
-function signal(pid: number, sig: NodeJS.Signals): boolean {
+function signal(pid: number, sig: NodeJS.Signals): string | null {
   if (process.platform === "win32") return killWindowsTree(pid);
 
   try {
     process.kill(-pid, sig);
-
-    return true;
   } catch {
     try {
       process.kill(pid, sig);
-
-      return true;
     } catch {
-      return false;
     }
   }
+
+  return null;
 }
 
 function pidFromReadyContract(
@@ -553,13 +554,17 @@ export async function stopOne(
   const session = findSessionInfo(projectPath, browser);
   const contract = readReadyContract(projectPath, browser);
   const pid = session?.pid ?? pidFromReadyContract(projectPath, browser);
-  const startedAt =
+  const recordedStart =
     (session?.processStartedAt ? sessionStart(session) : null) ??
     (pid !== null && contractPid(contract, "engine") === pid ? contractPidStart(projectPath, browser, contract, "engine") : null);
-  const reusedSince = pid !== null && !session && !startedAt?.startedAt ? startedAfterContract(pid, projectPath, browser) : null;
-  const hints = contractProcessHints(projectPath, browser);
+  const reusedSince = pid !== null && !session && !recordedStart?.startedAt ? startedAfterContract(pid, projectPath, browser) : null;
+  const contractHints = contractProcessHints(projectPath, browser);
   const browserPid = contractBrowserPid(projectPath, browser);
-  const browserStartedAt = contractPidStart(projectPath, browser, contract, "browser");
+  const recordedBrowserStart = contractPidStart(projectPath, browser, contract, "browser");
+  const startedByMs = Date.now();
+  const hints = { ...contractHints, startedByMs };
+  const startedAt = knownRunningAt(recordedStart, startedByMs);
+  const browserStartedAt = knownRunningAt(recordedBrowserStart, startedByMs);
   const noBrowser = session?.noBrowser === true;
 
   if (pid == null) {
@@ -590,6 +595,7 @@ export async function stopOne(
   }
 
   let detail: string;
+  let killFailure: string | null = null;
 
   const readState = (): PidState => {
     if (reusedSince !== null) return "dead";
@@ -650,12 +656,12 @@ export async function stopOne(
       ? `Process was already gone: ${recycled}, so nothing was signalled; cleaned up session records.`
       : "Process was already gone; cleaned up session records.";
   } else {
-    signal(pid, "SIGTERM");
+    killFailure = signal(pid, "SIGTERM");
     await sleep(1500);
     let after = readState();
 
     if (after === "alive") {
-      signal(pid, "SIGKILL");
+      killFailure = signal(pid, "SIGKILL") ?? killFailure;
       await sleep(250);
       after = readState();
     }
@@ -674,6 +680,8 @@ export async function stopOne(
   const settled = readState();
   const dead = settled === "dead";
   const strangerNow = settled === "foreign";
+  if (!dead && killFailure) detail += ` ${killFailure.replace(/\.$/, "")}.`;
+
   const ended = endedProcesses(strangerNow ? null : dead, browserPid, browserStartedAt);
   const stopped = dead && verified && survivors.length === 0 && ended.browserGone !== false;
 

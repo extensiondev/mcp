@@ -57,13 +57,16 @@ export function descendantPids(pid: number): number[] {
   }
 }
 
-export function killWindowsTree(pid: number): boolean {
+export function killWindowsTree(pid: number): string | null {
   try {
-    execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+    execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { encoding: "utf8", stdio: ["ignore", "ignore", "pipe"] });
 
-    return true;
-  } catch {
-    return false;
+    return null;
+  } catch (err) {
+    const { status, code, stderr } = err as { status?: number | null; code?: string; stderr?: string };
+    const said = String(stderr ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+
+    return `taskkill ${typeof status === "number" ? `exited ${status}` : `did not run (${code ?? "unknown error"})`}${said ? `: ${said}` : ""}`;
   }
 }
 
