@@ -87,3 +87,53 @@ export function readBuildType(distPath: string, files: Array<{ path: string }>):
     ? { buildType: "development", source: "markers", markers }
     : { buildType: "production", source: "markers", markers };
 }
+
+const DIST_LIST_LIMIT = 2000;
+
+function distFiles(distPath: string): Array<{ path: string }> {
+  const files: Array<{ path: string }> = [];
+  const stack = [""];
+
+  while (stack.length && files.length < DIST_LIST_LIMIT) {
+    const rel = stack.pop()!;
+    let entries: fs.Dirent[];
+
+    try {
+      entries = fs.readdirSync(path.join(distPath, rel), { withFileTypes: true });
+    } catch {
+      continue;
+    }
+
+    for (const entry of entries) {
+      const child = rel ? `${rel}/${entry.name}` : entry.name;
+
+      if (entry.isDirectory()) stack.push(child);
+      else files.push({ path: child });
+    }
+  }
+
+  return files;
+}
+
+/* @invariant A DEV SESSION NEVER REPLACES A PRODUCTION BUILD UNSAID (ledger
+ * 1559). The engine's dev command has no output folder of its own (only
+ * build takes --out-dir), so extension_dev compiles into the same
+ * dist/<browser> extension_build writes. On 2026-12-05 a production build
+ * analyzed a minute earlier was replaced that way and no answer said so; a
+ * zip of the folder would have shipped the dev build. The time of the
+ * production build found there before the launch is what the dev answer
+ * names, with the call that writes it again.
+ */
+export function productionBuildAt(distPath: string): string | null {
+  try {
+    const at = fs.statSync(path.join(distPath, "manifest.json")).mtime.toISOString();
+
+    return readBuildType(distPath, distFiles(distPath)).buildType === "production" ? at : null;
+  } catch {
+    return null;
+  }
+}
+
+export function devOverProductionNote(folder: string, browser: string, at: string): string {
+  return `${folder} held the production build from ${at}; this dev session compiles its development build into the same folder, so run extension_build with browser: "${browser}" again before you zip, upload or ship ${folder}.`;
+}

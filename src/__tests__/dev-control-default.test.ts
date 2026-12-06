@@ -89,10 +89,18 @@ afterEach(() => {
 });
 
 describe("extension_dev carries the control channel unless asked not to", () => {
-  it("passes --allow-control to the engine on a plain call and reports the control verbs unlocked", async () => {
+  it("passes --allow-control on a plain call, reports the control verbs unlocked and names the production build it compiles over", async () => {
     const project = tmpProject();
+    fs.writeFileSync(path.join(project, "package.json"), "{}");
+    fs.mkdirSync(path.join(project, "dist", "chrome"), { recursive: true });
+    fs.writeFileSync(path.join(project, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "P", version: "1.0.0" }));
+    const builtAt = fs.statSync(path.join(project, "dist", "chrome", "manifest.json")).mtime.toISOString();
 
     const result = JSON.parse(await dev.handler({ wait: false, projectPath: project }));
+    const productionNote = result.warnings.find((line: string) => line.includes("production build"));
+
+    expect(productionNote).toContain(`dist/chrome held the production build from ${builtAt}`);
+    expect(productionNote).toContain('run extension_build with browser: "chrome" again');
 
     expect(result.status).toBe("started");
     expect(cliArgsSeen[0]).toContain("--allow-control");

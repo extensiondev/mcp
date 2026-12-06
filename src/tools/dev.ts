@@ -6,12 +6,15 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import path from "node:path";
+
 import {
   LAUNCH_BROWSER,
   PROJECT_PATH,
 } from "../lib/common-schema";
 import {
   browserProfileRootDir,
+  engineProjectRoot,
   profileRemediation,
 } from "../lib/session-paths";
 import { pollBootVerdict,
@@ -70,7 +73,7 @@ import { safariEnableFrame, type SafariEnableValue } from "../lib/safari-enable-
 import { droppedRuntimePages } from "../lib/dropped-runtime-pages";
 import { declaredToolbarButton } from "../lib/gecko-toolbar-click";
 import { declaresSidePanel } from "../lib/side-panel-click";
-import { isChromiumFamily } from "../lib/browser-family";
+import { engineBrowserName, isChromiumFamily } from "../lib/browser-family";
 import { teamUnknownToXcodeRefusal } from "../lib/xcode-teams";
 import { safariStartingUrlWarning } from "../lib/safari-session-notes";
 import {
@@ -82,6 +85,7 @@ import {
   withoutWhatTheHintSays,
 } from "../lib/compiled-not-attached";
 import { reportProgress } from "../lib/call-progress";
+import { devOverProductionNote, productionBuildAt } from "../lib/build-type";
 
 export const schema = {
   name: "extension_dev",
@@ -196,6 +200,8 @@ export async function handler(
   const installGate = await sessionInstallGate(schema.name, args.projectPath);
   if (installGate.refusal) return installGate.refusal;
 
+  const distFolder = `dist/${engineBrowserName(browser)}`;
+  const productionAt = productionBuildAt(path.join(engineProjectRoot(args.projectPath), distFolder));
   const spawnedAt = Date.now();
   let spawned: SpawnedCli;
 
@@ -258,6 +264,10 @@ export async function handler(
     noBrowser: Boolean(args.noBrowser),
   });
   if (socketWarning) boot.warnings.push(socketWarning);
+
+  if (productionAt && boot.verdict.kind !== "exited" && boot.verdict.kind !== "boot-failed") {
+    boot.warnings.push(devOverProductionNote(distFolder, browser, productionAt));
+  }
 
   const cleanOutput = boot.evidenceTail;
   const session = { projectPath: args.projectPath, browser, pid, logPath };
