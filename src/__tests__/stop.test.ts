@@ -129,7 +129,7 @@ describe("extension_stop", () => {
 
     try {
       const stubs = await openNetworkStubs(projectPath, "chrome", 9222);
-      await stubs.add({ id: "stub-1", method: "ANY", url: "https://api.example.com/*", status: 500, body: "", contentType: "text/plain", headers: {}, hits: 0 });
+      await stubs.add({ id: "stub-1", method: "ANY", url: "https://api.example.com/*", status: 500, body: "", contentType: "text/plain", headers: {}, delayMs: 0, passThrough: false, fail: null, hits: 0 });
       expect(liveNetworkStubs(projectPath, "chrome")).toHaveLength(1);
 
       await stop.handler({ projectPath, browser: "chrome" });

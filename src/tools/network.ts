@@ -15,8 +15,11 @@ import {
   describeRule,
   dropNetworkStubs,
   liveNetworkStubs,
+  MAX_DELAY_MS,
+  MAX_REQUESTS,
   openNetworkStubs,
   parseStubRule,
+  STUB_FAILS,
   type StubRequest,
   type StubRule,
   type StubSession,
@@ -26,7 +29,7 @@ import { ambiguousSessionRefusal, resolveSessionBrowser } from "../lib/session-b
 export const schema = {
   name: "extension_network",
   description:
-    "Stub a network response in a Chromium session: add a rule, list or clear the rules, or read which requests hit one or missed. Answers the rules and the requests seen; extension_logs_read has console errors. Rules last until extension_stop. Firefox is refused.",
+    "Stub, slow or fail network requests in a Chromium session, list or clear the rules, or read the requests seen. Answers the rules and requests with status and timing. Rules last until extension_stop. Firefox is refused.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -34,16 +37,19 @@ export const schema = {
       action: {
         type: "string",
         enum: ["add", "list", "clear", "requests"],
-        description: "add a rule, list or clear the rules, or requests: which requests hit a rule or missed.",
+        description: "add a rule, list or clear the rules, or requests: the requests seen.",
       },
-      method: { type: "string", description: "add: HTTP method; default ANY." },
-      url: { type: "string", description: "add: exact URL, or a glob with * and ?." },
-      status: { type: "number", default: 200, description: "add: HTTP status to answer." },
+      method: { type: "string", description: "add: default ANY." },
+      url: { type: "string", description: "add: URL or glob (* ?)." },
+      status: { type: "number", default: 200, description: "add: status." },
       body: { type: "string", description: "add: response text." },
-      json: { description: "add: response as a JSON value; not with body." },
-      contentType: { type: "string", description: "add: Content-Type; default by body or json." },
-      ruleId: { type: "string", description: "clear: the one rule to take down; without it, every rule." },
-      confirm: { ...CONFIRM_INPUT, description: "clear without ruleId: true takes down more than one rule." },
+      json: { description: "add: JSON answer; not with body." },
+      contentType: { type: "string", description: "add: default by body or json." },
+      delayMs: { type: "integer", maximum: MAX_DELAY_MS, description: "add: ms to wait first." },
+      passThrough: { type: "boolean", description: "add: delay, then the real server." },
+      fail: { type: "string", enum: Object.keys(STUB_FAILS), description: 'add: no response; url "*" is offline.' },
+      ruleId: { type: "string", description: "clear: one rule; without it, all." },
+      confirm: { ...CONFIRM_INPUT, description: "clear without ruleId: true clears all." },
       browser: SESSION_BROWSER,
     },
     required: ["projectPath", "action"],
@@ -63,6 +69,9 @@ function ruleRow(rule: StubRule): Record<string, unknown> {
     contentType: rule.contentType,
     bodyLength: rule.body.length,
     ...(Object.keys(rule.headers).length ? { headers: rule.headers } : {}),
+    ...(rule.delayMs ? { delayMs: rule.delayMs } : {}),
+    ...(rule.passThrough ? { passThrough: true } : {}),
+    ...(rule.fail ? { fail: rule.fail } : {}),
     hits: rule.hits,
   };
 }
@@ -71,8 +80,12 @@ function requestRow(request: StubRequest): Record<string, unknown> {
   return {
     method: request.method,
     url: request.url,
+    ...(request.type ? { type: request.type } : {}),
+    ...(request.status !== undefined ? { status: request.status } : {}),
+    ...(request.durationMs !== undefined ? { durationMs: request.durationMs } : {}),
+    ...(request.failed ? { failed: request.failed } : {}),
     target: request.target,
-    ...(request.ruleId ? { ruleId: request.ruleId } : {}),
+    ...(request.ruleId ? { ruleId: request.ruleId } : request.checked ? { missed: true } : {}),
     atMs: request.at,
   };
 }
@@ -81,13 +94,15 @@ function refusal(status: string, code: string, message: string, hint: string, va
   return envelope({ ok: false, command: schema.name, status, error: { code, message }, value, hint });
 }
 
-function engineRefusal(browser: string): string {
+function engineRefusal(browser: string, reading = false): string {
   const engine = isGeckoFamily(browser) ? "Firefox bridge" : "Safari bridge";
 
   return refusal(
     "not-supported",
     "E_UNSUPPORTED_BROWSER",
-    `Network stubs ride the Chrome DevTools Protocol's Fetch domain, and the engine's ${engine} does not carry request interception yet, so no rule can be installed on a session running ${browser}.`,
+    reading
+      ? `The request recorder rides the Chrome DevTools Protocol's Network domain, and the engine's ${engine} does not carry it yet, so no request can be recorded on a session running ${browser}.`
+      : `Network stubs ride the Chrome DevTools Protocol's Fetch domain, and the engine's ${engine} does not carry request interception yet, so no rule can be installed on a session running ${browser}.`,
     "Run the same project with extension_dev on chrome, chromium or edge, then call this tool again; on this browser, read the real traffic in its own network panel.",
     { browser },
   );
@@ -110,6 +125,32 @@ function rulesValue(session: StubSession | null): Record<string, unknown> {
   };
 }
 
+async function attachSession(projectPath: string, browser: string, doing: string): Promise<StubSession | string> {
+  const resolved = await resolveCdpPort(projectPath, browser);
+
+  if (!resolved) {
+    return refusal(
+      "no-session",
+      "E_NO_SESSION",
+      `No ${browser} session with a debugging port was found for this project, so there is no browser to ${doing}. ${CDP_PORT_MISSING_HINT}`,
+      "Start the session with extension_dev (or extension_start with allowControl: true), wait for extension_wait to answer ready, then call this tool again.",
+      { browser },
+    );
+  }
+
+  try {
+    return await openNetworkStubs(projectPath, browser, resolved.port);
+  } catch (error) {
+    return refusal(
+      "cdp-unreachable",
+      "E_CDP",
+      `The ${browser} session lists debug port ${resolved.port}, but this server could not attach to it (${error instanceof Error ? error.message : String(error)}), so nothing was attached.`,
+      "Call extension_doctor to read what the debug port is doing, then call this tool again.",
+      { browser, port: resolved.port },
+    );
+  }
+}
+
 export async function handler(args: {
   projectPath: string;
   action: Action;
@@ -119,6 +160,9 @@ export async function handler(args: {
   body?: string;
   json?: unknown;
   contentType?: string;
+  delayMs?: number;
+  passThrough?: boolean;
+  fail?: string;
   ruleId?: string;
   confirm?: boolean;
   browser?: string;
@@ -146,21 +190,37 @@ export async function handler(args: {
   }
 
   if (args.action === "requests") {
-    if (!session || session.rules.length === 0) {
+    if (!session) {
+      if (!isChromiumFamily(browser)) return engineRefusal(browser, true);
+
+      const opened = await attachSession(args.projectPath, browser, "record requests from");
+      if (typeof opened === "string") return opened;
+
       return envelope({
         ok: true,
         command: schema.name,
-        status: "no-rules",
-        value: { browser, hit: [], missed: [], ...rulesValue(session) },
-        hint: `Requests are recorded only while a rule set is live, and none is on the ${browser} session. extension_network_stub {action: "add", url, status, json} installs one; the requests made from then on are listed here.`,
+        status: "recording-started",
+        value: { browser, counts: { total: 0, hit: 0, missed: 0 }, requests: [], keeps: MAX_REQUESTS, rules: [] },
+        hint: `The request recorder attached to the ${browser} session with this call, so requests made before it are not listed. Reload the page (extension_reload, or extension_open to reopen a surface), then read again: every request from now on is recorded with its status, type and timing, no rule needed, newest ${MAX_REQUESTS} kept, until extension_stop.`,
       });
     }
 
-    const hit = session.requests.filter((request) => request.ruleId !== null);
-    const missed = session.requests.filter((request) => request.ruleId === null);
-    const shownHit = hit.slice(-RULES_SHOWN);
-    const shownMissed = missed.slice(-RULES_SHOWN);
+    const hit = session.requests.filter((request) => request.ruleId !== null).length;
+    const missed = session.requests.filter((request) => request.ruleId === null && request.checked).length;
+    const total = session.requests.length;
+    const shown = session.requests.slice(-RULES_SHOWN);
     const unhit = session.rules.filter((rule) => rule.hits === 0);
+    const kept = session.dropped ? ` The ${session.dropped} oldest were dropped to keep the newest ${MAX_REQUESTS}.` : "";
+    const ruleLine =
+      hit + missed === 0 && session.rules.length === 0
+        ? "No stub rule was live while they were made, so each reached its real server."
+        : `${hit} were answered by a rule and ${missed} reached their real server while a rule was live (marked missed). ${
+            unhit.length
+              ? `Rule(s) ${unhit.map((rule) => rule.id).join(", ")} answered nothing yet: a request made before the rule, startup included, was not covered (extension_reload replays the background's startup under the rules), and a missed row with a near URL means the pattern does not match it.`
+              : session.rules.length
+                ? "Every rule answered at least once."
+                : ""
+          }`;
 
     return envelope({
       ok: true,
@@ -168,18 +228,14 @@ export async function handler(args: {
       status: "requests-read",
       value: {
         browser,
-        counts: { hit: hit.length, missed: missed.length, total: session.requests.length },
-        hit: shownHit.map(requestRow),
-        missed: shownMissed.map(requestRow),
-        ...(hit.length > shownHit.length || missed.length > shownMissed.length ? { showingNewest: RULES_SHOWN } : {}),
+        counts: { total, hit, missed, ...(session.dropped ? { dropped: session.dropped } : {}) },
+        requests: shown.map(requestRow),
+        ...(total > shown.length ? { showingNewest: RULES_SHOWN } : {}),
+        keeps: MAX_REQUESTS,
         rules: session.rules.map(ruleRow),
       },
       warnings: [enableWarning(session)],
-      hint: `${hit.length} request(s) were answered by a rule and ${missed.length} reached their real server since the rules went live. ${
-        unhit.length
-          ? `Rule(s) ${unhit.map((rule) => rule.id).join(", ")} answered nothing yet: a request made before the rule, startup included, was not covered (extension_reload replays the background's startup under the rules), and a missed row with a near URL means the pattern does not match it.`
-          : "Every rule answered at least once."
-      } Read what the page did with it through extension_dom_snapshot or extension_eval.`,
+      hint: `${total} request(s) recorded on the ${browser} session since the recorder attached.${kept} ${ruleLine} A row carries status, type and durationMs once its response is in, and failed when it never completed. Read what the page did with them through extension_dom_snapshot or extension_eval.`,
     });
   }
 
@@ -209,7 +265,7 @@ export async function handler(args: {
   }
 
   if (args.action === "clear") {
-    const cleared = dropNetworkStubs(args.projectPath, browser);
+    const cleared = session && session.rules.length ? dropNetworkStubs(args.projectPath, browser) : 0;
 
     return envelope({
       ok: true,
@@ -233,29 +289,10 @@ export async function handler(args: {
   let stubs = session;
 
   if (!stubs) {
-    const resolved = await resolveCdpPort(args.projectPath, browser);
+    const opened = await attachSession(args.projectPath, browser, "install the rule on");
+    if (typeof opened === "string") return opened;
 
-    if (!resolved) {
-      return refusal(
-        "no-session",
-        "E_NO_SESSION",
-        `No ${browser} session with a debugging port was found for this project, so there is no browser to install the rule on. ${CDP_PORT_MISSING_HINT}`,
-        "Start the session with extension_dev (or extension_start with allowControl: true), wait for extension_wait to answer ready, then add the rule again.",
-        { browser },
-      );
-    }
-
-    try {
-      stubs = await openNetworkStubs(args.projectPath, browser, resolved.port);
-    } catch (error) {
-      return refusal(
-        "cdp-unreachable",
-        "E_CDP",
-        `The ${browser} session lists debug port ${resolved.port}, but this server could not attach to it (${error instanceof Error ? error.message : String(error)}), so no rule was installed.`,
-        "Call extension_doctor to read what the debug port is doing, then add the rule again.",
-        { browser, port: resolved.port },
-      );
-    }
+    stubs = opened;
   }
 
   await stubs.add(parsed.rule);
@@ -272,6 +309,6 @@ export async function handler(args: {
       until: "extension_stop, or extension_network_stub {action: \"clear\"}",
     },
     warnings: [enableWarning(stubs)],
-    hint: `${describeRule(parsed.rule)} from now on, on every page and background context of the ${browser} session, until extension_stop. A request made before this call was not covered: extension_reload replays the background's startup under the rule, and extension_open reopens a surface so its first fetch meets it. Then read the outcome with extension_dom_snapshot or extension_eval; extension_network_read {action: "requests"} says which requests hit the rule and which missed it.`,
+    hint: `${describeRule(parsed.rule)}, from now on, on every page and background context of the ${browser} session, until extension_stop. A request made before this call was not covered: extension_reload replays the background's startup under the rule, and extension_open reopens a surface so its first fetch meets it. Then read the outcome with extension_dom_snapshot or extension_eval; extension_network_read {action: "requests"} says which requests hit the rule and which missed it.`,
   });
 }

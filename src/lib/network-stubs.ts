@@ -9,7 +9,10 @@
 import path from "node:path";
 
 import { CDPClient } from "./cdp";
-import { joinWildcards } from "./wildcard-join";
+import { MAX_DELAY_MS, STUB_FAILS, describeRule, parseStubRule, patternMatches, ruleMatches, type StubFail, type StubRule, type StubRuleInput } from "./network-rules";
+
+export { MAX_DELAY_MS, STUB_FAILS, describeRule, parseStubRule, patternMatches, ruleMatches };
+export type { StubFail, StubRule, StubRuleInput };
 
 export interface StubLink {
   sendCommand(
@@ -23,39 +26,27 @@ export interface StubLink {
   disconnect(): void;
 }
 
-export interface StubRule {
-  id: string;
-  method: string;
-  url: string;
-  status: number;
-  body: string;
-  contentType: string;
-  headers: Record<string, string>;
-  hits: number;
-}
+export const MAX_REQUESTS = 500;
 
 export interface StubRequest {
   url: string;
   method: string;
   target: { type: string; url: string };
   ruleId: string | null;
+  checked: boolean;
   at: number;
+  type?: string;
+  status?: number;
+  durationMs?: number;
+  failed?: string;
 }
 
-export interface StubRuleInput {
-  id?: unknown;
-  method?: unknown;
-  url?: unknown;
-  status?: unknown;
-  body?: unknown;
-  json?: unknown;
-  contentType?: unknown;
-  headers?: unknown;
+interface Recorded extends StubRequest {
+  key: string;
+  startedTs?: number;
 }
 
 const SESSION_COMMAND_TIMEOUT_MS = 2_000;
-const MAX_REQUESTS = 500;
-const ANY_METHOD = "ANY";
 const CORS_HEADER = "access-control-allow-origin";
 
 export const stubLinks = {
@@ -68,74 +59,7 @@ export const stubLinks = {
   },
 };
 
-export function patternMatches(pattern: string, url: string): boolean {
-  if (!/[*?]/.test(pattern)) return pattern === url;
-
-  const pieces = pattern.split("*").map((part) =>
-    part
-      .split("?")
-      .map((piece) => piece.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-      .join("."),
-  );
-
-  return new RegExp(`^${joinWildcards(pieces)}$`).test(url);
-}
-
-export function ruleMatches(rule: StubRule, method: string, url: string): boolean {
-  return (rule.method === ANY_METHOD || rule.method === method.toUpperCase()) && patternMatches(rule.url, url);
-}
-
-export function parseStubRule(
-  input: StubRuleInput,
-  taken: string[],
-): { rule: StubRule } | { problem: string } {
-  const url = typeof input.url === "string" ? input.url.trim() : "";
-  if (!url) return { problem: 'url is required: the exact URL to answer, or a glob with * and ? such as "https://api.example.com/*".' };
-
-  const method = input.method === undefined ? ANY_METHOD : String(input.method).trim().toUpperCase();
-  if (!/^[A-Z]+$/.test(method)) return { problem: `method must be an HTTP method such as GET or POST, or ANY; got ${JSON.stringify(input.method)}.` };
-
-  const status = input.status === undefined ? 200 : Number(input.status);
-  if (!Number.isInteger(status) || status < 100 || status > 599) return { problem: `status must be an integer HTTP status from 100 to 599; got ${JSON.stringify(input.status)}.` };
-
-  if (input.body !== undefined && input.json !== undefined) return { problem: "Pass body (text) or json (a JSON value), not both." };
-
-  if (input.body !== undefined && typeof input.body !== "string") return { problem: "body is the response text; for a JSON value pass json instead." };
-
-  const body = input.json !== undefined ? JSON.stringify(input.json) : (input.body as string | undefined) ?? "";
-  const contentType =
-    typeof input.contentType === "string" && input.contentType.trim()
-      ? input.contentType.trim()
-      : input.json !== undefined
-        ? "application/json"
-        : "text/plain";
-
-  const headers: Record<string, string> = {};
-
-  if (input.headers !== undefined) {
-    if (!input.headers || typeof input.headers !== "object" || Array.isArray(input.headers)) return { problem: "headers is an object of header name to string value." };
-
-    for (const [name, value] of Object.entries(input.headers as Record<string, unknown>)) {
-      if (typeof value !== "string") return { problem: `headers.${name} must be a string.` };
-
-      headers[name] = value;
-    }
-  }
-
-  let id = typeof input.id === "string" ? input.id.trim() : "";
-
-  if (id && taken.includes(id)) return { problem: `A rule with id ${JSON.stringify(id)} is already live; clear the rules or pick another id.` };
-
-  if (!id) {
-    for (let n = taken.length + 1; !id || taken.includes(id); n += 1) id = `stub-${n}`;
-  }
-
-  return { rule: { id, method, url, status, body, contentType, headers, hits: 0 } };
-}
-
-export function describeRule(rule: StubRule): string {
-  return `${rule.id}: ${rule.method === ANY_METHOD ? "any method on" : rule.method} ${rule.url} answers ${rule.status} ${rule.contentType}${rule.body ? ` (${rule.body.length} characters)` : " with an empty body"}`;
-}
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function responseHeaders(rule: StubRule): Array<{ name: string; value: string }> {
   const sent = Object.entries(rule.headers).map(([name, value]) => ({ name, value }));
@@ -149,11 +73,12 @@ function responseHeaders(rule: StubRule): Array<{ name: string; value: string }>
 
 export class StubSession {
   readonly rules: StubRule[] = [];
-  readonly requests: StubRequest[] = [];
+  readonly requests: Recorded[] = [];
   readonly enableErrors: string[] = [];
   readonly startedAt = Date.now();
+  dropped = 0;
   private readonly targets = new Map<string, { type: string; url: string }>();
-  private readonly seen = new Set<string>();
+  private readonly byKey = new Map<string, Recorded>();
   private unsubscribe: (() => void) | null = null;
   private closed = false;
 
@@ -236,12 +161,39 @@ export class StubSession {
     }
   }
 
-  private record(sessionId: string, key: string, method: string, url: string, ruleId: string | null): void {
-    if (this.seen.has(key) || this.requests.length >= MAX_REQUESTS) return;
+  private record(sessionId: string, key: string, method: string, url: string, ruleId: string | null, type: unknown, startedTs?: unknown): void {
+    if (this.byKey.has(key)) return;
 
-    this.seen.add(key);
+    if (this.requests.length >= MAX_REQUESTS) {
+      const oldest = this.requests.shift();
+      if (oldest) this.byKey.delete(oldest.key);
+
+      this.dropped += 1;
+    }
+
     const target = this.targets.get(sessionId) ?? { type: "unknown", url: "" };
-    this.requests.push({ url, method, target: { ...target }, ruleId, at: Date.now() - this.startedAt });
+    const entry: Recorded = {
+      key,
+      url,
+      method,
+      target: { ...target },
+      ruleId,
+      checked: this.rules.length > 0,
+      at: Date.now() - this.startedAt,
+      ...(typeof type === "string" && type ? { type } : {}),
+      ...(typeof startedTs === "number" ? { startedTs } : {}),
+    };
+    this.requests.push(entry);
+    this.byKey.set(key, entry);
+  }
+
+  private settle(key: string, params: Record<string, unknown>, failed?: string): void {
+    const entry = this.byKey.get(key);
+    if (!entry) return;
+
+    if (failed) entry.failed = failed;
+
+    if (typeof params.timestamp === "number" && entry.startedTs !== undefined) entry.durationMs = Math.max(0, Math.round((params.timestamp - entry.startedTs) * 1000));
   }
 
   private async handle(msg: Record<string, unknown>): Promise<void> {
@@ -282,7 +234,24 @@ export class StubSession {
       const url = String(request.url ?? "");
       const method = String(request.method ?? "GET");
       const rule = this.rules.find((candidate) => ruleMatches(candidate, method, url));
-      this.record(sessionId, `n:${String(params.requestId ?? url)}`, method, url, rule?.id ?? null);
+      this.record(sessionId, `${sessionId}:n:${String(params.requestId ?? url)}`, method, url, rule?.id ?? null, params.type, params.timestamp);
+
+      return;
+    }
+
+    if (msg.method === "Network.responseReceived") {
+      const entry = this.byKey.get(`${sessionId}:n:${String(params.requestId ?? "")}`);
+      const response = (params.response ?? {}) as Record<string, unknown>;
+
+      if (entry && typeof response.status === "number") entry.status = response.status;
+      if (entry && !entry.type && typeof params.type === "string") entry.type = params.type;
+
+      return;
+    }
+
+    if (msg.method === "Network.loadingFinished" || msg.method === "Network.loadingFailed") {
+      const failed = msg.method === "Network.loadingFailed" ? String(params.errorText || (params.canceled ? "canceled" : "failed")) : undefined;
+      this.settle(`${sessionId}:n:${String(params.requestId ?? "")}`, params, failed);
 
       return;
     }
@@ -293,18 +262,31 @@ export class StubSession {
       const method = String(request.method ?? "GET");
       const requestId = String(params.requestId ?? "");
       const rule = this.rules.find((candidate) => ruleMatches(candidate, method, url));
-      const key = typeof params.networkId === "string" ? `n:${params.networkId}` : `f:${requestId}`;
-      this.record(sessionId, key, method, url, rule?.id ?? null);
+      const key = typeof params.networkId === "string" ? `${sessionId}:n:${params.networkId}` : `${sessionId}:f:${requestId}`;
+      this.record(sessionId, key, method, url, rule?.id ?? null, params.resourceType);
 
       try {
         if (rule) {
           rule.hits += 1;
-          await this.session(sessionId, "Fetch.fulfillRequest", {
-            requestId,
-            responseCode: rule.status,
-            responseHeaders: responseHeaders(rule),
-            body: Buffer.from(rule.body, "utf8").toString("base64"),
-          });
+          const entry = this.byKey.get(key);
+          if (entry && entry.ruleId === null) entry.ruleId = rule.id;
+
+          if (rule.delayMs) await pause(rule.delayMs);
+
+          if (this.closed) return;
+
+          if (rule.fail) {
+            await this.session(sessionId, "Fetch.failRequest", { requestId, errorReason: STUB_FAILS[rule.fail] });
+          } else if (rule.passThrough) {
+            await this.session(sessionId, "Fetch.continueRequest", { requestId });
+          } else {
+            await this.session(sessionId, "Fetch.fulfillRequest", {
+              requestId,
+              responseCode: rule.status,
+              responseHeaders: responseHeaders(rule),
+              body: Buffer.from(rule.body, "utf8").toString("base64"),
+            });
+          }
         } else {
           await this.session(sessionId, "Fetch.continueRequest", { requestId });
         }
@@ -334,7 +316,8 @@ export class StubSession {
     const cleared = this.rules.length;
     this.rules.splice(0);
     this.requests.splice(0);
-    this.seen.clear();
+    this.byKey.clear();
+    this.dropped = 0;
     await this.rearm();
 
     return cleared;
@@ -436,6 +419,9 @@ export function stubbedReadWarning(name: string, args: Record<string, unknown>):
   const rules = sessions.reduce((sum, session) => sum + session.rules.length, 0);
   const hits = sessions.reduce((sum, session) => sum + session.rules.reduce((inner, rule) => inner + rule.hits, 0), 0);
   const browsers = [...new Set(sessions.map((session) => session.browser))].join(", ");
+  const answering = sessions.some((session) => session.rules.some((rule) => !rule.passThrough));
+
+  if (!answering) return `${rules} network delay rule(s) from extension_network_stub are live on the ${browsers} session (${hits} request(s) slowed so far): what this read shows came from the real server, later than it would have. extension_network_read {action: "requests"} has the timings; extension_network_stub {action: "clear"} takes them down.`;
 
   return `${rules} network stub rule(s) from extension_network_stub are live on the ${browsers} session (${hits} request(s) answered by them so far), so what this read shows may come from a stub, not the real server. extension_network_read {action: "requests"} says which requests hit one; {action: "clear"} takes them down.`;
 }

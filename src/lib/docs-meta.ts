@@ -73,7 +73,7 @@ export const TOOL_DOCS: Record<string, ToolDocsMeta> = {
 const TWIN_PROMPTS: Record<string, string> = {
   extension_storage_read: "Read chrome.storage.local and tell me the saved theme",
   extension_storage_write: "Set settings.theme to dark in chrome.storage.local",
-  extension_network_read: "Which requests hit the stubbed API so far?",
+  extension_network_read: "Show me every request the page makes, with status and timing",
   extension_network_stub: "Make the API answer 500 and show me what the popup renders",
   extension_shares_read: "List every link I have shared",
   extension_shares_manage: "Revoke the oldest link I shared",

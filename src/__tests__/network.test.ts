@@ -208,12 +208,12 @@ describe("extension_network answers matching requests and records hits and misse
 
     const requests = await call({ action: "requests" });
     expect(requests.status).toBe("requests-read");
-    expect(requests.value.counts).toEqual({ hit: 1, missed: 1, total: 2 });
-    expect(requests.value.hit[0]).toMatchObject({ method: "GET", url: "https://api.example.com/items?page=1", ruleId: "stub-1", target: { type: "page", url: "chrome-extension://abc/popup.html" } });
-    expect(requests.value.missed[0]).toMatchObject({ url: "https://cdn.example.net/logo.png" });
-    expect(requests.value.missed[0].ruleId).toBeUndefined();
+    expect(requests.value.counts).toEqual({ total: 2, hit: 1, missed: 1 });
+    expect(requests.value.requests[0]).toMatchObject({ method: "GET", url: "https://api.example.com/items?page=1", ruleId: "stub-1", target: { type: "page", url: "chrome-extension://abc/popup.html" } });
+    expect(requests.value.requests[1]).toMatchObject({ url: "https://cdn.example.net/logo.png", missed: true });
+    expect(requests.value.requests[1].ruleId).toBeUndefined();
     expect(requests.value.rules[0].hits).toBe(1);
-    expect(requests.hint).toContain("1 request(s) were answered by a rule and 1 reached their real server");
+    expect(requests.hint).toContain("1 were answered by a rule and 1 reached their real server while a rule was live");
   });
 
   it("matches the method, counts a request once across Network and Fetch events, and names a rule nothing hit", async () => {
@@ -227,17 +227,116 @@ describe("extension_network answers matching requests and records hits and misse
     expect(link.of("Fetch.continueRequest")).toHaveLength(1);
 
     const requests = await call({ action: "requests" });
-    expect(requests.value.counts).toEqual({ hit: 0, missed: 1, total: 1 });
+    expect(requests.value.counts).toEqual({ total: 1, hit: 0, missed: 1 });
     expect(requests.hint).toContain("Rule(s) users answered nothing yet");
     expect(requests.hint).toContain("extension_reload replays the background's startup");
   });
 
-  it("answers no-rules for requests before any rule is live", async () => {
-    const frame = await call({ action: "requests" });
+});
 
-    expect(frame.ok).toBe(true);
-    expect(frame.status).toBe("no-rules");
-    expect(frame.hint).toContain('extension_network_stub {action: "add"');
+describe("1555: extension_network_read records every request with no rule live", () => {
+  it("attaches the recorder on the first read and lists plain requests with status, type and timing, never missed", async () => {
+    const first = await call({ action: "requests" });
+    expect(first.ok).toBe(true);
+    expect(first.status).toBe("recording-started");
+    expect(first.hint).toContain("requests made before it are not listed");
+    expect(opened).toEqual([9222]);
+
+    await attach("tab", "page", "https://en.wikipedia.org/wiki/Web_browser", false);
+    expect(link.of("Fetch.enable")).toEqual([]);
+
+    await link.emit({ method: "Network.requestWillBeSent", sessionId: "tab", params: { requestId: "d1", type: "Document", timestamp: 10, request: { url: "https://en.wikipedia.org/wiki/Web_browser", method: "GET" } } });
+    await link.emit({ method: "Network.responseReceived", sessionId: "tab", params: { requestId: "d1", type: "Document", response: { status: 200 } } });
+    await link.emit({ method: "Network.loadingFinished", sessionId: "tab", params: { requestId: "d1", timestamp: 10.25 } });
+    await link.emit({ method: "Network.requestWillBeSent", sessionId: "tab", params: { requestId: "x1", type: "XHR", timestamp: 11, request: { url: "https://en.wikipedia.org/api/x", method: "POST" } } });
+    await link.emit({ method: "Network.loadingFailed", sessionId: "tab", params: { requestId: "x1", timestamp: 11.5, errorText: "net::ERR_CONNECTION_REFUSED" } });
+
+    const read = await call({ action: "requests" });
+    expect(read.status).toBe("requests-read");
+    expect(read.value.counts).toEqual({ total: 2, hit: 0, missed: 0 });
+    expect(read.value.requests[0]).toMatchObject({ method: "GET", type: "Document", status: 200, durationMs: 250 });
+    expect(read.value.requests[1]).toMatchObject({ method: "POST", type: "XHR", durationMs: 500, failed: "net::ERR_CONNECTION_REFUSED" });
+    expect(read.value.requests.some((row: Record<string, unknown>) => "missed" in row)).toBe(false);
+    expect(read.hint).toContain("No stub rule was live");
+    expect(stubbedReadWarning("extension_dom_snapshot", { projectPath: project })).toBeUndefined();
+  });
+
+  it("keeps the newest requests in a bounded ring and counts the dropped", async () => {
+    await call({ action: "requests" });
+    await attach("tab", "page", "https://example.com/", false);
+
+    await Promise.all(
+      Array.from({ length: 503 }, (_, n) => link.emit({ method: "Network.requestWillBeSent", sessionId: "tab", params: { requestId: `r${n}`, request: { url: `https://example.com/${n}`, method: "GET" } } })),
+    );
+
+    const read = await call({ action: "requests" });
+    expect(read.value.counts).toMatchObject({ total: 500, dropped: 3 });
+    expect(read.value.keeps).toBe(500);
+    expect(read.value.requests.at(-1).url).toBe("https://example.com/502");
+    expect(read.hint).toContain("The 3 oldest were dropped");
+  });
+
+  it("refuses to record on Firefox naming the recorder", async () => {
+    const frame = await call({ action: "requests", browser: "firefox" });
+
+    expect(frame.status).toBe("not-supported");
+    expect(frame.error.message).toContain("request recorder");
+    expect(opened).toEqual([]);
+  });
+});
+
+describe("1556: a rule can slow a request, pass it through, or fail it with no response", () => {
+  it("waits delayMs before the stubbed answer", async () => {
+    await call({ action: "add", url: "https://api.example.com/*", status: 503, delayMs: 60 });
+    await attach("tab", "page", "https://example.com/", false);
+
+    await paused("tab", "r1", "GET", "https://api.example.com/items");
+    expect(link.of("Fetch.fulfillRequest")).toHaveLength(0);
+
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(link.of("Fetch.fulfillRequest")[0]?.params).toMatchObject({ requestId: "r1", responseCode: 503 });
+  });
+
+  it("delays then continues a passThrough rule to the real server, and the read warning says the answer is real", async () => {
+    const added = await call({ action: "add", url: "https://example.com/", passThrough: true, delayMs: 30 });
+    expect(added.value.rule).toMatchObject({ delayMs: 30, passThrough: true });
+    expect(added.hint).toContain("after 30 ms reaches its real server");
+    await attach("tab", "page", "https://example.com/", false);
+
+    await paused("tab", "r1", "GET", "https://example.com/");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(link.of("Fetch.fulfillRequest")).toHaveLength(0);
+    expect(link.of("Fetch.continueRequest").map((entry) => entry.params)).toEqual([{ requestId: "r1" }]);
+    expect(stubbedReadWarning("extension_dom_snapshot", { projectPath: project })).toContain("came from the real server, later");
+  });
+
+  it.each([
+    ["connection-refused", "ConnectionRefused"],
+    ["timed-out", "TimedOut"],
+    ["offline", "InternetDisconnected"],
+  ])("fails a request with no response for fail %s", async (fail, errorReason) => {
+    await call({ action: "add", url: "*", fail });
+    await attach("tab", "page", "https://example.com/", false);
+
+    await paused("tab", "r1", "GET", "https://example.com/");
+
+    expect(link.of("Fetch.failRequest").map((entry) => entry.params)).toEqual([{ requestId: "r1", errorReason }]);
+    expect(link.of("Fetch.fulfillRequest")).toHaveLength(0);
+  });
+
+  it.each([
+    [{ delayMs: 30_001 }, "from 0 to 30000"],
+    [{ passThrough: true }, "passThrough without delayMs"],
+    [{ passThrough: true, delayMs: 10, status: 500 }, "takes no status"],
+    [{ fail: "offline", status: 500 }, "for a failure with a status pass status"],
+    [{ fail: "dns" }, "fail must be one of connection-refused, timed-out, offline"],
+  ])("refuses %j before touching the browser", async (fields, message) => {
+    const frame = await call({ action: "add", url: "https://x/", ...fields });
+
+    expect(frame.status).toBe("bad-request");
+    expect(frame.error.message).toContain(message);
+    expect(opened).toEqual([]);
   });
 });
 

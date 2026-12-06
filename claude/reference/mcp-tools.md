@@ -382,30 +382,33 @@ Validate manifest.json against each browser: per-browser errors, permissions the
 
 ## extension_network_read
 
-List the network stub rules of a Chromium session, or read which requests hit one or missed. Answers the rules and the requests seen; extension_network_stub adds or clears rules. Firefox is refused.
+Read the requests a Chromium session makes (status, type, timing) or list its stub rules. Answers the requests seen; extension_network_stub adds rules. Firefox is refused.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of a running session: extension_dev, extension_start, or `npx extension dev\|start` by hand |
-| `action` | "list" \| "requests" | no | `"list"` | list: the rules in force; requests: which requests hit a rule or missed. |
+| `action` | "list" \| "requests" | no | `"list"` | list: the rules; requests: the requests seen. |
 | `browser` | string | no |  | Running session's browser; needed when several run. |
 
 ## extension_network_stub
 
-Add a network stub rule to a Chromium session, or clear the rules. Answers the rules now in force; extension_network_read lists them and the requests seen. Rules last until extension_stop. Firefox is refused.
+Stub, delay or fail requests in a Chromium session, or clear the rules. Answers the rules in force; extension_network_read lists requests. Firefox is refused.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of a running session: extension_dev, extension_start, or `npx extension dev\|start` by hand |
 | `action` | "add" \| "clear" | no | `"add"` | add: install a rule; clear: take one rule down by ruleId, or every rule with confirm. |
-| `method` | string | no |  | add: HTTP method; default ANY. |
-| `url` | string | no |  | add: exact URL, or a glob with * and ?. |
-| `status` | number | no | `200` | add: HTTP status to answer. |
+| `method` | string | no |  | add: default ANY. |
+| `url` | string | no |  | add: URL or glob (* ?). |
+| `status` | number | no | `200` | add: status. |
 | `body` | string | no |  | add: response text. |
-| `json` | any | no |  | add: response as a JSON value; not with body. |
-| `contentType` | string | no |  | add: Content-Type; default by body or json. |
-| `ruleId` | string | no |  | clear: the one rule to take down; without it, every rule. |
-| `confirm` | boolean | no | `false` | clear without ruleId: true takes down more than one rule. |
+| `json` | any | no |  | add: JSON answer; not with body. |
+| `contentType` | string | no |  | add: default by body or json. |
+| `delayMs` | integer | no |  | add: ms to wait first. |
+| `passThrough` | boolean | no |  | add: delay, then the real server. |
+| `fail` | "connection-refused" \| "timed-out" \| "offline" | no |  | add: no response; url "*" is offline. |
+| `ruleId` | string | no |  | clear: one rule; without it, all. |
+| `confirm` | boolean | no | `false` | clear without ruleId: true clears all. |
 | `browser` | string | no |  | Running session's browser; needed when several run. |
 
 ## extension_open

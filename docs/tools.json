@@ -1625,9 +1625,9 @@
       "name": "extension_network_read",
       "tier": "test",
       "group": "extras",
-      "description": "List the network stub rules of a Chromium session, or read which requests hit one or missed. Answers the rules and the requests seen; extension_network_stub adds or clears rules. Firefox is refused.",
+      "description": "Read the requests a Chromium session makes (status, type, timing) or list its stub rules. Answers the requests seen; extension_network_stub adds rules. Firefox is refused.",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras; a live dev or start session on a Chromium browser",
-      "samplePrompt": "Which requests hit the stubbed API so far?",
+      "samplePrompt": "Show me every request the page makes, with status and timing",
       "readOnly": true,
       "destructive": false,
       "idempotent": true,
@@ -1645,7 +1645,7 @@
           "type": "\"list\" | \"requests\"",
           "required": false,
           "default": "list",
-          "description": "list: the rules in force; requests: which requests hit a rule or missed."
+          "description": "list: the rules; requests: the requests seen."
         },
         {
           "name": "browser",
@@ -1659,7 +1659,7 @@
       "name": "extension_network_stub",
       "tier": "test",
       "group": "extras",
-      "description": "Add a network stub rule to a Chromium session, or clear the rules. Answers the rules now in force; extension_network_read lists them and the requests seen. Rules last until extension_stop. Firefox is refused.",
+      "description": "Stub, delay or fail requests in a Chromium session, or clear the rules. Answers the rules in force; extension_network_read lists requests. Firefox is refused.",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras; a live dev or start session on a Chromium browser",
       "samplePrompt": "Make the API answer 500 and show me what the popup renders",
       "readOnly": false,
@@ -1685,20 +1685,20 @@
           "name": "method",
           "type": "string",
           "required": false,
-          "description": "add: HTTP method; default ANY."
+          "description": "add: default ANY."
         },
         {
           "name": "url",
           "type": "string",
           "required": false,
-          "description": "add: exact URL, or a glob with * and ?."
+          "description": "add: URL or glob (* ?)."
         },
         {
           "name": "status",
           "type": "number",
           "required": false,
           "default": 200,
-          "description": "add: HTTP status to answer."
+          "description": "add: status."
         },
         {
           "name": "body",
@@ -1710,26 +1710,44 @@
           "name": "json",
           "type": "any",
           "required": false,
-          "description": "add: response as a JSON value; not with body."
+          "description": "add: JSON answer; not with body."
         },
         {
           "name": "contentType",
           "type": "string",
           "required": false,
-          "description": "add: Content-Type; default by body or json."
+          "description": "add: default by body or json."
+        },
+        {
+          "name": "delayMs",
+          "type": "integer",
+          "required": false,
+          "description": "add: ms to wait first."
+        },
+        {
+          "name": "passThrough",
+          "type": "boolean",
+          "required": false,
+          "description": "add: delay, then the real server."
+        },
+        {
+          "name": "fail",
+          "type": "\"connection-refused\" | \"timed-out\" | \"offline\"",
+          "required": false,
+          "description": "add: no response; url \"*\" is offline."
         },
         {
           "name": "ruleId",
           "type": "string",
           "required": false,
-          "description": "clear: the one rule to take down; without it, every rule."
+          "description": "clear: one rule; without it, all."
         },
         {
           "name": "confirm",
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "clear without ruleId: true takes down more than one rule."
+          "description": "clear without ruleId: true clears all."
         },
         {
           "name": "browser",
