@@ -9,13 +9,14 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import vm from "node:vm";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readyContractPath } from "../lib/session-paths";
 import { rememberForeground } from "../lib/tab-foreground";
 import { readyContract } from "./fixtures/engine-answers";
-import { onlyFakeChromeFetch, startFakeChrome, type FakeChrome, type FakeCommand } from "./fixtures/fake-chrome";
+import { onlyFakeChromeFetch, startFakeChrome, type FakeAnswer, type FakeChrome, type FakeCommand } from "./fixtures/fake-chrome";
 import { solidPng, tiledPng } from "./fixtures/png";
 
 const screenshot = await import("../tools/screenshot");
@@ -36,12 +37,15 @@ function evaluated(fragment: string): FakeCommand[] {
   return (chrome?.commands ?? []).filter((c) => c.method === "Runtime.evaluate" && String(c.params.expression).includes(fragment));
 }
 
-async function browser(visibility: string, matched = 1, tiledShots = 0, targets: Array<typeof PAGE> = [PAGE, WORKER]): Promise<void> {
+async function browser(visibility: string, matched = 1, tiledShots = 0, targets: Array<typeof PAGE> = [PAGE, WORKER], first?: (command: FakeCommand) => Promise<FakeAnswer>): Promise<void> {
   let shown = visibility === "visible";
   let overridden = false;
   let tiledLeft = tiledShots;
 
-  chrome = await startFakeChrome(targets, (command) => {
+  chrome = await startFakeChrome(targets, async (command) => {
+    const answered = await first?.(command);
+    if (answered) return answered;
+
     if (command.method === "Browser.getWindowForTarget") return { windowId: WINDOW_ID };
 
     if (command.method === "Runtime.evaluate") {
@@ -173,6 +177,40 @@ describe("extension_screenshot of a hidden tab shows it for the capture instead 
     expect(result.warnings.join(" ")).toContain("the image may show a mid-animation state");
     expect(result.warnings.join(" ")).toContain("extension_open foreground: true");
     expect(evaluated("chrome.tabs.update(11")).toHaveLength(0);
+  }, 20_000);
+
+  it("1597: shows the exact popup tab it captures when two tabs hold the same popup url, with no background and no window raise", async () => {
+    const url = `chrome-extension://${EXTENSION_ID}/action/index.html`;
+    const tabIds: Record<string, number> = { "S-POP1": 21, "S-POP2": 22 };
+    let active = 11;
+    let activeAtCapture = 0;
+
+    await browser("hidden", 2, 0, [{ ...PAGE, id: "POP1", url }, { ...PAGE, id: "POP2", url }], async (command) => {
+      if (command.method === "Page.captureScreenshot") activeAtCapture = active;
+      if (command.method !== "Runtime.evaluate" || !String(command.params.expression).includes("chrome.tabs")) return undefined;
+
+      const own = tabIds[String(command.sessionId)];
+      const tabs = {
+        getCurrent: async () => ({ id: own, windowId: WINDOW_ID }),
+        query: async () => [{ id: active }],
+        update: async (id: number) => {
+          active = id;
+        },
+      };
+      const value: unknown = await vm.runInNewContext(String(command.params.expression), { chrome: { tabs } });
+
+      return { result: { type: "object", value } };
+    });
+
+    const result = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: "POP2" }));
+
+    expect(result.status).toBe("captured");
+    expect(activeAtCapture).toBe(22);
+    expect(active).toBe(11);
+    expect(result.value.hiddenTab).toMatchObject({ shown: true, restored: true });
+    expect(result.warnings.join(" ")).not.toContain("could not tell which one to show");
+    expect(methods()).not.toContain("Target.activateTarget");
+    expect(methods()).not.toContain("Page.bringToFront");
   }, 20_000);
 
   it("1563: trusts a foreground extension_open just confirmed, switches no tab and never advises that same call", async () => {

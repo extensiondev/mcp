@@ -40,7 +40,7 @@ export interface FakeChrome {
 
 export async function startFakeChrome(
   targets: FakeTarget[],
-  answer: (command: FakeCommand) => FakeAnswer,
+  answer: (command: FakeCommand) => FakeAnswer | Promise<FakeAnswer>,
 ): Promise<FakeChrome> {
   const state: FakeChrome = { port: 0, targets, commands: [], close: async () => {} };
   const server = http.createServer((req, res) => {
@@ -57,14 +57,14 @@ export async function startFakeChrome(
   const wss = new WebSocketServer({ server });
 
   wss.on("connection", (socket) => {
-    socket.on("message", (raw) => {
+    socket.on("message", async (raw) => {
       const message = JSON.parse(String(raw)) as { id: number; method: string; params?: Record<string, unknown>; sessionId?: string };
       const command: FakeCommand = { method: message.method, params: message.params ?? {}, ...(message.sessionId ? { sessionId: message.sessionId } : {}) };
       state.commands.push(command);
 
       const answered = message.method === "Target.attachToTarget"
         ? { sessionId: `S-${String(message.params?.targetId)}` }
-        : answer(command);
+        : await answer(command);
 
       if (answered === HANG) return;
 

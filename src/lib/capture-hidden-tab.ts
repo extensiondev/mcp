@@ -64,6 +64,48 @@ function showScript(windowId: number, url: string): string {
   return `(async () => { const [shown] = await chrome.tabs.query({ active: true, windowId: ${scriptLiteral(windowId)} }); const matches = (await chrome.tabs.query({ windowId: ${scriptLiteral(windowId)} })).filter((t) => t.url === ${scriptLiteral(url)}); if (matches.length !== 1) return { matched: matches.length, readable: matches.length > 0 || (shown ? typeof shown.url === "string" : true) }; await chrome.tabs.update(matches[0].id, { active: true }); return { matched: 1, shownId: shown ? shown.id : null }; })()`;
 }
 
+/* @invariant AN EXTENSION PAGE NAMES ITS OWN TAB, SO TWO TABS ON ONE URL ARE
+ * TOLD APART. The url match could not choose between two popup tabs though
+ * the capture already held the target (ledger 1597). The page's own
+ * chrome.tabs.getCurrent answers the exact tab. Target.activateTarget is not
+ * used: Chrome activates the browser window with the tab, and a capture
+ * never brings a window forward.
+ */
+const SHOW_OWN_TAB_SCRIPT =
+  "(async () => { const tabs = globalThis.chrome && globalThis.chrome.tabs; const own = tabs && typeof tabs.getCurrent === \"function\" ? await tabs.getCurrent() : null; if (!own) return { matched: 0 }; " +
+  "const [shown] = await tabs.query({ active: true, windowId: own.windowId }); await tabs.update(own.id, { active: true }); return { matched: 1, shownId: shown ? shown.id : null }; })()";
+
+type Switched = { runner: string; shownId: number | null };
+
+const shownTabId = (value: { shownId?: unknown }): number | null => (typeof value.shownId === "number" ? value.shownId : null);
+
+async function showOwnTab(port: number, targetId: string, url: string): Promise<Switched | null> {
+  if (!url.startsWith("chrome-extension://")) return null;
+
+  const shown = await evaluateOnExtensionPage(port, targetId, SHOW_OWN_TAB_SCRIPT, 3_000);
+  const found = (shown.ok ? (shown.value ?? {}) : {}) as { matched?: unknown; shownId?: unknown };
+
+  return found.matched === 1 ? { runner: targetId, shownId: shownTabId(found) } : null;
+}
+
+async function showTabByUrl(port: number, targetId: string, url: string, session: { projectPath: string; browser: string }): Promise<Switched | { refused: HiddenTab }> {
+  const refused = (reason: string): { refused: HiddenTab } => ({ refused: { hidden: true, shown: false, reason } });
+
+  const windowId = await windowOf(port, targetId);
+  if (windowId === null) return refused("the browser did not say which window holds the page");
+
+  const worker = await tabsWorker(port, session.projectPath, session.browser);
+  if ("reason" in worker) return { refused: { hidden: true, shown: false, tabChecked: false, reason: worker.reason } };
+
+  const shown = await evaluateOnExtensionPage(port, worker.targetId, showScript(windowId, url), 3_000);
+  if (!shown.ok) return refused(`the extension background could not switch tabs: ${shown.message}`);
+
+  const found = (shown.value ?? {}) as { matched?: unknown; readable?: unknown; shownId?: unknown };
+  if (found.matched !== 1) return refused(unmatched(found, url));
+
+  return { runner: worker.targetId, shownId: shownTabId(found) };
+}
+
 function unmatched(found: { matched?: unknown; readable?: unknown }, url: string): string {
   if (found.readable === false) return "the extension cannot read tab urls (no \"tabs\" permission in this build), so this tool could not tell which tab of the window holds the page";
 
@@ -83,25 +125,15 @@ export async function showHiddenTab(
   if (await isPopupWindow()) return done();
   if (foregroundedRecently(targetId)) return done({ hidden: true, shown: false, activeTab: true, reason: JUST_FOREGROUNDED });
 
-  const refused = (reason: string) => done({ hidden: true, shown: false, reason });
   const url = await targetUrl(port, targetId);
-  if (!url) return refused("the browser's target list did not name the page's url");
+  if (!url) return done({ hidden: true, shown: false, reason: "the browser's target list did not name the page's url" });
 
-  const windowId = await windowOf(port, targetId);
-  if (windowId === null) return refused("the browser did not say which window holds the page");
+  const switched = (await showOwnTab(port, targetId, url)) ?? (await showTabByUrl(port, targetId, url, session));
+  if ("refused" in switched) return done(switched.refused);
 
-  const worker = await tabsWorker(port, session.projectPath, session.browser);
-  if ("reason" in worker) return done({ hidden: true, shown: false, tabChecked: false, reason: worker.reason });
-
-  const shown = await evaluateOnExtensionPage(port, worker.targetId, showScript(windowId, url), 3_000);
-  if (!shown.ok) return refused(`the extension background could not switch tabs: ${shown.message}`);
-
-  const found = (shown.value ?? {}) as { matched?: unknown; readable?: unknown; shownId?: unknown };
-  if (found.matched !== 1) return refused(unmatched(found, url));
-
+  const { runner, shownId } = switched;
   const settled = await evaluateOnExtensionPage(port, targetId, SETTLE_ANIMATIONS_SCRIPT, ANIMATION_SETTLE_MS + 2_000);
   const animationsFinished = settled.ok && settled.value === true;
-  const shownId = typeof found.shownId === "number" ? found.shownId : null;
 
   return {
     restore: async () => {
@@ -109,7 +141,7 @@ export async function showHiddenTab(
 
       const back = await evaluateOnExtensionPage(
         port,
-        worker.targetId,
+        runner,
         `(async () => { await chrome.tabs.update(${shownId}, { active: true }); return true; })()`,
         3_000,
       ).catch((error: unknown) => ({ ok: false as const, message: said(error) }));
