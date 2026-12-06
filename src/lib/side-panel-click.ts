@@ -27,17 +27,22 @@ export const PANEL_BEHAVIOR_SCRIPT = `(async () => {
 })()`;
 
 export function declaresSidePanel(projectPath: string, browser: string): boolean {
+  return sidePanelPath(projectPath, browser) !== null;
+}
+
+export function sidePanelPath(projectPath: string, browser: string): string | null {
   for (const file of manifestCandidates(projectPath, browser)) {
     try {
       const manifest = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, any>;
+      const declared = manifest.side_panel?.default_path;
 
-      return typeof manifest.side_panel?.default_path === "string" && manifest.side_panel.default_path.length > 0;
+      return typeof declared === "string" && declared.length > 0 ? declared.replace(/^\.?\//, "") : null;
     } catch {
       continue;
     }
   }
 
-  return false;
+  return null;
 }
 
 export async function readPanelBehavior(projectPath: string, browser: string, timeoutMs?: number): Promise<PanelBehaviorRead> {

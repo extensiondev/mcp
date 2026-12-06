@@ -728,6 +728,7 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
   it.each([
     ["a profile the caller named", { customProfile: true }, null, "launched with a profile the caller named"],
     ["a Chromium without the click", {}, "'Extensions.triggerAction' wasn't found", "'Extensions.triggerAction' wasn't found"],
+    ["an early Chromium 146 build", {}, "Method not allowed", "(Extensions.triggerAction: Method not allowed)"],
   ])("falls back to the copy with the reason and granted: false, and never asks the engine, on %s", async (_name, extra, refusal, says) => {
     vi.stubEnv("EXTENSION_MCP_CLI_VERSION", "4.4.4");
     const p = project("chrome", ["activeTab"]);
@@ -743,6 +744,48 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
       expect(result.warnings.join(" ")).toContain(says);
       expect(actCalls).toEqual([]);
       expect(browserCalls.map(([method]) => method)).not.toContain("Target.activateTarget");
+    } finally {
+      done();
+    }
+  });
+
+  it.each([
+    ["opens", false, { target: { targetId: "panel" } }, "The click opened the side panel"],
+    ["closes", true, { closed: true }, "the click closed it"],
+  ])("reports a toolbar click that %s the side panel as the side panel, never as a failed popup", async (_case, wasOpen, value, says) => {
+    vi.stubEnv("EXTENSION_MCP_CLI_VERSION", "4.4.4");
+    const p = project("chrome", ["activeTab", "sidePanel"]);
+
+    for (const file of [path.join(p.dir, "src", "manifest.json"), path.join(p.dir, "dist", "chrome", "manifest.json")]) {
+      fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), side_panel: { default_path: "sidebar/index.html" } }));
+    }
+
+    const done = launched(p);
+    const panel = { id: "panel", type: "page", url: `chrome-extension://${p.id}/sidebar/index.html`, title: "Panel" };
+    const worker = { id: "sw", type: "service_worker", url: `chrome-extension://${p.id}/background.js` };
+
+    tabTargets = [web("page", "https://example.com/", true, 0)];
+    cdpTargets = wasOpen ? [worker, panel] : [worker];
+
+    backgroundAnswer = (expression) => {
+      if (!expression.includes("getPopup")) return { ok: true, value: "unknown" };
+
+      cdpTargets = wasOpen ? [worker] : [worker, panel];
+
+      return { ok: true, value: { access: true, popup: "action/index.html", panel: true } };
+    };
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup" }));
+      const warnings = result.warnings.join(" ");
+
+      expect(result.ok).toBe(true);
+      expect(result.value).toMatchObject({ gesture: "simulated-toolbar-click", triggered: "sidePanel", ...value });
+      expect(result.value.renderedAsTab).toBeUndefined();
+      expect(result.hint).toContain(says);
+      expect(warnings).not.toContain("No popup was open");
+      expect(warnings).not.toContain("The toolbar click was not sent");
+      expect(actCalls).toEqual([]);
     } finally {
       done();
     }

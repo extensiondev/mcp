@@ -1659,7 +1659,7 @@ async function observeOpened(raw: string, args: OpenArgs, browser: string): Prom
     { surfaceDocument, resolveExtensionId },
   );
 
-  if (value.gesture === SIMULATED_CLICK && targetId && frame.value?.observation === null) addWarning(frame, `The popup closed before it could be observed. ${POPUP_CLOSES}`);
+  if (value.gesture === SIMULATED_CLICK && value.triggered !== "sidePanel" && targetId && frame.value?.observation === null) addWarning(frame, `The popup closed before it could be observed. ${POPUP_CLOSES}`);
 
   return actFrameJson(frame);
 }

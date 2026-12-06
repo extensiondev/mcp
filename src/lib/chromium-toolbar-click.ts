@@ -17,6 +17,7 @@ import { envelope } from "./envelope";
 import { extensionPageKind } from "./extension-page-kind";
 import { declaredToolbarButton } from "./gecko-toolbar-click";
 import { findSessionInfo } from "./process-manager";
+import { sidePanelPath } from "./side-panel-click";
 import { tabsWorker, tabsWorkers } from "./tab-switch-worker";
 
 export const SIMULATED_CLICK = "simulated-toolbar-click";
@@ -172,6 +173,32 @@ export async function activePageAccess(projectPath: string, browser: string): Pr
   return hostAccess(projectPath, browser, await activeWebPage(projectPath, browser));
 }
 
+type PanelTarget = { id: string; url: string; title?: string };
+
+async function panelTargets(port: number, wanted: string | null): Promise<PanelTarget[]> {
+  if (!wanted) return [];
+
+  return (await CDPClient.discoverTargets(port).catch(() => [])).filter((t) => t.type === "page" && t.url.split(/[?#]/)[0] === wanted);
+}
+
+async function panelAfterClick(port: number, wanted: string | null, before: PanelTarget[]): Promise<{ target?: PanelTarget; closed?: true }> {
+  if (!wanted) return {};
+
+  const seen = new Set(before.map((t) => t.id));
+
+  for (let waited = 0; waited <= 2_000; waited += 250) {
+    const now = await panelTargets(port, wanted);
+    const fresh = now.find((t) => !seen.has(t.id));
+
+    if (fresh) return { target: fresh };
+    if (before.length > 0 && now.length === 0) return { closed: true };
+
+    await sleep(250);
+  }
+
+  return {};
+}
+
 async function popupTarget(port: number, extensionId: string, popup: string): Promise<{ targetId: string; url: string; title: string; pageKind: string } | null> {
   const wanted = new URL(popup, `chrome-extension://${extensionId}/`).href.split(/[?#]/)[0];
 
@@ -280,6 +307,9 @@ export async function simulateToolbarClick(
   const cdp = new CDPClient();
   let chosen: TabTarget | string;
   let passedOver: string | null = null;
+  const panelPath = sidePanelPath(projectPath, browser);
+  const panelUrl = panelPath ? `chrome-extension://${extensionId}/${panelPath}` : null;
+  let panelBefore: PanelTarget[] = [];
 
   try {
     await cdp.connect(await CDPClient.discoverBrowserWsUrl(port));
@@ -303,6 +333,8 @@ export async function simulateToolbarClick(
 
     if (chosen.active !== true) await cdp.sendCommand("Target.activateTarget", { targetId: chosen.targetId });
 
+    panelBefore = await panelTargets(port, panelUrl);
+
     await cdp.sendCommand("Extensions.triggerAction", { id: extensionId, targetId: chosen.targetId });
   } catch (err) {
     cdp.disconnect();
@@ -315,16 +347,18 @@ export async function simulateToolbarClick(
   cdp.disconnect();
 
   const button = declaredToolbarButton(projectPath, browser);
-  let opened = button?.popup ? await popupTarget(port, extensionId, button.popup) : null;
+  let opened = button?.popup && !panelUrl ? await popupTarget(port, extensionId, button.popup) : null;
   const worker = opened ? null : await extensionWorker(port, projectPath, browser, extensionId);
   const read = await readClick(port, opened?.targetId ?? worker, chosen.url, grantReadable(projectPath, browser, chosen.url));
+  const panel = read?.panel ? await panelAfterClick(port, panelUrl, panelBefore) : null;
+  const popup = panel ? null : (button?.popup ?? (read?.popup || null));
 
-  if (!opened && read?.popup && !button?.popup) opened = await popupTarget(port, extensionId, read.popup);
+  if (!opened && popup && (panelUrl || !button?.popup)) opened = await popupTarget(port, extensionId, popup);
   if (opened) rememberClickedPopup(opened.targetId);
 
-  const hasPopup = Boolean(opened || (read ? read.popup : button?.popup));
-  const listening = hasPopup || !worker ? null : await evaluateOnExtensionPage(port, worker, LISTENING_SCRIPT, 3_000).catch(() => null);
-  const triggered = read?.panel ? "sidePanel" : listening?.ok ? (listening.value === true ? "onClicked" : "nothing") : "unread";
+  const hasPopup = !panel && Boolean(opened || (read ? read.popup : button?.popup));
+  const listening = hasPopup || panel || !worker ? null : await evaluateOnExtensionPage(port, worker, LISTENING_SCRIPT, 3_000).catch(() => null);
+  const triggered = panel ? "sidePanel" : listening?.ok ? (listening.value === true ? "onClicked" : "nothing") : "unread";
   const granted = grantOf(projectPath, browser, chosen.url, read);
   const moved = passedOver === null ? "" : ` The active tab showed ${passedOver}, which extensions cannot read, so the click went to the one web page open; to click on another tab, ${PASS_TAB}.`;
 
@@ -341,6 +375,8 @@ export async function simulateToolbarClick(
           ? { pageKind: opened.pageKind, target: { targetId: opened.targetId, title: opened.title, url: opened.url } }
           : { target: null }
         : { triggered }),
+      ...(panel?.target ? { target: { targetId: panel.target.id, title: panel.target.title ?? "", url: panel.target.url } } : {}),
+      ...(panel?.closed ? { closed: true } : {}),
     },
     warnings: [
       `Simulated toolbar click: Chrome's own toolbar action (Extensions.triggerAction) ran on ${chosen.url}. ${grantWords(projectPath, browser, chosen.url, granted)}${moved} It is a test step; a store user still clicks the button themselves.`,
@@ -351,6 +387,10 @@ export async function simulateToolbarClick(
     ],
     hint: hasPopup
       ? `Pass target.targetId as targetId to extension_eval, extension_dom_snapshot or extension_screenshot to read the popup. ${POPUP_CLOSES}`
-      : NO_POPUP_HINT[triggered],
+      : panel?.target
+        ? "The click opened the side panel: pass target.targetId as targetId to extension_eval, extension_dom_snapshot or extension_screenshot to read it."
+        : panel?.closed
+          ? "The side panel was open, so the click closed it, as a person's click does. Click again (extension_open with surface: \"action\") to open it."
+          : NO_POPUP_HINT[triggered],
   });
 }
