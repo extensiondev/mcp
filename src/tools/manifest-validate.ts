@@ -705,6 +705,16 @@ export async function handler(args: {
     return chromePromiseUses;
   };
 
+  let executeScriptSites: string[] | undefined;
+
+  const executeScriptFallbacks = (): string[] => {
+    executeScriptSites ??= [...scan.sources].flatMap(([file, src]) =>
+      src.split("\n").flatMap((text, index) => (/\b(?:chrome|browser)\.tabs\.executeScript\s*\(/.test(text) ? [`${path.relative(projectRoot, file) || file}:${index + 1}`] : [])),
+    );
+
+    return executeScriptSites;
+  };
+
   if (scan.capped) {
     result.warnings.push(
       `The permission scan read ${scan.filesRead} source files and stopped at its cap, so files it did not reach were not checked for undeclared chrome.* APIs. Validate a narrower projectPath, or move unrelated code out of the manifest's tree.`,
@@ -1065,7 +1075,13 @@ export async function handler(args: {
         );
       }
 
-      if (guarded.length) {
+      const fallback = guarded.length && isFirefox && api === "scripting" && (effective.manifest_version as number) === 2 ? executeScriptFallbacks() : [];
+
+      if (fallback.length) {
+        result.warnings.push(
+          `${browser}: ${named(guarded)} at ${where(guarded)} is guarded, and Firefox Manifest V2 has no scripting API, so that branch is skipped there and the tabs.executeScript fallback at ${fallback.slice(0, 5).join(", ")} runs instead. Nothing is needed for ${browser}: "scripting" grants nothing on Manifest V2.`,
+        );
+      } else if (guarded.length) {
         result.warnings.push(
           `${browser}: ${named(guarded)} at ${where(guarded)} is guarded: runs only where ${named(guarded)} exists. ${gapSentence}, so on ${browser} that code is skipped; grant ${grantPhrase(api)} to this target if it should run there.${menusNote}`,
         );

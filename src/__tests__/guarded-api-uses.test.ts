@@ -202,6 +202,22 @@ describe("a check held in a constant guards the calls behind it, and an untied c
     expect(warnings).not.toContain("browser.debugger");
   });
 
+  it("says nothing is needed for a guarded chrome.scripting call with a tabs.executeScript fallback on Firefox MV2", async () => {
+    const dir = leon(
+      {
+        "background.js":
+          "export function run(tabId) {\n  if (chrome.scripting) {\n    return chrome.scripting.executeScript({ target: { tabId }, func: () => 1 });\n  }\n  return browser.tabs.executeScript(tabId, { code: '1' });\n}\n",
+      },
+      { "chrome:permissions": ["scripting"], "firefox:manifest_version": 2, "firefox:background": { scripts: ["background.js"] } },
+    );
+
+    const out = JSON.parse(await validate.handler({ projectPath: dir, browsers: ["firefox"] }));
+    const warnings = out.value.warnings.join(" ");
+
+    expect(warnings).toContain(`the tabs.executeScript fallback at ${background}:5 runs instead`);
+    expect(warnings).not.toContain("to this target if it should run there");
+  });
+
   it("still passes the inline typeof guard for firefox, quoting the chrome namespace the source uses", async () => {
     const dir = leon(
       { "background.js": "if (typeof chrome.debugger !== 'undefined') {\n  chrome.debugger.attach({ tabId: 1 }, '1.3');\n}\n" },
