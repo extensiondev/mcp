@@ -54,7 +54,7 @@ export const schema = {
       },
       approvalId: {
         type: "string",
-        description: "revoke: approved approval id.",
+        description: "create or revoke: the approved apr_ id, when the act needs approval.",
       },
       projectPath: {
         type: "string",
