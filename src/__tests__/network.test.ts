@@ -155,6 +155,7 @@ describe("extension_network add installs Fetch interception on every attached co
     expect(frame.value.rule).toMatchObject({ id: "stub-1", method: "ANY", url: "https://api.example.com/*", status: 500, contentType: "application/json", hits: 0 });
     expect(frame.value.live).toBe(true);
     expect(frame.value.covers).toContain("startup included, were not covered");
+    expect(frame.value.covers).toContain("every web page tab, extension page and background");
     expect(frame.hint).toContain("extension_reload replays the background's startup");
     expect(frame.hint).toContain('extension_network_read {action: "requests"}');
     expect(opened).toEqual([9222]);

@@ -305,10 +305,10 @@ export async function handler(args: {
       browser,
       rule: ruleRow(parsed.rule),
       ...rulesValue(stubs),
-      covers: "requests the extension's pages and background make from now on; requests already made, startup included, were not covered",
+      covers: "requests every web page tab, extension page and background of the session makes from now on, other extensions included; requests already made, startup included, were not covered",
       until: "extension_stop, or extension_network_stub {action: \"clear\"}",
     },
     warnings: [enableWarning(stubs)],
-    hint: `${describeRule(parsed.rule)}, from now on, on every page and background context of the ${browser} session, until extension_stop. A request made before this call was not covered: extension_reload replays the background's startup under the rule, and extension_open reopens a surface so its first fetch meets it. Then read the outcome with extension_dom_snapshot or extension_eval; extension_network_read {action: "requests"} says which requests hit the rule and which missed it.`,
+    hint: `${describeRule(parsed.rule)}, from now on, on every web page, extension page and background of the ${browser} session, until extension_stop. A request made before this call was not covered: extension_reload replays the background's startup under the rule, and extension_open reopens a surface so its first fetch meets it. Then read the outcome with extension_dom_snapshot or extension_eval; extension_network_read {action: "requests"} says which requests hit the rule and which missed it.`,
   });
 }
