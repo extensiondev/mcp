@@ -175,6 +175,21 @@ describe("dom_snapshot of a page inside the extension on Gecko", () => {
     expect(rdpCalls).toHaveLength(0);
   });
 
+  it("says include elements is Chromium only on Gecko, names extension_eval and never asks for a retry", async () => {
+    respond = () => JSON.stringify({ ok: true, value: { context: "popup", url: PANEL, summary: { htmlLength: 10 } } });
+
+    const result = JSON.parse(
+      await domSnapshot.handler({ projectPath: "/p", browser: "firefox", context: "popup", include: ["elements", "html"] }),
+    );
+    const warnings = result.warnings.join(" ");
+
+    expect(result.ok).toBe(true);
+    expect(result.value.elements).toBeNull();
+    expect(warnings).toContain("Chromium only");
+    expect(warnings).toContain("extension_eval");
+    expect(warnings).not.toMatch(/once it is reachable|no open tab shows/);
+  });
+
   it("does not take the protocol on Chromium", async () => {
     respond = missingHostPermission;
     await domSnapshot.handler({

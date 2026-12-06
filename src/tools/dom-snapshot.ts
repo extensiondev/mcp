@@ -868,6 +868,16 @@ async function elementsOverDebugPort(
 
   if (!parsed || parsed.ok !== true) return raw;
 
+  if (!isChromiumFamily(browser)) {
+    patchValue(parsed, { elements: null });
+    addWarning(
+      parsed,
+      `include elements is Chromium only: it reads the page over the debug port (CDP), which ${browser} does not expose, so value.elements is null and a retry here cannot fill it; the rest of this answer holds. For selectors on ${browser}, start the session with allowEval: true and call extension_eval with a document.querySelectorAll expression; extension_element_read and extension_element_act are Chromium only too.`,
+    );
+
+    return actFrameJson(parsed);
+  }
+
   const surface = args.context && EXTENSION_PAGE_CONTEXTS.includes(args.context) ? args.context : undefined;
   const reported =
     typeof parsed.value?.meta?.url === "string" ? parsed.value.meta.url : typeof parsed.value?.url === "string" ? parsed.value.url : undefined;
