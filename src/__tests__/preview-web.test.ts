@@ -1286,6 +1286,7 @@ describe("extension_preview_web", () => {
         expect(out.value.share.pageCheck).toMatchObject({ ok: true, status: 200 });
         expect(out.value.share.checked.join(" ")).toMatch(/share page: .*200.*build zip: /);
         expect(out.value.share.notChecked.join(" ")).toContain("No real browser opened share.previewUrl");
+        expect(out.value.share.notChecked.join(" ")).toMatch(/bot check.*automated browsers.*401 from \/api\/browser-sessions.*does not mean the share is broken.*person/);
         expect(out.warnings.join(" ")).not.toMatch(/works/);
         expect(out.warnings.join(" ")).toContain("No real browser opened the link");
         expect(out.hint).toMatch(/needs no local server/);

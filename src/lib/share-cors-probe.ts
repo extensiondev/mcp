@@ -175,7 +175,7 @@ export interface SharePageVerdict {
 }
 
 export const SHARE_PAGE_NOT_CHECKED =
-  "No real browser opened share.previewUrl: the page's own scripts, the session it mints for a visitor and any challenge it runs in the visitor's browser were not exercised, so a failure there would not show in this answer.";
+  "No real browser opened share.previewUrl: the page's own scripts, the session it mints for a visitor and any challenge it runs in the visitor's browser were not exercised, so a failure there would not show in this answer. The page runs a bot check before it starts a browser session, so headless or automated browsers (Playwright and the like) usually get \"This preview did not load\" and a 401 from /api/browser-sessions; that does not mean the share is broken, so ask a person to open the link to confirm.";
 
 export async function probeSharePage(options: {
   previewUrl: string;
