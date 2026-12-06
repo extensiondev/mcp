@@ -69,6 +69,7 @@ import { ELEMENT_LIST_CAP, ELEMENT_LIST_FUNCTION, ELEMENTS_INCLUDE_NOTE } from "
 import { readElementsOn, resolveObserveTarget, snapshotCallFor } from "../lib/observe-surface";
 import { cutAt } from "../lib/linear-text";
 import { HTML_DEFAULT_MAX_BYTES, withHtmlCap } from "../lib/html-cap";
+import { readLogEvents } from "./logs-filter";
 
 const RDP_ACTOR_NOTE =
   "actor is an RDP tab descriptor actor id, NOT a chrome.tabs id: do not pass it as `tab`. " +
@@ -317,19 +318,55 @@ async function snapshotWithoutScripting(
 
 type SnapshotArgs = ActArgs & { include?: string[]; maxBytes?: number; targetId?: string };
 
+type TargetConsole = { lines?: Array<Record<string, unknown>>; note: string | null };
+
+function targetConsole(projectPath: string, browser: string, url: string, count: number | undefined): TargetConsole {
+  if (count == null) return { note: null };
+
+  const page = cutAt(url, "?#");
+  const call = `extension_logs_read {"url": "${page}", "limit": ${count}}`;
+
+  if (!/^(chrome|moz)-extension:\/\//i.test(page)) {
+    return { note: `This page's own console is not in the session log; only extension lines are, and ${call} reads its content-script lines.` };
+  }
+
+  const lines = readLogEvents(projectPath, browser, {})
+    .filter((event) => {
+      const at = String((event as { url?: unknown }).url ?? "");
+
+      return at === page || at.startsWith(`${page}?`) || at.startsWith(`${page}#`);
+    })
+    .slice(-count)
+    .map((event) => {
+      const e = event as Record<string, unknown>;
+
+      return { seq: e.seq, level: e.level, context: e.context, message: e.message ?? e.messageParts };
+    });
+
+  return {
+    lines,
+    note: lines.length === 0 ? `The session log holds no line from this page yet; it is not one of this session's extension pages or it has not logged. ${call} polls it.` : null,
+  };
+}
+
 function snapshotRead(
   command: string,
   value: unknown,
   target: { targetId: string; url: string },
   transport: string,
   warnings: Array<string | null>,
+  consoleRead: TargetConsole = { note: null },
 ): string {
   return envelope({
     ok: true,
     command,
     status: "ok",
-    value: { ...(value && typeof value === "object" ? value : {}), target: { ...target, transport } },
-    warnings,
+    value: {
+      ...(value && typeof value === "object" ? value : {}),
+      target: { ...target, transport },
+      ...(consoleRead.lines ? { console: consoleRead.lines } : {}),
+    },
+    warnings: [...warnings, consoleRead.note],
   });
 }
 
@@ -348,6 +385,7 @@ async function snapshotByTargetId(
   browser: string,
   targetId: string,
   warnings: Array<string | null>,
+  consoleCount?: number,
 ): Promise<string> {
   const expression = protocolSnapshotExpression(args.include?.includes("html") === true, args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, wantsElements(args.include));
 
@@ -375,7 +413,9 @@ async function snapshotByTargetId(
       });
       if (!outcome.ok) return snapshotFailed(outcome.message);
 
-      return snapshotRead(schema.name, outcome.value, geckoTabRef(tab), "rdp", warnings);
+      const ref = geckoTabRef(tab);
+
+      return snapshotRead(schema.name, outcome.value, ref, "rdp", warnings, targetConsole(args.projectPath, browser, ref.url, consoleCount));
     } catch (e) {
       return snapshotFailed(e instanceof Error ? e.message : String(e));
     }
@@ -398,7 +438,7 @@ async function snapshotByTargetId(
   const outcome = await evaluateOnExtensionPage(cdp.port, targetId, expression, args.timeout);
   if (!outcome.ok) return snapshotFailed(outcome.message);
 
-  return snapshotRead(schema.name, outcome.value, { targetId, url: target.url }, "cdp", warnings);
+  return snapshotRead(schema.name, outcome.value, { targetId, url: target.url }, "cdp", warnings, targetConsole(args.projectPath, browser, target.url, consoleCount));
 }
 
 async function cdpPortOrError(
@@ -591,12 +631,10 @@ async function snapshot(
     return actFrameJson({ ...frame, status: "listed-tabs", value: { browser, tabs: frame.value } });
   }
 
-  const consoleNote = withConsole != null ? "Console lines are not collected when the page is read by targetId; read them with extension_logs_read." : null;
-
   if (args.targetId) {
     const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
 
-    return snapshotByTargetId(args, browser, args.targetId, [consoleNote]);
+    return snapshotByTargetId(args, browser, args.targetId, [], withConsole);
   }
 
   let targetUrl = args.url;
@@ -736,8 +774,7 @@ async function snapshot(
 
         return snapshotByTargetId(args, browser, pick.target.targetId, [
           identicalPickWarning(ref(pick.target), pick.others.map(ref), "chromium"),
-          consoleNote,
-        ]);
+        ], withConsole);
       }
 
       resolvedTarget = { ...matches[0] };

@@ -8,6 +8,7 @@ import type { RdpTab } from "../lib/rdp";
 import type * as ActModule from "../lib/act";
 import type * as CdpPortModule from "../lib/cdp-port";
 import type * as RdpModule from "../lib/rdp";
+import type * as LogsFilterModule from "../tools/logs-filter";
 
 const calls: string[][] = [];
 let respond: () => string = () => JSON.stringify({ ok: true });
@@ -45,6 +46,7 @@ vi.mock("../lib/rdp", async (importOriginal) => {
 
   return {
     ...actual,
+    rdpListTabs: async () => openTabs,
     rdpEvaluateInTab: async (
       _port: number,
       options: { select: (tabs: RdpTab[]) => RdpTab | null | undefined; expression: string },
@@ -61,6 +63,13 @@ vi.mock("../lib/rdp", async (importOriginal) => {
       };
     },
   };
+});
+
+let logLines: Array<Record<string, unknown>> = [];
+vi.mock("../tools/logs-filter", async (importOriginal) => {
+  const actual = await importOriginal<typeof LogsFilterModule>();
+
+  return { ...actual, readLogEvents: () => logLines };
 });
 
 const domSnapshot = await import("../tools/dom-snapshot");
@@ -88,6 +97,7 @@ afterEach(() => {
   openTabs = [];
   rdpPort = 9222;
   rdpFails = false;
+  logLines = [];
   respond = () => JSON.stringify({ ok: true });
 });
 
@@ -248,5 +258,34 @@ describe("the element list rides every protocol read of extension_dom_snapshot",
     expect(snap.elements).toEqual([]);
     expect(snap.elementCount).toBe(0);
     expect(snap.elementsTruncated).toBe(false);
+  });
+});
+
+describe("1575: withConsole by targetId answers the page's lines from the session log", () => {
+  it("collects the lines of the session's own extension page and names the logs_read call on a web page", async () => {
+    openTabs = [
+      { actor: "tab1", browserId: 7, url: "https://example.com/", title: "Example" },
+      { actor: "tab2", browserId: 8, url: PANEL, title: "panel" },
+    ];
+
+    logLines = [
+      { seq: 1, level: "log", context: "popup", url: PANEL, message: "first" },
+      { seq: 2, level: "log", context: "background", url: "moz-extension://1e5c8097-57a9-4052-bd54-d5d37a7086de/sw.js", message: "worker" },
+      { seq: 3, level: "error", context: "popup", url: `${PANEL}#x`, message: "second" },
+    ];
+
+    const own = JSON.parse(await domSnapshot.handler({ projectPath: "/p", targetId: "8", withConsole: true, browser: "firefox" }));
+
+    expect(own.value.console).toEqual([
+      { seq: 1, level: "log", context: "popup", message: "first" },
+      { seq: 3, level: "error", context: "popup", message: "second" },
+    ]);
+
+    expect(JSON.stringify(own.warnings ?? [])).not.toContain("not collected");
+
+    const web = JSON.parse(await domSnapshot.handler({ projectPath: "/p", targetId: "7", withConsole: 5, browser: "firefox" }));
+
+    expect(web.value.console).toBeUndefined();
+    expect(web.warnings.join(" ")).toContain('extension_logs_read {"url": "https://example.com/", "limit": 5}');
   });
 });
