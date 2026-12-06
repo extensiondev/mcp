@@ -26,6 +26,7 @@ function facts(overrides: Partial<StartFacts> = {}): StartFacts {
     allowEval: false,
     controlPort: 53605,
     controlledCopy: "/tmp/lance/dist/extension-js/chrome/controlled",
+    noBackground: null,
     identity: {},
     launch: { browserPid: 777, browserAlive: true, extensionLoaded: true, loadEvidence: "the target list names it." },
     contract: null,

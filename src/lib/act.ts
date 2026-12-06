@@ -9,6 +9,7 @@
 import { runExtensionCli } from "./exec";
 import { canonicalSurfaceName } from "./surface-names";
 import { nameRefusedInjection } from "./injection-refusal";
+import { NO_BACKGROUND_REFUSAL, noBackgroundStep } from "./no-background";
 import {
   outputFlagRefusalMessage,
   refusedTheOutputFlag,
@@ -28,6 +29,7 @@ import {
   reframedObject,
 } from "./envelope";
 import { withoutParserQuote } from "./manifest-path";
+import { projectIsTheme } from "./theme-session";
 import { withRefusalHint } from "./refusal-hints";
 import { withRetry } from "./retry";
 
@@ -67,6 +69,7 @@ export function toMcpSpeak(text: string): string {
       .replace(/`?extension inspect --list-tabs`?/g, "extension_dom_snapshot with listTabs: true")
       .replace(/`?extension inspect\b`?/g, "extension_inspect")
       .replace(/`?extension logs\b`?/g, "extension_logs_read")
+      .replace(/\b([Rr])estart extension (?:start|preview)\b/g, "$1estart it with extension_start, allowControl: true and replace: true")
       .replace(/`extension dev`/g, "extension_dev")
       .replace(/\bextension dev\b/g, "extension_dev")
       .replace(/--tab\b/g, "`tab`")
@@ -141,6 +144,10 @@ export function sessionNotFoundWords(
   };
 }
 
+function ended(message: string): string {
+  return /[.!?]\s*$/.test(message) ? message : `${message.trimEnd()}.`;
+}
+
 export function withSessionContext(
   message: string,
   projectPath: string,
@@ -155,6 +162,9 @@ export function withSessionContext(
   if (!isControlError) return { message, hint: null };
 
   const asked = browser ?? resolveSessionBrowser(projectPath, undefined).browser;
+  const noBackground = NO_BACKGROUND_REFUSAL.exec(message);
+  if (noBackground) return { message: `${noBackground[1]}.`, hint: noBackgroundStep(command, asked, projectIsTheme(projectPath, asked) ? "theme" : "extension") };
+
   const production = productionSessionContext(projectPath, asked);
   if (production) return { message: `${message}\n${production}`, hint: null };
 
@@ -177,8 +187,12 @@ export function withSessionContext(
   if (running.length === 0) return { message, hint: null };
   if (namesNoSession(message, code)) return sessionNotFoundWords(message, command, browser, running);
 
+  if (/\bno retry changes that\b/.test(message)) {
+    return { message: ended(message), hint: `Fix what error.message names first; waiting or calling ${command} again changes nothing until then.` };
+  }
+
   return {
-    message: `${message} Active session browser(s) for this project: ${running.join(
+    message: `${ended(message)} Active session browser(s) for this project: ${running.join(
       ", ",
     )}, pass that as \`browser\`, or restart it via extension_dev without allowControl: false if the control channel is off.`,
     hint: null,

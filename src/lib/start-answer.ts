@@ -9,6 +9,7 @@
 import { envelope } from "./envelope";
 import { headlessHint } from "./launch-flags";
 import { denoiseCliLog } from "./legacy-stdout";
+import { noBackgroundProof, noBackgroundWords, type NoBackground } from "./no-background";
 import { productionLoadProofLine } from "./production-launch";
 import { waitCall } from "./production-receipt";
 import { idleSentence } from "./session-idle";
@@ -59,6 +60,7 @@ export interface StartFacts {
   allowEval: boolean;
   controlPort: number | null;
   controlledCopy: string;
+  noBackground: NoBackground | null;
   identity: Record<string, unknown>;
   launch: ProductionLaunchEvidence;
   contract: ReadyContract | null;
@@ -106,6 +108,12 @@ function stopLine(facts: StartFacts): string {
 
 function bridgeLine(facts: StartFacts): string {
   const { allowControl, allowEval, controlPort, controlledCopy } = facts;
+
+  if (facts.noBackground) {
+    const copy = allowControl ? ` The browser runs a copy of the build made once at ${controlledCopy}, so a rebuild reaches it only through extension_start with replace: true.` : "";
+
+    return `${noBackgroundWords(facts.browser, facts.noBackground)}${copy}`;
+  }
 
   if (!allowControl) {
     return "A production session carries no dev bridge, so extension_logs_read has no console stream for it and the control verbs cannot attach; pass allowControl:true to drive it.";
@@ -158,7 +166,7 @@ function launchSeen(facts: StartFacts): string {
 function startedHint(facts: StartFacts, lead: string): string {
   const { launch, browser, projectPath, contract, allowControl, noBrowser, headless } = facts;
   const visibility = noBrowser ? "" : headlessHint(headless);
-  const proof = productionLoadProofLine(contract, launch, allowControl, projectPath, browser);
+  const proof = facts.noBackground && typeof launch.cdpPort === "number" ? noBackgroundProof(facts.noBackground) : productionLoadProofLine(contract, launch, allowControl, projectPath, browser);
 
   return launch.extensionLoaded === true
     ? `${lead} ${launchSeen(facts)}, and ${browser} loaded the extension: ${launch.loadEvidence} ${bridgeLine(facts)} ${visibility} ${stopLine(facts)}`
@@ -175,6 +183,10 @@ function waitedOut(frame: WaitFrame): Record<string, unknown> {
   };
 }
 
+function waitSaid(hint: string, facts: StartFacts): string {
+  return facts.noBackground ? hint.replace(noBackgroundWords(facts.browser, facts.noBackground), "") : hint;
+}
+
 function landedAnswer(facts: StartFacts, frame: WaitFrame): string {
   const value = frame.value ?? {};
   const elapsed = typeof value.elapsedMs === "number" ? `${value.elapsedMs} ms` : "the wait";
@@ -189,7 +201,7 @@ function landedAnswer(facts: StartFacts, frame: WaitFrame): string {
     command: facts.command,
     status: frame.status ?? "build-ready",
     value: { ...sessionValue(facts), ...value, pid: facts.pid, waited: { ...waitedOut(frame), status: "landed" } },
-    hint: `${lead} ${frame.hint ?? ""} ${bridgeLine(facts)} ${visibility} ${stopLine(facts)}`.replace(/\s+/g, " ").trim(),
+    hint: `${lead} ${waitSaid(frame.hint ?? "", facts)} ${bridgeLine(facts)} ${visibility} ${stopLine(facts)}`.replace(/\s+/g, " ").trim(),
     warnings: [...facts.warnings, ...((frame.warnings ?? []) as Array<string | null>)],
   });
 }

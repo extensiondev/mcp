@@ -11,6 +11,7 @@ import { BridgeController, readControlToken } from "extension-develop/bridge";
 import { isChromiumFamily, isGeckoFamily } from "./browser-family";
 import { CDPClient } from "./cdp";
 import { contractPidStart } from "./contract-pids";
+import { buildWithoutBackground, NO_BACKGROUND_REFUSAL, noBackgroundWords } from "./no-background";
 import { describeForeignPid, pidState, type RecordedStart } from "./process-identity";
 import { waitCall } from "./production-receipt";
 import { engineProjectRoot } from "./session-paths";
@@ -189,7 +190,7 @@ function evalTokenLeg(evalOn: boolean, token: string | undefined): DoctorLeg {
       };
 }
 
-async function executorLeg(controller: BridgeController, receipt: ProductionReceipt): Promise<DoctorLeg> {
+async function executorLeg(controller: BridgeController, receipt: ProductionReceipt, browser: string): Promise<DoctorLeg> {
   try {
     const probe = await controller.command({ op: "storage.get", target: { context: "background" }, args: { area: "local" }, timeoutMs: PROBE_TIMEOUT_MS });
     const unanswered = !probe.ok && (probe.error?.name === "Unavailable" || probe.error?.name === "Timeout");
@@ -211,6 +212,12 @@ async function executorLeg(controller: BridgeController, receipt: ProductionRece
         detail: `executor did not answer a storage probe within ${PROBE_TIMEOUT_MS / 1000}s; the background is connected but not responding`,
         remediation: "Call extension_reload, or extension_stop and extension_start again if it stays silent.",
       };
+    }
+
+    const noBackground = NO_BACKGROUND_REFUSAL.exec(probe.error?.message ?? "");
+
+    if (noBackground) {
+      return { check: "executor", status: "fail", detail: `${noBackground[1]}.`, remediation: noBackgroundWords(browser, buildWithoutBackground(receipt.contract.distPath, browser) ?? "extension") };
     }
 
     if (withinAttachGrace(receipt)) {
@@ -261,7 +268,7 @@ async function controlLegs(projectPath: string, browser: string, receipt: Produc
     return [
       { check: "control-channel", status: "pass", detail: `connected, capabilities: ${JSON.stringify(frame?.capabilities ?? {})}` },
       evalTokenLeg(Boolean(frame?.capabilities?.eval), token),
-      await executorLeg(controller, receipt),
+      await executorLeg(controller, receipt, browser),
     ];
   } finally {
     controller.close();

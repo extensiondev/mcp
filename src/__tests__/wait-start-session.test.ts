@@ -144,6 +144,34 @@ describe("extension_wait on a start session says at once that nothing will attac
     expect(result.hint).toMatch(/control channel \(port 61110\)/);
   }, 10_000);
 
+  it.each([
+    ["a popup-only build", { action: { default_popup: "popup.html" } }, "For the refused verbs, use extension_dev", "open one of its pages with extension_open"],
+    ["a theme", { theme: { colors: {} } }, "A theme runs no code", "call extension_theme_verify"],
+  ])("1603: says %s can never join the control channel and what to call instead of waiting", async (_case, keys, says, proof) => {
+    const project = tmpProject();
+    const distPath = path.join(project, "dist", "extension-js", "chrome", "controlled");
+    fs.mkdirSync(distPath, { recursive: true });
+    fs.writeFileSync(path.join(distPath, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "x", version: "1", ...keys }));
+    writeContract(project, "chrome", {
+      command: "preview",
+      distPath,
+      pid: process.pid,
+      port: null,
+      toolchainVersion: "4.4.3",
+      controlPort: 51272,
+      cdpPort: await debugPort([]),
+      browserPid: process.pid,
+      extensionId: "dpnieppbnngfepobhbkmnjjgneiciafo",
+      compiledAt: new Date().toISOString(),
+    });
+
+    const { hint } = JSON.parse(await wait.handler({ projectPath: project, browser: "chrome" }));
+
+    expect(hint).toContain(says);
+    expect(hint).toContain(proof);
+    expect(hint).not.toMatch(/once it does|has not connected to it yet|once more/);
+  });
+
   it("answers launched for a preview session too, which the engine stamps as command preview", async () => {
     const project = tmpProject();
     writeContract(project, "chrome", {

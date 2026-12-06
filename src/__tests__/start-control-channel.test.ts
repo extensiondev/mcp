@@ -174,6 +174,19 @@ describe("extension_start opens the control channel on a production run", () => 
     expect(result.hint).toMatch(/extension_reload/);
   });
 
+  it.each([true, false])("1603: says up front that a popup-only build cannot join the control channel, allowControl %s", async (allowControl) => {
+    const project = tmpProject();
+    const built = path.join(project, "dist", "chrome");
+    fs.mkdirSync(built, { recursive: true });
+    fs.writeFileSync(path.join(built, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "x", version: "1", action: { default_popup: "popup.html" } }));
+
+    const { hint } = JSON.parse(await start.handler({ wait: false, projectPath: project, build: false, allowControl }));
+
+    expect(hint).toContain("This build has no background, so nothing in it can connect to the control channel");
+    expect(hint).toContain("extension_dom_snapshot by targetId");
+    expect(hint).not.toMatch(/extension_dom_snapshot attach|pass allowControl:true/);
+  });
+
   it("names the controlled copy's own id beside the plain build's, rewrites a startingUrl that used the plain id, and says what the copy does not inherit", async () => {
     const project = tmpProject();
     const plainId = registeredExtensionId(path.join(project, "dist", "chrome"));

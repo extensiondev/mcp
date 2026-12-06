@@ -287,3 +287,19 @@ describe("974: a build receipt is never read as a dead dev session", () => {
     expect(knownSessionBrowsers(project)).toEqual([]);
   });
 });
+
+describe("1603: a refusal no retry changes gives one next step", () => {
+  const CAUSE = "no executor connected: the build this session loaded has no background this browser runs, so nothing in it dials the control channel and no retry changes that.";
+
+  it.each([
+    ["extension_reload", "extension_dev with browser: \"chrome\" and replace: true"],
+    ["extension_dom_snapshot", "listTargets: true"],
+  ])("sends %s somewhere that works, not back to extension_wait", (command, step) => {
+    const said = toMcpSpeak(`${CAUSE} Declare background.service_worker (Chromium) or background.scripts (Firefox) in the manifest, build again and restart extension preview`);
+    const words = withSessionContext(said, "/no/such/project", command, "E_CONTROL_UNAVAILABLE", "chrome");
+
+    expect(words.message).toBe(CAUSE);
+    expect(words.hint).toContain(step);
+    expect(words.hint).not.toContain("extension_wait");
+  });
+});

@@ -20,7 +20,9 @@ import {
   profileReusedAt,
   reusedProfileNote,
 } from "../lib/profile-carryover";
-import { isGeckoFamily } from "../lib/browser-family";
+import { engineBrowserName, isGeckoFamily } from "../lib/browser-family";
+import { buildWithoutBackground } from "../lib/no-background";
+import { engineProjectRoot } from "../lib/session-paths";
 import { removeCarrier } from "../lib/carrier";
 import { envelope, isEnvelope, type Envelope, reframed } from "../lib/envelope";
 import { buildIsolatedRun, isolatedEngineRefusal, isolatedSentence, openIsolatedRun, removeIsolatedRun, type IsolatedRun } from "../lib/isolated-run";
@@ -488,6 +490,10 @@ export async function handler(
       controlPort !== null && typeof freshContract?.distPath === "string"
         ? freshContract.distPath
         : `dist/extension-js/${browser}/controlled`,
+    noBackground: buildWithoutBackground(
+      freshContract?.status === "ready" ? freshContract.distPath : building ? null : outputPath ?? path.join(engineProjectRoot(args.projectPath), "dist", engineBrowserName(browser)),
+      browser,
+    ),
     identity: settled.copyId && isGeckoFamily(browser)
       ? { addonId: geckoAddonId(args.projectPath, browser) }
       : settled.copyId

@@ -11,6 +11,7 @@ import fs from "node:fs";
 import { CDPClient } from "./cdp";
 import { compareVersions, parseVersion } from "./engine-version";
 import { contractPidStart } from "./contract-pids";
+import { buildWithoutBackground } from "./no-background";
 import { pidState } from "./process-identity";
 import { waitCall } from "./session-receipt";
 import { readyContractPath } from "./session-paths";
@@ -31,6 +32,9 @@ export const PRODUCTION_SESSION_LIMITS =
 
 export const CONTROLLED_SESSION_LIMITS =
   "a production session has no hot reload and extension_logs_read has no console stream for it; this session carries the control channel, and its background connecting to it (the contract's executorAttachedAt, which extension_wait reads) proves the load as well";
+
+const NO_BACKGROUND_LIMITS =
+  "a production session has no hot reload and extension_logs_read has no console stream for it, and this build has no background to connect to the control channel";
 
 export const PRODUCTION_DEBUG_PORT_FLOOR = "4.1.34";
 
@@ -122,7 +126,8 @@ export function productionLaunchEvidence(
     controlled && typeof contract?.executorAttachedAt === "string" && contract.executorAttachedAt
       ? contract.executorAttachedAt
       : null;
-  const limits = controlled ? CONTROLLED_SESSION_LIMITS : PRODUCTION_SESSION_LIMITS;
+  const noBackground = buildWithoutBackground(contract?.distPath, session?.browser ?? String(contract?.browser));
+  const limits = noBackground ? NO_BACKGROUND_LIMITS : controlled ? CONTROLLED_SESSION_LIMITS : PRODUCTION_SESSION_LIMITS;
   const port = debugPortWords(productionDebugPortOutlook(contract, controlRequested));
 
   if (attachedAt && browserAlive !== false) {
