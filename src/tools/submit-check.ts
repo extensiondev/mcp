@@ -70,7 +70,7 @@ export const schema = {
         items: {
           type: "string",
         },
-        description: "As in extension_submit.",
+        description: "With a store named and none connected the answer is brief; true answers every row, [\"chrome\"] those rows.",
       },
       api: {
         type: "string",
