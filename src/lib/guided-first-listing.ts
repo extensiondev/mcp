@@ -131,7 +131,7 @@ export async function guideFirstListing(result: string, args: Args, runtime: Gui
   const apple = value.store === "safari";
   const start = apple ? appRecordStart(value.dashboardUrl) : firstListingStart(value.dashboardUrl);
   const guideQuery = `?guide=${FIRST_LISTING_GUIDE}`;
-  const opened = await openGuided({ workspace, next: `/${workspace}/${project}/submissions/${value.store}${guideQuery}`, plainUrl: `${pageUrl.split("?")[0]}${guideQuery}`, storePage: null, api: text(args.api) || undefined, runtime });
+  const opened = await openGuided({ workspace, next: `/${workspace}/${project}/submissions/${value.store}${guideQuery}`, plainUrl: `${pageUrl.split("?")[0]}${guideQuery}`, storePage: null, api: text(args.api) || undefined, runtime, projectPath: text(args.projectPath) });
 
   if ("install" in opened || !opened.opened) {
     const note = "install" in opened

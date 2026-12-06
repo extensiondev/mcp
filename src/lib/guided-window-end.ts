@@ -14,7 +14,7 @@ export interface GuidedProcess {
   table(pid: number): string | null;
   list(): string | null;
   signal(pid: number, signal: NodeJS.Signals | 0): boolean;
-  wait(ms: number): void;
+  wait(ms: number): void | Promise<void>;
   platform: NodeJS.Platform;
 }
 
@@ -42,11 +42,23 @@ export const guidedProcess: GuidedProcess = {
       return false;
     }
   },
-  wait: (ms) => {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  },
+  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   platform: process.platform,
 };
+
+export const guidedWindowEnded = new Set<(profileDir: string) => void>();
+
+export function leadsGuidedWindow(profileDir: string, pid: number, proc: GuidedProcess = guidedProcess): boolean {
+  if (proc.platform === "win32" || !Number.isInteger(pid) || pid <= 1) return false;
+
+  const match = proc.table(pid)?.match(/^\s*(\d+)\s+(.*)$/s);
+  if (!match || Number(match[1]) !== pid) return false;
+
+  const words = (match[2] ?? "").split(/\s+/);
+  const at = words.indexOf("--profile");
+
+  return words.includes("preview") && at >= 0 && words[at + 1] === profileDir;
+}
 
 /* @invariant THE MCP ENDS ONLY THE GUIDED WINDOW IT STARTED (MCP ledger
  * 1149). The marker's PID is ended only when the process table still shows
@@ -56,25 +68,16 @@ export const guidedProcess: GuidedProcess = {
  * other window. The restored tab list goes with it so the relaunch opens one
  * tab; cookies and sign-ins stay in the profile.
  */
-export function endGuidedWindow(profileDir: string, pid: number, proc: GuidedProcess = guidedProcess): boolean {
-  if (proc.platform === "win32" || !Number.isInteger(pid) || pid <= 1) return false;
-
-  const row = proc.table(pid);
-  const match = row?.match(/^(\d+)\s+(.*)$/s);
-  if (!match || Number(match[1]) !== pid) return false;
-
-  const command = match[2] ?? "";
-  const words = command.split(/\s+/);
-  const at = words.indexOf("--profile");
-  if (!words.includes("preview") || at < 0 || words[at + 1] !== profileDir) return false;
+export async function endGuidedWindow(profileDir: string, pid: number, proc: GuidedProcess = guidedProcess): Promise<boolean> {
+  if (!leadsGuidedWindow(profileDir, pid, proc)) return false;
 
   proc.signal(-pid, "SIGTERM");
 
-  for (let waited = 0; waited < 10_000 && proc.signal(-pid, 0); waited += 200) proc.wait(200);
+  for (let waited = 0; waited < 10_000 && proc.signal(-pid, 0); waited += 200) await proc.wait(200);
 
   if (proc.signal(-pid, 0)) proc.signal(-pid, "SIGKILL");
 
-  for (let waited = 0; waited < 3000 && proc.signal(-pid, 0); waited += 200) proc.wait(200);
+  for (let waited = 0; waited < 3000 && proc.signal(-pid, 0); waited += 200) await proc.wait(200);
 
   if (proc.signal(-pid, 0)) return false;
 

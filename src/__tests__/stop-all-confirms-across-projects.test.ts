@@ -14,6 +14,10 @@ import path from "node:path";
 import { describe, it, expect, afterEach, afterAll } from "vitest";
 
 import * as stop from "../tools/stop";
+import { credentialsPath } from "../lib/credentials";
+import { guidedProfileDir, type GuidedBrowser } from "../lib/guided-browser";
+import { guidedWindowEnded } from "../lib/guided-window-end";
+import { startedWindowRecord, writeWindowRecord, type GuidedWindowRecord } from "../lib/guided-windows";
 import {
   listSessions,
   registerSession,
@@ -208,6 +212,75 @@ describe("extension_stop all: true asks before it crosses projects", () => {
     expect(stoppedPids(confirmed)).toEqual([pid]);
     expect(await gone(pid)).toBe(true);
   }, 20_000);
+
+  describe("1599: guided store windows follow the rules of sessions", () => {
+    function guidedWindow(browser: GuidedBrowser, projectPath?: string, owner: GuidedWindowRecord = {}): number {
+      const profile = guidedProfileDir(path.dirname(credentialsPath()), browser);
+      fs.mkdirSync(profile, { recursive: true });
+      tmpDirs.push(path.dirname(profile));
+      const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", "--", "preview", "--profile", profile], { detached: true, stdio: "ignore" });
+      const pid = child.pid!;
+      victims.set(pid, child);
+      writeWindowRecord(profile, { ...startedWindowRecord({ pid, browser, projectPath }), ...owner });
+
+      return pid;
+    }
+
+    it("closes the one this server started, forgets its record, and lists it when there is no session to stop", async () => {
+      const pid = guidedWindow("chrome");
+      const ended: string[] = [];
+      const heard = (profile: string) => void ended.push(profile);
+      guidedWindowEnded.add(heard);
+
+      const bare = JSON.parse(await stop.handler({}));
+
+      expect(bare.value.guidedWindows).toMatchObject([{ browser: "chrome", pid }]);
+      expect(isAlive(pid)).toBe(true);
+
+      const result = JSON.parse(await stop.handler({ all: true }));
+      guidedWindowEnded.delete(heard);
+
+      expect(result).toMatchObject({ ok: true, status: "stopped-all", value: { stopped: [], guidedWindows: [{ browser: "chrome", pid, stopped: true }] } });
+      expect(await gone(pid)).toBe(true);
+      expect(ended).toEqual([result.value.guidedWindows[0].profile]);
+      expect(JSON.parse(await stop.handler({ all: true })).status).toBe("nothing-to-stop");
+    }, 20_000);
+
+    it("leaves one another running server started, and asks for confirm before closing one this server did not start", async () => {
+      const other = guidedWindow("chrome", undefined, { serverPid: process.ppid, serverStartedAt: undefined, serverStartTicks: undefined });
+      const skipped = JSON.parse(await stop.handler({ all: true, confirm: true }));
+
+      expect(skipped.status).toBe("nothing-to-stop");
+      expect(skipped.warnings.join(" ")).toContain(`guided chrome window pid ${other}`);
+
+      const orphan = guidedWindow("edge", undefined, { serverPid: 999_999 });
+      const asked = JSON.parse(await stop.handler({ all: true }));
+
+      expect(asked.status).toBe("confirm-required");
+      expect(asked.value.guidedWindows).toMatchObject([{ browser: "edge", pid: orphan, startedHere: false }]);
+      expect(isAlive(orphan)).toBe(true);
+
+      await stop.handler({ all: true, confirm: true });
+
+      expect(await gone(orphan)).toBe(true);
+      expect(isAlive(other)).toBe(true);
+    }, 20_000);
+
+    it("closes only the named project's window under projectPath, and asks before crossing projects", async () => {
+      const leon = tmpProject();
+      const rebeccat = tmpProject();
+      const leonWindow = guidedWindow("chrome", leon);
+      const rebeccatWindow = guidedWindow("edge", rebeccat);
+
+      expect(JSON.parse(await stop.handler({ all: true })).status).toBe("confirm-required");
+      expect(isAlive(leonWindow)).toBe(true);
+
+      await stop.handler({ all: true, projectPath: leon });
+
+      expect(await gone(leonWindow)).toBe(true);
+      expect(isAlive(rebeccatWindow)).toBe(true);
+    }, 20_000);
+  });
 
   it("1598: leaves a session another running server started over this server's ended one", async () => {
     const leon = tmpProject();

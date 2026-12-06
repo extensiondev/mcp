@@ -251,7 +251,7 @@ describe("the tools panel the MCP places on the Chrome dashboard (1277)", () => 
 });
 
 describe("the guided Chrome first listing answer", () => {
-  it("opens the dashboard in a Chromium window even when Firefox was used last, a second call reads the run instead of opening again, never replaces a running panel, and replace: true or a sync-listing refill starts a fresh one once it rests", async () => {
+  it("opens the dashboard in a Chromium window even when Firefox was used last, a second call reads the run instead of opening again, never replaces a running panel, and replace: true starts a fresh one once it rests", async () => {
     const launches: LaunchPlan[] = [];
     const read: string[] = [];
     const deps: ChromeListingDeps = {
@@ -305,18 +305,12 @@ describe("the guided Chrome first listing answer", () => {
     expect(after.value.nextStep).toMatchObject({ kind: "publish", say: expect.stringMatching(/^Submit for review: extension_approvals_request \{act: "extension_submit", args: \{action: "publish", project: "extensiondev\/extension-dev-tools", browsers: \["chrome"\]\}\}/) });
     expect(after.hint).toMatch(/^The guided Chrome run finished and this read changed nothing\. To send the saved draft to review, extension_approvals_request/);
 
-    for (const args of [{ replace: true }, { refill: true }]) {
-      const done = liveRun("extensiondev/extension-dev-tools")!;
+    const refilled = JSON.parse((await guideChromeListing(sheetAnswer("first-submission-to-do"), { replace: true }, runtime(launches, tmp), deps))!);
 
-      done.progress.finished = true;
+    expect(refilled.hint).toMatch(/^The earlier panel run was replaced; a fresh panel run started in the same window and profile/);
+    expect(liveRun("extensiondev/extension-dev-tools")).not.toBe(finished);
 
-      const refilled = JSON.parse((await guideChromeListing(sheetAnswer("first-submission-to-do"), args, runtime(launches, tmp), deps))!);
-
-      expect(refilled.hint).toMatch(/^The earlier panel run was replaced; a fresh panel run started in the same window and profile/);
-      expect(liveRun("extensiondev/extension-dev-tools")).not.toBe(done);
-    }
-
-    expect(launches).toHaveLength(3);
+    expect(launches).toHaveLength(2);
   });
 
   it("1239: fills the update of an item Chrome already serves, from a published sheet or the lane's already-live refusal, and leaves Distribution alone", async () => {

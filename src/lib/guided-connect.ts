@@ -31,6 +31,7 @@ import { watchGuidedAttach } from "./guided-attach";
 import { windowCheck, type WindowCheck } from "./guided-window";
 import { copiedBuild, guidedCopy, profileRanOtherBuild, startBuild } from "./guided-copy-build";
 import { endGuidedWindow, launchFacts, launchWord, runningOwner } from "./guided-window-end";
+import { readWindowRecord, shareWindowRecord, startedWindowRecord, writeWindowRecord } from "./guided-windows";
 import { headlessLaunch } from "./launch-flags";
 import { mcpOrigins } from "./origins";
 import { outcomeClock, waitBound } from "./outcome-clock";
@@ -105,6 +106,7 @@ export interface LaunchPlan {
   profileDir: string;
   url: string;
   env: Record<string, string>;
+  projectPath?: string;
 }
 
 export interface LaunchResult {
@@ -176,10 +178,6 @@ function systemDefaultBrowser(platform: NodeJS.Platform): string | null {
   }
 
   return platform === "linux" ? quietRun("xdg-settings", ["get", "default-web-browser"]) : null;
-}
-
-function runningFile(profileDir: string): string {
-  return path.join(path.dirname(profileDir), "running.json");
 }
 
 function handPage(plan: LaunchPlan, extra: Partial<LaunchResult> = {}): LaunchResult {
@@ -266,19 +264,16 @@ async function withLaunchFileHidden<T>(extensionDir: string, run: () => Promise<
 export async function launchGuidedBrowser(plan: LaunchPlan, reload: (args: { profileDir: string; extensionDir: string; build: string }) => Promise<ToolsReload> = reloadGuidedTools): Promise<LaunchResult> {
   privateProfile(plan.profileDir);
 
-  const marker = runningFile(plan.profileDir);
-  let running: { pid?: number } = {};
-
-  try {
-    running = JSON.parse(fs.readFileSync(marker, "utf8"));
-  } catch {
-  }
+  const running = readWindowRecord(plan.profileDir);
 
   const build = copiedBuild(plan.extensionDir);
   const stale = profileRanOtherBuild(plan.profileDir, build);
 
   const owner = runningOwner(plan.profileDir, running.pid);
   const alive = owner !== null;
+
+  if (alive) shareWindowRecord(plan.profileDir, plan.projectPath);
+
   const swapped = alive && stale && guidedEngine(plan.choice.browser) === "chromium" ? await withLaunchFileHidden(plan.extensionDir, () => reload({ profileDir: plan.profileDir, extensionDir: plan.extensionDir, build })) : null;
 
   if (swapped?.reloaded) {
@@ -293,7 +288,7 @@ export async function launchGuidedBrowser(plan: LaunchPlan, reload: (args: { pro
   }
 
   const reloadMissed = alive && stale ? (swapped && !swapped.reloaded ? swapped.reason : "this browser cannot reload its extension.dev tools in place") : undefined;
-  const replaced = alive && stale && endGuidedWindow(plan.profileDir, owner);
+  const replaced = alive && stale && (await endGuidedWindow(plan.profileDir, owner));
 
   if (alive && stale && !replaced) {
     return { launched: false, reused: false, reason: "the guided browser that is open still runs an older extension.dev tools and could not be closed from here; close that window, then ask again so it starts with the current one" };
@@ -313,8 +308,7 @@ export async function launchGuidedBrowser(plan: LaunchPlan, reload: (args: { pro
 
     if (pid === undefined) return { launched: false, reused: false, reason: spawned.spawnError?.()?.message ?? "the Extension.js process did not start" };
 
-    fs.writeFileSync(marker, JSON.stringify({ pid, browser: plan.choice.browser }), { mode: 0o600 });
-    fs.chmodSync(marker, 0o600);
+    writeWindowRecord(plan.profileDir, startedWindowRecord({ pid, browser: plan.choice.browser, projectPath: plan.projectPath }));
 
     return { launched: true, reused: false, ...(replaced ? { replaced: true as const, ...(reloadMissed ? { reloadMissed } : {}) } : {}) };
   } catch (err) {
@@ -531,7 +525,7 @@ export type GuidedOpen =
   | { opened: false; note: string }
   | { opened: true; choice: GuidedBrowserChoice; label: string; extension: ToolsExtension; extensionDir: string; landing: ConsoleLanding; launched: LaunchResult; profileDir: string; onStorePage: boolean };
 
-export async function openGuided(options: { workspace: string; next: string | null; plainUrl: string; storePage: string | null; storeEngines?: ReadonlyArray<"chromium" | "gecko">; api?: string; runtime: GuidedConnectRuntime }): Promise<GuidedOpen> {
+export async function openGuided(options: { workspace: string; next: string | null; plainUrl: string; storePage: string | null; storeEngines?: ReadonlyArray<"chromium" | "gecko">; api?: string; runtime: GuidedConnectRuntime; projectPath?: string }): Promise<GuidedOpen> {
   const { runtime } = options;
   const block = runtime.launchBlock();
   if (block) return { opened: false, note: `No browser was opened: ${block}.` };
@@ -560,7 +554,7 @@ export async function openGuided(options: { workspace: string; next: string | nu
 
   const profileDir = guidedProfileDir(runtime.stateDir(), choice.browser as GuidedBrowser);
   const url = onStorePage && storePage ? storePage : launchBound ? LAUNCH_HANDOFF_PAGE : landing.openUrl;
-  const launched = await runtime.launch({ choice, extensionDir, profileDir, url, env: runtime.launchEnv() });
+  const launched = await runtime.launch({ choice, extensionDir, profileDir, url, env: runtime.launchEnv(), ...(options.projectPath ? { projectPath: path.resolve(options.projectPath) } : {}) });
 
   if (!launched.launched) {
     clearLaunchFile(extensionDir);
@@ -610,7 +604,7 @@ async function guidedAnswer(result: string, args: Args, runtime: GuidedConnectRu
   const answer = { command: parsed.command, value: { ...value, ...accountState }, hint: [unread, text(parsed.hint)].filter(Boolean).join(" ") };
 
   const keyPage = GUIDED_KEY_PAGES[store];
-  const opened = await openGuided({ workspace, next: handoffNext(workspace, store), plainUrl, storePage: keyPage?.url ?? null, storeEngines: keyPage?.engines, api: text(args.api) || undefined, runtime });
+  const opened = await openGuided({ workspace, next: handoffNext(workspace, store), plainUrl, storePage: keyPage?.url ?? null, storeEngines: keyPage?.engines, api: text(args.api) || undefined, runtime, projectPath: text(args.projectPath) });
 
   if ("install" in opened) {
     return envelope({

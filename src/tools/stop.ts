@@ -51,6 +51,7 @@ import { envelope, okOrRefusal, type EnvelopeError } from "../lib/envelope";
 import { dropNetworkStubs } from "../lib/network-stubs";
 import { describeGroups, groupByProject, onlyLiveSession, startedByThisServer } from "../lib/only-live-session";
 import { killWindowsTree } from "../lib/exec";
+import { describeGuidedWindows, readGuidedWindows, stopGuidedWindow, type GuidedWindowOutcome, type GuidedWindowRead } from "../lib/guided-windows";
 import { trackUrl } from "../lib/track-url";
 
 import type { SessionGroup } from "../lib/only-live-session";
@@ -710,6 +711,21 @@ export async function stopOne(
   };
 }
 
+function listedWindow({ browser, pid, profile, projectPath }: GuidedWindowRead): Pick<GuidedWindowRead, "browser" | "pid" | "profile" | "projectPath"> {
+  return { browser, pid, profile, projectPath };
+}
+
+function guidedWindowsOf(inScope: (window: GuidedWindowRead) => boolean, includeOtherServers: boolean): { windows: GuidedWindowRead[]; skipped: GuidedWindowRead[] } {
+  const open = readGuidedWindows().filter(inScope);
+  const skips = (window: GuidedWindowRead): boolean => window.otherServerPid !== null && !includeOtherServers;
+
+  return { windows: open.filter((window) => !skips(window)), skipped: open.filter(skips) };
+}
+
+function counted(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 export async function handler(args: {
   projectPath?: string;
   browser?: string;
@@ -752,11 +768,21 @@ export async function handler(args: {
     }
 
     const wouldStop = groupByProject(candidates.values());
+    const { windows, skipped: skippedWindows } = guidedWindowsOf(
+      (window) => scope === null || (window.projectPath !== null && inScope(window.projectPath)),
+      args.includeOtherServers === true,
+    );
+    const strangeWindows = windows.filter((window) => !window.startedHere);
+    const projects = new Set([...wouldStop, ...windows].flatMap(({ projectPath }) => (projectPath ? [path.resolve(projectPath)] : [])));
 
-    if (scope === null && !args.confirm && (wouldStop.length > 1 || notStartedHere.size > 0)) {
-      const total = `${candidates.size} session${candidates.size === 1 ? "" : "s"} ${wouldStop.length === 1 ? "in 1 project" : `across ${wouldStop.length} projects`}`;
+    if (scope === null && !args.confirm && (projects.size > 1 || notStartedHere.size > 0 || strangeWindows.length > 0)) {
+      const total = [
+        candidates.size ? `${counted(candidates.size, "session")} ${wouldStop.length === 1 ? "in 1 project" : `across ${wouldStop.length} projects`}` : "",
+        windows.length ? counted(windows.length, "guided store window") : "",
+      ].filter(Boolean).join(" and ");
+      const listed = [describeGroups(wouldStop), describeGuidedWindows(windows)].filter(Boolean).join("; ");
       const strangers = groupByProject(notStartedHere.values());
-      const strangersNote = strangers.length ? ` This server did not start: ${describeGroups(strangers)}.` : "";
+      const strangersNote = strangers.length || strangeWindows.length ? ` This server did not start: ${[describeGroups(strangers), describeGuidedWindows(strangeWindows)].filter(Boolean).join("; ")}.` : "";
       const again = args.includeOtherServers ? "includeOtherServers: true and confirm: true" : "confirm: true";
 
       return envelope({
@@ -770,14 +796,15 @@ export async function handler(args: {
         value: {
           wouldStop,
           ...(strangers.length ? { notStartedHere: strangers } : {}),
+          ...(windows.length ? { guidedWindows: windows.map((window) => ({ ...listedWindow(window), startedHere: window.startedHere })) } : {}),
           foreign: skippedForeign,
-          sayToPerson: `This would stop ${total}: ${describeGroups(wouldStop)}.${strangersNote} Say stop again with ${again} to end ${candidates.size === 1 ? "it" : "them all"}, or name projectPath to stop one project.`,
+          sayToPerson: `This would stop ${total}: ${listed}.${strangersNote} Say stop again with ${again} to end ${candidates.size + windows.length === 1 ? "it" : "them all"}, or name projectPath to stop one project.`,
           trackUrl: consolePage,
         },
         warnings: [
           markersRead.unreadable ? `Session markers could not be fully read: ${markersRead.unreadable}; a session recorded there may still be running.` : null,
         ],
-        hint: `Nothing was stopped. Call again with ${again} to end every session listed, or pass projectPath beside all: true to stop one project's sessions with no confirmation.`,
+        hint: `Nothing was stopped. Call again with ${again} to end ${windows.length ? "everything" : "every session"} listed, or pass projectPath beside all: true to stop one project's sessions with no confirmation.`,
       });
     }
 
@@ -787,6 +814,13 @@ export async function handler(args: {
       outcomes.push(await stopOne(c.projectPath, c.browser));
     }
 
+    const windowOutcomes: GuidedWindowOutcome[] = [];
+
+    for (const window of windows) windowOutcomes.push(await stopGuidedWindow(window));
+
+    const skippedWindowsNote = skippedWindows.length
+      ? `${counted(skippedWindows.length, "guided store window")} started by other MCP servers that are still running (${describeGuidedWindows(skippedWindows)}) ${skippedWindows.length === 1 ? "was" : "were"} left open; pass includeOtherServers: true to close ${skippedWindows.length === 1 ? "it" : "them"} too.`
+      : null;
     const visited = new Set(
       outcomes.map((outcome) => path.resolve(outcome.projectPath)),
     );
@@ -802,7 +836,7 @@ export async function handler(args: {
       carriersRead.unreadable ? `Carrier records could not be fully read: ${carriersRead.unreadable}; a carrier recorded there may still be in place.` : null,
     ].filter((note): note is string => note !== null);
 
-    if (candidates.size === 0 && carriers.length === 0) {
+    if (candidates.size === 0 && windows.length === 0 && carriers.length === 0) {
       return envelope({
         ...okOrRefusal(unreadNotes.length === 0, () => ({
           code: "E_STOP_INCOMPLETE",
@@ -812,7 +846,7 @@ export async function handler(args: {
         command: schema.name,
         status: unreadNotes.length ? "nothing-found-unreadable" : "nothing-to-stop",
         value: { stopped: [], ...(skippedForeign.length ? { skippedForeign } : {}), trackUrl: consolePage },
-        warnings: unreadNotes,
+        warnings: [...unreadNotes, skippedWindowsNote],
         hint: unreadNotes.length
           ? "No sessions registered in this server and nothing readable on disk, but part of the record could not be read, so nothing is known to be stopped."
           : "No sessions registered in this server, no session markers on disk, and no carrier left in any project this machine recorded. Nothing to stop.",
@@ -820,23 +854,32 @@ export async function handler(args: {
     }
 
     const unstopped = outcomes.filter((o) => !o.stopped);
+    const leftOpen = windowOutcomes.filter((window) => !window.stopped);
 
     return envelope({
-      ...okOrRefusal(unstopped.length === 0, () => ({
+      ...okOrRefusal(unstopped.length === 0 && leftOpen.length === 0, () => ({
         code: "E_STOP_INCOMPLETE",
-        message: `${unstopped.length} of ${outcomes.length} sessions were not stopped: ${unstopped.map((o) => `${o.browser} on ${o.projectPath}`).join("; ")}.`,
-        hint: "warnings says why for each. Call extension_stop with that projectPath and browser to try one again.",
+        message: [
+          unstopped.length ? `${unstopped.length} of ${outcomes.length} sessions were not stopped: ${unstopped.map((o) => `${o.browser} on ${o.projectPath}`).join("; ")}.` : "",
+          leftOpen.length ? `${counted(leftOpen.length, "guided store window")} could not be closed: ${describeGuidedWindows(leftOpen)}.` : "",
+        ].filter(Boolean).join(" "),
+        hint: unstopped.length
+          ? "warnings says why for each. Call extension_stop with that projectPath and browser to try one again."
+          : "Every session was stopped. Ask the person to close the guided store window warnings names.",
       })),
       command: schema.name,
       status: "stopped-all",
       value: {
         ...(skippedForeign.length ? { skippedForeign } : {}),
         stopped: outcomes,
+        ...(windowOutcomes.length ? { guidedWindows: windowOutcomes } : {}),
         ...(carriers.length ? { carriersSwept: carriers } : {}),
         trackUrl: consolePage,
       },
       warnings: [
         ...outcomes.map((o) => (o.stopped ? null : o.detail)),
+        ...leftOpen.map((window) => window.detail),
+        skippedWindowsNote,
         ...carriers.map((c) =>
           c.removed
             ? `Took the live-preview carrier back out of ${c.projectPath}, which had no session left to stop it.`
@@ -857,6 +900,8 @@ export async function handler(args: {
       : null;
 
     if (only.kind === "none") {
+      const { windows } = guidedWindowsOf((window) => window.startedHere, false);
+
       return envelope({
         ok: false,
         command: schema.name,
@@ -865,8 +910,8 @@ export async function handler(args: {
           code: "E_NO_SESSION",
           message: "No live session is known to this server, so there is nothing to stop without a projectPath.",
         },
-        value: { sessions: [], trackUrl: consolePage },
-        warnings: [unreadable],
+        value: { sessions: [], ...(windows.length ? { guidedWindows: windows.map(listedWindow) } : {}), trackUrl: consolePage },
+        warnings: [unreadable, windows.length ? `This server still has open: ${describeGuidedWindows(windows)}; all: true closes it.` : null],
         hint: "Nothing was stopped. Pass the projectPath used with extension_dev or extension_start to stop a session this server did not record; all: true covers every session recorded on this machine and asks for confirm: true before ending one this server did not start.",
       });
     }

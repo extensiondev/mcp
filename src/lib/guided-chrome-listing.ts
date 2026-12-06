@@ -18,7 +18,7 @@ import { envelope } from "./envelope";
 import { guidedEngine } from "./guided-browser";
 import { guidedConnectRuntime, openGuided, readStoreAccount, type GuidedConnectRuntime } from "./guided-connect";
 import { replacing } from "./guided-connect-account";
-import { guidedProcess, launchFacts, launchWord, type GuidedProcess } from "./guided-window-end";
+import { guidedProcess, guidedWindowEnded, launchFacts, launchWord, type GuidedProcess } from "./guided-window-end";
 import { projectApiBytes } from "./project-api-bytes";
 import { openProjectApi, projectApiGet, projectApiSend, type ProjectApi } from "./project-api";
 import { STORE_MD_FILENAME } from "./store-md";
@@ -118,6 +118,10 @@ export async function chromeTick(run: ChromeRun, args: { port: number; driver: C
 }
 
 const runs = new Map<string, { run: ChromeRun; stop: () => void; profileDir: string }>();
+
+guidedWindowEnded.add((profileDir) => {
+  for (const row of [...runs.values()]) if (row.profileDir === profileDir) row.stop();
+});
 
 export function liveRun(slug: string): ChromeRun | null {
   return runs.get(slug)?.run ?? null;
@@ -318,7 +322,7 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
   const command = text(parsed.command) || "extension_submit";
   const kept = Object.fromEntries(Object.entries(value).filter(([key]) => !["opened", "openedNote", "openPages", "nextStep", "sayToPerson"].includes(key)));
   const prior = liveRun(slug);
-  const restart = Boolean(prior && !prior.progress.running) && (replacing(args) || args.refill === true);
+  const restart = Boolean(prior && !prior.progress.running) && replacing(args);
   const live = prior && !restart ? prior : null;
   const restarted = !restart ? "" : "The earlier panel run was replaced; a fresh panel run started in the same window and profile from the listing as it is now, keeping its sign-in.";
 
@@ -353,7 +357,7 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
   const unread = clientDir && other && fs.existsSync(path.join(clientDir, STORE_MD_FILENAME)) ? [`the languages of ${STORE_MD_FILENAME} in the client's directory ${clientDir}, which ${other}; pass projectPath, the extension project root, to fill them`] : [];
   const plan = { ...planned.plan, live: planned.plan.live || updating, locales: local.locales, notes: [...planned.plan.notes, ...local.notes, ...unread] };
   const start = plan.item ? itemUrl(plan.item) : DASHBOARD_HOME;
-  const opened = await openGuided({ workspace, next: null, plainUrl: start, storePage: null, api: text(args.api) || undefined, runtime: chromeOnly(runtime) });
+  const opened = await openGuided({ workspace, next: null, plainUrl: start, storePage: null, api: text(args.api) || undefined, runtime: chromeOnly(runtime), projectPath: given });
 
   if ("install" in opened || !opened.opened) {
     fs.rmSync(plan.dir, { recursive: true, force: true });

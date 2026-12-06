@@ -1169,7 +1169,7 @@ describe("the guided store connect opens the MCP's own browser with extension.de
     });
   });
 
-  it("ends only its own guided window, the preview of that profile and its browser, and drops the restored tabs but keeps the sign-ins", () => {
+  it("ends only its own guided window, the preview of that profile and its browser, and drops the restored tabs but keeps the sign-ins", async () => {
     const profileDir = path.join(tmp, "state", "guided-browser", "chrome", "profile");
     const sessions = path.join(profileDir, "Default", "Sessions");
     fs.mkdirSync(sessions, { recursive: true });
@@ -1201,7 +1201,7 @@ describe("the guided store connect opens the MCP's own browser with extension.de
     const windows = proc(`4242 node extension preview ext --profile ${profileDir}`, "win32");
 
     for (const refused of [foreign, follower, otherProfile, windows]) {
-      expect(endGuidedWindow(profileDir, 4242, refused.fake)).toBe(false);
+      expect(await endGuidedWindow(profileDir, 4242, refused.fake)).toBe(false);
       expect(refused.signals).toEqual([]);
     }
 
@@ -1209,7 +1209,7 @@ describe("the guided store connect opens the MCP's own browser with extension.de
 
     const own = proc(`4242 /usr/local/bin/node /x/extension/dist/cli.cjs preview /x/tools --browser chrome --profile ${profileDir} --starting-url https://console.extension.dev/`);
 
-    expect(endGuidedWindow(profileDir, 4242, own.fake)).toBe(true);
+    expect(await endGuidedWindow(profileDir, 4242, own.fake)).toBe(true);
     expect(own.signals[0]).toBe("-4242 SIGTERM");
     expect(own.signals.slice(1).every((row) => row === "-4242 0")).toBe(true);
     expect(fs.existsSync(sessions)).toBe(false);
