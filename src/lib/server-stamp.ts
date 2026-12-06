@@ -54,6 +54,12 @@ export function listStaleSentence(listedAt: string | null, builtAt: string): str
   return `This server's tool list changed with the ${builtAt} build and the list your client holds ${held}: list the tools again before the next call, since this answer was validated by the new build's schema.`;
 }
 
+export function valueRow(value: unknown): Row {
+  if (value === null || value === undefined) return {};
+
+  return typeof value === "object" && !Array.isArray(value) ? { ...(value as Row) } : { result: value };
+}
+
 function envelopeRow(result: string): Envelope | null {
   let parsed: unknown;
 
@@ -70,7 +76,7 @@ export function markListStale(result: string, listedAt: string | null, builtAt: 
   const parsed = envelopeRow(result);
   if (!parsed) return result;
 
-  const value: Row = parsed.value && typeof parsed.value === "object" && !Array.isArray(parsed.value) ? { ...(parsed.value as Row) } : {};
+  const value = valueRow(parsed.value);
   const server: Row = value.server && typeof value.server === "object" && !Array.isArray(value.server) ? (value.server as Row) : { builtAt };
   const stale: ListStaleStamp = { ...server, listStale: true, listedAt };
   const sentence = listStaleSentence(listedAt, builtAt);
@@ -133,8 +139,11 @@ function mtimeOf(file: string): string | null {
  * few enough that the stamp costs little there. Since ledger 1535 every
  * answer carries it again: the first answer of a long-lived process was
  * usually a read the agent had long scrolled past, so a dev, open, eval or
- * screenshot answer could not say which build ran it. The stamp is built
- * once per process and the same object is reused on every answer.
+ * screenshot answer could not say which build ran it. Since ledger 1572 a
+ * value that is not an object (an eval's 250, a list) moves under
+ * value.result beside the stamp, as patchValue already keeps a scalar, so
+ * value.server holds on every answer. The stamp is built once per process
+ * and the same object is reused on every answer.
  */
 function builtAtOf(file: string, compiledAt: string): string | null {
   const mtime = mtimeOf(file);
@@ -178,7 +187,7 @@ export function createServerStamp(entry: string): {
 
     if (!isEnvelope(parsed)) return result;
 
-    const value: Row = parsed.value && typeof parsed.value === "object" && !Array.isArray(parsed.value) ? { ...(parsed.value as Row) } : {};
+    const value = valueRow(parsed.value);
     const rebuilt = rebuiltSince();
     const due = value.server === undefined;
     if (!rebuilt && !due) return result;
@@ -200,9 +209,8 @@ export function createServerStamp(entry: string): {
   const brand = (result: string): string => {
     const parsed = envelopeRow(result);
     if (!parsed) return result;
-    if (Array.isArray(parsed.value) || (parsed.value !== null && typeof parsed.value !== "object")) return result;
 
-    const value: Row = parsed.value ? (parsed.value as Row) : {};
+    const value = valueRow(parsed.value);
     if (value.server !== undefined) return result;
 
     return reframed({

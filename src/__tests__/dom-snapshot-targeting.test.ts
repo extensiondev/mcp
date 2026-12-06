@@ -158,14 +158,19 @@ describe("dom_snapshot targeting", () => {
     expect(calls[0][calls[0].indexOf("--tab") + 1]).toBe("7");
   });
 
-  it("listTabs is a discovery call that ignores the other args", async () => {
-    await domSnapshot.handler({
+  it("listTabs is a discovery call that ignores the other args, and answers an object a stamp can join (1572)", async () => {
+    const tabs = [{ id: 4, url: "https://example.com/", title: "Example", active: true }];
+    engineAnswers.push(() => JSON.stringify({ schema: 1, ok: true, command: "extension_dom_snapshot", status: "ok", value: tabs, error: null, warnings: [] }));
+
+    const out = JSON.parse(await domSnapshot.handler({
       projectPath: "/p",
       listTabs: true,
       context: "content",
       tab: 7,
-    });
+    }));
 
+    expect(out.status).toBe("listed-tabs");
+    expect(out.value).toEqual({ browser: "chrome", tabs });
     expect(calls[0]).toContain("--list-tabs");
     expect(calls[0]).not.toContain("--tab");
     expect(calls[0]).not.toContain("--context");

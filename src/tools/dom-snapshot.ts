@@ -19,6 +19,7 @@ import {
   addWarning,
 } from "../lib/act";
 import { envelope } from "../lib/envelope";
+import { parseFrameObject } from "../lib/frame-json";
 import { noSessionEnvelope } from "../lib/production-receipt";
 import {
   ambiguousSessionRefusal,
@@ -577,19 +578,17 @@ async function snapshot(
   }
 
   if (args.listTabs) {
-    return runActVerb(
-      [
-        "inspect",
-        args.projectPath,
-        "--list-tabs",
-        "--browser",
-        resolveSessionBrowser(args.projectPath, args.browser).browser,
-        ...(args.timeout != null ? ["--timeout", String(args.timeout)] : []),
-      ],
+    const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+    const raw = await runActVerb(
+      ["inspect", args.projectPath, "--list-tabs", "--browser", browser, ...(args.timeout != null ? ["--timeout", String(args.timeout)] : [])],
       args.projectPath,
       args.timeout,
       schema.name,
     );
+    const frame = parseFrameObject(raw);
+    if (frame?.ok !== true || !Array.isArray(frame.value)) return raw;
+
+    return actFrameJson({ ...frame, status: "listed-tabs", value: { browser, tabs: frame.value } });
   }
 
   const consoleNote = withConsole != null ? "Console lines are not collected when the page is read by targetId; read them with extension_logs_read." : null;

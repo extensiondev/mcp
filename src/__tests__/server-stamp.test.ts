@@ -114,7 +114,7 @@ describe("every platform answer says which server answered", () => {
     }
   });
 
-  it("brands the first envelope that carries no server, a refusal with a null value included, and leaves a stamp another build wrote alone", () => {
+  it("brands the first envelope that carries no server, a refusal with a null value included, keeps a list or scalar under result (1572), and leaves a stamp another build wrote alone", () => {
     const stamp = createServerStamp(entryFile());
     const refusal = JSON.parse(stamp.brand(envelope({ ok: false, command: "extension_assert", status: "bad-request", error: { code: "E_BAD_REQUEST", message: "no" } })));
 
@@ -130,7 +130,9 @@ describe("every platform answer says which server answered", () => {
     const foreign = envelope({ ok: true, command: "extension_builds", status: "listed", value: { server: { version: "99.0.0", builtAt: "2026-10-21T00:00:00.000Z" } } });
 
     expect(stamp.brand(foreign)).toBe(foreign);
-    expect(stamp.brand(envelope({ ok: true, command: "x", status: "y", value: [1] }))).toBe(envelope({ ok: true, command: "x", status: "y", value: [1] }));
+    expect(JSON.parse(stamp.brand(envelope({ ok: true, command: "extension_eval", status: "evaluated", value: 250 }))).value).toEqual({ result: 250, server: expect.objectContaining({ version }) });
+    expect(JSON.parse(stamp.brand(envelope({ ok: true, command: "x", status: "y", value: [1] }))).value).toEqual({ result: [1], server: expect.objectContaining({ version }) });
+    expect(JSON.parse(stamp.apply(envelope({ ok: true, command: "x", status: "y", value: ["kept"] }))).value).toEqual({ result: ["kept"], server: expect.objectContaining({ version }) });
     expect(stamp.brand("plain text")).toBe("plain text");
   });
 
