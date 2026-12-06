@@ -21,6 +21,7 @@ import { pollBootVerdict,
   bootFailureHint,
   bootFailureMessage,
 } from "../lib/boot-verdict";
+import { engineLaunchNotes } from "../lib/legacy-stdout";
 import { isDeadContractCode, stopFailedBoot } from "../lib/boot-failed-stop";
 import {
   profileCarryoverBeforeLaunch,
@@ -599,6 +600,8 @@ export async function handler(
       : autoAssigned
         ? "Port 0 asked the engine for any free port, and it has not stamped its ready.json contract yet, so the port it picked is not known at response time. extension_wait reports it from that contract once it lands."
         : "The engine has not stamped its ready.json contract yet, so the bound port is not known at response time (a taken port makes the server bind the next free one). extension_wait reports the bound port from that contract once it lands; requestedPort above is only what was asked for.";
+
+  boot.warnings.push(...engineLaunchNotes(spawned.readOutput()));
 
   const diagnosis = readiness
     ? (browserUpNotAttachedRelay(readiness.ready) ?? observedNotAttachedRelay(readiness.ready))

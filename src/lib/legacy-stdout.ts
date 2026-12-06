@@ -46,3 +46,34 @@ export function legacyProfileLockScrape(cleanOutput: string): boolean {
 
 export const LEGACY_FIDELITY_WARNING =
   "This session ran a CLI that does not stamp the machine contract, so the boot verdict was read from the dev server's output instead of its ready contract. Diagnostics are less precise: compile errors come back as a text tail rather than a list. Upgrade the project's extension dependency to get the precise verdict.";
+
+const ENGINE_LAUNCH_NOTES = [/applies one theme at a time/, /does not load themes/, /did not load every companion extension/];
+const ENGINE_NOTE_ROWS: Array<[RegExp, string]> = [
+  [/^LEFT OUT\s+(.+)$/, "Left out: $1."],
+  [/^NOT LOADED\s+(.+)$/, "Not loaded: $1."],
+  [/^LOADED\s+(.+)$/, "Loaded: $1."],
+  [/^(A project that is a theme loads its own\..*)$/, "$1"],
+];
+
+export function engineLaunchNotes(output: string): string[] {
+  const lines = output.split("\n").map((line) => line.trim());
+  const notes: string[] = [];
+
+  lines.forEach((line, at) => {
+    if (!ENGINE_LAUNCH_NOTES.some((said) => said.test(line))) return;
+
+    const rows: string[] = [];
+
+    for (let next = at + 1; next < lines.length; next++) {
+      const row = ENGINE_NOTE_ROWS.find(([shape]) => shape.test(lines[next]!));
+      if (!row) break;
+
+      rows.push(lines[next]!.replace(row[0], row[1]));
+    }
+
+    const note = [line.replace(/^[^A-Za-z]*(?:warning|warn)?:?\s*/i, ""), ...rows].join(" ");
+    if (!notes.includes(note)) notes.push(note);
+  });
+
+  return notes;
+}

@@ -16,6 +16,7 @@ import { pollBootVerdict,
   saysNoDisplay,
   bootFailureMessage,
 } from "../lib/boot-verdict";
+import { engineLaunchNotes } from "../lib/legacy-stdout";
 import { isDeadContractCode, stopFailedBoot } from "../lib/boot-failed-stop";
 import {
   profileCarryoverBeforeLaunch,
@@ -476,6 +477,8 @@ export async function handler(
   });
   const controlPort =
     typeof freshContract?.controlPort === "number" ? freshContract.controlPort : null;
+
+  boot.warnings.push(...engineLaunchNotes(spawned.readOutput()));
 
   return startAnswer({
     command: schema.name,

@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   LEGACY_FIDELITY_WARNING,
   denoiseCliLog,
+  engineLaunchNotes,
   legacyCompileScrape,
   legacyProfileLockScrape,
 } from "../lib/legacy-stdout";
@@ -192,5 +193,32 @@ describe("the scrapes are still reachable, and only below the 4.0.17 schema-1 fl
     expect(major * 1_000_000 + minor * 1_000 + patch).toBeGreaterThanOrEqual(
       4 * 1_000_000 + 0 * 1_000 + 17,
     );
+  });
+});
+
+describe("the engine's launch notes", () => {
+  it("passes on the themes left out and the companions not loaded, once each, and nothing else", () => {
+    const output = [
+      "⏵⏵⏵ Warning: Chrome applies one theme at a time, so this session loads one and leaves out the rest.",
+      "LOADED /p/extensions/dark",
+      "LEFT OUT /p/extensions/light",
+      "A project that is a theme loads its own. Any other project loads the first theme listed in extensions.",
+      "⏵⏵⏵ Opera does not load themes, so this session runs without /p/extensions/dark.",
+      "⏵⏵⏵ Warning: Chrome did not load every companion extension, so this session runs without these.",
+      "NOT LOADED /p/extensions/helper",
+      "⏵⏵⏵ Warning: Chrome applies one theme at a time, so this session loads one and leaves out the rest.",
+      "LOADED /p/extensions/dark",
+      "LEFT OUT /p/extensions/light",
+      "A project that is a theme loads its own. Any other project loads the first theme listed in extensions.",
+      "⏵⏵⏵ Compiled successfully",
+    ].join("\n");
+
+    expect(engineLaunchNotes(output)).toEqual([
+      "Chrome applies one theme at a time, so this session loads one and leaves out the rest. Loaded: /p/extensions/dark. Left out: /p/extensions/light. A project that is a theme loads its own. Any other project loads the first theme listed in extensions.",
+      "Opera does not load themes, so this session runs without /p/extensions/dark.",
+      "Chrome did not load every companion extension, so this session runs without these. Not loaded: /p/extensions/helper.",
+    ]);
+
+    expect(engineLaunchNotes("⏵⏵⏵ Compiled successfully")).toEqual([]);
   });
 });
