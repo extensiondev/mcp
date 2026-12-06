@@ -21,11 +21,11 @@ importers:
         specifier: ^7.0.6
         version: 7.0.6
       extension-create:
-        specifier: 4.4.2
-        version: 4.4.2
+        specifier: 4.4.4
+        version: 4.4.4
       extension-install:
-        specifier: 4.4.2
-        version: 4.4.2
+        specifier: 4.4.4
+        version: 4.4.4
       ws:
         specifier: ^8.20.0
         version: 8.21.0
@@ -55,8 +55,8 @@ importers:
         specifier: ^3.0.0
         version: 3.0.0(@typescript-eslint/eslint-plugin@8.67.0(@typescript-eslint/parser@8.67.0(eslint@10.9.0(jiti@2.6.1))(typescript@6.0.2))(eslint@10.9.0(jiti@2.6.1))(typescript@6.0.2))(@typescript-eslint/utils@8.71.1(eslint@10.9.0(jiti@2.6.1))(typescript@6.0.2))(eslint@10.9.0(jiti@2.6.1))(typescript@6.0.2)(vitest@4.1.11(@types/node@25.6.0)(vite@8.1.5(@types/node@25.6.0)(jiti@2.6.1)(less@4.9.1)(terser@5.51.2)))
       extension-develop:
-        specifier: 4.4.2
-        version: 4.4.2(@swc/helpers@0.5.21)(svelte@5.56.6(@typescript-eslint/types@8.71.1))(typescript@6.0.2)(webpack@5.108.4(postcss@8.5.23))
+        specifier: 4.4.4
+        version: 4.4.4(@swc/helpers@0.5.21)(svelte@5.56.6(@typescript-eslint/types@8.71.1))(typescript@6.0.2)(webpack@5.108.4(postcss@8.5.23))
       globals:
         specifier: ^17.7.0
         version: 17.11.0
@@ -1442,6 +1442,10 @@ packages:
     resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
     engines: {node: '>= 8'}
 
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
+    engines: {node: '>= 8'}
+
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
 
@@ -1851,12 +1855,12 @@ packages:
     resolution: {integrity: sha512-knvyeauYhqjOYvQ66MznSMs83wmHrCycNEN6Ao+2AeYEfxUIkuiVxdEa1qlGEPK+We3n0THiDciYSsCcgW/DoA==}
     engines: {node: '>=12.0.0'}
 
-  extension-create@4.4.2:
-    resolution: {integrity: sha512-YxCaQf0I7yeR4csBJCdK0mHWZ5lo27aUPJiYV+wn+qFxcF8YDgs1G47CGdruwNAUuHFh4Ogf2srtFSoTk3D0Og==}
+  extension-create@4.4.4:
+    resolution: {integrity: sha512-ORZXRYp0AtHNg+cPUzj2dUri9/1qwYiA8bjMOp8lGG4t0BCtbu7rcLnXXydTOBtZca+hD1EyQhchu+Uagg3CoQ==}
     engines: {node: '>=22.12'}
 
-  extension-develop@4.4.2:
-    resolution: {integrity: sha512-pb3KX9txU09Ku7YQR1VsLgpEkNTPNBIPiiGBSfNqMzfDTfKvvdfL7LbK+aESUEVJae0VURT88x18DjcE7uTXkQ==}
+  extension-develop@4.4.4:
+    resolution: {integrity: sha512-BuGJjEesVe2E5WybyxCNqV/TasK2DT8SNQlPbQBoAwE2oQkuoimLGCGSFoTbXMqm11duwRJwWzLUuilwHdPaPA==}
     engines: {node: '>=22.12'}
 
   extension-from-store@0.2.5:
@@ -1864,8 +1868,8 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
-  extension-install@4.4.2:
-    resolution: {integrity: sha512-XqC0lM3kGOcC2pLXFFPd5U4P1oAiqiDy4btxil028i+XoqQZF/RKk67jQ2Uge+r4QQ/GA0FmKEqHO9FdixWRJw==}
+  extension-install@4.4.4:
+    resolution: {integrity: sha512-lynJ8CpCXx0/caJOj2szzvq3mL5bjBt1NpdeRLrElWqB7296kjONGNfUyIUtEugrqN7ihyeOtqmD1Ejovnzf8A==}
     engines: {node: '>=22.12'}
 
   fast-deep-equal@3.1.3:
@@ -3165,6 +3169,18 @@ packages:
 
   ws@8.21.0:
     resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -4665,6 +4681,12 @@ snapshots:
       shebang-command: 2.0.0
       which: 2.0.2
 
+  cross-spawn@7.1.2:
+    dependencies:
+      path-key: 3.1.1
+      shebang-command: 2.0.0
+      which: 2.0.2
+
   csstype@3.2.3: {}
 
   damerau-levenshtein@1.0.8: {}
@@ -5198,10 +5220,10 @@ snapshots:
 
   expect-type@1.3.0: {}
 
-  extension-create@4.4.2:
+  extension-create@4.4.4:
     dependencies:
       axios: 1.20.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       fflate: 0.8.3
       go-git-it: 5.1.5
       pintor: 0.3.0
@@ -5210,7 +5232,7 @@ snapshots:
       - debug
       - supports-color
 
-  extension-develop@4.4.2(@swc/helpers@0.5.21)(svelte@5.56.6(@typescript-eslint/types@8.71.1))(typescript@6.0.2)(webpack@5.108.4(postcss@8.5.23)):
+  extension-develop@4.4.4(@swc/helpers@0.5.21)(svelte@5.56.6(@typescript-eslint/types@8.71.1))(typescript@6.0.2)(webpack@5.108.4(postcss@8.5.23)):
     dependencies:
       '@babel/core': 7.29.7
       '@babel/preset-typescript': 7.29.7(@babel/core@7.29.7)
@@ -5224,7 +5246,7 @@ snapshots:
       browser-extension-manifest-fields: 3.0.3
       case-sensitive-paths-webpack-plugin: 2.4.0
       content-security-policy-parser: 0.6.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       dotenv: 18.0.3
       es-module-lexer: 3.0.2
       extension-from-store: 0.2.5
@@ -5249,7 +5271,7 @@ snapshots:
       webextension-polyfill: 0.12.0
       webpack-merge: 6.0.1
       webpack-target-webextension: 2.1.3(webpack@5.108.4(postcss@8.5.23))
-      ws: 8.21.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - '@module-federation/runtime-tools'
       - '@swc/helpers'
@@ -5268,9 +5290,9 @@ snapshots:
     dependencies:
       fflate: 0.8.3
 
-  extension-install@4.4.2:
+  extension-install@4.4.4:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       pintor: 0.3.0
 
   fast-deep-equal@3.1.3: {}
@@ -6559,6 +6581,8 @@ snapshots:
   word-wrap@1.2.5: {}
 
   ws@8.21.0: {}
+
+  ws@8.23.1: {}
 
   yallist@3.1.1: {}
 

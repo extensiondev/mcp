@@ -105,8 +105,8 @@
     "@modelcontextprotocol/server": "^2.4.0",
     "acorn": "^8.19.0",
     "cross-spawn": "^7.0.6",
-    "extension-create": "4.4.2",
-    "extension-install": "4.4.2",
+    "extension-create": "4.4.4",
+    "extension-install": "4.4.4",
     "ws": "^8.20.0"
   },
   "devDependencies": {
@@ -118,7 +118,7 @@
     "@types/ws": "^8.18.1",
     "eslint": "^10.7.0",
     "eslint-config-auditor": "^3.0.0",
-    "extension-develop": "4.4.2",
+    "extension-develop": "4.4.4",
     "globals": "^17.7.0",
     "typescript": "6.0.2",
     "vitest": "^4.1.11"
