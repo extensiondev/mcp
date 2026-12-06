@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 
 import { describe, it, expect, afterEach, vi } from "vitest";
 
-import { runExtensionCli, runPackageInstall, spawnExtensionCli, type SpawnedCli } from "../lib/exec";
+import { lineBreakRefusal, runExtensionCli, runPackageInstall, spawnExtensionCli, type SpawnedCli } from "../lib/exec";
 
 
 const cleanups: Array<() => void> = [];
@@ -42,6 +42,74 @@ afterEach(() => {
 });
 
 const posixOnly = process.platform === "win32" ? it.skip : it;
+
+function nodeLauncher(dir: string, name: string, script: string): string {
+  const launcher = path.join(dir, process.platform === "win32" ? `${name}.cmd` : name);
+
+  fs.writeFileSync(
+    launcher,
+    process.platform === "win32" ? `@"${process.execPath}" "${script}" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`,
+    { mode: 0o755 },
+  );
+
+  return launcher;
+}
+
+function argvEcho(dir: string): string {
+  const script = path.join(dir, "argv.cjs");
+
+  fs.writeFileSync(script, "process.stdout.write(JSON.stringify(process.argv.slice(2)));\n");
+
+  return script;
+}
+
+function projectWithEngine(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-exec-engine-"));
+  const engineDir = path.join(dir, "node_modules", "extension");
+  const binDir = path.join(dir, "node_modules", ".bin");
+
+  fs.mkdirSync(engineDir, { recursive: true });
+  fs.mkdirSync(binDir, { recursive: true });
+  fs.writeFileSync(path.join(engineDir, "package.json"), JSON.stringify({ name: "extension", bin: { extension: "argv.cjs" } }));
+  nodeLauncher(binDir, "extension", argvEcho(engineDir));
+  cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  return dir;
+}
+
+describe("arguments that cmd.exe would reparse", () => {
+  it("hands a project's engine a multi-line expression and shell characters exactly as given", async () => {
+    const project = projectWithEngine();
+    const args = ["eval", "const a = 1;\nconst b = \"x & y\";\r\na + b", project, "--context", "background"];
+
+    const result = await runExtensionCli(args, { cwd: project, timeoutMs: 10_000 });
+
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual(args);
+  });
+
+  it("passes a workspace member's folder name to the package manager as one argument", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-exec-install-"));
+    cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const manager = nodeLauncher(dir, "fake-pm", argvEcho(dir));
+    const args = ["install", "--ignore-scripts", "--filter", "{apps/a & b (c) ^d}..."];
+
+    const result = await runPackageInstall(manager, args, { cwd: dir, timeoutMs: 10_000 });
+
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.output)).toEqual(args);
+  });
+
+  it("refuses a line break before starting a Windows batch file, and nowhere else", () => {
+    const multiLine = ["eval", "1\n+ 1"];
+
+    expect(lineBreakRefusal("npx", multiLine, "win32")).toMatch(/line break.*cmd\.exe.*one line/);
+    expect(lineBreakRefusal("C:\\proj\\node_modules\\.bin\\extension.CMD", ["eval", "1\r+ 1"], "win32")).toMatch(/line break/);
+    expect(lineBreakRefusal("C:\\proj\\node_modules\\.bin\\extension.cmd", ["eval", "1 + 1"], "win32")).toBeNull();
+    expect(lineBreakRefusal("C:\\nodejs\\node.exe", multiLine, "win32")).toBeNull();
+    expect(lineBreakRefusal("npx", multiLine, "linux")).toBeNull();
+  });
+});
 
 describe("spawnExtensionCli detach contract", () => {
   posixOnly("gives the child file-backed stdio, not pipes", async () => {

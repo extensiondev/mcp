@@ -60,11 +60,21 @@ export function cachedPinnedEngineBin(version: string): string | null {
   const engine = readJson(path.join(engineDir, "package.json"));
   if (!engine || engine.name !== "extension" || engine.version !== version) return null;
 
-  const bins = engine.bin;
+  return engineEntry(engineDir);
+}
+
+export function engineEntry(engineDir: string): string | null {
+  const bins = readJson(path.join(engineDir, "package.json"))?.bin;
   const relative = typeof bins === "string" ? bins : (bins as Record<string, unknown> | undefined)?.extension;
   if (typeof relative !== "string") return null;
 
   const bin = path.resolve(engineDir, relative);
 
   return fs.existsSync(bin) ? bin : null;
+}
+
+export function bundledNpxCli(): string | null {
+  const cli = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+
+  return fs.existsSync(cli) ? cli : null;
 }

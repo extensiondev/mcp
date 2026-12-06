@@ -20,7 +20,7 @@ import {
   resolveEngineOverride,
 } from "./engine-override";
 import { envelope } from "./envelope";
-import { cachedPinnedEngineBin } from "./npx-cache";
+import { bundledNpxCli, cachedPinnedEngineBin, engineEntry } from "./npx-cache";
 import { kernelProcessParents } from "./process-identity";
 
 import { devDependencies } from "../../package.json";
@@ -149,11 +149,13 @@ export function describeExtensionInvocation(projectDir?: string): string {
   const override = resolveEngineOverride();
   if (override) return describeEngineOverride(override);
 
-  const { command, prefixArgs, pinnedVersion } = resolveExtensionInvocation(projectDir);
+  const { command, prefixArgs, pinnedVersion, ownProject } = resolveExtensionInvocation(projectDir);
 
   if (pinnedVersion) {
     return `extension@${pinnedVersion} from the npm cache at ${prefixArgs[0]} (this server's pinned engine; the project has no node_modules/.bin/extension)`;
   }
+
+  if (ownProject) return `${command} ${prefixArgs.join(" ")} (the project's own Extension.js)`;
 
   return prefixArgs.length
     ? `${command} ${prefixArgs.join(" ")} (this server's pinned engine; the project has no node_modules/.bin/extension)`
@@ -165,6 +167,15 @@ export interface ExtensionInvocation {
   prefixArgs: string[];
   refusal?: string;
   pinnedVersion?: string;
+  ownProject?: boolean;
+}
+
+export function lineBreakRefusal(command: string, args: string[], platform: NodeJS.Platform = process.platform): string | null {
+  if (platform !== "win32") return null;
+  if (!/\.(cmd|bat)$/i.test(command) && command !== "npx") return null;
+  if (!args.some((arg) => /[\r\n]/.test(arg))) return null;
+
+  return "An argument to Extension.js holds a line break, and on this Windows host the engine can only start through cmd.exe, which cannot pass one. Put the value on one line, or install extension in the project so this server runs it with Node directly.";
 }
 
 export function resolveExtensionInvocation(projectDir?: string): ExtensionInvocation {
@@ -187,7 +198,9 @@ export function resolveExtensionInvocation(projectDir?: string): ExtensionInvoca
     try {
       fs.accessSync(bin, fs.constants.X_OK);
 
-      return { command: bin, prefixArgs: [] };
+      const entry = process.platform === "win32" ? engineEntry(path.join(projectDir, "node_modules", "extension")) : null;
+
+      return entry ? { command: process.execPath, prefixArgs: [entry], ownProject: true } : { command: bin, prefixArgs: [] };
     } catch {
     }
   }
@@ -195,6 +208,9 @@ export function resolveExtensionInvocation(projectDir?: string): ExtensionInvoca
   const version = pinnedCliVersion();
   const cached = cachedPinnedEngineBin(version);
   if (cached) return { command: process.execPath, prefixArgs: [cached], pinnedVersion: version };
+
+  const npxCli = process.platform === "win32" ? bundledNpxCli() : null;
+  if (npxCli) return { command: process.execPath, prefixArgs: [npxCli, `extension@${version}`] };
 
   return { command: "npx", prefixArgs: [`extension@${version}`] };
 }
@@ -220,7 +236,9 @@ export function runExtensionCli(
   args: string[],
   options?: { cwd?: string; timeoutMs?: number; leaveRunning?: (pid: number) => boolean; onSpawn?: (pid: number) => void },
 ): Promise<CliResult> {
-  const { command, prefixArgs, refusal } = resolveExtensionInvocation(options?.cwd);
+  const invocation = resolveExtensionInvocation(options?.cwd);
+  const { command, prefixArgs } = invocation;
+  const refusal = invocation.refusal ?? lineBreakRefusal(command, args);
 
   return new Promise((resolve, reject) => {
     if (refusal) {
@@ -366,7 +384,6 @@ export function runPackageInstall(
         cwd: options.cwd,
         stdio: ["ignore", fd, fd],
         env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" },
-        shell: process.platform === "win32",
         windowsHide: true,
       });
     } catch (err) {
@@ -446,9 +463,11 @@ export function spawnExtensionCli(
   args: string[],
   options?: { cwd?: string; projectDir?: string; env?: Record<string, string>; ownEngine?: boolean },
 ): SpawnedCli {
-  const { command, prefixArgs, refusal } = resolveExtensionInvocation(
+  const invocation = resolveExtensionInvocation(
     options?.ownEngine ? undefined : (options?.projectDir ?? options?.cwd),
   );
+  const { command, prefixArgs } = invocation;
+  const refusal = invocation.refusal ?? lineBreakRefusal(command, args);
   const logDir = fs.mkdtempSync(path.join(os.tmpdir(), "extension-mcp-"));
   const logPath = path.join(logDir, "session.log");
   const fd = fs.openSync(logPath, "a");
