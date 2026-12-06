@@ -845,3 +845,71 @@ export function apiUsesIn(file: string, original: string, api: string): ApiUse[]
 
   return uses;
 }
+
+/* @invariant ON A FIREFOX MV2 TARGET chrome.* TAKES CALLBACKS AND RETURNS
+ * undefined, so await chrome.tabs.query(...) or chrome.x.y(...).then(...)
+ * reads undefined there and throws only at run time (ledger 1580). A use is
+ * an await on, or a .then/.catch/.finally read from, a call whose callee is
+ * a member path rooted at chrome (bare or through globalThis, self or
+ * window), at least two names deep, given no function argument, and not one
+ * of the synchronous members. browser.* and an alias such as
+ * globalThis.browser ?? chrome are never flagged. A file the parser refuses
+ * (TypeScript) is read for the await form alone, outside comments.
+ */
+export interface ChromePromiseUse {
+  file: string;
+  line: number;
+  call: string;
+}
+
+const SYNC_MEMBERS = new Set(["getURL", "getManifest", "getMessage", "getUILanguage", "connect", "connectNative", "getViews", "getExtensionTabs", "addListener", "removeListener", "hasListener"]);
+const PROMISE_READS = new Set(["then", "catch", "finally"]);
+const AWAITED_CHROME = /\bawait\s+(?:(?:globalThis|self|window)\s*\.\s*)?chrome\s*\.\s*([A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)+)\s*\(/g;
+
+function chromeCallPath(call: AstNode | undefined): string[] | undefined {
+  if (!call || call.type !== "CallExpression") return undefined;
+  if (list(call.arguments).some((argument) => FUNCTION_TYPES.has(argument.type))) return undefined;
+
+  const callee = node(call.callee);
+  const names = callee ? memberPath(callee) : undefined;
+  if (!names || names[0] !== "chrome" || names.length < 3 || SYNC_MEMBERS.has(names[names.length - 1])) return undefined;
+
+  return names;
+}
+
+export function chromePromiseUsesIn(file: string, source: string): ChromePromiseUse[] {
+  if (!/\bchrome\b/.test(source) || source.length > MAX_PARSE_BYTES) return [];
+
+  const program = parse(source);
+  const uses: ChromePromiseUse[] = [];
+
+  if (!program) {
+    for (const match of source.matchAll(AWAITED_CHROME)) {
+      const names = match[1].split(".").map((name) => name.trim());
+      if (inComment(source, match.index ?? 0) || SYNC_MEMBERS.has(names[names.length - 1])) continue;
+
+      uses.push({ file, line: lineAt(source, match.index ?? 0), call: `chrome.${names.join(".")}` });
+    }
+
+    return uses;
+  }
+
+  const visit = (current: AstNode): void => {
+    let names: string[] | undefined;
+
+    if (current.type === "AwaitExpression") {
+      const awaited = node(current.argument);
+      names = chromeCallPath(awaited?.type === "ChainExpression" ? node(awaited.expression) : awaited);
+    } else if (current.type === "MemberExpression" && PROMISE_READS.has(propertyName(current) ?? "")) {
+      names = chromeCallPath(node(current.object));
+    }
+
+    if (names) uses.push({ file, line: lineAt(source, Number(current.start)), call: names.join(".") });
+
+    for (const child of children(current)) visit(child);
+  };
+
+  visit(program);
+
+  return uses;
+}

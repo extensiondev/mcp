@@ -13,7 +13,7 @@ import { engineManifestView } from "../lib/engine-manifest-view";
 import { CHROMIUM_FAMILY, GECKO_FAMILY, WEBKIT_FAMILY, isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
 import { listTemplates } from "../lib/templates-cache";
 import { envelope, okOrRefusal } from "../lib/envelope";
-import { apiUsesIn, resolveNamespaceAliases, type ApiUse } from "../lib/guarded-api-uses";
+import { apiUsesIn, chromePromiseUsesIn, resolveNamespaceAliases, type ApiUse, type ChromePromiseUse } from "../lib/guarded-api-uses";
 import { droppedRuntimePages } from "../lib/dropped-runtime-pages";
 import { icon128Fix } from "../lib/store-review";
 import { geckoIdWarning, proposedGeckoId } from "../lib/firefox-addon-id";
@@ -697,6 +697,14 @@ export async function handler(args: {
     return uses;
   };
 
+  let chromePromiseUses: ChromePromiseUse[] | undefined;
+
+  const chromePromiseUsesOnce = (): ChromePromiseUse[] => {
+    chromePromiseUses ??= [...scan.sources].flatMap(([file, src]) => chromePromiseUsesIn(path.relative(projectRoot, file) || file, src));
+
+    return chromePromiseUses;
+  };
+
   if (scan.capped) {
     result.warnings.push(
       `The permission scan read ${scan.filesRead} source files and stopped at its cap, so files it did not reach were not checked for undeclared chrome.* APIs. Validate a narrower projectPath, or move unrelated code out of the manifest's tree.`,
@@ -1074,6 +1082,17 @@ export async function handler(args: {
         const root = unguarded[0].namespace;
         issues.push(
           `Code calls ${named(unguarded)} at ${where(unguarded)} but ${gap}. An unguarded call crashes this target at runtime. Guard it (${root}.${api}?.method(...), if (${root}.${api}), typeof ${root}.${api} !== "undefined", or '${api}' in ${root}), or grant ${grantPhrase(api)} to this target too.${menusNote}`,
+        );
+      }
+    }
+
+    if (isFirefox && (effective.manifest_version as number) === 2) {
+      const promised = chromePromiseUsesOnce();
+
+      if (promised.length) {
+        const at = promised.slice(0, 5).map((use) => `${use.call} at ${use.file}:${use.line}`).join(", ") + (promised.length > 5 ? `, and ${promised.length - 5} more` : "");
+        result.warnings.push(
+          `${browser}: this target builds as manifest_version 2, where chrome.* takes callbacks and returns undefined, so awaiting it or calling .then on it fails at run time: ${at}. Call browser.* there (it returns promises), or bind const api = globalThis.browser ?? chrome and await api.*.`,
         );
       }
     }

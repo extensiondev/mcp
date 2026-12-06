@@ -82,6 +82,25 @@ describe("references are checked in each requested browser's view", () => {
   });
 });
 
+describe("a Firefox MV2 target is told that chrome.* there takes callbacks", () => {
+  it("flags awaiting chrome.* or reading .then from it and names browser.*, never on Chromium, browser.* or an alias", async () => {
+    const dir = project({ "chromium:manifest_version": 3, "firefox:manifest_version": 2, name: "F", version: "1.0.0" });
+    const lines = [
+      "const [tab] = await chrome.tabs.query({active: true});",
+      "chrome.storage.local.get('n').then(console.log);",
+      "chrome.tabs.query({}, (tabs) => tabs);",
+      "const url = await chrome.runtime.getURL('x.html');",
+      "const api = globalThis.browser ?? chrome; await api.tabs.query({}); await browser.tabs.query({});",
+      "// await chrome.tabs.create({});",
+    ];
+    fs.writeFileSync(path.join(dir, "src", "popup.js"), lines.join("\n"));
+    const flagged = (await validate(dir, ["chrome", "firefox"])).value.warnings.filter((w: string) => w.includes("returns undefined"));
+    expect(flagged).toHaveLength(1);
+    expect(flagged[0]).toMatch(/^firefox: .*chrome\.tabs\.query at src\/popup\.js:1, chrome\.storage\.local\.get at src\/popup\.js:2\. Call browser\.\*/);
+    expect(flagged[0]).toContain("globalThis.browser ?? chrome");
+  });
+});
+
 describe("an unknown browser is refused, an empty list is the default list", () => {
   const MV3 = { manifest_version: 3, name: "x", version: "1.0.0" };
 
