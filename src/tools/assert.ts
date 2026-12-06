@@ -129,7 +129,7 @@ export const schema = {
         type: "array",
         items: { type: "object" },
         description:
-          "Each { assert: {id}, ...args }: background-worker-booted; surface-rendered {surface, selector?, minNodes?}; content-script-injected {url}; storage-key-present {key, area?, equals?, context?}; console-errors-empty {context?, since?, ignore?}; page-world-clean {url, pageGlobals?}; no-outside-requests {allow?, durationMs?}.",
+          "Each {assert:\"id\",...args}: background-worker-booted; surface-rendered {surface, selector?, minNodes?}; content-script-injected {url}; storage-key-present {key, area?, equals?, context?}; console-errors-empty {context?, since?, ignore?}; page-world-clean {url, pageGlobals?}; no-outside-requests {allow?, durationMs?}.",
       },
       browser: SESSION_BROWSER,
       timeout: CALL_TIMEOUT,

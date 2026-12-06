@@ -18,7 +18,7 @@ import {
   writeManifest,
 } from "./assert-page-world-harness";
 
-const { schema } = await import("../tools/assert");
+const { schema, parseClauses } = await import("../tools/assert");
 const { SESSION_PROJECT_PATH } = await import("../lib/common-schema");
 const { schema: doctorSchema } = await import("../tools/doctor");
 
@@ -39,6 +39,14 @@ describe("the extension_assert description names both session kinds and which ch
   it("names not ready beside inconclusive, as a precondition rather than a platform limit", () => {
     expect(schema.description).toMatch(/not ready \(a precondition\) or inconclusive/);
     expect(schema.description).not.toMatch(/cannot cover the question today/);
+  });
+
+  it("shows expect's assert as the string id the parser takes, not an object (ledger 1566)", () => {
+    const shown = /^Each \{assert:("[^"]+"),\.\.\.args\}/.exec(schema.inputSchema.properties.expect.description)?.[1];
+
+    expect(typeof JSON.parse(shown ?? "null")).toBe("string");
+    expect(parseClauses([{ assert: "background-worker-booted" }]).issues).toEqual([]);
+    expect(parseClauses([{ assert: { id: "background-worker-booted" } }]).issues).not.toEqual([]);
   });
 
   it("keeps the shared projectPath and doctor wording off a dev-only session", () => {
