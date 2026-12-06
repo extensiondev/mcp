@@ -68,6 +68,12 @@ export async function startFakeChrome(
 
       if (answered === HANG) return;
 
+      if (answered && typeof answered === "object" && "cdpError" in answered) {
+        socket.send(JSON.stringify({ id: message.id, error: { code: -32000, message: String((answered as { cdpError: unknown }).cdpError) }, ...(message.sessionId ? { sessionId: message.sessionId } : {}) }));
+
+        return;
+      }
+
       socket.send(JSON.stringify({ id: message.id, result: answered ?? {}, ...(message.sessionId ? { sessionId: message.sessionId } : {}) }));
     });
   });

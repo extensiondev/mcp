@@ -332,8 +332,12 @@ function captureFailure(outcome: CaptureOutcome & { ok: false }, url: string, be
   return refuse(
     outcome.timedOut ? "capture-timeout" : "capture-failed",
     outcome.timedOut ? "E_CAPTURE_TIMEOUT" : "E_CAPTURE_FAILED",
-    `The browser did not hand back an image of ${url}: ${outcome.message}`,
-    outcome.tiled
+    /metrics override/i.test(outcome.message)
+      ? `${url} is open in a toolbar popup window, which the browser will not resize, so no store-size image was made.`
+      : `The browser did not hand back an image of ${url}: ${outcome.message}`,
+    /metrics override/i.test(outcome.message)
+      ? `A toolbar popup window keeps its own size, so it cannot be laid out at a store's screenshot size. Capture it without store for the popup as it is, or render it in a tab of its own with extension_open {surface: "popup", asTab: true} (that copy has no activeTab grant from a click) and capture that tab with store.`
+      : outcome.tiled
       ? `Open the page fresh in a tab of its own with extension_open {url: "${url}", newTab: true}, which lays it out at the asked size, and capture that tab.`
       : outcome.timedOut && behindWindow?.tried && !behindWindow.shown && behindWindow.popupWindow
       ? "The page is the toolbar popup the person opened and it did not paint within the budget; it closes when it loses focus. Ask the person to keep it open (click the toolbar icon again if it closed) and retry, or retry with a larger timeout. Do not reopen it with extension_open: that renders a separate copy in a tab without the activeTab grant from the click."
