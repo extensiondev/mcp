@@ -40,9 +40,9 @@ export const schema = {
         enum: [...ELEMENT_ACTIONS],
         description: "click (a real mouse press), fill, text, wait (until visible); move, press, release, type, key, scroll send trusted input.",
       },
-      selector: { type: "string", description: "CSS selector matching exactly one element (the point for input actions; focused before type and key)." },
+      selector: { type: "string", description: "CSS selector of exactly one element; the input point, focused before type and key." },
       value: { type: "string", description: "fill: the value to set." },
-      x: { type: "number", description: "press, release, scroll: the point's x in CSS pixels of the viewport, when no selector." },
+      x: { type: "number", description: "press, release, scroll: viewport x in CSS pixels, when no selector." },
       y: { type: "number", description: "The point's y, with x." },
       points: {
         type: "array",
@@ -53,8 +53,8 @@ export const schema = {
       text: { type: "string", description: "type: the characters, one key down and up each; a newline is Enter." },
       key: { type: "string", description: "key: a key name (Enter, Escape, Tab, ArrowDown, F5) or one character." },
       modifiers: { type: "array", items: { type: "string", enum: [...MODIFIERS] }, description: "Modifiers held during the input." },
-      deltaX: { type: "number", description: "scroll: wheel delta in CSS pixels (positive scrolls right)." },
-      deltaY: { type: "number", description: "scroll: wheel delta in CSS pixels (positive scrolls down)." },
+      deltaX: { type: "number", description: "scroll: CSS pixels, positive right." },
+      deltaY: { type: "number", description: "scroll: CSS pixels, positive down." },
       context: {
         type: "string",
         enum: [...EXTENSION_PAGE_CONTEXTS],

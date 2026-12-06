@@ -7,7 +7,7 @@
       "name": "extension_analyze",
       "tier": "see",
       "group": "extras",
-      "description": "Analyze a built extension in dist/{browser}: total and shippable size, entry points, permissions and store checks. Answers sizes, reviewRisks and storeReadiness for what extension_build wrote; extension_builds_read and extension_builds_act cover builds on extension.dev. On a dev build it adds a note to run extension_build first.",
+      "description": "Analyze what extension_build wrote to dist/{browser}. Answers total and shippable sizes, entry points, permissions, reviewRisks and storeReadiness; extension_builds_read and extension_builds_act cover builds on extension.dev. A dev build gets a note to run extension_build first.",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras",
       "samplePrompt": "What is in the built extension and is anything too big for the store?",
       "readOnly": true,
@@ -20,7 +20,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "The extension's folder (manifest.json or package.json)."
+          "description": "Folder with manifest.json or package.json."
         },
         {
           "name": "browser",
@@ -34,7 +34,7 @@
           "type": "\"summary\" | \"tree\" | \"json\"",
           "required": false,
           "default": "summary",
-          "description": "Accepted for compatibility; every value answers the same."
+          "description": "Ignored; kept for compatibility."
         }
       ]
     },
@@ -68,13 +68,13 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'{workspace}/{project}' login to use when several are stored."
+          "description": "Stored '{workspace}/{project}' login, if several."
         },
         {
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -123,7 +123,7 @@
           "type": "\"revoke\"",
           "required": false,
           "default": "revoke",
-          "description": "revoke: one approval granted by mistake."
+          "description": "revoke: one approval."
         },
         {
           "name": "approvalId",
@@ -135,13 +135,13 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'{workspace}/{project}' login to use when several are stored."
+          "description": "Stored '{workspace}/{project}' login, if several."
         },
         {
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -162,7 +162,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "expect",
@@ -174,7 +174,7 @@
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         },
         {
           "name": "timeout",
@@ -245,13 +245,13 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while it answers pending, since many clients end a tool call at about 120 s."
+          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at about 120 s."
         },
         {
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -285,7 +285,7 @@
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -327,7 +327,7 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "true confirms a delete of more than one item in one call."
+          "description": "true allows deleting several items in one call."
         }
       ]
     },
@@ -335,7 +335,7 @@
       "name": "extension_browsers_read",
       "tier": "browsers",
       "group": "extras",
-      "description": "Find the browsers Extension.js launches: detect scans system and managed ones, list reads the managed cache. Answers each browser with its path and version; extension_browsers_install installs or removes managed ones.",
+      "description": "Find the browsers Extension.js launches, system and managed. Answers each browser with its path and version; extension_browsers_install installs or removes managed ones.",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras",
       "samplePrompt": "Which browsers are installed here?",
       "readOnly": true,
@@ -376,7 +376,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "The extension's folder (manifest.json or package.json)."
+          "description": "Folder with manifest.json or package.json."
         },
         {
           "name": "browser",
@@ -431,7 +431,7 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "Build despite manifest errors, which otherwise refuse the build; validation is skipped, so none are reported."
+          "description": "Build despite manifest errors; none are reported."
         },
         {
           "name": "outDir",
@@ -556,19 +556,19 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'{workspace}/{project}' login to use when several are stored."
+          "description": "Stored '{workspace}/{project}' login, if several."
         },
         {
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); the hosted server waits at most 45 and says so in warnings."
+          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); hosted waits at most 45 and warns."
         },
         {
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -620,13 +620,13 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'{workspace}/{project}' login to use when several are stored."
+          "description": "Stored '{workspace}/{project}' login, if several."
         },
         {
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -634,7 +634,7 @@
       "name": "extension_builds_read",
       "tier": "platform",
       "group": "platform",
-      "description": "Read builds made on extension.dev: list recent ones, get one, or read its logs. Answers rows with env and the channels holding each; extension_builds_download saves a verified package, extension_builds_act rebuilds, extension_build and extension_analyze work on this machine.",
+      "description": "Read builds made on extension.dev. Answers rows with env and the channels holding each, or a build's logs; extension_builds_download saves a verified package, extension_builds_act rebuilds, extension_build and extension_analyze work on this machine.",
       "gate": "the server started with --features=local,platform, and a login",
       "samplePrompt": "Why did the last build fail? Show me the Firefox log",
       "readOnly": true,
@@ -678,19 +678,19 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'{workspace}/{project}' login to use when several are stored."
+          "description": "Stored '{workspace}/{project}' login, if several."
         },
         {
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "get: seconds to wait for a build's verdict (a rebuild or a push); list: for its newest build, 0 to 600 (omitted: 0); the hosted server waits at most 45 and says so in warnings."
+          "description": "get: seconds to wait for a build's verdict (a rebuild or a push); list: for its newest build, 0 to 600 (omitted: 0); hosted waits at most 45 and warns."
         },
         {
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -746,7 +746,7 @@
       "name": "extension_dev",
       "tier": "run",
       "group": "local",
-      "description": "Run the extension in a browser with the dev build and hot reload while it is edited. Answers ready.status; ready.status \"ready\" means nothing else to call. Pick extension_start for the build as it ships; extension_open acts inside this session. extension_reload forces a reload, extension_wait waits for a rebuild and extension_stop ends the session. Safari needs macOS.",
+      "description": "Run the dev build in a browser with hot reload while it is edited. Answers ready.status; ready.status \"ready\" means nothing else to call. Pick extension_start for the build as it ships; extension_open acts inside this session. extension_reload forces a reload, extension_wait waits for a rebuild and extension_stop ends the session. Safari needs macOS.",
       "gate": "none",
       "samplePrompt": "Run my extension in Chrome and let me act on it",
       "readOnly": false,
@@ -759,7 +759,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "The extension's folder (manifest.json or package.json)."
+          "description": "Folder with manifest.json or package.json."
         },
         {
           "name": "browser",
@@ -779,7 +779,7 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "Start the dev server without launching a browser."
+          "description": "Dev server only, no browser."
         },
         {
           "name": "polyfill",
@@ -834,7 +834,7 @@
           "name": "headless",
           "type": "boolean",
           "required": false,
-          "description": "true: headless; false: a visible window; omitted: env decides."
+          "description": "false shows a window; omitted, the env decides."
         },
         {
           "name": "appName",
@@ -907,7 +907,7 @@
           "name": "idleMinutes",
           "type": "number",
           "required": false,
-          "description": "Idle minutes before it ends itself; 0 never; default 30 headless."
+          "description": "Minutes idle before it ends; 0 never; default 30 headless."
         }
       ]
     },
@@ -941,7 +941,7 @@
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -976,7 +976,7 @@
       "name": "extension_dom_snapshot",
       "tier": "see",
       "group": "local",
-      "description": "Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or visible interactive elements with selectors; extension_inspect answers a web page in depth, extension_element_act acts, extension_eval runs code, extension_logs_read has console history.",
+      "description": "Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or visible interactive elements with selectors; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history.",
       "gate": "a dev session, which carries control unless started with allowControl: false",
       "samplePrompt": "Snapshot the popup and tell me what it rendered",
       "readOnly": true,
@@ -989,7 +989,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "tab",
@@ -1013,7 +1013,7 @@
           "name": "targetId",
           "type": "string",
           "required": false,
-          "description": "Page targetId (extension_open, extension_dom_snapshot listTargets); wins over url."
+          "description": "Page targetId (extension_open, listTargets); wins over url."
         },
         {
           "name": "listTargets",
@@ -1034,7 +1034,7 @@
           "type": "\"content\" | \"page\" | \"popup\" | \"options\" | \"side-panel\" | \"devtools\" | \"newtab\" | \"history\" | \"bookmarks\"",
           "required": false,
           "default": "content",
-          "description": "A closed surface is opened first (as extension_open does); the answer then says opened: true."
+          "description": "A closed surface is opened first (opened: true)."
         },
         {
           "name": "include",
@@ -1062,7 +1062,7 @@
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         },
         {
           "name": "timeout",
@@ -1076,7 +1076,7 @@
       "name": "extension_element_act",
       "tier": "act",
       "group": "local",
-      "description": "Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, with no caller code and no allowEval. Answers the element's state after the act; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only.",
+      "description": "Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, without code or allowEval. Answers the element's state after; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only.",
       "gate": "a live Chromium dev or start session with its debug port; no allowEval",
       "samplePrompt": "Click the Save button in the popup",
       "readOnly": false,
@@ -1089,7 +1089,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "action",
@@ -1102,7 +1102,7 @@
           "name": "selector",
           "type": "string",
           "required": false,
-          "description": "CSS selector matching exactly one element (the point for input actions; focused before type and key)."
+          "description": "CSS selector of exactly one element; the input point, focused before type and key."
         },
         {
           "name": "value",
@@ -1114,7 +1114,7 @@
           "name": "x",
           "type": "number",
           "required": false,
-          "description": "press, release, scroll: the point's x in CSS pixels of the viewport, when no selector."
+          "description": "press, release, scroll: viewport x in CSS pixels, when no selector."
         },
         {
           "name": "y",
@@ -1156,13 +1156,13 @@
           "name": "deltaX",
           "type": "number",
           "required": false,
-          "description": "scroll: wheel delta in CSS pixels (positive scrolls right)."
+          "description": "scroll: CSS pixels, positive right."
         },
         {
           "name": "deltaY",
           "type": "number",
           "required": false,
-          "description": "scroll: wheel delta in CSS pixels (positive scrolls down)."
+          "description": "scroll: CSS pixels, positive down."
         },
         {
           "name": "context",
@@ -1180,7 +1180,7 @@
           "name": "targetId",
           "type": "string",
           "required": false,
-          "description": "Page targetId (extension_open, extension_dom_snapshot listTargets); wins over url."
+          "description": "Page targetId (extension_open, listTargets); wins over url."
         },
         {
           "name": "handle",
@@ -1192,7 +1192,7 @@
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         },
         {
           "name": "timeout",
@@ -1219,7 +1219,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "action",
@@ -1232,7 +1232,7 @@
           "name": "selector",
           "type": "string",
           "required": false,
-          "description": "CSS selector matching exactly one element (the point for input actions; focused before type and key)."
+          "description": "CSS selector of exactly one element."
         },
         {
           "name": "context",
@@ -1250,13 +1250,13 @@
           "name": "targetId",
           "type": "string",
           "required": false,
-          "description": "Page targetId (extension_open, extension_dom_snapshot listTargets); wins over url."
+          "description": "Page targetId (extension_open, listTargets); wins over url."
         },
         {
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         },
         {
           "name": "timeout",
@@ -1283,7 +1283,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "expression",
@@ -1295,7 +1295,7 @@
           "name": "context",
           "type": "\"background\" | \"popup\" | \"options\" | \"side-panel\" | \"devtools\" | \"newtab\" | \"history\" | \"bookmarks\" | \"content\" | \"page\"",
           "required": false,
-          "description": "Default page on a Chromium MV3 session, else background; a closed surface is opened first (as extension_open does)."
+          "description": "Default page on a Chromium MV3 session, else background; a closed surface is opened first."
         },
         {
           "name": "url",
@@ -1313,20 +1313,20 @@
           "name": "targetId",
           "type": "string",
           "required": false,
-          "description": "Page targetId (extension_open, extension_dom_snapshot listTargets); wins over url."
+          "description": "Page targetId (extension_open, listTargets); wins over url."
         },
         {
           "name": "observe",
           "type": "boolean | string",
           "required": false,
           "default": false,
-          "description": "true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one."
+          "description": "true adds value.observation (settled controls, text); a surface name picks one."
         },
         {
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         },
         {
           "name": "timeout",
@@ -1359,13 +1359,13 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "The extension's folder (manifest.json or package.json)."
+          "description": "Folder with manifest.json or package.json."
         },
         {
           "name": "feature",
           "type": "\"sidebar\" | \"popup\" | \"options\" | \"content-script\" | \"background\" | \"newtab\" | \"devtools\"",
           "required": true,
-          "description": "Surface to plan; decides the manifest keys and files listed."
+          "description": "Surface to plan."
         },
         {
           "name": "framework",
@@ -1380,7 +1380,7 @@
       "name": "extension_inspect",
       "tier": "see",
       "group": "local",
-      "description": "Inspect a web page or targetId in a running session, first navigating a tab to url when given: its HTML, DOM, console and CSS selector counts, closed shadow roots too. Answers html, dom and console; extension_dom_snapshot answers an extension surface, extension_element_act acts on one element, extension_eval runs code, extension_logs_read answers console history. Firefox: agent bridge, allowEval.",
+      "description": "Inspect a web page or targetId in a running session, navigating a tab to url first if given. Answers html, dom, console and CSS selector counts, closed shadow roots too; extension_dom_snapshot reads an extension surface, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Firefox: agent bridge, allowEval.",
       "gate": "a live dev or start session",
       "samplePrompt": "Read the DOM the content script injected on the cart page, shadow roots included",
       "readOnly": false,
@@ -1393,7 +1393,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "url",
@@ -1405,7 +1405,7 @@
           "name": "targetId",
           "type": "string",
           "required": false,
-          "description": "Page targetId (extension_open, extension_dom_snapshot listTargets); wins over url."
+          "description": "Page targetId (extension_open, listTargets); wins over url."
         },
         {
           "name": "probe",
@@ -1422,13 +1422,13 @@
             "meta",
             "console"
           ],
-          "description": "Sections to answer; fewer sections, a smaller answer."
+          "description": "Sections to answer."
         },
         {
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         },
         {
           "name": "maxBytes",
@@ -1450,7 +1450,7 @@
       "name": "extension_installed_read",
       "tier": "see",
       "group": "extras",
-      "description": "List the extensions installed in a running session's browser, read-only; the project's own row has ownExtension:true. Answers id, name and version per row; extension_doctor diagnoses a session that fails.",
+      "description": "List the extensions installed in a running session's browser. Answers id, name and version per row, ownExtension:true on the project's own; extension_doctor diagnoses a failing session.",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras; a live dev or start session",
       "samplePrompt": "Which extensions are loaded in the dev browser right now?",
       "readOnly": true,
@@ -1463,13 +1463,13 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         }
       ]
     },
@@ -1477,7 +1477,7 @@
       "name": "extension_logs_read",
       "tier": "see",
       "group": "local",
-      "description": "Read a dev session's console from every context in one timeline, or follow:true for live lines after the replayed ones. Answers past events with a seq to poll; extension_inspect and extension_dom_snapshot answer what shows now, extension_element_act acts, extension_eval runs code. Works on a `npx extension dev` run by hand (follow needs --allow-control there); not on extension_start.",
+      "description": "Read a dev session's console from every context in one timeline, replayed, plus live lines with follow. Answers past events with a seq to poll; extension_inspect and extension_dom_snapshot answer what shows now, extension_element_act acts, extension_eval runs code. Works on a `npx extension dev` run by hand (follow needs --allow-control there); not on extension_start.",
       "gate": "a live dev or start session",
       "samplePrompt": "Show me every log line since the session started, in order",
       "readOnly": true,
@@ -1490,7 +1490,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "browser",
@@ -1547,7 +1547,7 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "Also collect live lines for followMs after the replayed ones."
+          "description": "Also collect live lines for followMs."
         },
         {
           "name": "followMs",
@@ -1582,7 +1582,7 @@
           "name": "manifest",
           "type": "object | string",
           "required": false,
-          "description": "The manifest itself, as an object or JSON text; skips the checks that read files."
+          "description": "The manifest object or JSON text; skips the checks that read files."
         },
         {
           "name": "manifestPath",
@@ -1625,7 +1625,7 @@
       "name": "extension_network_read",
       "tier": "test",
       "group": "extras",
-      "description": "Read the requests a Chromium session makes (status, type, timing) or list its stub rules. Answers the requests seen; extension_network_stub adds rules. Firefox is refused.",
+      "description": "Read a Chromium session's requests (status, type, timing) or its stub rules. Answers the requests seen; extension_network_stub adds rules. Firefox is refused.",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras; a live dev or start session on a Chromium browser",
       "samplePrompt": "Show me every request the page makes, with status and timing",
       "readOnly": true,
@@ -1638,7 +1638,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "action",
@@ -1651,7 +1651,7 @@
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         }
       ]
     },
@@ -1672,14 +1672,14 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "action",
           "type": "\"add\" | \"clear\"",
           "required": false,
           "default": "add",
-          "description": "add: install a rule; clear: take one rule down by ruleId, or every rule with confirm."
+          "description": "add: install a rule; clear: one rule by ruleId, or all with confirm."
         },
         {
           "name": "method",
@@ -1753,7 +1753,7 @@
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         }
       ]
     },
@@ -1761,7 +1761,7 @@
       "name": "extension_open",
       "tier": "act",
       "group": "local",
-      "description": "Open what a user opens, in a running session: a surface, a url, or the toolbar click, a menu item or a shortcut replayed (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. extension_reload reloads, extension_wait waits, extension_stop ends.",
+      "description": "Open what a user opens in a running session: a surface, a url, or a replayed toolbar click, menu item or shortcut (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. extension_reload reloads, extension_wait waits, extension_stop ends.",
       "gate": "a dev session, which carries control unless started with allowControl: false",
       "samplePrompt": "Open the side panel, then trigger the action button",
       "readOnly": false,
@@ -1774,7 +1774,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "surface",
@@ -1792,7 +1792,7 @@
           "name": "menuItemId",
           "type": "string",
           "required": false,
-          "description": "action: replay contextMenus.onClicked for this menu item id instead of the toolbar click (Chromium, over the debug port)."
+          "description": "action: replay contextMenus.onClicked for this item instead of the toolbar click (Chromium debug port)."
         },
         {
           "name": "panel",
@@ -1837,7 +1837,7 @@
           "name": "tab",
           "type": "number",
           "required": false,
-          "description": "With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId: the tab the click is for (default the active tab)."
+          "description": "With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId: the tab the click is for (default active)."
         },
         {
           "name": "asTab",
@@ -1851,13 +1851,13 @@
           "type": "boolean | string",
           "required": false,
           "default": false,
-          "description": "true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one."
+          "description": "true adds value.observation (settled controls, text); a surface name picks one."
         },
         {
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         },
         {
           "name": "timeout",
@@ -1871,7 +1871,7 @@
       "name": "extension_preview_web",
       "tier": "platform",
       "group": "local",
-      "description": "Preview a build in the web emulator; share:true uploads it for share.previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. Builds and probes first. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
+      "description": "Preview a build in the web emulator; share:true uploads it for share.previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
       "gate": "none for the local preview; share:true needs the server started with --features=local,platform, and a login",
       "samplePrompt": "Share this build with my designer",
       "readOnly": false,
@@ -1884,13 +1884,13 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "The extension's folder (manifest.json or package.json)."
+          "description": "Folder with manifest.json or package.json."
         },
         {
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'{workspace}/{project}' login to use when several are stored."
+          "description": "Stored '{workspace}/{project}' login, if several."
         },
         {
           "name": "browser",
@@ -1916,14 +1916,14 @@
           "name": "hostUrl",
           "type": "string",
           "required": false,
-          "description": "Origin of a local preview dev server, used instead of localLink; its preview://build deep link is for developing extension.dev itself."
+          "description": "Origin of a local preview dev server instead of localLink, for developing extension.dev itself."
         },
         {
           "name": "probe",
           "type": "boolean",
           "required": false,
           "default": true,
-          "description": "Check that the preview host or the share link loads the build; false skips it."
+          "description": "Check that the preview host or share link loads the build."
         },
         {
           "name": "open",
@@ -1957,7 +1957,7 @@
       "name": "extension_project_create",
       "tier": "platform",
       "group": "platform",
-      "description": "Create an extension.dev project from a folder (projectPath, uploaded, no push; again: re-seed and rebuild) or a GitHub repo, BEFORE extension_auth_login. The first call answers a URL a signed-in workspace member approves; resume with deviceCode and waitSeconds, the login is stored too. The first build spends one build of the workspace's monthly allowance, build command exactly as stored. extension_create, extension_templates_read and extension_feature_plan work locally.",
+      "description": "Create an extension.dev project from a folder (projectPath, uploaded, no push) or a GitHub repo, BEFORE extension_auth_login. The first call answers a URL a signed-in workspace member approves; resume with deviceCode and waitSeconds, the login is stored too. The first build spends one build of the workspace's monthly allowance, build command exactly as stored. extension_create, extension_templates_read and extension_feature_plan work locally.",
       "gate": "the server started with --features=local,platform",
       "samplePrompt": "Create the extension.dev project for this build under acme",
       "readOnly": false,
@@ -1976,13 +1976,13 @@
           "name": "template",
           "type": "string",
           "required": false,
-          "description": "A template slug extension_templates_read lists, such as 'javascript': the platform copies that template into the new project and keeps it on extension.dev, with no GitHub repository. Instead of repo."
+          "description": "A slug extension_templates_read lists, such as 'javascript', copied into the new project on extension.dev with no GitHub repository. Instead of repo."
         },
         {
           "name": "projectPath",
           "type": "string",
           "required": false,
-          "description": "Folder holding manifest.json, uploaded as it is (absolute or relative to the server cwd; default: the cwd when it holds manifest.json or extension.config.*). node_modules, dist, .git, .extension-dev, .zip, .crx, .xpi, .env*, key files and .gitignore entries stay out; 4 MB zipped at most. On an uploaded project with a login this re-seeds and rebuilds it after an approval; extension_builds_act rebuild rebuilds its stored tree without a new upload."
+          "description": "Folder holding manifest.json, uploaded as is (absolute or relative to the server cwd; default: the cwd when it holds manifest.json or extension.config.*). node_modules, dist, .git, .extension-dev, .zip, .crx, .xpi, .env*, key files and .gitignore entries stay out; 4 MB zipped at most. On an uploaded project with a login, re-seeds and rebuilds after an approval; extension_builds_act rebuild skips the upload."
         },
         {
           "name": "repo",
@@ -2006,7 +2006,7 @@
           "name": "ref",
           "type": "string",
           "required": false,
-          "description": "With repo: the branch, tag or full commit sha to build; default the repo's default branch."
+          "description": "With repo: branch, tag or full commit sha; default the default branch."
         },
         {
           "name": "installationId",
@@ -2018,7 +2018,7 @@
           "name": "displayName",
           "type": "string",
           "required": false,
-          "description": "Human name; pass it only when the person named the project. Omitted, the first build's manifest name becomes the name. Rename later with extension_workspace_configure configure-project."
+          "description": "Human name, only when the person named the project; omitted, the first build's manifest name. Rename later with extension_workspace_configure configure-project."
         },
         {
           "name": "description",
@@ -2030,7 +2030,7 @@
           "name": "installCommand",
           "type": "string",
           "required": false,
-          "description": "Install command; left out, the platform reads it from the project."
+          "description": "Install command; omitted, read from the project."
         },
         {
           "name": "buildCommand",
@@ -2076,7 +2076,7 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while it answers pending, since many clients end a tool call at about 120 s."
+          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at about 120 s."
         },
         {
           "name": "login",
@@ -2095,19 +2095,19 @@
           "name": "newWorkspace",
           "type": "boolean",
           "required": false,
-          "description": "The workspace in project does not exist yet: one approval creates it, owned by the approver, and the project in it."
+          "description": "The workspace in project is new: one approval creates it, owned by the approver, with the project."
         },
         {
           "name": "workspaceName",
           "type": "string",
           "required": false,
-          "description": "With newWorkspace: the workspace's human name, shown on the approval page (default the slug)."
+          "description": "With newWorkspace: its human name, shown on the approval page (default the slug)."
         },
         {
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -2153,7 +2153,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'{workspace}/{project}' login to use when several are stored."
+          "description": "Stored '{workspace}/{project}' login, if several."
         },
         {
           "name": "ttlHours",
@@ -2183,13 +2183,13 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); the hosted server waits at most 45 and says so in warnings."
+          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); hosted waits at most 45 and warns."
         },
         {
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -2217,7 +2217,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'{workspace}/{project}' login to use when several are stored."
+          "description": "Stored '{workspace}/{project}' login, if several."
         },
         {
           "name": "buildId",
@@ -2259,7 +2259,7 @@
           "name": "releaseNotes",
           "type": "string",
           "required": false,
-          "description": "Release notes, markdown. They show on the approval page and on the public What's New of the build this releases, ahead of the store listing's notes."
+          "description": "Markdown, shown on the approval page and the build's public What's New, ahead of the store listing's notes."
         },
         {
           "name": "approvalId",
@@ -2271,13 +2271,13 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); the hosted server waits at most 45 and says so in warnings."
+          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); hosted waits at most 45 and warns."
         },
         {
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -2285,7 +2285,7 @@
       "name": "extension_release_read",
       "tier": "platform",
       "group": "platform",
-      "description": "Read where a project stands on extension.dev: channels, builds, store submissions and reviews, history, rollout and listings. Answers the sections include names. Read-only; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.",
+      "description": "Read a project's channels, builds, stores, history, rollout and listings on extension.dev, read-only. Answers the sections include names; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.",
       "gate": "the server started with --features=local,platform, and a login",
       "samplePrompt": "Was the last Chrome submission approved?",
       "readOnly": true,
@@ -2320,7 +2320,7 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "refresh: seconds to wait for the check, 0 to 600 (omitted: 0); the hosted server waits at most 45 and says so in warnings."
+          "description": "refresh: seconds to wait for the check, 0 to 600 (omitted: 0); hosted waits at most 45 and warns."
         },
         {
           "name": "submissionId",
@@ -2362,7 +2362,7 @@
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -2370,7 +2370,7 @@
       "name": "extension_reload",
       "tier": "act",
       "group": "extras",
-      "description": "Reload a running session's background, or one tab, through the control channel (allowControl); answers once it is back. extension_wait instead waits for the automatic rebuild after an edit; extension_dev and extension_start launch, extension_open opens a surface, extension_stop ends the session.",
+      "description": "Reload a running session's background or one tab over the control channel (allowControl); answers once it is back. extension_wait waits for the rebuild after an edit; extension_dev and extension_start launch, extension_open opens a surface, extension_stop ends the session.",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras; a dev session, which carries control unless started with allowControl: false",
       "samplePrompt": "Reload the extension and confirm the worker came back",
       "readOnly": false,
@@ -2383,7 +2383,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "context",
@@ -2403,13 +2403,13 @@
           "type": "boolean | string",
           "required": false,
           "default": false,
-          "description": "true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one."
+          "description": "true adds value.observation (settled controls, text); a surface name picks one."
         },
         {
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         },
         {
           "name": "timeout",
@@ -2436,13 +2436,13 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         },
         {
           "name": "context",
@@ -2461,7 +2461,7 @@
           "name": "targetId",
           "type": "string",
           "required": false,
-          "description": "Page targetId (extension_open, extension_dom_snapshot listTargets); wins over url."
+          "description": "Page targetId (extension_open, listTargets); wins over url."
         },
         {
           "name": "width",
@@ -2524,7 +2524,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'{workspace}/{project}' login to use when several are stored."
+          "description": "Stored '{workspace}/{project}' login, if several."
         },
         {
           "name": "kind",
@@ -2586,7 +2586,7 @@
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -2607,7 +2607,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'{workspace}/{project}' login to use when several are stored."
+          "description": "Stored '{workspace}/{project}' login, if several."
         },
         {
           "name": "kind",
@@ -2646,7 +2646,7 @@
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -2667,7 +2667,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "The extension's folder (manifest.json or package.json)."
+          "description": "Folder with manifest.json or package.json."
         },
         {
           "name": "browser",
@@ -2748,7 +2748,7 @@
           "name": "idleMinutes",
           "type": "number",
           "required": false,
-          "description": "Idle minutes before it ends itself; 0 never; default 30 headless."
+          "description": "Minutes idle before it ends; 0 never; default 30 headless."
         },
         {
           "name": "profile",
@@ -2796,7 +2796,7 @@
           "name": "headless",
           "type": "boolean",
           "required": false,
-          "description": "true: headless; false: a visible window; omitted: env decides."
+          "description": "false shows a window; omitted, the env decides."
         }
       ]
     },
@@ -2804,7 +2804,7 @@
       "name": "extension_stop",
       "tier": "run",
       "group": "local",
-      "description": "Stop a dev or start session and its browser. Answers the server and browser pid it ended. extension_dev and extension_start launch sessions; extension_reload reloads without ending one; extension_open, extension_wait and the rest need one live. all:true stops every session; across projects it needs confirm.",
+      "description": "Stop a dev or start session and its browser. Answers the server and browser pid it ended. extension_dev and extension_start launch sessions, extension_reload reloads one, extension_open and extension_wait need one live.",
       "gate": "a live dev or start session",
       "samplePrompt": "Stop the running session and close its browser",
       "readOnly": false,
@@ -2817,7 +2817,7 @@
           "name": "projectPath",
           "type": "string",
           "required": false,
-          "description": "Project root; optional when exactly one project has a live session."
+          "description": "Project root; optional with one live project."
         },
         {
           "name": "browser",
@@ -2852,7 +2852,7 @@
       "name": "extension_storage_read",
       "tier": "act",
       "group": "extras",
-      "description": "Read the extension's storage (chrome.storage or browser.storage), with no eval. Answers a key's value or the whole area; extension_storage_write sets, removes or clears. Needs the control channel (on by default).",
+      "description": "Read extension storage without eval. Answers a key's value or the whole area; extension_storage_write sets, removes or clears. Needs the control channel (on by default).",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras; a dev session, which carries control unless started with allowControl: false",
       "samplePrompt": "Read chrome.storage.local and tell me the saved theme",
       "readOnly": true,
@@ -2865,7 +2865,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "action",
@@ -2885,20 +2885,20 @@
           "name": "key",
           "type": "string",
           "required": false,
-          "description": "Key to read; omitted, the whole area."
+          "description": "Key to read."
         },
         {
           "name": "observe",
           "type": "boolean | string",
           "required": false,
           "default": false,
-          "description": "true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one."
+          "description": "true adds value.observation (settled controls, text); a surface name picks one."
         },
         {
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         },
         {
           "name": "timeout",
@@ -2912,7 +2912,7 @@
       "name": "extension_storage_write",
       "tier": "act",
       "group": "extras",
-      "description": "Write the extension's storage (chrome.storage or browser.storage) with no eval: set, remove or clear keys. Answers it read back; extension_storage_read reads. Needs the control channel (on by default).",
+      "description": "Write extension storage without eval: set, remove or clear keys. Answers the area read back; extension_storage_read reads. Needs the control channel (on by default).",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras; a dev session, which carries control unless started with allowControl: false",
       "samplePrompt": "Set settings.theme to dark in chrome.storage.local",
       "readOnly": false,
@@ -2925,7 +2925,7 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "Project root of a running session: extension_dev, extension_start, or `npx extension dev|start` by hand"
+          "description": "Project root of an extension_dev, extension_start or hand-run CLI session."
         },
         {
           "name": "action",
@@ -2970,13 +2970,13 @@
           "type": "boolean | string",
           "required": false,
           "default": false,
-          "description": "true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one."
+          "description": "true adds value.observation (settled controls, text); a surface name picks one."
         },
         {
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         },
         {
           "name": "timeout",
@@ -2990,7 +2990,7 @@
       "name": "extension_submission_read",
       "tier": "platform",
       "group": "platform",
-      "description": "Read a project's store state: preflight answers what each store needs, status the submissions, dry-run a rehearsed submit. extension_approvals_request asks approvals; extension_submit runs them.",
+      "description": "Read a project's store state. Answers preflight, status or a dry run, as action picks; extension_approvals_request asks approvals; extension_submit runs them.",
       "gate": "the server started with --features=local,platform, and a login; dryRun: false, cancel, rollout, release, publish, sync-listing and configure-store need a workspace owner's approval",
       "samplePrompt": "Is my extension ready for the Chrome Web Store?",
       "readOnly": true,
@@ -3010,7 +3010,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'{workspace}/{project}' login to use when several are stored."
+          "description": "Stored '{workspace}/{project}' login, if several."
         },
         {
           "name": "browsers",
@@ -3034,7 +3034,7 @@
           "name": "projectPath",
           "type": "string",
           "required": false,
-          "description": "The extension's folder (manifest.json or package.json)."
+          "description": "Folder with manifest.json or package.json."
         },
         {
           "name": "detail",
@@ -3046,7 +3046,7 @@
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -3054,7 +3054,7 @@
       "name": "extension_submit",
       "tier": "platform",
       "group": "platform",
-      "description": "Submit an extension.dev build to the Chrome, Firefox, Edge and Safari stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_submission_read answers preflight and dry runs, extension_release_read reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.",
+      "description": "Submit an extension.dev build to the browser stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_submission_read answers preflight and dry runs, extension_release_read reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.",
       "gate": "the server started with --features=local,platform, and a login; dryRun: false, cancel, rollout, release, publish, sync-listing and configure-store need a workspace owner's approval",
       "samplePrompt": "Dry run a Chrome and Firefox store submission of the latest build",
       "readOnly": false,
@@ -3068,13 +3068,13 @@
           "type": "\"submit\" | \"sync-listing\" | \"cancel\" | \"rollout\" | \"release\" | \"publish\" | \"review\" | \"configure-store\" | \"connect\" | \"first-submission\" | \"mint-signing\"",
           "required": false,
           "default": "submit",
-          "description": "An act with no approvalId runs nothing and asks the owner's approval, answering its link; submit with dryRun true rehearses; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the platform the key. first-submission: a first Chrome, Edge, Firefox or App Store (Safari) listing. mint-signing (Safari): register the bundle id, mint certificates and profiles."
+          "description": "An act with no approvalId runs nothing and asks the owner's approval, answering its link; submit with dryRun true rehearses; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the platform the key. first-submission: a first listing in any store. mint-signing (Safari): register the bundle id, mint certificates and profiles."
         },
         {
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "'{workspace}/{project}' login to use when several are stored."
+          "description": "Stored '{workspace}/{project}' login, if several."
         },
         {
           "name": "workspace",
@@ -3104,7 +3104,7 @@
           "name": "dryRun",
           "type": "boolean",
           "required": false,
-          "description": "Omitted: submit dry runs, other actions run. true sends nothing: sync-listing answers what it would write, other acts run nothing. false submits once approved and stops at the draft under the default modes."
+          "description": "Omitted: submit dry runs, other actions run. true sends nothing (sync-listing answers what it would write). false submits once approved and stops at the draft under the default modes."
         },
         {
           "name": "projectPath",
@@ -3140,7 +3140,7 @@
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         },
         {
           "name": "store",
@@ -3188,7 +3188,7 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval; status, connect, first-submission: 0; a guided connect: 180); the hosted server waits at most 45 and says so in warnings."
+          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval; status, connect, first-submission: 0; a guided connect: 180); hosted waits at most 45 and warns."
         }
       ]
     },
@@ -3196,7 +3196,7 @@
       "name": "extension_templates_read",
       "tier": "build",
       "group": "local",
-      "description": "Browse the template catalog or read a template's files. Answers slugs with surfaces and framework, or file contents; extension_create makes a project from one, extension_feature_plan plans a surface in an existing project, extension_project_create puts a folder on extension.dev. Slugs: 'javascript' (plain), 'typescript', shadcn 'sidebar-shadcn'; AI templates tag 'ai'.",
+      "description": "Browse the template catalog or read a template's files. Answers slugs with surfaces and framework, or file contents; extension_create makes a project from one, extension_feature_plan plans a surface, extension_project_create puts a folder on extension.dev. Slugs: 'javascript' (plain), 'typescript', shadcn 'sidebar-shadcn'; AI templates tag 'ai'.",
       "gate": "none",
       "samplePrompt": "Which templates have a side panel? Show me the source of the best one",
       "readOnly": true,
@@ -3272,7 +3272,7 @@
       "name": "extension_theme_verify",
       "tier": "see",
       "group": "extras",
-      "description": "Verify a Chrome theme manifest, not an extension's: the colors Chrome paints and the keys it drops. Answers the resolved colors, the discarded keys, the colors a live Chromium session applied and what a person checks; extension_manifest_validate covers extension manifests.",
+      "description": "Verify a Chrome theme manifest, not an extension's. Answers the colors Chrome paints, the keys it drops, the colors a live Chromium session applied and what a person checks; extension_manifest_validate covers extension manifests.",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras",
       "samplePrompt": "Does this theme manifest paint the colors it declares?",
       "readOnly": true,
@@ -3303,7 +3303,7 @@
           "name": "sendBack",
           "type": "string",
           "required": false,
-          "description": "The link the theme editor sent back (source=themes) or its gen_ id: verifies that theme merged into the project's manifest (pass it too, so its name and version stay) and answers the files to write."
+          "description": "The theme editor's send-back link (source=themes) or gen_ id: verifies the theme merged into manifest (pass manifest too, to keep its name and version) and answers the files to write."
         },
         {
           "name": "takeIcons",
@@ -3318,7 +3318,7 @@
       "name": "extension_try",
       "tier": "run",
       "group": "platform",
-      "description": "Run a published extension.dev build in a fresh profile on this machine, no install, and screenshot it. Answers the opened page, its screenshot and the sites and permissions the extension can reach; extension_dev runs a local project. action:'close' ends it. Safari is refused.",
+      "description": "Run a published extension.dev build in a fresh local profile, no install. Answers the opened page, a screenshot and the sites and permissions it can reach; extension_dev runs a local project.",
       "gate": "the server started with --features=local,platform; a public project needs no login, a private one a login for it",
       "samplePrompt": "Try cezaraugusto/rebeccat for me and show me what it does",
       "readOnly": false,
@@ -3370,7 +3370,7 @@
           "name": "idleMinutes",
           "type": "number",
           "required": false,
-          "description": "Idle minutes before it ends itself; 0 never; default 30."
+          "description": "Minutes idle before it ends; 0 never; default 30."
         }
       ]
     },
@@ -3378,7 +3378,7 @@
       "name": "extension_wait",
       "tier": "run",
       "group": "extras",
-      "description": "Wait for a session to be ready, or for: \"rebuild\" for the next compile after an edit. Needed only after wait:false, a ready.status not \"ready\", or noBrowser from extension_dev or extension_start. Answers port, controlPort and the browser debugging port (cdpPort or rdpPort). extension_reload forces a reload, extension_open shows a surface, extension_stop ends the session.",
+      "description": "Wait for a session to be ready, or for the next rebuild. Needed only after wait:false, a ready.status not \"ready\", or noBrowser from extension_dev or extension_start. Answers port, controlPort and cdpPort or rdpPort. extension_reload reloads, extension_open shows a surface, extension_stop ends.",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras; a live dev or start session",
       "samplePrompt": "Wait until the dev session is ready, then tell me the ports",
       "readOnly": true,
@@ -3391,13 +3391,13 @@
           "name": "projectPath",
           "type": "string",
           "required": true,
-          "description": "The extension's folder (manifest.json or package.json)."
+          "description": "Folder with manifest.json or package.json."
         },
         {
           "name": "browser",
           "type": "string",
           "required": false,
-          "description": "Running session's browser; needed when several run."
+          "description": "Session browser if several run."
         },
         {
           "name": "timeoutMs",
@@ -3482,7 +3482,7 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "true confirms a delete of more than one item in one call."
+          "description": "true allows deleting several items in one call."
         },
         {
           "name": "approvalId",
@@ -3506,7 +3506,7 @@
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -3557,13 +3557,13 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while it answers pending, since many clients end a tool call at about 120 s."
+          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at about 120 s."
         },
         {
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -3571,7 +3571,7 @@
       "name": "extension_workspace_read",
       "tier": "platform",
       "group": "platform",
-      "description": "Read the extension.dev workspace: info, projects, usage and settings. Answers the sections asked; extension_workspace_configure changes settings, visibility and environment.",
+      "description": "Read the extension.dev workspace. Answers the sections asked; extension_workspace_configure changes settings, visibility and environment.",
       "gate": "the server started with --features=local,platform, and a login of any project in the workspace; settings and set-visibility need that project's own login; a public visibility needs a workspace owner's approval, and so does a slug rename",
       "samplePrompt": "How many builds has my workspace used this month, and which projects failed their last build?",
       "readOnly": true,
@@ -3585,7 +3585,7 @@
           "type": "\"info\" | \"projects\" | \"usage\" | \"settings\"",
           "required": false,
           "default": "info",
-          "description": "info, projects, usage or settings: the section to answer."
+          "description": "The section to answer."
         },
         {
           "name": "include",
@@ -3609,7 +3609,7 @@
           "name": "api",
           "type": "string",
           "required": false,
-          "description": "Base URL; omitted: EXTENSION_DEV_API_URL, else extension.dev."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     }

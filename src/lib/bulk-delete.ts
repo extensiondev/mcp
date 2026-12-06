@@ -74,5 +74,5 @@ export function oneItemPerCall<T>(answer: T): T {
 export const CONFIRM_INPUT = {
   type: "boolean",
   default: false,
-  description: "true confirms a delete of more than one item in one call.",
+  description: "true allows deleting several items in one call.",
 } as const;

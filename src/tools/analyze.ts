@@ -30,7 +30,7 @@ const COMMAND = "extension_analyze";
 export const schema = {
   name: "extension_analyze",
   description:
-    "Analyze a built extension in dist/{browser}: total and shippable size, entry points, permissions and store checks. Answers sizes, reviewRisks and storeReadiness for what extension_build wrote; extension_builds_read and extension_builds_act cover builds on extension.dev. On a dev build it adds a note to run extension_build first.",
+    "Analyze what extension_build wrote to dist/{browser}. Answers total and shippable sizes, entry points, permissions, reviewRisks and storeReadiness; extension_builds_read and extension_builds_act cover builds on extension.dev. A dev build gets a note to run extension_build first.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -45,7 +45,7 @@ export const schema = {
         type: "string",
         enum: ["summary", "tree", "json"],
         default: "summary",
-        description: "Accepted for compatibility; every value answers the same.",
+        description: "Ignored; kept for compatibility.",
       },
     },
     required: ["projectPath"],

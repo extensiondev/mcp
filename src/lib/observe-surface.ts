@@ -50,7 +50,7 @@ export const OBSERVE_PROPERTY = {
   type: ["boolean", "string"],
   default: false,
   description:
-    "true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one.",
+    "true adds value.observation (settled controls, text); a surface name picks one.",
 };
 
 export type ObserveAsk = { on: false } | { on: true; context?: string; refused?: string };

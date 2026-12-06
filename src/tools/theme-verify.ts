@@ -31,7 +31,7 @@ const SEND_BACK_CODES = { "bad-request": "E_BAD_REQUEST", "not-found": "E_PLATFO
 export const schema = {
   name: "extension_theme_verify",
   description:
-    "Verify a Chrome theme manifest, not an extension's: the colors Chrome paints and the keys it drops. Answers the resolved colors, the discarded keys, the colors a live Chromium session applied and what a person checks; extension_manifest_validate covers extension manifests.",
+    "Verify a Chrome theme manifest, not an extension's. Answers the colors Chrome paints, the keys it drops, the colors a live Chromium session applied and what a person checks; extension_manifest_validate covers extension manifests.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -53,7 +53,7 @@ export const schema = {
       sendBack: {
         type: "string",
         description:
-          "The link the theme editor sent back (source=themes) or its gen_ id: verifies that theme merged into the project's manifest (pass it too, so its name and version stay) and answers the files to write.",
+          "The theme editor's send-back link (source=themes) or gen_ id: verifies the theme merged into manifest (pass manifest too, to keep its name and version) and answers the files to write.",
       },
       takeIcons: {
         type: "boolean",

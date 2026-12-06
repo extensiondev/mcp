@@ -122,7 +122,7 @@ function storedNotes(stored: unknown): string[] {
 export const schema = {
   name: "extension_project_create",
   description:
-    "Create an extension.dev project from a folder (projectPath, uploaded, no push; again: re-seed and rebuild) or a GitHub repo, BEFORE extension_auth_login. The first call answers a URL a signed-in workspace member approves; resume with deviceCode and waitSeconds, the login is stored too. The first build spends one build of the workspace's monthly allowance, build command exactly as stored. extension_create, extension_templates_read and extension_feature_plan work locally.",
+    "Create an extension.dev project from a folder (projectPath, uploaded, no push) or a GitHub repo, BEFORE extension_auth_login. The first call answers a URL a signed-in workspace member approves; resume with deviceCode and waitSeconds, the login is stored too. The first build spends one build of the workspace's monthly allowance, build command exactly as stored. extension_create, extension_templates_read and extension_feature_plan work locally.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -132,11 +132,11 @@ export const schema = {
       },
       template: {
         type: "string",
-        description: "A template slug extension_templates_read lists, such as 'javascript': the platform copies that template into the new project and keeps it on extension.dev, with no GitHub repository. Instead of repo.",
+        description: "A slug extension_templates_read lists, such as 'javascript', copied into the new project on extension.dev with no GitHub repository. Instead of repo.",
       },
       projectPath: {
         type: "string",
-        description: `Folder holding manifest.json, uploaded as it is (absolute or relative to the server cwd; default: the cwd when it holds manifest.json or extension.config.*). ${SOURCE_SKIPPED_FOLDERS.join(", ")}, ${SOURCE_SKIPPED_EXTENSIONS.join(", ")}, .env*, key files and .gitignore entries stay out; 4 MB zipped at most. On an uploaded project with a login this re-seeds and rebuilds it after an approval; extension_builds_act rebuild rebuilds its stored tree without a new upload.`,
+        description: `Folder holding manifest.json, uploaded as is (absolute or relative to the server cwd; default: the cwd when it holds manifest.json or extension.config.*). ${SOURCE_SKIPPED_FOLDERS.join(", ")}, ${SOURCE_SKIPPED_EXTENSIONS.join(", ")}, .env*, key files and .gitignore entries stay out; 4 MB zipped at most. On an uploaded project with a login, re-seeds and rebuilds after an approval; extension_builds_act rebuild skips the upload.`,
       },
       repo: {
         type: "string",
@@ -152,7 +152,7 @@ export const schema = {
       },
       ref: {
         type: "string",
-        description: "With repo: the branch, tag or full commit sha to build; default the repo's default branch.",
+        description: "With repo: branch, tag or full commit sha; default the default branch.",
       },
       installationId: {
         type: "string",
@@ -160,7 +160,7 @@ export const schema = {
       },
       displayName: {
         type: "string",
-        description: "Human name; pass it only when the person named the project. Omitted, the first build's manifest name becomes the name. Rename later with extension_workspace_configure configure-project.",
+        description: "Human name, only when the person named the project; omitted, the first build's manifest name. Rename later with extension_workspace_configure configure-project.",
       },
       description: {
         type: "string",
@@ -168,7 +168,7 @@ export const schema = {
       },
       installCommand: {
         type: "string",
-        description: "Install command; left out, the platform reads it from the project.",
+        description: "Install command; omitted, read from the project.",
       },
       buildCommand: {
         type: "string",
@@ -215,11 +215,11 @@ export const schema = {
       },
       newWorkspace: {
         type: "boolean",
-        description: "The workspace in project does not exist yet: one approval creates it, owned by the approver, and the project in it.",
+        description: "The workspace in project is new: one approval creates it, owned by the approver, with the project.",
       },
       workspaceName: {
         type: "string",
-        description: "With newWorkspace: the workspace's human name, shown on the approval page (default the slug).",
+        description: "With newWorkspace: its human name, shown on the approval page (default the slug).",
       },
       api: API_BASE,
     },

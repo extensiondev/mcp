@@ -42,7 +42,7 @@ const NO_SAMPLE_PAGE = "about:blank";
 export const schema = {
   name: COMMAND,
   description:
-    "Run a published extension.dev build in a fresh profile on this machine, no install, and screenshot it. Answers the opened page, its screenshot and the sites and permissions the extension can reach; extension_dev runs a local project. action:'close' ends it. Safari is refused.",
+    "Run a published extension.dev build in a fresh local profile, no install. Answers the opened page, a screenshot and the sites and permissions it can reach; extension_dev runs a local project.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -76,7 +76,7 @@ export const schema = {
       },
       idleMinutes: {
         ...IDLE_MINUTES_SCHEMA.idleMinutes,
-        description: "Idle minutes before it ends itself; 0 never; default 30.",
+        description: "Minutes idle before it ends; 0 never; default 30.",
       },
     },
     required: ["project"],

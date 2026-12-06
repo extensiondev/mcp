@@ -805,7 +805,7 @@ export function expiredLoginsInWorkspace(project: string, api?: string, nowSecon
 export const PROJECT_TOKEN_INPUT = {
   type: "string",
   description:
-    "'{workspace}/{project}' login to use when several are stored.",
+    "Stored '{workspace}/{project}' login, if several.",
 } as const;
 
 export const LOGIN_STEPS =

@@ -1249,7 +1249,7 @@ async function confirmSurfaceTarget(
 export const schema = {
   name: "extension_open",
   description:
-    "Open what a user opens, in a running session: a surface, a url, or the toolbar click, a menu item or a shortcut replayed (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. extension_reload reloads, extension_wait waits, extension_stop ends.",
+    "Open what a user opens in a running session: a surface, a url, or a replayed toolbar click, menu item or shortcut (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. extension_reload reloads, extension_wait waits, extension_stop ends.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -1266,7 +1266,7 @@ export const schema = {
       },
       menuItemId: {
         type: "string",
-        description: "action: replay contextMenus.onClicked for this menu item id instead of the toolbar click (Chromium, over the debug port).",
+        description: "action: replay contextMenus.onClicked for this item instead of the toolbar click (Chromium debug port).",
       },
       panel: {
         type: "string",
@@ -1304,7 +1304,7 @@ export const schema = {
       tab: {
         type: "number",
         description:
-          "With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId: the tab the click is for (default the active tab).",
+          "With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId: the tab the click is for (default active).",
       },
       asTab: {
         type: "boolean",

@@ -91,7 +91,7 @@ import { devOverProductionNote, productionBuildAt } from "../lib/build-type";
 export const schema = {
   name: "extension_dev",
   description:
-    "Run the extension in a browser with the dev build and hot reload while it is edited. Answers ready.status; ready.status \"ready\" means nothing else to call. Pick extension_start for the build as it ships; extension_open acts inside this session. extension_reload forces a reload, extension_wait waits for a rebuild and extension_stop ends the session. Safari needs macOS.",
+    "Run the dev build in a browser with hot reload while it is edited. Answers ready.status; ready.status \"ready\" means nothing else to call. Pick extension_start for the build as it ships; extension_open acts inside this session. extension_reload forces a reload, extension_wait waits for a rebuild and extension_stop ends the session. Safari needs macOS.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -104,7 +104,7 @@ export const schema = {
       noBrowser: {
         type: "boolean",
         default: false,
-        description: "Start the dev server without launching a browser.",
+        description: "Dev server only, no browser.",
       },
       polyfill: {
         type: "boolean",

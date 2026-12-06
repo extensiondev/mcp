@@ -78,7 +78,7 @@ const READ_LESS = 'call extension_dom_snapshot with include: ["elements"] for th
 export const schema = {
   name: "extension_dom_snapshot",
   description:
-    "Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or visible interactive elements with selectors; extension_inspect answers a web page in depth, extension_element_act acts, extension_eval runs code, extension_logs_read has console history.",
+    "Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or visible interactive elements with selectors; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -108,7 +108,7 @@ export const schema = {
         enum: ["content", "page", "popup", "options", "side-panel", "devtools", "newtab", "history", "bookmarks"],
         default: "content",
         description:
-          "A closed surface is opened first (as extension_open does); the answer then says opened: true.",
+          "A closed surface is opened first (opened: true).",
       },
       include: {
         type: "array",

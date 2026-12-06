@@ -80,7 +80,7 @@ export const schema = {
     properties: {
       manifest: {
         type: ["object", "string"],
-        description: "The manifest itself, as an object or JSON text; skips the checks that read files.",
+        description: "The manifest object or JSON text; skips the checks that read files.",
       },
       manifestPath: {
         type: "string",

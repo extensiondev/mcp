@@ -23,7 +23,7 @@ const IDLED_OUT_SIDECAR = "idled-out";
 export const IDLE_MINUTES_SCHEMA = {
   idleMinutes: {
     type: "number",
-    description: "Idle minutes before it ends itself; 0 never; default 30 headless.",
+    description: "Minutes idle before it ends; 0 never; default 30 headless.",
   },
 } as const;
 

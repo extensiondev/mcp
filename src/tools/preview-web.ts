@@ -441,7 +441,7 @@ async function servedLocally(
 export const schema = {
   name: "extension_preview_web",
   description:
-    "Preview a build in the web emulator; share:true uploads it for share.previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. Builds and probes first. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
+    "Preview a build in the web emulator; share:true uploads it for share.previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -468,13 +468,13 @@ export const schema = {
       hostUrl: {
         type: "string",
         description:
-          "Origin of a local preview dev server, used instead of localLink; its preview://build deep link is for developing extension.dev itself.",
+          "Origin of a local preview dev server instead of localLink, for developing extension.dev itself.",
       },
       probe: {
         type: "boolean",
         default: true,
         description:
-          "Check that the preview host or the share link loads the build; false skips it.",
+          "Check that the preview host or share link loads the build.",
       },
       open: {
         type: "boolean",

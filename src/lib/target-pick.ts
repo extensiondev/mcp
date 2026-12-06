@@ -24,7 +24,7 @@ export type TargetFamily = "chromium" | "gecko";
 export const TARGET_ID_PROPERTY = {
   type: "string",
   description:
-    "Page targetId (extension_open, extension_dom_snapshot listTargets); wins over url.",
+    "Page targetId (extension_open, listTargets); wins over url.",
 };
 
 export const AMBIGUOUS_TARGET_HINT =

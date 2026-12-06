@@ -1764,10 +1764,9 @@ describe("extension_project_create", () => {
     expect(out.hint).not.toContain("push");
   });
 
-  it("539: says in its description that projectPath on an existing uploaded project re-seeds and rebuilds it", () => {
-    expect(schema.description).toContain("again: re-seed and rebuild");
-    expect(schema.inputSchema.properties.projectPath.description).toContain("with a login this re-seeds and rebuilds it after an approval");
-    expect(schema.inputSchema.properties.projectPath.description).toContain("extension_builds_act rebuild rebuilds its stored tree without a new upload");
+  it("539: says in projectPath's description that an existing uploaded project re-seeds and rebuilds", () => {
+    expect(schema.inputSchema.properties.projectPath.description).toContain("with a login, re-seeds and rebuilds after an approval");
+    expect(schema.inputSchema.properties.projectPath.description).toContain("extension_builds_act rebuild skips the upload");
   });
 
   it("answers the settings the platform stored and warns with each note it sent about them", async () => {

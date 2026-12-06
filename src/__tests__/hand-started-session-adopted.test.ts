@@ -22,7 +22,7 @@ const sessionTools = tools.filter((tool) => {
 
 describe("the session tools say a run the person started by hand is adopted, since they read the same ready contract", () => {
   it("the shared projectPath names the run by hand, the contract it writes and the flags its channels need", () => {
-    expect(SESSION_PROJECT_PATH.description).toContain("`npx extension dev|start` by hand");
+    expect(SESSION_PROJECT_PATH.description).toContain("hand-run CLI session");
   });
 
   it("no session tool says the session must come from extension_dev", () => {

@@ -646,7 +646,7 @@ export const schema = {
         type: "boolean",
         default: false,
         description:
-          "Build despite manifest errors, which otherwise refuse the build; validation is skipped, so none are reported.",
+          "Build despite manifest errors; none are reported.",
       },
       outDir: {
         type: "string",

@@ -45,7 +45,7 @@ export const LAUNCH_FLAG_SCHEMA = {
   headless: {
     type: "boolean",
     description:
-      "true: headless; false: a visible window; omitted: env decides.",
+      "false shows a window; omitted, the env decides.",
   },
 } as const;
 

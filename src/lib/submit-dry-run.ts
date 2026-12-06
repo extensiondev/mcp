@@ -25,7 +25,7 @@ export const DRY_RUN_HELD_ACTIONS = ["sync-listing", "publish", "review", "cance
 const HELD = new Set<string>(DRY_RUN_HELD_ACTIONS);
 
 export const SUBMIT_DRY_RUN_TEXT =
-  "Omitted: submit dry runs, other actions run. true sends nothing: sync-listing answers what it would write, other acts run nothing. false submits once approved and stops at the draft under the default modes.";
+  "Omitted: submit dry runs, other actions run. true sends nothing (sync-listing answers what it would write). false submits once approved and stops at the draft under the default modes.";
 
 function imageRow(image: ListingImage): Args {
   return { name: image.source, width: image.width, height: image.height, bytes: image.size };

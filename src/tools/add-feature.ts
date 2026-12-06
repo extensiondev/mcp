@@ -41,7 +41,7 @@ export const schema = {
           "newtab",
           "devtools",
         ],
-        description: "Surface to plan; decides the manifest keys and files listed.",
+        description: "Surface to plan.",
       },
       framework: {
         type: "string",

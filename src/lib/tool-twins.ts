@@ -51,8 +51,8 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Read extension storage",
     annotations: reads(),
-    description: "Read the extension's storage (chrome.storage or browser.storage), with no eval. Answers a key's value or the whole area; extension_storage_write sets, removes or clears. Needs the control channel (on by default).",
-    params: { action: { description: "get: a key, or the whole area with no key." }, key: { type: "string", description: "Key to read; omitted, the whole area." } },
+    description: "Read extension storage without eval. Answers a key's value or the whole area; extension_storage_write sets, removes or clears. Needs the control channel (on by default).",
+    params: { action: { description: "get: a key, or the whole area with no key." }, key: { type: "string", description: "Key to read." } },
   },
   {
     name: "extension_storage_write",
@@ -61,7 +61,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Write extension storage",
     annotations: writes({ destructiveHint: true }),
-    description: "Write the extension's storage (chrome.storage or browser.storage) with no eval: set, remove or clear keys. Answers it read back; extension_storage_read reads. Needs the control channel (on by default).",
+    description: "Write extension storage without eval: set, remove or clear keys. Answers the area read back; extension_storage_read reads. Needs the control channel (on by default).",
     params: { action: { description: "set: one key; remove: key(s); clear: all, with confirm." }, key: { description: "Key, or keys to remove." }, area: { enum: ["local", "sync", "session"], description: "local (this device), sync (the browser account) or session (until restart)." } },
   },
   {
@@ -72,7 +72,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Read network requests",
     annotations: reads(),
-    description: "Read the requests a Chromium session makes (status, type, timing) or list its stub rules. Answers the requests seen; extension_network_stub adds rules. Firefox is refused.",
+    description: "Read a Chromium session's requests (status, type, timing) or its stub rules. Answers the requests seen; extension_network_stub adds rules. Firefox is refused.",
     params: { action: { description: "list: the rules; requests: the requests seen." } },
   },
   {
@@ -83,7 +83,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     title: "Stub or fail network requests",
     annotations: writes({ destructiveHint: true }),
     description: "Stub, delay or fail requests in a Chromium session, or clear the rules. Answers the rules in force; extension_network_read lists requests. Firefox is refused.",
-    params: { action: { description: "add: install a rule; clear: take one rule down by ruleId, or every rule with confirm." } },
+    params: { action: { description: "add: install a rule; clear: one rule by ruleId, or all with confirm." } },
   },
   {
     name: "extension_shares_read",
@@ -126,7 +126,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     title: "Revoke an approval",
     annotations: writes({ destructiveHint: true, openWorldHint: true }),
     description: "Revoke an approval granted by mistake on extension.dev (owner token). Answers the revoked approval; extension_approvals_read lists them.",
-    params: { action: { description: "revoke: one approval granted by mistake." }, approvalId: { description: "The apr_ id to revoke." } },
+    params: { action: { description: "revoke: one approval." }, approvalId: { description: "The apr_ id to revoke." } },
   },
   {
     name: "extension_workspace_read",
@@ -136,8 +136,8 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "platform",
     title: "Read the workspace",
     annotations: reads(),
-    description: "Read the extension.dev workspace: info, projects, usage and settings. Answers the sections asked; extension_workspace_configure changes settings, visibility and environment.",
-    params: { action: { description: "info, projects, usage or settings: the section to answer." } },
+    description: "Read the extension.dev workspace. Answers the sections asked; extension_workspace_configure changes settings, visibility and environment.",
+    params: { action: { description: "The section to answer." } },
   },
   {
     name: "extension_workspace_configure",
@@ -179,7 +179,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Find the browsers",
     annotations: reads(),
-    description: "Find the browsers Extension.js launches: detect scans system and managed ones, list reads the managed cache. Answers each browser with its path and version; extension_browsers_install installs or removes managed ones.",
+    description: "Find the browsers Extension.js launches, system and managed. Answers each browser with its path and version; extension_browsers_install installs or removes managed ones.",
     params: { action: { description: "detect scans system and managed browsers; list reads the managed cache." } },
   },
   {
@@ -202,7 +202,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "platform",
     title: "Read a store submission",
     annotations: reads(),
-    description: "Read a project's store state: preflight answers what each store needs, status the submissions, dry-run a rehearsed submit. extension_approvals_request asks approvals; extension_submit runs them.",
+    description: "Read a project's store state. Answers preflight, status or a dry run, as action picks; extension_approvals_request asks approvals; extension_submit runs them.",
     params: { action: { description: "preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed." }, browsers: { description: "The stores to read." }, projectPath: PROJECT_PATH },
   },
   {
@@ -214,7 +214,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "platform",
     title: "Read the builds",
     annotations: reads(),
-    description: "Read builds made on extension.dev: list recent ones, get one, or read its logs. Answers rows with env and the channels holding each; extension_builds_download saves a verified package, extension_builds_act rebuilds, extension_build and extension_analyze work on this machine.",
+    description: "Read builds made on extension.dev. Answers rows with env and the channels holding each, or a build's logs; extension_builds_download saves a verified package, extension_builds_act rebuilds, extension_build and extension_analyze work on this machine.",
     params: { action: { description: "list: recent builds, lastPush (default without buildId); get: one build (default with buildId); logs: its log lines." }, buildId: { description: "Commit sha, never the build number; required for get and logs." }, browser: { description: "chrome, edge, firefox or safari." } },
   },
   {
@@ -237,7 +237,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     title: "Read an element",
     annotations: reads(),
     description: "Read one element's text by CSS selector, or wait until it is visible, in a surface or page. Answers the text or the wait's outcome; extension_element_act clicks, fills and types. Chromium only.",
-    params: { action: { description: "text: the element's text; wait: until it is visible." } },
+    params: { action: { description: "text: the element's text; wait: until it is visible." }, selector: { description: "CSS selector of exactly one element." } },
   },
   {
     name: "extension_element_act",
@@ -246,7 +246,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "local",
     title: "Act on an element",
     annotations: writes(),
-    description: "Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, with no caller code and no allowEval. Answers the element's state after the act; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only.",
+    description: "Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, without code or allowEval. Answers the element's state after; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only.",
     params: { action: { description: "click (a real mouse press) and fill; move, press, release, type, key and scroll send trusted input." }, timeout: { description: "Timeout ms (default 10000, max 30000)." } },
   },
 ];

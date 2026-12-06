@@ -42,7 +42,7 @@ describe("the extension_assert description names both session kinds and which ch
   });
 
   it("keeps the shared projectPath and doctor wording off a dev-only session", () => {
-    expect(SESSION_PROJECT_PATH.description).toMatch(/^Project root of a running session: extension_dev, extension_start, /);
+    expect(SESSION_PROJECT_PATH.description).toMatch(/^Project root of an extension_dev, extension_start or hand-run CLI session/);
     expect(JSON.stringify(doctorSchema)).not.toMatch(/live dev session/);
   });
 
