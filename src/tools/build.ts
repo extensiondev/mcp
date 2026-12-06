@@ -158,7 +158,7 @@ interface EngineBuildSummary {
   errors_count?: number;
   warnings?: string[];
   safari?: EngineSafariSummary;
-  zip_artifacts?: Array<{ kind?: string; path?: string; size?: number }>;
+  zip_artifacts?: Array<{ kind?: string; path?: string; size?: number; root?: string; project_dir?: string }>;
   addon_lint?: EngineAddonLint;
   toolchain?: EngineToolchain;
 }
@@ -1140,6 +1140,15 @@ export async function handler(args: {
       );
     }
 
+    const zippedProjectDir = zipSourcePath ? engineSummary?.zip_artifacts?.find((artifact) => artifact.kind === "source" && artifact.path === zipSourcePath)?.project_dir : undefined;
+    const sourceZipProjectDir = zippedProjectDir === "." ? undefined : zippedProjectDir;
+
+    if (sourceZipProjectDir) {
+      zipNotes.push(
+        `The source zip starts at the workspace root, with this project in ${sourceZipProjectDir} inside it. A reviewer installs at the top of the zip and builds in ${sourceZipProjectDir}, so write both steps in the Firefox reviewer note in STORE.md.`,
+      );
+    }
+
     const distFiles = listDistFiles(distDir);
     const droppedPages = droppedRuntimePages(args.projectPath, browser, distDir);
     const duplicates = findDuplicateAssets(distDir, distFiles);
@@ -1179,7 +1188,7 @@ export async function handler(args: {
     const stated = statedProjectRoot(args.projectPath);
 
     const answerPointsAtOutput =
-      !engineSummary || zipNotes.length > 0 || buildWarningsTruncated !== undefined || Boolean(safariIdentityMissingNote);
+      !engineSummary || zipNotes.length > (sourceZipProjectDir ? 1 : 0) || buildWarningsTruncated !== undefined || Boolean(safariIdentityMissingNote);
 
     return envelope({
       ok: true,
@@ -1219,6 +1228,7 @@ export async function handler(args: {
         zip: args.zip ?? false,
         ...(zipPath ? { zipPath } : {}),
         ...(zipSourcePath ? { zipSourcePath } : {}),
+        ...(sourceZipProjectDir ? { sourceZipProjectDir } : {}),
         duration,
         ...(runStep ? { nextSteps: [runStep] } : {}),
         ...(args.silent || !answerPointsAtOutput ? {} : { output: lastLines(out, 12) }),

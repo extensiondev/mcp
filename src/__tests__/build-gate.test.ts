@@ -357,14 +357,32 @@ describe("extension_build zip path reporting", () => {
 
   it("returns the path the engine's summary names", async () => {
     const dir = builtProject("zip-probe-ext");
-    const zip = path.join(dir, "dist", "zipprobeext-1.0.0-chrome.zip");
-    engineWrites(dir, [zip], buildSummary("chrome", { output_path: path.join(dir, "dist", "chrome"), zip_artifacts: zipArtifacts("zipprobeext", "1.0.0", "chrome").map((a) => ({ ...a, path: zip })) }));
+    const zip = path.join(dir, "dist", "zip-probe-ext-1.0.0-chrome.zip");
+    engineWrites(dir, [zip], buildSummary("chrome", { output_path: path.join(dir, "dist", "chrome"), zip_artifacts: zipArtifacts("zip-probe-ext", "1.0.0", "chrome").map((a) => ({ ...a, path: zip })) }));
 
     const result = JSON.parse(await build.handler({ projectPath: dir, zip: true }));
 
     expect(result.ok).toBe(true);
     expect(result.value.zipPath).toBe(zip);
     expect(result.warnings.join(" ")).not.toContain("names no zip");
+  });
+
+  it("says where the project sits in a source zip that starts at the workspace root", async () => {
+    const dir = builtProject("zip-probe-ext");
+    const zip = path.join(dir, "dist", "zip-probe-ext-1.0.0-source.zip");
+    const summary = (projectDir: string) => buildSummary("chrome", { output_path: path.join(dir, "dist", "chrome"), zip_artifacts: [{ kind: "source", path: zip, size: 6_144, files_count: 9, root: path.dirname(dir), project_dir: projectDir }] });
+    const answers = (projectDir: string) => buildCliAnswer(dir, "chrome", { value: { projectPath: dir, browsers: ["chrome"], mode: "production", summaries: [summary(projectDir)] } });
+    engineWrites(dir, [zip]);
+    cliResultOverride = answers("packages/ext");
+
+    const inside = JSON.parse(await build.handler({ projectPath: dir, zipSource: true }));
+
+    expect(inside.value).toMatchObject({ zipSourcePath: zip, sourceZipProjectDir: "packages/ext" });
+    expect(inside.warnings.join(" ")).toContain("builds in packages/ext");
+
+    cliResultOverride = answers(".");
+
+    expect(JSON.parse(await build.handler({ projectPath: dir, zipSource: true })).value.sourceZipProjectDir).toBeUndefined();
   });
 
   it("says a zipped build has no STORE.md beside it and where its format is, and says nothing for a plain build or once the file is there", async () => {
