@@ -38,9 +38,11 @@ import {
   confirmWindowRaised,
   foregroundSentence,
   foregroundUnsupported,
+  rememberForeground,
   sessionBrowserPid,
   type Foreground,
 } from "../lib/tab-foreground";
+import { newTabNoteFor } from "../lib/theme-session";
 import { withNavigatedTabForward } from "../lib/tab-foreground-by-id";
 import { menuItemNeedsAction, replayMenuItem } from "./open-menu-item";
 import { CDPClient } from "../lib/cdp";
@@ -622,6 +624,9 @@ export async function navigateToUrl(
     const foreground: Foreground | null = options.foreground
       ? confirmWindowRaised(await bringTabForward(cdp, settled.id), { headless, browserPid: sessionBrowserPid(projectPath, browser) })
       : null;
+
+    if (foreground?.activated) rememberForeground(settled.id);
+
     const view = await readTabView(cdp, settled.id);
     const viewSentence = tabViewSentence(view);
 
@@ -659,6 +664,7 @@ export async function navigateToUrl(
       warnings: [
         unreadableNote,
         foreground && !foreground.activated ? foregroundSentence(foreground, headless) : null,
+        newTabNoteFor(projectPath, browser, url, settled.url),
       ],
     });
   } catch (e) {

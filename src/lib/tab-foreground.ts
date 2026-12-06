@@ -27,6 +27,20 @@ export interface Foreground {
   frontmost?: { app: string; pid: number | null };
 }
 
+const FOREGROUND_TRUSTED_MS = 120_000;
+
+const foregrounded = new Map<string, number>();
+
+export function rememberForeground(targetId: string, at: number = Date.now()): void {
+  foregrounded.set(targetId, at);
+}
+
+export function foregroundedRecently(targetId: string, now: number = Date.now()): boolean {
+  const at = foregrounded.get(targetId);
+
+  return at !== undefined && now - at <= FOREGROUND_TRUSTED_MS;
+}
+
 export function sessionBrowserPid(projectPath: string, browser: string): number | null {
   try {
     const contract = JSON.parse(fs.readFileSync(readyContractPath(projectPath, browser), "utf8")) as { browserPid?: unknown };

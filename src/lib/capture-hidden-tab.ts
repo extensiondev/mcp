@@ -10,12 +10,15 @@ import { CDPClient } from "./cdp";
 import { evaluateOnExtensionPage } from "./cdp-extension-page";
 import { extensionPageKind } from "./extension-page-kind";
 import { scriptLiteral } from "./script-literal";
+import { foregroundedRecently } from "./tab-foreground";
 import { tabsWorker, windowOf } from "./tab-switch-worker";
 
 export const ANIMATION_SETTLE_MS = 2_000;
 
+const JUST_FOREGROUNDED = "extension_open foreground: true made it the active tab of its window moments ago, so the hidden state comes from its window, not from another tab";
+
 export type HiddenTab =
-  | { hidden: true; shown: false; reason: string }
+  | { hidden: true; shown: false; reason: string; activeTab?: true; tabChecked?: false }
   | { hidden: true; shown: true; restored: boolean; animationsFinished: boolean };
 
 export interface HiddenTabShowing {
@@ -78,6 +81,7 @@ export async function showHiddenTab(
   const visibility = await evaluateOnExtensionPage(port, targetId, "document.visibilityState", 2_000);
   if (!visibility.ok || visibility.value !== "hidden") return done();
   if (await isPopupWindow()) return done();
+  if (foregroundedRecently(targetId)) return done({ hidden: true, shown: false, activeTab: true, reason: JUST_FOREGROUNDED });
 
   const refused = (reason: string) => done({ hidden: true, shown: false, reason });
   const url = await targetUrl(port, targetId);
@@ -87,7 +91,7 @@ export async function showHiddenTab(
   if (windowId === null) return refused("the browser did not say which window holds the page");
 
   const worker = await tabsWorker(port, session.projectPath, session.browser);
-  if ("reason" in worker) return refused(worker.reason);
+  if ("reason" in worker) return done({ hidden: true, shown: false, tabChecked: false, reason: worker.reason });
 
   const shown = await evaluateOnExtensionPage(port, worker.targetId, showScript(windowId, url), 3_000);
   if (!shown.ok) return refused(`the extension background could not switch tabs: ${shown.message}`);
@@ -117,6 +121,16 @@ export async function showHiddenTab(
 
 export function hiddenTabSentence(state: HiddenTab | undefined): string | null {
   if (!state) return null;
+
+  const paused = "the browser pauses CSS animations, requestAnimationFrame and timers there, so the image may show a mid-animation state";
+
+  if (!state.shown && state.activeTab) {
+    return `The page is the active tab of its window, as extension_open foreground: true made it, yet it reports document.visibilityState "hidden", so its window is covered by other windows or minimized: ${paused}. Opening it again changes nothing; if the motion matters, ask the person to bring the dev browser window to the front and capture again.`;
+  }
+
+  if (!state.shown && state.tabChecked === false) {
+    return `The page reports document.visibilityState "hidden", so ${paused}. This tool could not check whether another tab of its window is shown or the window itself is covered, and could not switch tabs (${state.reason}). If another tab is shown, extension_open foreground: true shows this one; if not, the person has to bring the window to the front.`;
+  }
 
   if (!state.shown) {
     return `The page is a hidden tab (document.visibilityState "hidden"), where the browser pauses CSS animations, requestAnimationFrame and timers, so the image may show a mid-animation state; this tool could not show it for the capture (${state.reason}). Open it with extension_open foreground: true and capture again.`;

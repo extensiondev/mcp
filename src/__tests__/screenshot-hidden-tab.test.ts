@@ -13,6 +13,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readyContractPath } from "../lib/session-paths";
+import { rememberForeground } from "../lib/tab-foreground";
 import { readyContract } from "./fixtures/engine-answers";
 import { onlyFakeChromeFetch, startFakeChrome, type FakeChrome, type FakeCommand } from "./fixtures/fake-chrome";
 import { solidPng, tiledPng } from "./fixtures/png";
@@ -35,12 +36,12 @@ function evaluated(fragment: string): FakeCommand[] {
   return (chrome?.commands ?? []).filter((c) => c.method === "Runtime.evaluate" && String(c.params.expression).includes(fragment));
 }
 
-async function browser(visibility: string, matched = 1, tiledShots = 0): Promise<void> {
+async function browser(visibility: string, matched = 1, tiledShots = 0, targets: Array<typeof PAGE> = [PAGE, WORKER]): Promise<void> {
   let shown = visibility === "visible";
   let overridden = false;
   let tiledLeft = tiledShots;
 
-  chrome = await startFakeChrome([PAGE, WORKER], (command) => {
+  chrome = await startFakeChrome(targets, (command) => {
     if (command.method === "Browser.getWindowForTarget") return { windowId: WINDOW_ID };
 
     if (command.method === "Runtime.evaluate") {
@@ -96,6 +97,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  rememberForeground(PAGE.id, 0);
   await chrome?.close();
   fs.rmSync(dir, { recursive: true, force: true });
   vi.unstubAllGlobals();
@@ -171,6 +173,30 @@ describe("extension_screenshot of a hidden tab shows it for the capture instead 
     expect(result.warnings.join(" ")).toContain("the image may show a mid-animation state");
     expect(result.warnings.join(" ")).toContain("extension_open foreground: true");
     expect(evaluated("chrome.tabs.update(11")).toHaveLength(0);
+  }, 20_000);
+
+  it("1563: trusts a foreground extension_open just confirmed, switches no tab and never advises that same call", async () => {
+    await browser("hidden");
+    rememberForeground(PAGE.id);
+
+    const result = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: PAGE.id }));
+
+    expect(result.status).toBe("captured");
+    expect(result.value.hiddenTab).toMatchObject({ hidden: true, shown: false, activeTab: true });
+    expect(result.warnings.join(" ")).toContain("Opening it again changes nothing");
+    expect(result.warnings.join(" ")).not.toContain("Open it with extension_open foreground: true");
+    expect(evaluated("chrome.tabs")).toHaveLength(0);
+  }, 20_000);
+
+  it("1563: says it could not check the tab, not that the tab is hidden, when no extension background can switch tabs", async () => {
+    await browser("hidden", 1, 0, [PAGE]);
+
+    const result = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: PAGE.id }));
+
+    expect(result.status).toBe("captured");
+    expect(result.value.hiddenTab).toMatchObject({ hidden: true, shown: false, tabChecked: false, reason: "no extension background is running in the browser to switch tabs from" });
+    expect(result.warnings.join(" ")).toContain("could not check whether another tab of its window is shown");
+    expect(result.warnings.join(" ")).not.toContain("The page is a hidden tab");
   }, 20_000);
 
   it("1536: gives no hidden-tab note and no reopen advice for the toolbar popup the person opened", async () => {
