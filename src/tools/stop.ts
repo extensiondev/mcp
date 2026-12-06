@@ -49,10 +49,11 @@ import { sweepCarriers, type CarrierSweepEntry } from "../lib/carrier-exit";
 import { readRememberedCarriers } from "../lib/carrier-registry";
 import { envelope, okOrRefusal, type EnvelopeError } from "../lib/envelope";
 import { dropNetworkStubs } from "../lib/network-stubs";
-import { describeGroups, groupByProject, onlyLiveSession } from "../lib/only-live-session";
+import { describeGroups, groupByProject, onlyLiveSession, startedByThisServer } from "../lib/only-live-session";
 import { killWindowsTree } from "../lib/exec";
 import { trackUrl } from "../lib/track-url";
 
+import type { SessionGroup } from "../lib/only-live-session";
 import type { ProcessInfo, ReadyContract } from "../lib/types";
 
 export const schema = {
@@ -65,7 +66,7 @@ export const schema = {
       projectPath: {
         ...PROJECT_PATH,
         description:
-          "Project root; optional with one live project.",
+          "Project root; optional with one live project started here.",
       },
       browser: {
         type: "string",
@@ -847,6 +848,7 @@ export async function handler(args: {
 
   let projectPath = args.projectPath;
   const unreadWarnings: Array<string | null> = [];
+  let found: SessionGroup[] | null = null;
 
   if (!projectPath) {
     const only = onlyLiveSession();
@@ -885,6 +887,7 @@ export async function handler(args: {
     }
 
     projectPath = only.projectPath;
+    found = only.sessions;
     unreadWarnings.push(unreadable);
   }
 
@@ -892,6 +895,22 @@ export async function handler(args: {
   if (ambiguous) return ambiguous;
 
   const { browser } = resolveSessionBrowser(projectPath, args.browser);
+
+  if (found && !startedByThisServer(projectPath, browser)) {
+    return envelope({
+      ok: false,
+      command: schema.name,
+      status: "bad-request",
+      error: {
+        code: "E_BAD_REQUEST",
+        message: `Nothing was stopped: this server did not start a ${browser} session in ${projectPath}, so ending one there takes its projectPath. Live: ${describeGroups(found)}.`,
+      },
+      value: { sessions: found, trackUrl: consolePage },
+      warnings: unreadWarnings,
+      hint: `Nothing was stopped. If that session is the one to end, call extension_stop again with projectPath: ${JSON.stringify(projectPath)} and browser: "${browser}".`,
+    });
+  }
+
   const outcome = await stopOne(projectPath, browser);
 
   return envelope({

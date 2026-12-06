@@ -635,7 +635,7 @@ Stop a dev or start session and its browser. Answers the server and browser pid 
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `projectPath` | string | no |  | Project root; optional with one live project. |
+| `projectPath` | string | no |  | Project root; optional with one live project started here. |
 | `browser` | string | no |  | Session browser; default the only live one. |
 | `all` | boolean | no | `false` | Stop every session; across projects needs confirm. |
 | `confirm` | boolean | no | `false` | With all: confirm the listed stop. |

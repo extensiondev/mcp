@@ -2823,7 +2823,7 @@
           "name": "projectPath",
           "type": "string",
           "required": false,
-          "description": "Project root; optional with one live project."
+          "description": "Project root; optional with one live project started here."
         },
         {
           "name": "browser",

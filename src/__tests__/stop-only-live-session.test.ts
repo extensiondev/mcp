@@ -19,8 +19,8 @@ import {
   registerSession,
   removeSession,
   removeSessionMarker,
+  sessionMarkerPath,
 } from "../lib/process-manager";
-import { processStartedAt } from "../lib/process-identity";
 
 import type { ProcessInfo } from "../lib/types";
 
@@ -150,38 +150,49 @@ describe("extension_stop with no projectPath stops the only live session (ledger
     expect(result.value.trackUrl).toMatch(/^https?:\/\//);
   });
 
-  it("falls through to a marker whose owning server pid now belongs to a process started at another time", async () => {
-    const handsFree = tmpProject();
-    const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { detached: true, stdio: "ignore" });
-    child.unref();
-    const pid = child.pid!;
-    victims.push(pid);
-    const marker = path.join(sessionDir, "recycled-server.json");
-    fs.writeFileSync(
-      marker,
-      JSON.stringify({
-        pid,
-        processStartedAt: processStartedAt(pid),
-        browser: "chrome",
-        projectPath: handsFree,
-        command: "dev",
-        serverPid: process.ppid,
-        serverStartedAt: "2001-01-01T00:00:00.000Z",
-        registeredAt: new Date().toISOString(),
-      }),
-    );
+  it.each([
+    ["has exited and its pid was reused", { serverPid: process.ppid, serverStartedAt: "2001-01-01T00:00:00.000Z" }],
+    ["is not on record", { serverPid: undefined }],
+  ])("1598: lists the lone session and stops it only by projectPath when the server that started it %s", async (_owner, owner) => {
+    const other = tmpProject();
+    const pid = register(other, "chrome");
+    const marker = sessionMarkerPath(other, "chrome");
+    fs.writeFileSync(marker, JSON.stringify({ ...JSON.parse(fs.readFileSync(marker, "utf8")), ...owner }));
+    removeSession(other, "chrome");
 
-    try {
-      const result = JSON.parse(await stop.handler({}));
+    const refused = JSON.parse(await stop.handler({}));
 
-      expect(result.status).toBe("stopped");
-      expect(result.value.projectPath).toBe(handsFree);
-      expect(result.value.pid).toBe(pid);
-      expect(result.value.stopped).toBe(true);
-      expect(await waitGone(pid)).toBe(true);
-    } finally {
-      fs.rmSync(marker, { force: true });
-    }
+    expect(refused.ok).toBe(false);
+    expect(refused.status).toBe("bad-request");
+    expect(refused.value.sessions).toEqual([{ projectPath: other, sessions: [{ browser: "chrome", pid, mode: "dev" }] }]);
+    expect(refused.hint).toContain(`projectPath: ${JSON.stringify(other)}`);
+    expect(isAlive(pid)).toBe(true);
+    expect(fs.existsSync(marker)).toBe(true);
+
+    const named = JSON.parse(await stop.handler({ projectPath: other }));
+
+    expect(named.status).toBe("stopped");
+    expect(named.value.pid).toBe(pid);
+    expect(await waitGone(pid)).toBe(true);
+  }, 20_000);
+
+  it("1598: a browser alone never reaches a session this server did not start beside its own", async () => {
+    const leon = tmpProject();
+    const firefox = register(leon, "firefox");
+    const chrome = register(leon, "chrome");
+    removeSession(leon, "firefox");
+
+    const refused = JSON.parse(await stop.handler({ browser: "firefox" }));
+
+    expect(refused.status).toBe("bad-request");
+    expect(isAlive(firefox)).toBe(true);
+
+    const own = JSON.parse(await stop.handler({ browser: "chrome" }));
+
+    expect(own.status).toBe("stopped");
+    expect(await waitGone(chrome)).toBe(true);
+    expect(isAlive(firefox)).toBe(true);
+    removeSessionMarker(leon, "firefox");
   }, 20_000);
 
   it("keeps the browser-required refusal when the only live project runs two browsers", async () => {

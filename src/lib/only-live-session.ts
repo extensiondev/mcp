@@ -37,9 +37,19 @@ export function describeGroups(groups: SessionGroup[]): string {
     .join("; ");
 }
 
+export function startedByThisServer(projectPath: string, browser: string): boolean {
+  const same = (s: ProcessInfo): boolean => path.resolve(s.projectPath) === path.resolve(projectPath) && s.browser === browser;
+  const own = listSessions().find(same);
+  if (!own) return false;
+
+  const marker = readSessionMarkers().markers.find(same);
+
+  return marker === undefined || marker.pid === own.pid;
+}
+
 export type OnlyLiveSession =
   | { kind: "none"; unreadable: string | null }
-  | { kind: "one"; projectPath: string; unreadable: string | null }
+  | { kind: "one"; projectPath: string; sessions: SessionGroup[]; unreadable: string | null }
   | { kind: "many"; sessions: SessionGroup[]; unreadable: string | null };
 
 export function onlyLiveSession(): OnlyLiveSession {
@@ -66,7 +76,7 @@ export function onlyLiveSession(): OnlyLiveSession {
   const unreadable = markersRead.unreadable;
 
   if (groups.length === 0) return { kind: "none", unreadable };
-  if (groups.length === 1) return { kind: "one", projectPath: groups[0].projectPath, unreadable };
+  if (groups.length === 1) return { kind: "one", projectPath: groups[0].projectPath, sessions: groups, unreadable };
 
   return { kind: "many", sessions: groups, unreadable };
 }
