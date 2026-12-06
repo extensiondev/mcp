@@ -19,6 +19,7 @@ import {
   registerSession,
   removeSession,
   removeSessionMarker,
+  sessionMarkerPath,
 } from "../lib/process-manager";
 
 import type { ProcessInfo } from "../lib/types";
@@ -179,6 +180,50 @@ describe("extension_stop all: true asks before it crosses projects", () => {
     expect(await gone(firefox)).toBe(true);
     expect(await gone(chrome)).toBe(true);
   }, 20_000);
+
+  it.each([
+    ["has exited", { serverPid: 999_999 }, {}],
+    ["is not on record", { serverPid: undefined }, {}],
+    ["had this server's pid before a restart", { serverPid: process.pid }, {}],
+    ["still runs and includeOtherServers is passed", { serverPid: process.ppid, serverStartedAt: undefined, serverStartTicks: undefined }, { includeOtherServers: true }],
+  ])("1598: stops nothing in one project until confirm: true when the server that started the session %s", async (_owner, owner, args) => {
+    const other = tmpProject();
+    const pid = register(other, "chrome");
+    const marker = sessionMarkerPath(other, "chrome");
+    fs.writeFileSync(marker, JSON.stringify({ ...JSON.parse(fs.readFileSync(marker, "utf8")), ...owner }));
+    removeSession(other, "chrome");
+
+    const asked = JSON.parse(await stop.handler({ all: true, ...args }));
+    const group = [{ projectPath: other, sessions: [{ browser: "chrome", pid, mode: "dev" }] }];
+
+    expect(asked.status).toBe("confirm-required");
+    expect(asked.value.wouldStop).toEqual(group);
+    expect(asked.value.notStartedHere).toEqual(group);
+    expect(isAlive(pid)).toBe(true);
+    expect(fs.existsSync(marker)).toBe(true);
+
+    const confirmed = JSON.parse(await stop.handler({ all: true, confirm: true, ...args }));
+
+    expect(confirmed.status).toBe("stopped-all");
+    expect(stoppedPids(confirmed)).toEqual([pid]);
+    expect(await gone(pid)).toBe(true);
+  }, 20_000);
+
+  it("1598: leaves a session another running server started over this server's ended one", async () => {
+    const leon = tmpProject();
+    const ended = register(leon, "chrome");
+    const marker = sessionMarkerPath(leon, "chrome");
+    const record = JSON.parse(fs.readFileSync(marker, "utf8"));
+    victim(ended).kill("SIGKILL");
+    expect(await gone(ended)).toBe(true);
+    fs.writeFileSync(marker, JSON.stringify({ ...record, pid: 999_999, serverPid: process.ppid, serverStartedAt: undefined, serverStartTicks: undefined }));
+
+    const result = JSON.parse(await stop.handler({ all: true, confirm: true }));
+
+    expect(result.value.stopped).toEqual([]);
+    expect(result.value.skippedForeign).toEqual([{ projectPath: leon, browser: "chrome", serverPid: process.ppid }]);
+    expect(fs.existsSync(marker)).toBe(true);
+  });
 
   it("never lists a session another running server owns under wouldStop", async () => {
     const leon = tmpProject();

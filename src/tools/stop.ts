@@ -512,7 +512,7 @@ function notStoppedRefusal(outcome: StopOutcome): EnvelopeError {
     return {
       code: "E_NO_SESSION",
       message: outcome.detail,
-      hint: "Nothing was stopped. If the session runs from another folder or browser, pass that projectPath and browser; all: true sweeps every session recorded on this machine.",
+      hint: "Nothing was stopped. If the session runs from another folder or browser, pass that projectPath and browser; all: true covers every session recorded on this machine and asks for confirm: true before ending one this server did not start.",
     };
   }
 
@@ -722,6 +722,7 @@ export async function handler(args: {
     const scope = args.projectPath ? path.resolve(args.projectPath) : null;
     const inScope = (projectPath: string): boolean => scope === null || path.resolve(projectPath) === scope;
     const candidates = new Map<string, ProcessInfo>();
+    const notStartedHere = new Map<string, ProcessInfo>();
 
     for (const s of listSessions()) {
       if (inScope(s.projectPath)) candidates.set(`${path.resolve(s.projectPath)}::${s.browser}`, s);
@@ -734,38 +735,48 @@ export async function handler(args: {
       if (!inScope(m.projectPath)) continue;
 
       const key = `${path.resolve(m.projectPath)}::${m.browser}`;
+      if (candidates.get(key)?.pid === m.pid) continue;
+
       const foreign =
         typeof m.serverPid === "number" && m.serverPid !== process.pid && pidState(m.serverPid, serverStart(m)) === "alive";
 
       if (foreign && !args.includeOtherServers) {
         skippedForeign.push({ projectPath: m.projectPath, browser: m.browser, serverPid: m.serverPid as number });
+        candidates.delete(key);
         continue;
       }
 
-      if (!candidates.has(key)) candidates.set(key, m);
+      candidates.set(key, m);
+      notStartedHere.set(key, m);
     }
 
     const wouldStop = groupByProject(candidates.values());
 
-    if (scope === null && !args.confirm && wouldStop.length > 1) {
+    if (scope === null && !args.confirm && (wouldStop.length > 1 || notStartedHere.size > 0)) {
+      const total = `${candidates.size} session${candidates.size === 1 ? "" : "s"} ${wouldStop.length === 1 ? "in 1 project" : `across ${wouldStop.length} projects`}`;
+      const strangers = groupByProject(notStartedHere.values());
+      const strangersNote = strangers.length ? ` This server did not start: ${describeGroups(strangers)}.` : "";
+      const again = args.includeOtherServers ? "includeOtherServers: true and confirm: true" : "confirm: true";
+
       return envelope({
         ok: false,
         command: schema.name,
         status: "confirm-required",
         error: {
           code: "E_BAD_REQUEST",
-          message: `Nothing was stopped: all: true would end ${candidates.size} sessions across ${wouldStop.length} projects, which takes confirm: true.`,
+          message: `Nothing was stopped: all: true would end ${total}, which takes confirm: true.${strangersNote}`,
         },
         value: {
           wouldStop,
+          ...(strangers.length ? { notStartedHere: strangers } : {}),
           foreign: skippedForeign,
-          sayToPerson: `This would stop ${candidates.size} sessions across ${wouldStop.length} projects: ${describeGroups(wouldStop)}. Say stop again with confirm: true to end them all, or name projectPath to stop one project.`,
+          sayToPerson: `This would stop ${total}: ${describeGroups(wouldStop)}.${strangersNote} Say stop again with ${again} to end ${candidates.size === 1 ? "it" : "them all"}, or name projectPath to stop one project.`,
           trackUrl: consolePage,
         },
         warnings: [
           markersRead.unreadable ? `Session markers could not be fully read: ${markersRead.unreadable}; a session recorded there may still be running.` : null,
         ],
-        hint: "Nothing was stopped. Call again with confirm: true to end every session listed, or pass projectPath beside all: true to stop one project's sessions with no confirmation.",
+        hint: `Nothing was stopped. Call again with ${again} to end every session listed, or pass projectPath beside all: true to stop one project's sessions with no confirmation.`,
       });
     }
 
@@ -854,7 +865,7 @@ export async function handler(args: {
         },
         value: { sessions: [], trackUrl: consolePage },
         warnings: [unreadable],
-        hint: "Nothing was stopped. Pass the projectPath used with extension_dev or extension_start to stop a session this server did not record, or all: true to sweep every marker on disk.",
+        hint: "Nothing was stopped. Pass the projectPath used with extension_dev or extension_start to stop a session this server did not record; all: true covers every session recorded on this machine and asks for confirm: true before ending one this server did not start.",
       });
     }
 

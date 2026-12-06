@@ -110,7 +110,7 @@ describe("extension_stop", () => {
     expect(result.status).toBe("not-found");
     expect(result.error.code).toBe("E_NO_SESSION");
     expect(result.error.message).toMatch(/^No known session for this project\/browser/);
-    expect(result.error.hint).toBe("Nothing was stopped. If the session runs from another folder or browser, pass that projectPath and browser; all: true sweeps every session recorded on this machine.");
+    expect(result.error.hint).toBe("Nothing was stopped. If the session runs from another folder or browser, pass that projectPath and browser; all: true covers every session recorded on this machine and asks for confirm: true before ending one this server did not start.");
     expect(result.error.retry).toBe("no");
   });
 

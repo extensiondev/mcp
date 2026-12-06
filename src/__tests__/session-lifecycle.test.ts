@@ -469,7 +469,7 @@ describe("extension_stop all:true discovery", () => {
     writeReadyContract(project, "chrome", pid);
     removeSession(project, "chrome");
 
-    const result = JSON.parse(await stop.handler({ all: true }));
+    const result = JSON.parse(await stop.handler({ all: true, confirm: true }));
 
     expect(result.status).toBe("stopped-all");
     const mine = result.value.stopped.find(
