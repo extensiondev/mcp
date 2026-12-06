@@ -14,6 +14,7 @@ import {
   SESSION_PROJECT_PATH,
 } from "../lib/common-schema";
 import { actFrameJson, runActVerb, commonFlags, type ActArgs } from "../lib/act";
+import { listBridgeTabs } from "../lib/bridge-tab-list";
 import { parseFrameObject } from "../lib/frame-json";
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
 import { resolveExtensionId, surfaceDocument } from "./open";
@@ -84,11 +85,27 @@ export async function handler(args: ReloadArgs): Promise<string> {
       projectPath: args.projectPath,
       browser,
       context: background ? "popup" : undefined,
-      tab: background ? undefined : args.tab,
+      tab: background ? undefined : args.tab ?? (typeof frame.value?.reloaded === "number" ? frame.value.reloaded : undefined),
       timeout: args.timeout,
     },
     { surfaceDocument, resolveExtensionId },
   );
+
+  return actFrameJson(frame);
+}
+
+async function namePickedTab(raw: string, args: ReloadArgs, browser: string): Promise<string> {
+  const frame = parseFrameObject(raw);
+  const id = frame?.ok === true ? (frame.value as { reloaded?: unknown } | null)?.reloaded : undefined;
+  if (!frame || typeof id !== "number") return raw;
+
+  const listed = await listBridgeTabs(args.projectPath, browser, args.timeout, schema.name);
+  const tab = "tabs" in listed ? listed.tabs.find((t) => t.tabId === id) : undefined;
+  if (!tab) return raw;
+
+  frame.value = { ...(frame.value as object), url: tab.url, title: tab.title };
+  const said = `No tab was given, so ${tab.active === false ? "tab" : "the active tab"} ${id} was reloaded: ${tab.url}.`;
+  frame.hint = typeof frame.hint === "string" && frame.hint ? `${said} ${frame.hint}` : said;
 
   return actFrameJson(frame);
 }
@@ -103,7 +120,7 @@ async function reloadOnce(args: ReloadArgs): Promise<string> {
     schema.name,
   );
 
-  if ((args.context ?? "background") !== "background") return raw;
+  if ((args.context ?? "background") !== "background") return args.tab == null ? await namePickedTab(raw, args, browser) : raw;
 
   let frame: any;
 

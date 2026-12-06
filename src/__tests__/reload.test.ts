@@ -160,6 +160,20 @@ describe("extension_reload hands the reload verb to the engine as it was asked",
     expect(session.asked).toEqual(["edge"]);
   });
 
+  it("1573: names the tab it picked when no tab was given", async () => {
+    const listed = JSON.stringify({ ok: true, command: "extension_dom_snapshot", status: "ok", value: [{ id: 3, url: "chrome://extensions/" }, { id: 9, url: "https://en.wikipedia.org/wiki/Web_browser", title: "Web browser", active: true }], error: null, warnings: [] });
+
+    act.onCall = () => {
+      act.reply = act.calls.length === 1 ? JSON.stringify(reloadFrame(9)) : listed;
+    };
+
+    const out = parsed(await reload.handler({ projectPath, context: "page" }));
+
+    expect(out.value).toMatchObject({ reloaded: 9, url: "https://en.wikipedia.org/wiki/Web_browser", title: "Web browser" });
+    expect(out.hint).toContain("No tab was given, so the active tab 9 was reloaded: https://en.wikipedia.org/wiki/Web_browser.");
+    expect(act.calls[1].cli).toContain("--list-tabs");
+  });
+
   it("returns a refusal from the engine as it came, without rewording it", async () => {
     act.reply = JSON.stringify({
       ok: false,
