@@ -71,8 +71,18 @@ afterEach(() => {
 const TOOLCHAIN = { node: "v24.18.1", extension_js: "4.1.36", package_manager: { name: "npm", version: "12.0.2" } };
 
 describe("425: a skipped AMO lint is answered, with the install line, and a stale reviewer note is named", () => {
-  it("answers value.addonLint missing with the install hint, warns with the config key, and calls the earlier note stale", async () => {
+  it("asks for no addons-linter install when the platform lints the build, and keeps the line for a submit by hand", async () => {
+    summaryOverride = { addon_lint: { status: "missing" } };
+
+    const result = JSON.parse(await build.handler({ projectPath: project(), browser: "firefox" }));
+
+    expect(result.value.addonLint).toEqual({ status: "missing", installHint: "npm install -D addons-linter, only to submit by hand: extension.dev lints the Firefox builds it makes" });
+    expect(result.warnings.join(" ")).not.toContain("addons-linter");
+  });
+
+  it("over 2 MiB of text files, answers value.addonLint missing with the install hint, warns with the config key, and calls the earlier note stale", async () => {
     const dir = project();
+    fs.writeFileSync(path.join(dir, "src", "big.js"), "x".repeat(2 * 1024 * 1024));
     const note = staleNote(dir);
     summaryOverride = { addon_lint: { status: "missing" } };
 

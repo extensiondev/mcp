@@ -32,7 +32,7 @@ import { readReadyContract } from "../lib/stop-ended";
 import { channelAwareBuildWarnings } from "../lib/amo-update-url";
 import { CARRIER_DIR_NAME, removeCarrier } from "../lib/carrier";
 import { readZipEntryNames } from "../lib/zip-entries";
-import { LARGE_ASSET_FLOOR, duplicateAssetSentence, findDuplicateAssets, largestFilesOf, listDistFiles } from "../lib/duplicate-assets";
+import { LARGE_ASSET_FLOOR, duplicateAssetSentence, findDuplicateAssets, largestFilesOf, listDistFiles, type SizedFile } from "../lib/duplicate-assets";
 import {
   buildSummaryPath,
   readyContractPath,
@@ -218,6 +218,10 @@ export const AMO_REVIEWER_NOTE = "amo-reviewer-note.md";
 
 export const ADDON_LINT_INSTALL = "npm install -D addons-linter";
 
+const PLATFORM_LINT_BYTES = 2 * 1024 * 1024;
+
+const LINTED_TEXT = /\.(?:[cm]?js|jsm|html?|json|css)$/i;
+
 export interface AddonLintValue {
   status: "linted" | "missing" | "failed" | "skipped";
   findings?: number;
@@ -234,12 +238,15 @@ export interface AddonLintValue {
  * a lint ran and found nothing, so the missing path leaves an earlier run's
  * note beside a new dist. A Firefox build therefore answered clean while a
  * stale note sat there (ledger 425). The answer carries value.addonLint, a
- * missing lint is a warning with the install line and the config key, and a
- * note older than this build is named as stale. The toolchain the engine
+ * missing lint is a warning with the install line and the config key only
+ * when the platform will not lint the build by itself (script, HTML, JSON
+ * and CSS above 2 MiB); below that the install line stays in
+ * value.addonLint with the one case that needs it, a package sent to Firefox
+ * Add-ons by hand. A note older than this build is named as stale. The toolchain the engine
  * writes beside it (node, package manager, Extension.js) is answered as
  * value.toolchain instead of being a sentence the person is told to copy
  * into a reviewer note by hand (ledger 424). */
-export function addonLintFrame(summary: EngineBuildSummary | null, distRoot: string, since: number): { value: AddonLintValue | null; warnings: string[] } {
+export function addonLintFrame(summary: EngineBuildSummary | null, distRoot: string, since: number, files: SizedFile[]): { value: AddonLintValue | null; warnings: string[] } {
   const lint = summary?.addon_lint;
   const status = typeof lint?.status === "string" ? lint.status : "";
   if (!lint || !["linted", "missing", "failed", "skipped"].includes(status)) return { value: null, warnings: [] };
@@ -255,9 +262,12 @@ export function addonLintFrame(summary: EngineBuildSummary | null, distRoot: str
   const noteIsCurrent = noteWrittenAt !== null && noteWrittenAt >= since - COARSE_MTIME_CLOCK_SLACK_MS;
   const warnings: string[] = [];
 
-  if (status === "missing") {
+  const textBytes = files.reduce((sum, file) => (LINTED_TEXT.test(file.path) ? sum + file.size : sum), 0);
+  const platformLints = textBytes <= PLATFORM_LINT_BYTES;
+
+  if (status === "missing" && !platformLints) {
     warnings.push(
-      `The addons.mozilla.org lint did not run: addons-linter is not installed. Install it (${ADDON_LINT_INSTALL}) and build again, or set commands.build.addonLint to false in extension.config.js to skip it.`,
+      `The addons.mozilla.org lint did not run: addons-linter is not installed, and this build has more than 2 MiB of script, HTML, JSON and CSS, so extension.dev does not lint it when its build finishes. Install it (${ADDON_LINT_INSTALL}) and build again, or set commands.build.addonLint to false in extension.config.js to skip it.`,
     );
   }
 
@@ -277,7 +287,7 @@ export function addonLintFrame(summary: EngineBuildSummary | null, distRoot: str
       ...(typeof lint.findings === "number" ? { findings: lint.findings } : {}),
       ...(lint.reason ? { reason: lint.reason } : {}),
       ...(noteIsCurrent ? { reviewerNotePath: notePath } : {}),
-      ...(status === "missing" ? { installHint: ADDON_LINT_INSTALL } : {}),
+      ...(status === "missing" ? { installHint: platformLints ? `${ADDON_LINT_INSTALL}, only to submit by hand: extension.dev lints the Firefox builds it makes` : ADDON_LINT_INSTALL } : {}),
     },
     warnings,
   };
@@ -1195,7 +1205,7 @@ export async function handler(args: {
     const duplicates = findDuplicateAssets(distDir, distFiles);
     const largestFiles = largestFilesOf(distFiles, duplicates);
     const largestFilesInline = (largestFiles[0]?.size ?? 0) >= LARGE_ASSET_FLOOR || duplicates.length > 0 ? largestFiles : null;
-    const addonLint = addonLintFrame(engineSummary, distRoot, start);
+    const addonLint = addonLintFrame(engineSummary, distRoot, start, distFiles);
     const toolchain = toolchainValue(engineSummary);
 
     const divergence = manifestDivergence(args.projectPath, browser);
