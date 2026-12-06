@@ -93,10 +93,12 @@ describe("a Firefox MV2 target is told that chrome.* there takes callbacks", () 
       "const api = globalThis.browser ?? chrome; await api.tabs.query({}); await browser.tabs.query({});",
       "// await chrome.tabs.create({});",
     ];
-    fs.writeFileSync(path.join(dir, "src", "popup.js"), lines.join("\n"));
+    const popup = path.join("src", "popup.js");
+    fs.writeFileSync(path.join(dir, popup), lines.join("\n"));
     const flagged = (await validate(dir, ["chrome", "firefox"])).value.warnings.filter((w: string) => w.includes("returns undefined"));
     expect(flagged).toHaveLength(1);
-    expect(flagged[0]).toMatch(/^firefox: .*chrome\.tabs\.query at src\/popup\.js:1, chrome\.storage\.local\.get at src\/popup\.js:2\. Call browser\.\*/);
+    expect(flagged[0]).toMatch(/^firefox: /);
+    expect(flagged[0]).toContain(`chrome.tabs.query at ${popup}:1, chrome.storage.local.get at ${popup}:2. Call browser.*`);
     expect(flagged[0]).toContain("globalThis.browser ?? chrome");
   });
 });
