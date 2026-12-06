@@ -194,7 +194,7 @@ describe("a background reload waits for the contract to show the executor back",
     expect(out.value.reattached).toBe(true);
     expect(out.value.reattachWatch).toBe("reattached");
     expect(out.value.detachedAt).toBe("2026-10-07T12:00:01.000Z");
-    expect(out.value.attachedTs).toBe("2026-10-07T12:00:01.300Z");
+    expect(out.value.attachedTs).toBeUndefined();
     expect(out.value.reattachedMs).toBeGreaterThanOrEqual(40);
     expect(out.value.reattachedMs).toBeLessThan(5_000);
     expect(out.hint).toContain("detached at 2026-10-07T12:00:01.000Z and attached again");
@@ -214,8 +214,39 @@ describe("a background reload waits for the contract to show the executor back",
 
     expect(out.value.reattached).toBe(true);
     expect(out.value.detachedAt).toBeUndefined();
-    expect(out.value.attachedTs).toBe("2026-10-07T12:00:01.010Z");
     expect(out.hint).toMatch(/^ready.json stamped the executor attached again \d+ ms after/);
+  });
+
+  it("dates the reattach when it was seen, not by the contract ts the engine leaves at the first attach", async () => {
+    session.browser = "zen";
+
+    const patch = (edit: (contract: Record<string, unknown>) => void) => {
+      const contract = JSON.parse(fs.readFileSync(contractFile, "utf8")) as Record<string, unknown>;
+      edit(contract);
+      fs.writeFileSync(contractFile, JSON.stringify(contract));
+    };
+
+    patch((contract) => {
+      contract.executorAttachedAt = "2026-10-07T12:00:00.000Z";
+      contract.ts = "2026-10-07T12:00:00.000Z";
+    });
+
+    const detachedAt = new Date().toISOString();
+
+    act.onCall = () => {
+      setTimeout(() => patch((contract) => Object.assign(contract, { runtime: "detached", executorDetachedAt: detachedAt })), 10);
+      setTimeout(() => patch((contract) => {
+        contract.runtime = "attached";
+        delete contract.executorDetachedAt;
+      }), 60);
+    };
+
+    const out = parsed(await reload.handler({ projectPath }));
+
+    expect(out.value.reattachWatch).toBe("reattached");
+    expect(out.value.detachedAt).toBe(detachedAt);
+    expect(out.value.attachedTs).toBeUndefined();
+    expect(Date.parse(String(out.value.reattachedAt))).toBeGreaterThan(Date.parse(detachedAt));
   });
 
   it("answers status reloading with the detach stamp when the new background has not come back in the budget", async () => {

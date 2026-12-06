@@ -35,11 +35,18 @@ export function readExecutorStamp(projectPath: string, browser: string): Executo
   }
 }
 
+/* @invariant A REATTACH IS DATED WHEN THIS SERVER SAW IT (ledger 1560).
+ * The engine stamps executorAttachedAt only on the first attach and leaves
+ * ts alone on a reattach, so on 2026-12-05 the reload answer's attachedTs
+ * (the contract's ts) read 6 s before its own detachedAt, as if the
+ * background never came back. reattachedAt is the moment the poll read
+ * runtime "attached" again, within one poll of the real attach.
+ */
 export interface ReattachWatch {
   outcome: "reattached" | "still-detached" | "unobserved" | "unreadable";
   waitedMs: number;
   detachedAt: string | null;
-  attachedTs: string | null;
+  reattachedAt: string | null;
 }
 
 const POLL_MS = 20;
@@ -53,7 +60,7 @@ export async function watchExecutorReattach(
   const started = Date.now();
 
   if (before === null) {
-    return { outcome: "unreadable", waitedMs: 0, detachedAt: null, attachedTs: null };
+    return { outcome: "unreadable", waitedMs: 0, detachedAt: null, reattachedAt: null };
   }
 
   let detachedAt: string | null = before.runtime === "detached" ? before.executorDetachedAt : null;
@@ -68,7 +75,7 @@ export async function watchExecutorReattach(
       const cameBack = now.runtime === "attached" && (detachedAt !== null || (now.ts !== null && now.ts !== before.ts));
 
       if (cameBack) {
-        return { outcome: "reattached", waitedMs, detachedAt, attachedTs: now.ts };
+        return { outcome: "reattached", waitedMs, detachedAt, reattachedAt: new Date().toISOString() };
       }
     }
 
@@ -77,7 +84,7 @@ export async function watchExecutorReattach(
         outcome: detachedAt !== null ? "still-detached" : "unobserved",
         waitedMs,
         detachedAt,
-        attachedTs: null,
+        reattachedAt: null,
       };
     }
 

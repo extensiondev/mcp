@@ -121,7 +121,7 @@ async function reloadOnce(args: ReloadArgs): Promise<string> {
   const value = { ...frame.value, reattached: watch.outcome === "reattached", reattachWatch: watch.outcome, reattachedMs: watch.waitedMs };
 
   if (watch.outcome === "reattached") {
-    frame.value = { ...value, ...(watch.detachedAt ? { detachedAt: watch.detachedAt } : {}), attachedTs: watch.attachedTs };
+    frame.value = { ...value, ...(watch.detachedAt ? { detachedAt: watch.detachedAt } : {}), reattachedAt: watch.reattachedAt };
     frame.hint = `ready.json stamped the executor ${watch.detachedAt ? `detached at ${watch.detachedAt} and ` : ""}attached again ${watch.waitedMs} ms after the engine answered reloading, so the new background is connected to the dev server and the next read meets it.`;
   } else if (watch.outcome === "still-detached") {
     frame.status = "reloading";
