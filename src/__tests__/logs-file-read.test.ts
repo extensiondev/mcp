@@ -72,6 +72,21 @@ describe("extension_logs_read says when the file it read is not the whole run", 
     expect(out.warnings.join(" ")).toContain("another run or process");
   });
 
+  it("answers a poll with nothing new once, as a poll and not a filter, and keeps the cursor (1568, 1569)", async () => {
+    writeLog(logFile("run-1", [logEvent("background", "warn", ["a"], { seq: 1 }), logEvent("background", "warn", ["b"], { seq: 2 })]));
+
+    const polled = await read({ level: "warn", since: 2 });
+
+    expect(polled.status).toBe("empty");
+    expect(polled.value.nextSince).toBe(2);
+    expect(polled.warnings).toEqual(["Nothing new arrived after seq 2; read again with the same since to keep polling."]);
+
+    const filtered = await read({ level: "error", since: 0 });
+
+    expect(filtered.value.nextSince).toBe(2);
+    expect(filtered.warnings.filter((w: string) => w.includes("filter"))).toHaveLength(1);
+  });
+
   it("says a live session with a header-only file has logged nothing yet", async () => {
     writeLog(`${JSON.stringify(logHeader("run-1"))}\n`);
 

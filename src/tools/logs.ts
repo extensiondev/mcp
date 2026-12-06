@@ -134,6 +134,7 @@ function summarize(
   staleNote?: string,
   streamNote?: string,
   extra: Record<string, unknown> = {},
+  cursor = -1,
 ): string {
   const matched = events.length;
   const { events: out, windowTruncated } = capRecent(events, limit);
@@ -147,7 +148,7 @@ function summarize(
   const reason =
     matched === 0 && projectPath
       ? fileHasEvents
-        ? `${extra.total} event(s) are in this run's file and none matched the filter; the session itself is not the reason.`
+        ? undefined
         : (emptyReason(projectPath, browser) ??
           (typeof extra.total === "number" && extra.total === 0 && source === "file"
             ? safariSilentLogReason(projectPath, browser) ?? "The log file holds no events yet: the session is live and nothing in the extension has logged. Drive it (open a surface, load a page) and read again."
@@ -168,7 +169,7 @@ function summarize(
       windowTruncated,
       dropped: dropped || undefined,
       ...extra,
-      nextSince: lastSeq >= 0 ? lastSeq : undefined,
+      nextSince: Math.max(lastSeq, cursor) >= 0 ? Math.max(lastSeq, cursor) : undefined,
       events: out,
     },
     warnings: [
@@ -311,11 +312,15 @@ async function readFromFile(
     );
   }
 
+  const since = args.since === undefined ? -1 : Number(args.since);
+
   if (events.length === 0 && total > 0) {
     notes.push(
-      args.since !== undefined && Number(args.since) > maxSeq
+      since > maxSeq
         ? `No event matched: the since cursor ${args.since} is past this run's newest seq (${maxSeq}), so it belongs to another run or process.`
-        : `No event matched this filter, but the run holds ${total} event(s); the session is not silent, the filter is.`,
+        : since === maxSeq
+          ? `Nothing new arrived after seq ${maxSeq}; read again with the same since to keep polling.`
+          : `${total} event(s) are in this run's file and none matched the filter; the session is not silent, the filter is.`,
     );
   }
 
@@ -330,6 +335,7 @@ async function readFromFile(
     staleFileNote(args.projectPath, browser, runId),
     notes.join(" ") || undefined,
     { total, ...(rotatedFrom ? { rotatedFrom } : {}) },
+    Math.max(since, events.length ? -1 : maxSeq),
   );
 }
 
@@ -509,6 +515,7 @@ async function readFromStream(
             ...(typeof bufferedFrom === "number" ? { bufferedFrom } : {}),
             ...(typeof evicted === "number" ? { evicted } : {}),
           },
+          args.since === undefined ? -1 : Number(args.since),
         ),
       );
     };
