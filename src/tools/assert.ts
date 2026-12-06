@@ -83,7 +83,7 @@ import {
   type NoOutsideRequestsClause,
 } from "./assert-network";
 import { serverVersion } from "../lib/producer-version";
-import { openCall, openClosedSurface, openFailedSentence } from "../lib/open-if-closed";
+import { openCall, openClosedSurface, openFailedSentence, readsCopy } from "../lib/open-if-closed";
 import { notReadyCheck } from "../lib/verdict-not-ready";
 import { dropTrailing } from "../lib/linear-text";
 import { canonicalSurfaceName } from "../lib/surface-names";
@@ -764,7 +764,7 @@ async function openThenAssertSurface(
   why: string,
   evidence: Record<string, unknown> = {},
 ): Promise<CheckResult> {
-  const request = { command: COMMAND, projectPath: stage.projectPath, browser: stage.browser, surface: clause.surface, timeout: stage.timeout };
+  const request = { command: COMMAND, projectPath: stage.projectPath, browser: stage.browser, surface: clause.surface, timeout: stage.timeout, asTab: readsCopy(clause.surface, stage.browser) };
   const open = await openClosedSurface(request);
 
   if (!open.opened) {

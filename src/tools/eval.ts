@@ -1829,7 +1829,7 @@ function withGrantNote(raw: string, args: EvalArgs): string {
   const access = hostAccess(args.projectPath, browser);
   const grant = activeTabWithoutClick(args.projectPath, browser, "eval", HOST_GATED.test(said) ? { ...access, covered: false } : access);
   const focus = windowGated
-    ? 'chrome.action.openPopup opens only in a focused browser window, and none had the focus: extension_open surface: "popup" focuses a headed session\'s window and opens the popup there, and a popup opened that way holds no activeTab grant either.'
+    ? 'chrome.action.openPopup opens only in a focused browser window, and none had the focus: extension_open surface: "popup" opens it without that call.'
     : null;
   const grantSaid = (Array.isArray(frame.warnings) ? frame.warnings : []).some((w: unknown) => /activeTab grant/.test(String(w)));
   if ((!grant || grantSaid) && !focus) return raw;

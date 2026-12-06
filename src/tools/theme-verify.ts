@@ -367,7 +367,7 @@ export async function handler(args: {
     {
       leg: "chrome-paints (real pixels)",
       proves: "real Chrome paints exactly what the resolver derived",
-      how: `${PIXELS_NEED_A_PERSON} No tool can capture the browser's own window, so with extension_start headless: false a person looks at those. The new tab page of an extension_dev session is the Extension.js dev helper's, not Chrome's own, so the ntp_* colors show only without that helper; extension_start does not load it.`,
+      how: `${PIXELS_NEED_A_PERSON} No tool can capture the browser's own window, so with extension_start headless: false a person looks at those. Before Extension.js 4.4.4 the new tab page of an extension_dev session is the Extension.js dev helper's, not Chrome's own, so the ntp_* colors do not show there; extension_start does not load that helper.`,
     },
     {
       leg: "chrome-accepts (live)",

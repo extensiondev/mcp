@@ -1761,7 +1761,7 @@
       "name": "extension_open",
       "tier": "act",
       "group": "local",
-      "description": "Open what a user opens in a running session: a surface, a url, or a replayed toolbar click, menu item or shortcut (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. extension_reload reloads, extension_wait waits, extension_stop ends.",
+      "description": "Open what a user opens in a running session: a surface, a url, a toolbar click, or a replayed menu item or shortcut (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. extension_reload reloads, extension_wait waits, extension_stop ends.",
       "gate": "a dev session, which carries control unless started with allowControl: false",
       "samplePrompt": "Open the side panel, then trigger the action button",
       "readOnly": false,
@@ -1780,7 +1780,7 @@
           "name": "surface",
           "type": "\"popup\" | \"options\" | \"side-panel\" | \"devtools\" | \"newtab\" | \"history\" | \"bookmarks\" | \"action\" | \"command\"",
           "required": false,
-          "description": "Surface to open; action and command replay; devtools is Chromium only."
+          "description": "Surface to open. On Chromium, popup and action send Chrome's toolbar click to the active tab, which grants activeTab and can bring a headed window forward; where it cannot be sent, the answer says why and opens a copy (granted: false). command replays; devtools is Chromium only."
         },
         {
           "name": "name",
@@ -1837,20 +1837,20 @@
           "name": "tab",
           "type": "number",
           "required": false,
-          "description": "With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId or toolbarClick: the tab the click is for (default active)."
+          "description": "With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId, popup or action: the tab the click is for (default active)."
         },
         {
           "name": "toolbarClick",
           "type": "boolean",
           "required": false,
-          "description": "popup or action, Chromium: simulate the toolbar click; grants activeTab."
+          "description": "popup or action: refuse when the toolbar click cannot be sent, with no fallback."
         },
         {
           "name": "asTab",
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "Render the surface in a tab."
+          "description": "Render the surface in a tab: no click, no activeTab; stays open."
         },
         {
           "name": "observe",

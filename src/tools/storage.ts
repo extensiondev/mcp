@@ -17,6 +17,7 @@ import {
 import { actFrameJson, addWarning, patchValue, runActVerb, type ActArgs } from "../lib/act";
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
 import { resolveExtensionId, surfaceDocument } from "./open";
+import { ENGINE_4_4_4, sessionEngineAtLeast } from "../lib/engine-version";
 import { envelope } from "../lib/envelope";
 import { jsonTextType, jsonType, sameJsonValue } from "../lib/json-value";
 import {
@@ -24,7 +25,7 @@ import {
   resolveSessionBrowser,
 } from "../lib/session-browser";
 import { isSafariTarget } from "../lib/safari-dev-options";
-import { removeStorageKeys } from "../lib/storage-erase";
+import { removeStorageKeys, type StorageErase } from "../lib/storage-erase";
 
 export const schema = {
   name: "extension_storage",
@@ -295,12 +296,39 @@ async function readArea(args: EraseArgs, browser: string, area: string): Promise
   }
 }
 
+async function eraseThroughEngine(args: EraseArgs, browser: string, area: string, keys: string[]): Promise<StorageErase> {
+  const raw = await runActVerb(
+    [
+      "storage",
+      args.action,
+      args.projectPath,
+      "--area",
+      area,
+      ...(args.action === "remove" ? keys.map((key) => `--key=${key}`) : []),
+      "--browser",
+      browser,
+      ...(args.timeout != null ? ["--timeout", String(args.timeout)] : []),
+    ],
+    args.projectPath,
+    args.timeout,
+    schema.name,
+  );
+
+  try {
+    const frame = JSON.parse(raw);
+
+    return frame?.ok === true ? { ok: true } : { ok: false, reason: String(frame?.error?.message ?? "the engine gave no reason") };
+  } catch {
+    return { ok: false, reason: raw.slice(0, 200) };
+  }
+}
+
 const ownKeys = (frame: any): string[] =>
   frame?.ok === true && frame.value && typeof frame.value === "object" && !Array.isArray(frame.value) ? Object.keys(frame.value) : [];
 
 /* @invariant A REMOVE OR CLEAR ANSWERS THE AREA AS READ AFTER IT. The keys
  * are named from a whole-area read through the control channel (which also
- * wakes the background), removed through the session's debug port, and the
+ * wakes the background), removed through the engine (4.4.4 on) or the session's debug port, and the
  * area is read again: value.readBack names the keys still present, and a
  * clear also carries what the area holds now, so "is it gone" never needs a
  * second call (ledger 1557).
@@ -311,8 +339,10 @@ async function eraseHandler(args: EraseArgs, browser: string): Promise<string> {
 
   if (area === "managed") return badRequest(`storage.managed is set by browser policy and is read-only, so it cannot be ${verb === "clear" ? "cleared" : "changed"} from the extension.`);
 
-  if (isSafariTarget(browser)) {
-    return badRequest(`storage ${verb} reaches the background through the session's debug port, which a Safari session does not have. Run the project on chrome or firefox to ${verb} keys, or overwrite one with action: "set".`);
+  const engineErases = sessionEngineAtLeast(args.projectPath, browser, ENGINE_4_4_4);
+
+  if (isSafariTarget(browser) && !engineErases) {
+    return badRequest(`Before Extension.js 4.4.4, storage ${verb} reaches the background through the session's debug port, which a Safari session does not have. Upgrade the project's engine, run the project on chrome or firefox to ${verb} keys, or overwrite one with action: "set".`);
   }
 
   let asked: string[] = [];
@@ -323,6 +353,10 @@ async function eraseHandler(args: EraseArgs, browser: string): Promise<string> {
     if (asked.length === 0 || asked.some((key) => typeof key !== "string" || key === "")) {
       return badRequest('storage remove requires `key`: one key as a string, or several as a list of strings, e.g. key: ["a", "b"].');
     }
+
+    const internal = asked.filter((key) => key.startsWith("__extjs"));
+
+    if (internal.length > 0) return badRequest(`storage remove refuses ${internal.join(", ")}: __extjs keys belong to the Extension.js dev runtime, not the extension. Nothing was removed.`);
   } else {
     if (args.key !== undefined) return badRequest('storage clear empties the whole area and takes no key; to remove only some keys use action: "remove".');
     if (args.confirm !== true) return badRequest(`storage clear removes every key in storage.${area}; call again with confirm: true to do it.`);
@@ -336,7 +370,8 @@ async function eraseHandler(args: EraseArgs, browser: string): Promise<string> {
   const parsed = before.frame;
 
   if (targets.length > 0) {
-    const erased = await removeStorageKeys(args.projectPath, browser, area, targets, args.timeout);
+    const byEngine = engineErases ? await eraseThroughEngine(args, browser, area, targets) : null;
+    const erased = byEngine && (byEngine.ok || isSafariTarget(browser)) ? byEngine : await removeStorageKeys(args.projectPath, browser, area, targets, args.timeout);
 
     if (!erased.ok) {
       return envelope({

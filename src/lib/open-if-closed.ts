@@ -9,7 +9,7 @@
 import { handler as openSurface } from "../tools/open";
 import { actFrameJson, addWarning, patchValue } from "./act";
 import { clickRoute, declaresActiveTab, earlierGrantWords, type HostAccess } from "./active-tab-grant";
-import { WEBKIT_FAMILY } from "./browser-family";
+import { isChromiumFamily, WEBKIT_FAMILY } from "./browser-family";
 import { activePageAccess } from "./chromium-toolbar-click";
 import { envelope } from "./envelope";
 import { parseFrameObject } from "./frame-json";
@@ -53,8 +53,16 @@ export function surfaceOpening(
     browser,
     surface,
     timeout: args.timeout,
-    ...(asTab(surface, browser) ? { asTab: true } : {}),
+    ...(asTab(surface, browser) || readsCopy(surface, browser) ? { asTab: true } : {}),
   };
+}
+
+/* @invariant A READ NEVER CLICKS THE TOOLBAR. extension_open with surface
+ * "popup" clicks by default on Chromium, which can grant activeTab. A read or
+ * an assert that finds the popup closed renders the tab copy instead and
+ * says so. */
+export function readsCopy(surface: string, browser: string): boolean {
+  return surface === "popup" && isChromiumFamily(browser);
 }
 
 export function surfaceClosed(frame: Record<string, any> | null): boolean {

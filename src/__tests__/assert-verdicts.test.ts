@@ -405,7 +405,7 @@ describe("surface-rendered", () => {
       surface: "popup",
     });
 
-    expect(opens.calls).toEqual([{ projectPath: project, browser: BROWSER, surface: "popup", timeout: undefined }]);
+    expect(opens.calls).toEqual([{ projectPath: project, browser: BROWSER, surface: "popup", timeout: undefined, asTab: true }]);
     expect(check.outcome).toBe("pass");
     expect(check.evidence.opened).toBe(true);
     expect(check.detail).toContain("rendering");

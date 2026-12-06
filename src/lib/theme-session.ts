@@ -11,6 +11,7 @@ import path from "node:path";
 import { isChromiumFamily } from "./browser-family";
 import { CDPClient } from "./cdp";
 import { resolveCdpPort } from "./cdp-port";
+import { ENGINE_4_4_4, sessionEngineAtLeast } from "./engine-version";
 import { onlyLiveSession } from "./only-live-session";
 import { findSessionInfo } from "./process-manager";
 import { readBuiltManifest } from "./project-manifest";
@@ -65,6 +66,8 @@ export function helperNewTabNote(projectPath: string, browser: string): string |
 
   const command = findSessionInfo(projectPath, browser)?.command;
   if (command === "start" || command === "preview") return null;
+
+  if (sessionEngineAtLeast(projectPath, browser, ENGINE_4_4_4)) return null;
 
   const manifest = readBuiltManifest(projectPath, browser)?.manifest;
 

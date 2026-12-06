@@ -413,12 +413,12 @@ Stub, delay or fail requests in a Chromium session, or clear the rules. Answers 
 
 ## extension_open
 
-Open what a user opens in a running session: a surface, a url, or a replayed toolbar click, menu item or shortcut (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. extension_reload reloads, extension_wait waits, extension_stop ends.
+Open what a user opens in a running session: a surface, a url, a toolbar click, or a replayed menu item or shortcut (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. extension_reload reloads, extension_wait waits, extension_stop ends.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of an extension_dev, extension_start or hand-run CLI session. |
-| `surface` | "popup" \| "options" \| "side-panel" \| "devtools" \| "newtab" \| "history" \| "bookmarks" \| "action" \| "command" | no |  | Surface to open; action and command replay; devtools is Chromium only. |
+| `surface` | "popup" \| "options" \| "side-panel" \| "devtools" \| "newtab" \| "history" \| "bookmarks" \| "action" \| "command" | no |  | Surface to open. On Chromium, popup and action send Chrome's toolbar click to the active tab, which grants activeTab and can bring a headed window forward; where it cannot be sent, the answer says why and opens a copy (granted: false). command replays; devtools is Chromium only. |
 | `name` | string | no |  | command: the chrome.commands name. |
 | `menuItemId` | string | no |  | action: replay contextMenus.onClicked for this item instead of the toolbar click (Chromium debug port). |
 | `panel` | string | no |  | devtools: panel title. |
@@ -427,9 +427,9 @@ Open what a user opens in a running session: a surface, a url, or a replayed too
 | `url` | string | no |  | Url to open (a path resolves to the extension). |
 | `foreground` | boolean | no | `false` | Raise the tab; only for a page the person must act on. |
 | `newTab` | boolean | no | `false` | New tab even if one shows the url or the popup. |
-| `tab` | number | no |  | With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId or toolbarClick: the tab the click is for (default active). |
-| `toolbarClick` | boolean | no |  | popup or action, Chromium: simulate the toolbar click; grants activeTab. |
-| `asTab` | boolean | no | `false` | Render the surface in a tab. |
+| `tab` | number | no |  | With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId, popup or action: the tab the click is for (default active). |
+| `toolbarClick` | boolean | no |  | popup or action: refuse when the toolbar click cannot be sent, with no fallback. |
+| `asTab` | boolean | no | `false` | Render the surface in a tab: no click, no activeTab; stays open. |
 | `observe` | boolean \| string | no | `false` | true adds value.observation (settled controls, text); a surface name picks one. |
 | `browser` | string | no |  | Session browser if several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |

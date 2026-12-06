@@ -10,6 +10,7 @@ import fs from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { PROJECT_PATH, SESSION_BROWSER } from "../lib/common-schema";
+import { sessionEngineAtLeast } from "../lib/engine-version";
 import { findSessionInfo, sessionSinceMs } from "../lib/process-manager";
 import { ambiguousSessionRefusal, resolveSessionBrowser } from "../lib/session-browser";
 import { contractPidState } from "../lib/contract-pids";
@@ -256,7 +257,7 @@ export async function handler(args: {
               budgetMs,
               elapsedMs: Date.now() - start,
             },
-            hint: browserGoneHint(contract.command, themeStartStep(args.projectPath, browser)),
+            hint: `${browserGoneHint(contract.command, themeStartStep(args.projectPath, browser))}${enterReopens(args.projectPath, browser, contract.command)}`,
           });
         }
 
@@ -437,7 +438,7 @@ export async function handler(args: {
             contract.command === "start" || contract.command === "preview"
               ? productionContractHint(contract.code, contract.command)
               : contract.code === "browser_exited" || contract.code === "browser_launch_failed"
-              ? `The browser is gone and the dev server does not relaunch it: read extension_logs_read for its last words. ${themeStep ? `Call extension_stop for this project first. ${themeStep}` : "Then call extension_dev with replace: true."}`
+              ? `The browser is gone and the dev server does not relaunch it by itself: read extension_logs_read for its last words. ${themeStep ? `Call extension_stop for this project first. ${themeStep}` : "Then call extension_dev with replace: true."}${contract.code === "browser_exited" ? enterReopens(args.projectPath, browser, contract.command) : ""}`
               : contract.code === "compile_failed"
               ? "The compiler failed outside a module (a plugin hook or extension.config.js threw), which the dev server's watcher does not recover from: fix the cause, then call extension_dev with replace: true."
               : 'Fix the errors in value.errors and save: the dev server recompiles. Call extension_wait with for: "rebuild" to wait for that compile.',
@@ -527,6 +528,12 @@ export async function handler(args: {
     warnings: [clampNote, staleContractNote],
     hint: "Still building, call extension_wait again to keep waiting (it resumes polling the same contract). If it never readies, check the dev process with extension_doctor.",
   });
+}
+
+function enterReopens(projectPath: string, browser: string, command: unknown): string {
+  if (command !== "dev" || findSessionInfo(projectPath, browser) || !sessionEngineAtLeast(projectPath, browser, "4.4.3") || themeStartStep(projectPath, browser)) return "";
+
+  return " This server did not start this session: if it runs in a person's terminal, pressing Enter there reopens the browser with the current build.";
 }
 
 function browserGoneHint(command: unknown, themeStep: string | null): string {

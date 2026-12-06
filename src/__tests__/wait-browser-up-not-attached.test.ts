@@ -148,6 +148,8 @@ describe("extension_wait answers the engine's own attach diagnosis as soon as re
     expect(result.hint).toContain("call extension_start");
     expect(result.hint).not.toContain("extension_dev again;");
     expect(helperNewTabNote(dir, "chrome")).toContain("dev helper overrides");
+    writeCompiledUnattachedContract(dir, "chrome", { ...launched, toolchainVersion: "4.4.4" });
+    expect(helperNewTabNote(dir, "chrome")).toBeNull();
 
     registerSession({ pid: process.pid, browser: "chrome", projectPath: dir, command: "start" });
     expect(helperNewTabNote(dir, "chrome")).toBeNull();

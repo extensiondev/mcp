@@ -226,6 +226,8 @@ function project(): { dir: string; id: string; url: string } {
 
 const savedEnv: Record<string, string | undefined> = {};
 beforeEach(() => {
+  vi.stubEnv("EXTENSION_MCP_CLI_VERSION", "4.4.3");
+
   for (const key of ["EXTENSION_HEADLESS", "EXTENSION_BROWSER_FLAGS"]) {
     savedEnv[key] = process.env[key];
     delete process.env[key];
@@ -233,6 +235,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
+
   for (const key of ["EXTENSION_HEADLESS", "EXTENSION_BROWSER_FLAGS"]) {
     if (savedEnv[key] === undefined) delete process.env[key];
     else process.env[key] = savedEnv[key];

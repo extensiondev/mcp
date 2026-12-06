@@ -196,17 +196,4 @@ describe("extension_open resolves override pages itself: the engine's open verb 
     expect(result.error.message).toContain("chrome_url_overrides.newtab");
     expect(result.value.declaredSurfaces).toEqual(["popup"]);
   });
-
-  it("still hands popup to the engine, which knows it", async () => {
-    const p = project({
-      manifest_version: 3,
-      name: "F",
-      action: { default_popup: "popup.html" },
-    });
-
-    await open.handler({ projectPath: p.dir, surface: "popup" });
-
-    expect(cliCalls).toHaveLength(1);
-    expect(cliCalls[0].slice(0, 2)).toEqual(["open", "popup"]);
-  });
 });

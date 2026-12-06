@@ -68,11 +68,11 @@ describe("518: dom_snapshot opens a closed surface before reading it", () => {
 
     const result = JSON.parse(await domSnapshot.handler({ projectPath: "/p", browser: "chrome", context: "popup" }));
 
-    expect(opens).toEqual([{ projectPath: "/p", browser: "chrome", surface: "popup", timeout: undefined }]);
+    expect(opens).toEqual([{ projectPath: "/p", browser: "chrome", surface: "popup", timeout: undefined, asTab: true }]);
     expect(calls.filter((cli) => cli[0] === "inspect")).toHaveLength(2);
     expect(result.ok).toBe(true);
     expect(result.value).toMatchObject({ url: "chrome-extension://abc/popup.html", opened: true });
-    expect(result.warnings.join(" ")).toContain('opened it the way extension_open surface: "popup" does');
+    expect(result.warnings.join(" ")).toContain('opened it the way extension_open surface: "popup", asTab: true does');
   });
 
   it("says where a popup it opened rendered and that a tab-rendered one cannot see the person's active tab", async () => {
@@ -346,15 +346,6 @@ describe("open popup validates against the manifest", () => {
     expect(result.value.declaredSurfaces).toEqual(["options"]);
     expect(result.hint).toContain('surface: "action"');
     expect(calls).toHaveLength(0);
-  });
-
-  it("lets a declared popup through to the engine", async () => {
-    const dir = projectWithManifest({ action: { default_popup: "popup.html" } });
-
-    await openTool.handler({ projectPath: dir, surface: "popup" });
-
-    expect(calls).toHaveLength(1);
-    expect(calls[0]).toContain("popup");
   });
 
   it("does not block on a guess when no manifest is readable", async () => {

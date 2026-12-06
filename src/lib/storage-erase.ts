@@ -15,8 +15,8 @@ import { rdpEvaluateInAddon } from "./rdp";
 import { tabsWorkers } from "./tab-switch-worker";
 
 /* @invariant A REMOVE OR CLEAR RUNS ONLY CODE THIS SERVER WROTE, IN THE
- * GUEST'S OWN BACKGROUND. The engine's control channel carries storage.get
- * and storage.set only, so a key could not be removed without allowEval and
+ * GUEST'S OWN BACKGROUND. Before Extension.js 4.4.4 the engine's control channel
+ * carries storage.get and storage.set only, so a key could not be removed without allowEval and
  * hand-written code (ledger 1557). The server sends one fixed call,
  * storage.<area>.remove(keys), through the debug port the session already
  * holds: Chromium's worker target of the guest's own id (never a companion

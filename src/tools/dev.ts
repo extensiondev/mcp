@@ -530,7 +530,7 @@ export async function handler(
   const toolbarButton = controlBound && !args.noBrowser && !isSafariTarget(browser) ? declaredToolbarButton(args.projectPath, browser) : null;
   const toolbarClickNote =
     toolbarButton && !toolbarButton.popup
-      ? ` The toolbar button has no popup, so a click on it is extension_open with surface: "action", which replays ${toolbarButton.key}.onClicked${isChromiumFamily(browser) && declaresSidePanel(args.projectPath, browser) ? ", or opens the side panel when sidePanel.setPanelBehavior hands it the click" : ""}.`
+      ? ` The toolbar button has no popup, so a click on it is extension_open with surface: "action", which ${isChromiumFamily(browser) ? "clicks it and runs" : "replays"} ${toolbarButton.key}.onClicked${isChromiumFamily(browser) && declaresSidePanel(args.projectPath, browser) ? ", or opens the side panel when sidePanel.setPanelBehavior hands it the click" : ""}.`
       : "";
   const capabilities = {
     allowControl,

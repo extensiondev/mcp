@@ -8,7 +8,7 @@ import { readLogEvents } from "../tools/logs-filter";
 import { declaredBackground, readBuiltManifest } from "../lib/project-manifest";
 import { logsPath } from "../lib/session-paths";
 import { handler as analyze } from "../tools/analyze";
-import { logFile, logEvent } from "./fixtures/engine-answers";
+import { logFile, logEvent, readyContract } from "./fixtures/engine-answers";
 
 let root: string;
 let sub: string;
@@ -58,6 +58,25 @@ describe("every reader of a project's files uses the engine's project root", () 
     const read = readBuiltManifest(sub, "chrome");
     expect(read?.file).toBe(path.join(dist, "manifest.json"));
     expect(declaredBackground(read!.manifest)).toEqual({ kind: "service_worker", ref: "sw.js" });
+  });
+
+  it("reads the manifest of the folder a live dev session loaded, and dist once that session stopped", () => {
+    const dist = path.join(root, "dist", "chrome");
+    const devOut = path.join(root, "dev-out");
+    const contract = path.join(root, "dist", "extension-js", "chrome");
+
+    for (const [dir, name] of [[dist, "Built"], [devOut, "Dev"]] as const) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ manifest_version: 3, name, version: "1.0.0" }));
+    }
+
+    fs.mkdirSync(contract, { recursive: true });
+    const session = (status: string) => fs.writeFileSync(path.join(contract, "ready.json"), JSON.stringify({ ...readyContract("dev", "chrome", { distPath: devOut }), status }));
+
+    session("ready");
+    expect(readBuiltManifest(sub, "chrome")?.manifest.name).toBe("Dev");
+    session("stopped");
+    expect(readBuiltManifest(sub, "chrome")?.manifest.name).toBe("Built");
   });
 
   it("folds browser prefixes when it has to fall back to the source manifest", () => {

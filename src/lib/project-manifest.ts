@@ -12,27 +12,38 @@ import path from "node:path";
 import { engineManifestView } from "./engine-manifest-view";
 import { engineBrowserName } from "./browser-family";
 import { engineProjectRoot } from "./session-paths";
+import { readReadyContract } from "./stop-ended";
+
+function devSessionManifest(projectPath: string, browser: string): string | null {
+  const contract = readReadyContract(projectPath, browser);
+
+  return contract?.command === "dev" && contract.status !== "stopped" && typeof contract.distPath === "string" && contract.distPath
+    ? path.join(contract.distPath, "manifest.json")
+    : null;
+}
+
+function sourceManifests(projectPath: string): string[] {
+  return [path.join(projectPath, "src", "manifest.json"), path.join(projectPath, "manifest.json")];
+}
 
 export function manifestCandidates(
   projectPath: string,
   browser: string,
 ): string[] {
   const root = engineProjectRoot(projectPath);
+  const loaded = devSessionManifest(projectPath, browser);
   browser = engineBrowserName(browser);
   const built = [
+    ...(loaded ? [loaded] : []),
     path.join(root, "dist", browser, "manifest.json"),
     path.join(root, "dist", "manifest.json"),
   ];
-  const source = [
-    path.join(projectPath, "src", "manifest.json"),
-    path.join(projectPath, "manifest.json"),
-  ];
 
-  return [...new Set([...built, ...source])];
+  return [...new Set([...built, ...sourceManifests(projectPath)])];
 }
 
 export function isSourceManifest(file: string, projectPath: string): boolean {
-  return !file.startsWith(path.join(engineProjectRoot(projectPath), "dist") + path.sep);
+  return sourceManifests(projectPath).includes(file);
 }
 
 export interface ReadManifest {

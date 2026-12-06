@@ -15,6 +15,8 @@ const act = vi.hoisted(() => ({
   stored: {} as Record<string, unknown>,
   getFails: false,
   writeThrough: false,
+  eraseRefused: false,
+  browser: "chrome",
 }));
 vi.mock("../lib/act", async (importOriginal) => {
   const actual = await importOriginal<typeof ActModule>();
@@ -31,6 +33,15 @@ vi.mock("../lib/act", async (importOriginal) => {
         return envelope({ ok: true, command: "extension_storage", status: "ok", value: { set: [key] } });
       }
 
+      if (cli[1] === "remove" || cli[1] === "clear") {
+        const keys = cli[1] === "clear" ? Object.keys(act.stored) : cli.filter((arg) => arg.startsWith("--key=")).map((arg) => arg.slice(6));
+        if (act.eraseRefused) return envelope({ ok: false, command: "extension_storage", status: "failed", error: { code: "E_CONTROL_CHANNEL", name: "BadRequest", message: "unknown op: storage.remove" } });
+
+        for (const gone of keys) delete act.stored[gone];
+
+        return envelope({ ok: true, command: "extension_storage", status: "ok", value: { removed: keys } });
+      }
+
       if (act.getFails) {
         return envelope({ ok: false, command: "extension_storage", status: "failed", error: { code: "E_CONTROL_CHANNEL", name: "StorageError", message: "storage.local unavailable" } });
       }
@@ -44,7 +55,7 @@ vi.mock("../lib/act", async (importOriginal) => {
 
 vi.mock("../lib/session-browser", () => ({
   ambiguousSessionRefusal: () => null,
-  resolveSessionBrowser: () => ({ browser: "chrome" }),
+  resolveSessionBrowser: () => ({ browser: act.browser }),
 }));
 
 const observe = vi.hoisted(() => ({
@@ -87,6 +98,8 @@ beforeEach(() => {
   act.stored = {};
   act.getFails = false;
   act.writeThrough = false;
+  act.eraseRefused = false;
+  act.browser = "chrome";
   erase.calls.length = 0;
   erase.ignored = false;
   vi.stubGlobal("fetch", () => {
@@ -316,5 +329,38 @@ describe("extension_storage removes keys and clears an area with no eval (ledger
     expect(await run({ action: "set", key: ["a"], value: 1 })).toMatchObject({ ok: false, status: "bad-request" });
     expect(act.calls).toEqual([]);
     expect(erase.calls).toEqual([]);
+  });
+
+  it("refuses the dev runtime's own __extjs keys before anything runs", async () => {
+    expect(await run({ action: "remove", key: ["a", "__extjsReload"] })).toMatchObject({ ok: false, status: "bad-request", error: { message: expect.stringContaining("__extjsReload") } });
+    expect(act.calls).toEqual([]);
+    expect(erase.calls).toEqual([]);
+  });
+
+  it("erases through the engine on a 4.4.4 session, Safari included, and through the debug port when the engine refuses", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-storage-444-"));
+
+    for (const browser of ["chrome", "safari"]) {
+      const contract = path.join(dir, "dist", "extension-js", browser);
+      fs.mkdirSync(contract, { recursive: true });
+      fs.writeFileSync(path.join(contract, "ready.json"), JSON.stringify({ command: "dev", status: "ready", toolchainVersion: "4.4.4" }));
+      act.browser = browser;
+      act.stored = { "--a": 1, b: 2, c: 3 };
+
+      expect(await run({ projectPath: dir, action: "remove", key: ["--a", "b"] })).toMatchObject({ ok: true, value: { removed: ["--a", "b"] } });
+      expect(await run({ projectPath: dir, action: "clear", confirm: true })).toMatchObject({ ok: true, value: { removed: ["c"] } });
+    }
+
+    expect(erase.calls).toEqual([]);
+    act.browser = "chrome";
+    act.eraseRefused = true;
+    act.stored = { a: 1 };
+
+    expect(await run({ projectPath: dir, action: "remove", key: "a" })).toMatchObject({ ok: true, status: "removed" });
+    expect(erase.calls).toEqual([{ area: "local", keys: ["a"] }]);
+    fs.rmSync(dir, { recursive: true, force: true });
+
+    act.browser = "safari";
+    expect(await run({ action: "remove", key: "a" })).toMatchObject({ ok: false, error: { message: expect.stringContaining("Before Extension.js 4.4.4") } });
   });
 });

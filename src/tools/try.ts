@@ -30,6 +30,7 @@ import {
   unpackTryPackage,
   type TryRun,
 } from "../lib/try-runs";
+import { SIMULATED_CLICK } from "../lib/chromium-toolbar-click";
 import { handler as openHandler } from "./open";
 import { handler as screenshotHandler } from "./screenshot";
 import { handler as startHandler } from "./start";
@@ -150,7 +151,7 @@ async function useOnce(run: TryRun, browser: string, facts: TryPermissionFacts, 
     const opened = parsed(await openHandler({ projectPath, browser, surface }));
 
     if (opened.ok) {
-      confirmed.push(surface === "popup" ? `Opened its popup (${facts.surfaces.popup}).` : "Replayed its toolbar action: the listener ran with no user gesture, so the activeTab grant a real click gives did not apply.");
+      confirmed.push(surface === "popup" ? `Opened its popup (${facts.surfaces.popup}).` : opened.value?.gesture === SIMULATED_CLICK ? "Clicked its toolbar button with Chrome's own toolbar action, a simulated click." : "Replayed its toolbar action: the listener ran with no user gesture, so the activeTab grant a real click gives did not apply.");
       if (surface === "popup") context = "popup";
     } else {
       notConfirmed.push(`Opening its ${surface === "popup" ? "popup" : "toolbar action"} was refused (${opened.status}): ${opened.error?.message ?? "no reason given"}`);

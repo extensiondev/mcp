@@ -325,6 +325,20 @@ describe("extension_wait on a browser that died after ready", () => {
     expect(result.hint).toContain("extension_stop");
   });
 
+  it("offers Enter only for a 4.4.3 dev session this server did not start", async () => {
+    const exit = { pid: process.pid, browserPid: 999999, browserExitedAt: "2026-12-06T12:00:00.000Z", browserExitCode: 0, runtime: "detached" };
+    const hint = async (): Promise<string> => JSON.parse(await handler({ projectPath: dir, browser: "chrome", timeoutMs: 1500 })).hint;
+
+    writeModernContract(dir, "chrome", { ...exit, toolchainVersion: "4.4.2" });
+    expect(await hint()).not.toContain("pressing Enter");
+
+    writeModernContract(dir, "chrome", { ...exit, toolchainVersion: "4.4.3" });
+    expect(await hint()).toContain("pressing Enter there reopens the browser");
+
+    registerSession({ pid: process.pid, browser: "chrome", projectPath: dir, command: "dev" });
+    expect(await hint()).not.toContain("pressing Enter");
+  });
+
   it("reads a detached runtime with no exit stamp the same way when the recorded browser pid is dead", async () => {
     writeModernContract(dir, "chrome", {
       pid: process.pid,

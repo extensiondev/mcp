@@ -8,7 +8,7 @@
 
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { hostAccess, type HostAccess } from "./active-tab-grant";
+import { declaresActiveTab, hostAccess, rememberClickedPopup, type HostAccess } from "./active-tab-grant";
 import { isChromiumFamily, isGeckoFamily } from "./browser-family";
 import { CDPClient } from "./cdp";
 import { evaluateOnExtensionPage } from "./cdp-extension-page";
@@ -17,13 +17,23 @@ import { envelope } from "./envelope";
 import { extensionPageKind } from "./extension-page-kind";
 import { declaredToolbarButton } from "./gecko-toolbar-click";
 import { findSessionInfo } from "./process-manager";
-import { tabsWorker } from "./tab-switch-worker";
+import { tabsWorker, tabsWorkers } from "./tab-switch-worker";
 
 export const SIMULATED_CLICK = "simulated-toolbar-click";
 
 const TOOL = "extension_open";
 const WEB_PAGE = /^(https?|file):/i;
+const STORE_PAGE = /^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore|microsoftedge\.microsoft\.com\/addons)(\/|$)/i;
+const PASS_TAB = "pass tab with a chrome.tabs id from extension_dom_snapshot listTabs: true";
+export const POPUP_CLOSES = "A real popup closes when it loses focus or when its own code closes it; extension_open with surface: \"popup\" and asTab: true renders a copy that stays open, without the click or its activeTab grant.";
 const ASK_PERSON = "Ask the person to click the extension's toolbar button on that tab instead.";
+
+const NO_POPUP_HINT = {
+  onClicked: "The button has no popup, so the click fired action.onClicked with that tab. Read what the listener did with extension_logs_read.",
+  sidePanel: 'openPanelOnActionClick is true, so the click opens the side panel. Read it with extension_dom_snapshot context: "side-panel".',
+  nothing: "Nothing ran, so there is nothing to read.",
+  unread: "The button has no popup, and what the click ran could not be read from the background. Look for it in extension_logs_read.",
+} as const;
 
 type TabTarget = { targetId: string; url: string; active: boolean | null; index: number | null };
 
@@ -58,14 +68,14 @@ export function toolbarClickRefusal(projectPath: string, browser: string): strin
 
   if (!session) {
     return refused(
-      "toolbarClick runs only in a session extension_dev or extension_start launched. This browser was started outside this server, so a simulated click would act as the person in a browser this server does not own.",
+      "The toolbar click runs only in a session extension_dev or extension_start launched. This browser was started outside this server, so a simulated click would act as the person in a browser this server does not own.",
       `${ASK_PERSON} Or call extension_dev to launch a session this server owns.`,
     );
   }
 
   if (session.customProfile === true) {
     return refused(
-      "toolbarClick runs only on the profile this server makes for a session. This session was launched with a profile the caller named, which may be the person's own, so a simulated click would act as them there.",
+      "The toolbar click runs only on the profile this server makes for a session. This session was launched with a profile the caller named, which may be the person's own, so a simulated click would act as them there.",
       `${ASK_PERSON} Or relaunch with replace: true and no profile.`,
     );
   }
@@ -132,7 +142,7 @@ function defaultTab(targets: TabTarget[]): TabTarget | string {
   if (web.length === 1) return web[0]!;
   if (web.length === 0) return "no web page is open in the browser; open one with extension_open url first";
 
-  return `${web.length} web pages are open (${web.map((t) => t.url).join(", ")}) and none is the one active tab; pass tab with a chrome.tabs id from extension_dom_snapshot listTabs: true`;
+  return `${web.length} web pages are open (${web.map((t) => t.url).join(", ")}) and none is the one active tab; ${PASS_TAB}`;
 }
 
 async function activeWebPage(projectPath: string, browser: string): Promise<string | null> {
@@ -163,12 +173,15 @@ export async function activePageAccess(projectPath: string, browser: string): Pr
 }
 
 async function popupTarget(port: number, extensionId: string, popup: string): Promise<{ targetId: string; url: string; title: string; pageKind: string } | null> {
-  const wanted = `chrome-extension://${extensionId}/${popup.replace(/^\.?\//, "")}`;
+  const wanted = new URL(popup, `chrome-extension://${extensionId}/`).href.split(/[?#]/)[0];
 
   for (let waited = 0; waited <= 3_000; waited += 250) {
-    const found = (await CDPClient.discoverTargets(port).catch(() => [])).find((t) => t.type === "page" && t.url.split(/[?#]/)[0] === wanted);
+    const shown = (await CDPClient.discoverTargets(port).catch(() => [])).filter((t) => t.type === "page" && t.url.split(/[?#]/)[0] === wanted);
 
-    if (found) return { targetId: found.id, url: found.url, title: found.title, pageKind: await extensionPageKind(port, found.id, found.url) };
+    for (const found of shown) {
+      const pageKind = await extensionPageKind(port, found.id, found.url);
+      if (pageKind !== "tab") return { targetId: found.id, url: found.url, title: found.title, pageKind };
+    }
 
     await sleep(250);
   }
@@ -176,11 +189,84 @@ async function popupTarget(port: number, extensionId: string, popup: string): Pr
   return null;
 }
 
+/* @invariant A GRANT IS CLAIMED ONLY WHEN THE EXTENSION ITSELF SHOWS IT. When
+ * no host permission covers the clicked page, only activeTab lets the
+ * extension inject there, so after the click it injects a function that does
+ * nothing: success proves the grant and a refusal disproves it. A dev build
+ * always holds scripting, which Extension.js adds, along with tabs, so a
+ * readable tab url proves nothing. Without scripting, or with a host
+ * permission for the page, the answer is "unread".
+ */
+const clickReadScript = (url: string, probe: boolean): string => `(async () => {
+  var api = chrome.action || chrome.browserAction || chrome.pageAction;
+  var tabs = await chrome.tabs.query({ active: true });
+  var last = (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0] || tabs[0];
+  var panel = chrome.sidePanel && chrome.sidePanel.getPanelBehavior ? await chrome.sidePanel.getPanelBehavior() : null;
+  var access = null;
+  var clicked = ${probe} && chrome.scripting ? [last].concat(tabs).find(function (t) { return t && (!t.url || t.url.split("#")[0] === ${JSON.stringify(url.split("#")[0])}); }) : null;
+  if (clicked) access = await chrome.scripting.executeScript({ target: { tabId: clicked.id }, func: function () {}, injectImmediately: true }).then(function () { return true; }, function (e) { return /cannot access|permission/i.test(String(e && e.message)) ? false : null; });
+  return { access: access, popup: await api.getPopup(last ? { tabId: last.id } : {}), panel: !!(panel && panel.openPanelOnActionClick) };
+})()`;
+
+const LISTENING_SCRIPT = "(chrome.action || chrome.browserAction || chrome.pageAction).onClicked.hasListeners()";
+
+type ClickRead = { access: boolean | null; popup: string; panel: boolean };
+
+async function extensionWorker(port: number, projectPath: string, browser: string, extensionId: string): Promise<string | null> {
+  const found = await tabsWorkers(port, projectPath, browser);
+
+  return "reason" in found ? null : (found.workers.find((w) => w.url.startsWith(`chrome-extension://${extensionId}/`))?.targetId ?? null);
+}
+
+async function readClick(port: number, targetId: string | null, url: string, probe: boolean): Promise<ClickRead | null> {
+  if (!targetId) return null;
+
+  const ran = await evaluateOnExtensionPage(port, targetId, clickReadScript(url, probe), 3_000).catch(() => null);
+  const value = ran?.ok ? (ran.value as Partial<ClickRead> | null) : null;
+
+  return value && typeof value === "object" && "popup" in value ? { access: value.access ?? null, popup: String(value.popup ?? ""), panel: value.panel === true } : null;
+}
+
+function grantReadable(projectPath: string, browser: string, url: string): boolean {
+  return declaresActiveTab(projectPath, browser) && readableByExtensions(url) && !hostAccess(projectPath, browser, url).covered;
+}
+
+function grantOf(projectPath: string, browser: string, url: string, read: ClickRead | null): boolean | "unread" {
+  if (!declaresActiveTab(projectPath, browser) || !readableByExtensions(url)) return false;
+
+  return grantReadable(projectPath, browser, url) ? (read?.access ?? "unread") : "unread";
+}
+
+function readableByExtensions(url: string): boolean {
+  return WEB_PAGE.test(url) && !STORE_PAGE.test(url);
+}
+
+function grantWords(projectPath: string, browser: string, url: string, granted: boolean | "unread"): string {
+  if (!readableByExtensions(url)) return `Extensions cannot read that page, so the click gave no access to it. To click on a web page, open one with extension_open url, then ${PASS_TAB}.`;
+  if (!declaresActiveTab(projectPath, browser)) return "The manifest declares no activeTab, so the click granted no page access.";
+  if (granted === true) return "It granted activeTab on that tab, until the tab navigates to another site or closes.";
+
+  return granted === false
+    ? "The extension still cannot reach that page, so activeTab was not granted there."
+    : hostAccess(projectPath, browser, url).covered
+      ? "The manifest's host permissions already cover that page, so it needs no activeTab grant."
+      : "Whether it granted activeTab there could not be read.";
+}
+
+export async function openPopupWindow(port: number, url: string): Promise<boolean> {
+  for (const t of await CDPClient.discoverTargets(port).catch(() => [])) {
+    if (t.type === "page" && t.url.split(/[?#]/)[0] === url && (await extensionPageKind(port, t.id, t.url)) === "popup-window") return true;
+  }
+
+  return false;
+}
+
 export async function simulateToolbarClick(
   projectPath: string,
   browser: string,
   extensionId: string | null,
   tab?: number,
+  strict = true,
 ): Promise<string> {
   const refusal = toolbarClickRefusal(projectPath, browser);
   if (refusal) return refusal;
@@ -190,12 +276,24 @@ export async function simulateToolbarClick(
   const resolved = await resolveCdpPort(projectPath, browser, { waitMs: 2_000 }).catch(() => null);
   if (!resolved?.port) return refused("The session records no debug port to reach the browser through.");
 
+  const { port } = resolved;
   const cdp = new CDPClient();
   let chosen: TabTarget | string;
+  let passedOver: string | null = null;
 
   try {
-    await cdp.connect(await CDPClient.discoverBrowserWsUrl(resolved.port));
-    chosen = tab === undefined ? defaultTab(await tabTargets(cdp)) : await namedTab(cdp, resolved.port, projectPath, browser, tab);
+    await cdp.connect(await CDPClient.discoverBrowserWsUrl(port));
+
+    if (tab === undefined) {
+      const targets = await tabTargets(cdp);
+      const active = targets.filter((t) => t.active === true);
+      chosen = defaultTab(targets);
+
+      if (typeof chosen === "string" && !strict && active.length === 1) chosen = active[0]!;
+      if (typeof chosen !== "string" && chosen.active === false && active.length === 1) passedOver = active[0]!.url;
+    } else {
+      chosen = await namedTab(cdp, port, projectPath, browser, tab);
+    }
 
     if (typeof chosen === "string") {
       cdp.disconnect();
@@ -203,21 +301,32 @@ export async function simulateToolbarClick(
       return refused(`No toolbar click was simulated: ${chosen}.`);
     }
 
-    await cdp.sendCommand("Target.activateTarget", { targetId: chosen.targetId });
+    if (chosen.active !== true) await cdp.sendCommand("Target.activateTarget", { targetId: chosen.targetId });
+
     await cdp.sendCommand("Extensions.triggerAction", { id: extensionId, targetId: chosen.targetId });
   } catch (err) {
     cdp.disconnect();
 
     return refused(
-      `The browser refused the simulated toolbar click (Extensions.triggerAction: ${err instanceof Error ? err.message : String(err)}), so no activeTab grant was given.`,
+      `The browser refused the simulated toolbar click (Extensions.triggerAction: ${err instanceof Error ? err.message : String(err)}).`,
     );
   }
 
   cdp.disconnect();
 
   const button = declaredToolbarButton(projectPath, browser);
-  const opened = button?.popup ? await popupTarget(resolved.port, extensionId, button.popup) : null;
-  const said = `Simulated toolbar click: Chrome's own toolbar action (Extensions.triggerAction) ran on ${chosen.url}, and Chrome treats it as the person's click, so it grants activeTab on that tab until it navigates to another site or closes. It is a test step; a store user still clicks the button themselves.`;
+  let opened = button?.popup ? await popupTarget(port, extensionId, button.popup) : null;
+  const worker = opened ? null : await extensionWorker(port, projectPath, browser, extensionId);
+  const read = await readClick(port, opened?.targetId ?? worker, chosen.url, grantReadable(projectPath, browser, chosen.url));
+
+  if (!opened && read?.popup && !button?.popup) opened = await popupTarget(port, extensionId, read.popup);
+  if (opened) rememberClickedPopup(opened.targetId);
+
+  const hasPopup = Boolean(opened || (read ? read.popup : button?.popup));
+  const listening = hasPopup || !worker ? null : await evaluateOnExtensionPage(port, worker, LISTENING_SCRIPT, 3_000).catch(() => null);
+  const triggered = read?.panel ? "sidePanel" : listening?.ok ? (listening.value === true ? "onClicked" : "nothing") : "unread";
+  const granted = grantOf(projectPath, browser, chosen.url, read);
+  const moved = passedOver === null ? "" : ` The active tab showed ${passedOver}, which extensions cannot read, so the click went to the one web page open; to click on another tab, ${PASS_TAB}.`;
 
   return envelope({
     ok: true,
@@ -225,20 +334,23 @@ export async function simulateToolbarClick(
     status: "triggered",
     value: {
       gesture: SIMULATED_CLICK,
+      granted,
       tab: { targetId: chosen.targetId, url: chosen.url },
-      ...(button?.popup
+      ...(hasPopup
         ? opened
           ? { pageKind: opened.pageKind, target: { targetId: opened.targetId, title: opened.title, url: opened.url } }
           : { target: null }
-        : { triggered: "onClicked" }),
+        : { triggered }),
     },
     warnings: [
-      button?.popup && !opened
-        ? `${said} No popup page appeared within 3s, so nothing here says what it did.`
-        : said,
+      `Simulated toolbar click: Chrome's own toolbar action (Extensions.triggerAction) ran on ${chosen.url}. ${grantWords(projectPath, browser, chosen.url, granted)}${moved} It is a test step; a store user still clicks the button themselves.`,
+      ...(hasPopup && !opened ? [`No popup was open within 3s of the click. ${POPUP_CLOSES}`] : []),
+      ...(!hasPopup && triggered === "nothing"
+        ? ["The button has no popup, no onClicked listener and no side panel set to open on a click, so the click did nothing. Register an action.onClicked listener at the top level of the background script."]
+        : []),
     ],
-    hint: button?.popup
-      ? "Pass target.targetId as targetId to extension_eval, extension_dom_snapshot or extension_screenshot to read the popup; it closes when it loses focus."
-      : "The button has no popup, so the click fired action.onClicked with that tab. Read what the listener did with extension_logs_read.",
+    hint: hasPopup
+      ? `Pass target.targetId as targetId to extension_eval, extension_dom_snapshot or extension_screenshot to read the popup. ${POPUP_CLOSES}`
+      : NO_POPUP_HINT[triggered],
   });
 }

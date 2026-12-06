@@ -25,6 +25,7 @@ import {
 } from "../lib/act";
 import { envelope } from "../lib/envelope";
 import { envIsHeadless } from "../lib/launch-flags";
+import { ENGINE_4_4_4, compareVersions, resolvedEngineFacts } from "../lib/engine-version";
 import { findSessionInfo } from "../lib/process-manager";
 import { parseFrameObject } from "../lib/frame-json";
 import {
@@ -45,7 +46,7 @@ import {
 } from "../lib/tab-foreground";
 import { newTabNoteFor } from "../lib/theme-session";
 import { withNavigatedTabForward } from "../lib/tab-foreground-by-id";
-import { menuItemNeedsAction, replayMenuItem } from "./open-menu-item";
+import { menuItemNeedsAction, replayActionClick, replayMenuItem } from "./open-menu-item";
 import { CDPClient } from "../lib/cdp";
 import { resolveCdpPort, resolveRdpPort, rdpPortMissingReason, CDP_PORT_MISSING_HINT } from "../lib/cdp-port";
 import { noSessionEnvelope } from "../lib/production-receipt";
@@ -66,8 +67,7 @@ import {
   listBridgeTabs,
   TAB_ID_HINT,
 } from "../lib/bridge-tabs";
-import { evaluateOnExtensionPage, openSidePanelWithSyntheticGesture } from "../lib/cdp-extension-page";
-import { tabsWorkers } from "../lib/tab-switch-worker";
+import { openSidePanelWithSyntheticGesture } from "../lib/cdp-extension-page";
 import { extensionPageKind, pageLoadedAtMs } from "../lib/extension-page-kind";
 import { openDevToolsPanel } from "../lib/cdp-devtools";
 import { listPageTargets, matchTargetsByUrl } from "../lib/cdp-targets";
@@ -75,7 +75,7 @@ import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-
 import { SURFACE_CONTEXTS } from "../lib/element-list";
 import { answeredExtensionId, loadedExtensionIds, sessionGuestIdentity } from "../lib/extension-identity";
 import { clickGeckoToolbarButton, declaredToolbarButton } from "../lib/gecko-toolbar-click";
-import { activePageAccess, SIMULATED_CLICK, simulateToolbarClick } from "../lib/chromium-toolbar-click";
+import { activePageAccess, openPopupWindow, POPUP_CLOSES, SIMULATED_CLICK, simulateToolbarClick } from "../lib/chromium-toolbar-click";
 import { geckoSidebarPanel, sidebarOpenedAnswer } from "../lib/gecko-sidebar";
 import { clickToolbarWithUserInput, declaresSidebarAction, noteReplayWithoutGesture } from "../lib/gecko-action-gesture";
 import { IDLE_ACTION_REFUSAL, readPanelBehavior } from "../lib/side-panel-click";
@@ -94,6 +94,7 @@ export const renderedTabTargets = new Set<string>();
 export const renderedGeckoSurfaces = new Map<string, string>();
 const PERSISTENT_WINDOW_SURFACES = ["side-panel"];
 const SURFACES = ["popup", "options", "side-panel", "devtools", "newtab", "history", "bookmarks", "action", "command"];
+export const E_USER_GESTURE_REQUIRED = "E_USER_GESTURE_REQUIRED";
 const ENGINE_SURFACE_NAMES: Record<string, string> = { "side-panel": "sidebar" };
 const ENGINE_UNKNOWN_SURFACE = /unknown surface: [\w-]+ \(use [^)]*\)/g;
 
@@ -1261,7 +1262,7 @@ async function confirmSurfaceTarget(
 export const schema = {
   name: "extension_open",
   description:
-    "Open what a user opens in a running session: a surface, a url, or a replayed toolbar click, menu item or shortcut (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. extension_reload reloads, extension_wait waits, extension_stop ends.",
+    "Open what a user opens in a running session: a surface, a url, a toolbar click, or a replayed menu item or shortcut (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. extension_reload reloads, extension_wait waits, extension_stop ends.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -1270,7 +1271,7 @@ export const schema = {
         type: "string",
         enum: SURFACES,
         description:
-          "Surface to open; action and command replay; devtools is Chromium only.",
+          "Surface to open. On Chromium, popup and action send Chrome's toolbar click to the active tab, which grants activeTab and can bring a headed window forward; where it cannot be sent, the answer says why and opens a copy (granted: false). command replays; devtools is Chromium only.",
       },
       name: {
         type: "string",
@@ -1316,17 +1317,17 @@ export const schema = {
       tab: {
         type: "number",
         description:
-          "With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId or toolbarClick: the tab the click is for (default active).",
+          "With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId, popup or action: the tab the click is for (default active).",
       },
       toolbarClick: {
         type: "boolean",
-        description: "popup or action, Chromium: simulate the toolbar click; grants activeTab.",
+        description: "popup or action: refuse when the toolbar click cannot be sent, with no fallback.",
       },
       asTab: {
         type: "boolean",
         default: false,
         description:
-          "Render the surface in a tab.",
+          "Render the surface in a tab: no click, no activeTab; stays open.",
       },
       observe: OBSERVE_PROPERTY,
       browser: SESSION_BROWSER,
@@ -1381,7 +1382,7 @@ function popupWindowLeftOpen(
         }
       : {}),
     hint:
-      `The toolbar popup the person opened already shows ${url}, so it was left as it is: not reloaded and not rendered in a tab. ` +
+      `The toolbar popup is already open and shows ${url}, so it was left as it is: not reloaded and not rendered in a tab. ` +
       "Pass target.targetId as targetId to extension_screenshot, extension_dom_snapshot or extension_eval to read it. " +
       "reload: true reloads this popup window in place; newTab: true renders a second copy in a new tab, which holds no user gesture and no activeTab grant.",
   });
@@ -1421,67 +1422,35 @@ function headedRelaunch(projectPath: string, browser: string): string {
  * (ledger 1535). Every popup or action answer for such an extension, and an
  * eval that failed on a host-gated or window-gated call, says so and names
  * the one honest next step: the person clicks the button. On Chromium the
- * other step is toolbarClick, which runs Chrome's own toolbar action and says
- * it is a simulated click (ledger 1571); nothing else claims a grant.
+ * other step is the simulated toolbar click, the default for surface popup
+ * and action, which says it is one (ledger 1571); nothing else claims a grant.
  */
 export { declaresActiveTab };
 
 export function activeTabWithoutClick(
   projectPath: string,
   browser: string,
-  from: "open" | "eval" | "popup-window",
+  from: "open" | "click-failed" | "eval" | "popup-window",
   access: HostAccess = { covered: false, unless: "" },
 ): string | null {
   if (!declaresActiveTab(projectPath, browser) || access.covered) return null;
 
   if (from === "popup-window") {
-    return `This extension declares activeTab, and this is the popup window the person's click opened, so the browser granted activeTab to the tab that was active at that click. ${ACTIVE_TAB_LIFETIME} If a host-gated call (chrome.scripting.executeScript, tabs.captureVisibleTab) fails here, that tab has navigated or closed since the click: ${clickRoute(browser, "ask the person to click the toolbar button again")}.`;
+    return `This extension declares activeTab, and this is the popup window a toolbar click opened, so the browser granted activeTab to the tab that was active at that click if extensions can read that page. ${ACTIVE_TAB_LIFETIME} If a host-gated call (chrome.scripting.executeScript, tabs.captureVisibleTab) fails here, that tab has navigated or closed since the click: ${clickRoute(browser, "ask the person to click the toolbar button again")}.`;
   }
 
   const person = sessionIsHeadless(projectPath, browser)
     ? `${headedRelaunch(projectPath, browser)}, then ask the person to click the toolbar button`
     : "ask the person to click the extension's toolbar button in the session's window";
-  const route = clickRoute(browser, person);
   const declares = "This extension declares activeTab, which the browser grants only when the person clicks the extension's toolbar button";
 
-  if (from === "open") {
+  if (from === "open" || from === "click-failed") {
+    const route = from === "click-failed" ? person : clickRoute(browser, person);
+
     return `${declares}. This popup was opened without that click. ${earlierGrantWords(projectPath, browser, access.unless)} When one fails here (chrome.scripting.executeScript, tabs.captureVisibleTab), ${route}.`;
   }
 
-  return `${declares}, so host-gated calls on the page (chrome.scripting.executeScript, tabs.captureVisibleTab, a tab's url and title) fail until that click${access.unless ? " on hosts the manifest's host permissions do not cover" : ""}. ${ACTIVE_TAB_LIFETIME} To show it working, ${route}.`;
-}
-
-const FOCUS_SESSION_WINDOW = `(async () => { const windows = globalThis.chrome && globalThis.chrome.windows; if (!windows || typeof windows.update !== "function") return { reason: "no chrome.windows API" }; let win = null; try { win = await windows.getLastFocused({ windowTypes: ["normal"] }); } catch (e) { win = null; } if (!win) { const all = await windows.getAll({ windowTypes: ["normal"] }); win = all[0] || null; } if (!win) return { reason: "the browser has no normal window" }; await windows.update(win.id, { focused: true }); return { windowId: win.id }; })()`;
-
-/* @invariant A HEADED POPUP THAT CHROME REFUSED FOR WANT OF A FOCUSED WINDOW
- * IS OPENED AFTER FOCUSING THE SESSION'S WINDOW, ONCE. Chrome's
- * action.openPopup needs no gesture since Chrome 127, but it answers "Could
- * not find an active browser window" while another app holds the focus,
- * which on a person's desktop is the usual case (ledger 1535). Focusing the
- * window through chrome.windows.update in the extension's own background
- * made the same openPopup open the popup on Chromium 146; the answer says
- * the window was brought forward, and that the popup holds no activeTab
- * grant, which only a click gives.
- */
-async function focusSessionWindow(projectPath: string, browser: string): Promise<{ focused: true; windowId: number } | { focused: false; reason: string }> {
-  const resolved = await resolveCdpPort(projectPath, browser, { waitMs: 2000 }).catch(() => null);
-  if (!resolved?.port) return { focused: false, reason: "the session records no debug port to reach the browser through" };
-
-  const found = await tabsWorkers(resolved.port, projectPath, browser);
-  if ("reason" in found) return { focused: false, reason: found.reason };
-
-  const reasons: string[] = [];
-
-  for (const worker of found.workers) {
-    const out = await evaluateOnExtensionPage(resolved.port, worker.targetId, FOCUS_SESSION_WINDOW, 3_000);
-    const value = out.ok ? (out.value as { windowId?: unknown; reason?: unknown } | null) : null;
-
-    if (value && typeof value.windowId === "number") return { focused: true, windowId: value.windowId };
-
-    reasons.push(out.ok ? String(value?.reason ?? "the background answered no window") : out.message);
-  }
-
-  return { focused: false, reason: reasons.join("; ") || "no extension background is running to focus the window from" };
+  return `${declares}, so host-gated calls on the page (chrome.scripting.executeScript, tabs.captureVisibleTab, a tab's url and title) fail until that click${access.unless ? " on hosts the manifest's host permissions do not cover" : ""}. ${ACTIVE_TAB_LIFETIME} To show it working, ${clickRoute(browser, person)}.`;
 }
 
 /* @invariant A POPUP REFUSED BECAUSE ANOTHER PANEL IS OPEN SAYS SO. Firefox's
@@ -1504,7 +1473,7 @@ const NO_FOCUSED_WINDOW = /could not find an active browser window|inactive wind
 const FOCUS_GECKO_WINDOW = `(async () => { const api = globalThis.browser || globalThis.chrome; if (!api || !api.windows || typeof api.windows.update !== "function") return { reason: "no windows API in the background" }; let win = null; try { win = await api.windows.getLastFocused({ windowTypes: ["normal"] }); } catch (e) { win = null; } if (!win) { const all = await api.windows.getAll({ windowTypes: ["normal"] }); win = all[0] || null; } if (!win) return { reason: "the browser has no normal window" }; await api.windows.update(win.id, { focused: true }); return { windowId: win.id }; })()`;
 
 /* @invariant A HEADED FIREFOX POPUP REFUSED FOR AN INACTIVE WINDOW IS
- * OPENED AFTER FOCUSING THE SESSION'S WINDOW, ONCE, AS ON CHROMIUM.
+ * OPENED AFTER FOCUSING THE SESSION'S WINDOW, ONCE.
  * browserAction.openPopup answers "Cannot show popup for an inactive window"
  * while another app holds the focus, and the answer blamed a missing headed
  * window in a headed session (ledger 1539). Firefox has no debug port to
@@ -1528,10 +1497,6 @@ async function focusGeckoSessionWindow(projectPath: string, browser: string, tim
   if (frame?.ok === true) return { focused: false, reason: String(value?.reason ?? "the background answered no window") };
 
   return { focused: false, reason: `the background eval that focuses it failed (${String(frame?.error?.message ?? "no answer")})` };
-}
-
-async function focusForPopup(projectPath: string, browser: string, timeout?: number): Promise<{ focused: true; windowId: number } | { focused: false; reason: string }> {
-  return isGeckoFamily(browser) ? focusGeckoSessionWindow(projectPath, browser, timeout) : focusSessionWindow(projectPath, browser);
 }
 
 /* @invariant A HEADED SESSION IS NEVER TOLD TO GO HEADED. On 2026-10-21 a
@@ -1694,6 +1659,8 @@ async function observeOpened(raw: string, args: OpenArgs, browser: string): Prom
     { surfaceDocument, resolveExtensionId },
   );
 
+  if (value.gesture === SIMULATED_CLICK && targetId && frame.value?.observation === null) addWarning(frame, `The popup closed before it could be observed. ${POPUP_CLOSES}`);
+
   return actFrameJson(frame);
 }
 
@@ -1733,7 +1700,7 @@ async function withActiveTabNote(raw: string, args: OpenArgs): Promise<string> {
 
   if (!declaresActiveTab(args.projectPath, browser)) return raw;
 
-  const note = activeTabWithoutClick(args.projectPath, browser, popupWindow ? "popup-window" : "open", await activePageAccess(args.projectPath, browser));
+  const note = activeTabWithoutClick(args.projectPath, browser, popupWindow ? "popup-window" : frame.value?.granted === false ? "click-failed" : "open", await activePageAccess(args.projectPath, browser));
   if (!note) return raw;
 
   addWarning(frame, note);
@@ -1840,8 +1807,12 @@ async function openOnce(args: OpenArgs): Promise<string> {
     }
   }
 
+  const clicksToolbar = isChromiumFamily(browser) && (args.surface === "popup" || args.surface === "action");
+
+  if (clicksToolbar && args.tab !== undefined && !isTabId(args.tab)) return tabIdRefusal(args.tab);
+
   if (
-    ["popup", "options", "side-panel"].includes(args.surface) &&
+    ["options", "side-panel"].includes(args.surface) &&
     !(args.surface === "side-panel" && isGeckoFamily(browser)) &&
     !sessionIsHeadless(args.projectPath, browser) &&
     (await browserRunsHeadless(args.projectPath, browser))
@@ -1855,7 +1826,7 @@ async function openOnce(args: OpenArgs): Promise<string> {
       if (parsedTab?.ok) {
         addWarning(
           parsedTab,
-          `The dev browser reports itself headless, and a headless browser closes a popup window before the next call and never shows an options or sidebar window, so the ${args.surface} was rendered as a tab instead (the same document and APIs). For the real window, ${headedRelaunch(args.projectPath, browser)}.`,
+          `The dev browser reports itself headless, and a headless browser never shows an options or sidebar window, so the ${args.surface} was rendered as a tab instead (the same document and APIs). For the real window, ${headedRelaunch(args.projectPath, browser)}.`,
         );
 
         return actFrameJson(parsedTab);
@@ -1883,13 +1854,10 @@ async function openOnce(args: OpenArgs): Promise<string> {
 
   const { surface } = args;
   const engineOpen = async (): Promise<string> => inToolSurfaceWords(await runActVerb(cli, args.projectPath, args.timeout, schema.name), surface);
+
+  if (clicksToolbar) return openByClick(args, browser, engineOpen);
+
   let raw = await engineOpen();
-
-  if (args.surface === "action" && isChromiumFamily(browser)) {
-    const idle = parseFrameObject(raw);
-
-    if (idle?.ok === false && IDLE_ACTION_REFUSAL.test(String(idle.error?.message ?? ""))) return clickWithNothingToReplay(args, browser, idle);
-  }
 
   let refusal = readWindowRefusal(raw, args.surface, browser);
   let focusNote: string | null = null;
@@ -1898,14 +1866,13 @@ async function openOnce(args: OpenArgs): Promise<string> {
   if (
     refusal?.kind === "no-window" &&
     (args.surface === "popup" || args.surface === "action") &&
-    (isChromiumFamily(browser) || isGeckoFamily(browser)) &&
+    isGeckoFamily(browser) &&
     NO_FOCUSED_WINDOW.test(String(refusal.frame.error?.message ?? "")) &&
-    !sessionIsHeadless(args.projectPath, browser) &&
-    !(await browserRunsHeadless(args.projectPath, browser))
+    !sessionIsHeadless(args.projectPath, browser)
   ) {
-    const focused = await focusForPopup(args.projectPath, browser, args.timeout);
-    const name = isGeckoFamily(browser) ? "Firefox" : "Chrome";
-    const click = isGeckoFamily(browser) ? " For the real popup, ask the person to click the extension's toolbar button in the session's window." : "";
+    const focused = await focusGeckoSessionWindow(args.projectPath, browser, args.timeout);
+    const name = "Firefox";
+    const click = " For the real popup, ask the person to click the extension's toolbar button in the session's window.";
 
     if (focused.focused) {
       const again = await engineOpen();
@@ -2042,6 +2009,67 @@ async function openOnce(args: OpenArgs): Promise<string> {
   }
 
   return noted(confirmed);
+}
+
+async function engineOpenClicks(projectPath: string): Promise<boolean> {
+  const { version } = await resolvedEngineFacts(projectPath).catch(() => ({ version: null }));
+
+  return version !== null && (compareVersions(version, ENGINE_4_4_4) ?? -1) >= 0;
+}
+
+/* @invariant THE TOOLBAR CLICK IS THE DEFAULT, AND ITS ABSENCE IS NEVER
+ * SILENT. On Chromium, surface "popup" and "action" send Chrome's own toolbar
+ * click, as the engine's open verb does from 4.4.4 on, but only where
+ * toolbarClickRefusal allows it. Where the click cannot be sent the popup is
+ * rendered in a tab, or onClicked is replayed, and the answer gives the
+ * reason with granted: false. No engine open verb runs for a popup here: from
+ * 4.4.4 it would click in browsers this server does not own. Nothing else
+ * raises the window. toolbarClick: true refuses instead of falling back.
+ */
+async function openByClick(args: OpenArgs, browser: string, engineOpen: () => Promise<string>): Promise<string> {
+  const popup = declaredToolbarButton(args.projectPath, browser)?.popup ?? null;
+  const extensionId = await resolveExtensionId(args.projectPath, browser).catch(() => null);
+  const resolved = popup && extensionId && args.tab === undefined ? await resolveCdpPort(args.projectPath, browser).catch(() => null) : null;
+  const copy = () => openSurfaceAsTab(args.projectPath, browser, "popup", { reload: args.reload === true });
+
+  if (resolved?.port && (await openPopupWindow(resolved.port, `chrome-extension://${extensionId}/${surfaceDocument(args.projectPath, browser, "popup")}`))) {
+    const shown = await copy();
+    if (isPopupWindowAnswer(parseFrameObject(shown))) return shown;
+  }
+
+  const clicked = await simulateToolbarClick(args.projectPath, browser, extensionId, args.tab, false);
+  const refusal = parseFrameObject(clicked);
+  if (refusal?.ok !== false) return clicked;
+
+  const reason = String(refusal.error?.message ?? "no reason was given");
+  if (!popup && /timed? ?out/i.test(reason)) return clicked;
+
+  let raw = popup ? await copy() : (await engineOpenClicks(args.projectPath)) ? await replayWithoutClick(args, browser) : await engineOpen();
+  const idle = parseFrameObject(raw);
+
+  if (!popup && idle?.ok === false && IDLE_ACTION_REFUSAL.test(String(idle.error?.message ?? ""))) raw = await clickWithNothingToReplay(args, browser, idle);
+
+  const frame = parseFrameObject(raw);
+  if (frame?.ok !== true || isPopupWindowAnswer(frame)) return raw;
+
+  const person = sessionIsHeadless(args.projectPath, browser)
+    ? `${headedRelaunch(args.projectPath, browser)} and click the toolbar icon`
+    : "ask the person to click the extension's toolbar icon in the browser window this session already shows";
+
+  patchValue(frame, { granted: false });
+  addWarning(
+    frame,
+    `The toolbar click was not sent: ${reason} ${popup ? "The popup document was rendered in a tab instead: the same document and APIs, without the click." : "The click was replayed without a user gesture instead."} For the real click, ${person}.`,
+  );
+
+  return actFrameJson(frame);
+}
+
+async function replayWithoutClick(args: OpenArgs, browser: string): Promise<string> {
+  const wake = () => runActVerb(["storage", "get", args.projectPath, "--key", "extension-dev-wake", "--browser", browser], args.projectPath, args.timeout, schema.name);
+  const replayed = await replayActionClick({ projectPath: args.projectPath, timeout: args.timeout }, browser, wake);
+
+  return replayed ?? openSurfaceAsTab(args.projectPath, browser, "popup");
 }
 
 async function clickWithNothingToReplay(args: OpenArgs, browser: string, refusal: Record<string, any>): Promise<string> {
@@ -2346,8 +2374,6 @@ async function openDevToolsSurface(
       : `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown. context: "devtools" on extension_eval reads the devtools page itself (${doc}).`,
   });
 }
-
-export const E_USER_GESTURE_REQUIRED = "E_USER_GESTURE_REQUIRED";
 
 function readGestureRefusal(raw: string): Record<string, any> | null {
   let parsed: any;

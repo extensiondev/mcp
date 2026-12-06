@@ -116,9 +116,9 @@ function distFiles(distPath: string): Array<{ path: string }> {
 }
 
 /* @invariant A DEV SESSION NEVER REPLACES A PRODUCTION BUILD UNSAID (ledger
- * 1559). The engine's dev command has no output folder of its own (only
- * build takes --out-dir), so extension_dev compiles into the same
- * dist/<browser> extension_build writes. On 2026-12-05 a production build
+ * 1559). extension_dev passes the engine no --out-dir (dev takes one
+ * from 4.4.4 on), so it compiles into the same dist/<browser>
+ * extension_build writes. On 2026-12-05 a production build
  * analyzed a minute earlier was replaced that way and no answer said so; a
  * zip of the folder would have shipped the dev build. The time of the
  * production build found there before the launch is what the dev answer

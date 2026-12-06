@@ -8,7 +8,7 @@
 
 import { isChromiumFamily } from "../lib/browser-family";
 import { CDP_PORT_MISSING_HINT, resolveCdpPort } from "../lib/cdp-port";
-import { replayContextMenuClick, type MenuReplayOutcome } from "../lib/context-menu-replay";
+import { ACTION_CLICK_SCRIPT, contextMenuClickScript, replayInWorker, type MenuReplayOutcome } from "../lib/context-menu-replay";
 import { envelope, type EnvelopeInit } from "../lib/envelope";
 import { noSessionEnvelope } from "../lib/production-receipt";
 
@@ -49,7 +49,7 @@ function replayedAnswer(args: MenuItemArgs, outcome: Extract<MenuReplayOutcome, 
   });
 }
 
-function outcomeAnswer(args: MenuItemArgs, browser: string, outcome: MenuReplayOutcome): string {
+function outcomeAnswer(args: MenuItemArgs, browser: string, outcome: Exclude<MenuReplayOutcome, { kind: "popup" }>): string {
   switch (outcome.kind) {
     case "replayed":
       return replayedAnswer(args, outcome);
@@ -168,7 +168,67 @@ export async function replayMenuItem(args: MenuItemArgs, browser: string): Promi
     });
   }
 
-  const outcome = await replayContextMenuClick(resolved.port, { projectPath: args.projectPath, browser }, args.menuItemId, args.tab ?? null, args.timeout);
+  const outcome = await replayInWorker(resolved.port, { projectPath: args.projectPath, browser }, contextMenuClickScript(args.menuItemId, args.tab ?? null), args.timeout);
 
-  return outcomeAnswer(args, browser, outcome);
+  return outcomeAnswer(args, browser, outcome.kind === "popup" ? { kind: "failed", message: "the service worker answered for another replay.", timedOut: false } : outcome);
+}
+
+export async function replayActionClick(args: Omit<MenuItemArgs, "menuItemId" | "tab">, browser: string, wake: () => Promise<unknown>): Promise<string | null> {
+  const resolved = await resolveCdpPort(args.projectPath, browser, { timeoutMs: args.timeout });
+
+  if (!resolved) {
+    return noSessionEnvelope({
+      command: COMMAND,
+      projectPath: args.projectPath,
+      browser,
+      name: "NoSession",
+      need: "so there is no service worker to replay the toolbar click in",
+      dev: {
+        message: `No live ${browser} session with a debug port (CDP) for this project, so there is no service worker to replay the toolbar click in. Start extension_dev and extension_wait for ready. ${CDP_PORT_MISSING_HINT}`,
+      },
+    });
+  }
+
+  const session = { projectPath: args.projectPath, browser };
+  let outcome = await replayInWorker(resolved.port, session, ACTION_CLICK_SCRIPT, args.timeout);
+
+  if (outcome.kind === "no-background") {
+    await wake();
+    outcome = await replayInWorker(resolved.port, session, ACTION_CLICK_SCRIPT, args.timeout);
+  }
+
+  if (outcome.kind === "popup") return null;
+
+  if (outcome.kind === "replayed") {
+    return envelope({
+      ok: true,
+      command: COMMAND,
+      status: "replayed",
+      value: { triggered: "onClicked", ...outcome.info, tab: outcome.tab, route: "debug-port", gesture: false },
+      hint: `action.onClicked ran in the extension's service worker. ${NO_GESTURE} Read what the listener did with extension_logs_read, extension_storage_read or extension_dom_snapshot.`,
+    });
+  }
+
+  if (outcome.kind === "no-listener") {
+    return refuse({
+      status: "no-listener",
+      error: { code: "E_NO_LISTENER", name: "NoListener", message: "The toolbar button has no popup and no action.onClicked listener registered, so there is nothing to replay; nothing was dispatched." },
+    });
+  }
+
+  if (outcome.kind === "no-background") {
+    return refuse({
+      status: "no-background",
+      error: { code: "E_NO_BACKGROUND", name: "NoBackground", message: `No background of this extension runs in the ${browser} session to replay the toolbar click in: ${outcome.reason}. Nothing was replayed.` },
+      hint: "Confirm the session is ready (extension_wait) and the manifest declares a background, then call again.",
+    });
+  }
+
+  const reason = outcome.kind === "failed" || outcome.kind === "no-tab" ? outcome.message : outcome.kind === "no-api" ? "the manifest declares no toolbar button" : "this browser exposes no dispatch on its extension events";
+
+  return refuse({
+    status: "replay-failed",
+    error: { code: "E_CDP", name: "ReplayFailed", message: `The toolbar click could not be replayed in the service worker: ${reason}.` },
+    hint: "Read extension_logs_read before repeating it, since the listener may have run.",
+  });
 }

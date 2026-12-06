@@ -6,6 +6,8 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { wasClickedPopup } from "./active-tab-grant";
+import { POPUP_CLOSES } from "./chromium-toolbar-click";
 import { envelope } from "./envelope";
 import { readReloadEvidence, rememberedExtensionTargetUrl, type SessionRef } from "./extension-reload";
 
@@ -83,7 +85,10 @@ export function targetNotFound(command: string, targetId: string, live: TargetRe
   const liveList = live.length ? live.map((t) => `${t.targetId} (${t.url})`).join(", ") : "none";
   const reload = session ? readReloadEvidence(session.projectPath, session.browser) : null;
   const openedUrl = reload ? rememberedExtensionTargetUrl(targetId) : null;
-  const message = openedUrl
+  const popup = wasClickedPopup(targetId);
+  const message = popup
+    ? `No open target has targetId ${targetId}: it was the real popup a toolbar click opened, and it has closed. Live targets: ${liveList}.`
+    : openedUrl
     ? `No open target has targetId ${targetId}: it showed ${openedUrl}, one of the extension's own pages, and the extension reloaded (${reload!.sentence}). Chrome closes an extension's pages when it reloads, so that tab is gone. Live targets: ${liveList}.`
     : reload
       ? `No open target has targetId ${targetId}; it was closed or never belonged to this session. The extension reloaded (${reload.sentence}), and Chrome closes an extension's pages when it reloads, so if that tab showed one of them it is gone. Live targets: ${liveList}.`
@@ -99,7 +104,9 @@ export function targetNotFound(command: string, targetId: string, live: TargetRe
       message,
     },
     value: { liveTargets: live, ...(reload ? { extensionReloaded: { kind: reload.kind, at: reload.at } } : {}) },
-    hint: reload
+    hint: popup
+      ? POPUP_CLOSES
+      : reload
       ? "Open the page again with extension_open (the same url or surface) and use the targetId it answers; that id is new after every reload. extension_dom_snapshot with listTargets: true lists what is open."
       : "Pass one of liveTargets as targetId, or pass url instead. extension_dom_snapshot with listTargets: true lists what is open.",
   });

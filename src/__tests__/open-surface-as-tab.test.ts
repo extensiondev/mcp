@@ -140,6 +140,7 @@ function project(
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   navigations.length = 0;
   workerEvaluations.length = 0;
   workerAnswer = { outcome: "dispatched" };
@@ -819,5 +820,37 @@ describe("extension_open surface: action with menuItemId replays contextMenus.on
 
     expect(props.menuItemId.description).toContain("contextMenus.onClicked");
     expect(props.tab.description).toContain("menuItemId");
+  });
+});
+
+describe("extension_open surface: action on an engine whose open verb clicks the toolbar (4.4.4)", () => {
+  const BUTTON_MV3 = { manifest_version: 3, name: "F", action: {}, permissions: ["activeTab"] };
+
+  it("replays action.onClicked in the service worker with no gesture", async () => {
+    vi.stubEnv("EXTENSION_MCP_CLI_VERSION", "4.4.4");
+    const p = project(BUTTON_MV3);
+    cdpTargets = [{ id: "sw1", type: "service_worker", url: `chrome-extension://${p.id}/background.js` }];
+    workerAnswer = { outcome: "dispatched", tab: { id: 7, url: "https://example.com/" }, info: { manifestKey: "action" } };
+
+    const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "action" }));
+
+    expect(result).toMatchObject({ ok: true, status: "replayed", value: { triggered: "onClicked", manifestKey: "action", gesture: false, tab: { id: 7 } } });
+    expect(workerEvaluations).toHaveLength(1);
+  });
+
+  it("says the click does nothing when no listener is registered, and names the missing popup document for one set at run time", async () => {
+    vi.stubEnv("EXTENSION_MCP_CLI_VERSION", "4.4.4");
+    const p = project(BUTTON_MV3);
+    cdpTargets = [{ id: "sw1", type: "service_worker", url: `chrome-extension://${p.id}/background.js` }];
+    workerAnswer = { outcome: "no-listener" };
+
+    const idle = JSON.parse(await open.handler({ projectPath: p.dir, surface: "action" }));
+
+    expect(idle).toMatchObject({ ok: false, status: "no-listener" });
+    expect(idle.error.hint).toContain("does nothing as the extension is built");
+
+    workerAnswer = { outcome: "popup" };
+
+    expect(JSON.parse(await open.handler({ projectPath: p.dir, surface: "action" })).status).toBe("no-surface");
   });
 });

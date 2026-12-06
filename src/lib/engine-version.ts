@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { exactVersion, resolveExtensionInvocation, runExtensionCli } from "./exec";
+import { readReadyContract } from "./stop-ended";
 
 export const OUTPUT_JSON_FLOOR = {
   act: "3.18.1",
@@ -177,6 +178,14 @@ function parseCapabilities(stdout: string): EngineFacts | null {
   }
 
   return null;
+}
+
+export const ENGINE_4_4_4 = "4.4.4-0";
+
+export function sessionEngineAtLeast(projectPath: string, browser: string, floor: string): boolean {
+  const version = readReadyContract(projectPath, browser)?.toolchainVersion;
+
+  return typeof version === "string" && (compareVersions(version, floor) ?? -1) >= 0;
 }
 
 export async function resolvedEngineFacts(

@@ -14,7 +14,7 @@ import { PREVIEW_SURFACES } from "@extension.dev/urls/paths";
 import { surfaceDocument } from "../tools/open";
 import { controlledCopyPath } from "./controlled-identity";
 import { envelope } from "./envelope";
-import { manifestCandidates } from "./project-manifest";
+import { isSourceManifest, manifestCandidates } from "./project-manifest";
 import { readyContractPath } from "./session-paths";
 import { geckoRecency } from "./target-pick";
 import { cutAt } from "./linear-text";
@@ -162,7 +162,7 @@ export function bareExtensionDocument(projectPath: string, browser: string, url:
   if (namesExtensionDocument(projectPath, browser, url)) return doc;
 
   const roots = [
-    ...manifestCandidates(projectPath, browser).slice(0, 2).map((manifest) => path.dirname(manifest)),
+    ...manifestCandidates(projectPath, browser).filter((manifest) => !isSourceManifest(manifest, projectPath)).map((manifest) => path.dirname(manifest)),
     controlledCopyPath(projectPath, browser),
   ];
 

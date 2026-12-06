@@ -29,7 +29,7 @@ export const ACTIVE_TAB_LIFETIME =
 
 export function clickRoute(browser: string, person: string): string {
   return isChromiumFamily(browser)
-    ? `call extension_open with surface: "popup" and toolbarClick: true, which simulates that click in a session this server launched (add no permission just to test), or ${person}`
+    ? `call extension_open with surface: "action", which sends Chrome's own toolbar click in a session this server launched (add no permission just to test), or ${person}`
     : person;
 }
 
@@ -160,6 +160,14 @@ function clickKey(projectPath: string, browser: string): string {
   const contract = readReadyContract(projectPath, browser) as (Record<string, unknown> | null);
 
   return `${path.resolve(projectPath)}|${browser}|${String(contract?.runId ?? "")}`;
+}
+
+export function rememberClickedPopup(targetId: string): void {
+  seenClicks().set(`popup:${targetId}`, new Date().toISOString());
+}
+
+export function wasClickedPopup(targetId: string): boolean {
+  return seenClicks().has(`popup:${targetId}`);
 }
 
 export function recordToolbarClick(projectPath: string, browser: string, at = new Date()): void {

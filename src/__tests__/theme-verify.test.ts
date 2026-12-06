@@ -66,7 +66,7 @@ describe("happy path is honest about what it did NOT verify", () => {
       detail: "No live Chromium session runs this theme. Call extension_start on the theme's project in a Chromium browser and call again with manifestPath; this leg then reads the colors Chrome applied from chrome://theme/colors.css?sets=ui,chrome.",
     });
 
-    expect(r.value.legs.chromePaints.realPaint.how).toContain("is the Extension.js dev helper's, not Chrome's own");
+    expect(r.value.legs.chromePaints.realPaint.how).toContain("Before Extension.js 4.4.4 the new tab page");
     expect(r.value.legs.chromeAccepts.live.how).toContain("Whether Chrome applied its colors is the appliedColors leg");
     expect(JSON.stringify(r.value.attended)).toMatch(/extension_preview_web share:true, open the share\.themeEditorUrl/);
     expect(r.value.legs.chromeAccepts.live.how).toMatch(/extension_start on the theme project/);
