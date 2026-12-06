@@ -28,9 +28,7 @@ const SAMPLE_STORE_MD = `# Store metadata
 - Name: javascript
 - Category: TODO one per store, for example Productivity (Chrome Web Store,
   Firefox Add-ons, Edge Add-ons), Utilities (App Store)
-  <!-- One category per store, the store names in parentheses stay out of
-  the value. One of them must be an App Store category (Productivity or
-  Utilities): Apple refuses an upload without a primary category. -->
+  <!-- One category per store. -->
 
 - Firefox data collection: none
 
@@ -41,9 +39,7 @@ answer to the remote code question on Chrome and Edge.
 
 ### Reviewer notes
 
-TODO the steps a reviewer follows to exercise the extension, with test
-credentials when sign-in is required. Keep the build paragraph below: AMO
-wants a reproducible build for a bundled package.
+TODO the steps a reviewer follows to exercise the extension.
 
 Build from source with Node 22.12.0 and npm 10.9.0 (replace both with the
 output of node --version and npm --version on the machine that built the
