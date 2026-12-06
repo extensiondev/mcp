@@ -299,7 +299,7 @@ Read one element's text by CSS selector, or wait until it is visible, in a surfa
 
 ## extension_eval
 
-Evaluate JavaScript in an extension's background, surface, content script, page or targetId. Answers the value; extension_element_act acts, extension_dom_snapshot, extension_inspect and extension_logs_read read without code. Needs allowEval:true at launch (by hand: --allow-eval), the debug port included; runs carry a user gesture. Safari: pages only; extension_logs_read reads the background.
+Evaluate JavaScript in an extension's background, surface, content script, page or targetId. Answers the value; extension_element_act acts, extension_dom_snapshot, extension_inspect and extension_logs_read read without code. Needs allowEval:true at launch (by hand: --allow-eval), the debug port included; a user gesture on Chromium only. Safari: pages only; extension_logs_read reads the background.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |

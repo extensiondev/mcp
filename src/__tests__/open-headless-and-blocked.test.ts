@@ -139,7 +139,7 @@ vi.mock("../lib/cdp", () => {
 });
 
 const open = await import("../tools/open");
-const { reloadEndedGrantWarning } = await import("../lib/active-tab-grant");
+const { recordToolbarClick, reloadEndedGrantWarning } = await import("../lib/active-tab-grant");
 
 const dirs: string[] = [];
 
@@ -222,18 +222,25 @@ describe("extension_open reads headlessness off the browser, not the environment
     expect(result.warnings.join(" ")).toContain("reports itself headless");
   });
 
-  it("says a popup rendered as a tab holds no activeTab grant when the extension declares activeTab", async () => {
+  it("says a popup opened without the click brings no grant of its own yet may use the tab's grant from an earlier click", async () => {
     const p = project("chrome", ["activeTab", "scripting"]);
     browserProduct = "HeadlessChrome/151.0.7922.71";
     cdpTargets = [{ id: "watched", type: "page", url: "https://example.com/" }];
 
     const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup" }));
+    const warnings = result.warnings.join(" ");
 
     expect(result.ok).toBe(true);
-    expect(result.warnings.join(" ")).toContain("This extension declares activeTab, which the browser grants only when the person clicks the extension's toolbar button");
-    expect(result.warnings.join(" ")).toContain("This popup was opened without that click, so its host-gated calls fail here too.");
-    expect(result.warnings.join(" ")).toContain('call extension_open with surface: "popup" and toolbarClick: true');
-    expect(result.warnings.join(" ")).not.toContain("nothing this server does can grant it");
+    expect(warnings).toContain("This extension declares activeTab, which the browser grants only when the person clicks the extension's toolbar button");
+    expect(warnings).toContain("host-gated calls on the page fail unless the tab still holds a grant from an earlier click by the person.");
+    expect(warnings).not.toContain("fail here too");
+    expect(warnings).toContain('When one fails here, call extension_open with surface: "popup" and toolbarClick: true');
+    expect(warnings).not.toContain("nothing this server does can grant it");
+
+    recordToolbarClick(p.dir, "chrome", new Date("2026-12-06T12:00:00.000Z"));
+    const clicked = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup" })).warnings.join(" ");
+
+    expect(clicked).toContain("this session saw a toolbar click at 2026-12-06T12:00:00.000Z, and that grant holds on the tab clicked, so host-gated calls there work unless it has navigated since.");
   });
 
   it("does the same for options", async () => {

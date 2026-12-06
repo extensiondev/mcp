@@ -8,6 +8,7 @@
 
 import { handler as openSurface } from "../tools/open";
 import { actFrameJson, addWarning, patchValue } from "./act";
+import { declaresActiveTab, earlierGrantWords } from "./active-tab-grant";
 import { WEBKIT_FAMILY } from "./browser-family";
 import { envelope } from "./envelope";
 import { parseFrameObject } from "./frame-json";
@@ -131,11 +132,12 @@ function stillClosedHint(request: OpenRequest, answer: Record<string, any>): str
  * activeTab grant. Either way the answer names the honest route: the
  * person's click on the toolbar button, then the same read.
  */
-function popupRendering(answer: Record<string, any>): { as: "tab" | "toolbar-popup"; words: string } {
+function popupRendering(request: OpenRequest, answer: Record<string, any>): { as: "tab" | "toolbar-popup"; words: string } {
   const value = answer.value && typeof answer.value === "object" ? answer.value : {};
-  const warned = (Array.isArray(answer.warnings) ? answer.warnings : []).some((w: unknown) => /declares activeTab/.test(String(w)));
-  const grant = warned ? "" : " It holds no activeTab grant either, which only the person's click gives.";
-  const after = "To read the popup as the person sees it, ask the person to click the extension's toolbar button on their page, then read it again with the same call: a popup that is already open is read as it is, never reopened.";
+  const activeTab = declaresActiveTab(request.projectPath, request.browser);
+  const grant = activeTab ? ` ${earlierGrantWords(request.projectPath, request.browser)}` : " It holds no activeTab grant either, which only the person's click gives.";
+  const tail = "then read it again with the same call: a popup that is already open is read as it is, never reopened.";
+  const asPerson = `To read the popup as the person sees it, ask the person to click the extension's toolbar button on their page, ${tail}`;
 
   if (value.renderedAsTab) {
     const target = value.target ?? answer.target;
@@ -143,15 +145,28 @@ function popupRendering(answer: Record<string, any>): { as: "tab" | "toolbar-pop
 
     return {
       as: "tab",
-      words: `This popup was rendered as a tab${where}, not in the real toolbar popup, so it is not the real popup context: in it, tabs.query({active: true, currentWindow: true}) answers this tab itself or another extension's page (such as the dev helper's welcome tab, which it cannot read), not the page the person is on.${grant} ${after}`,
+      words: `This popup was rendered as a tab${where}, not in the real toolbar popup, so it is not the real popup context: in it, tabs.query({active: true, currentWindow: true}) answers this tab itself or another extension's page (such as the dev helper's welcome tab, which it cannot read), not the page the person is on.${grant} ${asPerson}`,
     };
   }
 
   return {
     as: "toolbar-popup",
-    words: `This popup was opened by the extension's own openPopup call, not by the person's click: it is the real toolbar popup over the focused window, and its active-tab query sees the person's page.${grant} ${after}`,
+    words: `This popup was opened by the extension's own openPopup call, not by the person's click: it is the real toolbar popup over the focused window, and its active-tab query sees the person's page.${grant} ${activeTab ? `If a host-gated call fails on host access, ask the person to click the extension's toolbar button on their page, ${tail}` : asPerson}`,
   };
 }
+
+/* @invariant A READ THAT OPENED A SURFACE CARRIES ONLY WARNINGS ITS ANSWER
+ * DOES NOT DISPROVE. A Firefox popup eval that opened the popup answered
+ * five warnings, about 2.5k characters: "could not confirm a document" next
+ * to a value read from that document, and the generic activeTab warning
+ * ("fail here too") next to the openPopup one (ledger 1584). Once the read
+ * answered from the surface, the open's unconfirmed-document warning is
+ * dropped; for a popup the open's generic activeTab warning gives way to the
+ * one sentence that says how this popup was opened, merged with the note
+ * that this call opened it.
+ */
+const UNCONFIRMED_DOCUMENT = /could not confirm a document/;
+const GENERIC_ACTIVE_TAB = /^This extension declares activeTab, which the browser grants only when/;
 
 export async function readOpeningIfClosed(read: () => Promise<string>, request: OpenRequest | null): Promise<string> {
   const first = await read();
@@ -170,17 +185,25 @@ export async function readOpeningIfClosed(read: () => Promise<string>, request: 
   const wrapped = frame.value !== null && frame.value !== undefined && (typeof frame.value !== "object" || Array.isArray(frame.value));
   patchValue(frame, { opened: true });
 
-  for (const warning of Array.isArray(open.answer.warnings) ? open.answer.warnings : []) addWarning(frame, warning);
+  const answered = frame.ok === true && !surfaceClosed(frame);
+  const popup = request.surface === "popup";
 
-  addWarning(
-    frame,
-    `The ${request.surface.replace("-", " ")} was closed, so this call opened it the way ${openCall(request)} does, then read it; value.opened says so${wrapped ? " and value.result holds what the read answered" : ""}.`,
-  );
+  for (const warning of Array.isArray(open.answer.warnings) ? open.answer.warnings : []) {
+    const text = String(warning);
+    if (answered && UNCONFIRMED_DOCUMENT.test(text)) continue;
+    if (popup && GENERIC_ACTIVE_TAB.test(text)) continue;
 
-  if (request.surface === "popup") {
-    const rendering = popupRendering(open.answer);
+    addWarning(frame, warning);
+  }
+
+  const opened = `The ${request.surface.replace("-", " ")} was closed, so this call opened it the way ${openCall(request)} does, then read it; value.opened says so${wrapped ? " and value.result holds what the read answered" : ""}.`;
+
+  if (popup) {
+    const rendering = popupRendering(request, open.answer);
     patchValue(frame, { renderedAs: rendering.as });
-    addWarning(frame, rendering.words);
+    addWarning(frame, `${opened} ${rendering.words}`);
+  } else {
+    addWarning(frame, opened);
   }
 
   if (surfaceClosed(frame)) frame.hint = stillClosedHint(request, open.answer);

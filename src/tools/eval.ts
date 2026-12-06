@@ -8,6 +8,7 @@
 
 import crypto from "node:crypto";
 import fs from "node:fs";
+import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import {
@@ -126,6 +127,8 @@ import { safariContextAskedOutOfReach, safariContextRefusal, type SafariPageRout
 import { readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
 import { cutAt } from "../lib/linear-text";
 import { contextWords, hostAccessCause, HOST_ACCESS_REFUSED } from "../lib/active-tab-grant";
+import { lastWarnings } from "../lib/local-state";
+import { readReadyContract } from "../lib/stop-ended";
 
 import type { RdpPortRead } from "../lib/rdp-port-notes";
 
@@ -134,7 +137,7 @@ const pageRef = (t: { targetId: string; url: string }): TargetRef => ({ targetId
 export const schema = {
   name: "extension_eval",
   description:
-    "Evaluate JavaScript in an extension's background, surface, content script, page or targetId. Answers the value; extension_element_act acts, extension_dom_snapshot, extension_inspect and extension_logs_read read without code. Needs allowEval:true at launch (by hand: --allow-eval), the debug port included; runs carry a user gesture. Safari: pages only; extension_logs_read reads the background.",
+    "Evaluate JavaScript in an extension's background, surface, content script, page or targetId. Answers the value; extension_element_act acts, extension_dom_snapshot, extension_inspect and extension_logs_read read without code. Needs allowEval:true at launch (by hand: --allow-eval), the debug port included; a user gesture on Chromium only. Safari: pages only; extension_logs_read reads the background.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -1712,6 +1715,64 @@ function safariPageRoute(projectPath: string, browser: string): SafariPageRoute 
 type EvalArgs = ActArgs & { expression: string; until?: EvalUntil; targetId?: string; observe?: boolean | string };
 
 export async function handler(args: EvalArgs): Promise<string> {
+  const raw = await evaluateAndObserve(args);
+  const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+
+  return withoutRepeatedWarnings(withActivationNote(raw, args, browser), args.projectPath, browser);
+}
+
+/* @invariant A FIREFOX EVAL NEVER PASSES FOR A PERSON'S INPUT. The CDP
+ * evaluations this server runs on Chromium carry userGesture: true; a
+ * Firefox evaluation carries no user activation, so a click from eval whose
+ * handler wrote to the clipboard was refused with NotAllowedError while the
+ * answer said ok and the description promised a user gesture (ledger 1582).
+ * On a Gecko session, an expression that clicks, dispatches an event or
+ * calls an API that needs activation, or an answer that names a missing
+ * activation, says what Firefox refuses without it and that a refusal there
+ * is a limit of the test, not an extension bug.
+ */
+const NEEDS_ACTIVATION = /\.click\s*\(|dispatchEvent\s*\(|clipboard|requestFullscreen|permissions\.request|openPopup|\bwindow\.open\s*\(/;
+const ACTIVATION_REFUSED = /user activation|user input handler|NotAllowedError/i;
+
+function withActivationNote(raw: string, args: EvalArgs, browser: string): string {
+  if (!isGeckoFamily(browser)) return raw;
+
+  const frame = parseFrameObject(raw);
+  if (!frame) return raw;
+
+  const said = `${String(frame.error?.message ?? "")} ${JSON.stringify(frame.value ?? null).slice(0, 4_000)}`;
+  if (!NEEDS_ACTIVATION.test(args.expression) && !ACTIVATION_REFUSED.test(said)) return raw;
+
+  addWarning(
+    frame,
+    `${browser} runs extension_eval with no user activation, so what needs the person's input is refused here: clipboard writes (NotAllowedError), permissions.request, action.openPopup, window.open popups and fullscreen. A click from eval reaches the handler, but such a call inside it fails; that is a limit of this test, not an extension bug, and the person's own press in the browser window shows it working.`,
+  );
+
+  return actFrameJson(frame);
+}
+
+/* @invariant A WARNING SET IS SAID ONCE, NOT ON EVERY CALL THAT REPEATS IT.
+ * Two back-to-back Firefox popup evals answered the same five warnings,
+ * about 2.5k characters each time (ledger 1584). When a call's two or more
+ * warnings are exactly those of the previous extension_eval call on the same
+ * session, they are replaced by one line that says so.
+ */
+function withoutRepeatedWarnings(raw: string, projectPath: string, browser: string): string {
+  const frame = parseFrameObject(raw);
+  const warnings = frame && Array.isArray(frame.warnings) ? frame.warnings.filter((w: unknown) => typeof w === "string") : [];
+  const key = `${path.resolve(projectPath)}|${browser}|${String(readReadyContract(projectPath, browser)?.runId ?? "")}`;
+  const set = warnings.length > 1 ? JSON.stringify(warnings) : "";
+  const previous = lastWarnings().get(key);
+
+  lastWarnings().set(key, set);
+  if (!frame || !set || previous !== set) return raw;
+
+  frame.warnings = [`The ${warnings.length} warnings are unchanged from the previous extension_eval call on this session, so they are not repeated here.`];
+
+  return actFrameJson(frame);
+}
+
+async function evaluateAndObserve(args: EvalArgs): Promise<string> {
   const ambiguous = ambiguousSessionRefusal(schema.name, args.projectPath, args.browser);
   if (ambiguous) return ambiguous;
 
@@ -1769,10 +1830,11 @@ function withGrantNote(raw: string, args: EvalArgs): string {
   const focus = windowGated
     ? 'chrome.action.openPopup opens only in a focused browser window, and none had the focus: extension_open surface: "popup" focuses a headed session\'s window and opens the popup there, and a popup opened that way holds no activeTab grant either.'
     : null;
-  if (!grant && !focus) return raw;
+  const grantSaid = (Array.isArray(frame.warnings) ? frame.warnings : []).some((w: unknown) => /activeTab grant/.test(String(w)));
+  if ((!grant || grantSaid) && !focus) return raw;
 
   if (focus) addWarning(frame, focus);
-  if (grant) addWarning(frame, grant);
+  if (grant && !grantSaid) addWarning(frame, grant);
 
   return actFrameJson(frame);
 }

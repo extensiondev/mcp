@@ -8,8 +8,8 @@
 
 import path from "node:path";
 
-import { isChromiumFamily } from "./browser-family";
-import { announcedReloads } from "./local-state";
+import { isChromiumFamily, isGeckoFamily } from "./browser-family";
+import { announcedReloads, seenClicks } from "./local-state";
 import { readBuiltManifest } from "./project-manifest";
 import { resolveSessionBrowser } from "./session-browser";
 import { readReadyContract } from "./stop-ended";
@@ -104,4 +104,50 @@ export function reloadEndedGrantWarning(name: string, args: Record<string, unkno
   const { browser } = resolveSessionBrowser(projectPath, typeof args.browser === "string" && args.browser ? args.browser : undefined);
 
   return reloadEndedGrantNote(projectPath, browser) ?? undefined;
+}
+
+/* @invariant A POPUP THIS SERVER OPENED IS NEVER SAID TO FAIL WHILE AN
+ * EARLIER CLICK MAY STILL GRANT ITS TAB. A popup an openPopup call opened
+ * brings no activeTab grant of its own, yet the tab keeps the grant the
+ * person's earlier toolbar click gave until it navigates or closes (Firefox
+ * also on a reload), and Firefox's popup read the page with it while the
+ * answer said its host-gated calls "fail here too" and told the agent to
+ * interrupt the person for a click that had already happened (ledger 1581).
+ * The words say the calls fail unless the tab still holds a grant from an
+ * earlier click; when this session saw a click (the person's popup window,
+ * or a simulated toolbar click) after the last reload that restarted the
+ * extension, they name it and say the grant holds there unless the tab has
+ * navigated since.
+ */
+function clickKey(projectPath: string, browser: string): string {
+  const contract = readReadyContract(projectPath, browser) as (Record<string, unknown> | null);
+
+  return `${path.resolve(projectPath)}|${browser}|${String(contract?.runId ?? "")}`;
+}
+
+export function recordToolbarClick(projectPath: string, browser: string, at = new Date()): void {
+  seenClicks().set(clickKey(projectPath, browser), at.toISOString());
+}
+
+function clickSeenAfterReload(projectPath: string, browser: string): string | null {
+  const seen = seenClicks().get(clickKey(projectPath, browser));
+  if (!seen) return null;
+
+  const contract = readReadyContract(projectPath, browser) as (Record<string, unknown> | null);
+  const reloadedMs = typeof contract?.reloadedAt === "string" ? Date.parse(contract.reloadedAt) : Number.NaN;
+  const kind = typeof contract?.reloadKind === "string" ? contract.reloadKind : null;
+  if (Number.isFinite(reloadedMs) && reloadedMs > Date.parse(seen) && !(kind && RUNTIME_KEEPS.has(kind))) return null;
+
+  return seen;
+}
+
+export function earlierGrantWords(projectPath: string, browser: string, lifetime = true): string {
+  const seen = clickSeenAfterReload(projectPath, browser);
+  const ends = `navigates or closes${isGeckoFamily(browser) ? " or reloads" : ""}`;
+
+  if (seen) {
+    return `It brings no activeTab grant of its own, but this session saw a toolbar click at ${seen}, and that grant holds on the tab clicked${lifetime ? ` until it ${ends}` : ""}, so host-gated calls there work unless it has ${lifetime ? "since" : "navigated since"}.`;
+  }
+
+  return `It brings no activeTab grant of its own, so host-gated calls on the page fail unless the tab still holds a grant from an earlier click by the person${lifetime ? `, which lasts until that tab ${ends}` : ""}.`;
 }

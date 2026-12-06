@@ -22,6 +22,8 @@ export interface LocalState {
   extensionTargets: Map<string, string>;
   recoveredSessions: Set<string>;
   announcedReloads?: Map<string, string>;
+  seenClicks?: Map<string, string>;
+  lastWarnings?: Map<string, string>;
 }
 
 export function createLocalState(): LocalState {
@@ -31,6 +33,8 @@ export function createLocalState(): LocalState {
     extensionTargets: new Map(),
     recoveredSessions: new Set(),
     announcedReloads: new Map(),
+    seenClicks: new Map(),
+    lastWarnings: new Map(),
   };
 }
 
@@ -63,6 +67,18 @@ export function announcedReloads(): Map<string, string> {
   state.announcedReloads ??= new Map();
 
   return state.announcedReloads;
+}
+
+export function seenClicks(): Map<string, string> {
+  state.seenClicks ??= new Map();
+
+  return state.seenClicks;
+}
+
+export function lastWarnings(): Map<string, string> {
+  state.lastWarnings ??= new Map();
+
+  return state.lastWarnings;
 }
 
 export function isLocalState(candidate: unknown): candidate is LocalState {

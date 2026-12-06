@@ -32,6 +32,7 @@ import {
   resolveSessionBrowser,
 } from "../lib/session-browser";
 import { readyContractPath } from "../lib/session-paths";
+import { readReadyContract } from "../lib/stop-ended";
 import { readTabView, tabViewSentence } from "../lib/tab-view";
 import {
   bringTabForward,
@@ -58,7 +59,7 @@ import { safariNoBaseUrlRefusal } from "../lib/safari-base-url";
 import { readWebDriverSession, WebDriverClient } from "../lib/webdriver";
 import { verifyGuestLoaded } from "../lib/guest-load-oracle";
 import { manifestCandidates } from "../lib/project-manifest";
-import { ACTIVE_TAB_LIFETIME, declaresActiveTab, simulatedClickRoute } from "../lib/active-tab-grant";
+import { ACTIVE_TAB_LIFETIME, declaresActiveTab, earlierGrantWords, recordToolbarClick, simulatedClickRoute } from "../lib/active-tab-grant";
 import {
   navigateToUrlViaBridge,
   resolveBridgeBaseUrl,
@@ -67,7 +68,7 @@ import {
 } from "../lib/bridge-tabs";
 import { evaluateOnExtensionPage, openSidePanelWithSyntheticGesture } from "../lib/cdp-extension-page";
 import { tabsWorkers } from "../lib/tab-switch-worker";
-import { extensionPageKind } from "../lib/extension-page-kind";
+import { extensionPageKind, pageLoadedAtMs } from "../lib/extension-page-kind";
 import { openDevToolsPanel } from "../lib/cdp-devtools";
 import { listPageTargets, matchTargetsByUrl } from "../lib/cdp-targets";
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
@@ -456,7 +457,9 @@ export async function navigateToUrl(
     }
 
     if (!sameUrl && popupWindow && options.reloadPopupWindow !== true) {
-      return popupWindowLeftOpen(url, popupWindow, sessionIsHeadless(projectPath, browser));
+      const loadedMs = await pageLoadedAtMs(resolved.port, String(popupWindow.id));
+
+      return popupWindowLeftOpen(url, popupWindow, sessionIsHeadless(projectPath, browser), staleSince(projectPath, browser, loadedMs));
     }
 
     const reusable =
@@ -1325,7 +1328,30 @@ export const schema = {
   },
 };
 
-function popupWindowLeftOpen(url: string, popup: { id: unknown; url?: unknown; title?: unknown }, headless: boolean): string {
+/* @invariant A POPUP LEFT AS IT IS SAYS WHEN IT PREDATES THE LAST REBUILD.
+ * The person's toolbar popup is never reloaded unasked, so after a source
+ * edit it kept the code from before the rebuild and the answer said only
+ * "left as it is" (ledger 1583). The popup's own load time
+ * (performance.timeOrigin) is compared with ready.json compiledAt; when it
+ * loaded earlier, the answer says it runs the code from before that rebuild
+ * and names reload: true.
+ */
+function staleSince(projectPath: string, browser: string, loadedMs: number | null): { loadedAt: string; compiledAt: string } | null {
+  if (loadedMs === null) return null;
+
+  const compiledAt = readReadyContract(projectPath, browser)?.compiledAt;
+  const compiledMs = typeof compiledAt === "string" ? Date.parse(compiledAt) : Number.NaN;
+  if (!Number.isFinite(compiledMs) || loadedMs >= compiledMs) return null;
+
+  return { loadedAt: new Date(loadedMs).toISOString(), compiledAt: compiledAt as string };
+}
+
+function popupWindowLeftOpen(
+  url: string,
+  popup: { id: unknown; url?: unknown; title?: unknown },
+  headless: boolean,
+  stale: { loadedAt: string; compiledAt: string } | null = null,
+): string {
   return envelope({
     ok: true,
     command: schema.name,
@@ -1337,7 +1363,15 @@ function popupWindowLeftOpen(url: string, popup: { id: unknown; url?: unknown; t
       reloaded: false,
       target: { targetId: String(popup.id), title: popup.title, url: String(popup.url ?? "") },
       headless,
+      ...(stale ? { predatesRebuild: true } : {}),
     },
+    ...(stale
+      ? {
+          warnings: [
+            `The popup loaded at ${stale.loadedAt}, before the last rebuild at ${stale.compiledAt}, so it still runs the code from before that rebuild. Call extension_open again with reload: true to reload it in place with the new code.`,
+          ],
+        }
+      : {}),
     hint:
       `The toolbar popup the person opened already shows ${url}, so it was left as it is: not reloaded and not rendered in a tab. ` +
       "Pass target.targetId as targetId to extension_screenshot, extension_dom_snapshot or extension_eval to read it. " +
@@ -1394,12 +1428,13 @@ export function activeTabWithoutClick(projectPath: string, browser: string, from
   const person = sessionIsHeadless(projectPath, browser)
     ? `${headedRelaunch(projectPath, browser)}, then ask the person to click the toolbar button`
     : "ask the person to click the extension's toolbar button in the session's window";
-  const click = isChromiumFamily(browser)
-    ? `To show it working, call extension_open with surface: "popup" and toolbarClick: true, which simulates that click in a session this server launched (Chrome grants activeTab as for the person's click; a store user still clicks the button themselves), or ${person}.`
-    : `To show it working, ${person}.`;
+  const route = isChromiumFamily(browser)
+    ? `call extension_open with surface: "popup" and toolbarClick: true, which simulates that click in a session this server launched (Chrome grants activeTab as for the person's click; a store user still clicks the button themselves), or ${person}`
+    : person;
+  const click = `${from === "open" ? "When one fails here" : "To show it working"}, ${route}.`;
   const here =
     from === "open"
-      ? "This popup was opened without that click, so its host-gated calls fail here too."
+      ? `This popup was opened without that click. ${earlierGrantWords(projectPath, browser, false)}`
       : 'To read the popup without the click, extension_open surface: "popup" renders the popup page as a tab, which is not the real popup context and holds no grant either.';
 
   return `This extension declares activeTab, which the browser grants only when the person clicks the extension's toolbar button (a user gesture), so host-gated calls on the page (chrome.scripting.executeScript, tabs.captureVisibleTab, a tab's url and title) fail until that click${isChromiumFamily(browser) ? "" : ", and nothing this server does can grant it"}. ${ACTIVE_TAB_LIFETIME} ${here} ${click}`;
@@ -1664,10 +1699,13 @@ const EXTENSION_SCHEME = /^(chrome|moz|safari-web)-extension:\/\//i;
 
 function withActiveTabNote(raw: string, args: OpenArgs): string {
   const frame = parseFrameObject(raw);
-  if (frame?.ok !== true || frame.value?.gesture === SIMULATED_CLICK) return raw;
+  if (frame?.ok !== true) return raw;
 
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
   const popupWindow = isPopupWindowAnswer(frame);
+  if (popupWindow || frame.value?.gesture === SIMULATED_CLICK) recordToolbarClick(args.projectPath, browser);
+  if (frame.value?.gesture === SIMULATED_CLICK) return raw;
+
   const landed = String(frame.value?.target?.url ?? frame.value?.navigated ?? "");
 
   if (args.surface !== "popup" && args.surface !== "action") {

@@ -20,10 +20,15 @@ vi.mock("../lib/act", async (importOriginal) => {
 });
 
 const popupWindows = new Set<string>();
+let popupLoadedMs: number | null = null;
 vi.mock("../lib/extension-page-kind", async (importOriginal) => {
   const actual = await importOriginal<typeof PageKindModule>();
 
-  return { ...actual, extensionPageKind: async (_port: number, targetId: string) => (popupWindows.has(targetId) ? "popup-window" : "unknown") };
+  return {
+    ...actual,
+    extensionPageKind: async (_port: number, targetId: string) => (popupWindows.has(targetId) ? "popup-window" : "unknown"),
+    pageLoadedAtMs: async () => popupLoadedMs,
+  };
 });
 
 vi.mock("../lib/cdp-port", async (importOriginal) => {
@@ -102,6 +107,7 @@ const SITE = "http://127.0.0.1:4322/";
 afterEach(() => {
   engineAnswer = NOT_USED;
   popupWindows.clear();
+  popupLoadedMs = null;
   cdpTargets = [];
   navigations.length = 0;
   created.length = 0;
@@ -214,6 +220,24 @@ describe("1537: extension_open never takes the toolbar popup the person opened f
     expect(words).not.toMatch(/was rendered (in|as) a tab/);
     expect(words).not.toContain("opened without that click");
     expect(words).toContain("this server cannot read whether a tab holds it, so no answer says it does");
+  });
+
+  it("says a popup window left as it is predates the last rebuild and names reload: true, and says nothing when it loaded after", async () => {
+    const { dir, popupUrl } = popupProject();
+    const compiledAt = Date.parse(String(readyContract("dev", "chrome").compiledAt));
+
+    popupLoadedMs = compiledAt - 60_000;
+    const stale = JSON.parse(await open.handler({ projectPath: dir, url: popupUrl }));
+    popupLoadedMs = compiledAt + 1_000;
+    const fresh = JSON.parse(await open.handler({ projectPath: dir, url: popupUrl }));
+
+    expect(stale.status).toBe("popup-window-open");
+    expect(stale.value.predatesRebuild).toBe(true);
+    expect(stale.warnings.join(" ")).toContain(`before the last rebuild at ${String(readyContract("dev", "chrome").compiledAt)}, so it still runs the code from before that rebuild`);
+    expect(stale.warnings.join(" ")).toContain("reload: true");
+    expect(fresh.value.predatesRebuild).toBeUndefined();
+    expect(JSON.stringify(fresh.warnings ?? [])).not.toContain("before the last rebuild");
+    expect(navigations).toEqual([]);
   });
 
   it("reloads the popup window in place, by url, only when reload: true asks", async () => {

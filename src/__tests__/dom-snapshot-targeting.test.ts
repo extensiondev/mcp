@@ -95,6 +95,60 @@ describe("518: dom_snapshot opens a closed surface before reading it", () => {
     }
   });
 
+  it("answers only the warnings a popup eval's value does not disprove, one activeTab warning, and says a repeated set once", async () => {
+    const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "mcp-popup-warnings-"));
+    fs.mkdirSync(nodePath.join(dir, "dist", "firefox"), { recursive: true });
+    fs.writeFileSync(nodePath.join(dir, "dist", "firefox", "manifest.json"), JSON.stringify({ manifest_version: 2, name: "W", browser_action: { default_popup: "popup.html" }, permissions: ["activeTab"] }));
+    const opened = () =>
+      JSON.stringify({
+        ok: true,
+        command: "extension_open",
+        status: "ok",
+        value: { opened: "popup", confirmed: false },
+        warnings: [
+          "Firefox refused the popup at first because no browser window had the focus (another app was in front), so this server focused the session's window (window 3) through the extension's background and opened the popup again; that window is now in front of the person's other apps.",
+          "The engine reported the popup as opened, and this server could not confirm a document for it: no tab shows popup.html on the debugger (RDP) tab list, which lists tabs only, so a popup window is not seen there. Read it with extension_dom_snapshot context: 'popup' to be sure.",
+          openTool.activeTabWithoutClick(dir, "firefox", "open"),
+        ],
+      });
+
+    const call = async () => {
+      engineAnswers.push(closedPopup, () => JSON.stringify({ ok: true, value: "1,742" }));
+      openReply = opened;
+
+      return JSON.parse(await evalTool.handler({ projectPath: dir, browser: "firefox", context: "popup", expression: "document.querySelector('#count').textContent" }));
+    };
+
+    try {
+      const first = await call();
+      const again = await call();
+      const warnings: string[] = first.warnings;
+
+      expect(first.value).toMatchObject({ result: "1,742", opened: true, renderedAs: "toolbar-popup" });
+      expect(warnings.join(" ")).not.toContain("could not confirm a document");
+      expect(warnings.join(" ")).not.toContain("fail here too");
+      expect(warnings.filter((w) => w.includes("activeTab"))).toHaveLength(1);
+      expect(warnings.join(" ")).toContain("fail unless the tab still holds a grant from an earlier click by the person");
+      expect(warnings).toHaveLength(2);
+      expect(again.value).toMatchObject({ result: "1,742", opened: true });
+      expect(again.warnings).toEqual(["The 2 warnings are unchanged from the previous extension_eval call on this session, so they are not repeated here."]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("says a Firefox eval carries no user activation when the expression clicks", async () => {
+    engineAnswers.push(() => JSON.stringify({ ok: true, value: null }));
+
+    const firefox = JSON.parse(await evalTool.handler({ projectPath: "/p", browser: "firefox", context: "popup", expression: "document.querySelector('#copy').click()" }));
+    engineAnswers.push(() => JSON.stringify({ ok: true, value: 2 }));
+    const plain = JSON.parse(await evalTool.handler({ projectPath: "/p", browser: "firefox", context: "popup", expression: "1 + 1" }));
+
+    expect(firefox.warnings.join(" ")).toContain("firefox runs extension_eval with no user activation, so what needs the person's input is refused here: clipboard writes (NotAllowedError)");
+    expect(JSON.stringify(plain.warnings ?? [])).not.toContain("user activation");
+    expect(evalTool.schema.description).toContain("a user gesture on Chromium only.");
+  });
+
   it("refuses with the open's own reason when the popup does not open, reading nothing twice", async () => {
     engineAnswers.push(closedPopup);
     openReply = () =>

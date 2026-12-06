@@ -33,3 +33,9 @@ export async function extensionPageKind(port: number, targetId: string, url: str
 
   return read.value === "popup-window" || read.value === "tab" ? read.value : "unknown";
 }
+
+export async function pageLoadedAtMs(port: number, targetId: string, timeoutMs = 1_500): Promise<number | null> {
+  const read = await evaluateOnExtensionPage(port, targetId, "performance.timeOrigin", timeoutMs).catch(() => null);
+
+  return read?.ok && typeof read.value === "number" && Number.isFinite(read.value) ? read.value : null;
+}
