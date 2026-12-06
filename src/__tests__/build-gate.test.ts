@@ -496,12 +496,12 @@ describe("extension_build zip path reporting", () => {
 });
 
 describe("402: extension_build never writes over a live dev session's dist", () => {
-  function writeReadyContract(dir: string, browser: string, pid: number): void {
+  function writeReadyContract(dir: string, browser: string, pid: number, served?: string): void {
     const contractDir = path.join(dir, "dist", "extension-js", browser);
     fs.mkdirSync(contractDir, { recursive: true });
     fs.writeFileSync(
       path.join(contractDir, "ready.json"),
-      JSON.stringify({ status: "ready", pid }),
+      JSON.stringify({ status: "ready", pid, ...(served ? { distPath: path.join(dir, served) } : {}) }),
     );
   }
 
@@ -560,6 +560,22 @@ describe("402: extension_build never writes over a live dev session's dist", () 
     expect(cliCalls[0][cliCalls[0].indexOf("--out-dir") + 1]).toBe(path.join(dir, "build"));
     expect(result.warnings.join(" ")).not.toMatch(/wrote over|dev session/);
     expect(fs.existsSync(path.join(dir, "dist", "chrome", "manifest.json"))).toBe(false);
+  });
+
+  it.each([
+    ["chrome", "dev-out/chrome", undefined, true],
+    ["chrome", "dev-out/chrome", "dev-out", false],
+    ["firefox", "dist/chrome", undefined, false],
+    ["chrome", "build/chrome/nested", "build", false],
+  ])("reads the folder a %s session serves (%s) before a build with outDir %s: builds %s", async (browser, served, outDir, builds) => {
+    const dir = project({ manifest_version: 3, name: "F", version: "1.0.0" });
+    writeReadyContract(dir, browser, process.pid, served);
+
+    const result = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome", ...(outDir ? { outDir } : {}) }));
+
+    expect(result.ok).toBe(builds);
+    expect(cliCalls).toHaveLength(builds ? 1 : 0);
+    if (!builds) expect(result.error).toMatchObject({ code: "E_DEV_SESSION_DIST_SHARED", message: expect.stringContaining(`${outDir ?? "dist"}/chrome`) });
   });
 
   it("refuses outDir that names the project root", async () => {

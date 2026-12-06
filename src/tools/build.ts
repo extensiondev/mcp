@@ -28,6 +28,7 @@ import {
 } from "../lib/project-install";
 import { compareVersions, outputJsonVerdict, refusedTheOutputFlag, resolvedEngineFacts } from "../lib/engine-version";
 import { liveProjectSessions } from "../lib/session-browser";
+import { readReadyContract } from "../lib/stop-ended";
 import { channelAwareBuildWarnings } from "../lib/amo-update-url";
 import { CARRIER_DIR_NAME, removeCarrier } from "../lib/carrier";
 import { readZipEntryNames } from "../lib/zip-entries";
@@ -122,7 +123,45 @@ async function outDirEngineRefusal(projectPath: string): Promise<string | null> 
   });
 }
 
-function devSessionOwnsOutputRefusal(browser: string, pids: number[], start: number, warnings: string[]): string {
+function within(inner: string, outer: string): boolean {
+  const relative = path.relative(outer, inner);
+
+  return relative === "" || (!path.isAbsolute(relative) && relative.split(path.sep)[0] !== "..");
+}
+
+function realFolder(folder: string): string {
+  try {
+    return fs.realpathSync.native(folder);
+  } catch {
+    const parent = path.dirname(folder);
+
+    return parent === folder ? folder : path.join(realFolder(parent), path.basename(folder));
+  }
+}
+
+/* @invariant A BUILD NEVER WRITES OVER A FOLDER A LIVE SESSION SERVES. From
+ * Extension.js 4.4.4 a dev session can serve a folder other than
+ * dist/<browser>, and ready.json's distPath names it. A build is refused when
+ * the folder it writes is, holds or sits inside a served one, whichever
+ * browser the session runs. A session whose contract names no folder, or
+ * belongs to another process, counts as serving dist/<browser> as well.
+ */
+function sessionsServing(projectPath: string, output: string): Array<{ browser: string; pid: number }> {
+  const target = realFolder(output);
+
+  return liveProjectSessions(projectPath).flatMap(({ browser, pid }) => {
+    const contract = readReadyContract(projectPath, browser);
+    const named = typeof contract?.distPath === "string" && contract.distPath ? [contract.distPath] : [];
+    const usual = named.length > 0 && contract?.pid === pid ? [] : [path.join(engineProjectRoot(projectPath), "dist", engineBrowserName(browser))];
+    const overlaps = [...named, ...usual].some((folder) => within(target, realFolder(folder)) || within(realFolder(folder), target));
+
+    return overlaps ? [{ browser, pid }] : [];
+  });
+}
+
+function devSessionOwnsOutputRefusal(serving: Array<{ browser: string; pid: number }>, output: string, browser: string, start: number, warnings: string[]): string {
+  const pids = serving.map((session) => session.pid);
+  const browsers = [...new Set(serving.map((session) => session.browser))];
   const who = pids.length === 1 ? `A live dev session (pid ${pids[0]})` : `Live dev sessions (pids ${pids.join(", ")})`;
 
   return envelope({
@@ -131,11 +170,11 @@ function devSessionOwnsOutputRefusal(browser: string, pids: number[], start: num
     status: "build-refused",
     error: {
       code: DEV_SESSION_OWNS_THE_DIST,
-      message: `${who} for ${browser} ${pids.length === 1 ? "is" : "are"} running on this project and ${pids.length === 1 ? "serves" : "serve"} dist/${browser}, the folder this build would write. A production bundle written over it pulls the files out from under that browser, so nothing was built and the session is untouched.`,
+      message: `${who} for ${browsers.join(", ")} ${pids.length === 1 ? "is" : "are"} running on this project and ${pids.length === 1 ? "serves" : "serve"} ${output}, the folder this build would write. A production bundle written over it pulls the files out from under that browser, so nothing was built and the session is untouched.`,
     },
-    value: { browser, duration: Date.now() - start, livePids: pids, outputPath: `dist/${browser}` },
+    value: { browser, duration: Date.now() - start, livePids: pids, outputPath: output },
     warnings,
-    hint: `Pass outDir (for example "build", which writes build/${browser} and the zip beside it, and leaves dist/${browser} to the session) to build next to the session, or call extension_stop with this projectPath and browser "${browser}" first.`,
+    hint: `Pass ${output.startsWith("build/") ? "another outDir" : `outDir (for example "build", which writes build/${browser} and the zip beside it, and leaves ${output} to the session)`} to build next to the session, or call extension_stop with this projectPath and browser "${browsers[0]}" first.`,
   });
 }
 
@@ -806,11 +845,13 @@ export async function handler(args: {
   }
 
   const liveSameBrowser = liveProjectSessions(args.projectPath).filter((session) => session.browser === browser);
+  const outputPath = path.join(outDir ?? path.join(engineProjectRoot(args.projectPath), "dist"), engineBrowserName(browser));
+  const serving = sessionsServing(args.projectPath, outputPath);
 
-  if (!outDir && liveSameBrowser.length) {
+  if (serving.length > 0) {
     const checked = args.skipValidation ? null : await validationPreflight(args.projectPath, browser);
 
-    return devSessionOwnsOutputRefusal(browser, liveSameBrowser.map((session) => session.pid), start, checked?.state === "ran" ? checked.preflight.warnings : []);
+    return devSessionOwnsOutputRefusal(serving, path.relative(engineProjectRoot(args.projectPath), outputPath).split(path.sep).join("/"), browser, start, checked?.state === "ran" ? checked.preflight.warnings : []);
   }
 
   const signingTeam = safariBuildTeam(args.projectPath, browser, args.developmentTeam);
