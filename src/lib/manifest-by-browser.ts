@@ -37,7 +37,99 @@ export interface ManifestByBrowser {
   resolved: Record<string, ResolvedManifestKeys>;
   differences: string[];
   emitted: Record<string, Manifest>;
+  builtAt: Record<string, string>;
+  sourceChangedAt: string | null;
+  stale?: Record<string, string>;
   sourceDivergence?: Record<string, string[]>;
+}
+
+const SOURCE_SKIP_DIRS: ReadonlySet<string> = new Set(["dist", "node_modules"]);
+const SOURCE_WALK_LIMIT = 5000;
+const BUILD_SLACK_MS = 1000;
+const OLDER_THAN_OTHERS_MS = 10 * 60 * 1000;
+
+function mtimeOf(file: string): number | null {
+  try {
+    return fs.statSync(file).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
+function newestSourceChange(root: string): number | null {
+  let newest: number | null = null;
+  let seen = 0;
+  const stack = [root];
+
+  while (stack.length && seen < SOURCE_WALK_LIMIT) {
+    const dir = stack.pop()!;
+    let entries: fs.Dirent[];
+
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+
+    for (const entry of entries) {
+      if (entry.name.startsWith(".")) continue;
+
+      const full = path.join(dir, entry.name);
+
+      if (entry.isDirectory()) {
+        if (!(dir === root && SOURCE_SKIP_DIRS.has(entry.name))) stack.push(full);
+
+        continue;
+      }
+
+      if (!entry.isFile() || entry.name.endsWith(".md")) continue;
+
+      seen += 1;
+      const at = mtimeOf(full);
+      if (at !== null && (newest === null || at > newest)) newest = at;
+    }
+  }
+
+  return newest;
+}
+
+function minutesBetween(later: number, earlier: number): number {
+  return Math.max(1, Math.round((later - earlier) / 60000));
+}
+
+/* @invariant A BUILD FOLDER OLDER THAN THE SOURCE IS NEVER READ AS A BROWSER
+ * DIFFERENCE (ledger 1558). On 2026-12-05 dist/chrome was built minutes
+ * after storage was added to src/manifest.json while dist/edge and
+ * dist/firefox dated from hours before, and differences listed permissions
+ * as if Edge and Firefox shipped without storage. Every built browser
+ * carries its folder's build time in builtAt; one built before the source
+ * last changed is named in stale with the one call that rebuilds it and is
+ * left out of differences while a current folder exists; one far older than
+ * the newest folder is dated against it too.
+ */
+function staleness(
+  builtAt: Record<string, number>,
+  sourceAt: number | null,
+): { stale: Record<string, string>; outdated: Set<string> } {
+  const stale: Record<string, string> = {};
+  const outdated = new Set<string>();
+  const times = Object.values(builtAt);
+  const newest = times.length ? Math.max(...times) : 0;
+  const newestBrowser = Object.keys(builtAt).find((browser) => builtAt[browser] === newest);
+  const iso = (at: number): string => new Date(at).toISOString();
+
+  for (const [browser, at] of Object.entries(builtAt)) {
+    const rebuild = `extension_build with browser: "${browser}" rebuilds it.`;
+
+    if (sourceAt !== null && sourceAt > at + BUILD_SLACK_MS) {
+      outdated.add(browser);
+      stale[browser] = `dist/${browser} was built at ${iso(at)}, before the source last changed at ${iso(sourceAt)}, so it does not show the current source and is not counted in differences; ${rebuild}`;
+    } else if (newestBrowser && newest - at > OLDER_THAN_OTHERS_MS) {
+      stale[browser] = `dist/${browser} was built at ${iso(at)}, ${minutesBetween(newest, at)} min before dist/${newestBrowser}; the source has not changed since, so it still matches it. ${rebuild}`;
+    }
+  }
+
+  return { stale, outdated };
 }
 
 function readManifest(file: string): Manifest | null {
@@ -145,6 +237,7 @@ export function manifestByBrowser(projectPath: string): ManifestByBrowser {
   const emitted: Record<string, Manifest> = {};
   const resolved: Record<string, ResolvedManifestKeys> = {};
   const sourceDivergence: Record<string, string[]> = {};
+  const builtMs: Record<string, number> = {};
 
   const folders = distFolders(projectPath);
 
@@ -153,6 +246,9 @@ export function manifestByBrowser(projectPath: string): ManifestByBrowser {
     if (!manifest) continue;
 
     emitted[browser] = manifest;
+    const at = mtimeOf(path.join(engineProjectRoot(projectPath), "dist", engineBrowserName(browser), "manifest.json"));
+    if (at !== null) builtMs[browser] = at;
+
     resolved[browser] = resolvedManifestKeys(manifest);
 
     const notes = source ? divergenceBetween(source, manifest) : [];
@@ -160,9 +256,13 @@ export function manifestByBrowser(projectPath: string): ManifestByBrowser {
   }
 
   const browsers = Object.keys(emitted);
+  const sourceAt = newestSourceChange(engineProjectRoot(projectPath));
+  const { stale, outdated } = staleness(builtMs, sourceAt);
+  const current = browsers.filter((browser) => !outdated.has(browser));
+  const compared = current.length ? current : browsers;
   const keys = Object.keys(resolvedManifestKeys({})) as Array<keyof ResolvedManifestKeys>;
   const differences = keys.filter(
-    (key) => new Set(browsers.map((browser) => JSON.stringify(resolved[browser]?.[key]))).size > 1,
+    (key) => new Set(compared.map((browser) => JSON.stringify(resolved[browser]?.[key]))).size > 1,
   );
 
   return {
@@ -171,6 +271,9 @@ export function manifestByBrowser(projectPath: string): ManifestByBrowser {
     resolved,
     differences,
     emitted,
+    builtAt: Object.fromEntries(Object.entries(builtMs).map(([browser, at]) => [browser, new Date(at).toISOString()])),
+    sourceChangedAt: sourceAt === null ? null : new Date(sourceAt).toISOString(),
+    ...(Object.keys(stale).length ? { stale } : {}),
     ...(Object.keys(sourceDivergence).length ? { sourceDivergence } : {}),
   };
 }

@@ -95,4 +95,32 @@ describe("extension_analyze answers the emitted manifest of every built browser"
     expect(out.value.manifestByBrowser.sourceDivergence.chrome.join(" ")).toContain("drops permissions: tabs");
     expect(out.value.manifestByBrowser.sourceDivergence.firefox).toBeUndefined();
   });
+
+  it("dates every build folder and keeps one built before the source changed out of differences", async () => {
+    const source = { manifest_version: 3, name: "W", version: "1.0.0", permissions: ["activeTab", "scripting", "storage"] };
+    const dir = project(source);
+    const now = Date.now() / 1000;
+
+    const write = (browser: string, permissions: string[], at: number) => {
+      fs.mkdirSync(path.join(dir, "dist", browser), { recursive: true });
+      const file = path.join(dir, "dist", browser, "manifest.json");
+      fs.writeFileSync(file, JSON.stringify({ ...source, permissions }));
+      fs.utimesSync(file, at, at);
+    };
+
+    for (const file of ["package.json", path.join("src", "manifest.json")]) fs.utimesSync(path.join(dir, file), now - 60, now - 60);
+    write("chrome", ["activeTab", "scripting", "storage"], now);
+    write("edge", ["activeTab", "scripting"], now - 3 * 3600);
+    write("firefox", ["activeTab"], now - 3 * 3600);
+
+    const byBrowser = JSON.parse(await analyze({ projectPath: dir, browser: "chrome" })).value.manifestByBrowser;
+
+    expect(Object.keys(byBrowser.builtAt).sort()).toEqual(["chrome", "edge", "firefox"]);
+    expect(byBrowser.sourceChangedAt).toBe(new Date((now - 60) * 1000).toISOString());
+    expect(byBrowser.differences).not.toContain("permissions");
+    expect(byBrowser.stale.chrome).toBeUndefined();
+    expect(byBrowser.stale.edge).toContain("before the source last changed");
+    expect(byBrowser.stale.edge).toContain('extension_build with browser: "edge"');
+    expect(byBrowser.stale.firefox).toContain('extension_build with browser: "firefox"');
+  });
 });
