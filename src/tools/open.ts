@@ -918,9 +918,9 @@ async function applyPopupBounds(
         const w = Math.max(de.getBoundingClientRect().width, b.getBoundingClientRect().width);
         const h = Math.max(de.getBoundingClientRect().height, b.getBoundingClientRect().height, b.scrollHeight);
         de.style.width = prev;
-        return { w: Math.ceil(w), h: Math.ceil(h) };
+        return { w: Math.ceil(w), h: Math.ceil(h), viewW: window.innerWidth, viewH: window.innerHeight };
       })()`,
-    )) as { w?: number; h?: number } | undefined;
+    )) as { w?: number; h?: number; viewW?: number; viewH?: number } | undefined;
 
     if (
       !measured ||
@@ -935,22 +935,27 @@ async function applyPopupBounds(
     const bounds = clampPopupBounds(measured.w, measured.h);
     const win = (await cdp.sendCommand("Browser.getWindowForTarget", {
       targetId,
-    })) as { windowId?: number } | undefined;
-    if (typeof win?.windowId !== "number") return null;
+    })) as { windowId?: number; bounds?: { width?: number; height?: number } } | undefined;
+    const before = win?.bounds;
+    if (typeof win?.windowId !== "number" || !before?.width || !before.height || !measured.viewW || !measured.viewH) return null;
 
-    await cdp.sendCommand("Browser.setWindowBounds", {
-      windowId: win.windowId,
-      bounds: { width: bounds.width, height: bounds.height },
-    });
+    const frame = { width: before.width - measured.viewW, height: before.height - measured.viewH };
+    if (frame.width < 0 || frame.height < 0) return null;
+
+    const outer = { width: bounds.width + frame.width, height: bounds.height + frame.height };
+
+    await cdp.sendCommand("Browser.setWindowBounds", { windowId: win.windowId, bounds: outer });
 
     const after = (await cdp.sendCommand("Browser.getWindowBounds", {
       windowId: win.windowId,
     })) as { bounds?: { width?: number; height?: number } } | undefined;
 
     if (
-      after?.bounds?.width !== bounds.width ||
-      after?.bounds?.height !== bounds.height
+      after?.bounds?.width !== outer.width ||
+      after?.bounds?.height !== outer.height
     ) {
+      await cdp.sendCommand("Browser.setWindowBounds", { windowId: win.windowId, bounds: { width: before.width, height: before.height } });
+
       return null;
     }
 

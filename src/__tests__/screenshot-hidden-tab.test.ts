@@ -292,3 +292,28 @@ describe("extension_screenshot of a hidden tab shows it for the capture instead 
     expect(result.hint).not.toContain("Confirm the session is ready");
   }, 20_000);
 });
+
+describe("1625: extension_screenshot says when an extension page is taller than its window", () => {
+  it.each([
+    ["names the height that fits a tab", { shown: 66, full: 157, kind: "tab" }, {}, "The picture is cut: the page is 157 CSS px tall and its window shows 66. Pass targetId \"POPUP1\" and height: 157"],
+    ["offers no height for a toolbar popup, which keeps its size", { shown: 600, full: 900, kind: "popup-window" }, {}, "extension_dom_snapshot reads the rest."],
+    ["says nothing when the page fits", { shown: 649, full: 649, kind: "tab" }, {}, null],
+    ["says nothing when the call named the height", { shown: 66, full: 157, kind: "tab" }, { height: 157 }, null],
+  ])("%s", async (_name, page, size, said) => {
+    const popup = { id: "POPUP1", type: "page", url: `chrome-extension://${EXTENSION_ID}/action/index.html` };
+    await browser("visible", 1, 0, [popup, WORKER], async ({ method, params }) => {
+      if (method !== "Runtime.evaluate") return undefined;
+
+      const expression = String(params.expression);
+      if (expression.includes("scrollHeight")) return { result: { type: "object", value: { shown: page.shown, full: page.full } } };
+
+      return expression.includes("getViews") ? { result: { type: "string", value: page.kind } } : undefined;
+    });
+
+    const result = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: popup.id, ...size }));
+    const cut = (result.warnings ?? []).filter((line: string) => line.includes("The picture is cut"));
+
+    expect(result.status).toBe("captured");
+    expect(cut).toEqual(said ? [expect.stringContaining(said)] : []);
+  });
+});

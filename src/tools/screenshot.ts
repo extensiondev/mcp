@@ -16,7 +16,8 @@ import { ambiguousSessionRefusal, resolveSessionBrowser } from "../lib/session-b
 import { isChromiumFamily, isGeckoFamily, WEBKIT_FAMILY } from "../lib/browser-family";
 import { CDP_PORT_MISSING_HINT, rdpPortMissingHint, resolveCdpPort, resolveRdpPort } from "../lib/cdp-port";
 import { listDocumentTargets, listPageTargets, matchTargetsByUrl, type PageTarget } from "../lib/cdp-targets";
-import { readExtensionPageTargets } from "../lib/cdp-extension-page";
+import { evaluateOnExtensionPage, readExtensionPageTargets } from "../lib/cdp-extension-page";
+import { extensionPageKind } from "../lib/extension-page-kind";
 import { rdpListTabs, type RdpTab } from "../lib/rdp";
 import { captureGeckoSidebarPanel } from "../lib/gecko-sidebar-capture";
 import { geckoDocumentTab, geckoExtensionTabsByUrl, isExtensionUrl } from "../lib/extension-surfaces";
@@ -539,6 +540,21 @@ function storeTargets<T>(args: Args, matches: T[], url: (t: T) => string): T[] |
   return refuse("no-target", "E_NO_TARGET", why.message, why.hint);
 }
 
+const PAGE_HEIGHT_SCRIPT = "(() => { const e = document.scrollingElement || document.documentElement; return { shown: e.clientHeight, full: e.scrollHeight }; })()";
+
+async function cutPageNote(port: number, target: PageTarget, args: Args): Promise<string | null> {
+  if (!isExtensionUrl(target.url) || args.width || args.height) return null;
+
+  const read = await evaluateOnExtensionPage(port, target.targetId, PAGE_HEIGHT_SCRIPT, 1_500).catch(() => null);
+  const { shown, full } = (read?.ok && read.value && typeof read.value === "object" ? read.value : {}) as { shown?: unknown; full?: unknown };
+  if (typeof shown !== "number" || typeof full !== "number" || shown <= 0 || full <= shown + 1) return null;
+
+  const cut = `The picture is cut: the page is ${full} CSS px tall and its window shows ${shown}.`;
+  const whole = full <= 8192 && (await extensionPageKind(port, target.targetId, target.url)) === "tab";
+
+  return whole ? `${cut} Pass targetId "${target.targetId}" and height: ${full} to capture all of it.` : `${cut} extension_dom_snapshot reads the rest.`;
+}
+
 async function onChromium(args: Args, browser: string, context: string, timeoutMs: number): Promise<string> {
   const resolved = await resolveCdpPort(args.projectPath, browser, { waitMs: Math.min(timeoutMs, 5_000), graceMs: 1_000, timeoutMs });
 
@@ -615,8 +631,9 @@ async function onChromium(args: Args, browser: string, context: string, timeoutM
   const capturedIn = set ? await capturedInChromium(resolved.port, set.set, timeoutMs, set.name) : null;
   const { outcome, behindWindow, hiddenTab, size } = await captureCdpPage(resolved.port, target.targetId, args, timeoutMs, session);
   const behindNote = behindWindow.tried && behindWindow.shown && outcome.ok ? BEHIND_WINDOW_CAPTURED : null;
+  const cutNote = outcome.ok ? await cutPageNote(resolved.port, target, args) : null;
 
-  return captured(args, browser, context, outcome, target.url, "cdp", [warning, behindNote, hiddenTabSentence(hiddenTab), ...themeCaptureNotes(args.projectPath, browser, target.url)], target.targetId, behindWindow, hiddenTab, capturedIn, size);
+  return captured(args, browser, context, outcome, target.url, "cdp", [warning, behindNote, cutNote, hiddenTabSentence(hiddenTab), ...themeCaptureNotes(args.projectPath, browser, target.url)], target.targetId, behindWindow, hiddenTab, capturedIn, size);
 }
 
 async function onGecko(args: Args, browser: string, context: string, timeoutMs: number): Promise<string> {

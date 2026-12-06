@@ -18,7 +18,9 @@ let navigationLands = true;
 let attachedId = "";
 let popupMeasure: { w: number; h: number } | null = null;
 let windowResizeHonored = true;
-let windowBounds: { width?: number; height?: number } = {};
+let windowMinWidth = 0;
+let windowBounds: { width: number; height: number } = { width: 1000, height: 740 };
+const FRAME = { width: 8, height: 91 };
 const evaluatedExpressions: string[] = [];
 const createdTabs: Array<{ url: string; background: boolean }> = [];
 const workerEvaluations: Array<{ expression: string; sessionId: string }> = [];
@@ -60,7 +62,7 @@ vi.mock("../lib/cdp", () => {
     async evaluate(_session: string, expression: string) {
       evaluatedExpressions.push(expression);
 
-      return popupMeasure ? { w: popupMeasure.w, h: popupMeasure.h } : null;
+      return popupMeasure ? { w: popupMeasure.w, h: popupMeasure.h, viewW: windowBounds.width - FRAME.width, viewH: windowBounds.height - FRAME.height } : null;
     }
     async sendCommand(method: string, params?: Record<string, unknown>) {
       if (method === "Target.createTarget") {
@@ -78,7 +80,7 @@ vi.mock("../lib/cdp", () => {
         return { targetId: "created" };
       }
 
-      if (method === "Browser.getWindowForTarget") return { windowId: 7 };
+      if (method === "Browser.getWindowForTarget") return { windowId: 7, bounds: windowBounds };
 
       if (method === "Runtime.evaluate" && attachedId.startsWith("sw")) {
         workerEvaluations.push({ expression: String(params?.expression), sessionId: "session-1" });
@@ -88,7 +90,8 @@ vi.mock("../lib/cdp", () => {
 
       if (method === "Browser.setWindowBounds") {
         if (windowResizeHonored) {
-          windowBounds = { ...(params?.bounds as Record<string, number>) };
+          const asked = params?.bounds as { width: number; height: number };
+          windowBounds = { width: Math.max(asked.width, windowMinWidth), height: asked.height };
         }
 
         return {};
@@ -145,7 +148,8 @@ afterEach(() => {
   navigationLands = true;
   popupMeasure = null;
   windowResizeHonored = true;
-  windowBounds = {};
+  windowMinWidth = 0;
+  windowBounds = { width: 1000, height: 740 };
   evaluatedExpressions.length = 0;
   createdTabs.length = 0;
 
@@ -571,7 +575,7 @@ describe("popup-as-tab window sizing", () => {
     return p;
   }
 
-  it("resizes the window to the measured content size", async () => {
+  it("1625: gives the page the measured content size inside the window's own frame", async () => {
     const p = popupProject();
     popupMeasure = { w: 360, h: 240 };
 
@@ -586,8 +590,22 @@ describe("popup-as-tab window sizing", () => {
       clamped: false,
     });
 
-    expect(windowBounds).toEqual({ width: 360, height: 240 });
+    expect(windowBounds).toEqual({ width: 360 + FRAME.width, height: 240 + FRAME.height });
     expect(result.hint).toContain("resized to the popup's content size (360x240");
+  });
+
+  it("1625: gives the window its earlier bounds back when the browser keeps it wider than the popup", async () => {
+    const p = popupProject();
+    popupMeasure = { w: 240, h: 157 };
+    windowMinWidth = 508;
+
+    const result = JSON.parse(
+      await open.handler({ projectPath: p.dir, surface: "popup", asTab: true }),
+    );
+
+    expect(result.value.renderedAsTab.popupBounds).toBeUndefined();
+    expect(result.hint).toContain("no popup sizing");
+    expect(windowBounds).toEqual({ width: 1000, height: 740 });
   });
 
   it("clamps oversized content to Chrome's popup bounds and says so", async () => {
