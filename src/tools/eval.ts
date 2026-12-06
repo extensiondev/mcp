@@ -126,7 +126,7 @@ import {
 import { safariContextAskedOutOfReach, safariContextRefusal, type SafariPageRoute } from "../lib/safari-eval";
 import { readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
 import { cutAt } from "../lib/linear-text";
-import { contextWords, hostAccessCause, HOST_ACCESS_REFUSED } from "../lib/active-tab-grant";
+import { contextWords, hostAccess, hostAccessCause, HOST_ACCESS_REFUSED } from "../lib/active-tab-grant";
 import { lastWarnings } from "../lib/local-state";
 import { readReadyContract } from "../lib/stop-ended";
 
@@ -1826,7 +1826,8 @@ function withGrantNote(raw: string, args: EvalArgs): string {
   if (!windowGated && !HOST_GATED.test(said)) return raw;
 
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
-  const grant = activeTabWithoutClick(args.projectPath, browser, "eval");
+  const access = hostAccess(args.projectPath, browser);
+  const grant = activeTabWithoutClick(args.projectPath, browser, "eval", HOST_GATED.test(said) ? { ...access, covered: false } : access);
   const focus = windowGated
     ? 'chrome.action.openPopup opens only in a focused browser window, and none had the focus: extension_open surface: "popup" focuses a headed session\'s window and opens the popup there, and a popup opened that way holds no activeTab grant either.'
     : null;

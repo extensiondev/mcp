@@ -10,6 +10,7 @@ import path from "node:path";
 
 import { isChromiumFamily, isGeckoFamily } from "./browser-family";
 import { announcedReloads, seenClicks } from "./local-state";
+import { coveringMatches } from "./match-patterns";
 import { readBuiltManifest } from "./project-manifest";
 import { resolveSessionBrowser } from "./session-browser";
 import { readReadyContract } from "./stop-ended";
@@ -26,14 +27,14 @@ export const HOST_ACCESS_REFUSED = /missing host permission/i;
 export const ACTIVE_TAB_LIFETIME =
   "The grant is per tab and ends when that tab navigates or closes (Firefox also ends it on a reload, which Chrome's grant survived in testing), and this server cannot read whether a tab holds it, so no answer says it does.";
 
-export function simulatedClickRoute(browser: string): string {
+export function clickRoute(browser: string, person: string): string {
   return isChromiumFamily(browser)
-    ? ' On Chromium, extension_open surface: "popup" with toolbarClick: true simulates that click in a session this server launched, as a test step; a store user still clicks the button themselves.'
-    : "";
+    ? `call extension_open with surface: "popup" and toolbarClick: true, which simulates that click in a session this server launched (add no permission just to test), or ${person}`
+    : person;
 }
 
 export function hostAccessCause(browser: string): string {
-  return `${browser} refused the call because the extension holds no host permission and no activeTab grant for that tab. ${ACTIVE_TAB_LIFETIME} To restore it, ask the person to click the extension's toolbar button on that tab again, or add a host permission for the site to the manifest.${simulatedClickRoute(browser)}`;
+  return `${browser} refused the call because the extension holds no host permission and no activeTab grant for that tab. ${ACTIVE_TAB_LIFETIME} To restore it, ${clickRoute(browser, "ask the person to click the extension's toolbar button on that tab again")}. Add a host permission for the site only if the extension should reach it without a click.`;
 }
 
 export function contextWords(context: string): string {
@@ -44,6 +45,36 @@ export function declaresActiveTab(projectPath: string, browser: string): boolean
   const permissions = readBuiltManifest(projectPath, browser)?.manifest.permissions;
 
   return Array.isArray(permissions) && permissions.includes("activeTab");
+}
+
+/* @invariant A PAGE THE MANIFEST'S HOST PERMISSIONS COVER NEEDS NO GRANT, AND
+ * NO WARNING SAYS IT DOES. The activeTab warning read activeTab alone, so a
+ * popup whose executeScript had just worked under <all_urls> was told its
+ * page calls fail (ledger 1595). A known page is checked against the built
+ * manifest's patterns; with no known page only patterns for the whole web
+ * count as covered, and narrower ones are named in the warning. Firefox MV3
+ * and Safari let the person withhold a declared host permission, so there a
+ * declared pattern is named, never counted as granted.
+ */
+export interface HostAccess {
+  covered: boolean;
+  unless: string;
+}
+
+export function hostAccess(projectPath: string, browser: string, page?: string | null): HostAccess {
+  const manifest = readBuiltManifest(projectPath, browser)?.manifest;
+  const mv2 = manifest?.manifest_version === 2;
+  const declared = mv2 ? manifest?.permissions : manifest?.host_permissions;
+  const patterns = (Array.isArray(declared) ? declared : []).filter((p): p is string => typeof p === "string" && (p === "<all_urls>" || p.includes("://")));
+  const matching = page ? coveringMatches(patterns, page) : patterns;
+  const wholeWeb = ["<all_urls>", "*://*/*"].some((p) => patterns.includes(p)) || ["http://*/*", "https://*/*"].every((p) => patterns.includes(p));
+  const granted = isChromiumFamily(browser) || (isGeckoFamily(browser) && mv2);
+
+  if (granted && (page ? matching.length > 0 : wholeWeb)) return { covered: true, unless: "" };
+
+  const named = `${matching.slice(0, 3).join(", ")}${matching.length > 3 ? ` and ${matching.length - 3} more` : ""}`;
+
+  return { covered: false, unless: matching.length > 0 ? `the browser granted the manifest's host permission for that page (${named}) or ` : "" };
 }
 
 /* @invariant A RELOAD AFTER A SOURCE EDIT IS NAMED AS THE END OF THE
@@ -80,6 +111,9 @@ export function reloadEndedGrantNote(projectPath: string, browser: string): stri
   const kind = typeof contract.reloadKind === "string" && contract.reloadKind ? contract.reloadKind : null;
   if (kind && RUNTIME_KEEPS.has(kind)) return null;
 
+  const access = hostAccess(projectPath, browser);
+  if (access.covered) return null;
+
   const key = `${path.resolve(projectPath)}|${browser}|${String(contract.runId ?? "")}`;
   if (announcedReloads().get(key) === contract.reloadedAt) return null;
 
@@ -88,11 +122,14 @@ export function reloadEndedGrantNote(projectPath: string, browser: string): stri
   const label = typeof contract.reloadLabel === "string" && contract.reloadLabel ? `: ${contract.reloadLabel}` : "";
   const what = kind ? `a ${kind} reload${label}` : `a reload of an unrecorded kind${label}`;
 
+  const click = clickRoute(browser, "ask the person to click the extension's toolbar button on that tab again");
+  const page = access.unless ? "a page the manifest's host permissions do not cover" : "the page";
+
   if (kind && RUNTIME_RESTARTS.has(kind)) {
-    return `The extension reloaded at ${contract.reloadedAt} after a source edit (${what}), so any activeTab grant a toolbar click gave before then has ended. ${ACTIVE_TAB_LIFETIME} Before a host-gated call on the page (chrome.scripting.executeScript, tabs.captureVisibleTab), ask the person to click the extension's toolbar button on that tab again.${simulatedClickRoute(browser)}`;
+    return `The extension reloaded at ${contract.reloadedAt} after a source edit (${what}), so any activeTab grant a toolbar click gave before then has ended. ${ACTIVE_TAB_LIFETIME} Before a host-gated call on ${page} (chrome.scripting.executeScript, tabs.captureVisibleTab), ${click}.`;
   }
 
-  return `The extension reloaded at ${contract.reloadedAt} after a source edit (${what}), which may have restarted it and ended any activeTab grant a toolbar click gave before then. ${ACTIVE_TAB_LIFETIME} If a host-gated call on the page (chrome.scripting.executeScript, tabs.captureVisibleTab) fails on host access, ask the person to click the extension's toolbar button on that tab again.${simulatedClickRoute(browser)}`;
+  return `The extension reloaded at ${contract.reloadedAt} after a source edit (${what}), which may have restarted it and ended any activeTab grant a toolbar click gave before then. ${ACTIVE_TAB_LIFETIME} If a host-gated call on ${page} (chrome.scripting.executeScript, tabs.captureVisibleTab) fails on host access, ${click}.`;
 }
 
 export function reloadEndedGrantWarning(name: string, args: Record<string, unknown>): string | undefined {
@@ -141,13 +178,13 @@ function clickSeenAfterReload(projectPath: string, browser: string): string | nu
   return seen;
 }
 
-export function earlierGrantWords(projectPath: string, browser: string, lifetime = true): string {
+export function earlierGrantWords(projectPath: string, browser: string, unless = ""): string {
   const seen = clickSeenAfterReload(projectPath, browser);
   const ends = `navigates or closes${isGeckoFamily(browser) ? " or reloads" : ""}`;
 
   if (seen) {
-    return `It brings no activeTab grant of its own, but this session saw a toolbar click at ${seen}, and that grant holds on the tab clicked${lifetime ? ` until it ${ends}` : ""}, so host-gated calls there work unless it has ${lifetime ? "since" : "navigated since"}.`;
+    return `It brings no activeTab grant of its own, but this session saw a toolbar click at ${seen}, and that grant holds on the tab clicked until it ${ends}, so host-gated calls there work unless it has since.`;
   }
 
-  return `It brings no activeTab grant of its own, so host-gated calls on the page fail unless the tab still holds a grant from an earlier click by the person${lifetime ? `, which lasts until that tab ${ends}` : ""}.`;
+  return `It brings no activeTab grant of its own, so host-gated calls on the page fail unless ${unless}the tab still holds a grant from an earlier click by the person, which lasts until that tab ${ends}.`;
 }

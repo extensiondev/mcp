@@ -143,7 +143,7 @@ const { recordToolbarClick, reloadEndedGrantWarning } = await import("../lib/act
 
 const dirs: string[] = [];
 
-function project(browser = "chrome", permissions?: string[]): { dir: string; id: string } {
+function project(browser = "chrome", permissions?: string[], hosts?: string[]): { dir: string; id: string } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-open-headless-"));
   dirs.push(dir);
   fs.mkdirSync(path.join(dir, "src"), { recursive: true });
@@ -162,6 +162,7 @@ function project(browser = "chrome", permissions?: string[]): { dir: string; id:
           action: { default_popup: "action/index.html" },
           options_ui: { page: "options.html" },
           ...(permissions ? { permissions } : {}),
+          ...(hosts ? { host_permissions: hosts } : {}),
         };
   fs.writeFileSync(path.join(dir, "src", "manifest.json"), JSON.stringify(manifest));
   const distPath = path.join(dir, "dist", browser);
@@ -232,15 +233,32 @@ describe("extension_open reads headlessness off the browser, not the environment
 
     expect(result.ok).toBe(true);
     expect(warnings).toContain("This extension declares activeTab, which the browser grants only when the person clicks the extension's toolbar button");
-    expect(warnings).toContain("host-gated calls on the page fail unless the tab still holds a grant from an earlier click by the person.");
+    expect(warnings).toContain("host-gated calls on the page fail unless the tab still holds a grant from an earlier click by the person, which lasts until that tab navigates or closes.");
     expect(warnings).not.toContain("fail here too");
-    expect(warnings).toContain('When one fails here, call extension_open with surface: "popup" and toolbarClick: true');
+    expect(warnings).toContain('When one fails here (chrome.scripting.executeScript, tabs.captureVisibleTab), call extension_open with surface: "popup" and toolbarClick: true');
+    expect(warnings).toContain("add no permission just to test");
     expect(warnings).not.toContain("nothing this server does can grant it");
 
     recordToolbarClick(p.dir, "chrome", new Date("2026-12-06T12:00:00.000Z"));
     const clicked = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup" })).warnings.join(" ");
 
-    expect(clicked).toContain("this session saw a toolbar click at 2026-12-06T12:00:00.000Z, and that grant holds on the tab clicked, so host-gated calls there work unless it has navigated since.");
+    expect(clicked).toContain("this session saw a toolbar click at 2026-12-06T12:00:00.000Z, and that grant holds on the tab clicked until it navigates or closes, so host-gated calls there work unless it has since.");
+  });
+
+  it.each([
+    ["<all_urls>, page unknown", ["<all_urls>"], [], null],
+    ["a pattern for the active page", ["https://example.com/*"], ["https://example.com/a"], null],
+    ["a pattern for another site", ["https://other.example/*"], ["https://example.com/a"], "calls on the page fail unless the tab still holds a grant"],
+    ["a narrow pattern, page unknown", ["https://other.example/*"], [], "fail unless the browser granted the manifest's host permission for that page (https://other.example/*) or the tab still holds a grant"],
+  ])("1595: warns of a missing activeTab grant only where host permissions leave the page out: %s", async (_case, hosts, pages, said) => {
+    const p = project("chrome", ["activeTab", "scripting"], hosts);
+    browserProduct = "HeadlessChrome/151.0.7922.71";
+    tabTargets = pages.map((url, i) => ({ targetId: `t${i}`, type: "tab" as const, url, embedderData: { tabActive: true, tabStripIndex: i }, windowId: 7 }));
+
+    const warnings = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup" })).warnings.join(" ");
+
+    if (said) expect(warnings).toContain(said);
+    else expect(warnings).not.toContain("activeTab");
   });
 
   it("does the same for options", async () => {
@@ -643,6 +661,10 @@ describe("a session tool answer after a source edit reloaded an activeTab extens
     const before = project("chrome", ["activeTab"]);
     reloaded(before.dir, "2026-10-05T11:59:00.000Z");
     expect(reloadEndedGrantWarning("extension_open", { projectPath: before.dir, browser: "chrome" })).toBeUndefined();
+
+    const covered = project("chrome", ["activeTab"], ["<all_urls>"]);
+    reloaded(covered.dir, "2026-10-05T12:00:05.000Z");
+    expect(reloadEndedGrantWarning("extension_open", { projectPath: covered.dir, browser: "chrome" })).toBeUndefined();
 
     const hostOnly = project("chrome", ["scripting"]);
     reloaded(hostOnly.dir, "2026-10-05T12:00:05.000Z");

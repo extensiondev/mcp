@@ -8,6 +8,7 @@
 
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { hostAccess, type HostAccess } from "./active-tab-grant";
 import { isChromiumFamily, isGeckoFamily } from "./browser-family";
 import { CDPClient } from "./cdp";
 import { evaluateOnExtensionPage } from "./cdp-extension-page";
@@ -132,6 +133,33 @@ function defaultTab(targets: TabTarget[]): TabTarget | string {
   if (web.length === 0) return "no web page is open in the browser; open one with extension_open url first";
 
   return `${web.length} web pages are open (${web.map((t) => t.url).join(", ")}) and none is the one active tab; pass tab with a chrome.tabs id from extension_dom_snapshot listTabs: true`;
+}
+
+async function activeWebPage(projectPath: string, browser: string): Promise<string | null> {
+  if (!isChromiumFamily(browser)) return null;
+
+  const cdp = new CDPClient();
+
+  try {
+    const resolved = await resolveCdpPort(projectPath, browser);
+    if (!resolved?.port) return null;
+
+    await cdp.connect(await CDPClient.discoverBrowserWsUrl(resolved.port));
+    const found = defaultTab(await tabTargets(cdp));
+
+    return typeof found === "string" ? null : found.url;
+  } catch {
+    return null;
+  } finally {
+    cdp.disconnect();
+  }
+}
+
+export async function activePageAccess(projectPath: string, browser: string): Promise<HostAccess> {
+  const access = hostAccess(projectPath, browser);
+  if (access.covered || !access.unless) return access;
+
+  return hostAccess(projectPath, browser, await activeWebPage(projectPath, browser));
 }
 
 async function popupTarget(port: number, extensionId: string, popup: string): Promise<{ targetId: string; url: string; title: string; pageKind: string } | null> {

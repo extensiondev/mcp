@@ -8,8 +8,9 @@
 
 import { handler as openSurface } from "../tools/open";
 import { actFrameJson, addWarning, patchValue } from "./act";
-import { declaresActiveTab, earlierGrantWords } from "./active-tab-grant";
+import { clickRoute, declaresActiveTab, earlierGrantWords, type HostAccess } from "./active-tab-grant";
 import { WEBKIT_FAMILY } from "./browser-family";
+import { activePageAccess } from "./chromium-toolbar-click";
 import { envelope } from "./envelope";
 import { parseFrameObject } from "./frame-json";
 import { resolveSessionBrowser } from "./session-browser";
@@ -132,12 +133,12 @@ function stillClosedHint(request: OpenRequest, answer: Record<string, any>): str
  * activeTab grant. Either way the answer names the honest route: the
  * person's click on the toolbar button, then the same read.
  */
-function popupRendering(request: OpenRequest, answer: Record<string, any>): { as: "tab" | "toolbar-popup"; words: string } {
+function popupRendering(request: OpenRequest, answer: Record<string, any>, access: HostAccess | null): { as: "tab" | "toolbar-popup"; words: string } {
   const value = answer.value && typeof answer.value === "object" ? answer.value : {};
-  const activeTab = declaresActiveTab(request.projectPath, request.browser);
-  const grant = activeTab ? ` ${earlierGrantWords(request.projectPath, request.browser)}` : " It holds no activeTab grant either, which only the person's click gives.";
+  const grant = access ? (access.covered ? "" : ` ${earlierGrantWords(request.projectPath, request.browser, access.unless)}`) : " It holds no activeTab grant either, which only the person's click gives.";
   const tail = "then read it again with the same call: a popup that is already open is read as it is, never reopened.";
-  const asPerson = `To read the popup as the person sees it, ask the person to click the extension's toolbar button on their page, ${tail}`;
+  const click = `${clickRoute(request.browser, "ask the person to click the extension's toolbar button on their page")}, ${tail}`;
+  const asPerson = `To read the popup as the person sees it, ${click}`;
 
   if (value.renderedAsTab) {
     const target = value.target ?? answer.target;
@@ -151,7 +152,7 @@ function popupRendering(request: OpenRequest, answer: Record<string, any>): { as
 
   return {
     as: "toolbar-popup",
-    words: `This popup was opened by the extension's own openPopup call, not by the person's click: it is the real toolbar popup over the focused window, and its active-tab query sees the person's page.${grant} ${activeTab ? `If a host-gated call fails on host access, ask the person to click the extension's toolbar button on their page, ${tail}` : asPerson}`,
+    words: `This popup was opened by the extension's own openPopup call, not by the person's click: it is the real toolbar popup over the focused window, and its active-tab query sees the person's page.${grant}${access?.covered ? "" : ` ${access ? `If a host-gated call fails on host access, ${click}` : asPerson}`}`,
   };
 }
 
@@ -199,7 +200,8 @@ export async function readOpeningIfClosed(read: () => Promise<string>, request: 
   const opened = `The ${request.surface.replace("-", " ")} was closed, so this call opened it the way ${openCall(request)} does, then read it; value.opened says so${wrapped ? " and value.result holds what the read answered" : ""}.`;
 
   if (popup) {
-    const rendering = popupRendering(request, open.answer);
+    const access = declaresActiveTab(request.projectPath, request.browser) ? await activePageAccess(request.projectPath, request.browser) : null;
+    const rendering = popupRendering(request, open.answer, access);
     patchValue(frame, { renderedAs: rendering.as });
     addWarning(frame, `${opened} ${rendering.words}`);
   } else {
