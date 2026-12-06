@@ -571,7 +571,7 @@ Take a .png of one surface, page or targetId in a live session, opening a closed
 
 ## extension_shares_manage
 
-Create an emulator preview link, or revoke a preview or build link, on extension.dev. Answers the link made or revoked; extension_shares_read lists them, extension_publish and extension_preview_web make them. A revoke is permanent; extension_approvals_request asks a member to approve it.
+Create an emulator preview link, or revoke a preview or build link, on extension.dev; extension_shares_read lists them, extension_publish and extension_preview_web make them. A revoke is permanent. Sharing a hosted build or revoking may need approval (extension_approvals_request).
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -583,7 +583,7 @@ Create an emulator preview link, or revoke a preview or build link, on extension
 | `browser` | string | no |  | create: browser (default chrome). |
 | `artifactId` | string | no |  | revoke: the gen_... id. |
 | `url` | string | no |  | revoke: any URL of the share. |
-| `approvalId` | string | no |  | revoke: approved approval id. |
+| `approvalId` | string | no |  | create or revoke: the approved apr_ id, when the act needs approval. |
 | `projectPath` | string | no |  | Project root. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 

@@ -104,7 +104,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "platform",
     title: "Create or revoke share links",
     annotations: writes({ destructiveHint: true, openWorldHint: true }),
-    description: "Create an emulator preview link, or revoke a preview or build link, on extension.dev. Answers the link made or revoked; extension_shares_read lists them, extension_publish and extension_preview_web make them. A revoke is permanent. Sharing a hosted build or revoking may need approval; extension_approvals_request asks for it.",
+    description: "Create an emulator preview link, or revoke a preview or build link, on extension.dev; extension_shares_read lists them, extension_publish and extension_preview_web make them. A revoke is permanent. Sharing a hosted build or revoking may need approval (extension_approvals_request).",
     params: { action: { description: "create: share a build; revoke: one share, for good." }, kind: { description: "revoke: build-link (extension_publish links), preview (emulator links) or both." } },
   },
   {
