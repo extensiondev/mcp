@@ -123,4 +123,27 @@ describe("extension_analyze answers the emitted manifest of every built browser"
     expect(byBrowser.stale.edge).toContain('extension_build with browser: "edge"');
     expect(byBrowser.stale.firefox).toContain('extension_build with browser: "firefox"');
   });
+
+  it("1590: a package.json or lockfile newer than every build marks no folder stale, a changed source file does", async () => {
+    const source = { manifest_version: 3, name: "W", version: "1.0.0" };
+    const dir = project(source);
+    const now = Date.now() / 1000;
+
+    fs.utimesSync(path.join(dir, "src", "manifest.json"), now - 3600, now - 3600);
+    for (const browser of ["chrome", "edge"]) {
+      const file = path.join(dir, "dist", browser, "manifest.json");
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(source));
+      fs.utimesSync(file, now - 600, now - 600);
+    }
+    fs.writeFileSync(path.join(dir, "package-lock.json"), "{}");
+
+    const read = async () => JSON.parse(await analyze({ projectPath: dir, browser: "chrome" })).value.manifestByBrowser;
+
+    expect((await read()).stale).toBeUndefined();
+
+    fs.writeFileSync(path.join(dir, "src", "content.js"), "1");
+
+    expect(Object.keys((await read()).stale).sort()).toEqual(["chrome", "edge"]);
+  });
 });

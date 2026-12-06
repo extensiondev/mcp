@@ -43,7 +43,9 @@ export interface ManifestByBrowser {
   sourceDivergence?: Record<string, string[]>;
 }
 
-const SOURCE_SKIP_DIRS: ReadonlySet<string> = new Set(["dist", "node_modules"]);
+const SOURCE_SKIP_DIRS: ReadonlySet<string> = new Set(["dist", "node_modules", "store", "screenshots"]);
+const SHIPPED_DIRS = ["src", "public", "_locales"] as const;
+const NOT_SHIPPED_FILES = /^(?:package\.json|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|bun\.lockb?|license(?:\.\w+)?|.*\.md)$/i;
 const SOURCE_WALK_LIMIT = 5000;
 const BUILD_SLACK_MS = 1000;
 const OLDER_THAN_OTHERS_MS = 10 * 60 * 1000;
@@ -56,10 +58,33 @@ function mtimeOf(file: string): number | null {
   }
 }
 
+function isDirectory(dir: string): boolean {
+  try {
+    return fs.statSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/* @invariant STALENESS READS THE INPUTS THAT SHIP, NEVER THE PACKAGE FILES
+ * (MCP ledger 1590). On 2026-12-06 adding a dev dependency marked every
+ * build folder stale, though package.json and the lockfile never reach the
+ * package. With a src folder the walk reads src, public and _locales (and a
+ * manifest.json at the root); without one it reads the root but skips
+ * package.json, lockfiles, licenses, Markdown and the store and screenshots
+ * folders.
+ */
 function newestSourceChange(root: string): number | null {
   let newest: number | null = null;
   let seen = 0;
-  const stack = [root];
+  const hasSrc = isDirectory(path.join(root, "src"));
+  const stack = hasSrc ? SHIPPED_DIRS.map((dir) => path.join(root, dir)).filter(isDirectory) : [root];
+  const note = (file: string): void => {
+    const at = mtimeOf(file);
+    if (at !== null && (newest === null || at > newest)) newest = at;
+  };
+
+  if (hasSrc) note(path.join(root, "manifest.json"));
 
   while (stack.length && seen < SOURCE_WALK_LIMIT) {
     const dir = stack.pop()!;
@@ -82,11 +107,10 @@ function newestSourceChange(root: string): number | null {
         continue;
       }
 
-      if (!entry.isFile() || entry.name.endsWith(".md")) continue;
+      if (!entry.isFile() || NOT_SHIPPED_FILES.test(entry.name)) continue;
 
       seen += 1;
-      const at = mtimeOf(full);
-      if (at !== null && (newest === null || at > newest)) newest = at;
+      note(full);
     }
   }
 
