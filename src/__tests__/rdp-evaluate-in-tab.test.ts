@@ -6,11 +6,13 @@ import { describe, it, expect, afterEach } from "vitest";
 import {
   encodeRdpPacket,
   RdpPacketDecoder,
+  rdpEvaluateInAddon,
   rdpEvaluateInTab,
   rdpPollExpression,
   rdpStartExpression,
   readRdpEvalSlot,
 } from "../lib/rdp";
+import { storageRemoveExpression } from "../lib/storage-erase";
 import { askedEvaluateText } from "./fixtures/rdp-evaluate-text";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -102,6 +104,8 @@ afterEach(async () => {
 
 function firefox(options: {
   tabs: Packet[];
+  addons?: Packet[];
+  frames?: Packet[];
   globals?: Record<string, unknown>;
   longStringOver?: number;
   syntaxError?: boolean;
@@ -120,13 +124,12 @@ function firefox(options: {
         requests.push(packet);
 
         if (packet.type === "listTabs") send({ from: "root", tabs: options.tabs });
+        else if (packet.type === "listAddons") send({ from: "root", addons: options.addons ?? [] });
         else if (packet.type === "getWatcher") send({ from: packet.to, actor: "watcher1" });
         else if (packet.type === "watchTargets") {
-          send({
-            from: "watcher1",
-            type: "target-available-form",
-            target: { actor: "frame1", consoleActor: "console1", isTopLevelTarget: true },
-          });
+          for (const target of options.frames ?? [{ actor: "frame1", consoleActor: "console1", isTopLevelTarget: true }]) {
+            send({ from: "watcher1", type: "target-available-form", target });
+          }
 
           send({ from: "watcher1" });
         } else if (packet.type === "evaluateJSAsync") {
@@ -298,5 +301,44 @@ describe("rdpEvaluateInTab", () => {
     });
 
     expect(outcome).toMatchObject({ ok: false, name: "Timeout" });
+  });
+});
+
+describe("rdpEvaluateInAddon", () => {
+  it("1557: removes storage keys in the add-on's own background, not the devtools fallback document", async () => {
+    const stored: Record<string, unknown> = { a: 1, b: 2, __extjsRun: "kept" };
+    const area = { remove: async (keys: string[]) => keys.forEach((key) => delete stored[key]) };
+    const { port, requests } = await firefox({
+      tabs: [],
+      addons: [{ actor: "addon9", id: "other@example.com" }, { actor: "addon1", id: "guest@example.com" }],
+      frames: [
+        { actor: "f0", consoleActor: "console0", isTopLevelTarget: true, url: "resource://devtools-webextension-fallback/webextension-fallback.html" },
+        { actor: "f1", consoleActor: "console1", isTopLevelTarget: false, url: "moz-extension://uuid/_generated_background_page.html" },
+      ],
+      globals: { browser: { storage: { local: area } } },
+    });
+
+    const outcome = await rdpEvaluateInAddon(port, {
+      select: (addons) => addons.find((addon) => addon.id === "guest@example.com"),
+      expression: storageRemoveExpression("local", ["a", "b"]),
+      timeoutMs: 2_000,
+    });
+
+    expect(outcome).toEqual({ ok: true, value: { removed: ["a", "b"] } });
+    expect(stored).toEqual({ __extjsRun: "kept" });
+    expect(requests.find((r) => r.type === "getWatcher")?.to).toBe("addon1");
+    expect(requests.filter((r) => r.type === "evaluateJSAsync").every((r) => r.to === "console1")).toBe(true);
+  });
+
+  it("1557: the remove also settles on a callback-only chrome.storage, as an MV2 Chromium background has", async () => {
+    const stored: Record<string, unknown> = { a: 1, b: 2 };
+    const chrome = {
+      runtime: {},
+      storage: { sync: { remove: (keys: string[], done: () => void) => { keys.forEach((key) => delete stored[key]); setTimeout(done, 0); } } },
+    };
+
+    expect(await roundTrip(storageRemoveExpression("sync", ["a"]), { chrome, setTimeout })).toEqual({ ok: true, value: { removed: ["a"] } });
+    expect(stored).toEqual({ b: 2 });
+    expect(await roundTrip(storageRemoveExpression("session", ["b"]), { chrome })).toEqual({ ok: true, value: { reason: "storage.session is not available in the background" } });
   });
 });

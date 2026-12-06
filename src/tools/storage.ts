@@ -23,19 +23,21 @@ import {
   ambiguousSessionRefusal,
   resolveSessionBrowser,
 } from "../lib/session-browser";
+import { isSafariTarget } from "../lib/safari-dev-options";
+import { removeStorageKeys } from "../lib/storage-erase";
 
 export const schema = {
   name: "extension_storage",
   description:
-    "Read or write the extension's storage (chrome.storage or browser.storage) from its background, with no eval. Answers a key's value or the whole area; a set reads the key back in value.readBack. extension_eval would need allowEval for the same. Needs the session's control channel (on by default in extension_dev).",
+    "Read or write the extension's storage (chrome.storage or browser.storage) from its background, with no eval. Answers a key's value or the whole area; a write reads back in value.readBack. extension_eval would need allowEval for the same. Needs the session's control channel (on by default in extension_dev).",
   inputSchema: {
     type: "object" as const,
     properties: {
       projectPath: SESSION_PROJECT_PATH,
       action: {
         type: "string",
-        enum: ["get", "set"],
-        description: "get: a key, or the whole area; set: one key, read back in value.readBack.",
+        enum: ["get", "set", "remove", "clear"],
+        description: "get: a key, or the whole area; set: one key; remove: a key or keys; clear: every key, with confirm.",
       },
       area: {
         type: "string",
@@ -43,7 +45,11 @@ export const schema = {
         default: "local",
         description: "local (this device), sync (the browser account), session (until restart) or managed (policy, read-only).",
       },
-      key: { type: "string", description: "Key to read or write; omitted with get, the whole area answers." },
+      key: {
+        type: ["string", "array"],
+        description: "Key to read or write, or keys to remove; omitted with get, the whole area answers.",
+      },
+      confirm: { type: "boolean", description: "clear needs true." },
       value: {
         description:
           "Value to set; for null or \"\" use valueJson.",
@@ -83,9 +89,10 @@ function sourceManifestDeclaresStorage(projectPath: string): { file: string; dec
 
 export async function handler(
   args: ActArgs & {
-    action: "get" | "set";
+    action: "get" | "set" | "remove" | "clear";
     area?: string;
-    key?: string;
+    key?: string | string[];
+    confirm?: boolean;
     value?: unknown;
     valueJson?: string;
     observe?: boolean | string;
@@ -95,6 +102,18 @@ export async function handler(
   if (ambiguous) return ambiguous;
 
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+
+  if (args.action === "remove" || args.action === "clear") return eraseHandler({ ...args, action: args.action }, browser);
+
+  if (Array.isArray(args.key)) {
+    return envelope({
+      ok: false,
+      command: schema.name,
+      status: "bad-request",
+      error: { code: "E_BAD_REQUEST", name: "BadRequest", message: `storage ${args.action} takes one key as a string; only remove takes a list of keys.` },
+    });
+  }
+
   const cli = ["storage", args.action, args.projectPath];
   if (args.area) cli.push("--area", args.area);
   if (args.key) cli.push("--key", args.key);
@@ -251,6 +270,123 @@ export async function handler(
       { surfaceDocument, resolveExtensionId },
     );
   }
+
+  return actFrameJson(parsed);
+}
+
+type EraseArgs = ActArgs & { action: "remove" | "clear"; area?: string; key?: string | string[]; confirm?: boolean; observe?: boolean | string };
+
+function badRequest(message: string): string {
+  return envelope({ ok: false, command: schema.name, status: "bad-request", error: { code: "E_BAD_REQUEST", name: "BadRequest", message } });
+}
+
+async function readArea(args: EraseArgs, browser: string, area: string): Promise<{ frame: any; raw: string }> {
+  const raw = await runActVerb(
+    ["storage", "get", args.projectPath, "--area", area, "--browser", browser, ...(args.timeout != null ? ["--timeout", String(args.timeout)] : [])],
+    args.projectPath,
+    args.timeout,
+    schema.name,
+  );
+
+  try {
+    return { frame: JSON.parse(raw), raw };
+  } catch {
+    return { frame: null, raw };
+  }
+}
+
+const ownKeys = (frame: any): string[] =>
+  frame?.ok === true && frame.value && typeof frame.value === "object" && !Array.isArray(frame.value) ? Object.keys(frame.value) : [];
+
+/* @invariant A REMOVE OR CLEAR ANSWERS THE AREA AS READ AFTER IT. The keys
+ * are named from a whole-area read through the control channel (which also
+ * wakes the background), removed through the session's debug port, and the
+ * area is read again: value.readBack names the keys still present, and a
+ * clear also carries what the area holds now, so "is it gone" never needs a
+ * second call (ledger 1557).
+ */
+async function eraseHandler(args: EraseArgs, browser: string): Promise<string> {
+  const area = args.area ?? "local";
+  const verb = args.action;
+
+  if (area === "managed") return badRequest(`storage.managed is set by browser policy and is read-only, so it cannot be ${verb === "clear" ? "cleared" : "changed"} from the extension.`);
+
+  if (isSafariTarget(browser)) {
+    return badRequest(`storage ${verb} reaches the background through the session's debug port, which a Safari session does not have. Run the project on chrome or firefox to ${verb} keys, or overwrite one with action: "set".`);
+  }
+
+  let asked: string[] = [];
+
+  if (verb === "remove") {
+    asked = Array.isArray(args.key) ? args.key : typeof args.key === "string" ? [args.key] : [];
+
+    if (asked.length === 0 || asked.some((key) => typeof key !== "string" || key === "")) {
+      return badRequest('storage remove requires `key`: one key as a string, or several as a list of strings, e.g. key: ["a", "b"].');
+    }
+  } else {
+    if (args.key !== undefined) return badRequest('storage clear empties the whole area and takes no key; to remove only some keys use action: "remove".');
+    if (args.confirm !== true) return badRequest(`storage clear removes every key in storage.${area}; call again with confirm: true to do it.`);
+  }
+
+  const before = await readArea(args, browser, area);
+  if (!before.frame || before.frame.ok !== true) return before.raw;
+
+  const held = ownKeys(before.frame);
+  const targets = verb === "clear" ? held : asked;
+  const parsed = before.frame;
+
+  if (targets.length > 0) {
+    const erased = await removeStorageKeys(args.projectPath, browser, area, targets, args.timeout);
+
+    if (!erased.ok) {
+      return envelope({
+        ok: false,
+        command: schema.name,
+        status: `${verb}-failed`,
+        value: { area, keys: targets },
+        error: { code: "E_CONTROL_ENVELOPE", name: "StorageRemoveFailed", message: `storage.${area} was not changed: ${erased.reason}.` },
+        hint: "Call extension_wait to confirm the session is ready, then try again; extension_doctor names the leg that is down.",
+      });
+    }
+  }
+
+  const after = await readArea(args, browser, area);
+  const left = ownKeys(after.frame);
+  const stillPresent = targets.filter((key) => left.includes(key));
+  const readable = after.frame?.ok === true;
+  const matches = readable && stillPresent.length === 0;
+
+  parsed.value = {
+    area,
+    removed: targets.filter((key) => held.includes(key)),
+    ...(verb === "remove" ? { notFound: targets.filter((key) => !held.includes(key)) } : {}),
+    readBack: readable
+      ? { present: stillPresent, ...(verb === "clear" ? { remaining: after.frame.value } : {}), matches }
+      : { unreadable: String(after.frame?.error?.message ?? after.raw.slice(0, 200)), matches: false },
+  };
+
+  if (matches) {
+    parsed.status = verb === "clear" ? "cleared" : "removed";
+  } else {
+    parsed.ok = false;
+    parsed.status = `${verb}-unconfirmed`;
+    parsed.error = {
+      code: "E_CONTROL_ENVELOPE",
+      name: "RemoveUnconfirmed",
+      message: readable
+        ? `The remove ran, but reading storage.${area} back still answered ${stillPresent.map((key) => JSON.stringify(key)).join(", ")}.`
+        : `The remove ran, but storage.${area} could not be read back.`,
+    };
+
+    parsed.hint = "A storage.onChanged listener or a later write in the extension may have put it back; read it again with extension_storage_read, or check the listener.";
+  }
+
+  await observeAfterAct(
+    parsed,
+    observeAsked(args.observe),
+    { projectPath: args.projectPath, browser, context: "popup", timeout: args.timeout },
+    { surfaceDocument, resolveExtensionId },
+  );
 
   return actFrameJson(parsed);
 }

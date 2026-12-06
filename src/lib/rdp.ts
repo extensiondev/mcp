@@ -419,7 +419,7 @@ export function rdpPollExpression(token: string): string {
 })()`;
 }
 
-type RdpSettled =
+export type RdpSettled =
   | { ok: true; value: unknown }
   | { ok: false; name: string; message: string };
 
@@ -577,110 +577,151 @@ export async function rdpEvaluateInTab(
       return { ok: false, name: "TargetNotFound", message: "no open tab matches" };
     }
 
-    const watcher = await session.request(
-      String(tab.actor),
-      { type: "getWatcher", isServerTargetSwitchingEnabled: true },
+    const settled = await evaluateInWatchedFrame(session, String(tab.actor), {
+      pick: topFrameConsoleActor,
+      expression: options.expression,
       timeoutMs,
-    );
-    const watcherActor = String(watcher.actor ?? "");
-
-    if (!watcherActor) {
-      return {
-        ok: false,
-        name: "Unsupported",
-        message: "this Firefox build exposes no watcher actor for a tab, so the tab cannot be evaluated over the debugger protocol",
-      };
-    }
-
-    const frames: Array<Record<string, unknown>> = [];
-    const untap = session.tap((packet) => {
-      if (packet.type !== "target-available-form") return;
-
-      const target = packet.target as Record<string, unknown> | undefined;
-      if (target && typeof target === "object") frames.push(target);
+      noWatcher: "this Firefox build exposes no watcher actor for a tab, so the tab cannot be evaluated over the debugger protocol",
+      noFrame: "the tab announced no document to evaluate in (it may still be loading)",
+      lost: "the document reloaded or navigated before the expression settled, so its result is gone",
     });
 
-    try {
-      await session.request(
-        watcherActor,
-        { type: "watchTargets", targetType: "frame" },
+    return settled.ok
+      ? { ok: true, value: settled.value, tab: { url: String(tab.url ?? ""), title: String(tab.title ?? "") } }
+      : settled;
+  });
+}
+
+/* @invariant AN ADD-ON IS EVALUATED IN ITS OWN DOCUMENT, NEVER THE FALLBACK.
+ * The add-on's descriptor announces the devtools fallback document (a
+ * resource:// page with no extension APIs) beside the add-on's own
+ * moz-extension:// documents, and on Firefox 161 the fallback was the
+ * top-level target. Only a moz-extension:// document of the add-on is
+ * picked, its generated or declared background page first, so fixed code
+ * this server writes (ledger 1557's storage remove and clear) runs where
+ * browser.storage is.
+ */
+export async function rdpEvaluateInAddon(
+  port: number,
+  options: {
+    select: (addons: RdpAddon[]) => RdpAddon | null | undefined;
+    expression: string;
+    timeoutMs?: number;
+  },
+): Promise<RdpSettled> {
+  const timeoutMs = options.timeoutMs ?? 10_000;
+
+  return withSession(port, timeoutMs, async (session) => {
+    const listed = await session.request("root", { type: "listAddons" }, timeoutMs);
+    const addon = options.select((listed.addons as RdpAddon[]) ?? []);
+
+    if (!addon?.actor) return { ok: false, name: "TargetNotFound", message: "the browser lists no running add-on by that id" };
+
+    return evaluateInWatchedFrame(session, String(addon.actor), {
+      pick: addonDocumentConsoleActor,
+      expression: options.expression,
+      timeoutMs,
+      noWatcher: "this Firefox build exposes no watcher actor for an add-on",
+      noFrame: "the add-on announced no moz-extension:// document to evaluate in (its background may be asleep)",
+      lost: "the add-on's document reloaded before the expression settled, so its result is gone",
+    });
+  });
+}
+
+function addonDocumentConsoleActor(frames: Array<Record<string, unknown>>): string | undefined {
+  const own = frames.filter((frame) => typeof frame.consoleActor === "string" && String(frame.url ?? "").startsWith("moz-extension://"));
+  const background = own.find((frame) => /background/i.test(String(frame.url ?? ""))) ?? own[0];
+
+  return background ? String(background.consoleActor) : undefined;
+}
+
+async function evaluateInWatchedFrame(
+  session: RdpSession,
+  descriptorActor: string,
+  options: {
+    pick: (frames: Array<Record<string, unknown>>) => string | undefined;
+    expression: string;
+    timeoutMs: number;
+    noWatcher: string;
+    noFrame: string;
+    lost: string;
+  },
+): Promise<RdpSettled> {
+  const { timeoutMs } = options;
+  const watcher = await session.request(
+    descriptorActor,
+    { type: "getWatcher", isServerTargetSwitchingEnabled: true },
+    timeoutMs,
+  );
+  const watcherActor = String(watcher.actor ?? "");
+
+  if (!watcherActor) return { ok: false, name: "Unsupported", message: options.noWatcher };
+
+  const frames: Array<Record<string, unknown>> = [];
+  const untap = session.tap((packet) => {
+    if (packet.type !== "target-available-form") return;
+
+    const target = packet.target as Record<string, unknown> | undefined;
+    if (target && typeof target === "object") frames.push(target);
+  });
+
+  try {
+    await session.request(
+      watcherActor,
+      { type: "watchTargets", targetType: "frame" },
+      timeoutMs,
+    );
+
+    const frameDeadline = Date.now() + Math.min(timeoutMs, RDP_FRAME_WAIT_MS);
+    let consoleActor = options.pick(frames);
+
+    while (!consoleActor && Date.now() < frameDeadline) {
+      await sleep(RDP_FRAME_POLL_MS);
+      consoleActor = options.pick(frames);
+    }
+
+    if (!consoleActor) return { ok: false, name: "TargetNotFound", message: options.noFrame };
+
+    const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    const started = await consoleEvaluate(
+      session,
+      consoleActor,
+      rdpStartExpression(options.expression, token),
+      timeoutMs,
+    );
+
+    if (started.threw) return { ok: false, name: "EvalError", message: started.threw };
+
+    const resultDeadline = Date.now() + timeoutMs;
+
+    for (;;) {
+      const polled = await consoleEvaluate(
+        session,
+        consoleActor,
+        rdpPollExpression(token),
         timeoutMs,
       );
+      const settled = readRdpEvalSlot(polled.result);
 
-      const frameDeadline = Date.now() + Math.min(timeoutMs, RDP_FRAME_WAIT_MS);
-      let consoleActor = topFrameConsoleActor(frames);
+      if (settled === "lost") return { ok: false, name: "EvalLost", message: options.lost };
+      if (settled !== "pending") return settled;
 
-      while (!consoleActor && Date.now() < frameDeadline) {
-        await sleep(RDP_FRAME_POLL_MS);
-        consoleActor = topFrameConsoleActor(frames);
-      }
-
-      if (!consoleActor) {
+      if (Date.now() >= resultDeadline) {
         return {
           ok: false,
-          name: "TargetNotFound",
-          message: "the tab announced no document to evaluate in (it may still be loading)",
+          name: "Timeout",
+          message: `the expression did not settle within ${timeoutMs}ms`,
         };
       }
 
-      const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-      const started = await consoleEvaluate(
-        session,
-        consoleActor,
-        rdpStartExpression(options.expression, token),
-        timeoutMs,
-      );
-
-      if (started.threw) {
-        return { ok: false, name: "EvalError", message: started.threw };
-      }
-
-      const resultDeadline = Date.now() + timeoutMs;
-
-      for (;;) {
-        const polled = await consoleEvaluate(
-          session,
-          consoleActor,
-          rdpPollExpression(token),
-          timeoutMs,
-        );
-        const settled = readRdpEvalSlot(polled.result);
-
-        if (settled === "lost") {
-          return {
-            ok: false,
-            name: "EvalLost",
-            message: "the document reloaded or navigated before the expression settled, so its result is gone",
-          };
-        }
-
-        if (settled !== "pending") {
-          return settled.ok
-            ? {
-                ok: true,
-                value: settled.value,
-                tab: { url: String(tab.url ?? ""), title: String(tab.title ?? "") },
-              }
-            : settled;
-        }
-
-        if (Date.now() >= resultDeadline) {
-          return {
-            ok: false,
-            name: "Timeout",
-            message: `the expression did not settle within ${timeoutMs}ms`,
-          };
-        }
-
-        await sleep(RDP_RESULT_POLL_MS);
-      }
-    } finally {
-      untap();
-      void session
-        .request(watcherActor, { type: "unwatchTargets", targetType: "frame" }, 1_000)
-        .catch(() => {});
+      await sleep(RDP_RESULT_POLL_MS);
     }
-  });
+  } finally {
+    untap();
+    void session
+      .request(watcherActor, { type: "unwatchTargets", targetType: "frame" }, 1_000)
+      .catch(() => {});
+  }
 }
 
 export async function rdpEvaluateInParentProcess(

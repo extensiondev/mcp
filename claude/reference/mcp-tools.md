@@ -642,28 +642,29 @@ Stop a dev or start session and its browser. Answers the server and browser pid 
 
 ## extension_storage_read
 
-Read the extension's storage (chrome.storage or browser.storage) from its background, with no eval. Answers a key's value or the whole area; extension_storage_write sets a key. Needs the session's control channel (on by default in extension_dev).
+Read the extension's storage (chrome.storage or browser.storage), with no eval. Answers a key's value or the whole area; extension_storage_write sets, removes or clears. Needs the control channel (on by default).
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of a running session: extension_dev, extension_start, or `npx extension dev\|start` by hand |
-| `action` | "get" | no | `"get"` | get: a key's value, or the whole area with no key. |
+| `action` | "get" | no | `"get"` | get: a key, or the whole area with no key. |
 | `area` | "local" \| "sync" \| "session" \| "managed" | no | `"local"` | local (this device), sync (the browser account), session (until restart) or managed (policy, read-only). |
-| `key` | string | no |  | Key to read; omitted, the whole area answers. |
+| `key` | string | no |  | Key to read; omitted, the whole area. |
 | `observe` | boolean \| string | no | `false` | true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one. |
 | `browser` | string | no |  | Running session's browser; needed when several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 
 ## extension_storage_write
 
-Write one key of the extension's storage (chrome.storage or browser.storage) from its background, with no eval. Answers the key read back in value.readBack; extension_storage_read reads. Needs the session's control channel (on by default in extension_dev).
+Write the extension's storage (chrome.storage or browser.storage) with no eval: set, remove or clear keys. Answers it read back; extension_storage_read reads. Needs the control channel (on by default).
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of a running session: extension_dev, extension_start, or `npx extension dev\|start` by hand |
-| `action` | "set" | no | `"set"` | set: one key, read back in value.readBack. |
-| `area` | "local" \| "sync" \| "session" | no | `"local"` | local (this device), sync (the browser account) or session (until restart); managed is policy and read-only. |
-| `key` | string | no |  | Key to write. |
+| `action` | "set" \| "remove" \| "clear" | no | `"set"` | set: one key; remove: key(s); clear: all, with confirm. |
+| `area` | "local" \| "sync" \| "session" | no | `"local"` | local (this device), sync (the browser account) or session (until restart). |
+| `key` | string \| array | no |  | Key, or keys to remove. |
+| `confirm` | boolean | no |  | clear needs true. |
 | `value` | any | no |  | Value to set; for null or "" use valueJson. |
 | `valueJson` | string | no |  | Value as JSON text; not with value. |
 | `observe` | boolean \| string | no | `false` | true adds value.observation, the settled surface's interactive elements and visible text; a surface name (e.g. popup) reads that one. |

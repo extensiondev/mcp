@@ -2852,7 +2852,7 @@
       "name": "extension_storage_read",
       "tier": "act",
       "group": "extras",
-      "description": "Read the extension's storage (chrome.storage or browser.storage) from its background, with no eval. Answers a key's value or the whole area; extension_storage_write sets a key. Needs the session's control channel (on by default in extension_dev).",
+      "description": "Read the extension's storage (chrome.storage or browser.storage), with no eval. Answers a key's value or the whole area; extension_storage_write sets, removes or clears. Needs the control channel (on by default).",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras; a dev session, which carries control unless started with allowControl: false",
       "samplePrompt": "Read chrome.storage.local and tell me the saved theme",
       "readOnly": true,
@@ -2872,7 +2872,7 @@
           "type": "\"get\"",
           "required": false,
           "default": "get",
-          "description": "get: a key's value, or the whole area with no key."
+          "description": "get: a key, or the whole area with no key."
         },
         {
           "name": "area",
@@ -2885,7 +2885,7 @@
           "name": "key",
           "type": "string",
           "required": false,
-          "description": "Key to read; omitted, the whole area answers."
+          "description": "Key to read; omitted, the whole area."
         },
         {
           "name": "observe",
@@ -2912,7 +2912,7 @@
       "name": "extension_storage_write",
       "tier": "act",
       "group": "extras",
-      "description": "Write one key of the extension's storage (chrome.storage or browser.storage) from its background, with no eval. Answers the key read back in value.readBack; extension_storage_read reads. Needs the session's control channel (on by default in extension_dev).",
+      "description": "Write the extension's storage (chrome.storage or browser.storage) with no eval: set, remove or clear keys. Answers it read back; extension_storage_read reads. Needs the control channel (on by default).",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras; a dev session, which carries control unless started with allowControl: false",
       "samplePrompt": "Set settings.theme to dark in chrome.storage.local",
       "readOnly": false,
@@ -2929,23 +2929,29 @@
         },
         {
           "name": "action",
-          "type": "\"set\"",
+          "type": "\"set\" | \"remove\" | \"clear\"",
           "required": false,
           "default": "set",
-          "description": "set: one key, read back in value.readBack."
+          "description": "set: one key; remove: key(s); clear: all, with confirm."
         },
         {
           "name": "area",
           "type": "\"local\" | \"sync\" | \"session\"",
           "required": false,
           "default": "local",
-          "description": "local (this device), sync (the browser account) or session (until restart); managed is policy and read-only."
+          "description": "local (this device), sync (the browser account) or session (until restart)."
         },
         {
           "name": "key",
-          "type": "string",
+          "type": "string | array",
           "required": false,
-          "description": "Key to write."
+          "description": "Key, or keys to remove."
+        },
+        {
+          "name": "confirm",
+          "type": "boolean",
+          "required": false,
+          "description": "clear needs true."
         },
         {
           "name": "value",

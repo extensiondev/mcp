@@ -35,6 +35,8 @@ vi.mock("../lib/act", async (importOriginal) => {
         return envelope({ ok: false, command: "extension_storage", status: "failed", error: { code: "E_CONTROL_CHANNEL", name: "StorageError", message: "storage.local unavailable" } });
       }
 
+      if (!cli.includes("--key")) return envelope({ ok: true, command: "extension_storage", status: "ok", value: { ...act.stored } });
+
       return envelope({ ok: true, command: "extension_storage", status: "ok", value: key in act.stored ? { [key]: act.stored[key] } : {} });
     },
   };
@@ -67,6 +69,16 @@ vi.mock("../lib/observe-surface", async (importOriginal) => {
   };
 });
 
+const erase = vi.hoisted(() => ({ calls: [] as Array<{ area: string; keys: string[] }>, ignored: false }));
+vi.mock("../lib/storage-erase", () => ({
+  removeStorageKeys: async (_project: string, _browser: string, area: string, keys: string[]) => {
+    erase.calls.push({ area, keys });
+    if (!erase.ignored) for (const key of keys) delete act.stored[key];
+
+    return { ok: true };
+  },
+}));
+
 const storage = await import("../tools/storage");
 
 beforeEach(() => {
@@ -75,6 +87,8 @@ beforeEach(() => {
   act.stored = {};
   act.getFails = false;
   act.writeThrough = false;
+  erase.calls.length = 0;
+  erase.ignored = false;
   vi.stubGlobal("fetch", () => {
     throw new Error("extension_storage specs never reach the network");
   });
@@ -261,5 +275,46 @@ describe("extension_storage observe", () => {
     expect(read.value.observation).toBeUndefined();
     expect(observe.picks).toHaveLength(2);
     expect(storage.schema.inputSchema.properties.observe.type).toEqual(["boolean", "string"]);
+  });
+});
+
+describe("extension_storage removes keys and clears an area with no eval (ledger 1557)", () => {
+  const run = (args: Record<string, unknown>) => storage.handler({ projectPath: "/p", ...args } as Parameters<typeof storage.handler>[0]).then((raw) => JSON.parse(raw));
+
+  it("removes the keys asked, names the ones that were not there, and reads them back absent", async () => {
+    act.stored = { a: 1, b: 2 };
+
+    const frame = await run({ action: "remove", key: ["a", "zz"] });
+
+    expect(frame).toMatchObject({ ok: true, status: "removed", value: { area: "local", removed: ["a"], notFound: ["zz"], readBack: { present: [], matches: true } } });
+    expect(erase.calls).toEqual([{ area: "local", keys: ["a", "zz"] }]);
+    expect(act.stored).toEqual({ b: 2 });
+  });
+
+  it("clears only with confirm, removing every key the area read named and answering what remains", async () => {
+    act.stored = { a: 1, b: 2 };
+
+    expect(await run({ action: "clear", area: "sync" })).toMatchObject({ ok: false, status: "bad-request" });
+    expect(act.calls).toEqual([]);
+
+    const frame = await run({ action: "clear", area: "sync", confirm: true });
+
+    expect(frame).toMatchObject({ ok: true, status: "cleared", value: { area: "sync", removed: ["a", "b"], readBack: { present: [], remaining: {}, matches: true } } });
+    expect(erase.calls).toEqual([{ area: "sync", keys: ["a", "b"] }]);
+  });
+
+  it("does not call a remove done when the key is still there afterwards", async () => {
+    act.stored = { a: 1 };
+    erase.ignored = true;
+
+    expect(await run({ action: "remove", key: "a" })).toMatchObject({ ok: false, status: "remove-unconfirmed", value: { readBack: { present: ["a"], matches: false } } });
+  });
+
+  it("refuses the managed area, a remove with no key, and a list of keys on set, before anything runs", async () => {
+    expect(await run({ action: "clear", area: "managed", confirm: true })).toMatchObject({ ok: false, error: { message: expect.stringMatching(/policy and is read-only/) } });
+    expect(await run({ action: "remove" })).toMatchObject({ ok: false, status: "bad-request" });
+    expect(await run({ action: "set", key: ["a"], value: 1 })).toMatchObject({ ok: false, status: "bad-request" });
+    expect(act.calls).toEqual([]);
+    expect(erase.calls).toEqual([]);
   });
 });
