@@ -171,6 +171,7 @@ describe("open surface asTab", () => {
     expect(navigations).toEqual([`chrome-extension://${p.id}/popup.html`]);
     expect(result.value.renderedAsTab.extensionId).toBe(p.id);
     expect(result.hint).toContain("NOT hosted in a popup window");
+    expect(result.hint).toContain("another extension's page, such as the dev helper's welcome tab, which it cannot read");
   });
 
   it("opens the surface at the id the built manifest's key fixes, not the folder's (ledger 936)", async () => {

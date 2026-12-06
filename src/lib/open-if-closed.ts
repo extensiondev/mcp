@@ -143,7 +143,7 @@ function popupRendering(answer: Record<string, any>): { as: "tab" | "toolbar-pop
 
     return {
       as: "tab",
-      words: `This popup was rendered as a tab${where}, not in the real toolbar popup, so it is not the real popup context: in it, tabs.query({active: true, currentWindow: true}) answers this tab itself, not the page the person is on.${grant} ${after}`,
+      words: `This popup was rendered as a tab${where}, not in the real toolbar popup, so it is not the real popup context: in it, tabs.query({active: true, currentWindow: true}) answers this tab itself or another extension's page (such as the dev helper's welcome tab, which it cannot read), not the page the person is on.${grant} ${after}`,
     };
   }
 

@@ -80,7 +80,7 @@ describe("518: dom_snapshot opens a closed surface before reading it", () => {
     const toolbar = () => JSON.stringify({ ok: true, command: "extension_open", status: "ok", value: { opened: "popup" } });
 
     for (const [reply, renderedAs, words] of [
-      [asTab, "tab", "tabs.query({active: true, currentWindow: true}) answers this tab itself, not the page the person is on"],
+      [asTab, "tab", "tabs.query({active: true, currentWindow: true}) answers this tab itself or another extension's page (such as the dev helper's welcome tab, which it cannot read), not the page the person is on"],
       [toolbar, "toolbar-popup", "opened by the extension's own openPopup call, not by the person's click"],
     ] as const) {
       engineAnswers.push(closedPopup, () => JSON.stringify({ ok: true, value: { count: 0 } }));

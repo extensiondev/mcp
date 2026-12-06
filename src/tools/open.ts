@@ -1093,8 +1093,8 @@ async function openSurfaceAsTab(
           reachIt}`
         : `Rendered the ${surface} document in a real tab, which is how you inspect a surface headlessly. ${ 
           popupBounds
-            ? `The window was resized to the popup's content size (${popupBounds.width}x${popupBounds.height}${popupBounds.clamped ? ", clamped to Chrome's 25x25-800x600 popup bounds" : ""}), approximating real popup rendering. This resizes the WHOLE browser window for the session. It is the same document with the same extension APIs, opened without a user gesture (no activeTab grant, and an active-tab query can return this tab itself), and window.close() closes the tab. `
-            : "It is the same document with the same extension APIs, but it is NOT hosted in a popup window: no popup sizing, no user gesture (no activeTab grant, and an active-tab query can return this tab itself), and window.close() closes the tab. " 
+            ? `The window was resized to the popup's content size (${popupBounds.width}x${popupBounds.height}${popupBounds.clamped ? ", clamped to Chrome's 25x25-800x600 popup bounds" : ""}), approximating real popup rendering. This resizes the WHOLE browser window for the session. It is the same document with the same extension APIs, opened without a user gesture (no activeTab grant, and an active-tab query can return this tab itself or another extension's page, such as the dev helper's welcome tab, which it cannot read), and window.close() closes the tab. `
+            : "It is the same document with the same extension APIs, but it is NOT hosted in a popup window: no popup sizing, no user gesture (no activeTab grant, and an active-tab query can return this tab itself or another extension's page, such as the dev helper's welcome tab, which it cannot read), and window.close() closes the tab. " 
           }${reachIt}`;
 
       return actFrameJson(parsed);
