@@ -63,13 +63,14 @@ describe("happy path is honest about what it did NOT verify", () => {
     expect(r.value.legs.chromePaints.realPaint.how).toMatch(/^Colors read from Chrome prove the colors only\. A person still has to look for what no color read proves: the theme's images \(theme_frame, .*its tints, and the layout/);
     expect(r.value.legs.chromePaints.appliedColors).toEqual({
       status: "no-session",
-      detail: "No live Chromium session runs this theme. Start extension_dev on the theme's project in a Chromium browser and call again with manifestPath; this leg then reads the colors Chrome applied from chrome://theme/colors.css?sets=ui,chrome.",
+      detail: "No live Chromium session runs this theme. Call extension_start on the theme's project in a Chromium browser and call again with manifestPath; this leg then reads the colors Chrome applied from chrome://theme/colors.css?sets=ui,chrome.",
     });
 
     expect(r.value.legs.chromePaints.realPaint.how).toContain("is the Extension.js dev helper's, not Chrome's own");
     expect(r.value.legs.chromeAccepts.live.how).toContain("Whether Chrome applied its colors is the appliedColors leg");
     expect(JSON.stringify(r.value.attended)).toMatch(/extension_preview_web share:true, open the share\.themeEditorUrl/);
-    expect(JSON.stringify(r.value.attended)).toMatch(/extension_dev/);
+    expect(r.value.legs.chromeAccepts.live.how).toMatch(/extension_start on the theme project/);
+    expect(r.value.legs.chromePaints.realPaint.how).toContain("extension_start headless: false");
     expect(JSON.stringify(r.value)).not.toMatch(/assert:theme|install-parity|build-scripts|seed door/);
   });
 

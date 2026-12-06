@@ -47,7 +47,7 @@ import { guardSameBrowserSession } from "../lib/same-browser-session";
 import { IDLE_MINUTES_SCHEMA, armSessionIdle, idleSentence, resolveIdleMinutes } from "../lib/session-idle";
 import { FIRST_RUN_NOTE } from "../lib/session-starting";
 import { toolListed } from "../lib/tool-policy";
-import { THEME_READY_SAYS, newTabNoteFor } from "../lib/theme-session";
+import { THEME_READY_SAYS, newTabNoteFor, themeStartStep } from "../lib/theme-session";
 import { sessionInstallGate } from "../lib/project-install";
 import { handler as waitHandler } from "./wait";
 import { handler as logsHandler } from "./logs";
@@ -392,6 +392,8 @@ export async function handler(
     });
   }
 
+  const themeStep = themeStartStep(args.projectPath, browser);
+
   if (boot.verdict.kind === "browser-exited") {
     return envelope({
       ok: false,
@@ -409,7 +411,7 @@ export async function handler(
       },
       hint:
         "The browser process ended before the session attached; a locked profile is answered as profile-locked, not here. Read value.output and extension_logs_read for the browser's own last words; a binary that refuses the launch flags, a crash at startup or a browser killed from outside are the common causes. " +
-        `Call extension_dev again; ${profileAdvice}`,
+        `${themeStep ? `Call extension_stop for this project first. ${themeStep}` : `Call extension_dev again; ${profileAdvice}`}`,
       warnings: boot.warnings,
     });
   }
@@ -480,8 +482,35 @@ export async function handler(
         ...outputTail,
       },
       hint: exited
-        ? `Read value.output for the browser's last words: a binary that refuses the launch flags, a crash at startup or a browser killed from outside are the common causes. Call extension_dev with replace: true to launch it again; ${profileAdvice}`
+        ? `Read value.output for the browser's last words: a binary that refuses the launch flags, a crash at startup or a browser killed from outside are the common causes. ${themeStep ?? `Call extension_dev with replace: true to launch it again; ${profileAdvice}`}`
         : "Read value.ready.errors and value.output for the cause, fix it, then call extension_dev with replace: true.",
+      warnings: boot.warnings,
+    });
+  }
+
+  if (readiness?.ready.status === "browser-gone") {
+    const exit = readiness.ready as { browserExitedAt?: string; browserExitCode?: number; browserExitSignal?: string };
+    const how = exit.browserExitSignal ? `killed by ${exit.browserExitSignal}` : exit.browserExitCode === undefined ? "" : `exit code ${exit.browserExitCode}`;
+    const stop = await stopFailedBoot(args.projectPath, browser);
+    const output = spawned.readOutput();
+    const stopFirst = stop.sessionStopped ? "" : "Call extension_stop for this project first. ";
+
+    return envelope({
+      ok: false,
+      command: schema.name,
+      status: "browser-exited",
+      error: {
+        code: "E_BROWSER_EXITED",
+        message: `The ${browser} browser ended during launch${how ? ` (${how})` : ""}${exit.browserExitedAt ? ` at ${exit.browserExitedAt}` : ""}. ${stop.sessionStopped ? "The dev server was stopped, so nothing is running." : "The dev server could not be stopped."}`,
+      },
+      value: {
+        ...session,
+        ...stop,
+        ...readiness,
+        output: output.slice(-2000),
+        ...(output.length > 2000 ? { outputTruncated: { shown: 2000, total: output.length, kept: "tail" } } : {}),
+      },
+      hint: `${stopFirst}${themeStep ?? `Call extension_dev with replace: true to launch it again; ${profileAdvice}`}`,
       warnings: boot.warnings,
     });
   }

@@ -39,7 +39,7 @@ import {
 import { recentErrorLogs } from "./doctor";
 import { jsonReadFailure } from "../lib/manifest-path";
 import { readUnpackedRefusal, unpackedRefusalLifted, unpackedRefusalSays, type UnpackedRefusal } from "../lib/unpacked-refusal";
-import { THEME_READY_SAYS, helperNewTabNote, projectIsTheme } from "../lib/theme-session";
+import { THEME_READY_SAYS, helperNewTabNote, projectIsTheme, themeLaunchSettling, themeStartStep } from "../lib/theme-session";
 
 import type { ReadyContract } from "../lib/types";
 
@@ -250,11 +250,13 @@ export async function handler(args: {
               browser: contract.browser,
               pid: contract.pid,
               ...(exit.browserExitedAt ? { browserExitedAt: exit.browserExitedAt } : {}),
+              ...(exit.browserExitCode != null ? { browserExitCode: exit.browserExitCode } : {}),
+              ...(exit.browserExitSignal ? { browserExitSignal: exit.browserExitSignal } : {}),
               ...(exit.executorDetachedAt ? { executorDetachedAt: exit.executorDetachedAt } : {}),
               budgetMs,
               elapsedMs: Date.now() - start,
             },
-            hint: "Call extension_stop for this project, then extension_dev again; extension_logs_read (level: error) and the session log may say why the browser left.",
+            hint: browserGoneHint(contract.command, themeStartStep(args.projectPath, browser)),
           });
         }
 
@@ -311,6 +313,11 @@ export async function handler(args: {
         }
 
         if (!attached && projectIsTheme(args.projectPath, browser) && contractPidState(args.projectPath, browser, contract, "browser") !== "dead") {
+          if (themeLaunchSettling(contract, browser) && Date.now() - start + READY_POLL_MS < budgetMs) {
+            await sleep(READY_POLL_MS);
+            continue;
+          }
+
           return themeReadyAnswer(contract, { projectPath: args.projectPath, browser, budgetMs, elapsedMs: Date.now() - start, warnings: [clampNote, staleContractNote] });
         }
 
@@ -405,6 +412,8 @@ export async function handler(args: {
       }
 
       if (contract.status === "error") {
+        const themeStep = themeStartStep(args.projectPath, browser);
+
         return envelope({
           ok: false,
           command: schema.name,
@@ -428,7 +437,7 @@ export async function handler(args: {
             contract.command === "start" || contract.command === "preview"
               ? productionContractHint(contract.code, contract.command)
               : contract.code === "browser_exited" || contract.code === "browser_launch_failed"
-              ? "The browser is gone and the dev server does not relaunch it: read extension_logs_read for its last words, then call extension_dev with replace: true."
+              ? `The browser is gone and the dev server does not relaunch it: read extension_logs_read for its last words. ${themeStep ? `Call extension_stop for this project first. ${themeStep}` : "Then call extension_dev with replace: true."}`
               : contract.code === "compile_failed"
               ? "The compiler failed outside a module (a plugin hook or extension.config.js threw), which the dev server's watcher does not recover from: fix the cause, then call extension_dev with replace: true."
               : 'Fix the errors in value.errors and save: the dev server recompiles. Call extension_wait with for: "rebuild" to wait for that compile.',
@@ -518,6 +527,18 @@ export async function handler(args: {
     warnings: [clampNote, staleContractNote],
     hint: "Still building, call extension_wait again to keep waiting (it resumes polling the same contract). If it never readies, check the dev process with extension_doctor.",
   });
+}
+
+function browserGoneHint(command: unknown, themeStep: string | null): string {
+  const production = command === "start" || command === "preview";
+
+  if (themeStep && !production) return `Call extension_stop for this project first. ${themeStep}`;
+
+  const again = production
+    ? `extension_start${command === "preview" ? " with build: false" : ""} again`
+    : "extension_dev again; extension_logs_read (level: error) and the session log may say why the browser left";
+
+  return `Call extension_stop for this project, then ${again}.`;
 }
 
 function productionContractHint(code: unknown, command: "start" | "preview"): string {

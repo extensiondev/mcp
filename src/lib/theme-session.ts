@@ -12,6 +12,7 @@ import { isChromiumFamily } from "./browser-family";
 import { CDPClient } from "./cdp";
 import { resolveCdpPort } from "./cdp-port";
 import { onlyLiveSession } from "./only-live-session";
+import { findSessionInfo } from "./process-manager";
 import { readBuiltManifest } from "./project-manifest";
 import { liveProjectSessions } from "./session-browser";
 import { carriesTheme } from "./theme-editor-link";
@@ -21,13 +22,32 @@ export const THEME_COLORS_URL = "chrome://theme/colors.css?sets=ui,chrome";
 const NEW_TAB_URL = /^chrome:\/\/(newtab|new-tab-page)(\/|$|\?|#)/i;
 
 export const NO_FRAME_CAPTURE =
-  "No tool can capture the browser's own window today (frame, tabs, toolbar, omnibox), so a person has to look: with extension_dev headless: false, check the window frame, the active and inactive tabs, the toolbar and the omnibox against the colors";
+  "No tool can capture the browser's own window today (frame, tabs, toolbar, omnibox), so a person has to look: with extension_start headless: false, which is the session for a theme, check the window frame, the active and inactive tabs, the toolbar and the omnibox against the colors";
 
 export const THEME_READY_SAYS =
   `This project is a browser theme: it compiled and the browser is up with it loaded, and there is nothing to attach, so eval, storage and reload have nothing to drive. extension_installed_read confirms Chrome installed it (ownExtension) and extension_theme_verify resolves its colors. ${NO_FRAME_CAPTURE} extension_theme_verify resolves.`;
 
 export function projectIsTheme(projectPath: string, browser: string): boolean {
   return carriesTheme(readBuiltManifest(projectPath, browser)?.manifest);
+}
+
+const THEME_START_STEP =
+  "This project is a theme, and Chrome can crash when an extension_dev session loads a theme, so do not run extension_dev on it again: call extension_start, and again with replace: true after each change, since it has no hot reload.";
+
+export function themeStartStep(projectPath: string, browser: string): string | null {
+  return isChromiumFamily(browser) && projectIsTheme(projectPath, browser) ? THEME_START_STEP : null;
+}
+
+const THEME_LAUNCH_SETTLE_MS = 6_000;
+
+export function themeLaunchSettling(contract: object, browser: string): boolean {
+  if (!isChromiumFamily(browser)) return false;
+
+  const { browserStartedAt, startedAt } = contract as { browserStartedAt?: unknown; startedAt?: unknown };
+  const launchedAt = Date.parse(String(browserStartedAt ?? startedAt ?? ""));
+  const age = Date.now() - launchedAt;
+
+  return age >= 0 && age < THEME_LAUNCH_SETTLE_MS;
 }
 
 function overridesNewTab(manifest: Record<string, unknown> | undefined): boolean {
@@ -42,6 +62,9 @@ function overridesNewTab(manifest: Record<string, unknown> | undefined): boolean
 
 export function helperNewTabNote(projectPath: string, browser: string): string | null {
   if (!isChromiumFamily(browser)) return null;
+
+  const command = findSessionInfo(projectPath, browser)?.command;
+  if (command === "start" || command === "preview") return null;
 
   const manifest = readBuiltManifest(projectPath, browser)?.manifest;
 

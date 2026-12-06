@@ -24,6 +24,7 @@ import {
   freshProfilePath,
 } from "../lib/compiled-not-attached";
 import { browserProfileRootDir } from "../lib/session-paths";
+import { helperNewTabNote } from "../lib/theme-session";
 import { systemChromiumBinary } from "../lib/unpacked-refusal";
 import { onlyFakeChromeFetch, startFakeChrome, type FakeChrome } from "./fixtures/fake-chrome";
 import {
@@ -128,6 +129,28 @@ describe("extension_wait answers the engine's own attach diagnosis as soon as re
     expect(result.hint).toContain("extension_theme_verify");
     expect(result.hint).toContain("No tool can capture the browser's own window");
     expect(result.warnings.join(" ")).toContain("dev helper overrides chrome://newtab");
+  }, 10_000);
+
+  it("does not call a theme ready while its browser is still launching, and answers the crash that follows with extension_start", async () => {
+    registerSession({ pid: process.pid, browser: "chrome", projectPath: dir, command: "dev" });
+    fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Simple Dark", version: "1.0.0", theme: { colors: { frame: [20, 20, 20] } } }));
+    const launched = { pid: process.pid, browserPid: process.pid, browserStartedAt: new Date().toISOString() };
+    writeCompiledUnattachedContract(dir, "chrome", launched);
+
+    const answer = handler({ projectPath: dir, browser: "chrome", timeoutMs: 5000 });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    writeCompiledUnattachedContract(dir, "chrome", { ...launched, browserPid: 999999, browserExitedAt: new Date().toISOString(), browserExitCode: null, browserExitSignal: "SIGSEGV" });
+    const result = JSON.parse(await answer);
+
+    expect(result.ok).toBe(false);
+    expect(result.status).toBe("browser-gone");
+    expect(result.value.browserExitSignal).toBe("SIGSEGV");
+    expect(result.hint).toContain("call extension_start");
+    expect(result.hint).not.toContain("extension_dev again;");
+    expect(helperNewTabNote(dir, "chrome")).toContain("dev helper overrides");
+
+    registerSession({ pid: process.pid, browser: "chrome", projectPath: dir, command: "start" });
+    expect(helperNewTabNote(dir, "chrome")).toBeNull();
   }, 10_000);
 
   it("leaves the Safari not-enabled answer without the engine-update sentence, since Safari's cause is already named", async () => {

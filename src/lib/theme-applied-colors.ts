@@ -198,7 +198,7 @@ export async function readAppliedColors(theme: ChromeThemeManifestTheme, manifes
   if (sentBack) {
     return {
       status: "not-run" as const,
-      detail: "The theme sent back is not in the project yet, so no session runs it. Write the files, start extension_dev on the project, and call again with manifestPath to read the colors Chrome applies.",
+      detail: "The theme sent back is not in the project yet, so no session runs it. Write the files, call extension_start on the project, and call again with manifestPath to read the colors Chrome applies.",
     };
   }
 
@@ -207,7 +207,7 @@ export async function readAppliedColors(theme: ChromeThemeManifestTheme, manifes
   if (session.kind === "none") {
     return {
       status: "no-session" as const,
-      detail: `No live Chromium session runs this theme${manifestPath ? " in or above the manifest's folder" : ""}. Start extension_dev on the theme's project in a Chromium browser and call again with manifestPath; this leg then reads the colors Chrome applied from ${THEME_COLORS_URL}.`,
+      detail: `No live Chromium session runs this theme${manifestPath ? " in or above the manifest's folder" : ""}. Call extension_start on the theme's project in a Chromium browser and call again with manifestPath; this leg then reads the colors Chrome applied from ${THEME_COLORS_URL}.`,
     };
   }
 
@@ -215,7 +215,7 @@ export async function readAppliedColors(theme: ChromeThemeManifestTheme, manifes
     return {
       status: "chromium-only" as const,
       browser: session.browser,
-      detail: `This leg reads Chromium only (${THEME_COLORS_URL}), and the session for ${session.projectPath} runs ${session.browser}. Start extension_dev on the project in Chrome, Chromium or Edge to read the colors applied.`,
+      detail: `This leg reads Chromium only (${THEME_COLORS_URL}), and the session for ${session.projectPath} runs ${session.browser}. Call extension_start on the project in Chrome, Chromium or Edge to read the colors applied.`,
     };
   }
 

@@ -312,6 +312,31 @@ describe("extension_dev never answers started when the ready contract says the b
   }, 15_000);
 
   it.each([
+    { project: "a theme", manifest: { theme: { colors: { frame: [20, 20, 24] } } }, exit: { browserExitSignal: "SIGSEGV" }, how: "killed by SIGSEGV", next: "call extension_start", never: "replace: true to launch it again" },
+    { project: "an extension", manifest: {}, exit: { browserExitCode: 3221225477 }, how: "exit code 3221225477", next: "extension_dev with replace: true", never: "extension_start" },
+  ])("answers browser-exited when the browser of $project dies during launch, and promises nothing about it", async ({ manifest, exit, how, next, never }) => {
+    const project = tmpProject();
+    fs.writeFileSync(path.join(project, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Dark", version: "1.0.0", ...manifest }));
+
+    waitAnswer = () =>
+      JSON.stringify({ ok: false, status: "browser-gone", error: { code: "E_SESSION_EXITED", message: "gone" }, value: { browserGone: true, browserExitedAt: "2026-12-06T15:36:47.346Z", ...exit } });
+
+    const result = JSON.parse(await dev.handler({ projectPath: project, headless: false }));
+
+    expect(result.ok).toBe(false);
+    expect(result.status).toBe("browser-exited");
+    expect(result.error.code).toBe("E_BROWSER_EXITED");
+    expect(result.error.message).toContain(how);
+    expect(result.value.ready).toMatchObject({ status: "browser-gone", ...exit });
+    expect(result.value.sessionStopped).toBe(true);
+    expect(result.hint).toContain(next);
+
+    for (const words of [never, "window is visible", "will work against this session", "extension_wait"]) {
+      expect(`${result.hint} ${result.error.hint ?? ""}`).not.toContain(words);
+    }
+  }, 15_000);
+
+  it.each([
     { code: "E_BROWSER_LAUNCH_FAILED", contractCode: "browser_launch_failed", message: "firefox refused the launch flags" },
     { code: "E_COMPILE_FAILED", contractCode: "compile_failed", message: "extension.config.js threw" },
   ])("stops the dev server on $code, which its watcher does not recover from", async ({ code, contractCode, message }) => {

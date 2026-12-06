@@ -367,12 +367,12 @@ export async function handler(args: {
     {
       leg: "chrome-paints (real pixels)",
       proves: "real Chrome paints exactly what the resolver derived",
-      how: `${PIXELS_NEED_A_PERSON} No tool can capture the browser's own window, so with extension_dev headless: false a person looks at those. The new tab page of a dev profile is the Extension.js dev helper's, not Chrome's own, so the ntp_* colors show only in a Chrome profile without that helper.`,
+      how: `${PIXELS_NEED_A_PERSON} No tool can capture the browser's own window, so with extension_start headless: false a person looks at those. The new tab page of an extension_dev session is the Extension.js dev helper's, not Chrome's own, so the ntp_* colors show only without that helper; extension_start does not load it.`,
     },
     {
       leg: "chrome-accepts (live)",
       proves: "real Chrome loads the theme with no errors or warnings",
-      how: `a Chrome theme is an unpacked extension: extension_dev on the exported theme dir, then extension_installed_read (it lists the theme as ownExtension) and extension_logs_read for load errors. Whether Chrome applied its colors is the appliedColors leg, read from the live Chromium session.`,
+      how: `a Chrome theme is an unpacked extension: extension_start on the theme project, since Chrome can crash when extension_dev loads a theme, then extension_installed_read (it lists the theme as ownExtension). Whether Chrome applied its colors is the appliedColors leg, read from the live Chromium session.`,
     },
   ];
 

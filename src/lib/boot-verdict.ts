@@ -136,6 +136,7 @@ function contractVerdict(
       stamp: {
         code: contract.code,
         browserExitCode: contract.browserExitCode ?? null,
+        ...(contract.browserExitSignal ? { browserExitSignal: contract.browserExitSignal } : {}),
         browserExitedAt: contract.browserExitedAt,
       },
     };
