@@ -15,8 +15,10 @@ import {
   WAIT_DEFAULT_MS,
   WAIT_MAX_MS,
   waitBudget,
+  type ClipboardSign,
   type ElementAction,
   type ElementOutcome,
+  type Point,
 } from "../lib/element-act";
 import { inputRequestRefusal, isInputAction, MODIFIERS, MOUSE_BUTTONS, type InputOutcome } from "../lib/element-input";
 import { mintHandle, readHandle, type ElementHandle } from "../lib/element-handle";
@@ -147,6 +149,21 @@ function sentAnswer(args: ElementArgs, picked: Picked, outcome: Extract<InputOut
   });
 }
 
+function scrolledClause(scrolled: Point | undefined): string {
+  if (!scrolled) return "";
+
+  const moves = [
+    scrolled.y ? `${Math.abs(scrolled.y)} px ${scrolled.y > 0 ? "down" : "up"}` : null,
+    scrolled.x ? `${Math.abs(scrolled.x)} px ${scrolled.x > 0 ? "right" : "left"}` : null,
+  ].filter(Boolean);
+
+  return ` It first scrolled the element into view (${moves.join(" and ")}), so rects read before this call are stale.`;
+}
+
+function clipboardClause(sign: ClipboardSign, targetId: string): string {
+  return `${sign === "wrote" ? "The page wrote to the clipboard during the click" : "This looks like a copy control"}; read what it copied in that page with extension_eval {targetId: "${targetId}", expression: "navigator.clipboard.readText()"}. It needs the document focused, and an extension page needs the clipboardRead permission or a user gesture (eval runs carry one). Never read the person's own clipboard (pbpaste): it is not the session's.`;
+}
+
 function refreshCall(args: ElementArgs, targetId: string): string {
   return `extension_element_read {action: "wait", selector: ${JSON.stringify(args.selector ?? "")}, targetId: "${targetId}"}`;
 }
@@ -203,7 +220,7 @@ function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, hand
         warnings: [...warnings, outcome.note ? `The click reached the element, but ${outcome.note}` : null],
         hint:
           outcome.action === "click"
-            ? `${outcome.input === "mouse" ? "A mouse press and release were sent at the element's center in" : "A DOM click was sent to the element in"} ${picked.where}; it carries a user gesture. ${NEXT_READ}`
+            ? `${outcome.input === "mouse" ? "A mouse press and release were sent at the element's center in" : "A DOM click was sent to the element in"} ${picked.where}; it carries a user gesture.${scrolledClause(outcome.scrolled)} ${outcome.clipboard ? clipboardClause(outcome.clipboard, picked.target.targetId) : NEXT_READ}`
             : `The field in ${picked.where} now holds the value, with input and change events dispatched, so a framework bound to it saw the change. ${NEXT_READ}`,
       });
     case "text":

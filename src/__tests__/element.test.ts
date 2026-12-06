@@ -98,7 +98,7 @@ vi.mock("../lib/cdp", () => {
 });
 
 const element = await import("../tools/element");
-const { locateScript, pointScript, domClickScript, fillScript, textScript, focusScript, ELEMENT_ACTIONS } = await import("../lib/element-act");
+const { locateScript, pointScript, domClickScript, fillScript, textScript, focusScript, clipboardWritesScript, ELEMENT_ACTIONS } = await import("../lib/element-act");
 const { tools } = await import("../index");
 const { TOOL_POLICY, isToolListed, DEFAULT_SERVER_OPTIONS } = await import("../lib/tool-policy");
 
@@ -195,7 +195,7 @@ describe("extension_element click", () => {
     expect(result.ok).toBe(true);
     expect(result.status).toBe("acted");
     expect(result.value).toMatchObject({ action: "click", selector: "#save", input: "mouse", element: { tag: "button", id: "save" }, target: { targetId: "pop" } });
-    expect(evaluations.map((e) => e.kind)).toEqual(["point"]);
+    expect(evaluations.map((e) => e.kind)).toEqual(["point", "locate"]);
     expect(evaluations[0].sessionId).toBe("session-pop");
     expect(mouse.map((m) => m.type)).toEqual(["mouseMoved", "mousePressed", "mouseReleased"]);
     expect(mouse[1]).toMatchObject({ x: 50, y: 35, button: "left", clickCount: 1, sessionId: "session-pop" });
@@ -218,7 +218,7 @@ describe("extension_element click", () => {
     expect(result.status).toBe("acted");
     expect(result.value.input).toBe("dom");
     expect(mouse).toEqual([]);
-    expect(evaluations.map((e) => e.kind)).toEqual(["point", "dom-click"]);
+    expect(evaluations.map((e) => e.kind)).toEqual(["point", "dom-click", "locate"]);
     expect(result.warnings.join(" ")).toContain("another element covers the center");
   });
 
@@ -236,6 +236,71 @@ describe("extension_element click", () => {
     expect(result.value.input).toBe("dom");
     expect(mouse).toEqual([]);
     expect(result.warnings.join(" ")).toContain("no visible box");
+  });
+});
+
+describe("1576 and 1577: a click says when it scrolled and where a copy landed", () => {
+  it("names the scroll distance, and points a copy click to navigator.clipboard.readText in that page, never pbpaste", async () => {
+    const p = project(MV3);
+    cdpTargets = [popupOpen(p.id)];
+    let writes = 0;
+    pageAnswer = (kind) =>
+      kind === "point"
+        ? { matches: 1, element: button, point: { x: 50, y: 35 }, covered: false, scrolled: { x: 0, y: 39 } }
+        : { matches: 0, clipboardWrites: writes };
+
+    const plain = JSON.parse(await element.handler({ projectPath: p.dir, action: "click", selector: "#save", context: "popup", browser: "chrome" }));
+
+    expect(plain.hint).toContain("scrolled the element into view (39 px down)");
+    expect(plain.hint).not.toContain("clipboard");
+
+    writes = 1;
+    const copied = JSON.parse(await element.handler({ projectPath: p.dir, action: "click", selector: "#save", context: "popup", browser: "chrome" }));
+
+    expect(copied.hint).toContain("The page wrote to the clipboard during the click");
+    expect(copied.hint).toContain('extension_eval {targetId: "pop", expression: "navigator.clipboard.readText()"}');
+    expect(copied.hint).toContain("clipboardRead permission");
+    expect(copied.hint).toMatch(/Never read the person's own clipboard \(pbpaste\)/);
+  });
+
+  it("the page script measures the scroll, flags a copy control and counts clipboard writes", () => {
+    const run = (html: { text: string; moved: number; writes: boolean }) => {
+      const writes: string[] = [];
+      let y = 91;
+      const el = {
+        tagName: "BUTTON",
+        innerText: html.text,
+        id: "",
+        getAttribute: () => null,
+        getBoundingClientRect: () => ({ x: 0, y, width: 40, height: 20 }),
+        scrollIntoView: () => {
+          y -= html.moved;
+        },
+      };
+      const clipboard: Record<string, unknown> = { writeText: (t: string) => writes.push(t) };
+      const context = vm.createContext({
+        document: { querySelectorAll: () => [el], elementFromPoint: () => el, addEventListener: () => undefined },
+        navigator: { clipboard },
+      });
+      context.window = context;
+      context.window.getComputedStyle = () => ({ visibility: "visible", display: "block" });
+      const located = vm.runInContext(pointScript("#b", true), context);
+      if (html.writes) (clipboard.writeText as (t: string) => void)("hello");
+
+      return { located, after: vm.runInContext(clipboardWritesScript(), context), writes };
+    };
+
+    const copy = run({ text: "Copy count", moved: 39, writes: true });
+
+    expect(copy.located).toMatchObject({ scrolled: { x: 0, y: 39 }, copyLike: true });
+    expect(copy.after.clipboardWrites).toBe(1);
+    expect(copy.writes).toEqual(["hello"]);
+
+    const still = run({ text: "Save", moved: 0, writes: false });
+
+    expect(still.located.scrolled).toBeUndefined();
+    expect(still.located.copyLike).toBe(false);
+    expect(still.after.clipboardWrites).toBe(0);
   });
 });
 

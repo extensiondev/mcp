@@ -42,6 +42,8 @@ export type PageRead =
       filled?: boolean;
       clicked?: boolean;
       focused?: boolean;
+      scrolled?: Point;
+      copyLike?: boolean;
     };
 
 export type ReadFailure =

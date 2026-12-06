@@ -11,7 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { CDPClient } from "./cdp";
 import { navigatedSince, pageStateOf, type ElementHandle, type PageState, type StaleReason } from "./element-handle";
 import { INPUT_ACTIONS, isInputAction, sendInput, type InputOutcome, type InputRequest } from "./element-input";
-import { unresolved, type ElementSummary, type NotEditableReason, type PageRead } from "./element-types";
+import { unresolved, type ElementSummary, type NotEditableReason, type PageRead, type Point } from "./element-types";
 
 export type { ElementSummary, NotEditableReason, Point } from "./element-types";
 
@@ -25,8 +25,12 @@ export const WAIT_MAX_MS = 30_000;
 export const WAIT_POLL_MS = 250;
 export const TEXT_CAP = 4_000;
 
+export type ClipboardSign = "wrote" | "copy-control";
+
+const CLIPBOARD_WRITES = "__extensionDevClipboardWrites";
+
 export type ElementOutcome =
-  | { kind: "acted"; action: "click" | "fill"; element: ElementSummary; input: "mouse" | "dom"; note?: string }
+  | { kind: "acted"; action: "click" | "fill"; element: ElementSummary; input: "mouse" | "dom"; note?: string; scrolled?: Point; clipboard?: ClipboardSign }
   | { kind: "text"; element: ElementSummary; text: string; truncated: boolean; state?: PageState }
   | { kind: "visible"; element: ElementSummary; polls: number; elapsedMs: number; state?: PageState }
   | { kind: "stale"; reason: StaleReason; now: PageState; matches?: number }
@@ -93,18 +97,39 @@ export function textScript(selector: string): string {
   );
 }
 
-export function pointScript(selector: string): string {
+const CLIPBOARD_WATCH = `extra.copyLike = /clipboard|copy(?!right)/i.test([el.innerText, el.id, el.getAttribute("aria-label"), el.getAttribute("title"), el.getAttribute("class"), el.getAttribute("data-action")].join(" "));
+  window.${CLIPBOARD_WRITES} = 0;
+  var board = navigator.clipboard;
+  if (board && !board.${CLIPBOARD_WRITES}) {
+    ["writeText", "write"].forEach(function (name) {
+      var original = board[name];
+      if (typeof original !== "function") return;
+      board[name] = function () { window.${CLIPBOARD_WRITES} += 1; return original.apply(board, arguments); };
+    });
+    board.${CLIPBOARD_WRITES} = true;
+    document.addEventListener("copy", function () { window.${CLIPBOARD_WRITES} += 1; }, true);
+  }`;
+
+export function pointScript(selector: string, watchClipboard = false): string {
   return script(
     selector,
-    `if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center", inline: "center" });
+    `var start = el.getBoundingClientRect();
+  if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "center", inline: "center" });
   var element = summary(el);
   var rect = el.getBoundingClientRect();
-  if (!element.visible) return { matches: 1, element: element };
+  var moved = { x: Math.round(start.x - rect.x), y: Math.round(start.y - rect.y) };
+  var extra = moved.x || moved.y ? { scrolled: moved } : {};
+  ${watchClipboard ? CLIPBOARD_WATCH : ""}
+  if (!element.visible) return Object.assign({ matches: 1, element: element }, extra);
   var x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
   var top = document.elementFromPoint(x, y);
   var covered = !top || !(top === el || el.contains(top) || top.contains(el));
-  return { matches: 1, element: element, point: { x: x, y: y }, covered: covered };`,
+  return Object.assign({ matches: 1, element: element, point: { x: x, y: y }, covered: covered }, extra);`,
   );
+}
+
+export function clipboardWritesScript(): string {
+  return `({ matches: 0, clipboardWrites: window.${CLIPBOARD_WRITES} || 0 })`;
 }
 
 export function focusScript(selector: string): string {
@@ -267,16 +292,31 @@ async function waitVisible(page: PageSession, request: ElementRequest, clock = {
   return { kind: "timeout", matches: last.matches, ...(element ? { element } : {}), polls, elapsedMs };
 }
 
+async function clipboardSign(page: PageSession, copyLike: boolean | undefined): Promise<{ clipboard?: ClipboardSign }> {
+  let writes = 0;
+
+  try {
+    const read = (await page.read(clipboardWritesScript())) as unknown as { clipboardWrites?: unknown };
+    writes = typeof read.clipboardWrites === "number" ? read.clipboardWrites : 0;
+  } catch {
+    writes = 0;
+  }
+
+  return writes > 0 ? { clipboard: "wrote" } : copyLike ? { clipboard: "copy-control" } : {};
+}
+
 async function clickOnce(page: PageSession, selector: string): Promise<ElementOutcome> {
-  const located = await page.read(pointScript(selector));
+  const located = await page.read(pointScript(selector, true));
   const refused = unresolved(located);
   if (refused) return refused;
   if (!("element" in located)) return { kind: "no-match" };
 
+  const scrolled = located.scrolled ? { scrolled: located.scrolled } : {};
+
   if (located.point && !located.covered) {
     await page.mouseClick(located.point);
 
-    return { kind: "acted", action: "click", element: located.element, input: "mouse" };
+    return { kind: "acted", action: "click", element: located.element, input: "mouse", ...scrolled, ...(await clipboardSign(page, located.copyLike)) };
   }
 
   const clicked = await page.read(domClickScript(selector));
@@ -288,6 +328,8 @@ async function clickOnce(page: PageSession, selector: string): Promise<ElementOu
     action: "click",
     element: "element" in clicked ? clicked.element : located.element,
     input: "dom",
+    ...scrolled,
+    ...(await clipboardSign(page, located.copyLike)),
     note: located.point
       ? "another element covers the center of this one, so the click was sent as a DOM click() on the element itself instead of a mouse press at that point; whatever covers it (an overlay, a modal) did not receive it."
       : "the element has no visible box (it is hidden or empty), so the click was sent as a DOM click() on it instead of a mouse press; listeners that need a pointer position did not see one.",
