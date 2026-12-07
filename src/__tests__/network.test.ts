@@ -368,13 +368,13 @@ describe("1556: a rule can slow a request, pass it through, or fail it with no r
 
   it("1663: counts a held request as held, releases it and its lost lines when the rule is cleared, and never reuses its id", async () => {
     await call({ action: "add", url: "https://example.com/", passThrough: true, delayMs: 5_000 });
-    await call({ action: "add", url: "https://api.example.com/*", status: 503, delayMs: 20 });
+    await call({ action: "add", url: "https://api.example.com/*", status: 503, delayMs: 200 });
     await attach("tab", "page", "https://example.com/", false);
     await paused("tab", "r1", "GET", "https://example.com/");
     await paused("tab", "r2", "GET", "https://api.example.com/items");
     await paused("tab", "r3", "GET", "https://api.example.com/more");
     await link.emit({ method: "Network.loadingFailed", sessionId: "tab", params: { requestId: "net-r2", errorText: "net::ERR_ABORTED", canceled: true } });
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await new Promise((resolve) => setTimeout(resolve, 400));
     const holding = await call({ action: "requests" });
     expect([holding.value.counts, holding.value.requests[1]]).toMatchObject([{ hit: 1, held: 1 }, { failed: "net::ERR_ABORTED", lost: true }]);
     expect(link.of("Fetch.fulfillRequest").map((entry) => entry.params)).toEqual([expect.objectContaining({ requestId: "r3", responseCode: 503 })]);
