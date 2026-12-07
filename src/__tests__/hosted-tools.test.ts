@@ -1075,12 +1075,49 @@ describe("the forwarder", () => {
 
     expect(out).toMatchObject({ ok: true, status: "sync-listing-preview", value: { dryRun: true, written: false, stores: { edge: { listing: { shortDescription: "hello" }, icon: { width: 128 }, screenshots: [{ name: path.join("store", "screenshots", "edge", "1.png"), width: 1280 }] } } } });
     expect(out.hint).toContain("nothing was written");
+    expect(out.value.stores.edge.ownerApproval).toMatchObject({ asks: false });
+    expect(out.hint).toContain("The real call asks no approval: every value is STORE.md's own text.");
+    expect(out.hint).not.toContain("may still refuse a value or ask");
 
     for (const action of ["publish", "cancel", "rollout", "release", "configure-store", "mint-signing"]) {
       expect(JSON.parse(await forwardCall("extension_submit", { action, project: "acme/web", dryRun: true }, async () => "local", FORWARDING))).toMatchObject({ status: "dry-run-held", value: { action, written: false } });
     }
 
     expect(seen).toHaveLength(0);
+  });
+
+  it("1659: the sync-listing dry run says whether the real call asks an owner's approval, from the stored Safari listing the platform's rule reads", async () => {
+    const root = path.join(tmp, "safari");
+    fs.mkdirSync(path.join(root, "dist", "safari"), { recursive: true });
+    fs.writeFileSync(path.join(root, "dist", "safari", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "x", version: "1.0.0" }));
+    fs.writeFileSync(path.join(root, "STORE.md"), "# Store\n\n## Listing\n\n- Summary: Count words fast\n");
+    writeCredentials({ version: 1, token: "device-login", workspaceSlug: "acme", projectSlug: "web", expiresAt: 4102444800, api: WWW, provider: "extensiondev" });
+    const stored: Array<Record<string, unknown>> = [{}, { subtitle: "Words, counted" }, { shortDescription: "Count words fast" }];
+    const seen: string[] = [];
+
+    vi.stubGlobal("fetch", async (input: unknown) => {
+      const url = String(input);
+      seen.push(url);
+      if (url.endsWith("/api/cli/whoami")) return new Response(JSON.stringify({ login: "acme/web", live: true, projectId: "prj_hosted1", workspaceSlug: "acme", projectSlug: "web" }), { status: 200 });
+      if (url.endsWith("/api/projects/prj_hosted1/stores/safari/listing")) return new Response(JSON.stringify({ store: "safari", listing: stored.shift() }), { status: 200 });
+
+      throw new Error(`unexpected ${url}`);
+    });
+
+    const ask = async () => JSON.parse(await forwardCall("extension_submit", { action: "sync-listing", browsers: ["safari"], project: "acme/web", projectPath: root, api: WWW, dryRun: true }, async () => "local", FORWARDING));
+    const derived = await ask();
+
+    expect(derived.value.stores.safari.ownerApproval).toMatchObject({ asks: true, approver: "a workspace owner" });
+    expect(derived.hint).toContain('The real call asks a workspace owner to approve the safari listing: the App Store subtitle would be copied from the Summary ("Count words fast")');
+    expect((await ask()).value.stores.safari.ownerApproval.asks).toBe(false);
+    expect((await ask()).value.stores.safari.ownerApproval.asks).toBe(false);
+
+    fs.writeFileSync(path.join(root, "STORE.md"), "# Store\n\n## Listing\n\n- Summary: Count words fast\n\n## Safari\n\n- Subtitle: Words, counted\n");
+    const own = await ask();
+
+    expect(own.value.stores.safari.ownerApproval.asks).toBe(false);
+    expect(own.hint).toContain("The real call asks no approval");
+    expect(seen.filter((url) => url.endsWith("/stores/safari/listing"))).toHaveLength(3);
   });
 
   it("1275: sync-listing without projectPath reads the client's directory when it holds STORE.md, and names it", async () => {

@@ -7,9 +7,10 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { envelope } from "./envelope";
-import { text } from "./row";
+import { openProjectApi, projectApiGet } from "./project-api";
+import { isRow, text } from "./row";
 import { screenshotRefusal, type ListingImage } from "./store-listing-media";
-import { LISTING_STORES, type ListingStore } from "./store-md-declarations";
+import { LISTING_STORES, LISTING_TEXT_LIMITS, type ListingStore } from "./store-md-declarations";
 import { localListingOf } from "./store-listing-local";
 import { factOf } from "./submit-facts";
 import { clientProjectPathNote, noClientStoreMdNote, readSubmitFacts, type SubmitFactsArgs } from "./submit-facts-local";
@@ -48,7 +49,65 @@ function refused(message: string): string {
   });
 }
 
-function listingPreview(args: Args): string {
+export interface ListingApproval {
+  asks: boolean | null;
+  why: string;
+  approver?: string;
+}
+
+const OWNER = "a workspace owner";
+
+function derivedSubtitle(listing: Args): string {
+  if (text(listing.subtitle)) return "";
+
+  const summary = text(listing.shortDescription);
+
+  return summary && summary.length <= LISTING_TEXT_LIMITS.subtitle ? summary : "";
+}
+
+export function listingApproval(store: string, listing: Args, stored: Args | { unread: string } | null): ListingApproval {
+  const plain = "every value is STORE.md's own text, which syncs under your token with no approval";
+
+  if (store !== "safari") return { asks: false, why: plain };
+  if (text(listing.subtitle)) return { asks: false, why: `${plain}; the App Store subtitle is STORE.md's own \`- Subtitle:\` line` };
+
+  const after = text(listing.shortDescription) ? derivedSubtitle(listing) : "";
+  if (!after) return { asks: false, why: `${plain}; the Summary is not copied to the App Store subtitle, since it is missing or over ${LISTING_TEXT_LIMITS.subtitle} characters` };
+
+  const derived = `the App Store subtitle would be copied from the Summary ("${after}"), a value no STORE.md line wrote as a subtitle; a \`- Subtitle:\` line under the Safari section keeps the sync plain`;
+
+  if (!stored || "unread" in stored) return { asks: null, why: `${derived}; this holds unless the stored Safari listing already has a subtitle or this same one, and it could not be read here${stored ? ` (${stored.unread})` : ""}`, approver: OWNER };
+
+  const before = derivedSubtitle(stored);
+  const merged = derivedSubtitle({ ...stored, ...listing });
+
+  if (!merged || merged === before) return { asks: false, why: `${plain}; the stored Safari listing already holds ${text(stored.subtitle) ? "a subtitle of its own" : "this subtitle"}` };
+
+  return { asks: true, why: derived, approver: OWNER };
+}
+
+async function storedSafariListing(args: Args): Promise<Args | { unread: string }> {
+  const opened = await openProjectApi({ command: COMMAND, ...(text(args.project) ? { project: text(args.project) } : {}), ...(text(args.api) ? { api: text(args.api) } : {}) });
+  if (!opened.ok) return { unread: opened.message };
+
+  const read = await projectApiGet<Args>(opened.api, "stores/safari/listing");
+  if (!read.ok) return { unread: read.message };
+
+  return isRow(read.json?.listing) ? read.json.listing : {};
+}
+
+function approvalSentence(approvals: Record<string, ListingApproval>): string {
+  const rows = Object.entries(approvals);
+  const asking = rows.filter(([, row]) => row.asks !== false);
+
+  if (!asking.length) return "The real call asks no approval: every value is STORE.md's own text.";
+
+  return asking
+    .map(([store, row]) => `The real call asks ${row.approver} to approve the ${store} listing: ${row.why}.`)
+    .join(" ");
+}
+
+async function listingPreview(args: Args): Promise<string> {
   const asked = storesOf(args);
   const unknown = asked.filter((store) => !(LISTING_STORES as readonly string[]).includes(store));
 
@@ -63,6 +122,7 @@ function listingPreview(args: Args): string {
   if (given && "problem" in given) return refused(`${given.problem}.`);
 
   const stores: Args = {};
+  const approvals: Record<string, ListingApproval> = {};
 
   for (const store of asked as ListingStore[]) {
     const folder = factOf(facts.shots.folders, store)?.read ?? null;
@@ -76,8 +136,14 @@ function listingPreview(args: Args): string {
 
     if ("problem" in local) return refused(local.problem);
 
+    const listing = local.patch.listing as Args;
+    const needsStored = store === "safari" && !text(listing.subtitle) && Boolean(derivedSubtitle(listing));
+
+    approvals[store] = listingApproval(store, listing, needsStored ? await storedSafariListing(args) : null);
+
     stores[store] = {
       listing: local.patch.listing,
+      ownerApproval: approvals[store],
       icon: local.patch.icons?.[0] ? { ...imageRow(local.patch.icons[0]), ...(local.icon ? { from: local.icon.from, file: local.icon.file } : {}) } : null,
       ...(local.iconMissing ? { iconMissing: local.iconMissing } : {}),
       screenshots: screenshots.map(imageRow),
@@ -101,7 +167,7 @@ function listingPreview(args: Args): string {
     command: COMMAND,
     status: "sync-listing-preview",
     value: { action: LISTING_ACT, dryRun: true, written: false, stores },
-    hint: `${from ? `${from} ` : ""}${NOTHING_SENT} sync-listing would write, read from STORE.md and the local images: ${said.join("; ")}.${build} The platform may still refuse a value or ask a workspace owner's approval for one it derives. To write it, call extension_submit with the same arguments and dryRun omitted.`,
+    hint: `${from ? `${from} ` : ""}${NOTHING_SENT} sync-listing would write, read from STORE.md and the local images: ${said.join("; ")}.${build} ${approvalSentence(approvals)} The platform may still refuse a value. To write it, call extension_submit with the same arguments and dryRun omitted.`,
   });
 }
 
@@ -115,7 +181,7 @@ function heldAct(action: string): string {
   });
 }
 
-export function submitDryRunAnswer(command: string, args: Args): string | null {
+export async function submitDryRunAnswer(command: string, args: Args): Promise<string | null> {
   if (command !== COMMAND || args.dryRun !== true) return null;
 
   const action = text(args.action) || "submit";

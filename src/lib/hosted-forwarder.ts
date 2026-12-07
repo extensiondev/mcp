@@ -863,7 +863,7 @@ export async function forwardCall(command: string, given: Args, local: (args: Ar
 
   const args = withClientProjectPath(command, given);
 
-  const held = submitDryRunAnswer(command, args);
+  const held = await submitDryRunAnswer(command, args);
   if (held) return held;
 
   const tool = laneToolOf(command);
