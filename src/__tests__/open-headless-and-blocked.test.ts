@@ -116,6 +116,13 @@ vi.mock("../lib/cdp", () => {
       if (method === "Target.getTargets") return { targetInfos: tabTargets };
       if (method === "Browser.getWindowForTarget") return { windowId: tabTargets.find((t) => t.targetId === params?.targetId)?.windowId };
 
+      if (method === "Target.closeTarget") {
+        browserCalls.push([method, params]);
+        cdpTargets = cdpTargets.filter((t) => t.id !== params?.targetId);
+
+        return {};
+      }
+
       if (method === "Target.activateTarget" || method === "Extensions.triggerAction") {
         browserCalls.push([method, params]);
         if (method === "Extensions.triggerAction" && triggerRefusal) throw new Error(triggerRefusal);
@@ -974,3 +981,41 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
     }
   });
 });
+
+describe("1653: extension_open close: true closes a tab this server opened or a surface copy, and refuses the rest", () => {
+  const tab = (targetId: string): TabTarget => ({ targetId, type: "tab", url: "x", windowId: 7 });
+
+  it.each([
+    ["a popup copy in a tab", "copy", ["t1", "t2"], { ok: true, status: "closed", value: { closed: { targetId: "copy" }, openedBy: "surface-copy" } }],
+    ["a page the person opened", "web", ["t1", "t2"], { ok: false, error: { code: "E_CLOSE_REFUSED", message: expect.stringContaining("was not opened by this server") } }],
+    ["the browser's last tab", "copy", ["t1"], { ok: false, error: { code: "E_CLOSE_REFUSED", message: expect.stringContaining("is the browser's last tab") } }],
+  ])("%s", async (_case, targetId, tabs, answer) => {
+    const p = project("chrome");
+    tabTargets = tabs.map(tab);
+    cdpTargets = [
+      { id: "web", type: "page", url: "https://example.com/" },
+      { id: "copy", type: "page", url: `chrome-extension://${p.id}/action/index.html` },
+    ];
+
+    backgroundAnswer = () => ({ ok: true, value: "tab" });
+
+    const result = JSON.parse(await open.handler({ projectPath: p.dir, close: true, targetId }));
+
+    expect(result).toMatchObject(answer);
+    expect(browserCalls).toEqual(result.ok ? [["Target.closeTarget", { targetId }]] : []);
+  });
+
+  it("closes a tab it opened by url, and refuses a call that names no tab", async () => {
+    const p = project("chrome");
+    tabTargets = [tab("t1"), tab("t2")];
+    cdpTargets = [{ id: "web", type: "page", url: "https://example.com/" }];
+
+    const opened = JSON.parse(await open.handler({ projectPath: p.dir, url: "https://example.org/", newTab: true }));
+    const closed = JSON.parse(await open.handler({ projectPath: p.dir, close: true, targetId: opened.value.target.targetId }));
+    const neither = JSON.parse(await open.handler({ projectPath: p.dir, close: true }));
+
+    expect(closed).toMatchObject({ ok: true, value: { closed: { targetId: "created", url: "https://example.org/" }, openedBy: "this-server" } });
+    expect(neither).toMatchObject({ ok: false, error: { code: "E_BAD_REQUEST" } });
+  });
+});
+

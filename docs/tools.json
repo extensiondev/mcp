@@ -1853,6 +1853,18 @@
           "description": "Render the surface in a tab: no click, no activeTab; stays open."
         },
         {
+          "name": "close",
+          "type": "boolean",
+          "required": false,
+          "description": "Close the tab named by tab or targetId instead; only one this server opened or a popup or side panel copy."
+        },
+        {
+          "name": "targetId",
+          "type": "string",
+          "required": false,
+          "description": "close: the page targetId."
+        },
+        {
           "name": "observe",
           "type": "boolean | string",
           "required": false,

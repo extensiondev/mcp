@@ -29,6 +29,7 @@ import { ENGINE_4_4_4, compareVersions, resolvedEngineFacts } from "../lib/engin
 import { findSessionInfo } from "../lib/process-manager";
 import { parseFrameObject } from "../lib/frame-json";
 import { surfaceCapture } from "../lib/surface-capture";
+import { closeTab } from "../lib/close-tab";
 import {
   ambiguousSessionRefusal,
   resolveSessionBrowser,
@@ -92,6 +93,7 @@ import {
 export const OVERRIDE_SURFACES = ["newtab", "history", "bookmarks"];
 
 export const renderedTabTargets = new Set<string>();
+export const openedTabTargets = new Set<string>();
 export const renderedGeckoSurfaces = new Map<string, string>();
 const PERSISTENT_WINDOW_SURFACES = ["side-panel"];
 const OPEN_POPUP_READ = `${REAL_POPUP_CLOSES} To read it, call extension_open again with observe: true, which answers its text and a screenshot taken while it is open.`;
@@ -495,6 +497,8 @@ export async function navigateToUrl(
         | undefined;
       navigatedTargetId =
         typeof created?.targetId === "string" ? created.targetId : undefined;
+
+      if (navigatedTargetId) openedTabTargets.add(navigatedTargetId);
 
       openedNewTab = true;
     }
@@ -1330,6 +1334,14 @@ export const schema = {
         description:
           "Render the surface in a tab: no click, no activeTab; stays open.",
       },
+      close: {
+        type: "boolean",
+        description: "Close the tab named by tab or targetId instead; only one this server opened or a popup or side panel copy.",
+      },
+      targetId: {
+        type: "string",
+        description: "close: the page targetId.",
+      },
       observe: OBSERVE_PROPERTY,
       browser: SESSION_BROWSER,
       timeout: CALL_TIMEOUT,
@@ -1628,6 +1640,8 @@ type OpenArgs = ActArgs & {
   newTab?: boolean;
   toolbarClick?: boolean;
   observe?: boolean | string;
+  close?: boolean;
+  targetId?: string;
 };
 
 function observedSurface(surface: string | undefined): string | undefined {
@@ -1734,9 +1748,35 @@ export async function handler(args: OpenArgs): Promise<string> {
   const ambiguous = ambiguousSessionRefusal(schema.name, args.projectPath, args.browser);
   if (ambiguous) return ambiguous;
 
+  if (args.close === true) return closeOpenedTab(args);
+
   const raw = await withActiveTabNote(await openOnce(args), args);
 
   return observeAsked(args.observe).on ? observeOpened(raw, args, resolveSessionBrowser(args.projectPath, args.browser).browser) : raw;
+}
+
+async function closeOpenedTab(args: OpenArgs): Promise<string> {
+  const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+  const extensionId = isChromiumFamily(browser) ? await resolveExtensionId(args.projectPath, browser).catch(() => null) : null;
+  const copyUrls = extensionId
+    ? ["popup", "side-panel"].map((surface) => surfaceDocument(args.projectPath, browser, surface)).filter((doc): doc is string => typeof doc === "string").map((doc) => `chrome-extension://${extensionId}/${doc}`)
+    : [];
+  const raw = await closeTab({
+    projectPath: args.projectPath,
+    browser,
+    tab: args.tab,
+    targetId: args.targetId,
+    openedHere: (id) => renderedTabTargets.has(id) || openedTabTargets.has(id),
+    copyUrls,
+  });
+  const closed = parseFrameObject(raw)?.value?.closed?.targetId;
+
+  if (typeof closed === "string") {
+    renderedTabTargets.delete(closed);
+    openedTabTargets.delete(closed);
+  }
+
+  return raw;
 }
 
 const EXTENSION_SCHEME = /^(chrome|moz|safari-web)-extension:\/\//i;

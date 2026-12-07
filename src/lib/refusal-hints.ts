@@ -36,6 +36,7 @@ export const REFUSAL_HINTS: Record<ErrorCode, string> = {
   E_AUTH_REQUIRED: 'No usable login is stored for this. Sign in with extension_auth_login (action: "login"), then call {command} again.',
   E_BAD_HOST_URL: "Pass host as a full http or https URL of the page that serves the preview.",
   E_BAD_MANIFEST: "Fix manifest.json where error.message points, then confirm with extension_manifest_validate.",
+  E_CLOSE_REFUSED: "Nothing was closed. Ask the person to close that tab, or leave it open.",
   E_BAD_REQUEST: "Nothing ran. Change the argument error.message names and call {command} again.",
   E_BRIDGE: "The extension's bridge did not answer. extension_doctor with the same projectPath says which leg of the session is down.",
   E_BROWSER_EXITED: "The browser is gone. Call extension_dev with replace: true to launch it again; extension_logs_read reads what it wrote first.",

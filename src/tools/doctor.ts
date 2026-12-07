@@ -592,7 +592,7 @@ export async function handler(args: {
           check: "harness-errors",
           status: "warn",
           detail: `${copied.length} distinct error-level log message(s) came from a copy of the popup rendered in a tab, not from the real popup, so they do not count against the extension: a copy counts itself as the active tab, and host calls on it fail there (up to 5 shown): ${copied.join(" | ")}`,
-          remediation: 'Read the real popup with extension_open surface: "popup", toolbarClick: true and observe: true.',
+          remediation: 'Close the copy with extension_open close: true and its targetId (extension_dom_snapshot listTargets: true lists it), and read the real popup with extension_open surface: "popup", toolbarClick: true and observe: true.',
         });
       }
     }

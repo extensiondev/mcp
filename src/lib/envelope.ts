@@ -51,6 +51,7 @@ export type ErrorCode =
   | "E_BUILD_TIMEOUT"
   | "E_CARRIER_IN_DIST"
   | "E_CDP"
+  | "E_CLOSE_REFUSED"
   | "E_CLI"
   | "E_COMPILE"
   | "E_CONFIG"
@@ -171,6 +172,7 @@ export const ERROR_CODES: ErrorCode[] = [
   "E_BUILD_TIMEOUT",
   "E_CARRIER_IN_DIST",
   "E_CDP",
+  "E_CLOSE_REFUSED",
   "E_CLI",
   "E_COMPILE",
   "E_CONFIG",
