@@ -7,7 +7,7 @@
 [hosted-image]: https://img.shields.io/badge/Hosted_server-mcp.extension.dev%2Fmcp-1c1c1e?labelColor=f4f4f5
 [hosted-url]: https://docs.extension.dev/tools/mcp/clients
 
-[![Glama][glama-image]][glama-url] [![Version][npm-version-image]][npm-version-url] [![Downloads][npm-downloads-image]][npm-downloads-url] [![Hosted server][hosted-image]][hosted-url]
+[![Version][npm-version-image]][npm-version-url] [![Downloads][npm-downloads-image]][npm-downloads-url] [![Hosted server][hosted-image]][hosted-url] [![Glama][glama-image]][glama-url]
 
 # extension.dev MCP
 
