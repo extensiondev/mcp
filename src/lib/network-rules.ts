@@ -68,6 +68,7 @@ export function ruleMatches(rule: StubRule, method: string, url: string): boolea
 export function parseStubRule(
   input: StubRuleInput,
   taken: string[],
+  used: string[] = [],
 ): { rule: StubRule } | { problem: string } {
   const url = typeof input.url === "string" ? input.url.trim() : "";
   if (!url) return { problem: 'url is required: the exact URL to answer, or a glob with * and ? such as "https://api.example.com/*".' };
@@ -126,7 +127,9 @@ export function parseStubRule(
   if (id && taken.includes(id)) return { problem: `A rule with id ${JSON.stringify(id)} is already live; clear the rules or pick another id.` };
 
   if (!id) {
-    for (let n = taken.length + 1; !id || taken.includes(id); n += 1) id = `stub-${n}`;
+    const avoid = [...taken, ...used];
+
+    for (let n = 1; !id || avoid.includes(id); n += 1) id = `stub-${n}`;
   }
 
   return { rule: { id, method, url, status, body, contentType, headers, delayMs, passThrough, fail, hits: 0 } };
@@ -141,4 +144,19 @@ export function describeRule(rule: StubRule): string {
       : `answers ${rule.status} ${rule.contentType}${rule.body ? ` (${rule.body.length} characters)` : " with an empty body"}`;
 
   return `${rule.id}: ${rule.method === ANY_METHOD ? "any method on" : rule.method} ${rule.url} ${wait}${outcome}`;
+}
+
+export interface LostRequest {
+  url: string;
+  ruleId: string;
+  delayed: boolean;
+}
+
+export function lostRequestsLine(lost: LostRequest[]): string {
+  const named = [...new Set(lost.map((request) => `${request.ruleId}: ${request.url}`))].slice(0, 3).join(", ");
+  const delayed = lost.some((request) => request.delayed);
+  const why = delayed ? "the page reloaded, navigated or closed while the delay ran" : "the page reloaded, navigated or closed before the rule could answer";
+  const advice = delayed ? " The rule still works: wait out delayMs before reloading, or lower delayMs." : "";
+
+  return `${lost.length} ${delayed ? "delayed " : ""}request(s) were lost: ${why}, so the browser dropped the request and the rule never answered it (${named}).${advice}`;
 }

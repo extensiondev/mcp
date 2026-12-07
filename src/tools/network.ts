@@ -67,10 +67,8 @@ function ruleRow(rule: StubRule): Record<string, unknown> {
     id: rule.id,
     method: rule.method,
     url: rule.url,
-    status: rule.status,
-    contentType: rule.contentType,
-    bodyLength: rule.body.length,
-    ...(Object.keys(rule.headers).length ? { headers: rule.headers } : {}),
+    ...(rule.fail || rule.passThrough ? {} : { status: rule.status, contentType: rule.contentType, bodyLength: rule.body.length }),
+    ...(Object.keys(rule.headers).length && !rule.fail && !rule.passThrough ? { headers: rule.headers } : {}),
     ...(rule.delayMs ? { delayMs: rule.delayMs } : {}),
     ...(rule.passThrough ? { passThrough: true } : {}),
     ...(rule.fail ? { fail: rule.fail } : {}),
@@ -87,6 +85,7 @@ function requestRow(request: StubRequest): Record<string, unknown> {
     ...(request.durationMs !== undefined ? { durationMs: request.durationMs } : {}),
     ...(request.failed ? { failed: request.failed } : {}),
     ...(request.lost ? { lost: true } : {}),
+    ...(request.held ? { held: true } : {}),
     target: request.target,
     ...(request.ruleId ? { ruleId: request.ruleId } : request.checked ? { missed: true } : {}),
     atMs: request.at,
@@ -213,7 +212,8 @@ export async function handler(args: {
       });
     }
 
-    const hit = session.requests.filter((request) => request.ruleId !== null).length;
+    const hit = session.requests.filter((request) => request.ruleId !== null && !request.held && !request.lost).length;
+    const held = session.requests.filter((request) => request.held).length;
     const missed = session.requests.filter((request) => request.ruleId === null && request.checked).length;
     const total = session.requests.length;
     const filter = args.url ?? "";
@@ -236,7 +236,7 @@ export async function handler(args: {
     const ruleLine =
       hit + missed === 0 && session.rules.length === 0
         ? "No stub rule was live while they were made, so each reached its real server."
-        : `${hit} were answered by a rule and ${missed} reached their real server while a rule was live (marked missed). ${
+        : `${hit} were answered by a rule${held ? `, ${held} are held by a delay rule (marked held)` : ""} and ${missed} reached their real server while a rule was live (marked missed). ${
             unhit.length
               ? `Rule(s) ${unhit.map((rule) => rule.id).join(", ")} answered nothing yet: a request made before the rule, startup included, was not covered (extension_reload replays the background's startup under the rules), and a missed row with a near URL means the pattern does not match it.`
               : session.rules.length
@@ -250,7 +250,7 @@ export async function handler(args: {
       status: "requests-read",
       value: {
         browser,
-        counts: { total, hit, missed, ...(session.dropped ? { dropped: session.dropped } : {}) },
+        counts: { total, hit, ...(held ? { held } : {}), missed, ...(session.dropped ? { dropped: session.dropped } : {}) },
         requests: shown.map(requestRow),
         ...(filter ? { matched: matching.length } : {}),
         ...(cut ? { offset: from, leftOut: matching.length - shown.length } : {}),
@@ -304,7 +304,7 @@ export async function handler(args: {
 
   if (!isChromiumFamily(browser)) return engineRefusal(browser);
 
-  const parsed = parseStubRule(args, session ? session.rules.map((rule) => rule.id) : []);
+  const parsed = parseStubRule(args, session ? session.rules.map((rule) => rule.id) : [], session?.ids);
 
   if ("problem" in parsed) {
     return refusal("bad-request", "E_BAD_REQUEST", parsed.problem, 'Call extension_network_stub {action: "add", url, status, json} again with the field fixed.', { browser });

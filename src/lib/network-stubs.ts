@@ -9,10 +9,10 @@
 import path from "node:path";
 
 import { CDPClient } from "./cdp";
-import { MAX_DELAY_MS, STUB_FAILS, describeRule, parseStubRule, patternMatches, ruleMatches, type StubFail, type StubRule, type StubRuleInput } from "./network-rules";
+import { MAX_DELAY_MS, STUB_FAILS, describeRule, lostRequestsLine, parseStubRule, patternMatches, ruleMatches, type LostRequest, type StubFail, type StubRule, type StubRuleInput } from "./network-rules";
 
-export { MAX_DELAY_MS, STUB_FAILS, describeRule, parseStubRule, patternMatches, ruleMatches };
-export type { StubFail, StubRule, StubRuleInput };
+export { MAX_DELAY_MS, STUB_FAILS, describeRule, lostRequestsLine, parseStubRule, patternMatches, ruleMatches };
+export type { LostRequest, StubFail, StubRule, StubRuleInput };
 
 export interface StubLink {
   sendCommand(
@@ -40,7 +40,9 @@ export interface StubRequest {
   durationMs?: number;
   failed?: string;
   lost?: boolean;
+  held?: boolean;
 }
+
 
 interface Recorded extends StubRequest {
   key: string;
@@ -61,7 +63,6 @@ export const stubLinks = {
   },
 };
 
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function responseHeaders(rule: StubRule): Array<{ name: string; value: string }> {
   const sent = Object.entries(rule.headers).map(([name, value]) => ({ name, value }));
@@ -79,7 +80,9 @@ export class StubSession {
   readonly enableErrors: string[] = [];
   readonly startedAt = Date.now();
   dropped = 0;
-  readonly lost: string[] = [];
+  private readonly lostRequests: LostRequest[] = [];
+  private readonly usedIds = new Set<string>();
+  private readonly holds = new Map<string, Set<() => void>>();
   private readonly targets = new Map<string, { type: string; url: string }>();
   private readonly byKey = new Map<string, Recorded>();
   private unsubscribe: (() => void) | null = null;
@@ -94,6 +97,41 @@ export class StubSession {
 
   get live(): boolean {
     return !this.closed;
+  }
+
+  get lost(): LostRequest[] {
+    return this.lostRequests.filter((request) => this.rules.some((rule) => rule.id === request.ruleId));
+  }
+
+  get ids(): string[] {
+    return [...this.usedIds];
+  }
+
+  private hold(rule: StubRule): Promise<boolean> {
+    return new Promise((resolve) => {
+      const waiting = this.holds.get(rule.id) ?? new Set<() => void>();
+      let settled = false;
+
+      const settle = (kept: boolean) => {
+        if (settled) return;
+
+        settled = true;
+        resolve(kept);
+      };
+
+      const release = () => {
+        waiting.delete(release);
+        settle(false);
+      };
+
+      setTimeout(() => {
+        waiting.delete(release);
+        settle(this.rules.includes(rule));
+      }, rule.delayMs);
+
+      waiting.add(release);
+      this.holds.set(rule.id, waiting);
+    });
   }
 
   async start(): Promise<void> {
@@ -270,18 +308,31 @@ export class StubSession {
 
       try {
         if (rule) {
-          rule.hits += 1;
           const entry = this.byKey.get(key);
           if (entry && entry.ruleId === null) entry.ruleId = rule.id;
 
-          if (rule.delayMs) await pause(rule.delayMs);
+          if (rule.delayMs) {
+            if (entry) entry.held = true;
 
-          if (this.closed) return;
+            const kept = await this.hold(rule);
 
-          if (rule.delayMs && (!this.targets.has(sessionId) || entry?.failed)) {
-            this.markLost(key, url);
+            if (entry) delete entry.held;
 
-            return;
+            if (this.closed) return;
+
+            if (!this.targets.has(sessionId) || entry?.failed) {
+              if (kept) this.markLost(key, url, rule);
+
+              return;
+            }
+
+            if (!kept) {
+              if (entry) entry.ruleId = null;
+
+              await this.session(sessionId, "Fetch.continueRequest", { requestId });
+
+              return;
+            }
           }
 
           if (rule.fail) {
@@ -296,27 +347,36 @@ export class StubSession {
               body: Buffer.from(rule.body, "utf8").toString("base64"),
             });
           }
+
+          rule.hits += 1;
         } else {
           await this.session(sessionId, "Fetch.continueRequest", { requestId });
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
 
-        if (LOST_REQUEST.test(message)) this.markLost(key, url);
-        else this.enableErrors.push(`${url}: ${message}`);
+        if (!LOST_REQUEST.test(message)) this.enableErrors.push(`${url}: ${message}`);
+        else if (rule) this.markLost(key, url, rule);
       }
     }
   }
 
-  private markLost(key: string, url: string): void {
+  private markLost(key: string, url: string, rule: StubRule): void {
     const entry = this.byKey.get(key);
     if (entry) entry.lost = true;
 
-    this.lost.push(url);
+    this.lostRequests.push({ url, ruleId: rule.id, delayed: rule.delayMs > 0 });
+  }
+
+  private release(id: string): void {
+    for (const release of [...(this.holds.get(id) ?? [])]) release();
+
+    this.holds.delete(id);
   }
 
   async add(rule: StubRule): Promise<void> {
     this.rules.push(rule);
+    this.usedIds.add(rule.id);
     await this.rearm();
   }
 
@@ -326,6 +386,7 @@ export class StubSession {
     if (at < 0) return false;
 
     this.rules.splice(at, 1);
+    this.release(id);
     await this.rearm();
 
     return true;
@@ -333,10 +394,12 @@ export class StubSession {
 
   async clear(): Promise<number> {
     const cleared = this.rules.length;
+    const ids = this.rules.map((rule) => rule.id);
     this.rules.splice(0);
+    for (const id of ids) this.release(id);
     this.requests.splice(0);
     this.byKey.clear();
-    this.lost.splice(0);
+    this.lostRequests.splice(0);
     this.dropped = 0;
     await this.rearm();
 
@@ -446,8 +509,4 @@ export function stubbedReadWarning(name: string, args: Record<string, unknown>):
   if (!answering) return `${rules} network delay rule(s) from extension_network_stub are live on the ${browsers} session (${hits} request(s) slowed so far): what this read shows came from the real server, later than it would have. extension_network_read {action: "requests"} has the timings; extension_network_stub {action: "clear"} takes them down.${tail}`;
 
   return `${rules} network stub rule(s) from extension_network_stub are live on the ${browsers} session (${hits} request(s) answered by them so far), so what this read shows may come from a stub, not the real server. extension_network_read {action: "requests"} says which requests hit one; {action: "clear"} takes them down.${tail}`;
-}
-
-export function lostRequestsLine(lost: string[]): string {
-  return `${lost.length} delayed request(s) were lost: the page reloaded, navigated or closed while the delay ran, so the browser dropped the request and the rule never answered it (${[...new Set(lost)].slice(0, 3).join(", ")}). The rule still works: wait out delayMs before reloading, or lower delayMs.`;
 }

@@ -329,26 +329,13 @@ describe("1555: extension_network_read records every request with no rule live",
 });
 
 describe("1556: a rule can slow a request, pass it through, or fail it with no response", () => {
-  it("waits delayMs before the stubbed answer", async () => {
-    await call({ action: "add", url: "https://api.example.com/*", status: 503, delayMs: 60 });
-    await attach("tab", "page", "https://example.com/", false);
-
-    await paused("tab", "r1", "GET", "https://api.example.com/items");
-    expect(link.of("Fetch.fulfillRequest")).toHaveLength(0);
-
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    expect(link.of("Fetch.fulfillRequest")[0]?.params).toMatchObject({ requestId: "r1", responseCode: 503 });
-  });
-
   it("delays then continues a passThrough rule to the real server, and the read warning says the answer is real", async () => {
     const added = await call({ action: "add", url: "https://example.com/", passThrough: true, delayMs: 30 });
     expect(added.value.rule).toMatchObject({ delayMs: 30, passThrough: true });
     expect(added.hint).toContain("after 30 ms reaches its real server");
     await attach("tab", "page", "https://example.com/", false);
-
     await paused("tab", "r1", "GET", "https://example.com/");
     await new Promise((resolve) => setTimeout(resolve, 50));
-
     expect(link.of("Fetch.fulfillRequest")).toHaveLength(0);
     expect(link.of("Fetch.continueRequest").map((entry) => entry.params)).toEqual([{ requestId: "r1" }]);
     expect(stubbedReadWarning("extension_dom_snapshot", { projectPath: project })).toContain("came from the real server, later");
@@ -379,17 +366,24 @@ describe("1556: a rule can slow a request, pass it through, or fail it with no r
     expect(stubbedReadWarning("extension_dom_snapshot", { projectPath: project })).toContain("1 delayed request(s) were lost");
   });
 
-  it("1652: does not continue a delayed request the browser canceled while the delay ran", async () => {
-    await call({ action: "add", url: "https://api.example.com/*", status: 503, delayMs: 30 });
+  it("1663: counts a held request as held, releases it and its lost lines when the rule is cleared, and never reuses its id", async () => {
+    await call({ action: "add", url: "https://example.com/", passThrough: true, delayMs: 5_000 });
+    await call({ action: "add", url: "https://api.example.com/*", status: 503, delayMs: 20 });
     await attach("tab", "page", "https://example.com/", false);
-
-    await paused("tab", "r1", "GET", "https://api.example.com/items");
-    await link.emit({ method: "Network.loadingFailed", sessionId: "tab", params: { requestId: "net-r1", errorText: "net::ERR_ABORTED", canceled: true } });
-    await new Promise((resolve) => setTimeout(resolve, 50));
-
-    expect(link.of("Fetch.fulfillRequest")).toHaveLength(0);
-    const read = await call({ action: "requests" });
-    expect(read.value.requests[0]).toMatchObject({ failed: "net::ERR_ABORTED", lost: true });
+    await paused("tab", "r1", "GET", "https://example.com/");
+    await paused("tab", "r2", "GET", "https://api.example.com/items");
+    await paused("tab", "r3", "GET", "https://api.example.com/more");
+    await link.emit({ method: "Network.loadingFailed", sessionId: "tab", params: { requestId: "net-r2", errorText: "net::ERR_ABORTED", canceled: true } });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const holding = await call({ action: "requests" });
+    expect([holding.value.counts, holding.value.requests[1]]).toMatchObject([{ hit: 1, held: 1 }, { failed: "net::ERR_ABORTED", lost: true }]);
+    expect(link.of("Fetch.fulfillRequest").map((entry) => entry.params)).toEqual([expect.objectContaining({ requestId: "r3", responseCode: 503 })]);
+    expect(holding.hint).toContain("Rule(s) stub-1 answered nothing yet");
+    expect(stubbedReadWarning("extension_dom_snapshot", { projectPath: project })).toContain("(stub-2: https://api.example.com/items)");
+    for (const ruleId of ["stub-1", "stub-2"]) await call({ action: "clear", ruleId });
+    expect(link.of("Fetch.continueRequest").map((entry) => entry.params)).toEqual([{ requestId: "r1" }]);
+    expect((await call({ action: "add", url: "https://example.com/", fail: "offline" })).value.rule.id).toBe("stub-3");
+    expect(stubbedReadWarning("extension_dom_snapshot", { projectPath: project })).not.toContain("lost");
   });
 
   it.each([
@@ -397,9 +391,9 @@ describe("1556: a rule can slow a request, pass it through, or fail it with no r
     ["timed-out", "TimedOut"],
     ["offline", "InternetDisconnected"],
   ])("fails a request with no response for fail %s", async (fail, errorReason) => {
-    await call({ action: "add", url: "*", fail });
+    const added = await call({ action: "add", url: "*", fail });
+    expect(added.value.rule).toEqual({ id: "stub-1", method: "ANY", url: "*", fail, hits: 0 });
     await attach("tab", "page", "https://example.com/", false);
-
     await paused("tab", "r1", "GET", "https://example.com/");
 
     expect(link.of("Fetch.failRequest").map((entry) => entry.params)).toEqual([{ requestId: "r1", errorReason }]);
