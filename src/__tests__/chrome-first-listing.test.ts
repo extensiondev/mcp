@@ -298,8 +298,20 @@ describe("the guided Chrome first listing answer", () => {
     const finished = liveRun("extensiondev/extension-dev-tools")!;
 
     finished.progress.finished = true;
+    finished.progress.missing = ["Data usage disclosures on Privacy: yours to answer"];
+
+    const open = JSON.parse((await guideChromeListing(sheetAnswer("first-submission-to-do"), {}, runtime(launches, tmp), deps))!);
+
+    expect(open.value.progress.checklist).toEqual(["Data usage disclosures on Privacy: yours to answer", expect.stringMatching(/^Submit for review: extension_approvals_request /)]);
+    expect(open.value.sayToPerson).toMatch(/^The Chrome draft is filled and saved, and it stays a draft;/);
+
+    finished.progress.missing = [];
+    finished.progress.filled = ["Data usage disclosures, answered on the page (Privacy)"];
 
     const after = JSON.parse((await guideChromeListing(sheetAnswer("first-submission-to-do"), {}, runtime(launches, tmp), deps))!);
+
+    expect(after.value.progress).toMatchObject({ filled: ["Data usage disclosures, answered on the page (Privacy)"], checklist: [expect.stringMatching(/^Submit for review: extension_approvals_request /)] });
+    expect(after.value.sayToPerson).toMatch(/ready for review; the one step left is the approval-gated publish call\.$/);
 
     expect(launches).toHaveLength(1);
     expect(after.value.nextStep).toMatchObject({ kind: "publish", say: expect.stringMatching(/^Submit for review: extension_approvals_request \{act: "extension_submit", args: \{action: "publish", project: "extensiondev\/extension-dev-tools", browsers: \["chrome"\]\}\}/) });

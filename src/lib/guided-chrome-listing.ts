@@ -277,12 +277,13 @@ function progressOf(run: ChromeRun): Record<string, unknown> {
     done: progress.done,
     filled: progress.filled,
     ...(run.plan.locales.length ? { languages: run.plan.locales.map((row) => progress.languages.find((done) => done.locale === row.locale)?.line ?? `${row.locale}: waiting for the default language's Store listing to be saved`) } : {}),
-    checklist: progress.missing,
+    checklist: progress.finished ? [...progress.missing, submitRow(run)] : progress.missing,
     notes: run.plan.notes,
   };
 }
 
 function lineOf(run: ChromeRun): string {
+  if (run.progress.finished && !run.progress.missing.length) return "The Chrome draft is filled, saved and every line is answered, so it is ready for review; the one step left is the approval-gated publish call.";
   if (run.progress.finished) return "The Chrome draft is filled and saved, and it stays a draft; the panel's checklist names what is left.";
   if (run.progress.running) return "The panel on the dashboard is filling the listing.";
 
