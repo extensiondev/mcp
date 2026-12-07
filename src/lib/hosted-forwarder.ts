@@ -86,6 +86,7 @@ export interface ForwarderDeps {
   storedLogins?: (api?: string) => StoredLogin[];
   guideStoreConnect?: (result: string, args: Args) => Promise<string>;
   guideFirstListing?: (result: string, args: Args) => Promise<string | null>;
+  chromeFillEnded?: (project: string) => boolean;
 }
 
 interface ForwardRule {
@@ -305,7 +306,13 @@ interface ListingFill {
   blocked?: BlockedRow[];
 }
 
-async function guidedFillOf(call: LaneCall, args: Args, store: "chrome" | "edge", project: string): Promise<ListingFill | null> {
+function chromeFillEnded(project: string, deps: ForwarderDeps): boolean {
+  const ended = deps.chromeFillEnded ?? (registeredKernelHooks().includes("chromeFillEnded") ? kernelHook("chromeFillEnded") : undefined);
+
+  return Boolean(ended?.(project));
+}
+
+async function guidedFillOf(call: LaneCall, args: Args, store: "chrome" | "edge", project: string, deps: ForwarderDeps): Promise<ListingFill | null> {
   const ask: Args = { action: "first-submission", store, project, waitSeconds: 0, ...(text(args.api) ? { api: text(args.api) } : {}) };
   const read = await askLane({ ...call, reads: true, key: crypto.randomBytes(24).toString("base64url"), sent: hostedArgs(ask, sentFactsOf(call.sent), call.session.resource) });
   if (read.kind !== "answer") return null;
@@ -322,9 +329,10 @@ async function guidedFillOf(call: LaneCall, args: Args, store: "chrome" | "edge"
     return note ? { hint: note, guidedFill: { opened: false, note }, ...(blocked.length ? { blocked } : {}) } : null;
   }
 
-  const step = guidedWindowStep(store, { project, ...(store === "chrome" ? { replace: true, live: chromeItemLive(laneStatus(sheet), sheetValue) } : {}) });
+  const replace = store === "chrome" && chromeFillEnded(project, deps);
+  const step = guidedWindowStep(store, { project, ...(store === "chrome" ? { replace, live: chromeItemLive(laneStatus(sheet), sheetValue) } : {}) });
 
-  return { step, guidedFill: { opened: false, nextCall: guidedWindowCall(store, project, store === "chrome") } };
+  return { step, guidedFill: { opened: false, nextCall: guidedWindowCall(store, project, replace) } };
 }
 
 /* @invariant SYNC-LISTING WRITES THE LISTING AND OPENS NOTHING (MCP ledgers
@@ -350,7 +358,7 @@ async function guidedListingFill(call: LaneCall, args: Args, shown: Args, deps: 
   const fills: Partial<Record<WindowStore, ListingFill>> = {};
 
   for (const store of storesToFill(value)) {
-    const fill = await guidedFillOf(call, args, store, project);
+    const fill = await guidedFillOf(call, args, store, project, deps);
     if (fill) fills[store] = fill;
   }
 

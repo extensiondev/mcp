@@ -49,6 +49,7 @@ export interface KernelHooks {
   approvalState(): ApprovalState;
   guideStoreConnect?(result: string, args: Args): Promise<string>;
   guideFirstListing?(result: string, args: Args): Promise<string | null>;
+  chromeFillEnded?(project: string): boolean;
   readerClock?(): ReaderClock;
   callerLane?(): CallerLane;
 }

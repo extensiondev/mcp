@@ -127,6 +127,12 @@ export function liveRun(slug: string): ChromeRun | null {
   return runs.get(slug)?.run ?? null;
 }
 
+export function chromeFillEnded(slug: string): boolean {
+  const progress = liveRun(slug)?.progress;
+
+  return Boolean(progress && !progress.running && (progress.finished || progress.newPressed || progress.tried.length > 0 || progress.done.length > 0));
+}
+
 export function watchChromeListing(args: { slug: string; plan: ChromePlan; profileDir: string; save?: ItemSave; minutes?: number; driver?: ChromeDriver; proc?: GuidedProcess; source?: string | null }): ChromeRun | null {
   const source = args.source === undefined ? panelSource() : args.source;
 

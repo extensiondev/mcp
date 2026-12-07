@@ -196,12 +196,13 @@ describe("the forwarder", () => {
     const ask = async () => JSON.parse(await forwardCall("extension_submit", { action: "sync-listing", browsers: ["chrome", "firefox"], projectPath: project }, async () => "local", { ...FORWARDING, platform: "darwin", guideFirstListing }));
 
     const out = await ask();
-    const CALL = 'extension_submit {action: "first-submission", store: "chrome", project: "acme/web", replace: true}';
+    const CALL = 'extension_submit {action: "first-submission", store: "chrome", project: "acme/web"}';
 
     expect(out.status).toBe("listing-partly-synced");
     expect(out.value.notSynced[0]).toEqual({ ...gap, guidedFill: { opened: false, nextCall: CALL } });
     expect(out.value.nextStep).toEqual({ kind: "dashboard", say: "Say value.sayToPerson to the person, then make the calls it names, in its order.", url: null });
     expect(out.value.sayToPerson).toContain(`${CALL} opens the guided Chrome Web Store window, which creates the item`);
+    expect(JSON.stringify(out)).not.toContain("replace: true");
     expect(JSON.stringify(out).split("which creates the item")).toHaveLength(2);
     expect(out.hint).toBe("No window was opened. Follow value.nextStep. Not synced to chrome: one field.");
     expect(lane()[1]!.body.args).toMatchObject({ action: "first-submission", store: "chrome", project: "acme/web" });
@@ -221,6 +222,12 @@ describe("the forwarder", () => {
       expect(served.value.sayToPerson).not.toMatch(/creates the item|Unlisted/);
     }
 
+    stubLane([synced(), sheet("first-submission-to-do")]);
+    const ended = JSON.parse(await forwardCall("extension_submit", { action: "sync-listing", browsers: ["chrome", "firefox"], projectPath: project }, async () => "local", { ...FORWARDING, platform: "darwin", guideFirstListing, chromeFillEnded: (slug) => slug === "acme/web" }));
+    const AGAIN = 'extension_submit {action: "first-submission", store: "chrome", project: "acme/web", replace: true}';
+
+    expect(ended.value.notSynced[0].guidedFill.nextCall).toBe(AGAIN);
+    expect(ended.value.sayToPerson).toContain(`${AGAIN} opens the guided Chrome Web Store window`);
     expect(handed).toEqual([]);
 
     const FACTS = "extension_submit on the hosted lane needs the facts the local half reads (args.local.facts); none were sent.";
