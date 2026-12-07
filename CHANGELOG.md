@@ -10,6 +10,7 @@
 - A toolbar click whose `openPanelOnActionClick` opens or closes the side panel answers `triggered: "sidePanel"` with the panel's `target`, or `closed: true`, even when the manifest also declares a popup. It used to wait for a popup that never opened and warn that none was open.
 - `extension_dev` and `extension_start` pass on the engine's launch warnings in `warnings`: which themes it left out when a browser applies only one, a browser that loads no themes, and companions the browser did not load.
 - `extension_build` reads the folder each live session serves from `ready.json` and refuses only when the build would write over, into or around it. That includes an `outDir` a session serves, which it used to write over.
+- `extension_auth_read` answers `value.renews`: `false` for a login stored on this machine, which ends at `expiresAt`, and `true` for a hosted connection whose client renews its token. A hosted connection says so first in its hint instead of a warning.
 
 ## 12.2.0
 

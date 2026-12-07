@@ -94,6 +94,7 @@ describe("extension_auth status asks the server who the token is", () => {
     );
 
     expect(result.value.tokenCheck.live).toBe(false);
+    expect(result.value.renews).toBe(false);
     expect(JSON.stringify(result)).not.toMatch(/is live there/);
     expect(JSON.stringify(result)).toMatch(/does not report it live/);
     expect(result.warnings.join("\n")).toMatch(/resolves this token to acme\/other-widget, not to the acme\/widget/);

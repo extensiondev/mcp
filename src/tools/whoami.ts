@@ -16,6 +16,7 @@ import {
   type CredentialSelector,
   type StoredCredentials,
 } from "../lib/credentials";
+import { consoleBase, consoleProjectUrl } from "../lib/console-urls";
 import { envelope } from "../lib/envelope";
 import { AUTH_LOCAL } from "./auth-local";
 import { readTokenClaims, type ResolvedCredential } from "../lib/credential-source";
@@ -341,6 +342,7 @@ export async function readIdentityWith(local: AuthLocal, deps?: {
         : null,
       expiresInSeconds: creds.expiresAt ? creds.expiresAt - now : null,
       expired,
+      renews: false,
       tokenCheck: server.value,
       ...(wanted ? {} : { logins, ...(expiredLogins ? { expiredLogins } : {}) }),
     },
@@ -382,6 +384,12 @@ function connectionIdentity(args: {
         : check.kind === "unavailable"
           ? `extension.dev could not confirm this token (${check.detail}).`
           : "";
+  const renews = !expired && check.kind !== "refused";
+  const project = projects[0]?.split("/")[1];
+  const connectedApps = project ? consoleProjectUrl({ workspace: creds.workspaceSlug, project }, "settings/connected-apps", creds.api) : consoleBase(creds.api);
+  const staysSignedIn = renews
+    ? `This connection stays signed in: your MCP client renews its token on its own, so value.expiresAt is when the current token is replaced, not when the connection ends; it ends only when revoked under the project's Settings, Connected apps (${connectedApps}) or left unused.`
+    : "";
   const identity = expired
     ? "This connection's token has expired. Sign in again from your MCP client."
     : `Signed in as ${who} through this connection's OAuth token, which covers ${covers}; each tool takes \`project\` to name the one it acts on.`;
@@ -397,10 +405,11 @@ function connectionIdentity(args: {
       expiresAt: creds.expiresAt ? new Date(creds.expiresAt * 1000).toISOString() : null,
       expiresInSeconds: creds.expiresAt ? creds.expiresAt - now : null,
       expired,
+      renews,
       tokenCheck: server.value,
     },
-    hint: [identity, verdict].filter(Boolean).join(" "),
-    warnings: [tokenTtlNote(creds.workspaceSlug, projects[0]?.split("/")[1], creds.api, creds.expiresAt)],
+    hint: [staysSignedIn, identity, verdict].filter(Boolean).join(" "),
+    warnings: [],
   });
 }
 
