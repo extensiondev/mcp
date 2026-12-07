@@ -1,13 +1,13 @@
+[npm-version-image]: https://img.shields.io/npm/v/%40extension.dev%2Fmcp.svg?labelColor=f4f4f5&color=1c1c1e
+[npm-version-url]: https://www.npmjs.com/package/@extension.dev/mcp
 [npm-downloads-image]: https://img.shields.io/npm/dm/%40extension.dev%2Fmcp.svg?labelColor=f4f4f5&color=1c1c1e
 [npm-downloads-url]: https://www.npmjs.com/package/@extension.dev/mcp
-[discord-image]: https://img.shields.io/discord/1253608412890271755?label=Discord&logo=discord&style=flat&labelColor=f4f4f5&color=1c1c1e&logoColor=1c1c1e
-[discord-url]: https://discord.gg/BRqbPDfPxb
 [glama-image]: https://glama.ai/mcp/servers/extensiondev/mcp/badges/score.svg
 [glama-url]: https://glama.ai/mcp/servers/extensiondev/mcp
 [hosted-image]: https://img.shields.io/badge/Hosted_server-mcp.extension.dev%2Fmcp-1c1c1e?labelColor=f4f4f5
 [hosted-url]: https://docs.extension.dev/tools/mcp/clients
 
-[![Downloads][npm-downloads-image]][npm-downloads-url] [![Discord][discord-image]][discord-url] [![Glama][glama-image]][glama-url] [![Hosted server][hosted-image]][hosted-url]
+[![Hosted server][hosted-image]][hosted-url] [![Version][npm-version-image]][npm-version-url] [![Downloads][npm-downloads-image]][npm-downloads-url] [![Glama][glama-image]][glama-url]
 
 # extension.dev MCP
 
