@@ -73,14 +73,14 @@ describe("the README setup is generated from src/clients", () => {
 describe("the README tables state what the repository's own data says", () => {
   const readme = fs.readFileSync(readmePath, "utf8");
 
-  it("badges the hosted server the recipes connect, the npm version and downloads and the Glama listing, above the title", () => {
+  it("badges the Glama listing, the npm version and downloads and the hosted server the recipes connect, above the title", () => {
     const server = JSON.parse(fs.readFileSync(path.resolve(path.dirname(readmePath), "server.json"), "utf8")) as { remotes: Array<{ url: string }> };
     const lines = readme.split("\n");
     const title = lines.findIndex((line) => line.startsWith("# "));
     const badges = lines.slice(0, title).reverse().find((line) => line.startsWith("[!["))!;
 
     expect(lines[title]).toBe("# extension.dev MCP");
-    expect(badges).toBe("[![Hosted server][hosted-image]][hosted-url] [![Version][npm-version-image]][npm-version-url] [![Downloads][npm-downloads-image]][npm-downloads-url] [![Glama][glama-image]][glama-url]");
+    expect(badges).toBe("[![Glama][glama-image]][glama-url] [![Version][npm-version-image]][npm-version-url] [![Downloads][npm-downloads-image]][npm-downloads-url] [![Hosted server][hosted-image]][hosted-url]");
     expect(readme).toContain("[glama-url]: https://glama.ai/mcp/servers/extensiondev/mcp\n");
     expect(readme).toContain(`[hosted-image]: https://img.shields.io/badge/Hosted_server-${encodeURIComponent(new URL(server.remotes[0]!.url).host + new URL(server.remotes[0]!.url).pathname)}-`);
   });
