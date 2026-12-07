@@ -1311,7 +1311,7 @@ export const schema = {
         type: "boolean",
         default: false,
         description:
-          "Raise the tab; only for a page the person must act on.",
+          "Raise the tab (with toolbarClick: the window, before the click); only for a page the person must act on.",
       },
       newTab: {
         type: "boolean",
@@ -1824,7 +1824,7 @@ async function openOnce(args: OpenArgs): Promise<string> {
   if (args.toolbarClick === true && (args.surface === "popup" || args.surface === "action")) {
     if (args.tab !== undefined && !isTabId(args.tab)) return tabIdRefusal(args.tab);
 
-    return simulateToolbarClick(args.projectPath, browser, await resolveExtensionId(args.projectPath, browser).catch(() => null), args.tab);
+    return simulateToolbarClick(args.projectPath, browser, await resolveExtensionId(args.projectPath, browser).catch(() => null), args.tab, true, args.foreground === true);
   }
 
   if (typeof args.menuItemId === "string" && args.menuItemId.length > 0) {

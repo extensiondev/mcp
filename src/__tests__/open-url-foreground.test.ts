@@ -30,7 +30,16 @@ vi.mock("../lib/cdp-port", async (importOriginal) => {
 });
 
 let frontmost: { app: string; pid: number | null } | { unavailable: string } = { app: "Google Chrome", pid: 4242 };
-vi.mock("../lib/frontmost-window", () => ({ readFrontmostApp: () => frontmost }));
+let activation: (pid: number) => { activated: true } | { failed: string } = () => ({ failed: "not asked" });
+const activations: number[] = [];
+vi.mock("../lib/frontmost-window", () => ({
+  readFrontmostApp: () => frontmost,
+  activateAppByPid: (pid: number) => {
+    activations.push(pid);
+
+    return activation(pid);
+  },
+}));
 
 let cdpTargets: Array<{ id: string; type: string; url: string; title?: string }> = [];
 const commands: Array<{ method: string; params: Record<string, unknown>; sessionId?: string }> = [];
@@ -79,6 +88,8 @@ vi.mock("../lib/cdp", () => {
 });
 
 const open = await import("../tools/open");
+const { CDPClient } = await import("../lib/cdp");
+const { raiseSessionWindow } = await import("../lib/tab-foreground");
 
 const dirs: string[] = [];
 
@@ -109,6 +120,8 @@ afterEach(() => {
   refuse = new Set();
   shown = new Set();
   frontmost = { app: "Google Chrome", pid: 4242 };
+  activations.length = 0;
+  activation = () => ({ failed: "not asked" });
   vi.unstubAllEnvs();
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
@@ -238,5 +251,41 @@ describe("extension_open foreground: true brings a page the person must act on f
     expect(described.default).toBe(false);
     expect(described.description).toContain("must act on");
     expect(open.schema.description).toContain("opens in a background tab");
+  });
+});
+
+describe("raiseSessionWindow activates this session's own browser process on macOS when the raise left another app in front", () => {
+  it("activates the session's pid, never a name, and confirms it is frontmost", async () => {
+    frontmost = { app: "Cursor", pid: 681 };
+
+    activation = (pid) => {
+      frontmost = { app: "Google Chrome for Testing", pid };
+
+      return { activated: true };
+    };
+
+    const raised = await raiseSessionWindow(new CDPClient(), "tab", { headless: false, browserPid: 4242, platform: "darwin" });
+
+    expect(sent("Target.activateTarget")).toHaveLength(1);
+    expect(sent("Page.bringToFront")).toHaveLength(1);
+    expect(activations).toEqual([4242]);
+    expect(raised).toEqual({ requested: true, activated: true, windowRaised: true, appActivated: { pid: 4242 } });
+  });
+
+  it("names the failed activation, and activates nothing off macOS, in a headless session or without a recorded pid", async () => {
+    frontmost = { app: "Cursor", pid: 681 };
+    activation = () => ({ failed: "macOS refused to activate the app of pid 4242" });
+
+    const refused = await raiseSessionWindow(new CDPClient(), "tab", { headless: false, browserPid: 4242, platform: "darwin" });
+
+    expect(refused.windowRaised).toBe(false);
+    expect(refused.reason).toContain("activating the browser's app (pid 4242) failed: macOS refused to activate the app of pid 4242");
+
+    activations.length = 0;
+    await raiseSessionWindow(new CDPClient(), "tab", { headless: false, browserPid: 4242, platform: "linux" });
+    await raiseSessionWindow(new CDPClient(), "tab", { headless: true, browserPid: 4242, platform: "darwin" });
+    await raiseSessionWindow(new CDPClient(), "tab", { headless: false, browserPid: null, platform: "darwin" });
+
+    expect(activations).toEqual([]);
   });
 });

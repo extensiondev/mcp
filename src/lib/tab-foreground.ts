@@ -7,13 +7,15 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import fs from "node:fs";
+import { setTimeout as sleep } from "node:timers/promises";
 
-import { readFrontmostApp } from "./frontmost-window";
+import { activateAppByPid, readFrontmostApp } from "./frontmost-window";
 import { readyContractPath } from "./session-paths";
 
 import type { CDPClient } from "./cdp";
 
 const FOREGROUND_COMMAND_MS = 3_000;
+const APP_ACTIVATION_SETTLE_MS = 250;
 
 const BROWSER_APP = /chrome|chromium|edge|brave|opera|vivaldi|yandex|arc|firefox|librewolf|waterfox/i;
 
@@ -25,6 +27,7 @@ export interface Foreground {
   windowRaised: WindowRaised;
   reason?: string;
   frontmost?: { app: string; pid: number | null };
+  appActivated?: { pid: number };
 }
 
 const FOREGROUND_TRUSTED_MS = 120_000;
@@ -127,6 +130,44 @@ export async function bringTabForward(
     windowRaised,
     ...(reasons.length > 0 ? { reason: reasons.join("; ") } : {}),
   };
+}
+
+export async function raiseSessionWindow(
+  cdp: Pick<CDPClient, "sendCommand" | "attachToTarget">,
+  targetId: string,
+  context: { headless: boolean; browserPid: number | null; platform?: NodeJS.Platform },
+): Promise<Foreground> {
+  const forward = await bringTabForward(cdp, targetId);
+  const platform = context.platform ?? process.platform;
+
+  if (context.headless || platform !== "darwin" || !forward.activated || context.browserPid === null) return confirmWindowRaised(forward, context);
+
+  const front = readFrontmostApp(platform);
+  if (!("unavailable" in front) && front.pid === context.browserPid) return confirmWindowRaised({ ...forward, windowRaised: true }, context);
+
+  const activation = activateAppByPid(context.browserPid, platform);
+
+  if ("failed" in activation) {
+    return confirmWindowRaised({ ...forward, reason: withReason(forward, `activating the browser's app (pid ${context.browserPid}) failed: ${activation.failed}`) }, context);
+  }
+
+  await sleep(APP_ACTIVATION_SETTLE_MS);
+
+  return confirmWindowRaised({ ...forward, windowRaised: true, appActivated: { pid: context.browserPid } }, context);
+}
+
+export function toolbarRaiseSentence(foreground: Foreground): string {
+  const how = `Target.activateTarget and Page.bringToFront${foreground.appActivated ? `, then a macOS activation of the browser's own process (pid ${foreground.appActivated.pid})` : ""}`;
+
+  if (foreground.windowRaised === true) {
+    return `As foreground: true asked, the session's browser window was raised in front of the person's other apps before the click (${how}).`;
+  }
+
+  if (foreground.windowRaised === "unconfirmed") {
+    return `As foreground: true asked, the session's browser window was raised before the click (${how}), but this server could not confirm it is in front of the person's other apps (${foreground.reason ?? "the OS did not say what is in front"}).`;
+  }
+
+  return `foreground: true asked to raise the session's browser window in front of the person's other apps, but it could not be raised (${foreground.reason ?? "the browser did not say why"}); the click was sent anyway.`;
 }
 
 export function foregroundUnsupported(reason: string): Foreground {

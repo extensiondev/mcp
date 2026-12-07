@@ -40,3 +40,25 @@ export function readFrontmostApp(platform: NodeJS.Platform = process.platform): 
 
   return { app, pid: pid ? Number(pid) : null };
 }
+
+export type AppActivation = { activated: true } | { failed: string };
+
+const activateScript = (pid: number): string =>
+  `ObjC.import("AppKit"); var app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid}); app.isNil() ? "absent" : (app.activateWithOptions(3) ? "activated" : "refused")`;
+
+export function activateAppByPid(pid: number, platform: NodeJS.Platform = process.platform): AppActivation {
+  if (platform !== "darwin") return { failed: "this server activates an app on macOS only" };
+  if (!Number.isInteger(pid) || pid <= 0) return { failed: `pid ${pid} names no process` };
+
+  const result = spawnSync("osascript", ["-l", "JavaScript", "-e", activateScript(pid)], { encoding: "utf8", timeout: PROBE_MS });
+
+  if (result.error) return { failed: `osascript failed: ${result.error.message}` };
+  if (result.status !== 0) return { failed: `osascript exited ${result.status}` };
+
+  const said = result.stdout.trim();
+
+  if (said === "activated") return { activated: true };
+  if (said === "absent") return { failed: `no app runs as pid ${pid}` };
+
+  return { failed: `macOS refused to activate the app of pid ${pid}` };
+}

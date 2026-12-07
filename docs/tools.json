@@ -1836,7 +1836,7 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "Raise the tab; only for a page the person must act on."
+          "description": "Raise the tab (with toolbarClick: the window, before the click); only for a page the person must act on."
         },
         {
           "name": "newTab",

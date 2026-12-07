@@ -15,9 +15,11 @@ import { evaluateOnExtensionPage } from "./cdp-extension-page";
 import { resolveCdpPort } from "./cdp-port";
 import { envelope } from "./envelope";
 import { extensionPageKind } from "./extension-page-kind";
+import { envIsHeadless } from "./launch-flags";
 import { declaredToolbarButton } from "./gecko-toolbar-click";
 import { findSessionInfo } from "./process-manager";
 import { sidePanelPath } from "./side-panel-click";
+import { raiseSessionWindow, sessionBrowserPid, toolbarRaiseSentence, type Foreground } from "./tab-foreground";
 import { tabsWorker, tabsWorkers } from "./tab-switch-worker";
 
 export const SIMULATED_CLICK = "simulated-toolbar-click";
@@ -29,6 +31,7 @@ const PASS_TAB = "pass tab with a chrome.tabs id from extension_dom_snapshot lis
 export const POPUP_CLOSES = "A real popup closes when it loses focus (Chrome loses focus whenever the person works in another app), when the extension reloads, or when its own code closes it; extension_open with surface: \"popup\" and asTab: true renders a copy that stays open, without the click or its activeTab grant.";
 export const REAL_POPUP_CLOSES = "The real popup closes when Chrome loses focus or the extension reloads, so its target.targetId may be gone by the next call.";
 export const CLICK_AND_OBSERVE = 'extension_open with surface: "popup", toolbarClick: true and observe: true';
+const CLICK_AND_OBSERVE_RAISED = 'extension_open with surface: "popup", toolbarClick: true, foreground: true and observe: true';
 export const CLICKED_POPUP_HINT = `${REAL_POPUP_CLOSES} To read it, call ${CLICK_AND_OBSERVE}: that answer carries its text and a screenshot taken while it is open.`;
 const ASK_PERSON = "Ask the person to click the extension's toolbar button on that tab instead.";
 
@@ -327,6 +330,7 @@ async function missedPopup(
   pageTargetId: string | null,
   extensionId: string,
   popup: string | null,
+  raised: boolean,
 ): Promise<{ message: string; hint: string; clickedTab: ClickedTab }> {
   const read = worker ? await evaluateOnExtensionPage(port, worker, clickedTabScript(url, tab), 3_000).catch(() => null) : null;
   const found = (read?.ok && read.value && typeof read.value === "object" ? read.value : {}) as ClickedTab;
@@ -347,11 +351,16 @@ async function missedPopup(
     : Object.keys(found).length
       ? " That tab was active and loaded, and its window had the focus."
       : " The clicked tab's state could not be read from the extension's background.";
-  const focus = clickedTab.windowFocused === false ? "ask the person to bring the session's browser window to the front, then " : "";
+  const retry =
+    clickedTab.windowFocused !== false
+      ? `call ${CLICK_AND_OBSERVE} again.`
+      : raised
+        ? `ask the person to bring the session's browser window to the front, then call ${CLICK_AND_OBSERVE} again.`
+        : `call ${CLICK_AND_OBSERVE_RAISED}: foreground: true raises the session's browser window in front of the person's other apps before the click.`;
 
   return {
     message: `The toolbar click was sent to ${url}${typeof found.tabId === "number" ? ` (tab ${found.tabId})` : ""}, and no popup opened within 3s.${state}${copyWords}`,
-    hint: `To read the real popup, ${focus}call ${CLICK_AND_OBSERVE} again. For the popup's document without the click, call extension_open with surface: "popup" and asTab: true, which holds no activeTab grant.`,
+    hint: `To read the real popup, ${retry} For the popup's document without the click, call extension_open with surface: "popup" and asTab: true, which holds no activeTab grant.`,
     clickedTab,
   };
 }
@@ -370,6 +379,7 @@ export async function simulateToolbarClick(
   extensionId: string | null,
   tab?: number,
   strict = true,
+  foreground = false,
 ): Promise<string> {
   const refusal = toolbarClickRefusal(projectPath, browser);
   if (refusal) return refusal;
@@ -386,6 +396,7 @@ export async function simulateToolbarClick(
   const panelPath = sidePanelPath(projectPath, browser);
   const panelUrl = panelPath ? `chrome-extension://${extensionId}/${panelPath}` : null;
   let panelBefore: PanelTarget[] = [];
+  let raised: Foreground | null = null;
 
   try {
     await cdp.connect(await CDPClient.discoverBrowserWsUrl(port));
@@ -408,6 +419,14 @@ export async function simulateToolbarClick(
     }
 
     if (chosen.active !== true) await cdp.sendCommand("Target.activateTarget", { targetId: chosen.targetId });
+
+    if (foreground) {
+      const session = findSessionInfo(projectPath, browser);
+      raised = await raiseSessionWindow(cdp, (await pageTargetOf(port, chosen.url)) ?? chosen.targetId, {
+        headless: typeof session?.headless === "boolean" ? session.headless : envIsHeadless(process.env),
+        browserPid: sessionBrowserPid(projectPath, browser),
+      });
+    }
 
     panelBefore = await panelTargets(port, panelUrl);
 
@@ -437,8 +456,9 @@ export async function simulateToolbarClick(
   const triggered = panel ? "sidePanel" : listening?.ok ? (listening.value === true ? "onClicked" : "nothing") : "unread";
   const granted = grantOf(projectPath, browser, chosen.url, read);
   const pageTargetId = await pageTargetOf(port, chosen.url);
+  const raiseWords = raised ? [toolbarRaiseSentence(raised)] : [];
   const moved = passedOver === null ? "" : ` The active tab showed ${passedOver}, which extensions cannot read, so the click went to the one web page open; to click on another tab, ${PASS_TAB}.`;
-  const missed = hasPopup && !opened ? await missedPopup(port, worker, chosen.url, tab, pageTargetId, extensionId, popup) : null;
+  const missed = hasPopup && !opened ? await missedPopup(port, worker, chosen.url, tab, pageTargetId, extensionId, popup, raised !== null) : null;
 
   if (missed && strict) {
     return envelope({
@@ -446,8 +466,15 @@ export async function simulateToolbarClick(
       command: TOOL,
       status: "popup-did-not-open",
       error: { code: "E_SURFACE_DID_NOT_OPEN", name: "PopupDidNotOpen", message: missed.message },
-      value: { gesture: SIMULATED_CLICK, granted, tab: { ...(pageTargetId ? { targetId: pageTargetId } : {}), url: chosen.url }, target: null, clickedTab: missed.clickedTab },
-      warnings: [`Simulated toolbar click: Chrome's own toolbar action (Extensions.triggerAction) ran on ${chosen.url}.${moved}`],
+      value: {
+        gesture: SIMULATED_CLICK,
+        granted,
+        tab: { ...(pageTargetId ? { targetId: pageTargetId } : {}), url: chosen.url },
+        target: null,
+        clickedTab: missed.clickedTab,
+        ...(raised ? { foreground: raised } : {}),
+      },
+      warnings: [...raiseWords, `Simulated toolbar click: Chrome's own toolbar action (Extensions.triggerAction) ran on ${chosen.url}.${moved}`],
       hint: missed.hint,
     });
   }
@@ -467,8 +494,10 @@ export async function simulateToolbarClick(
         : { triggered }),
       ...(panel?.target ? { target: { targetId: panel.target.id, title: panel.target.title ?? "", url: panel.target.url } } : {}),
       ...(panel?.closed ? { closed: true } : {}),
+      ...(raised ? { foreground: raised } : {}),
     },
     warnings: [
+      ...raiseWords,
       `Simulated toolbar click: Chrome's own toolbar action (Extensions.triggerAction) ran on ${chosen.url}. ${grantWords(projectPath, browser, chosen.url, granted)}${moved} It is a test step; a store user still clicks the button themselves.`,
       ...(missed ? [missed.message] : []),
       ...(!hasPopup && triggered === "nothing"

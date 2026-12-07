@@ -75,6 +75,17 @@ vi.mock("../lib/cdp-extension-page", async (importOriginal) => {
   };
 });
 
+let frontmost: { app: string; pid: number | null } | { unavailable: string } = { app: "Google Chrome", pid: process.pid };
+const appActivations: number[] = [];
+vi.mock("../lib/frontmost-window", () => ({
+  readFrontmostApp: () => frontmost,
+  activateAppByPid: (pid: number) => {
+    appActivations.push(pid);
+
+    return { failed: "not in tests" };
+  },
+}));
+
 let browserProduct = "Chrome/151.0.7922.71";
 let browserUserAgent = "Mozilla/5.0 Chrome/151.0.0.0 Safari/537.36";
 type Target = { id: string; type: string; url: string; title?: string };
@@ -123,7 +134,7 @@ vi.mock("../lib/cdp", () => {
         return {};
       }
 
-      if (method === "Target.activateTarget" || method === "Extensions.triggerAction") {
+      if (method === "Target.activateTarget" || method === "Extensions.triggerAction" || method === "Page.bringToFront") {
         browserCalls.push([method, params]);
         if (method === "Extensions.triggerAction" && triggerRefusal) throw new Error(triggerRefusal);
 
@@ -228,6 +239,8 @@ afterEach(() => {
   shotCalls.length = 0;
   shotReply = () => JSON.stringify({ ok: false, command: "extension_screenshot", status: "capture-failed", error: { code: "E_CAPTURE_FAILED", message: "the browser did not hand back an image" } });
   browserCalls.length = 0;
+  appActivations.length = 0;
+  frontmost = { app: "Google Chrome", pid: process.pid };
   triggerRefusal = null;
   afterLanding = null;
   browserProduct = "Chrome/151.0.7922.71";
@@ -595,7 +608,7 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
     windowId,
   });
 
-  function launched(p: { dir: string }, browser = "chrome", extra: { customProfile?: boolean } = {}): () => void {
+  function launched(p: { dir: string }, browser = "chrome", extra: { customProfile?: boolean; headless?: boolean } = {}): () => void {
     registerSession({ pid: process.pid, browser, projectPath: p.dir, command: "dev", headless: true, ...extra });
 
     return () => {
@@ -620,6 +633,8 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
       const warnings = result.warnings.join(" ");
 
       expect(browserCalls).toEqual([["Extensions.triggerAction", { id: p.id, targetId: "page" }]]);
+      expect(appActivations).toEqual([]);
+      expect(result.value.foreground).toBeUndefined();
 
       expect(actCalls).toEqual([]);
       expect(result.ok).toBe(true);
@@ -632,6 +647,55 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
       expect(warnings).toContain("Simulated toolbar click");
       expect(warnings).toContain("a store user still clicks the button themselves");
       expect(warnings).not.toContain("This extension declares activeTab");
+    } finally {
+      done();
+    }
+  });
+
+  it("raises the session's window before the click only when toolbarClick asks with foreground: true, and says so", async () => {
+    const p = project("chrome", ["activeTab", "scripting"]);
+    const done = launched(p, "chrome", { headless: false });
+    tabTargets = [web("page", "https://example.com/", false, 1)];
+    cdpTargets = [
+      { id: "page-doc", type: "page", url: "https://example.com/" },
+      { id: "pop", type: "page", url: `chrome-extension://${p.id}/action/index.html`, title: "Popup" },
+    ];
+
+    backgroundAnswer = () => ({ ok: true, value: "popup-window" });
+
+    try {
+      const plain = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true }));
+
+      expect(browserCalls.map(([method]) => method)).toEqual(["Target.activateTarget", "Extensions.triggerAction"]);
+      expect(plain.value.foreground).toBeUndefined();
+      expect(plain.warnings.join(" ")).not.toContain("other apps");
+
+      browserCalls.length = 0;
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, foreground: true }));
+
+      expect(browserCalls).toEqual([
+        ["Target.activateTarget", { targetId: "page" }],
+        ["Target.activateTarget", { targetId: "page-doc" }],
+        ["Page.bringToFront", {}],
+        ["Extensions.triggerAction", { id: p.id, targetId: "page" }],
+      ]);
+
+      expect(result.value.foreground).toEqual({ requested: true, activated: true, windowRaised: true });
+      expect(result.warnings[0]).toBe(
+        "As foreground: true asked, the session's browser window was raised in front of the person's other apps before the click (Target.activateTarget and Page.bringToFront).",
+      );
+
+      browserCalls.length = 0;
+      removeSession(p.dir, "chrome");
+      registerSession({ pid: process.pid, browser: "chrome", projectPath: p.dir, command: "dev", headless: true });
+      const hidden = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, foreground: true }));
+
+      expect(hidden.value.foreground).toMatchObject({ activated: true, windowRaised: false });
+      expect(hidden.warnings[0]).toBe(
+        "foreground: true asked to raise the session's browser window in front of the person's other apps, but it could not be raised (the session is headless, so there is no window to raise); the click was sent anyway.",
+      );
+
+      expect(appActivations).toEqual([]);
     } finally {
       done();
     }
@@ -885,7 +949,16 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
         "The toolbar click was sent to https://slow.example/ (tab 42), and no popup opened within 3s. On that tab, its window did not have the focus, and Chrome may not show a toolbar popup over a window without it, as when the person works in another app; its page was still loading; it showed the browser's error page. A copy of the popup is open in a tab (targetId copy); it is not the real popup, and no read of this click comes from it.",
       );
 
-      expect(strict.hint).toMatch(/^To read the real popup, ask the person to bring the session's browser window to the front, then call extension_open with surface: "popup", toolbarClick: true and observe: true again\./);
+      expect(strict.hint).toMatch(
+        /^To read the real popup, call extension_open with surface: "popup", toolbarClick: true, foreground: true and observe: true: foreground: true raises the session's browser window in front of the person's other apps before the click\./,
+      );
+
+      expect(strict.hint).not.toContain("ask the person");
+
+      const raised = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, foreground: true, observe: true }));
+
+      expect(raised).toMatchObject({ ok: false, error: { code: "E_SURFACE_DID_NOT_OPEN" }, value: { foreground: { activated: true } } });
+      expect(raised.hint).toMatch(/^To read the real popup, ask the person to bring the session's browser window to the front, then call extension_open with surface: "popup", toolbarClick: true and observe: true again\./);
 
       const relaxed = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup" }));
 
