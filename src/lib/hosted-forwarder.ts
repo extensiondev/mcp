@@ -373,9 +373,9 @@ async function guidedListingFill(call: LaneCall, args: Args, shown: Args, deps: 
       ...value,
       ...(fills.chrome ? { notSynced: gaps.map((gap) => (text(gap?.store) === "chrome" ? { ...gap, guidedFill: fills.chrome!.guidedFill } : gap)) } : {}),
       ...(fills.edge && edgeRow ? { stores: { ...stores, edge: { ...edgeRow, guidedFill: fills.edge.guidedFill } } } : {}),
-      ...(steps[0] ? { nextStep: steps[0], sayToPerson: [say, text(value.sayToPerson)].filter(Boolean).join(" ") } : {}),
+      ...(steps[0] ? { nextStep: { ...steps[0], say: "Say value.sayToPerson to the person, then make the calls it names, in its order." }, sayToPerson: [say, text(value.sayToPerson)].filter(Boolean).join(" ") } : {}),
     },
-    hint: [steps.length ? "No window was opened. Say value.sayToPerson, then follow value.nextStep." : "", text(fills.chrome?.hint), text(fills.edge?.hint), text(shown.hint)].filter(Boolean).join(" "),
+    hint: [steps.length ? "No window was opened. Follow value.nextStep." : "", text(fills.chrome?.hint), text(fills.edge?.hint), text(shown.hint)].filter(Boolean).join(" "),
   };
 }
 

@@ -200,9 +200,10 @@ describe("the forwarder", () => {
 
     expect(out.status).toBe("listing-partly-synced");
     expect(out.value.notSynced[0]).toEqual({ ...gap, guidedFill: { opened: false, nextCall: CALL } });
-    expect(out.value.nextStep).toMatchObject({ kind: "dashboard", say: expect.stringContaining(`${CALL} opens the guided Chrome Web Store window, which creates the item`) });
-    expect(out.value.sayToPerson).toBe(out.value.nextStep.say);
-    expect(out.hint).toBe("No window was opened. Say value.sayToPerson, then follow value.nextStep. Not synced to chrome: one field.");
+    expect(out.value.nextStep).toEqual({ kind: "dashboard", say: "Say value.sayToPerson to the person, then make the calls it names, in its order.", url: null });
+    expect(out.value.sayToPerson).toContain(`${CALL} opens the guided Chrome Web Store window, which creates the item`);
+    expect(JSON.stringify(out).split("which creates the item")).toHaveLength(2);
+    expect(out.hint).toBe("No window was opened. Follow value.nextStep. Not synced to chrome: one field.");
     expect(lane()[1]!.body.args).toMatchObject({ action: "first-submission", store: "chrome", project: "acme/web" });
     expect(lane()[1]!.body.args.local).toHaveProperty("facts");
 
@@ -216,8 +217,8 @@ describe("the forwarder", () => {
     stubLane([synced(), live("first-submission-done", { read: { word: "published" } }), synced(), live("first-submission-already-live", { itemId: "abcdefghijklmnopabcdefghijklmnop" })]);
 
     for (const served of [await ask(), await ask()]) {
-      expect(served.value.nextStep.say).toContain(`${CALL} opens the guided Chrome Web Store window, which fills Store listing and Privacy of the item Chrome already serves`);
-      expect(served.value.nextStep.say).not.toMatch(/creates the item|Unlisted/);
+      expect(served.value.sayToPerson).toContain(`${CALL} opens the guided Chrome Web Store window, which fills Store listing and Privacy of the item Chrome already serves`);
+      expect(served.value.sayToPerson).not.toMatch(/creates the item|Unlisted/);
     }
 
     expect(handed).toEqual([]);
@@ -243,10 +244,9 @@ describe("the forwarder", () => {
     stubLane([synced(), JSON.parse(envelopeOf({ ok: false, command: "extension_submit", status: "first-submission-blocked", error: { code: "E_BAD_REQUEST", message: NOT_READY }, value: { action: "first-submission", store: "chrome", project: "acme/web", state: "blocked", blockedBy: [{ id: "store.enabled", label: "Chrome Web Store enabled on the project", fix: OFF }] } }))]);
 
     const off = JSON.parse(await forwardCall("extension_submit", { action: "sync-listing", browsers: ["chrome", "firefox"], projectPath: project }, async () => "local", { ...FORWARDING, platform: "darwin", guideFirstListing }));
-    const offSay: string = off.value.nextStep.say;
+    const offSay: string = off.value.sayToPerson;
     const [firstSentence] = offSay.split(". ");
 
-    expect(off.value.sayToPerson.startsWith(offSay)).toBe(true);
     expect(firstSentence!.indexOf('action: "configure-store", store: "chrome", storeSettings: {enabled: true}')).toBeGreaterThan(-1);
     expect(firstSentence!.indexOf('action: "first-submission", store: "chrome", project: "acme/web"')).toBeGreaterThan(firstSentence!.indexOf("configure-store"));
   });
@@ -443,7 +443,7 @@ describe("the forwarder", () => {
     const out = await ask();
 
     expect(out.value.stores.edge).toEqual({ ...edge, guidedFill: { opened: false, nextCall: 'extension_submit {action: "first-submission", store: "edge", project: "acme/web"}' } });
-    expect(out.value.nextStep.say).toContain("opens the guided Edge Add-ons window");
+    expect(out.value.sayToPerson).toContain("opens the guided Edge Add-ons window");
     expect(lane()[1]!.body.args).toMatchObject({ action: "first-submission", store: "edge", project: "acme/web" });
 
     const live = await ask();
