@@ -10,7 +10,7 @@ import { handler as openSurface } from "../tools/open";
 import { actFrameJson, addWarning, patchValue } from "./act";
 import { clickRoute, declaresActiveTab, earlierGrantWords, type HostAccess } from "./active-tab-grant";
 import { isChromiumFamily, WEBKIT_FAMILY } from "./browser-family";
-import { activePageAccess } from "./chromium-toolbar-click";
+import { activePageAccess, CLICK_AND_OBSERVE } from "./chromium-toolbar-click";
 import { envelope } from "./envelope";
 import { parseFrameObject } from "./frame-json";
 import { resolveSessionBrowser } from "./session-browser";
@@ -64,6 +64,8 @@ export function surfaceOpening(
 export function readsCopy(surface: string, browser: string): boolean {
   return surface === "popup" && isChromiumFamily(browser);
 }
+
+export const POPUP_TAB_COPY = `This capture shows the popup's page rendered in a tab, a copy, not the real toolbar popup: it holds no toolbar click and no activeTab grant. To capture the real popup, call ${CLICK_AND_OBSERVE}, which answers a screenshot of it while it is open.`;
 
 export function surfaceClosed(frame: Record<string, any> | null): boolean {
   if (!frame || frame.ok !== false) return false;
@@ -211,6 +213,9 @@ export async function readOpeningIfClosed(read: () => Promise<string>, request: 
     const access = declaresActiveTab(request.projectPath, request.browser) ? await activePageAccess(request.projectPath, request.browser) : null;
     const rendering = popupRendering(request, open.answer, access);
     patchValue(frame, { renderedAs: rendering.as });
+
+    if (rendering.as === "tab" && Array.isArray(frame.warnings)) frame.warnings = frame.warnings.filter((w: unknown) => w !== POPUP_TAB_COPY);
+
     addWarning(frame, `${opened} ${rendering.words}`);
   } else {
     addWarning(frame, opened);

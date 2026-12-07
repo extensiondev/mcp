@@ -138,7 +138,17 @@ vi.mock("../lib/cdp", () => {
   return { CDPClient };
 });
 
+const shotCalls: Array<Record<string, unknown>> = [];
+let shotReply: () => string = () => JSON.stringify({ ok: false, command: "extension_screenshot", status: "capture-failed", error: { code: "E_CAPTURE_FAILED", message: "the browser did not hand back an image" } });
 const open = await import("../tools/open");
+const { provideSurfaceCapture } = await import("../lib/surface-capture");
+
+provideSurfaceCapture(async (args) => {
+  shotCalls.push({ ...args });
+
+  return shotReply();
+});
+
 const { targetNotFound } = await import("../lib/target-pick");
 const { recordToolbarClick, reloadEndedGrantWarning } = await import("../lib/active-tab-grant");
 
@@ -200,6 +210,8 @@ afterEach(() => {
   bridgeNavigations.length = 0;
   cdpTargets = [];
   tabTargets = [];
+  shotCalls.length = 0;
+  shotReply = () => JSON.stringify({ ok: false, command: "extension_screenshot", status: "capture-failed", error: { code: "E_CAPTURE_FAILED", message: "the browser did not hand back an image" } });
   browserCalls.length = 0;
   triggerRefusal = null;
   afterLanding = null;
@@ -581,7 +593,11 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
     const p = project("chrome", ["activeTab", "scripting"]);
     const done = launched(p);
     tabTargets = [web("welcome", `chrome-extension://${p.id}/welcome.html`, false, 0), web("page", "https://example.com/", true, 1)];
-    cdpTargets = [{ id: "pop", type: "page", url: `chrome-extension://${p.id}/action/index.html`, title: "Popup" }];
+    cdpTargets = [
+      { id: "page-doc", type: "page", url: "https://example.com/" },
+      { id: "pop", type: "page", url: `chrome-extension://${p.id}/action/index.html`, title: "Popup" },
+    ];
+
     backgroundAnswer = () => ({ ok: true, value: "popup-window" });
 
     try {
@@ -592,7 +608,12 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
 
       expect(actCalls).toEqual([]);
       expect(result.ok).toBe(true);
-      expect(result.value).toMatchObject({ gesture: "simulated-toolbar-click", tab: { targetId: "page" }, pageKind: "popup-window", target: { targetId: "pop" } });
+      expect(result.value).toMatchObject({ gesture: "simulated-toolbar-click", tab: { targetId: "page-doc" }, pageKind: "popup-window", target: { targetId: "pop" } });
+      expect(result.hint).toBe(
+        'The real popup closes when Chrome loses focus or the extension reloads, so its target.targetId may be gone by the next call. To read it, call extension_open with surface: "popup", toolbarClick: true and observe: true: that answer carries its text and a screenshot taken while it is open.',
+      );
+
+      expect(shotCalls).toEqual([]);
       expect(warnings).toContain("Simulated toolbar click");
       expect(warnings).toContain("a store user still clicks the button themselves");
       expect(warnings).not.toContain("This extension declares activeTab");
@@ -628,6 +649,7 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
     const done = launched(p);
     tabTargets = [web("other-window", "https://a.example/", true, 1, 9), web("asked", "https://b.example/", false, 1, 7), web("active", "https://c.example/", true, 0, 7)];
     cdpTargets = [
+      { id: "asked-doc", type: "page", url: "https://b.example/" },
       { id: "sw", type: "service_worker", url: `chrome-extension://${p.id}/background.js` },
       { id: "pop", type: "page", url: `chrome-extension://${p.id}/action/index.html` },
     ];
@@ -639,7 +661,7 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
 
       expect(result.ok).toBe(true);
       expect(browserCalls.map(([, params]) => params?.targetId)).toEqual(["asked", "asked"]);
-      expect(result.value.tab).toEqual({ targetId: "asked", url: "https://b.example/" });
+      expect(result.value.tab).toEqual({ targetId: "asked-doc", url: "https://b.example/" });
     } finally {
       done();
     }
@@ -812,7 +834,62 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
       const later = JSON.parse(targetNotFound("extension_eval", "pop", []));
 
       expect(later.error.message).toContain("the real popup a toolbar click opened, and it has closed");
+      expect(later.hint).toContain('call extension_open with surface: "popup", toolbarClick: true and observe: true');
       expect(later.hint).toContain("asTab: true");
+      expect(shotCalls).toEqual([]);
+    } finally {
+      done();
+    }
+  });
+
+  const observed = { elements: [{ role: "button", name: "Count", selector: "#count" }], elementCount: 1, settled: true, url: "", title: "Popup", text: "412 words" };
+
+  it("1648: takes the clicked popup's screenshot in the same call with observe and says it is already in the answer", async () => {
+    const p = project("chrome");
+    const done = launched(p);
+    tabTargets = [web("page", "https://example.com/", true, 0)];
+    cdpTargets = [{ id: "pop", type: "page", url: `chrome-extension://${p.id}/action/index.html` }];
+    backgroundAnswer = (expression) => ({ ok: true, value: expression.includes("waitMs") ? observed : expression.includes("getViews") ? "popup-window" : "unknown" });
+    shotReply = () =>
+      JSON.stringify({
+        ok: true,
+        command: "extension_screenshot",
+        status: "captured",
+        value: { browser: "chrome", context: "popup", url: "x", targetId: "pop", path: "/shots/popup-1.png", width: 320, height: 200, bytes: 900, inline: true, transport: "cdp" },
+        warnings: ["The picture is cut: the page is 600 CSS px tall and its window shows 200. extension_dom_snapshot reads the rest."],
+      });
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, observe: true }));
+
+      expect(shotCalls).toEqual([{ projectPath: p.dir, browser: "chrome", targetId: "pop", context: "popup", timeout: undefined }]);
+      expect(result.ok).toBe(true);
+      expect(result.value.observation.text).toBe("412 words");
+      expect(result.value.screenshot).toEqual({ path: "/shots/popup-1.png", width: 320, height: 200, bytes: 900, inline: true });
+      expect(result.warnings.join(" ")).toContain("The picture is cut");
+      expect(result.hint).toBe(
+        'The popup\'s text (value.observation) and a screenshot (value.screenshot, saved at /shots/popup-1.png and attached as an image) are already in this answer. The real popup closes when Chrome loses focus or the extension reloads, so its target.targetId may be gone by the next call. To read it again, call extension_open with surface: "popup", toolbarClick: true and observe: true.',
+      );
+    } finally {
+      done();
+    }
+  });
+
+  it("1648: answers the open with a warning and no screenshot when the capture fails", async () => {
+    const p = project("chrome");
+    const done = launched(p);
+    tabTargets = [web("page", "https://example.com/", true, 0)];
+    cdpTargets = [{ id: "pop", type: "page", url: `chrome-extension://${p.id}/action/index.html` }];
+    backgroundAnswer = (expression) => ({ ok: true, value: expression.includes("waitMs") ? observed : expression.includes("getViews") ? "popup-window" : "unknown" });
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, observe: true }));
+
+      expect(result.ok).toBe(true);
+      expect(result.value.screenshot).toBeUndefined();
+      expect(result.value.observation.text).toBe("412 words");
+      expect(result.warnings.join(" ")).toContain("The screenshot of the popup could not be taken, so this answer has none: the browser did not hand back an image");
+      expect(result.hint).toContain("To read it, call extension_open with surface: \"popup\", toolbarClick: true and observe: true");
     } finally {
       done();
     }

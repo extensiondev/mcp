@@ -57,6 +57,7 @@ import {
 } from "../lib/capture";
 import { flattenPngAlpha, pngHeader } from "../lib/png-flat";
 import { attachAnswerImage, tooLargeToInlineSentence } from "../lib/answer-images";
+import { provideSurfaceCapture } from "../lib/surface-capture";
 import { clearsStoreRow, STORE_SCREENSHOT_SPECS, storeSizeSentence } from "../lib/store-screenshot-sizes";
 import {
   browserPageStoreRefusal,
@@ -86,7 +87,7 @@ import {
   type CapturedIn,
 } from "../lib/browser-captures";
 import { capturedInChromium, capturedInGecko, capturedInWebKit } from "../lib/captured-in";
-import { readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
+import { POPUP_TAB_COPY, readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
 import { mcpOrigins } from "../lib/origins";
 import { readBuiltManifest } from "../lib/project-manifest";
 import { NO_FRAME_CAPTURE, newTabNoteFor, projectIsTheme } from "../lib/theme-session";
@@ -620,11 +621,12 @@ async function onChromium(args: Args, browser: string, context: string, timeoutM
 
   const { target, warning } = chosen;
   const session = { projectPath: args.projectPath, browser };
+  const copyNote = context === "popup" && !args.targetId && (await extensionPageKind(resolved.port, target.targetId, target.url)) === "tab" ? POPUP_TAB_COPY : null;
 
   if (storeChoiceOf(args)) {
     const shoot: Shooter = async (size) => (await captureCdpPage(resolved.port, target.targetId, size, timeoutMs, session)).outcome;
 
-    return capturedForStores(args, browser, context, "chromium", shoot, target.url, "cdp", [warning], target.targetId);
+    return capturedForStores(args, browser, context, "chromium", shoot, target.url, "cdp", [warning, copyNote], target.targetId);
   }
 
   const set = args.browserCapture ? captureSetOf(browser) : null;
@@ -633,7 +635,7 @@ async function onChromium(args: Args, browser: string, context: string, timeoutM
   const behindNote = behindWindow.tried && behindWindow.shown && outcome.ok ? BEHIND_WINDOW_CAPTURED : null;
   const cutNote = outcome.ok ? await cutPageNote(resolved.port, target, args) : null;
 
-  return captured(args, browser, context, outcome, target.url, "cdp", [warning, behindNote, cutNote, hiddenTabSentence(hiddenTab), ...themeCaptureNotes(args.projectPath, browser, target.url)], target.targetId, behindWindow, hiddenTab, capturedIn, size);
+  return captured(args, browser, context, outcome, target.url, "cdp", [warning, copyNote, behindNote, cutNote, hiddenTabSentence(hiddenTab), ...themeCaptureNotes(args.projectPath, browser, target.url)], target.targetId, behindWindow, hiddenTab, capturedIn, size);
 }
 
 async function onGecko(args: Args, browser: string, context: string, timeoutMs: number): Promise<string> {
@@ -833,3 +835,5 @@ export async function handler(args: Args): Promise<string> {
 
   return refuse("unsupported-browser", "E_UNSUPPORTED_BROWSER", `${browser} is neither a Chromium, a Gecko nor a WebKit browser, so this tool has no protocol to ask it for pixels.`);
 }
+
+provideSurfaceCapture(handler);

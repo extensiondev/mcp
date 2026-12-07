@@ -7,7 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { wasClickedPopup } from "./active-tab-grant";
-import { POPUP_CLOSES } from "./chromium-toolbar-click";
+import { CLICK_AND_OBSERVE, POPUP_CLOSES } from "./chromium-toolbar-click";
 import { envelope } from "./envelope";
 import { readReloadEvidence, rememberedExtensionTargetUrl, type SessionRef } from "./extension-reload";
 
@@ -105,7 +105,7 @@ export function targetNotFound(command: string, targetId: string, live: TargetRe
     },
     value: { liveTargets: live, ...(reload ? { extensionReloaded: { kind: reload.kind, at: reload.at } } : {}) },
     hint: popup
-      ? POPUP_CLOSES
+      ? `To read the popup again, call ${CLICK_AND_OBSERVE}: that answer carries its text and a screenshot taken while it is open. ${POPUP_CLOSES}`
       : reload
       ? "Open the page again with extension_open (the same url or surface) and use the targetId it answers; that id is new after every reload. extension_dom_snapshot with listTargets: true lists what is open."
       : "Pass one of liveTargets as targetId, or pass url instead. extension_dom_snapshot with listTargets: true lists what is open.",

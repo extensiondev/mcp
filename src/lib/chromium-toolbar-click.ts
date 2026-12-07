@@ -26,7 +26,10 @@ const TOOL = "extension_open";
 const WEB_PAGE = /^(https?|file):/i;
 const STORE_PAGE = /^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore|microsoftedge\.microsoft\.com\/addons)(\/|$)/i;
 const PASS_TAB = "pass tab with a chrome.tabs id from extension_dom_snapshot listTabs: true";
-export const POPUP_CLOSES = "A real popup closes when it loses focus or when its own code closes it; extension_open with surface: \"popup\" and asTab: true renders a copy that stays open, without the click or its activeTab grant.";
+export const POPUP_CLOSES = "A real popup closes when it loses focus (Chrome loses focus whenever the person works in another app), when the extension reloads, or when its own code closes it; extension_open with surface: \"popup\" and asTab: true renders a copy that stays open, without the click or its activeTab grant.";
+export const REAL_POPUP_CLOSES = "The real popup closes when Chrome loses focus or the extension reloads, so its target.targetId may be gone by the next call.";
+export const CLICK_AND_OBSERVE = 'extension_open with surface: "popup", toolbarClick: true and observe: true';
+export const CLICKED_POPUP_HINT = `${REAL_POPUP_CLOSES} To read it, call ${CLICK_AND_OBSERVE}: that answer carries its text and a screenshot taken while it is open.`;
 const ASK_PERSON = "Ask the person to click the extension's toolbar button on that tab instead.";
 
 const NO_POPUP_HINT = {
@@ -105,6 +108,22 @@ async function tabTargets(cdp: CDPClient): Promise<TabTarget[]> {
       active: typeof t.embedderData?.tabActive === "boolean" ? t.embedderData.tabActive : null,
       index: typeof t.embedderData?.tabStripIndex === "number" ? t.embedderData.tabStripIndex : null,
     }));
+}
+
+/* @invariant THE CLICKED TAB IS NAMED BY THE TARGETID THE OTHER TOOLS TAKE.
+ * Chrome lists each tab twice: a "tab" target, which Extensions.triggerAction
+ * and Target.activateTarget take, and the "page" target inside it, under a
+ * different id, which is the one extension_eval, extension_dom_snapshot and
+ * extension_screenshot read and list in liveTargets. The answer named the
+ * "tab" id, so the same tab showed a second id in the next answer's
+ * liveTargets and looked replaced (ledger 1648). value.tab.targetId is the
+ * page target that shows the tab's url, and is left out when more than one
+ * page shows it.
+ */
+async function pageTargetOf(port: number, url: string): Promise<string | null> {
+  const pages = (await CDPClient.discoverTargets(port).catch(() => [])).filter((t) => t.type === "page" && String(t.url ?? "") === url);
+
+  return pages.length === 1 ? String(pages[0]!.id) : null;
 }
 
 async function namedTab(
@@ -360,6 +379,7 @@ export async function simulateToolbarClick(
   const listening = hasPopup || panel || !worker ? null : await evaluateOnExtensionPage(port, worker, LISTENING_SCRIPT, 3_000).catch(() => null);
   const triggered = panel ? "sidePanel" : listening?.ok ? (listening.value === true ? "onClicked" : "nothing") : "unread";
   const granted = grantOf(projectPath, browser, chosen.url, read);
+  const pageTargetId = await pageTargetOf(port, chosen.url);
   const moved = passedOver === null ? "" : ` The active tab showed ${passedOver}, which extensions cannot read, so the click went to the one web page open; to click on another tab, ${PASS_TAB}.`;
 
   return envelope({
@@ -369,7 +389,7 @@ export async function simulateToolbarClick(
     value: {
       gesture: SIMULATED_CLICK,
       granted,
-      tab: { targetId: chosen.targetId, url: chosen.url },
+      tab: { ...(pageTargetId ? { targetId: pageTargetId } : {}), url: chosen.url },
       ...(hasPopup
         ? opened
           ? { pageKind: opened.pageKind, target: { targetId: opened.targetId, title: opened.title, url: opened.url } }
@@ -386,7 +406,7 @@ export async function simulateToolbarClick(
         : []),
     ],
     hint: hasPopup
-      ? `Pass target.targetId as targetId to extension_eval, extension_dom_snapshot or extension_screenshot to read the popup. ${POPUP_CLOSES}`
+      ? CLICKED_POPUP_HINT
       : panel?.target
         ? "The click opened the side panel: pass target.targetId as targetId to extension_eval, extension_dom_snapshot or extension_screenshot to read it."
         : panel?.closed

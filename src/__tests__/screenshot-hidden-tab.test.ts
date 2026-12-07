@@ -19,6 +19,14 @@ import { readyContract } from "./fixtures/engine-answers";
 import { onlyFakeChromeFetch, startFakeChrome, type FakeAnswer, type FakeChrome, type FakeCommand } from "./fixtures/fake-chrome";
 import { solidPng, tiledPng } from "./fixtures/png";
 
+import type * as OpenModule from "../tools/open";
+
+const opens = vi.hoisted(() => ({ answer: null as null | (() => string) }));
+vi.mock("../tools/open", async (importOriginal) => ({
+  ...(await importOriginal<typeof OpenModule>()),
+  handler: async () => opens.answer?.() ?? JSON.stringify({ ok: false, status: "no-session", error: { code: "E_NO_SESSION", message: "no session in this cell" } }),
+}));
+
 const screenshot = await import("../tools/screenshot");
 
 const EXTENSION_ID = "gilebldjbffpkjnbciipghplepdmpjde";
@@ -102,6 +110,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   rememberForeground(PAGE.id, 0);
+  opens.answer = null;
   await chrome?.close();
   fs.rmSync(dir, { recursive: true, force: true });
   vi.unstubAllGlobals();
@@ -315,5 +324,55 @@ describe("1625: extension_screenshot says when an extension page is taller than 
 
     expect(result.status).toBe("captured");
     expect(cut).toEqual(said ? [expect.stringContaining(said)] : []);
+  });
+});
+
+describe("1648: extension_screenshot with context popup and no targetId says when it captured the tab copy", () => {
+  const popup = { id: "POPUP1", type: "page", url: `chrome-extension://${EXTENSION_ID}/action/index.html` };
+  const copy = "a copy, not the real toolbar popup: it holds no toolbar click and no activeTab grant";
+
+  function popupManifest(): void {
+    fs.mkdirSync(path.join(dir, "dist", "chrome"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "P", action: { default_popup: "action/index.html" } }));
+  }
+
+  it.each([
+    ["the tab copy, and names the click with observe", "tab", true],
+    ["nothing for the real popup", "popup-window", false],
+  ])("says %s", async (_name, kind, says) => {
+    await browser("visible", 1, 0, [popup, WORKER], async ({ method, params }) =>
+      method === "Runtime.evaluate" && String(params.expression).includes("getViews") ? { result: { type: "string", value: kind } } : undefined,
+    );
+
+    popupManifest();
+
+    const result = JSON.parse(await screenshot.handler({ projectPath: dir, context: "popup" }));
+    const warnings = (result.warnings ?? []).join(" ");
+
+    expect(result.status).toBe("captured");
+    expect(warnings.includes(copy)).toBe(says);
+    expect(warnings.includes('call extension_open with surface: "popup", toolbarClick: true and observe: true')).toBe(says);
+  });
+
+  it("says it once, in the open's own words, when this call rendered the closed popup in a tab", async () => {
+    await browser("visible", 1, 0, [WORKER], async ({ method, params }) =>
+      method === "Runtime.evaluate" && String(params.expression).includes("getViews") ? { result: { type: "string", value: "tab" } } : undefined,
+    );
+
+    popupManifest();
+
+    opens.answer = () => {
+      chrome!.targets.push(popup);
+
+      return JSON.stringify({ ok: true, command: "extension_open", status: "ok", value: { renderedAsTab: { surface: "popup" }, target: { targetId: popup.id, url: popup.url } } });
+    };
+
+    const result = JSON.parse(await screenshot.handler({ projectPath: dir, context: "popup" }));
+    const warnings = (result.warnings ?? []).join(" ");
+
+    expect(result.status).toBe("captured");
+    expect(result.value.renderedAs).toBe("tab");
+    expect(warnings).toContain("This popup was rendered as a tab");
+    expect(warnings).not.toContain(copy);
   });
 });

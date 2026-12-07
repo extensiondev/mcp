@@ -28,6 +28,7 @@ import { envIsHeadless } from "../lib/launch-flags";
 import { ENGINE_4_4_4, compareVersions, resolvedEngineFacts } from "../lib/engine-version";
 import { findSessionInfo } from "../lib/process-manager";
 import { parseFrameObject } from "../lib/frame-json";
+import { surfaceCapture } from "../lib/surface-capture";
 import {
   ambiguousSessionRefusal,
   resolveSessionBrowser,
@@ -75,7 +76,7 @@ import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-
 import { SURFACE_CONTEXTS } from "../lib/element-list";
 import { answeredExtensionId, loadedExtensionIds, sessionGuestIdentity } from "../lib/extension-identity";
 import { clickGeckoToolbarButton, declaredToolbarButton } from "../lib/gecko-toolbar-click";
-import { activePageAccess, openPopupWindow, POPUP_CLOSES, SIMULATED_CLICK, simulateToolbarClick } from "../lib/chromium-toolbar-click";
+import { activePageAccess, CLICK_AND_OBSERVE, CLICKED_POPUP_HINT, openPopupWindow, POPUP_CLOSES, REAL_POPUP_CLOSES, SIMULATED_CLICK, simulateToolbarClick } from "../lib/chromium-toolbar-click";
 import { geckoSidebarPanel, sidebarOpenedAnswer } from "../lib/gecko-sidebar";
 import { clickToolbarWithUserInput, declaresSidebarAction, noteReplayWithoutGesture } from "../lib/gecko-action-gesture";
 import { IDLE_ACTION_REFUSAL, readPanelBehavior } from "../lib/side-panel-click";
@@ -93,6 +94,7 @@ export const OVERRIDE_SURFACES = ["newtab", "history", "bookmarks"];
 export const renderedTabTargets = new Set<string>();
 export const renderedGeckoSurfaces = new Map<string, string>();
 const PERSISTENT_WINDOW_SURFACES = ["side-panel"];
+const OPEN_POPUP_READ = `${REAL_POPUP_CLOSES} To read it, call extension_open again with observe: true, which answers its text and a screenshot taken while it is open.`;
 const SURFACES = ["popup", "options", "side-panel", "devtools", "newtab", "history", "bookmarks", "action", "command"];
 export const E_USER_GESTURE_REQUIRED = "E_USER_GESTURE_REQUIRED";
 const ENGINE_SURFACE_NAMES: Record<string, string> = { "side-panel": "sidebar" };
@@ -1062,8 +1064,7 @@ async function openSurfaceAsTab(
 
       if (parsed.value?.reloaded === true) {
         parsed.hint =
-          `Reloaded the toolbar popup the person opened, in place: it is the real popup window, not a tab, and reload: true asked for the reload. ` +
-          "Pass target.targetId as targetId to extension_screenshot, extension_dom_snapshot or extension_eval to read it. A popup closes when it loses focus, so read it before anything else takes the focus.";
+          `Reloaded the toolbar popup the person opened, in place: it is the real popup window, not a tab, and reload: true asked for the reload. ${OPEN_POPUP_READ}`;
       }
 
       return actFrameJson(parsed);
@@ -1383,7 +1384,7 @@ function popupWindowLeftOpen(
       : {}),
     hint:
       `The toolbar popup is already open and shows ${url}, so it was left as it is: not reloaded and not rendered in a tab. ` +
-      "Pass target.targetId as targetId to extension_screenshot, extension_dom_snapshot or extension_eval to read it. " +
+      `${OPEN_POPUP_READ} ` +
       "reload: true reloads this popup window in place; newTab: true renders a second copy in a new tab, which holds no user gesture and no activeTab grant.",
   });
 }
@@ -1659,9 +1660,61 @@ async function observeOpened(raw: string, args: OpenArgs, browser: string): Prom
     { surfaceDocument, resolveExtensionId },
   );
 
-  if (value.gesture === SIMULATED_CLICK && value.triggered !== "sidePanel" && targetId && frame.value?.observation === null) addWarning(frame, `The popup closed before it could be observed. ${POPUP_CLOSES}`);
+  const panel = value.gesture === SIMULATED_CLICK && value.triggered === "sidePanel";
+  const closed = value.gesture === SIMULATED_CLICK && !panel && targetId && frame.value?.observation === null;
+  if (closed) addWarning(frame, `The popup closed before it could be observed. ${POPUP_CLOSES}`);
+
+  if (targetId && !closed && (panel || value.pageKind === "popup-window")) await screenshotWhileOpen(frame, args, browser, targetId, panel);
 
   return actFrameJson(frame);
+}
+
+/* @invariant A REAL POPUP IS READ IN THE CALL THAT OPENED IT. A toolbar
+ * popup closes when Chrome loses focus or the extension reloads, so the hint
+ * that sent the agent to a later extension_screenshot with its targetId met
+ * E_TARGET_NOT_FOUND six seconds later (ledger 1648). With observe, the open
+ * that lands on the real popup, or on the side panel a click opened, also
+ * takes its screenshot the way extension_screenshot does, in value.screenshot,
+ * and the hint says what is already in the answer and how to read it again.
+ * A capture that fails is a warning; the open still answers.
+ */
+async function screenshotWhileOpen(frame: Record<string, any>, args: OpenArgs, browser: string, targetId: string, panel: boolean): Promise<void> {
+  const name = panel ? "side panel" : "popup";
+  const capture = surfaceCapture();
+  let shot: Record<string, any> | null;
+
+  try {
+    shot = capture
+      ? parseFrameObject(await capture({ projectPath: args.projectPath, browser, targetId, context: panel ? "side-panel" : "popup", timeout: args.timeout }))
+      : { ok: false, error: { message: "this server has no screenshot capture loaded" } };
+  } catch (err) {
+    shot = { ok: false, error: { message: err instanceof Error ? err.message : String(err) } };
+  }
+
+  if (shot?.ok !== true || !shot.value || typeof shot.value.path !== "string") {
+    addWarning(frame, `The screenshot of the ${name} could not be taken, so this answer has none: ${String(shot?.error?.message ?? "the capture answered nothing readable")}`);
+
+    return;
+  }
+
+  const { path: file, width, height, devicePixelRatio, bytes, inline, tooLargeToInline } = shot.value;
+  patchValue(frame, { screenshot: { path: file, width, height, ...(devicePixelRatio ? { devicePixelRatio } : {}), bytes, inline, ...(tooLargeToInline ? { tooLargeToInline } : {}) } });
+
+  for (const warning of Array.isArray(shot.warnings) ? shot.warnings : []) addWarning(frame, warning);
+
+  const observed = frame.value?.observation ? "text (value.observation) and a screenshot" : "screenshot";
+  const has = `The ${name}'s ${observed} (value.screenshot, saved at ${file}${inline ? " and attached as an image" : ""}) ${observed === "screenshot" ? "is" : "are"} already in this answer.`;
+  const hint = String(frame.hint ?? "");
+
+  if (panel) {
+    frame.hint = `${has} ${hint} A side panel stays open when Chrome loses focus, so that targetId keeps working until the panel closes or the extension reloads.`.trim();
+  } else if (hint.includes(CLICKED_POPUP_HINT)) {
+    frame.hint = hint.replace(CLICKED_POPUP_HINT, `${has} ${REAL_POPUP_CLOSES} To read it again, call ${CLICK_AND_OBSERVE}.`);
+  } else if (hint.includes(OPEN_POPUP_READ)) {
+    frame.hint = hint.replace(OPEN_POPUP_READ, `${has} ${REAL_POPUP_CLOSES} To read it again, call extension_open with observe: true.`);
+  } else {
+    frame.hint = `${has} ${REAL_POPUP_CLOSES}${hint ? ` ${hint}` : ""}`;
+  }
 }
 
 export async function handler(args: OpenArgs): Promise<string> {
