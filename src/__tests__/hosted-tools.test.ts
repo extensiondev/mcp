@@ -1514,10 +1514,27 @@ describe("the forwarder's smaller promises", () => {
     expect(lane()[1]?.headers["x-extensiondev-tool"]).toBe("extension_builds");
   });
 
-  it("drops the lane function's own server stamp, so the agent never reads a pid that is not on this machine", async () => {
-    stubLane([{ ...LISTED, value: { builds: [], server: { version: "0.0.1", pid: 4, startedAt: "2026-11-14T12:00:00Z" } } }]);
+  it("1661: keeps the lane function's own server stamp apart as value.hostedServer, also on a guided first listing, so value.server is this machine's", async () => {
+    const LANE_STAMP = { version: "12.2.0+6e886df", commit: "6e886df", pid: 8, startedAt: "2026-11-14T12:00:00Z" };
+    stubLane([{ ...LISTED, value: { builds: [], server: LANE_STAMP } }]);
 
-    expect((await forwarded("extension_builds", {})).value).toEqual({ builds: [] });
+    expect((await forwarded("extension_builds", {})).value).toEqual({ builds: [], hostedServer: LANE_STAMP });
+
+    const handed: any[] = [];
+
+    const guideFirstListing = async (answer: string) => {
+      const shown = JSON.parse(answer);
+      handed.push(shown);
+
+      return envelopeOf({ ok: true, command: "extension_submit", status: "first-listing-guided", value: { ...shown.value, opened: true } });
+    };
+
+    stubLane([JSON.parse(envelopeOf({ ok: true, command: "extension_submit", status: "first-submission-to-do", value: { action: "first-submission", store: "edge", project: "acme/web", server: LANE_STAMP } }))]);
+    const guided = JSON.parse(await forwardCall("extension_submit", { action: "first-submission", store: "edge", project: "acme/web" }, async () => "local", { ...FORWARDING, guideFirstListing }));
+
+    expect(handed[0].value.server).toBeUndefined();
+    expect(guided.value.server).toBeUndefined();
+    expect(guided.value.hostedServer).toEqual(LANE_STAMP);
   });
 
   it("tells a forwarder the lane calls too old to update the package before it reconnects", async () => {

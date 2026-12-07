@@ -586,26 +586,29 @@ function exchangeRefusal(command: string, api: string, project: string | null, r
   return refusal(command, refused.status === 429 ? "rate-limited" : "platform-unavailable", "E_PLATFORM", `extension.dev could not mint a forward credential just now${said}.`, `Try again shortly. ${LOCAL_TOOLS_STILL_WORK}`, { hosted: true });
 }
 
-function withoutLaneStamp(body: Args): Args {
+export const HOSTED_SERVER_KEY = "hostedServer";
+
+function laneStampApart(body: Args): Args {
   const value = body.value;
   if (!value || typeof value !== "object" || Array.isArray(value) || !("server" in value)) return body;
 
-  const { server: _lane, ...kept } = value as Args;
+  const { server: lane, ...kept } = value as Args;
 
-  return { ...body, value: kept };
+  return { ...body, value: { ...kept, ...(lane && typeof lane === "object" ? { [HOSTED_SERVER_KEY]: lane } : {}) } };
 }
 
 /* @invariant WHAT THE AGENT READS ABOUT THE SERVER IS THIS PROCESS, NEVER THE
  * LANE'S FUNCTION. The hosted function stamps its own version, pid and start
  * time on an answer; an agent told to end that pid would look for it on this
- * machine. The lane's stamp is dropped here, so the only value.server an
- * answer carries is the one this server's dispatcher adds. A forwarder the
+ * machine. The lane's stamp moves to value.hostedServer here, before any
+ * guided step copies the value, so the only value.server an answer carries
+ * is the one this server's dispatcher adds. A forwarder the
  * lane calls too old is told the two steps that fix it: the package the
  * client starts is updated first, then the server is reconnected, because a
  * reload alone starts the same old version again.
  */
 function laneEnvelope(command: string, answered: Args, deps: ForwarderDeps): string {
-  const body = localizedStamps(withoutLaneStamp(answered));
+  const body = localizedStamps(laneStampApart(answered));
 
   if (text(body.status) === "forwarder-stale") {
     const error = (body.error && typeof body.error === "object" ? body.error : {}) as Args;
@@ -1112,7 +1115,7 @@ async function forwardedAnswer(asked: { command: string; tool: string; rule: For
   if (follow) body = await followedBuild(call, follow, body, startedAt);
   else if (legs > 1) body = rereads ? withWholeFirstSubmissionWait(body, Math.round((outcomeClock.now() - startedAt) / 1000)) : withWholeWait(body, Math.round((outcomeClock.now() - startedAt) / 1000));
 
-  body = withOneNotice(body);
+  body = laneStampApart(withOneNotice(body));
   if (rule.settled) body = (await rule.settled(args, body)) as Args;
 
   const relayed = windowedAnswer(command, args, (rule.answered ? rule.answered(args, body) : body) as Args);
