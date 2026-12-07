@@ -299,6 +299,63 @@ function grantWords(projectPath: string, browser: string, url: string, granted: 
       : "Whether it granted activeTab there could not be read.";
 }
 
+type ClickedTab = { tabId?: number; active?: boolean; status?: string; errorPage?: boolean; windowFocused?: boolean };
+
+const clickedTabScript = (url: string, tab: number | undefined): string => `(async () => {
+  var all = await chrome.tabs.query({});
+  var same = function (t) { return (t.url || t.pendingUrl || "").split("#")[0] === ${JSON.stringify(url.split("#")[0])}; };
+  var t = ${tab === undefined ? "all.find(function (x) { return x.active && same(x); }) || all.find(same)" : `all.find(function (x) { return x.id === ${tab}; })`};
+  if (!t) return null;
+  var w = await chrome.windows.get(t.windowId);
+  return { tabId: t.id, active: t.active, status: t.status, windowFocused: w.focused };
+})()`;
+
+/* @invariant A CLICK THAT OPENS NO POPUP SAYS WHAT IT FOUND, AND toolbarClick
+ * REFUSES IT. After a first click opened the popup, later clicks answered
+ * ok: true, "No popup was open within 3s" and a hint that pointed at a null
+ * target.targetId (ledger 1649). The answer now reads the clicked tab
+ * (active, loading or loaded, an error page) and its window's focus, and
+ * names any copy of the popup open in a tab. With toolbarClick: true it is
+ * ok: false with E_SURFACE_DID_NOT_OPEN; without it, it stays ok with that
+ * reason as a warning, and no hint names a target that is not there.
+ */
+async function missedPopup(
+  port: number,
+  worker: string | null,
+  url: string,
+  tab: number | undefined,
+  pageTargetId: string | null,
+  extensionId: string,
+  popup: string | null,
+): Promise<{ message: string; hint: string; clickedTab: ClickedTab }> {
+  const read = worker ? await evaluateOnExtensionPage(port, worker, clickedTabScript(url, tab), 3_000).catch(() => null) : null;
+  const found = (read?.ok && read.value && typeof read.value === "object" ? read.value : {}) as ClickedTab;
+  const where = pageTargetId ? await evaluateOnExtensionPage(port, pageTargetId, "location.href", 1_500).catch(() => null) : null;
+  const errorPage = where?.ok === true && /^chrome-error:/.test(String(where.value));
+  const clickedTab: ClickedTab = { ...found, ...(where?.ok ? { errorPage } : {}) };
+  const wanted = popup ? new URL(popup, `chrome-extension://${extensionId}/`).href.split(/[?#]/)[0] : null;
+  const copies = wanted ? (await CDPClient.discoverTargets(port).catch(() => [])).filter((t) => t.type === "page" && t.url.split(/[?#]/)[0] === wanted).map((t) => t.id) : [];
+  const facts = [
+    clickedTab.windowFocused === false ? "its window did not have the focus, and Chrome may not show a toolbar popup over a window without it, as when the person works in another app" : null,
+    clickedTab.active === false ? "it was not the active tab of its window" : null,
+    clickedTab.status === "loading" ? "its page was still loading" : null,
+    errorPage ? "it showed the browser's error page" : null,
+  ].filter(Boolean);
+  const copyWords = copies.length ? ` A copy of the popup is open in a tab (targetId ${copies.join(", ")}); it is not the real popup, and no read of this click comes from it.` : "";
+  const state = facts.length
+    ? ` On that tab, ${facts.join("; ")}.`
+    : Object.keys(found).length
+      ? " That tab was active and loaded, and its window had the focus."
+      : " The clicked tab's state could not be read from the extension's background.";
+  const focus = clickedTab.windowFocused === false ? "ask the person to bring the session's browser window to the front, then " : "";
+
+  return {
+    message: `The toolbar click was sent to ${url}${typeof found.tabId === "number" ? ` (tab ${found.tabId})` : ""}, and no popup opened within 3s.${state}${copyWords}`,
+    hint: `To read the real popup, ${focus}call ${CLICK_AND_OBSERVE} again. For the popup's document without the click, call extension_open with surface: "popup" and asTab: true, which holds no activeTab grant.`,
+    clickedTab,
+  };
+}
+
 export async function openPopupWindow(port: number, url: string): Promise<boolean> {
   for (const t of await CDPClient.discoverTargets(port).catch(() => [])) {
     if (t.type === "page" && t.url.split(/[?#]/)[0] === url && (await extensionPageKind(port, t.id, t.url)) === "popup-window") return true;
@@ -381,6 +438,19 @@ export async function simulateToolbarClick(
   const granted = grantOf(projectPath, browser, chosen.url, read);
   const pageTargetId = await pageTargetOf(port, chosen.url);
   const moved = passedOver === null ? "" : ` The active tab showed ${passedOver}, which extensions cannot read, so the click went to the one web page open; to click on another tab, ${PASS_TAB}.`;
+  const missed = hasPopup && !opened ? await missedPopup(port, worker, chosen.url, tab, pageTargetId, extensionId, popup) : null;
+
+  if (missed && strict) {
+    return envelope({
+      ok: false,
+      command: TOOL,
+      status: "popup-did-not-open",
+      error: { code: "E_SURFACE_DID_NOT_OPEN", name: "PopupDidNotOpen", message: missed.message },
+      value: { gesture: SIMULATED_CLICK, granted, tab: { ...(pageTargetId ? { targetId: pageTargetId } : {}), url: chosen.url }, target: null, clickedTab: missed.clickedTab },
+      warnings: [`Simulated toolbar click: Chrome's own toolbar action (Extensions.triggerAction) ran on ${chosen.url}.${moved}`],
+      hint: missed.hint,
+    });
+  }
 
   return envelope({
     ok: true,
@@ -393,19 +463,21 @@ export async function simulateToolbarClick(
       ...(hasPopup
         ? opened
           ? { pageKind: opened.pageKind, target: { targetId: opened.targetId, title: opened.title, url: opened.url } }
-          : { target: null }
+          : { target: null, ...(missed ? { clickedTab: missed.clickedTab } : {}) }
         : { triggered }),
       ...(panel?.target ? { target: { targetId: panel.target.id, title: panel.target.title ?? "", url: panel.target.url } } : {}),
       ...(panel?.closed ? { closed: true } : {}),
     },
     warnings: [
       `Simulated toolbar click: Chrome's own toolbar action (Extensions.triggerAction) ran on ${chosen.url}. ${grantWords(projectPath, browser, chosen.url, granted)}${moved} It is a test step; a store user still clicks the button themselves.`,
-      ...(hasPopup && !opened ? [`No popup was open within 3s of the click. ${POPUP_CLOSES}`] : []),
+      ...(missed ? [missed.message] : []),
       ...(!hasPopup && triggered === "nothing"
         ? ["The button has no popup, no onClicked listener and no side panel set to open on a click, so the click did nothing. Register an action.onClicked listener at the top level of the background script."]
         : []),
     ],
-    hint: hasPopup
+    hint: missed
+      ? missed.hint
+      : hasPopup
       ? CLICKED_POPUP_HINT
       : panel?.target
         ? "The click opened the side panel: pass target.targetId as targetId to extension_eval, extension_dom_snapshot or extension_screenshot to read it."

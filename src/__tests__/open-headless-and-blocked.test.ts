@@ -9,10 +9,18 @@ import { readyContract } from "./fixtures/engine-answers";
 import { unpackedExtensionId } from "../lib/extension-identity";
 import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 
+import type * as TimersModule from "node:timers/promises";
 import type * as ActModule from "../lib/act";
 import type * as BridgeTabsModule from "../lib/bridge-tabs";
 import type * as CdpPortModule from "../lib/cdp-port";
 import type * as CdpExtensionPageModule from "../lib/cdp-extension-page";
+
+let quickSleeps = false;
+vi.mock("node:timers/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof TimersModule>();
+
+  return { ...actual, setTimeout: <T>(ms: number, value?: T) => actual.setTimeout(quickSleeps ? Math.min(ms, 5) : ms, value) };
+});
 
 const actCalls: string[][] = [];
 let attachedId = "";
@@ -838,6 +846,47 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
       expect(later.hint).toContain("asTab: true");
       expect(shotCalls).toEqual([]);
     } finally {
+      done();
+    }
+  });
+
+  it("1649: refuses a toolbarClick that opens no popup with what it found on the tab, and keeps the default call ok with no null target in its hint", async () => {
+    vi.stubEnv("EXTENSION_MCP_CLI_VERSION", "4.4.4");
+    quickSleeps = true;
+    const p = project("chrome", ["activeTab"]);
+    const done = launched(p);
+    tabTargets = [web("page", "https://slow.example/", true, 0)];
+    cdpTargets = [
+      { id: "sw", type: "service_worker", url: `chrome-extension://${p.id}/background.js` },
+      { id: "page-doc", type: "page", url: "https://slow.example/" },
+      { id: "copy", type: "page", url: `chrome-extension://${p.id}/action/index.html` },
+    ];
+
+    backgroundAnswer = (expression) => {
+      if (expression.includes("getPopup")) return { ok: true, value: { access: null, popup: "action/index.html", panel: false } };
+      if (expression.includes("chrome.windows.get")) return { ok: true, value: { tabId: 42, active: true, status: "loading", windowFocused: false } };
+      if (expression === "location.href") return { ok: true, value: "chrome-error://chromewebdata/" };
+
+      return { ok: true, value: "tab" };
+    };
+
+    try {
+      const strict = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, observe: true }));
+
+      expect(strict).toMatchObject({ ok: false, status: "popup-did-not-open", error: { code: "E_SURFACE_DID_NOT_OPEN" }, value: { target: null, clickedTab: { tabId: 42, status: "loading", errorPage: true, windowFocused: false } } });
+      expect(strict.error.message).toBe(
+        "The toolbar click was sent to https://slow.example/ (tab 42), and no popup opened within 3s. On that tab, its window did not have the focus, and Chrome may not show a toolbar popup over a window without it, as when the person works in another app; its page was still loading; it showed the browser's error page. A copy of the popup is open in a tab (targetId copy); it is not the real popup, and no read of this click comes from it.",
+      );
+
+      expect(strict.hint).toMatch(/^To read the real popup, ask the person to bring the session's browser window to the front, then call extension_open with surface: "popup", toolbarClick: true and observe: true again\./);
+
+      const relaxed = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup" }));
+
+      expect(relaxed).toMatchObject({ ok: true, status: "triggered", value: { target: null } });
+      expect(relaxed.warnings.join(" ")).toContain("no popup opened within 3s. On that tab");
+      expect(relaxed.hint).not.toContain("target.targetId");
+    } finally {
+      quickSleeps = false;
       done();
     }
   });

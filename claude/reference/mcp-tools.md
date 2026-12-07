@@ -428,7 +428,7 @@ Open what a user opens in a running session: a surface, a url, a toolbar click, 
 | `foreground` | boolean | no | `false` | Raise the tab; only for a page the person must act on. |
 | `newTab` | boolean | no | `false` | New tab even if one shows the url or the popup. |
 | `tab` | number | no |  | With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId, popup or action: the tab the click is for (default active). |
-| `toolbarClick` | boolean | no |  | popup or action: refuse when the toolbar click cannot be sent, with no fallback. |
+| `toolbarClick` | boolean | no |  | popup or action: refuse when the toolbar click cannot be sent or opens no popup, with no fallback. |
 | `asTab` | boolean | no | `false` | Render the surface in a tab: no click, no activeTab; stays open. |
 | `observe` | boolean \| string | no | `false` | true adds value.observation (settled controls, text); a surface name picks one. |
 | `browser` | string | no |  | Session browser if several run. |
