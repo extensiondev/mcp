@@ -156,6 +156,27 @@ function extensionFolder(name: string, extra: Record<string, string | Buffer> = 
   return dir;
 }
 
+function workspaceFolder(name: string, runner: "nx.json" | "turbo.json"): string {
+  const dir = path.join(tmp, name);
+
+  const write = (rel: string, data: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), data);
+  };
+
+  write("package.json", JSON.stringify({ name, private: true, workspaces: ["packages/*", "clients/*"] }));
+  write("pnpm-workspace.yaml", "packages:\n  - 'packages/*'\n");
+  write(runner, "{}");
+  write("STORE.md", "# Store\n");
+  write("extension.config.js", "export default {}\n");
+  write("packages/extension/package.json", JSON.stringify({ name: `${name}-packages-extension` }));
+  write("packages/extension/src/manifest.json", JSON.stringify({ name: "Ghost", version: "1.0.0", manifest_version: 3 }));
+  write("packages/analytics/package.json", JSON.stringify({ name: "analytics" }));
+  write("packages/analytics/src/index.js", "export {}\n");
+
+  return dir;
+}
+
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "extdev-projcreate-"));
   prevXdg = process.env.XDG_CONFIG_HOME;
@@ -234,49 +255,65 @@ describe("extension_project_create", () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
-  it("1643: uploads a workspace root whose one member holds the manifest, and refuses one where two members do, naming both", async () => {
-    const workspace = path.join(tmp, "sidebar-monorepo-nx");
-
-    const write = (rel: string, data: string) => {
-      fs.mkdirSync(path.dirname(path.join(workspace, rel)), { recursive: true });
-      fs.writeFileSync(path.join(workspace, rel), data);
-    };
-
-    write("package.json", JSON.stringify({ name: "sidebar-monorepo-nx", private: true, workspaces: ["packages/*", "clients/*"] }));
-    write("pnpm-workspace.yaml", "packages:\n  - 'packages/*'\n");
-    write("STORE.md", "# Store\n");
-    write("packages/extension/package.json", JSON.stringify({ name: "sidebar-monorepo-nx-packages-extension" }));
-    write("packages/extension/src/manifest.json", JSON.stringify({ name: "Ghost", version: "1.0.0", manifest_version: 3 }));
-    write("packages/analytics/package.json", JSON.stringify({ name: "analytics" }));
-    write("packages/analytics/src/index.js", "export {}\n");
-    const { fn, calls } = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: CREATED });
+  it("1643: uploads a turborepo workspace root whole, sends its one member as deployment.rootDirectory and reads the stored root back", async () => {
+    const workspace = workspaceFolder("sidebar-monorepo-turborepo", "turbo.json");
+    const create = { status: 200, body: { ...CREATED.body, stored: { rootDirectory: "packages/extension" } } };
+    const { fn, calls } = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create });
     vi.stubGlobal("fetch", fn);
 
     const created = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: workspace, deviceCode: "dev-code" }));
 
-    expect(created.ok).toBe(true);
+    expect(created.status).toBe("created");
+    expect(JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/projects/create"))!.init!.body)).deployment.rootDirectory).toBe("packages/extension");
     const zipFile = path.join(tmp, "workspace.zip");
     fs.writeFileSync(zipFile, Buffer.from(calls.find((c) => c.url.endsWith("/api/cli/projects/source"))!.init!.body as Uint8Array));
     expect(readZipEntryNames(zipFile).names.sort()).toEqual([
       "STORE.md",
+      "extension.config.js",
       "package.json",
       "packages/analytics/package.json",
       "packages/analytics/src/index.js",
       "packages/extension/package.json",
       "packages/extension/src/manifest.json",
       "pnpm-workspace.yaml",
+      "turbo.json",
     ]);
+  });
 
-    write("packages/options/manifest.json", JSON.stringify({ name: "Options", version: "1.0.0", manifest_version: 3 }));
-    fn.mockClear();
+  it("1643: refuses plainly when the platform's answer does not store the member as the root directory, naming the setting to fix", async () => {
+    const workspace = workspaceFolder("sidebar-monorepo-nx", "nx.json");
+    const { fn } = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: CREATED });
+    vi.stubGlobal("fetch", fn);
 
-    const refused = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: workspace }));
+    const out = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: workspace, deviceCode: "dev-code" }));
 
-    expect(refused.ok).toBe(false);
-    expect(refused.error.code).toBe("E_BAD_REQUEST");
-    expect(refused.error.message).toContain("2 of its members hold one (packages/extension, packages/options)");
-    expect(refused.error.message).toContain(`Pass projectPath as that member's folder, for example ${path.join(workspace, "packages", "extension")}.`);
+    expect(out.ok).toBe(false);
+    expect(out.status).toBe("created-cannot-build");
+    expect(out.error.message).toBe(`Project acme/ghost-app exists, created from the upload of ${workspace}, but it cannot build: its manifest is in the workspace member 'packages/extension', and the platform stored no root directory for it, so every build looks for the manifest in the wrong folder.`);
+    expect(out.hint).toBe(`Set Root directory to 'packages/extension' in the project's Settings, Deployment, at ${out.value.settingsUrl}, then start a build.`);
+    expect(out.value.settingsUrl).toMatch(/\/acme\/ghost-app\/settings\/deployment$/);
+  });
+
+  it("1643: picks the member rootDirectory names in a workspace of several, refuses a rootDirectory with no manifest, and names rootDirectory when none is given, all before any fetch", async () => {
+    const workspace = workspaceFolder("sidebar-monorepo-nx", "nx.json");
+    fs.mkdirSync(path.join(workspace, "packages", "options"), { recursive: true });
+    fs.writeFileSync(path.join(workspace, "packages", "options", "manifest.json"), JSON.stringify({ name: "Options", version: "1.0.0", manifest_version: 3 }));
+    const create = { status: 200, body: { ...CREATED.body, stored: { rootDirectory: "packages/options" } } };
+    const { fn, calls } = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create });
+    vi.stubGlobal("fetch", fn);
+
+    const unnamed = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: workspace }));
+    const empty = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: workspace, rootDirectory: "packages/analytics" }));
+
     expect(fn).not.toHaveBeenCalled();
+    expect(unnamed.error.message).toBe(`${workspace} is a workspace root with no manifest.json of its own, and 2 of its members hold one (packages/extension, packages/options), so which extension to build is not clear and nothing was uploaded. Call again with rootDirectory set to one of them, such as rootDirectory: 'packages/extension', to upload the whole workspace and build that member. Passing the member's folder as projectPath instead uploads that folder alone, which builds only when it imports nothing from its sibling packages.`);
+    expect(empty.error.name).toBe("RootDirectoryNoManifest");
+    expect(empty.error.message).toContain("The members that hold one are packages/extension, packages/options.");
+
+    const picked = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: workspace, rootDirectory: "packages/options", deviceCode: "dev-code" }));
+
+    expect(picked.status).toBe("created");
+    expect(JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/projects/create"))!.init!.body)).deployment.rootDirectory).toBe("packages/options");
   });
 
   it("uploads a manifest-only theme folder as it is, since the platform stages its package.json", async () => {
@@ -411,7 +448,7 @@ describe("extension_project_create", () => {
 
     expect(out.status).toBe("created");
     expect(sent.deployment.rootDirectory).toBe("examples/action-preact");
-    expect(schema.inputSchema.properties.rootDirectory.description).toContain("With repo");
+    expect(schema.inputSchema.properties.rootDirectory.description).toContain("Folder inside repo or projectPath");
 
     fn.mockClear();
 
@@ -424,8 +461,8 @@ describe("extension_project_create", () => {
 
     const beside = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: extensionFolder("ext"), rootDirectory: "examples/x" }));
 
-    expect(beside.error.name).toBe("RootDirectoryWithUpload");
-    expect(beside.error.message).toContain("point projectPath at that folder instead");
+    expect(beside.error.name).toBe("RootDirectoryNoManifest");
+    expect(beside.error.message).toContain("rootDirectory 'examples/x' holds no manifest.json");
     expect(fn).not.toHaveBeenCalled();
   });
 

@@ -20,12 +20,12 @@ import { heldCreateGrant, holdCreateGrant, releaseCreateGrant } from "../lib/hel
 import { persistTokenResponse } from "../lib/login-flow";
 import { openProjectApi } from "../lib/project-api";
 import { identityHeaders } from "../lib/session-identity";
-import { manifestRefusal } from "../lib/project-manifest-resolver";
-import { buildSourceArchive, looksLikeExtensionFolder, sourceManifestPath } from "../lib/source-archive";
+import { resolveProjectManifest } from "../lib/project-manifest-resolver";
+import { buildSourceArchive, looksLikeExtensionFolder } from "../lib/source-archive";
 
 import type { ProjectCreateLocal, UploadSourceRead } from "./project-create";
 
-function readUploadSource(root: string): UploadSourceRead {
+function readUploadSource(root: string, rootDirectory = ""): UploadSourceRead {
   let folder = false;
 
   try {
@@ -35,13 +35,21 @@ function readUploadSource(root: string): UploadSourceRead {
 
   if (!folder) return { kind: "not-folder" };
 
-  if (!sourceManifestPath(root)) {
-    const refusal = manifestRefusal(root);
+  const resolved = resolveProjectManifest(root, { rootFirst: true });
+  const candidates = !resolved.ok && resolved.reason === "several-members" ? resolved.candidates : [];
 
-    return refusal ? { kind: "no-manifest", refusal } : { kind: "no-manifest" };
+  if (rootDirectory) {
+    const member = resolveProjectManifest(path.join(root, rootDirectory), { rootFirst: true });
+    if (!member.ok || member.via === "workspace-member") return { kind: "no-manifest", rootDirectory, ...(candidates.length ? { candidates } : {}) };
+
+    return { kind: "archive", archive: buildSourceArchive(root), rootDirectory };
   }
 
-  return { kind: "archive", archive: buildSourceArchive(root) };
+  if (!resolved.ok) return candidates.length ? { kind: "no-manifest", candidates } : { kind: "no-manifest" };
+
+  const member = resolved.via === "workspace-member" && resolved.workspaceRoot ? path.relative(resolved.workspaceRoot, path.resolve(resolved.extensionRoot)).split(path.sep).join("/") : "";
+
+  return { kind: "archive", archive: buildSourceArchive(root), rootDirectory: member };
 }
 
 function uploadRoot(projectPath: string): string {

@@ -88,13 +88,13 @@ import type { ProjectFoundByRead } from "../lib/created-project-read";
 
 export type UploadSourceRead =
   | { kind: "not-folder" }
-  | { kind: "no-manifest"; refusal?: string }
-  | { kind: "archive"; archive: SourceArchive };
+  | { kind: "no-manifest"; candidates?: string[]; rootDirectory?: string }
+  | { kind: "archive"; archive: SourceArchive; rootDirectory: string };
 
 export interface ProjectCreateLocal extends BatchCreateLocal {
   cwd(): string;
   uploadRoot(projectPath: string): string;
-  readUploadSource(root: string): UploadSourceRead;
+  readUploadSource(root: string, rootDirectory?: string): UploadSourceRead;
   heldCreateGrant(apiBase: string, deviceCode: string, ref: string): Promise<HeldCreateGrant | null>;
   holdCreateGrant(apiBase: string, deviceCode: string, target: { workspace: string; ref: string }, held: HeldCreateGrant): Promise<boolean>;
   releaseCreateGrant(apiBase: string, deviceCode: string): Promise<void>;
@@ -145,7 +145,7 @@ export const schema = {
       },
       rootDirectory: {
         type: "string",
-        description: "With repo: the folder inside it to build, e.g. 'examples/action'.",
+        description: "Folder inside repo or projectPath to build, e.g. 'packages/extension' of a workspace.",
       },
       workspaceRoot: {
         type: "string",
@@ -274,7 +274,7 @@ function reseedClosed(message: string, api: string, project: string): string {
 type CreateSource =
   | { kind: "template"; template: string }
   | { kind: "github"; repo: string }
-  | { kind: "upload"; root: string; defaulted: boolean; zip: Buffer; bytes: number; files: number; leftOut: { secrets: string[] } };
+  | { kind: "upload"; root: string; rootDirectory: string; defaulted: boolean; zip: Buffer; bytes: number; files: number; leftOut: { secrets: string[] } };
 
 const TEMPLATE_SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
@@ -297,8 +297,35 @@ function sourceRequired(apiBase: string, local: ProjectCreateLocal): string {
   });
 }
 
-function prepareUpload(root: string, defaulted: boolean, local: ProjectCreateLocal): { ok: true; source: Extract<CreateSource, { kind: "upload" }> } | { ok: false; answer: string } {
-  const read = local.readUploadSource(root);
+function unstoredRootDirectory(sent: string, stored: unknown): string | null {
+  if (!sent) return null;
+
+  const row = stored && typeof stored === "object" ? (stored as { rootDirectory?: unknown; deployment?: { rootDirectory?: unknown } }) : {};
+  const answered = row.rootDirectory ?? row.deployment?.rootDirectory;
+  const read = typeof answered === "string" ? rootDirectoryOf(answered) : "";
+
+  return read === sent ? null : read;
+}
+
+function noManifestMessage(root: string, read: Extract<UploadSourceRead, { kind: "no-manifest" }>): string {
+  const candidates = read.candidates ?? [];
+  const among = candidates.length > 1 ? ` The members that hold one are ${candidates.join(", ")}.` : "";
+
+  if (read.rootDirectory) {
+    const folder = path.join(root, read.rootDirectory);
+
+    return `rootDirectory '${read.rootDirectory}' holds no manifest.json (neither ${path.join(folder, "src", "manifest.json")} nor ${path.join(folder, "manifest.json")} exists), so nothing was uploaded. Pass rootDirectory as the folder inside projectPath that holds the extension's manifest.${among}`;
+  }
+
+  if (candidates.length > 1) {
+    return `${root} is a workspace root with no manifest.json of its own, and ${candidates.length} of its members hold one (${candidates.join(", ")}), so which extension to build is not clear and nothing was uploaded. Call again with rootDirectory set to one of them, such as rootDirectory: '${candidates[0]}', to upload the whole workspace and build that member. Passing the member's folder as projectPath instead uploads that folder alone, which builds only when it imports nothing from its sibling packages.`;
+  }
+
+  return `${root} holds no manifest.json (neither ${path.join(root, "manifest.json")} nor ${path.join(root, "src", "manifest.json")} exists), so it is not an extension's source folder and nothing was uploaded. Pass projectPath as the folder extension_create made, or repo '<owner>/<repo>'.`;
+}
+
+function prepareUpload(root: string, defaulted: boolean, local: ProjectCreateLocal, rootDirectory = ""): { ok: true; source: Extract<CreateSource, { kind: "upload" }> } | { ok: false; answer: string } {
+  const read = rootDirectory ? local.readUploadSource(root, rootDirectory) : local.readUploadSource(root);
 
   if (read.kind === "not-folder") {
     return {
@@ -316,10 +343,8 @@ function prepareUpload(root: string, defaulted: boolean, local: ProjectCreateLoc
     return {
       ok: false,
       answer: fail(
-        "BadRequest",
-        read.refusal
-          ? `${read.refusal} Nothing was uploaded.`
-          : `${root} holds no manifest.json (neither ${path.join(root, "manifest.json")} nor ${path.join(root, "src", "manifest.json")} exists), so it is not an extension's source folder and nothing was uploaded. Pass projectPath as the folder extension_create made, or repo '<owner>/<repo>'.`,
+        read.rootDirectory ? "RootDirectoryNoManifest" : "BadRequest",
+        noManifestMessage(root, read),
         "bad-request",
         "E_BAD_REQUEST",
       ),
@@ -355,7 +380,7 @@ function prepareUpload(root: string, defaulted: boolean, local: ProjectCreateLoc
     };
   }
 
-  return { ok: true, source: { kind: "upload", root, defaulted, zip: archive.zip, bytes: archive.bytes, files: archive.files, leftOut: archive.leftOut } };
+  return { ok: true, source: { kind: "upload", root, rootDirectory: read.rootDirectory, defaulted, zip: archive.zip, bytes: archive.bytes, files: archive.files, leftOut: archive.leftOut } };
 }
 
 /* @invariant THE CODE'S DEADLINE IS PART OF THE ASK. The device code lives
@@ -483,6 +508,13 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
     return createProjectBatch(batchArgs, local, (projectPath) => {
       const prepared = prepareUpload(local.uploadRoot(projectPath), false, local);
 
+      if (prepared.ok && prepared.source.rootDirectory) {
+        return {
+          ok: false,
+          answer: fail("BadRequest", `${prepared.source.root} is a workspace whose extension is the member '${prepared.source.rootDirectory}', and a batch create cannot name a member to build, so nothing was uploaded. Create it alone with extension_project_create (projectPath: '${prepared.source.root}').`, "bad-request", "E_BAD_REQUEST"),
+        };
+      }
+
       return prepared.ok ? { ok: true, upload: prepared.source } : prepared;
     });
   }
@@ -560,7 +592,9 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
   const root = readRootDirectory(args.rootDirectory);
 
   if (!root.ok) return fail("RootDirectoryInvalid", `${ROOT_DIRECTORY_INVALID}: no leading slash or drive and no '..' segment, such as 'examples/action'.`, "bad-request", "E_BAD_REQUEST");
-  if (root.rootDirectory && !repo) return fail("RootDirectoryWithUpload", `${ROOT_DIRECTORY_WITH_UPLOAD}.`, "bad-request", "E_BAD_REQUEST");
+  if (root.rootDirectory && template) return fail("RootDirectoryWithUpload", `${ROOT_DIRECTORY_WITH_UPLOAD}.`, "bad-request", "E_BAD_REQUEST");
+
+  const rootDirectoryArg = root.rootDirectory;
 
   const workspaceRoot = readWorkspaceRoot(args.workspaceRoot, root.rootDirectory);
 
@@ -578,7 +612,7 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
     const root = local.uploadRoot(projectPathArg);
 
     if (root) {
-      const upload = prepareUpload(root, !projectPathArg, local);
+      const upload = prepareUpload(root, !projectPathArg, local, repo ? "" : rootDirectoryArg);
       if (!upload.ok) return upload.answer;
 
       source = upload.source;
@@ -1221,7 +1255,7 @@ async function sendCreate(
     workspace: wantWorkspace,
     projectSlug: wantProject,
     source: bodySource,
-    rootDirectory: rootDirectoryOf(ctx.args.rootDirectory),
+    rootDirectory: ctx.source.kind === "upload" ? ctx.source.rootDirectory : rootDirectoryOf(ctx.args.rootDirectory),
     workspaceRoot: workspaceRootOf(ctx.args.workspaceRoot, rootDirectoryOf(ctx.args.rootDirectory)),
     ref: ctx.args.ref,
     displayName: ctx.args.displayName,
@@ -1493,6 +1527,26 @@ async function sendCreate(
   const reseedFiles = { written: Number(fileCounts.written) || 0, removed: Number(fileCounts.removed) || 0 };
   const buildWord = reseeded ? "build" : "first build";
   local.rememberCreatedProject(ctx.apiBase, `${finalWorkspace}/${finalProject}`);
+
+  const unstoredRoot = !reseeded && ctx.source.kind === "upload" ? unstoredRootDirectory(ctx.source.rootDirectory, data.stored) : null;
+
+  if (unstoredRoot !== null && ctx.source.kind === "upload") {
+    const settingsUrl = consoleProjectUrl({ workspace: finalWorkspace, project: finalProject }, "settings/deployment", ctx.apiBase);
+
+    return envelope({
+      ok: false,
+      command: COMMAND,
+      status: "created-cannot-build",
+      error: {
+        code: "E_CONFIG",
+        name: "RootDirectoryNotStored",
+        message: `Project ${finalWorkspace}/${finalProject} exists, created from the upload of ${ctx.source.root}, but it cannot build: its manifest is in the workspace member '${ctx.source.rootDirectory}', and the platform stored ${unstoredRoot ? `'${unstoredRoot}'` : "no root directory"} for it, so every build looks for the manifest in the wrong folder.`,
+      },
+      value: { workspaceSlug: finalWorkspace, projectSlug: finalProject, consoleUrl, settingsUrl, rootDirectory: ctx.source.rootDirectory, storedRootDirectory: unstoredRoot },
+      hint: `Set Root directory to '${ctx.source.rootDirectory}' in the project's Settings, Deployment, at ${settingsUrl}, then start a build.`,
+    });
+  }
+
   const buildsPageUrl = consoleProjectUrl(
     { workspace: finalWorkspace, project: finalProject },
     "builds",

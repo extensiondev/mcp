@@ -221,7 +221,7 @@ export function buildCreateBody(args: {
       nodeVersion: "",
       runWhatsNew: false,
       runExtensionExecutables: false,
-      ...(source.kind === "github" && args.rootDirectory ? { rootDirectory: args.rootDirectory } : {}),
+      ...(source.kind !== "template" && args.rootDirectory ? { rootDirectory: args.rootDirectory } : {}),
       ...(source.kind === "github" && args.workspaceRoot ? { workspaceRoot: args.workspaceRoot } : {}),
     },
     ...origin,

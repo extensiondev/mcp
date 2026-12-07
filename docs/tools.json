@@ -2024,7 +2024,7 @@
           "name": "rootDirectory",
           "type": "string",
           "required": false,
-          "description": "With repo: the folder inside it to build, e.g. 'examples/action'."
+          "description": "Folder inside repo or projectPath to build, e.g. 'packages/extension' of a workspace."
         },
         {
           "name": "workspaceRoot",
