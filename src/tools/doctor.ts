@@ -27,7 +27,7 @@ import {
   liveProjectSessions,
   resolveSessionBrowser,
 } from "../lib/session-browser";
-import { WEBKIT_FAMILY } from "../lib/browser-family";
+import { isChromiumFamily, WEBKIT_FAMILY } from "../lib/browser-family";
 import {
   readWebDriverSession,
   readWebDriverUnavailableReason,
@@ -273,12 +273,27 @@ function safeStringify(value: unknown): string {
   }
 }
 
+/* @invariant AN ERROR A POPUP COPY IN A TAB LOGGED IS THE HARNESS'S, NOT THE
+ * EXTENSION'S. A copy of the popup that extension_screenshot rendered in a
+ * tab counted itself as the active tab, logged "Cannot access contents of
+ * url" for its own page, and runtime-errors failed the extension for it
+ * (ledger 1650). On Chromium the real popup is no tab, so a popup-context
+ * event that carries a tabId came from a copy in a tab: it is shown as
+ * harness-errors, a warning, and runtime-errors leaves it out.
+ */
+function loggedByPopupCopy(event: unknown, browser: string): boolean {
+  const ev = event as { context?: unknown; tabId?: unknown };
+
+  return isChromiumFamily(browser) && ev?.context === "popup" && typeof ev.tabId === "number";
+}
+
 export function recentErrorLogs(
   projectPath: string,
   browser: string,
   max = 5,
   query: Omit<LogQuery, "level"> = {},
   window: { fromMs?: number; beforeMs?: number } = {},
+  source: "extension" | "harness" = "extension",
 ): string[] {
   const errs: string[] = [];
 
@@ -294,6 +309,8 @@ export function recentErrorLogs(
     } else if (window.beforeMs !== undefined) {
       continue;
     }
+
+    if (loggedByPopupCopy(event, browser) !== (source === "harness")) continue;
 
     const ev = event as {
       messageParts?: unknown[];
@@ -563,6 +580,19 @@ export async function handler(args: {
           detail: `${errs.length} distinct error-level log message(s) in this run, any context, any time since it started (up to 5 shown): ${errs.join(" | ")}`,
           remediation:
             "Error-level events were logged this run; read them with extension_logs_read (level: 'error') to see which context and when. A chrome.* API called without its permission is a common cause: extension_manifest_validate catches a permission MISSING FROM permissions[], but it does not model host-permission scope (e.g. webRequest with no matching host_permissions) or gesture requirements (e.g. activeTab without a user gesture), so a valid:true there does not rule those out.",
+        });
+      }
+    }
+
+    if (contract?.status !== "error" || relaunched) {
+      const copied = recentErrorLogs(projectPath, browser, 5, {}, {}, "harness");
+
+      if (copied.length) {
+        checks.push({
+          check: "harness-errors",
+          status: "warn",
+          detail: `${copied.length} distinct error-level log message(s) came from a copy of the popup rendered in a tab, not from the real popup, so they do not count against the extension: a copy counts itself as the active tab, and host calls on it fail there (up to 5 shown): ${copied.join(" | ")}`,
+          remediation: 'Read the real popup with extension_open surface: "popup", toolbarClick: true and observe: true.',
         });
       }
     }

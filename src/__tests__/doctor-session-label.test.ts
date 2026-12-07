@@ -124,4 +124,20 @@ describe("extension_doctor labels the session that exists", () => {
     expect(lastBrowserFlagValue()).toBe("chrome");
     expect(out.value.browser).toBe("chrome");
   });
+
+  it("1650: answers an error a popup copy in a tab logged as harness-errors, a warning, not as the extension's runtime-errors", async () => {
+    const dir = tmpProject();
+    writeContract(dir, "chrome", { status: "ready" });
+    const copied = 'Cannot access contents of url "chrome-extension://abc/action/index.html"';
+    fs.writeFileSync(path.join(path.dirname(readyContractPath(dir, "chrome")), "logs.ndjson"), `${JSON.stringify({ v: 1, timestamp: 1784500000000, level: "error", context: "popup", tabId: 1290199399, messageParts: [copied] })}\n`);
+
+    const out = JSON.parse(await handler({ projectPath: dir, browser: "chrome" }));
+    const legs = out.value.checks.map((c: { check: string; status: string }) => `${c.check}:${c.status}`);
+
+    expect(out.ok).toBe(true);
+    expect(legs).toContain("harness-errors:warn");
+    expect(legs).not.toContain("runtime-errors:fail");
+    expect(out.value.checks.find((c: { check: string }) => c.check === "harness-errors").detail).toContain(copied);
+  });
 });
+

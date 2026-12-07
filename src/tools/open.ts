@@ -1636,6 +1636,12 @@ function observedSurface(surface: string | undefined): string | undefined {
   return surface && SURFACE_CONTEXTS.includes(surface) ? surface : undefined;
 }
 
+/* @invariant OBSERVE AFTER A TOOLBAR CLICK READS ONLY THE REAL POPUP. When
+ * the click opened none, observe read the popup copy an earlier screenshot
+ * had left in a tab and answered its text as the popup's beside target: null
+ * (ledger 1650). A click that opened no popup answers observation: null and
+ * says so; no copy is read in its place.
+ */
 async function observeOpened(raw: string, args: OpenArgs, browser: string): Promise<string> {
   const frame = parseFrameObject(raw);
   if (!frame || frame.ok !== true) return raw;
@@ -1645,6 +1651,13 @@ async function observeOpened(raw: string, args: OpenArgs, browser: string): Prom
   const targetId = isChromiumFamily(browser) && typeof landed?.targetId === "string" ? landed.targetId : undefined;
   const url = typeof landed?.url === "string" ? landed.url : args.url;
   const context = value.triggered === "sidePanel" ? "side-panel" : observedSurface(args.surface);
+
+  if (value.gesture === SIMULATED_CLICK && value.target === null) {
+    patchValue(frame, { observation: null });
+    addWarning(frame, "observation is null: the click opened no real popup, so there was nothing to observe. A copy of the popup in a tab is never read in its place.");
+
+    return actFrameJson(frame);
+  }
 
   await observeAfterAct(
     frame,

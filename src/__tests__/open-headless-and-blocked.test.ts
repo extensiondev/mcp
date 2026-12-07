@@ -891,6 +891,36 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
     }
   });
 
+  it("1650: observes nothing, not the popup copy in a tab, when the click opened no real popup", async () => {
+    vi.stubEnv("EXTENSION_MCP_CLI_VERSION", "4.4.4");
+    quickSleeps = true;
+    const p = project("chrome", ["activeTab"]);
+    const done = launched(p);
+    tabTargets = [web("page", "https://example.com/", true, 0)];
+    cdpTargets = [
+      { id: "sw", type: "service_worker", url: `chrome-extension://${p.id}/background.js` },
+      { id: "copy", type: "page", url: `chrome-extension://${p.id}/action/index.html` },
+    ];
+
+    backgroundAnswer = (expression) => {
+      if (expression.includes("getPopup")) return { ok: true, value: { access: null, popup: "action/index.html", panel: false } };
+      if (expression.includes("waitMs")) return { ok: true, value: { elements: [], elementCount: 0, settled: true, url: "", title: "Popup", text: "Words on this page 1,744" } };
+
+      return { ok: true, value: "tab" };
+    };
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", observe: true }));
+
+      expect(result).toMatchObject({ ok: true, value: { target: null, observation: null } });
+      expect(result.warnings.join(" ")).toContain("observation is null: the click opened no real popup");
+      expect(shotCalls).toEqual([]);
+    } finally {
+      quickSleeps = false;
+      done();
+    }
+  });
+
   const observed = { elements: [{ role: "button", name: "Count", selector: "#count" }], elementCount: 1, settled: true, url: "", title: "Popup", text: "412 words" };
 
   it("1648: takes the clicked popup's screenshot in the same call with observe and says it is already in the answer", async () => {

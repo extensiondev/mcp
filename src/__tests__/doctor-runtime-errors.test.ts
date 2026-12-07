@@ -138,4 +138,20 @@ describe("recentErrorLogs", () => {
   it("returns nothing when the session has no log file", () => {
     expect(recentErrorLogs(tmpProject(), "chrome")).toEqual([]);
   });
+
+  it("1650: keeps a popup copy's own error in a tab out of the extension's errors on Chromium and answers it as the harness's", () => {
+    const copied = 'Uncaught (in promise) Error: Cannot access contents of url "chrome-extension://abc/action/index.html"';
+    const events = [
+      engineEvent("error", [copied], { context: "popup", tabId: 1290199399, url: "chrome-extension://abc/action/index.html" }),
+      engineEvent("error", ["real popup failure"], { context: "popup", url: "chrome-extension://abc/action/index.html" }),
+    ];
+
+    const project = tmpProject();
+    writeLogs(project, "chrome", events);
+    writeLogs(project, "firefox", events);
+
+    expect(recentErrorLogs(project, "chrome")).toEqual(["real popup failure"]);
+    expect(recentErrorLogs(project, "chrome", 5, {}, {}, "harness")).toEqual([copied]);
+    expect(recentErrorLogs(project, "firefox")).toEqual([copied, "real popup failure"]);
+  });
 });
