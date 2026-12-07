@@ -12,7 +12,9 @@ import path from "node:path";
 import { envelope } from "../lib/envelope";
 import { projectApiBytes } from "../lib/project-api-bytes";
 import { projectApiGet, projectApiReadFailure, type ProjectApi } from "../lib/project-api";
+import { zipFiles } from "../lib/source-archive";
 import { buildPageRef, trackUrl } from "../lib/track-url";
+import { readStoredSource } from "../lib/upload-folder";
 import { COMMAND, actRefusal, badRequest, isRow, openFor, text, type ActArgs } from "./builds-acts";
 
 export const DOWNLOAD_ACTION = "download";
@@ -93,6 +95,56 @@ export function judge(expected: string, actual: string): Verified {
   return expected === actual;
 }
 
+async function storedSourceAnswer(
+  api: ProjectApi,
+  ctx: { sha: string; buildId: string; dir: string; value: Record<string, unknown>; local: DownloadLocal; untouched: boolean },
+): Promise<string | null> {
+  const stored = await readStoredSource(api);
+  if ("unread" in stored) return null;
+
+  const tree = stored.treeSha.toLowerCase();
+  const storedSource = { treeSha: tree, files: stored.files.length };
+  const kept = "an uploaded project's build keeps no source.zip; the platform keeps the uploaded source as the project's files";
+
+  if (!tree.startsWith(ctx.buildId.toLowerCase())) {
+    const say = `Build ${ctx.sha} has no source archive: ${kept}, and those files now hold tree ${tree.slice(0, 7)}, a later upload than build ${ctx.sha}, so no copy of build ${ctx.sha}'s source is kept.`;
+
+    return envelope({
+      ok: false,
+      command: COMMAND,
+      status: "not-found",
+      value: { ...ctx.value, storedSource },
+      error: { code: "E_BUILD_NOT_FOUND", name: "BuildsRefused", message: say },
+      hint: `${say} extension_builds_download {buildId: "${tree.slice(0, 7)}", browser: "source"} saves the stored source as it is now, and extension_submission_read {action: "preflight", projectPath} says whether a folder matches it.`,
+    });
+  }
+
+  const filePath = path.join(ctx.dir, `${SOURCE_ARCHIVE}.zip`);
+
+  try {
+    ctx.local.save(ctx.dir, filePath, zipFiles(stored.files));
+  } catch (err: any) {
+    return envelope({
+      ok: false,
+      command: COMMAND,
+      status: "unavailable",
+      value: { ...ctx.value, path: filePath, storedSource },
+      error: { code: "E_PLATFORM", name: "BuildsWriteError", message: `The stored source of build ${ctx.sha} was read but could not be written to ${filePath}: ${err?.message || err}` },
+    });
+  }
+
+  const written = ctx.local.readBack(filePath);
+  const say = `Saved the source of build ${ctx.sha} at ${filePath}: ${kept}, and they hold tree ${tree.slice(0, 7)}, the tree build ${ctx.sha} was built from, so this zip packs those ${stored.files.length} files. ${ctx.untouched ? "The project's files and .gitignore were not touched." : "That is your cache directory, outside the project, whose files and .gitignore were not touched."}`;
+
+  return envelope({
+    ok: true,
+    command: COMMAND,
+    status: "downloaded",
+    value: { ...ctx.value, buildId: ctx.sha, path: filePath, bytes: written.byteLength, sha256: sha256Of(written), from: "stored-source", storedSource, sayToPerson: say },
+    hint: say,
+  });
+}
+
 export async function download(args: DownloadArgs, local: DownloadLocal): Promise<string> {
   const buildId = text(args.buildId);
   const browser = text(args.browser).toLowerCase();
@@ -129,6 +181,11 @@ export async function download(args: DownloadArgs, local: DownloadLocal): Promis
   if (buildNumber) value.buildNumber = buildNumber;
 
   if (!fetched.ok) {
+    if (fetched.status === 404 && browser === SOURCE_ARCHIVE) {
+      const stored = await storedSourceAnswer(api, { sha, buildId, dir, value: { ...value, trackUrl: buildPage }, local, untouched: Boolean(chosen) });
+      if (stored) return stored;
+    }
+
     if (fetched.status === 404) {
       return envelope({
         ok: false,

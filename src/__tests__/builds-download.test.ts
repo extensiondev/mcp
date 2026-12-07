@@ -10,6 +10,7 @@ import { handler as builds } from "../tools/builds";
 import { download, type DownloadLocal } from "../tools/builds-download";
 import { writeCredentials } from "../lib/credentials";
 import { withRequestCredential } from "../lib/credential-scope";
+import { readZipFiles } from "../lib/zip-entries";
 
 const API = "http://localhost:3100";
 const PROJECT_ID = "prj_leon";
@@ -23,6 +24,7 @@ const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex
 const platform = vi.hoisted(() => ({
   relay: { status: 200, bytes: Buffer.alloc(0), headers: {} as Record<string, string>, body: null as unknown },
   report: { status: 200, body: null as unknown },
+  source: { status: 409, body: { code: "PROJECT_NOT_UPLOADED", message: "not uploaded" } as unknown },
   calls: [] as Array<{ url: string; auth: string; accept: string }>,
 }));
 
@@ -54,6 +56,7 @@ describe("extension_builds download saves the platform's package through www", (
     process.env.XDG_CONFIG_HOME = path.join(tmp, "config");
     process.env.XDG_CACHE_HOME = cache;
     platform.calls = [];
+    platform.source = { status: 409, body: { code: "PROJECT_NOT_UPLOADED", message: "not uploaded" } };
     platform.relay = {
       status: 200,
       bytes: EDGE_ZIP,
@@ -101,6 +104,7 @@ describe("extension_builds download saves the platform's package through www", (
           });
         }
 
+        if (url.pathname === "/api/projects/prj_leon/source-files") return json(platform.source.body, platform.source.status);
         if (/\/integrity\/[a-z]+$/.test(url.pathname)) return json(platform.report.body ?? { message: "no report" }, platform.report.status);
         if (/^\/api\/projects\/prj_leon\/builds\/[^/]+$/.test(url.pathname)) return json({ buildId: SHA, buildNumber: 12 });
 
@@ -326,6 +330,35 @@ describe("extension_builds download saves the platform's package through www", (
     expect(out.status).toBe("not-found");
     expect(out.error).toMatchObject({ code: "E_BUILD_NOT_FOUND", platformCode: "BUILD_FILE_NOT_FOUND" });
     expect(out.hint).toContain('action: "get"');
+  });
+
+  it("1657: saves an uploaded project's stored source as source.zip when its tree is the build's, and names the newer tree when it is not", async () => {
+    if (process.platform === "win32") return;
+
+    const files = [
+      { path: "manifest.json", content: JSON.stringify({ manifest_version: 3, name: "leon", version: "1.0.0" }), encoding: "utf8" },
+      { path: "icons/icon.png", content: Buffer.from([137, 80, 78, 71]).toString("base64"), encoding: "base64" },
+    ];
+    const blob = (bytes: Buffer) => createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
+    const tree = createHash("sha1");
+    for (const file of [...files].sort((a, b) => (a.path < b.path ? -1 : 1))) tree.update(`${file.path}\u0000${blob(Buffer.from(file.content, file.encoding as BufferEncoding))}\n`);
+    const treeSha = tree.digest("hex");
+
+    platform.relay = { status: 404, bytes: Buffer.alloc(0), headers: {}, body: { message: `Build ${treeSha.slice(0, 7)} has no source.zip in the registry.`, code: "BUILD_FILE_NOT_FOUND" } };
+    platform.source = { status: 200, body: { projectId: PROJECT_ID, treeSha, totalFiles: 2, files } };
+
+    const saved = JSON.parse(await builds({ action: "download", buildId: treeSha.slice(0, 7), browser: "source", projectPath: project, api: API }));
+    const unpacked = readZipFiles(fs.readFileSync(saved.value.path), { maxEntries: 10, maxBytes: 1024 * 1024 });
+
+    expect(saved).toMatchObject({ ok: true, status: "downloaded", value: { from: "stored-source", storedSource: { treeSha, files: 2 } } });
+    expect(saved.value.sayToPerson).toContain("an uploaded project's build keeps no source.zip");
+    expect(unpacked.ok && unpacked.files.map((file) => [file.name, file.data.toString("base64")])).toEqual(files.map((file) => [file.path, Buffer.from(file.content, file.encoding as BufferEncoding).toString("base64")]));
+
+    const older = JSON.parse(await builds({ action: "download", buildId: SHA, browser: "source", projectPath: project, api: API }));
+
+    expect(older).toMatchObject({ ok: false, status: "not-found", error: { code: "E_BUILD_NOT_FOUND" }, value: { storedSource: { treeSha, files: 2 } } });
+    expect(older.error.message).toBe(`Build ${SHA} has no source archive: an uploaded project's build keeps no source.zip; the platform keeps the uploaded source as the project's files, and those files now hold tree ${treeSha.slice(0, 7)}, a later upload than build ${SHA}, so no copy of build ${SHA}'s source is kept.`);
+    expect(older.hint).toContain(`extension_builds_download {buildId: "${treeSha.slice(0, 7)}", browser: "source"}`);
   });
 
   it("refuses before asking the platform when the browser or the build is missing", async () => {

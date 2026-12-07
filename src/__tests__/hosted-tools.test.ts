@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -322,6 +323,55 @@ describe("the forwarder", () => {
 
     stubLane([configured, sheet("first-submission-done")]);
     expect((await ask(turnOn)).value.nextStep.kind).toBe("preflight");
+  });
+
+  it("1657: a preflight on an uploaded project says whether this folder matches the last upload, and names the files that changed", async () => {
+    const project = path.join(tmp, "word-count");
+    fs.mkdirSync(project, { recursive: true });
+    const manifest = JSON.stringify({ manifest_version: 3, name: "Word Count", version: "1.0.0" });
+    fs.writeFileSync(path.join(project, "manifest.json"), manifest);
+    fs.writeFileSync(path.join(project, "popup.js"), "count();\n");
+    writeCredentials({ version: 1, token: "web.device.login", workspaceSlug: "acme", projectSlug: "web", expiresAt: Math.floor(Date.now() / 1000) + 3600, api: WWW, provider: "extensiondev" });
+    const staged = `${JSON.stringify({ name: "word-count", private: true }, null, 2)}\n`;
+    const blob = (body: string) => createHash("sha1").update(`blob ${Buffer.byteLength(body)}\0`).update(body).digest("hex");
+
+    const treeOf = (files: Record<string, string>) => {
+      const hash = createHash("sha1");
+      for (const name of Object.keys(files).sort()) hash.update(`${name}\u0000${blob(files[name]!)}\n`);
+
+      return hash.digest("hex");
+    };
+
+    const here = treeOf({ "manifest.json": manifest, "popup.js": "count();\n", "package.json": staged });
+    const UNTOLD = "whether this folder changed since that upload cannot be told from here; if it did, re-seed it with extension_project_create and this projectPath";
+    const preflight = (build: string) => ({ ok: true, command: "extension_submit", status: "preflight-read", value: { action: "preflight", project: "acme/web", stores: { chrome: { packageBuild: { read: [build], source: "upload", say: `chrome: the source last uploaded to extension.dev has completed build ${build}, which the package checks read; ${UNTOLD}.` } } } } });
+    const stored = { "manifest.json": manifest, "popup.js": "old();\n", "options.html": "<p>", "package.json": staged };
+    const answers = [preflight(here.slice(0, 7)), preflight("abcdef0")];
+    const seen: string[] = [];
+
+    vi.stubGlobal("fetch", async (input: unknown) => {
+      const url = String(input);
+      seen.push(url);
+      if (url.endsWith("/api/cli/forward/exchange")) return new Response(JSON.stringify({ access_token: "forward-1", expires_in: 600 }), { status: 200 });
+      if (url === LANE) return new Response(JSON.stringify(answers.shift()), { status: 200 });
+      if (url.endsWith("/api/cli/whoami")) return new Response(JSON.stringify({ login: "acme/web", live: true, projectId: "prj_hosted1", workspaceSlug: "acme", projectSlug: "web" }), { status: 200 });
+      if (url.endsWith("/api/projects/prj_hosted1/source-files")) return new Response(JSON.stringify({ projectId: "prj_hosted1", treeSha: treeOf(stored), files: Object.entries(stored).map(([name, content]) => ({ path: name, size: content.length, content, encoding: "utf8" })) }), { status: 200 });
+
+      throw new Error(`unexpected ${url}`);
+    });
+
+    const ask = async () => JSON.parse(await forwardCall("extension_submit", { action: "preflight", browsers: ["chrome"], projectPath: project, api: WWW }, async () => "local", FORWARDING));
+    const same = await ask();
+
+    expect(same.value.stores.chrome.packageBuild).toMatchObject({ source: "upload", folder: { matches: true } });
+    expect(same.value.stores.chrome.packageBuild.say).toBe(`chrome: the source last uploaded to extension.dev has completed build ${here.slice(0, 7)}, which the package checks read; this folder matches that upload file for file, so it needs no re-seed.`);
+    expect(seen.some((url) => url.endsWith("/source-files"))).toBe(false);
+
+    const moved = await ask();
+
+    expect(moved.value.stores.chrome.packageBuild.folder).toEqual({ matches: false, changed: ["popup.js"], removed: ["options.html"] });
+    expect(moved.value.stores.chrome.packageBuild.say).toContain("this folder changed since that upload (changed: popup.js; only in the upload: options.html); re-seed it with extension_project_create and this projectPath to build what is here.");
+    expect(JSON.stringify(moved)).not.toContain("cannot be told from here");
   });
 
   it("1553: a first-submission call opens no window on a build older than the source, and leads with building it", async () => {

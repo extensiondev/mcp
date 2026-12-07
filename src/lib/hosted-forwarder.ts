@@ -40,6 +40,7 @@ import { chromeItemLive, listingFillable, workspaceConnectAnswer, type NextStep 
 import { forwardSubmitFacts, imagesTheLaneWants, labeledScreenshots, withProjectRoot, type ForwardFactsArgs, type WantedImage } from "./submit-facts-forward";
 import { clientProjectPathNote, clientHoldsNoFolder, storeMdSourceNote, withClientProjectPath } from "./submit-facts-local";
 import { submitDryRunAnswer } from "./submit-dry-run";
+import { withUploadFolderVerdict } from "./upload-folder";
 import { TOOL_POLICY } from "./tool-policy";
 import { reportProgress } from "./call-progress";
 
@@ -95,6 +96,7 @@ interface ForwardRule {
   wants?: (body: Args) => WantedImage[] | null;
   sent?: (args: Args) => Args;
   answered?: (args: Args, body: unknown) => unknown;
+  settled?: (args: Args, body: unknown) => Promise<unknown>;
   resumes?: (body: Args) => boolean;
   rereads?: (args: Args, body: Args) => boolean;
   resumesWhereStarted?: true;
@@ -154,6 +156,7 @@ const SUBMIT_RULE: ForwardRule = {
     return guidedConnectStore(args) ? { ...shaped, waitSeconds: 0 } : shaped;
   },
   answered: (args, body) => withStoreMdSource(withStoreMdSource(withStoreMdSource(withProjectRoot(body, args.projectPath), storeMdSourceNote(args)), folderNote(args, body)), firefoxDeclarationNote(args)),
+  settled: withUploadFolderVerdict,
 };
 
 function guidedConnectStore(args: Args): string {
@@ -1102,6 +1105,7 @@ async function forwardedAnswer(asked: { command: string; tool: string; rule: For
   else if (legs > 1) body = rereads ? withWholeFirstSubmissionWait(body, Math.round((outcomeClock.now() - startedAt) / 1000)) : withWholeWait(body, Math.round((outcomeClock.now() - startedAt) / 1000));
 
   body = withOneNotice(body);
+  if (rule.settled) body = (await rule.settled(args, body)) as Args;
 
   const relayed = windowedAnswer(command, args, (rule.answered ? rule.answered(args, body) : body) as Args);
   const guided = (await guidedProjectConnect(command, args, relayed, deps)) ?? (await guidedFirstListing(call, args, relayed, deps));

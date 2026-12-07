@@ -293,6 +293,88 @@ export type SourceArchive =
   | { ok: false; reason: "too-large"; bytes: number; atLeast: boolean; maxBytes: number; files: number; biggest: Array<{ path: string; bytes: number }> }
   | { ok: false; reason: "unreadable"; message: string };
 
+interface ZipEntry {
+  local: Buffer;
+  stored: Buffer;
+  central: Buffer;
+  bytes: number;
+}
+
+function zipEntry(name: string, data: Buffer, stamp: { time: number; date: number }, offset: number): ZipEntry {
+  const deflated = zlib.deflateRawSync(data, { level: 9 });
+  const method = deflated.length < data.length ? DEFLATED : STORED;
+  const stored = method === DEFLATED ? deflated : data;
+  const nameBytes = Buffer.from(name, "utf8");
+  const crc = zlib.crc32(data);
+
+  const local = Buffer.alloc(30 + nameBytes.length);
+  local.writeUInt32LE(LOCAL_SIGNATURE, 0);
+  local.writeUInt16LE(ZIP_VERSION, 4);
+  local.writeUInt16LE(UTF8_NAMES, 6);
+  local.writeUInt16LE(method, 8);
+  local.writeUInt16LE(stamp.time, 10);
+  local.writeUInt16LE(stamp.date, 12);
+  local.writeUInt32LE(crc, 14);
+  local.writeUInt32LE(stored.length, 18);
+  local.writeUInt32LE(data.length, 22);
+  local.writeUInt16LE(nameBytes.length, 26);
+  local.writeUInt16LE(0, 28);
+  nameBytes.copy(local, 30);
+
+  const central = Buffer.alloc(46 + nameBytes.length);
+  central.writeUInt32LE(CENTRAL_SIGNATURE, 0);
+  central.writeUInt16LE(ZIP_VERSION, 4);
+  central.writeUInt16LE(ZIP_VERSION, 6);
+  central.writeUInt16LE(UTF8_NAMES, 8);
+  central.writeUInt16LE(method, 10);
+  central.writeUInt16LE(stamp.time, 12);
+  central.writeUInt16LE(stamp.date, 14);
+  central.writeUInt32LE(crc, 16);
+  central.writeUInt32LE(stored.length, 20);
+  central.writeUInt32LE(data.length, 24);
+  central.writeUInt16LE(nameBytes.length, 28);
+  central.writeUInt16LE(0, 30);
+  central.writeUInt16LE(0, 32);
+  central.writeUInt16LE(0, 34);
+  central.writeUInt16LE(0, 36);
+  central.writeUInt32LE(0, 38);
+  central.writeUInt32LE(offset, 42);
+  nameBytes.copy(central, 46);
+
+  return { local, stored, central, bytes: data.length };
+}
+
+function zipEnd(centrals: Buffer[], count: number, offset: number): Buffer[] {
+  const directory = Buffer.concat(centrals);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(EOCD_SIGNATURE, 0);
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(count, 8);
+  eocd.writeUInt16LE(count, 10);
+  eocd.writeUInt32LE(directory.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  return [directory, eocd];
+}
+
+export function zipFiles(files: ReadonlyArray<{ path: string; data: Buffer }>): Buffer {
+  const stamp = dosDateTime(new Date());
+  const parts: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+
+  for (const file of files) {
+    const entry = zipEntry(file.path, file.data, stamp, offset);
+    parts.push(entry.local, entry.stored);
+    centrals.push(entry.central);
+    offset += entry.local.length + entry.stored.length;
+  }
+
+  return Buffer.concat([...parts, ...zipEnd(centrals, files.length, offset)]);
+}
+
 export function buildSourceArchive(root: string, options: { maxBytes?: number } = {}): SourceArchive {
   const maxBytes = options.maxBytes ?? SOURCE_ARCHIVE_MAX_BYTES;
   let files: SourceFile[];
@@ -321,63 +403,15 @@ export function buildSourceArchive(root: string, options: { maxBytes?: number } 
       return { ok: false, reason: "unreadable", message: `${file.path}: ${err?.message || err}` };
     }
 
-    const deflated = zlib.deflateRawSync(data, { level: 9 });
-    const method = deflated.length < data.length ? DEFLATED : STORED;
-    const stored = method === DEFLATED ? deflated : data;
-    const name = Buffer.from(file.path, "utf8");
-    const crc = zlib.crc32(data);
+    const entry = zipEntry(file.path, data, stamp, offset);
 
-    const local = Buffer.alloc(30 + name.length);
-    local.writeUInt32LE(LOCAL_SIGNATURE, 0);
-    local.writeUInt16LE(ZIP_VERSION, 4);
-    local.writeUInt16LE(UTF8_NAMES, 6);
-    local.writeUInt16LE(method, 8);
-    local.writeUInt16LE(stamp.time, 10);
-    local.writeUInt16LE(stamp.date, 12);
-    local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(stored.length, 18);
-    local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(name.length, 26);
-    local.writeUInt16LE(0, 28);
-    name.copy(local, 30);
-
-    const central = Buffer.alloc(46 + name.length);
-    central.writeUInt32LE(CENTRAL_SIGNATURE, 0);
-    central.writeUInt16LE(ZIP_VERSION, 4);
-    central.writeUInt16LE(ZIP_VERSION, 6);
-    central.writeUInt16LE(UTF8_NAMES, 8);
-    central.writeUInt16LE(method, 10);
-    central.writeUInt16LE(stamp.time, 12);
-    central.writeUInt16LE(stamp.date, 14);
-    central.writeUInt32LE(crc, 16);
-    central.writeUInt32LE(stored.length, 20);
-    central.writeUInt32LE(data.length, 24);
-    central.writeUInt16LE(name.length, 28);
-    central.writeUInt16LE(0, 30);
-    central.writeUInt16LE(0, 32);
-    central.writeUInt16LE(0, 34);
-    central.writeUInt16LE(0, 36);
-    central.writeUInt32LE(0, 38);
-    central.writeUInt32LE(offset, 42);
-    name.copy(central, 46);
-
-    locals.push(local, stored);
-    centrals.push(central);
-    entries.push({ path: file.path, bytes: data.length, zipped: local.length + stored.length });
-    offset += local.length + stored.length;
+    locals.push(entry.local, entry.stored);
+    centrals.push(entry.central);
+    entries.push({ path: file.path, bytes: data.length, zipped: entry.local.length + entry.stored.length });
+    offset += entry.local.length + entry.stored.length;
   }
 
-  const directory = Buffer.concat(centrals);
-  const eocd = Buffer.alloc(22);
-  eocd.writeUInt32LE(EOCD_SIGNATURE, 0);
-  eocd.writeUInt16LE(0, 4);
-  eocd.writeUInt16LE(0, 6);
-  eocd.writeUInt16LE(entries.length, 8);
-  eocd.writeUInt16LE(entries.length, 10);
-  eocd.writeUInt32LE(directory.length, 12);
-  eocd.writeUInt32LE(offset, 16);
-  eocd.writeUInt16LE(0, 20);
-
+  const [directory, eocd] = zipEnd(centrals, entries.length, offset) as [Buffer, Buffer];
   const bytes = offset + directory.length + eocd.length;
 
   if (bytes > maxBytes || entries.length < files.length) {

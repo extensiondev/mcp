@@ -104,6 +104,7 @@ export function staleBuildClause(packageBuild: unknown): string {
   if (!isRow(packageBuild)) return "";
 
   const say = text(packageBuild.say);
+  if (text(packageBuild.source) === "upload" && isRow(packageBuild.folder) && packageBuild.folder.matches === false) return "First re-seed this folder with extension_project_create and this projectPath, since it changed since the last upload; once that build completes";
   if (!say || /changes docs only|has completed build/.test(say)) return "";
 
   const why = dropTrailing(say.replace(/^[a-z]+:\s*/, ""), ".", { whitespace: true });
