@@ -54,6 +54,7 @@ import { TOOL_RENAMES, TOOL_TWINS, acceptedSchema, movedReadSentence, renamedSen
 import { withComposedRefusals } from "./composed-refusal";
 import { annotate, frameText, framedWithImages, refusedFrame, toolResultFrame, wireFrame, withImages, withStructuredContent } from "./tool-frames";
 import { attachTrack } from "./track-url";
+import { actsAsRefusal, twinNamed } from "./twin-input";
 import { inputValidationError, type InputIssue, normalizeArgAliases, projectFolderIssues, validateToolInput } from "./validate-input";
 
 import type { MintedApproval } from "./approval-state";
@@ -373,7 +374,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
     const actsAs = TOOL_POLICY[name]?.actsAs;
 
     if (actsAs) {
-      const refusal = actsAs.refuse(aliasedArgs);
+      const refusal = actsAsRefusal(name, tool.schema.inputSchema, aliasedArgs, actsAs.refuse);
 
       if (refusal) return refused(refusal);
 
@@ -384,7 +385,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
       const requesting = name === APPROVALS_REQUEST_TOOL;
       const actInner = () => (actsAs.askingOnly ? runAskingOnly(() => dispatch(inner)) : dispatch(inner));
       const acted = requesting ? await runAsAct({ act: actTool, args: innerArgs, requested: true }, actInner) : await actInner();
-      const shown = (text: string): string => (requesting ? withRunWhenApproved(answeredAs(text, name, actTool), actTool, requestedArgs(aliasedArgs)) : answeredAs(text, name, actTool));
+      const shown = (text: string): string => (requesting ? withRunWhenApproved(answeredAs(text, name, actTool), actTool, requestedArgs(aliasedArgs)) : answeredAs(text, name, actTool, twinNamed(name)));
 
       return { isError: acted.isError, content: acted.content.map((part) => ({ ...part, text: shown(part.text) })), ...(acted.images?.length ? { images: acted.images } : {}) };
     }

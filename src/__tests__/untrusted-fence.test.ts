@@ -262,7 +262,8 @@ describe("the server fences tools that read a page or an extension", () => {
 
     for (const [name, policy] of twins) {
       const actsAs = policy.actsAs!;
-      const args = { projectPath: os.tmpdir() };
+      const takes = (tools.find((tool) => tool.schema.name === name)!.schema.inputSchema as { properties: Record<string, unknown> }).properties;
+      const args = "projectPath" in takes ? { projectPath: os.tmpdir() } : {};
 
       expect(actsAs.refuse(args), name).toBeNull();
 

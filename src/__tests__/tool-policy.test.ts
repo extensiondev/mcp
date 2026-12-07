@@ -541,6 +541,54 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     expect(refused.body.error.hint).toContain('call extension_builds_act {action: "rebuild"} with the same arguments');
   });
 
+  const spiedDispatch = (answer: string) => {
+    const ran = vi.fn(async () => answer);
+    const parents = new Set(["extension_auth", "extension_storage", "extension_element", "extension_browsers", "extension_approvals", "extension_workspace", "extension_submit"]);
+    const dispatch = createToolDispatcher({ tools: tools.map((tool) => (parents.has(tool.schema.name) ? { ...tool, handler: ran } : tool)), options: ALL });
+
+    return { ran, call: async (name: string, args: Record<string, unknown>) => JSON.parse((await dispatch({ name, arguments: args })).content[0]!.text) };
+  };
+
+  it("1670: refuses a twin's action that is not a string, or an argument its own schema refuses, and runs nothing", async () => {
+    const { ran, call: spied } = spiedDispatch(envelope({ ok: true, command: "extension_storage", status: "ran" }));
+    const projectPath = process.cwd();
+
+    for (const [name, args, path] of [
+      ["extension_auth_read", { action: 42 }, "action"],
+      ["extension_browsers_read", { action: { x: 1 } }, "action"],
+      ["extension_storage_read", { projectPath, key: ["a"] }, "key"],
+      ["extension_storage_write", { projectPath, action: null, key: "k", value: "v" }, "action"],
+      ["extension_element_act", { projectPath, action: 7, selector: "#a" }, "action"],
+      ["extension_browsers_install", { action: null }, "action"],
+      ["extension_auth_login", { action: null }, "action"],
+      ["extension_approvals_revoke", { action: true, approvalId: "a1" }, "action"],
+      ["extension_approvals_request", { act: "extension_workspace_configure", args: "not-an-object" }, "args"],
+      ["extension_approvals_request", { act: "extension_submit" }, "args"],
+    ] as const) {
+      const body = await spied(name, args);
+
+      expect(body, name).toMatchObject({ command: name, status: "invalid-arguments", error: { code: "E_INPUT_VALIDATION" } });
+      expect(body.value.issues.map((issue: { path: string }) => issue.path), name).toEqual([path]);
+    }
+
+    expect((await spied("extension_auth_read", { action: 42 })).error.hint).toBe('Pass action as a string, one of "status".');
+    expect(ran).not.toHaveBeenCalled();
+    expect((await spied("extension_storage_write", { projectPath, action: "set", key: "k", value: "v" })).status).toBe("ran");
+    expect(ran).toHaveBeenCalledTimes(1);
+  });
+
+  it("1671: names the twin that was called, never its unlisted parent, and lists the twin's own arguments", async () => {
+    const { call: spied } = spiedDispatch(envelope({ ok: false, command: "extension_storage", status: "bad", error: { code: "E_BAD_REQUEST", message: "extension_storage refused the key." } }));
+    const login = await spied("extension_auth_login", { action: "logout", bogusField: 1 });
+    const read = await spied("extension_auth_read", { projectPath: "/x" });
+    const inner = await spied("extension_storage_read", { projectPath: process.cwd(), key: "a" });
+
+    expect(login.error.message).toBe("Invalid arguments for extension_auth_login: bogusField: unknown argument (known: action, project, projectPath, projects, workspace, deviceCode, lifetime, waitSeconds, api)");
+    expect(read.error.message).toBe("Invalid arguments for extension_auth_read: projectPath: unknown argument (known: action, project, api)");
+    expect(inner).toMatchObject({ command: "extension_storage_read", error: { message: "extension_storage_read refused the key.", hint: "Nothing ran. Change the argument error.message names and call extension_storage_read again." } });
+    expect(JSON.stringify([login, read, inner])).not.toMatch(/\b(extension_auth|extension_storage)\b/);
+  });
+
   it("answers an action neither twin takes as unknown, listing each twin's actions, and never routes it to the act tool", async () => {
     const client = await connected(ALL);
     const refused = await call(client, "extension_submission_read", { action: "requirements", project: "acme/moss-lantern", browsers: ["chrome", "edge"] });

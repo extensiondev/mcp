@@ -294,12 +294,12 @@ function unknownAction(twin: ToolTwin, action: string): string {
 
 export function twinRefusal(twin: ToolTwin): (args: Record<string, unknown>) => string | null {
   return (args) => {
-    const action = typeof args.action === "string" ? args.action : twinDefaultAction(twin, args);
+    const action = args.action !== undefined ? args.action : twinDefaultAction(twin, args);
 
     if (twin.actions.includes(action as string)) return null;
 
     const other = TOOL_TWINS.find((candidate) => candidate.of === twin.of && candidate.actions.includes(action as string));
-    const moved = twin.of === "extension_builds" ? movedActHint(action) : undefined;
+    const moved = twin.of === "extension_builds" ? movedActHint(String(action)) : undefined;
 
     if (!other && !moved && !ofTakes(twin, String(action))) return unknownAction(twin, String(action));
 
@@ -318,7 +318,7 @@ export function twinRefusal(twin: ToolTwin): (args: Record<string, unknown>) => 
 }
 
 export function twinArgs(twin: ToolTwin, args: Record<string, unknown>): Record<string, unknown> {
-  const named = typeof args.action === "string" ? args : { ...args, action: twinDefaultAction(twin, args) };
+  const named = args.action !== undefined ? args : { ...args, action: twinDefaultAction(twin, args) };
   const rewrite = twin.rewrites?.[named.action as string];
 
   return rewrite ? { ...named, ...rewrite } : named;

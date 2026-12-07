@@ -127,7 +127,7 @@ export function submitCheckRefused(args: Args): string | null {
  * the client named; the sentences inside already name extension_submit as
  * the call that spends the approval.
  */
-export function answeredAs(out: string, calledAs: string, actedAs: string): string {
+export function answeredAs(out: string, calledAs: string, actedAs: string, named: <T extends Record<string, unknown>>(frame: T) => T = (frame) => frame): string {
   let parsed: unknown;
 
   try {
@@ -139,7 +139,7 @@ export function answeredAs(out: string, calledAs: string, actedAs: string): stri
   if (!isEnvelope(parsed) || parsed.command !== actedAs) return out;
 
   const { schema: _schema, untrusted: _untrusted, untrustedEnd: _untrustedEnd, ...frame } = parsed as typeof parsed & { untrusted?: unknown; untrustedEnd?: unknown };
-  const answer = reframed({ ...frame, command: calledAs });
+  const answer = reframed(named({ ...frame, command: calledAs }));
 
   return "untrustedEnd" in parsed ? fenceUntrusted(answer) : answer;
 }
