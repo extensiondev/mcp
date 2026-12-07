@@ -16,6 +16,7 @@ import { tabsWorker, windowOf } from "./tab-switch-worker";
 export const ANIMATION_SETTLE_MS = 2_000;
 
 const JUST_FOREGROUNDED = "extension_open foreground: true made it the active tab of its window moments ago, so the hidden state comes from its window, not from another tab";
+const ACTIVE_IN_ITS_WINDOW = "the browser lists it as the active tab of its window, so the hidden state comes from its window, not from another tab";
 
 export type HiddenTab =
   | { hidden: true; shown: false; reason: string; activeTab?: true; tabChecked?: false }
@@ -57,6 +58,31 @@ async function targetUrl(port: number, targetId: string): Promise<string | null>
     return found ? String(found.url ?? "") : null;
   } catch {
     return null;
+  }
+}
+
+/* @invariant A HIDDEN PAGE THAT IS ITS WINDOW'S ACTIVE TAB IS NOT CALLED A
+ * HIDDEN TAB. A theme session has no extension background, so the screenshot
+ * could not check the tabs and told the person to bring the window forward,
+ * though extension_open had just read the same tab as visible and the
+ * capture was complete (ledger 1654). Chrome's own tab targets say which tab
+ * of a window is active, with no background: when it is this page, the
+ * hidden state comes from its window, which may be behind another app's
+ * window, and the answer says the capture completed and names no hand step.
+ */
+async function activeInItsWindow(port: number, url: string): Promise<boolean | null> {
+  const cdp = new CDPClient();
+
+  try {
+    await cdp.connect(await CDPClient.discoverBrowserWsUrl(port));
+    const listed = (await cdp.sendCommand("Target.getTargets", { filter: [{}] }, undefined, 3_000)) as { targetInfos?: Array<Record<string, any>> } | undefined;
+    const tabs = (listed?.targetInfos ?? []).filter((t) => t.type === "tab" && String(t.url ?? "") === url);
+
+    return tabs.length === 1 && typeof tabs[0]!.embedderData?.tabActive === "boolean" ? tabs[0]!.embedderData.tabActive : null;
+  } catch {
+    return null;
+  } finally {
+    cdp.disconnect();
   }
 }
 
@@ -127,6 +153,7 @@ export async function showHiddenTab(
 
   const url = await targetUrl(port, targetId);
   if (!url) return done({ hidden: true, shown: false, reason: "the browser's target list did not name the page's url" });
+  if ((await activeInItsWindow(port, url)) === true) return done({ hidden: true, shown: false, activeTab: true, reason: ACTIVE_IN_ITS_WINDOW });
 
   const switched = (await showOwnTab(port, targetId, url)) ?? (await showTabByUrl(port, targetId, url, session));
   if ("refused" in switched) return done(switched.refused);
@@ -157,11 +184,11 @@ export function hiddenTabSentence(state: HiddenTab | undefined): string | null {
   const paused = "the browser pauses CSS animations, requestAnimationFrame and timers there, so the image may show a mid-animation state";
 
   if (!state.shown && state.activeTab) {
-    return `The page is the active tab of its window, as extension_open foreground: true made it, yet it reports document.visibilityState "hidden", so its window is covered by other windows or minimized: ${paused}. Opening it again changes nothing; if the motion matters, ask the person to bring the dev browser window to the front and capture again.`;
+    return `The capture completed. The page is the active tab of its window${state.reason === JUST_FOREGROUNDED ? ", as extension_open foreground: true made it" : ""}, yet it reports document.visibilityState "hidden": its window may be behind another app's window or minimized, and Chrome may report the pages of a covered window as hidden, as when the person works in another app. Visibility is read at each call, so an earlier "visible" can turn "hidden" once the window is covered. Only CSS animations, requestAnimationFrame and timers are paused there, so a moving part may show a mid-animation frame; the rest of the picture is the page as rendered. Opening it again changes nothing.`;
   }
 
   if (!state.shown && state.tabChecked === false) {
-    return `The page reports document.visibilityState "hidden", so ${paused}. This tool could not check whether another tab of its window is shown or the window itself is covered, and could not switch tabs (${state.reason}). If another tab is shown, extension_open foreground: true shows this one; if not, the person has to bring the window to the front.`;
+    return `The capture completed. The page reports document.visibilityState "hidden", so ${paused}. This tool could not check whether another tab of its window is shown or the window itself is covered, and could not switch tabs (${state.reason}). If another tab is shown, extension_open foreground: true shows this one.`;
   }
 
   if (!state.shown) {

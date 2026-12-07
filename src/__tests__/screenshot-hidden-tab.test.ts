@@ -246,6 +246,20 @@ describe("extension_screenshot of a hidden tab shows it for the capture instead 
     expect(result.warnings.join(" ")).not.toContain("The page is a hidden tab");
   }, 20_000);
 
+  it("1654: says the capture completed and names no hand step when the hidden page is the active tab of its window", async () => {
+    await browser("hidden", 1, 0, [PAGE], async ({ method }) =>
+      method === "Target.getTargets" ? { targetInfos: [{ targetId: "TAB1", type: "tab", url: PAGE.url, embedderData: { tabActive: true, tabStripIndex: 0 } }] } : undefined,
+    );
+
+    const result = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: PAGE.id }));
+    const warnings = result.warnings.join(" ");
+
+    expect(result.status).toBe("captured");
+    expect(result.value.hiddenTab).toMatchObject({ hidden: true, shown: false, activeTab: true });
+    expect(warnings).toContain("The capture completed. The page is the active tab of its window, yet it reports document.visibilityState \"hidden\": its window may be behind another app's window or minimized");
+    expect(warnings).not.toMatch(/ask the person|person has to|bring the (dev browser )?window/);
+  });
+
   it("1536: gives no hidden-tab note and no reopen advice for the toolbar popup the person opened", async () => {
     const popup = { id: "POPUP1", type: "page", url: `chrome-extension://${EXTENSION_ID}/action/index.html` };
 

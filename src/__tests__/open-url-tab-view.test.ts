@@ -126,7 +126,7 @@ describe("extension_open with a url says whether the tab is shown, how big the v
     expect(result.value.tab).toEqual({ active: true, visibilityState: "visible" });
     expect(result.value.viewport).toEqual({ width: 1440, height: 900 });
     expect(result.value.headless).toBe(false);
-    expect(result.hint).toContain("The tab is the one its window shows.");
+    expect(result.hint).toContain("The tab is the one its window shows, as read when this call landed; if its window is later covered by another app's window, the page may report \"hidden\" to the next call.");
     expect(result.hint).not.toContain("The tab is hidden");
   });
 

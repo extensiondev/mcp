@@ -64,7 +64,7 @@ export function tabViewSentence(fields: TabViewFields): string | null {
   if (fields.tab) {
     parts.push(
       fields.tab.active
-        ? "The tab is the one its window shows."
+        ? "The tab is the one its window shows, as read when this call landed; if its window is later covered by another app's window, the page may report \"hidden\" to the next call."
         : `The tab is hidden (${fields.tab.visibilityState ?? "not the active tab"}), so IntersectionObserver callbacks, requestAnimationFrame and timers wait until it is shown; extension_eval still runs in it.`,
     );
   }
