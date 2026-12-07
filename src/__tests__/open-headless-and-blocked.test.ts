@@ -809,17 +809,21 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
     }
   });
 
-  it.each(["chrome://extensions/", "https://chromewebstore.google.com/detail/x"])("clicks on an active page extensions cannot read, claims no grant and names the tab input: %s", async (url) => {
+  it.each([
+    ["chrome://extensions/", false],
+    ["https://chromewebstore.google.com/detail/x", false],
+    ["chrome://version/", true],
+  ])("clicks on an active page extensions cannot read, claims no grant and names the tab input: %s, toolbarClick %s", async (url, toolbarClick) => {
     const p = project("chrome", ["activeTab", "scripting"]);
     const done = launched(p);
-    tabTargets = [web("page", url, true, 0)];
+    tabTargets = [web("page", url, true, 0), web("other", "chrome://newtab/", false, 1)];
     cdpTargets = [{ id: "pop", type: "page", url: `chrome-extension://${p.id}/action/index.html` }];
     backgroundAnswer = (expression) => ({ ok: true, value: expression.includes("getPopup") ? { access: true, popup: "", panel: false } : "unknown" });
 
     try {
-      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup" }));
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", ...(toolbarClick ? { toolbarClick } : {}) }));
 
-      expect(result.value).toMatchObject({ granted: false, tab: { url } });
+      expect(result).toMatchObject({ ok: true, value: { granted: false, tab: { url } } });
       expect(result.warnings.join(" ")).toMatch(/Extensions cannot read that page.*pass tab/);
     } finally {
       done();

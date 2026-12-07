@@ -163,7 +163,8 @@ function defaultTab(targets: TabTarget[]): TabTarget | string {
 
   if (active.length === 1) return active[0]!;
   if (web.length === 1) return web[0]!;
-  if (web.length === 0) return "no web page is open in the browser; open one with extension_open url first";
+  if (web.length === 0 && targets.length > 0) return `the open tabs are browser pages (${targets.map((t) => t.url).join(", ")}) and none is the one active tab; ${PASS_TAB}`;
+  if (web.length === 0) return "no tab is open in the browser; open a web page with extension_open url first";
 
   return `${web.length} web pages are open (${web.map((t) => t.url).join(", ")}) and none is the one active tab; ${PASS_TAB}`;
 }
@@ -406,7 +407,7 @@ export async function simulateToolbarClick(
       const active = targets.filter((t) => t.active === true);
       chosen = defaultTab(targets);
 
-      if (typeof chosen === "string" && !strict && active.length === 1) chosen = active[0]!;
+      if (typeof chosen === "string" && active.length === 1 && (!strict || !targets.some((t) => WEB_PAGE.test(t.url)))) chosen = active[0]!;
       if (typeof chosen !== "string" && chosen.active === false && active.length === 1) passedOver = active[0]!.url;
     } else {
       chosen = await namedTab(cdp, port, projectPath, browser, tab);
@@ -415,7 +416,7 @@ export async function simulateToolbarClick(
     if (typeof chosen === "string") {
       cdp.disconnect();
 
-      return refused(`No toolbar click was simulated: ${chosen}.`);
+      return refused(`No toolbar click was simulated: ${chosen}.`, tab === undefined ? `Open a web page with extension_open url, or ${PASS_TAB}, then click again.` : ASK_PERSON);
     }
 
     if (chosen.active !== true) await cdp.sendCommand("Target.activateTarget", { targetId: chosen.targetId });
