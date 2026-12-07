@@ -58,7 +58,7 @@ Run a test stage on an extension_dev or extension_start session: pass, fail, not
 
 ## extension_auth_login
 
-Sign in to an extension.dev project (a code on the linked device page, then deviceCode), or clear stored logins. Answers the login; extension_auth_read lists them. A login lasts a day, or what lifetime says (CI: Access tokens).
+Sign in to an extension.dev project (a code on the linked device page, then deviceCode), or clear stored logins. Answers the login; extension_auth_read lists them. A login lasts 7 days, or what lifetime says (CI: Access tokens).
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -68,7 +68,7 @@ Sign in to an extension.dev project (a code on the linked device page, then devi
 | `projects` | array \| string | no |  | login: 1 to 20 existing projects of one workspace, at most 48 characters each, or "*" with workspace. |
 | `workspace` | string | no |  | login with projects: "*": the workspace. |
 | `deviceCode` | string | no |  | login: resume token. |
-| `lifetime` | "hour" \| "day" \| "week" | no | `"day"` | login: how long it lasts. |
+| `lifetime` | "hour" \| "day" \| "week" | no | `"week"` | login: how long it lasts. |
 | `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at about 120 s. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 

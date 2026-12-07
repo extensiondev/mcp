@@ -35,8 +35,9 @@ export const WORKSPACE_AND_PROJECT_KIND = "workspace-and-project-provisioning";
  * mints for that long and says so on the approval page. A create asks for a
  * day (CREATE_LOGIN_LIFETIME): the token a create hands back is the stored
  * login the first build read and every later call use, an expired login
- * costs one more approval and never the project, and a day is the default a
- * plain login takes. A workspace start signs nothing in and never carries
+ * costs one more approval and never the project. A plain login asks for
+ * nothing by default and gets the platform's seven days (ledger 1656), so
+ * one sign-in a week covers the person. A workspace start signs nothing in and never carries
  * the field. A platform that predates the field on a create refuses it
  * (DEVICE_LIFETIME_INVALID), so that one refusal is answered by starting
  * again without it; a platform that predates it on a login ignores it and

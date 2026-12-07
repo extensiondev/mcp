@@ -771,6 +771,7 @@ export interface ExpiredLogin {
   expiresAt: string;
   expiredForSeconds: number;
   hosted: boolean;
+  member?: true;
 }
 
 export function expiredLoginOf(creds: StoredCredentials | null, nowSeconds: number = Math.floor(Date.now() / 1000)): ExpiredLogin | null {
@@ -781,6 +782,7 @@ export function expiredLoginOf(creds: StoredCredentials | null, nowSeconds: numb
     expiresAt: new Date(creds.expiresAt * 1000).toISOString(),
     expiredForSeconds: nowSeconds - creds.expiresAt,
     hosted: Boolean(requestCredential()),
+    ...(isMemberLogin(creds) ? { member: true as const } : {}),
   };
 }
 
@@ -821,7 +823,9 @@ export function noStoredLoginHint(project: string, expired: ExpiredLogin[] = [])
   if (expired.length && !requestCredential()) {
     const named = expired.map((login) => `${login.project} expired at ${localMoment(login.expiresAt)}`).join("; ");
 
-    return `No stored login for ${project}. In its workspace the stored login${expired.length === 1 ? "" : "s"} for ${named}; if ${project} is ${expired.length === 1 ? "that project" : "one of them"} under a new name, the same call renews it. Run extension_auth_login {action: "login", project: "${project}"} either way.`;
+    const [workspace = ""] = project.split("/");
+
+    return `No stored login for ${project}. In its workspace the stored login${expired.length === 1 ? "" : "s"} for ${named}; if ${project} is ${expired.length === 1 ? "that project" : "one of them"} under a new name, the same call renews it. Run extension_auth_login {action: "login", project: "${project}"} either way, or extension_auth_login {action: "login", workspace: "${workspace}", projects: "*"} to sign in to every project of ${workspace} at once.`;
   }
 
   if (requestCredential()) {

@@ -17,6 +17,7 @@ import { composedRefusal } from "./composed-refusal";
 import { devicePageOn, plainDeviceCode, plainUserCode, requestDeviceCode } from "./device-flow";
 import { codeExpiryFromStart, localMoment, rememberCodeExpiry } from "./device-wait";
 import { fetchLoginConfig, resolveApiBase, safeApiBase } from "./login-flow";
+import { deviceLifetimeFor } from "./login-lifetime";
 
 import type { NextStep } from "./store-connection";
 
@@ -30,6 +31,11 @@ export interface ProjectSlugs {
 export interface RenewCall {
   tool: "extension_auth_login";
   args: { action: "login"; project: string; deviceCode?: string };
+}
+
+export interface WorkspaceLoginCall {
+  tool: "extension_auth_login";
+  args: { action: "login"; workspace: string; projects: "*" };
 }
 
 export interface DeviceRenewal {
@@ -87,7 +93,7 @@ export async function startLoginRenewal(expired: ExpiredLogin, api?: string): Pr
 
   try {
     const config = await fetchLoginConfig(apiCheck.base, boundedFetch);
-    const start = await requestDeviceCode({ apiBase: apiCheck.base, path: config.deviceCodeUrl, project: expired.project, lifetime: "day", fetchImpl: boundedFetch });
+    const start = await requestDeviceCode({ apiBase: apiCheck.base, path: config.deviceCodeUrl, project: expired.project, lifetime: deviceLifetimeFor(), fetchImpl: boundedFetch });
     const expiresAt = codeExpiryFromStart(start.expiresIn);
     const complete = String(start.verificationUriComplete || "").trim();
     const verificationUrl = devicePageOn(apiCheck.base, complete || start.verificationUri);
@@ -153,7 +159,24 @@ export function loginNeededDetail(ref: ProjectSlugs, api?: string): string {
   const claims = env ? readTokenClaims(env) : null;
   const envNote = claims && !claimsCover(claims, ref) ? ` (EXTENSION_DEV_TOKEN names ${claims.workspace}/${claims.project} and was not sent)` : "";
 
-  return `No stored login covers ${project}: a login is minted per project${others}${envNote}, so run ${loginCall(project)}, or ${workspaceLoginCall(workspace)} to cover every project of the workspace in one approval.`;
+  return `No stored login covers ${project}: a project login reads only its own project${others}${envNote}, so run ${loginCall(project)}, or ${workspaceLoginCall(workspace)} to cover every project of the workspace in one approval.`;
+}
+
+function liveLoginsElsewhere(expired: ExpiredLogin, api?: string): string {
+  if (expired.hosted || requestCredential()) return "";
+
+  const [workspace = ""] = expired.project.split("/");
+  const member = memberLoginFor(workspace, api);
+  if (member) return ` The live workspace login for ${workspace} lists ${memberProjects(member).join(", ")} and not this project, since it was made before it.`;
+
+  const live = workspaceLogins(workspace, api).filter((project) => project !== expired.project);
+  if (live.length === 0) return "";
+
+  return ` The live login${live.length === 1 ? "" : "s"} for ${live.join(", ")} ${live.length === 1 ? "reads" : "read"} only ${live.length === 1 ? "its own project" : "their own projects"}, so none is sent here.`;
+}
+
+export function workspaceLoginOf(workspace: string): WorkspaceLoginCall {
+  return { tool: "extension_auth_login", args: { action: "login", workspace, projects: "*" } };
 }
 
 function renewSentence(expired: ExpiredLogin, device: DeviceRenewal | null): string {
@@ -173,15 +196,18 @@ export interface LoginExpiredRefusal {
   extra?: Record<string, unknown>;
   device?: DeviceRenewal | null;
   pageWord?: string;
+  api?: string;
 }
 
 export function loginExpiredRefusal(args: LoginExpiredRefusal): string {
   const { expired } = args;
   const device = args.device ?? null;
   const [workspace = "", project = ""] = expired.project.split("/");
+  const which = expired.member ? `The workspace login for ${workspace}, which read ${expired.project},` : `The login for ${expired.project}`;
+  const covers = expired.hosted ? "" : ` One sign-in covers every project of ${workspace}: ${workspaceLoginCall(workspace)}, for 7 days.`;
   const step: NextStep = {
     kind: "login",
-    say: `${renewSentence(expired, device)}, then call this again. The login for ${expired.project} expired at ${localMoment(expired.expiresAt)} (${ago(expired.expiredForSeconds)}).`,
+    say: `${renewSentence(expired, device)}, then call this again. ${which} expired at ${localMoment(expired.expiresAt)} (${ago(expired.expiredForSeconds)}).${liveLoginsElsewhere(expired, args.api)}${covers}`,
     url: device?.verificationUrl ?? args.trackUrl,
   };
 
@@ -199,6 +225,8 @@ export function loginExpiredRefusal(args: LoginExpiredRefusal): string {
         sent: false,
         renew: device?.then ?? renewCall(expired.project),
         ...(device ? { device } : {}),
+        ...(expired.hosted ? {} : { workspaceLogin: workspaceLoginOf(workspace) }),
+        ...(expired.member ? { member: true } : {}),
       },
       nextStep: step,
       trackUrl: args.trackUrl,
@@ -207,7 +235,7 @@ export function loginExpiredRefusal(args: LoginExpiredRefusal): string {
     error: {
       code: LOGIN_EXPIRED_CODE,
       name: "LoginExpired",
-      message: `The login for ${expired.project} expired at ${localMoment(expired.expiresAt)} (${ago(expired.expiredForSeconds)}), so nothing was read or sent: this server drops an expired token instead of sending it, and the platform would have read the call as missing-token.`,
+      message: `${which} expired at ${localMoment(expired.expiresAt)} (${ago(expired.expiredForSeconds)}), so nothing was read or sent: this server drops an expired token instead of sending it, and the platform would have read the call as missing-token.`,
     },
     hint: `${step.say} The ${args.pageWord ?? "store page"} is ${args.trackUrl}.`,
   });

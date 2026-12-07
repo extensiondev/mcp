@@ -313,9 +313,13 @@ export async function readIdentityWith(local: AuthLocal, deps?: {
       : null;
   const drift = hosted || wanted ? null : local.defaultLoginDrift(api);
   const driftNote = drift ? loginDriftSentence(drift) : null;
+  const renewsNote = hosted
+    ? null
+    : `renews: false means a login on this machine is not renewed on its own: when it ends, the next token-scoped call asks for a new approval.${member ? "" : ` A project login reads only its own project; ${memberRenew} signs in to every project of ${creds.workspaceSlug} in one approval, for 7 days.`}`;
 
   const message = [
     identityNote,
+    renewsNote,
     server.note,
     server.warning,
     envTokenNote,

@@ -468,6 +468,7 @@ export function projectApiOpenFailure(
       extra: options.value,
       device: open.renewal ?? null,
       pageWord: "project page",
+      api: options.api,
     });
   }
 

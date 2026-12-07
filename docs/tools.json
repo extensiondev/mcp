@@ -188,7 +188,7 @@
       "name": "extension_auth_login",
       "tier": "platform",
       "group": "platform",
-      "description": "Sign in to an extension.dev project (a code on the linked device page, then deviceCode), or clear stored logins. Answers the login; extension_auth_read lists them. A login lasts a day, or what lifetime says (CI: Access tokens).",
+      "description": "Sign in to an extension.dev project (a code on the linked device page, then deviceCode), or clear stored logins. Answers the login; extension_auth_read lists them. A login lasts 7 days, or what lifetime says (CI: Access tokens).",
       "gate": "the server started with --features=local,platform",
       "samplePrompt": "Log this machine in to the acme/newtab project on extension.dev",
       "readOnly": false,
@@ -238,7 +238,7 @@
           "name": "lifetime",
           "type": "\"hour\" | \"day\" | \"week\"",
           "required": false,
-          "default": "day",
+          "default": "week",
           "description": "login: how long it lasts."
         },
         {

@@ -206,7 +206,7 @@ describe("7-day token TTL disclosure", () => {
   });
 
   it("extension_auth states the TTL and where CI re-mints", () => {
-    expect(auth.schema.description).toContain("A login lasts a day, or what lifetime says");
+    expect(auth.schema.description).toContain("A login lasts 7 days, or what lifetime says");
     expect(auth.schema.description).toContain("Access tokens");
   });
 
@@ -230,6 +230,17 @@ describe("7-day token TTL disclosure", () => {
     expect(warnings).toContain("This login on this machine ends ");
     expect(warnings).toContain("extension_auth_login (action: login) signs in again");
     expect(warnings).not.toMatch(/7 days|re-mint|CI pipelines|Access tokens|access-tokens/);
+  });
+
+  it("1656: explains renews: false in plain words and names the one workspace sign-in a project login lacks", async () => {
+    if (process.platform === "win32") return;
+
+    writeCredentials(sample());
+    const result = JSON.parse(await auth.handler({}));
+
+    expect(result.value.renews).toBe(false);
+    expect(result.hint).toContain("renews: false means a login on this machine is not renewed on its own: when it ends, the next token-scoped call asks for a new approval.");
+    expect(result.hint).toContain('A project login reads only its own project; extension_auth_login (action: login, workspace: "acme", projects: "*") signs in to every project of acme in one approval, for 7 days.');
   });
 
   it("the promote tool states no fixed login lifetime, since the login it runs under can end within a day", async () => {

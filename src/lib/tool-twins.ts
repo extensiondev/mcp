@@ -169,7 +169,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "platform",
     title: "Log in to extension.dev",
     annotations: writes({ destructiveHint: true, openWorldHint: true }),
-    description: "Sign in to an extension.dev project (a code on the linked device page, then deviceCode), or clear stored logins. Answers the login; extension_auth_read lists them. A login lasts a day, or what lifetime says (CI: Access tokens).",
+    description: "Sign in to an extension.dev project (a code on the linked device page, then deviceCode), or clear stored logins. Answers the login; extension_auth_read lists them. A login lasts 7 days, or what lifetime says (CI: Access tokens).",
     params: { action: { description: "login signs in; logout deletes only the local login." } },
   },
   {

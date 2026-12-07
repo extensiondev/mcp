@@ -20,7 +20,7 @@ import { projectAtPath } from "./auth-local";
 export const schema = {
   name: "extension_auth",
   description:
-    "Sign in to an extension.dev project (a code on the linked device page, then deviceCode), list stored logins, or clear them. Answers the login; identity is the stored token, not the working directory, and value.tokenCheck.verdict is confirmed, refused or unavailable. A login lasts a day, or what lifetime says (CI: Access tokens).",
+    "Sign in to an extension.dev project (a code on the linked device page, then deviceCode), list stored logins, or clear them. Answers the login; identity is the stored token, not the working directory, and value.tokenCheck.verdict is confirmed, refused or unavailable. A login lasts 7 days, or what lifetime says (CI: Access tokens).",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -54,7 +54,7 @@ export const schema = {
       lifetime: {
         type: "string",
         enum: [...LOGIN_LIFETIMES],
-        default: "day",
+        default: "week",
         description: "login: how long it lasts.",
       },
       waitSeconds: {
@@ -93,7 +93,7 @@ export async function handler(args: {
   const lifetime = readLoginLifetime(args.lifetime);
 
   if (action === "login" && !lifetime) {
-    return listMisuse(`lifetime must be one of ${LOGIN_LIFETIMES.map((name) => `"${name}"`).join(", ")}; got ${JSON.stringify(args.lifetime)}. Leave it out for a login that lasts a day.`);
+    return listMisuse(`lifetime must be one of ${LOGIN_LIFETIMES.map((name) => `"${name}"`).join(", ")}; got ${JSON.stringify(args.lifetime)}. Leave it out for a login that lasts 7 days.`);
   }
 
   const hasList = args.projects !== undefined && args.projects !== null;

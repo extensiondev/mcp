@@ -53,6 +53,7 @@ interface Seen {
   urls: string[];
   starts: number;
   tokens: string[];
+  bodies: Array<Record<string, unknown>>;
 }
 
 function serve(seen: Seen): typeof fetch {
@@ -69,6 +70,7 @@ function serve(seen: Seen): typeof fetch {
 
     if (at.endsWith("/api/cli/device/code")) {
       seen.starts += 1;
+      seen.bodies.push(JSON.parse(String(init?.body ?? "{}")));
 
       return jsonResponse({
         device_code: `dev_${seen.starts}`,
@@ -120,7 +122,7 @@ describe("a token-scoped tool under an expired login names the expiry and starts
     delete process.env.EXTENSION_DEV_TOKEN;
     delete process.env.EXTENSION_DEV_PROJECT;
     prevFetch = global.fetch;
-    seen = { urls: [], starts: 0, tokens: [] };
+    seen = { urls: [], starts: 0, tokens: [], bodies: [] };
     global.fetch = serve(seen);
     forgetLoginRenewals();
     login("widget", EXPIRED_AT);
@@ -148,6 +150,33 @@ describe("a token-scoped tool under an expired login names the expiry and starts
     expect(out.value.trackUrl).toBe("https://console.extension.dev/acme/widget");
     expect(out.hint).toContain("The project page is https://console.extension.dev/acme/widget");
     expect(seen.urls).toEqual([`${API}/api/cli/login/config`, `${API}/api/cli/device/code`]);
+    expect(seen.tokens).toEqual([]);
+  });
+
+  it("1656: names the live login of another project as project-only, sends none of it, and offers the one workspace sign-in for 7 days", async () => {
+    if (process.platform === "win32") return;
+
+    login("rebeccat", NOW + 1200);
+    const out = JSON.parse(await submit({ action: "preflight", project: "acme/widget", browsers: ["chrome"] }));
+    const workspaceCall = 'extension_auth_login {action: "login", workspace: "acme", projects: "*"}';
+
+    expect(out.error.code).toBe("E_AUTH_EXPIRED");
+    expect(out.value.login.workspaceLogin).toEqual({ tool: "extension_auth_login", args: { action: "login", workspace: "acme", projects: "*" } });
+    expect(out.value.nextStep.say).toContain("The live login for acme/rebeccat reads only its own project, so none is sent here.");
+    expect(out.value.nextStep.say).toContain(`One sign-in covers every project of acme: ${workspaceCall}, for 7 days.`);
+    expect(seen.bodies.map((body) => [body.project, body.lifetime])).toEqual([["acme/widget", undefined]]);
+    expect(seen.tokens).toEqual([]);
+  });
+
+  it("1656: an expired workspace login is named as the workspace login, not as a login for the one project", async () => {
+    if (process.platform === "win32") return;
+
+    writeCredentials({ version: 1, token: "member", workspaceSlug: "acme", projectSlug: "*", kind: "member", projectSlugs: ["widget", "gadget"], expiresAt: EXPIRED_AT, api: API });
+    const out = JSON.parse(await builds({ action: "list", project: "acme/widget" }));
+
+    expect(out.error.code).toBe("E_AUTH_EXPIRED");
+    expect(out.error.message).toContain(`The workspace login for acme, which read acme/widget, expired at ${EXPIRED_LOCAL}`);
+    expect(out.value.login.member).toBe(true);
     expect(seen.tokens).toEqual([]);
   });
 

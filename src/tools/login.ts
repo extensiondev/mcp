@@ -11,7 +11,6 @@ import {
   pollDeviceGrant,
   pollDeviceToken,
   type DeviceGrantPollResult,
-  type DeviceLifetime,
   type DevicePollResult,
 } from "../lib/device-flow";
 import {
@@ -46,7 +45,7 @@ import {
 import { consoleBase } from "../lib/registry";
 import { isMemberLogin, isProjectRef, memberLabel, memberProjects } from "../lib/credentials";
 import { followProjectMove, followSentence, readProjectMove } from "../lib/project-move";
-import { DEFAULT_LOGIN_LIFETIME, type LoginLifetime } from "../lib/login-lifetime";
+import { DEFAULT_LOGIN_LIFETIME, deviceLifetimeFor, type LoginLifetime } from "../lib/login-lifetime";
 import { forgetPendingLogin, pendingLogin, rememberPendingLogin } from "../lib/pending-logins";
 import { projectPresence, sameSlugElsewhere } from "./auth-local";
 
@@ -56,12 +55,6 @@ const FIRST_CALL_BUDGET_MS = 8_000;
 const RESUME_BUDGET_MS = 22_000;
 
 const LIFETIME_WORDS: Record<LoginLifetime, string> = { hour: "1 hour", day: "1 day", week: "7 days" };
-
-function deviceLifetime(lifetime: LoginLifetime | undefined): DeviceLifetime | undefined {
-  const asked = lifetime ?? DEFAULT_LOGIN_LIFETIME;
-
-  return asked === "week" ? undefined : asked;
-}
 
 function pendingTtlNote(lifetime?: LoginLifetime): string {
   return lifetime
@@ -427,7 +420,7 @@ export async function loginToProject(args: {
       apiBase,
       path: config.deviceCodeUrl,
       project,
-      lifetime: deviceLifetime(args.lifetime),
+      lifetime: deviceLifetimeFor(args.lifetime),
     });
   } catch (err: any) {
     return fail(
@@ -664,7 +657,7 @@ export async function loginToProjects(args: {
         apiBase,
         path: config.deviceCodeUrl,
         projects,
-        lifetime: deviceLifetime(args.lifetime),
+        lifetime: deviceLifetimeFor(args.lifetime),
       });
     } catch (err: any) {
       return fail(
@@ -853,7 +846,7 @@ export async function loginToWorkspace(args: {
         path: config.deviceCodeUrl,
         projects: WORKSPACE_WILDCARD,
         workspace,
-        lifetime: deviceLifetime(args.lifetime),
+        lifetime: deviceLifetimeFor(args.lifetime),
       });
     } catch (err: any) {
       return fail(
