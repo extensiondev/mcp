@@ -11,6 +11,7 @@ import path from "node:path";
 
 import { describeCodeSignature } from "./codesign";
 import { findSessionInfo, sessionSidecarPath } from "./process-manager";
+import { sourceManifestFiles } from "./project-manifest-resolver";
 import { isSafariTarget, UNSIGNED_TOGGLE_FACTS } from "./safari-dev-options";
 import { engineProjectRoot, readyContractPath } from "./session-paths";
 import { dropTrailing } from "./linear-text";
@@ -79,7 +80,7 @@ function manifestName(projectPath: string, browser: string): string | null {
   }
 
   const root = engineProjectRoot(projectPath);
-  candidates.push(path.join(root, "src", "manifest.json"), path.join(root, "manifest.json"));
+  candidates.push(...sourceManifestFiles(root));
 
   for (const file of candidates) {
     try {

@@ -20,6 +20,7 @@ import { heldCreateGrant, holdCreateGrant, releaseCreateGrant } from "../lib/hel
 import { persistTokenResponse } from "../lib/login-flow";
 import { openProjectApi } from "../lib/project-api";
 import { identityHeaders } from "../lib/session-identity";
+import { manifestRefusal } from "../lib/project-manifest-resolver";
 import { buildSourceArchive, looksLikeExtensionFolder, sourceManifestPath } from "../lib/source-archive";
 
 import type { ProjectCreateLocal, UploadSourceRead } from "./project-create";
@@ -33,7 +34,12 @@ function readUploadSource(root: string): UploadSourceRead {
   }
 
   if (!folder) return { kind: "not-folder" };
-  if (!sourceManifestPath(root)) return { kind: "no-manifest" };
+
+  if (!sourceManifestPath(root)) {
+    const refusal = manifestRefusal(root);
+
+    return refusal ? { kind: "no-manifest", refusal } : { kind: "no-manifest" };
+  }
 
   return { kind: "archive", archive: buildSourceArchive(root) };
 }

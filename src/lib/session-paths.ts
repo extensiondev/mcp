@@ -13,6 +13,7 @@ import path from "node:path";
 import * as bridge from "extension-develop/bridge";
 
 import { readPackageVersion, resolveEngineOverride } from "./engine-override";
+import { resolveProjectManifest } from "./project-manifest-resolver";
 import { STORE_MD_FILENAME } from "./store-md";
 
 import { devDependencies } from "../../package.json";
@@ -49,12 +50,9 @@ function parsesAsJson(file: string): boolean {
 }
 
 function extensionManifestPath(projectPath: string): string | null {
-  const src = path.join(projectPath, "src", "manifest.json");
-  if (isFile(src)) return src;
+  const resolved = resolveProjectManifest(projectPath);
 
-  const root = path.join(projectPath, "manifest.json");
-
-  return isFile(root) ? root : null;
+  return resolved.ok ? resolved.manifestPath : null;
 }
 
 function bundledEngineRoot(start: string): string {
@@ -196,17 +194,29 @@ function repositoryAbove(root: string): string | null {
  * answered, the place a new one is written; an answer that read the
  * repository's file says so once.
  */
-function storeMdRead(projectPath: string): { file: string; fromRepository: string | null } {
+interface StoreMdRead {
+  file: string;
+  fromRepository: string | null;
+  fromWorkspace: string | null;
+}
+
+function storeMdRead(projectPath: string): StoreMdRead {
   const root = engineProjectRoot(projectPath);
   const atRoot = path.join(root, STORE_MD_FILENAME);
-  const own = [path.join(path.resolve(projectPath), STORE_MD_FILENAME), atRoot];
+  const resolved = resolveProjectManifest(path.resolve(projectPath));
+  const extensionRoot = resolved.ok ? path.resolve(resolved.extensionRoot) : root;
+  const workspace = resolved.workspaceRoot && resolved.workspaceRoot !== extensionRoot ? resolved.workspaceRoot : null;
+  const own = resolved.ok && resolved.via === "workspace-member" ? [path.join(extensionRoot, STORE_MD_FILENAME)] : [path.join(path.resolve(projectPath), STORE_MD_FILENAME), atRoot];
   const found = own.find(isFile);
-  if (found) return { file: found, fromRepository: null };
+  if (found) return { file: found, fromRepository: null, fromWorkspace: null };
+
+  const atWorkspace = workspace ? path.join(workspace, STORE_MD_FILENAME) : null;
+  if (atWorkspace && isFile(atWorkspace)) return { file: atWorkspace, fromRepository: null, fromWorkspace: extensionRoot };
 
   const repository = repositoryAbove(root);
   const shared = repository ? path.join(repository, STORE_MD_FILENAME) : null;
 
-  return shared && isFile(shared) ? { file: shared, fromRepository: repository } : { file: atRoot, fromRepository: null };
+  return shared && isFile(shared) ? { file: shared, fromRepository: repository, fromWorkspace: null } : { file: atRoot, fromRepository: null, fromWorkspace: null };
 }
 
 export function storeMdPath(projectPath: string): string {
@@ -214,7 +224,11 @@ export function storeMdPath(projectPath: string): string {
 }
 
 export function storeMdRepositoryNote(projectPath: string): string | null {
-  const { file, fromRepository } = storeMdRead(projectPath);
+  const { file, fromRepository, fromWorkspace } = storeMdRead(projectPath);
+
+  if (fromWorkspace) {
+    return `${STORE_MD_FILENAME} read: ${file}, at the workspace root, because the extension's folder ${fromWorkspace} holds none. A ${STORE_MD_FILENAME} in the extension's own folder is read first.`;
+  }
 
   return fromRepository
     ? `${STORE_MD_FILENAME} read: ${file}, at the repository root, because ${engineProjectRoot(projectPath)} holds none. A ${STORE_MD_FILENAME} in the project's own folder is read first, here and by the build lane.`

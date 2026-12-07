@@ -11,6 +11,7 @@ import path from "node:path";
 
 import { engineManifestView } from "./engine-manifest-view";
 import { engineBrowserName } from "./browser-family";
+import { sourceManifestFiles } from "./project-manifest-resolver";
 import { engineProjectRoot } from "./session-paths";
 import { readReadyContract } from "./stop-ended";
 
@@ -23,7 +24,7 @@ function devSessionManifest(projectPath: string, browser: string): string | null
 }
 
 function sourceManifests(projectPath: string): string[] {
-  return [path.join(projectPath, "src", "manifest.json"), path.join(projectPath, "manifest.json")];
+  return sourceManifestFiles(projectPath);
 }
 
 export function manifestCandidates(

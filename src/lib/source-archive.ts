@@ -11,6 +11,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 
 import { ignoreGlobMatcher } from "./ignore-glob";
+import { resolveProjectManifest } from "./project-manifest-resolver";
 import { SOURCE_SKIPPED_EXTENSIONS, SOURCE_SKIPPED_FOLDERS } from "./source-archive-words";
 import { dropTrailing } from "./linear-text";
 
@@ -255,14 +256,9 @@ export function collectSourceFiles(root: string): SourceListing {
 }
 
 export function sourceManifestPath(root: string): string | null {
-  for (const candidate of [path.join(root, "manifest.json"), path.join(root, "src", "manifest.json")]) {
-    try {
-      if (fs.statSync(candidate).isFile()) return candidate;
-    } catch {
-    }
-  }
+  const resolved = resolveProjectManifest(root, { rootFirst: true });
 
-  return null;
+  return resolved.ok ? resolved.manifestPath : null;
 }
 
 export function looksLikeExtensionFolder(dir: string): boolean {

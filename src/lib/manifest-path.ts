@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { resolveProjectManifest } from "./project-manifest-resolver";
 import { failureCode, jsonReadFailure as jsonReadFailureWith, whereItFails } from "./json-read-failure";
 
 /* @invariant A MANIFEST PATH READS ONE FILE: A manifest.json THAT REALLY SITS
@@ -48,12 +49,9 @@ export type ManifestFileRead =
   | { ok: false; kind: "refused" | "unreadable" | "not-json"; path: string; message: string; hint: string };
 
 export function findProjectManifest(projectPath: string): string | null {
-  for (const rel of [MANIFEST_FILE_NAME, path.join("src", MANIFEST_FILE_NAME)]) {
-    const candidate = path.resolve(projectPath, rel);
-    if (fs.existsSync(candidate)) return candidate;
-  }
+  const resolved = resolveProjectManifest(path.resolve(projectPath), { rootFirst: true });
 
-  return null;
+  return resolved.ok ? resolved.manifestPath : null;
 }
 
 export function jsonReadFailure(err: unknown, file: string): string {

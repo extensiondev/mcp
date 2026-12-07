@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { CHROMIUM_FAMILY, GECKO_FAMILY, WEBKIT_FAMILY, engineBrowserName } from "./browser-family";
+import { sourceManifestFiles } from "./project-manifest-resolver";
 import { engineProjectRoot } from "./session-paths";
 
 type Manifest = Record<string, unknown>;
@@ -147,10 +148,9 @@ function readManifest(file: string): Manifest | null {
 }
 
 export function sourceManifest(projectPath: string): Manifest | null {
-  return (
-    readManifest(path.resolve(projectPath, "src", "manifest.json")) ??
-    readManifest(path.resolve(projectPath, "manifest.json"))
-  );
+  const [src, root] = sourceManifestFiles(path.resolve(projectPath));
+
+  return readManifest(src) ?? readManifest(root);
 }
 
 function builtManifest(projectPath: string, browser: string): Manifest | null {

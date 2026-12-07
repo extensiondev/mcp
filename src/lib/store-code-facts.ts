@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { sourceManifest } from "./manifest-by-browser";
+import { manifestRefusal, resolveProjectManifest } from "./project-manifest-resolver";
 
 type Manifest = Record<string, unknown>;
 
@@ -21,6 +22,7 @@ export interface CodeSite {
 
 export interface CodeFacts {
   manifestFound: boolean;
+  manifestRefusal?: string;
   permissions: string[];
   hostPermissions: string[];
   optionalPermissions: string[];
@@ -113,7 +115,8 @@ function surfacesOf(manifest: Manifest): string[] {
  * less the folders no build ships. The answer names the folders it read.
  */
 export function scanRoots(projectPath: string): string[] {
-  const root = path.resolve(projectPath);
+  const resolved = resolveProjectManifest(path.resolve(projectPath));
+  const root = resolved.ok ? resolved.extensionRoot : path.resolve(projectPath);
 
   if (!fs.existsSync(path.join(root, "src", "manifest.json"))) return [root];
 
@@ -192,8 +195,11 @@ export function codeFactsOf(projectPath: string): CodeFacts {
     });
   }
 
+  const refusal = manifest ? null : manifestRefusal(root);
+
   return {
     manifestFound: Boolean(manifest),
+    ...(refusal ? { manifestRefusal: refusal } : {}),
     permissions: manifest ? strings(keyed(manifest, "permissions")) : [],
     hostPermissions: manifest ? strings(keyed(manifest, "host_permissions")) : [],
     optionalPermissions: manifest ? strings([...keyed(manifest, "optional_permissions"), ...keyed(manifest, "optional_host_permissions")]) : [],
@@ -232,7 +238,7 @@ export function networkFacts(facts: CodeFacts): string[] {
 }
 
 export function accessFacts(facts: CodeFacts): string[] {
-  if (!facts.manifestFound) return ["No manifest.json was found at src/manifest.json or manifest.json."];
+  if (!facts.manifestFound) return [facts.manifestRefusal ?? "No manifest.json was found at src/manifest.json or manifest.json."];
 
   return [
     facts.permissions.length ? `The manifest asks for these permissions: ${listed(facts.permissions)}.` : "The manifest asks for no permissions.",
@@ -250,7 +256,7 @@ export function remoteCodeFacts(facts: CodeFacts): string[] {
 }
 
 export function dataCollectionFacts(facts: CodeFacts): string[] {
-  if (!facts.manifestFound) return ["No manifest.json was found at src/manifest.json or manifest.json."];
+  if (!facts.manifestFound) return [facts.manifestRefusal ?? "No manifest.json was found at src/manifest.json or manifest.json."];
 
   return [
     facts.dataCollectionDeclared

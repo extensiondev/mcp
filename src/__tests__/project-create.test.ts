@@ -234,6 +234,51 @@ describe("extension_project_create", () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
+  it("1643: uploads a workspace root whose one member holds the manifest, and refuses one where two members do, naming both", async () => {
+    const workspace = path.join(tmp, "sidebar-monorepo-nx");
+
+    const write = (rel: string, data: string) => {
+      fs.mkdirSync(path.dirname(path.join(workspace, rel)), { recursive: true });
+      fs.writeFileSync(path.join(workspace, rel), data);
+    };
+
+    write("package.json", JSON.stringify({ name: "sidebar-monorepo-nx", private: true, workspaces: ["packages/*", "clients/*"] }));
+    write("pnpm-workspace.yaml", "packages:\n  - 'packages/*'\n");
+    write("STORE.md", "# Store\n");
+    write("packages/extension/package.json", JSON.stringify({ name: "sidebar-monorepo-nx-packages-extension" }));
+    write("packages/extension/src/manifest.json", JSON.stringify({ name: "Ghost", version: "1.0.0", manifest_version: 3 }));
+    write("packages/analytics/package.json", JSON.stringify({ name: "analytics" }));
+    write("packages/analytics/src/index.js", "export {}\n");
+    const { fn, calls } = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: CREATED });
+    vi.stubGlobal("fetch", fn);
+
+    const created = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: workspace, deviceCode: "dev-code" }));
+
+    expect(created.ok).toBe(true);
+    const zipFile = path.join(tmp, "workspace.zip");
+    fs.writeFileSync(zipFile, Buffer.from(calls.find((c) => c.url.endsWith("/api/cli/projects/source"))!.init!.body as Uint8Array));
+    expect(readZipEntryNames(zipFile).names.sort()).toEqual([
+      "STORE.md",
+      "package.json",
+      "packages/analytics/package.json",
+      "packages/analytics/src/index.js",
+      "packages/extension/package.json",
+      "packages/extension/src/manifest.json",
+      "pnpm-workspace.yaml",
+    ]);
+
+    write("packages/options/manifest.json", JSON.stringify({ name: "Options", version: "1.0.0", manifest_version: 3 }));
+    fn.mockClear();
+
+    const refused = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: workspace }));
+
+    expect(refused.ok).toBe(false);
+    expect(refused.error.code).toBe("E_BAD_REQUEST");
+    expect(refused.error.message).toContain("2 of its members hold one (packages/extension, packages/options)");
+    expect(refused.error.message).toContain(`Pass projectPath as that member's folder, for example ${path.join(workspace, "packages", "extension")}.`);
+    expect(fn).not.toHaveBeenCalled();
+  });
+
   it("uploads a manifest-only theme folder as it is, since the platform stages its package.json", async () => {
     const { fn, calls } = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: CREATED });
     vi.stubGlobal("fetch", fn);

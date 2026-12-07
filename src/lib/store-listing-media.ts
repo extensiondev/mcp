@@ -10,6 +10,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
+import { manifestRefusal, sourceManifestFiles } from "./project-manifest-resolver";
 import { LISTING_TEXT_FIELDS, type ListingStore, type ListingText, type LocaleText } from "./store-md-listing";
 import { STORE_SCREENSHOT_SPECS, sizeLabel } from "./store-screenshot-sizes";
 
@@ -223,11 +224,11 @@ export function iconFromDist(projectPath: string, store: ListingStore): { icon: 
 }
 
 export function iconFromSource(projectPath: string): { icon: ListingImage } | { missing: string } {
-  for (const file of [path.join(projectPath, "src", "manifest.json"), path.join(projectPath, "manifest.json")]) {
+  for (const file of sourceManifestFiles(projectPath)) {
     if (fs.existsSync(file)) return iconBesideManifest(projectPath, file);
   }
 
-  return { missing: "no manifest.json in the project" };
+  return { missing: manifestRefusal(projectPath) ?? "no manifest.json in the project" };
 }
 
 export function readScreenshots(

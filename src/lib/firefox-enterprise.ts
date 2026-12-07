@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { engineManifestView } from "./engine-manifest-view";
+import { sourceManifestFiles, sourceManifestLabel } from "./project-manifest-resolver";
 import { engineProjectRoot } from "./session-paths";
 import { isRow, text } from "./row";
 import { dropTrailing } from "./linear-text";
@@ -80,10 +81,7 @@ export function firefoxManifestOf(projectPath: string): FirefoxManifestRead | nu
   const built = readJson(path.join(root, "dist", "firefox", "manifest.json"));
   if (built) return { manifest: built, from: "the built dist/firefox/manifest.json" };
 
-  const sources: Array<[string, string]> = [
-    [path.join(root, "src", "manifest.json"), "the source src/manifest.json"],
-    [path.join(root, "manifest.json"), "the source manifest.json"],
-  ];
+  const sources: Array<[string, string]> = sourceManifestFiles(root).map((file) => [file, `the source ${sourceManifestLabel(root, file)}`]);
 
   for (const [file, from] of sources) {
     const manifest = readJson(file);

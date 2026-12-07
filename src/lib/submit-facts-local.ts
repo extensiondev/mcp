@@ -13,6 +13,7 @@ import { answeredProject } from "./approval-scope";
 import { clientProjectDir } from "./client-roots";
 import { firefoxManifestOf } from "./firefox-enterprise";
 import { kernelHook, registeredKernelHooks } from "./kernel-hooks";
+import { resolveProjectManifest } from "./project-manifest-resolver";
 import { text } from "./row";
 import { draftFactsOf, shotsFactsOf } from "./store-draft-facts-local";
 import {
@@ -116,7 +117,9 @@ const clientUnread = new WeakMap<object, string>();
 const clientNoFolder = new WeakSet<object>();
 
 function manifestIn(dir: string): string | null {
-  return ["src/manifest.json", "manifest.json"].find((file) => fs.statSync(path.join(dir, file), { throwIfNoEntry: false })?.isFile()) ?? null;
+  const resolved = resolveProjectManifest(dir);
+
+  return resolved.ok ? path.relative(dir, resolved.manifestPath).split(path.sep).join("/") : null;
 }
 
 function storeMdIn(dir: string): string | null {

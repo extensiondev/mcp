@@ -10,6 +10,7 @@ import {
   projectRootNote,
   storeMdPath,
   storeMdRepositoryNote,
+  sourceManifestPath,
   readyContractPath,
   logsPath,
   sessionArtifactsRootDir,
@@ -162,6 +163,46 @@ describe("a package root is adopted only when it owns the manifest, as the engin
     expect(storeMdPath(linked)).toBe(path.join(linked, "STORE.md"));
     vi.unstubAllEnvs();
     expect(storeMdPath(project)).toBe(path.join(real, "STORE.md"));
+  });
+
+  it("1643: finds the one workspace member that holds the manifest and reads STORE.md from the extension's folder first and the workspace root after it, saying so", () => {
+    const workspace = tmp();
+
+    const write = (rel: string, data: string) => {
+      fs.mkdirSync(path.dirname(path.join(workspace, rel)), { recursive: true });
+      fs.writeFileSync(path.join(workspace, rel), data);
+    };
+
+    write("package.json", JSON.stringify({ name: "sidebar-monorepo-nx", private: true, workspaces: ["packages/*", "clients/*"] }));
+    write("pnpm-workspace.yaml", "packages:\n  - 'packages/*'\n");
+    write("STORE.md", "# Store\n");
+    write("extension.config.js", "export default {}\n");
+    write("packages/extension/package.json", JSON.stringify({ name: "sidebar-monorepo-nx-packages-extension", private: true }));
+    write("packages/extension/src/manifest.json", JSON.stringify({ manifest_version: 3, name: "Sidebar" }));
+    write("packages/analytics/package.json", JSON.stringify({ name: "analytics", private: true }));
+    write("packages/analytics/src/index.js", "export {}\n");
+    const extension = path.join(workspace, "packages", "extension");
+    const atRoot = path.join(workspace, "STORE.md");
+    const note = `STORE.md read: ${atRoot}, at the workspace root, because the extension's folder ${extension} holds none. A STORE.md in the extension's own folder is read first.`;
+
+    expect(sourceManifestPath(workspace)).toBe(path.join(extension, "src", "manifest.json"));
+    expect(storeMdPath(workspace)).toBe(atRoot);
+    expect(storeMdRepositoryNote(workspace)).toBe(note);
+    expect(storeMdPath(extension)).toBe(atRoot);
+    expect(storeMdRepositoryNote(extension)).toBe(note);
+
+    write("packages/extension/STORE.md", "# Store\n");
+    expect(storeMdPath(workspace)).toBe(path.join(extension, "STORE.md"));
+    expect(storeMdPath(extension)).toBe(path.join(extension, "STORE.md"));
+    expect(storeMdRepositoryNote(workspace)).toBeNull();
+
+    const single = tmp();
+    fs.writeFileSync(path.join(single, "package.json"), JSON.stringify({ name: "single" }));
+    manifestAt(single, "src");
+    fs.writeFileSync(path.join(single, "STORE.md"), "# Store\n");
+    expect(sourceManifestPath(single)).toBe(path.join(single, "src", "manifest.json"));
+    expect(storeMdPath(single)).toBe(path.join(single, "STORE.md"));
+    expect(storeMdRepositoryNote(single)).toBeNull();
   });
 
   it("keeps the documented src layout on the package root whatever the package declares", () => {

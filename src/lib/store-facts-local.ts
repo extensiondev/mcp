@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { readBuiltManifest } from "./project-manifest";
+import { sourceManifestFiles, sourceManifestLabel } from "./project-manifest-resolver";
 import { isRow, text } from "./row";
 import { engineProjectRoot } from "./session-paths";
 import { iconFromDist, iconFromSource } from "./store-listing-media";
@@ -110,8 +111,7 @@ function manifestRead(projectPath: string): ManifestRead | null {
   const root = engineProjectRoot(projectPath);
   const candidates: Array<[string, string]> = [
     [path.join(root, "dist", "safari", "manifest.json"), "the built dist/safari/manifest.json"],
-    [path.join(root, "src", "manifest.json"), "the source src/manifest.json"],
-    [path.join(root, "manifest.json"), "the source manifest.json"],
+    ...sourceManifestFiles(root).map((file): [string, string] => [file, `the source ${sourceManifestLabel(root, file)}`]),
   ];
 
   for (const [file, from] of candidates) {
@@ -138,7 +138,7 @@ function localized(value: string, read: ManifestRead): string | null {
 function sourceManifestRead(projectPath: string): ManifestRead | null {
   const root = engineProjectRoot(projectPath);
 
-  for (const [file, from] of [[path.join(root, "src", "manifest.json"), "src/manifest.json"], [path.join(root, "manifest.json"), "manifest.json"]] as const) {
+  for (const [file, from] of sourceManifestFiles(root).map((source) => [source, sourceManifestLabel(root, source)] as const)) {
     const manifest = readJson(file);
     if (manifest) return { manifest, dir: path.dirname(file), from };
   }

@@ -88,7 +88,7 @@ import type { ProjectFoundByRead } from "../lib/created-project-read";
 
 export type UploadSourceRead =
   | { kind: "not-folder" }
-  | { kind: "no-manifest" }
+  | { kind: "no-manifest"; refusal?: string }
   | { kind: "archive"; archive: SourceArchive };
 
 export interface ProjectCreateLocal extends BatchCreateLocal {
@@ -317,7 +317,9 @@ function prepareUpload(root: string, defaulted: boolean, local: ProjectCreateLoc
       ok: false,
       answer: fail(
         "BadRequest",
-        `${root} holds no manifest.json (neither ${path.join(root, "manifest.json")} nor ${path.join(root, "src", "manifest.json")} exists), so it is not an extension's source folder and nothing was uploaded. Pass projectPath as the folder extension_create made, or repo '<owner>/<repo>'.`,
+        read.refusal
+          ? `${read.refusal} Nothing was uploaded.`
+          : `${root} holds no manifest.json (neither ${path.join(root, "manifest.json")} nor ${path.join(root, "src", "manifest.json")} exists), so it is not an extension's source folder and nothing was uploaded. Pass projectPath as the folder extension_create made, or repo '<owner>/<repo>'.`,
         "bad-request",
         "E_BAD_REQUEST",
       ),
