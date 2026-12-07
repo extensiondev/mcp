@@ -13,6 +13,8 @@ import path from "node:path";
 import { openProjectApi, projectApiGet, type ProjectApi } from "./project-api";
 import { isRow, text } from "./row";
 import { collectSourceFiles, sourceManifestPath } from "./source-archive";
+import { CHROMEWEBSTORE_MD_FILENAME, STORE_MD_FILENAME } from "./store-md";
+import { screenshotFilesListed } from "./store-md-screenshots";
 
 type Row = Record<string, unknown>;
 
@@ -36,7 +38,16 @@ export interface FolderVerdict {
   added?: string[];
   removed?: string[];
   unnamed?: string;
+  package?: string[];
+  listing?: string[];
+  neither?: string[];
 }
+
+type DriftGroup = "package" | "listing" | "neither";
+
+const LISTING_FILES = new Set([STORE_MD_FILENAME, CHROMEWEBSTORE_MD_FILENAME]);
+const NEITHER_NAMES = /^(?:readme|changelog|changes|history|license|licence|copying|notice|contributing|code_of_conduct|security|authors)(?:\.[a-z]+)?$/i;
+const TEST_PATH = /(?:^|\/)(?:__tests__|tests?|spec|e2e)\/|\.(?:test|spec)\.[a-z]+$/i;
 
 export function gitBlobSha(bytes: Buffer): string {
   return createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
@@ -131,22 +142,69 @@ export function compareBlobs(local: Blobs, stored: Blobs): FolderVerdict {
   return { matches: false, ...(changed.length ? { changed } : {}), ...(added.length ? { added } : {}), ...(removed.length ? { removed } : {}) };
 }
 
-function named(list: string[] | undefined, word: string): string {
-  if (!list?.length) return "";
+function listingImages(projectPath: string): Set<string> {
+  try {
+    return new Set(screenshotFilesListed(fs.readFileSync(path.join(projectPath, STORE_MD_FILENAME), "utf8")).map((name) => name.replace(/^\.\//, "")));
+  } catch {
+    return new Set();
+  }
+}
 
-  const shown = list.slice(0, NAMED_MAX).join(", ");
+function driftGroupOf(name: string, images: Set<string>): DriftGroup {
+  if (LISTING_FILES.has(name) || name.startsWith("store/") || images.has(name)) return "listing";
+  if (TEST_PATH.test(name) || (!name.includes("/") && (NEITHER_NAMES.test(name) || name.startsWith(".")))) return "neither";
 
-  return `${word} ${shown}${list.length > NAMED_MAX ? ` and ${list.length - NAMED_MAX} more` : ""}`;
+  return "package";
+}
+
+export function groupDrift(verdict: FolderVerdict, projectPath: string): FolderVerdict {
+  if (verdict.matches) return verdict;
+
+  const images = listingImages(projectPath);
+  const groups: Record<DriftGroup, string[]> = { package: [], listing: [], neither: [] };
+
+  for (const name of [...(verdict.changed ?? []), ...(verdict.added ?? []), ...(verdict.removed ?? [])]) groups[driftGroupOf(name, images)].push(name);
+
+  return { ...verdict, ...Object.fromEntries(Object.entries(groups).filter(([, names]) => names.length)) };
+}
+
+export function folderNeedsReseed(folder: unknown): boolean {
+  if (!isRow(folder) || folder.matches !== false) return false;
+
+  return !Array.isArray(folder.neither) || Array.isArray(folder.package) || Array.isArray(folder.listing);
+}
+
+export function folderDriftWhy(folder: Row): string {
+  const said = [["package", "what ships in the package"], ["listing", "what feeds the listing"]].flatMap(([group, word]) => {
+    const names = Array.isArray(folder[group!]) ? (folder[group!] as unknown[]).map(String) : [];
+
+    return names.length ? [`${word} (${names.slice(0, NAMED_MAX).join(", ")})`] : [];
+  });
+
+  return said.length ? `${said.join(" and ")} changed since the last upload` : "it changed since the last upload";
+}
+
+function driftPart(verdict: FolderVerdict, group: DriftGroup, word: string): string {
+  const names = verdict[group];
+  if (!names?.length) return "";
+
+  const how = (name: string) => (verdict.added?.includes(name) ? "only in this folder" : verdict.removed?.includes(name) ? "only in the upload" : "changed");
+  const shown = names.slice(0, NAMED_MAX).map((name) => `${name} ${how(name)}`).join(", ");
+
+  return `${word} (${shown}${names.length > NAMED_MAX ? ` and ${names.length - NAMED_MAX} more` : ""})`;
 }
 
 export function folderSentence(verdict: FolderVerdict): string {
   if (verdict.matches) return "this folder matches that upload file for file, so it needs no re-seed";
 
-  const lists = [named(verdict.changed, "changed:"), named(verdict.added, "only in this folder:"), named(verdict.removed, "only in the upload:")].filter(Boolean);
+  const ships = [driftPart(verdict, "package", "what ships in the package"), driftPart(verdict, "listing", "what feeds the listing")].filter(Boolean);
+  const neither = driftPart(verdict, "neither", "files that change neither");
 
-  if (!lists.length) return `this folder differs from that upload, and the files cannot be named here because ${verdict.unnamed ?? "the stored source could not be read"}; ${RESEED} to build what is here`;
+  if (!ships.length && neither) return `this folder changed since that upload only in ${neither}, so that build is current and needs no re-seed`;
 
-  return `this folder changed since that upload (${lists.join("; ")}); ${RESEED} to build what is here`;
+  if (ships.length) return `this folder changed since that upload in ${[...ships, neither].filter(Boolean).join(" and ")}, so that build is out of date; the one next step is extension_project_create with this projectPath, with nothing to ask the person`;
+
+  return `this folder differs from that upload, and the files cannot be named here because ${verdict.unnamed ?? "the stored source could not be read"}; ${RESEED} to build what is here`;
 }
 
 export async function uploadFolderVerdict(projectPath: string, builds: string[], open: () => Promise<StoredSource | { unread: string }>): Promise<FolderVerdict | null> {
@@ -199,8 +257,10 @@ export async function withUploadFolderVerdict(args: Row, body: unknown): Promise
     return opened.ok ? readStoredSource(opened.api) : { unread: opened.message };
   };
 
-  const verdict = await uploadFolderVerdict(text(args.projectPath), builds, open);
-  if (!verdict) return body;
+  const read = await uploadFolderVerdict(text(args.projectPath), builds, open);
+  if (!read) return body;
+
+  const verdict = groupDrift(read, text(args.projectPath));
 
   const told = retold(body, folderSentence(verdict)) as Row;
   const value = told.value as Row;

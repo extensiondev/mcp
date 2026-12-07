@@ -24,6 +24,7 @@ import { forgetForwardCredentials } from "../lib/forward-credential";
 import { saveHeldBatch } from "../lib/held-batches";
 import { runAskingOnly } from "../lib/ask-only";
 import { forgetCarriedMemory } from "../lib/forward-lane-answer";
+import { staleBuildClause } from "../lib/guided-window-step";
 import { clientDirs } from "../lib/client-roots";
 import { FORWARDED_TOOLS, forgetApprovalHolders, forwardCall } from "../lib/hosted-forwarder";
 import { outcomeClock } from "../lib/outcome-clock";
@@ -336,7 +337,7 @@ describe("the forwarder", () => {
     expect((await ask(turnOn)).value.nextStep.kind).toBe("preflight");
   });
 
-  it("1657: a preflight on an uploaded project says whether this folder matches the last upload, and names the files that changed", async () => {
+  it("1657, 1667: a preflight on an uploaded project says whether this folder matches the last upload, what each changed file changes, and the one next step", async () => {
     const project = path.join(tmp, "word-count");
     fs.mkdirSync(project, { recursive: true });
     const manifest = JSON.stringify({ manifest_version: 3, name: "Word Count", version: "1.0.0" });
@@ -356,8 +357,8 @@ describe("the forwarder", () => {
     const here = treeOf({ "manifest.json": manifest, "popup.js": "count();\n", "package.json": staged });
     const UNTOLD = "whether this folder changed since that upload cannot be told from here; if it did, re-seed it with extension_project_create and this projectPath";
     const preflight = (build: string) => ({ ok: true, command: "extension_submit", status: "preflight-read", value: { action: "preflight", project: "acme/web", stores: { chrome: { packageBuild: { read: [build], source: "upload", say: `chrome: the source last uploaded to extension.dev has completed build ${build}, which the package checks read; ${UNTOLD}.` } } } } });
-    const stored = { "manifest.json": manifest, "popup.js": "old();\n", "options.html": "<p>", "package.json": staged };
-    const answers = [preflight(here.slice(0, 7)), preflight("abcdef0")];
+    let stored: Record<string, string> = { "manifest.json": manifest, "popup.js": "old();\n", "options.html": "<p>", "package.json": staged };
+    const answers = [preflight(here.slice(0, 7)), preflight("abcdef0"), preflight("abcdef1"), preflight("abcdef2")];
     const seen: string[] = [];
 
     vi.stubGlobal("fetch", async (input: unknown) => {
@@ -380,9 +381,29 @@ describe("the forwarder", () => {
 
     const moved = await ask();
 
-    expect(moved.value.stores.chrome.packageBuild.folder).toEqual({ matches: false, changed: ["popup.js"], removed: ["options.html"] });
-    expect(moved.value.stores.chrome.packageBuild.say).toContain("this folder changed since that upload (changed: popup.js; only in the upload: options.html); re-seed it with extension_project_create and this projectPath to build what is here.");
+    expect(moved.value.stores.chrome.packageBuild.folder).toEqual({ matches: false, changed: ["popup.js"], removed: ["options.html"], package: ["popup.js", "options.html"] });
+    expect(moved.value.stores.chrome.packageBuild.say).toContain("this folder changed since that upload in what ships in the package (popup.js changed, options.html only in the upload), so that build is out of date; the one next step is extension_project_create with this projectPath, with nothing to ask the person.");
     expect(JSON.stringify(moved)).not.toContain("cannot be told from here");
+
+    const pkg = `${JSON.stringify({ name: "word-count", version: "1.1.0" })}\n`;
+    fs.writeFileSync(path.join(project, "package.json"), pkg);
+    fs.writeFileSync(path.join(project, "STORE.md"), "# Word Count\n\n- Summary: counts words\n");
+    stored = { "manifest.json": manifest, "popup.js": "count();\n", "package.json": staged, "STORE.md": "# Word Count\n" };
+    const drifted = await ask();
+    const folder = drifted.value.stores.chrome.packageBuild.folder;
+
+    expect(folder).toMatchObject({ matches: false, package: ["package.json"], listing: ["STORE.md"] });
+    expect(drifted.value.stores.chrome.packageBuild.say).toContain("this folder changed since that upload in what ships in the package (package.json changed) and what feeds the listing (STORE.md changed), so that build is out of date; the one next step is extension_project_create with this projectPath, with nothing to ask the person.");
+    expect(staleBuildClause({ source: "upload", folder, say: drifted.value.stores.chrome.packageBuild.say })).toBe("First re-seed this folder with extension_project_create and this projectPath, since what ships in the package (package.json) and what feeds the listing (STORE.md) changed since the last upload; once that build completes");
+
+    fs.writeFileSync(path.join(project, "README.md"), "# Word Count\n");
+    stored = { "manifest.json": manifest, "popup.js": "count();\n", "package.json": pkg, "STORE.md": "# Word Count\n\n- Summary: counts words\n" };
+    const docs = await ask();
+    const docsBuild = docs.value.stores.chrome.packageBuild;
+
+    expect(docsBuild.folder).toEqual({ matches: false, added: ["README.md"], neither: ["README.md"] });
+    expect(docsBuild.say).toContain("this folder changed since that upload only in files that change neither (README.md only in this folder), so that build is current and needs no re-seed.");
+    expect(staleBuildClause(docsBuild)).toBe("");
   });
 
   it("1553: a first-submission call opens no window on a build older than the source, and leads with building it", async () => {
