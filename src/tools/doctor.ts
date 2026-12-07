@@ -52,6 +52,7 @@ import {
   productionSessionChecks,
   spliceProductionLegs,
 } from "../lib/doctor-production";
+import { localMoment } from "../lib/device-wait";
 import { readLastServerExit, serverLogPath, type LastServerExit } from "../lib/server-crash-log";
 
 import type { ReadyContract } from "../lib/types";
@@ -64,7 +65,9 @@ function lastExitSentence(serverLog: { path: string; lastExit: LastServerExit | 
   const last = serverLog.lastExit;
   if (!last) return "";
 
-  return ` The previous server (pid ${last.pid}, ${last.version}) ended at ${last.at}: ${last.reason} Its record is in ${serverLog.path}.`;
+  const reason = last.reason.trim().replace(/[.;,:]*$/, ".");
+
+  return ` The previous server (pid ${last.pid}, ${last.version}) ended at ${localMoment(last.at)}: ${reason} Its record is in ${serverLog.path}.`;
 }
 
 function readContractForDiagnosis(

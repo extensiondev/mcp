@@ -27,6 +27,7 @@ import {
 import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
 import { ENGINE_DIR_ENV } from "../lib/engine-override";
 import { handler as doctor } from "../tools/doctor";
+import { localMoment } from "../lib/device-wait";
 
 const saved = { xdg: process.env.XDG_CONFIG_HOME, engine: process.env[ENGINE_DIR_ENV] };
 const dirs: string[] = [];
@@ -179,7 +180,8 @@ describe("the server records why it failed and keeps serving", () => {
 
     expect(out.value.serverLog.path).toBe(serverLogPath());
     expect(out.value.serverLog.lastExit).toMatchObject({ pid: 77, reason: "received SIGTERM", code: 143, recorded: true });
-    expect(out.hint).toContain("received SIGTERM");
+    expect(out.hint).toContain(`ended at ${localMoment("2026-11-08T17:15:00.000Z")}: received SIGTERM. Its record is in`);
+    expect(out.hint).not.toContain("2026-11-08T17:15:00.000Z");
   }, 20_000);
 });
 
