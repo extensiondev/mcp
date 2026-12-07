@@ -83,8 +83,8 @@ function pnpmPackages(text: string): string[] {
   const start = lines.findIndex((line) => /^packages\s*:/.test(line));
   if (start === -1) return [];
 
-  const inline = /^packages\s*:\s*\[(.*)\]\s*(#.*)?$/.exec(lines[start]);
-  if (inline) return inline[1].split(",").map(unquoted).filter(Boolean);
+  const inline = /^packages\s*:\s*\[(.*)\]\s*(#.*)?$/.exec(lines[start] ?? "");
+  if (inline) return (inline[1] ?? "").split(",").map(unquoted).filter(Boolean);
 
   const globs: string[] = [];
 
@@ -94,7 +94,7 @@ function pnpmPackages(text: string): string[] {
     const item = /^\s+-\s*(.+?)\s*(#.*)?$/.exec(line);
     if (!item) break;
 
-    globs.push(unquoted(item[1]));
+    globs.push(unquoted(item[1] ?? ""));
   }
 
   return globs.filter(Boolean);
@@ -152,7 +152,7 @@ function membersOf(root: string, globs: string[]): string[] {
       if (rest.some((segment) => /[*?]/.test(segment))) continue;
 
       const parent = path.join(root, ...segments.slice(0, wild));
-      const pattern = segmentPattern(segments[wild]);
+      const pattern = segmentPattern(segments[wild] ?? "");
       let names: string[] = [];
 
       try {
@@ -217,12 +217,14 @@ export function resolveProjectManifest(projectPath: string, options: ResolveOpti
     return found ? [{ member, file: found.file }] : [];
   });
 
-  if (holding.length === 1) {
-    const relative = path.relative(workspaceRoot, holding[0].member);
+  const [only] = holding;
+
+  if (only && holding.length === 1) {
+    const relative = path.relative(workspaceRoot, only.member);
 
     return {
       ok: true,
-      manifestPath: path.join(projectPath, path.relative(workspaceRoot, holding[0].file)),
+      manifestPath: path.join(projectPath, path.relative(workspaceRoot, only.file)),
       extensionRoot: path.join(projectPath, relative),
       workspaceRoot,
       via: "workspace-member",
@@ -237,7 +239,7 @@ export function resolveProjectManifest(projectPath: string, options: ResolveOpti
       reason: "several-members",
       workspaceRoot,
       candidates,
-      message: `${workspaceRoot} is a workspace root with no manifest.json of its own, and ${candidates.length} of its members hold one (${candidates.join(", ")}), so which extension is meant is not clear. Pass projectPath as that member's folder, for example ${path.join(workspaceRoot, candidates[0])}.`,
+      message: `${workspaceRoot} is a workspace root with no manifest.json of its own, and ${candidates.length} of its members hold one (${candidates.join(", ")}), so which extension is meant is not clear. Pass projectPath as that member's folder, for example ${path.join(workspaceRoot, candidates[0] ?? "")}.`,
     };
   }
 
