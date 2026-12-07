@@ -277,6 +277,48 @@ describe("1555: extension_network_read records every request with no rule live",
     expect(read.hint).toContain("The 3 oldest were dropped");
   });
 
+  it("1651: says how many older rows a read left out, pages them with offset, and filters by url", async () => {
+    await call({ action: "requests" });
+    await attach("tab", "page", "https://en.wikipedia.org/", false);
+
+    for (let n = 0; n < 77; n += 1) {
+      const url = n < 40 ? `https://en.wikipedia.org/first/${n}` : `https://en.wikipedia.org/second/${n}`;
+      await link.emit({ method: "Network.requestWillBeSent", sessionId: "tab", params: { requestId: `r${n}`, request: { url, method: "GET" } } });
+    }
+
+    const newest = await call({ action: "requests" });
+    expect(newest.value.requests).toHaveLength(50);
+    expect(newest.value.requests[0].url).toBe("https://en.wikipedia.org/first/27");
+    expect(newest.value).toMatchObject({ offset: 27, leftOut: 27 });
+    expect(newest.value.nextOffset).toBeUndefined();
+    expect(newest.hint).toContain("the 27 older row(s) are left out: call again with offset: 0");
+
+    const first = await call({ action: "requests", offset: 0 });
+    expect(first.value.requests[0].url).toBe("https://en.wikipedia.org/first/0");
+    expect(first.value.nextOffset).toBe(50);
+    expect(first.hint).toContain("Showing rows 0 to 49 of 77, oldest first; offset: 50 reads the next 27.");
+
+    const rest = await call({ action: "requests", offset: 50 });
+    expect(rest.value.requests.map((row: { url: string }) => row.url)).toEqual(Array.from({ length: 27 }, (_, n) => `https://en.wikipedia.org/second/${n + 50}`));
+    expect(rest.hint).toContain("these are the newest");
+
+    const filtered = await call({ action: "requests", url: "/first/" });
+    expect(filtered.value.matched).toBe(40);
+    expect(filtered.value.requests).toHaveLength(40);
+    expect(filtered.value.leftOut).toBeUndefined();
+    expect(filtered.hint).toContain('40 of them have a URL containing "/first/"');
+
+    const { tools } = await import("../lib/tool-registry");
+    const listed = (name: string) => (tools.find((tool) => tool.schema.name === name)!.schema.inputSchema as { properties: Record<string, { description?: string }> }).properties;
+    expect(listed("extension_network_read").offset?.description).toBe("requests: first row, oldest first.");
+    expect(listed("extension_network_read").url?.description).toBe("requests: only URLs containing this.");
+    expect(listed("extension_network_stub").offset).toBeUndefined();
+    const dispatch = createToolDispatcher({ tools: tools.filter((tool) => tool.schema.name.startsWith("extension_network")), options: { features: ["local", "extras"], noShip: false } });
+    const twin = JSON.parse((await dispatch({ name: "extension_network_read", arguments: { projectPath: project, browser: "chrome", action: "requests", url: "/second/", offset: 30 } })).content[0]!.text);
+    expect(twin.value).toMatchObject({ matched: 37, offset: 30, leftOut: 30 });
+    expect(twin.value.requests.map((row: { url: string }) => row.url)).toEqual(Array.from({ length: 7 }, (_, n) => `https://en.wikipedia.org/second/${n + 70}`));
+  });
+
   it("refuses to record on Firefox naming the recorder", async () => {
     const frame = await call({ action: "requests", browser: "firefox" });
 
@@ -310,6 +352,44 @@ describe("1556: a rule can slow a request, pass it through, or fail it with no r
     expect(link.of("Fetch.fulfillRequest")).toHaveLength(0);
     expect(link.of("Fetch.continueRequest").map((entry) => entry.params)).toEqual([{ requestId: "r1" }]);
     expect(stubbedReadWarning("extension_dom_snapshot", { projectPath: project })).toContain("came from the real server, later");
+  });
+
+  it("1652: answers a delayed request the browser dropped in plain words, not the raw CDP error", async () => {
+    await call({ action: "add", url: "https://en.wikipedia.org/wiki/*", passThrough: true, delayMs: 20 });
+    await attach("tab", "page", "https://en.wikipedia.org/wiki/Web_browser", false);
+
+    link.sendCommand = async (method: string, params: Record<string, unknown> = {}, sessionId?: string) => {
+      link.sent.push({ method, params, ...(sessionId ? { sessionId } : {}) });
+
+      if (method === "Fetch.continueRequest") throw new Error(JSON.stringify({ code: -32602, message: "Invalid InterceptionId." }));
+
+      return {};
+    };
+
+    await paused("tab", "r1", "GET", "https://en.wikipedia.org/wiki/Web_browser");
+    await new Promise((resolve) => setTimeout(resolve, 40));
+
+    const read = await call({ action: "requests" });
+    const warnings = (read.warnings ?? []).join(" ");
+    expect(read.value.requests[0]).toMatchObject({ url: "https://en.wikipedia.org/wiki/Web_browser", lost: true });
+    expect(warnings).toContain("1 delayed request(s) were lost: the page reloaded, navigated or closed while the delay ran");
+    expect(warnings).toContain("wait out delayMs before reloading, or lower delayMs");
+    expect(warnings).not.toContain("InterceptionId");
+    expect(warnings).not.toContain("refused interception");
+    expect(stubbedReadWarning("extension_dom_snapshot", { projectPath: project })).toContain("1 delayed request(s) were lost");
+  });
+
+  it("1652: does not continue a delayed request the browser canceled while the delay ran", async () => {
+    await call({ action: "add", url: "https://api.example.com/*", status: 503, delayMs: 30 });
+    await attach("tab", "page", "https://example.com/", false);
+
+    await paused("tab", "r1", "GET", "https://api.example.com/items");
+    await link.emit({ method: "Network.loadingFailed", sessionId: "tab", params: { requestId: "net-r1", errorText: "net::ERR_ABORTED", canceled: true } });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(link.of("Fetch.fulfillRequest")).toHaveLength(0);
+    const read = await call({ action: "requests" });
+    expect(read.value.requests[0]).toMatchObject({ failed: "net::ERR_ABORTED", lost: true });
   });
 
   it.each([

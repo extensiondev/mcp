@@ -388,6 +388,8 @@ Read a Chromium session's requests (status, type, timing) or its stub rules. Ans
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of an extension_dev, extension_start or hand-run CLI session. |
 | `action` | "list" \| "requests" | no | `"list"` | list: the rules; requests: the requests seen. |
+| `url` | string | no |  | requests: only URLs containing this. |
+| `offset` | integer | no |  | requests: first row, oldest first. |
 | `browser` | string | no |  | Session browser if several run. |
 
 ## extension_network_stub

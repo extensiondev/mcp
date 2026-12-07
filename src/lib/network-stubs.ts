@@ -39,6 +39,7 @@ export interface StubRequest {
   status?: number;
   durationMs?: number;
   failed?: string;
+  lost?: boolean;
 }
 
 interface Recorded extends StubRequest {
@@ -48,6 +49,7 @@ interface Recorded extends StubRequest {
 
 const SESSION_COMMAND_TIMEOUT_MS = 2_000;
 const CORS_HEADER = "access-control-allow-origin";
+const LOST_REQUEST = /invalid interceptionid|no session with given id|session with given id not found|target closed/i;
 
 export const stubLinks = {
   open: async (port: number): Promise<StubLink> => {
@@ -77,6 +79,7 @@ export class StubSession {
   readonly enableErrors: string[] = [];
   readonly startedAt = Date.now();
   dropped = 0;
+  readonly lost: string[] = [];
   private readonly targets = new Map<string, { type: string; url: string }>();
   private readonly byKey = new Map<string, Recorded>();
   private unsubscribe: (() => void) | null = null;
@@ -275,6 +278,12 @@ export class StubSession {
 
           if (this.closed) return;
 
+          if (rule.delayMs && (!this.targets.has(sessionId) || entry?.failed)) {
+            this.markLost(key, url);
+
+            return;
+          }
+
           if (rule.fail) {
             await this.session(sessionId, "Fetch.failRequest", { requestId, errorReason: STUB_FAILS[rule.fail] });
           } else if (rule.passThrough) {
@@ -291,9 +300,19 @@ export class StubSession {
           await this.session(sessionId, "Fetch.continueRequest", { requestId });
         }
       } catch (error) {
-        this.enableErrors.push(`${url}: ${error instanceof Error ? error.message : String(error)}`);
+        const message = error instanceof Error ? error.message : String(error);
+
+        if (LOST_REQUEST.test(message)) this.markLost(key, url);
+        else this.enableErrors.push(`${url}: ${message}`);
       }
     }
+  }
+
+  private markLost(key: string, url: string): void {
+    const entry = this.byKey.get(key);
+    if (entry) entry.lost = true;
+
+    this.lost.push(url);
   }
 
   async add(rule: StubRule): Promise<void> {
@@ -317,6 +336,7 @@ export class StubSession {
     this.rules.splice(0);
     this.requests.splice(0);
     this.byKey.clear();
+    this.lost.splice(0);
     this.dropped = 0;
     await this.rearm();
 
@@ -420,8 +440,14 @@ export function stubbedReadWarning(name: string, args: Record<string, unknown>):
   const hits = sessions.reduce((sum, session) => sum + session.rules.reduce((inner, rule) => inner + rule.hits, 0), 0);
   const browsers = [...new Set(sessions.map((session) => session.browser))].join(", ");
   const answering = sessions.some((session) => session.rules.some((rule) => !rule.passThrough));
+  const lost = sessions.flatMap((session) => session.lost);
+  const tail = lost.length ? ` ${lostRequestsLine(lost)}` : "";
 
-  if (!answering) return `${rules} network delay rule(s) from extension_network_stub are live on the ${browsers} session (${hits} request(s) slowed so far): what this read shows came from the real server, later than it would have. extension_network_read {action: "requests"} has the timings; extension_network_stub {action: "clear"} takes them down.`;
+  if (!answering) return `${rules} network delay rule(s) from extension_network_stub are live on the ${browsers} session (${hits} request(s) slowed so far): what this read shows came from the real server, later than it would have. extension_network_read {action: "requests"} has the timings; extension_network_stub {action: "clear"} takes them down.${tail}`;
 
-  return `${rules} network stub rule(s) from extension_network_stub are live on the ${browsers} session (${hits} request(s) answered by them so far), so what this read shows may come from a stub, not the real server. extension_network_read {action: "requests"} says which requests hit one; {action: "clear"} takes them down.`;
+  return `${rules} network stub rule(s) from extension_network_stub are live on the ${browsers} session (${hits} request(s) answered by them so far), so what this read shows may come from a stub, not the real server. extension_network_read {action: "requests"} says which requests hit one; {action: "clear"} takes them down.${tail}`;
+}
+
+export function lostRequestsLine(lost: string[]): string {
+  return `${lost.length} delayed request(s) were lost: the page reloaded, navigated or closed while the delay ran, so the browser dropped the request and the rule never answered it (${[...new Set(lost)].slice(0, 3).join(", ")}). The rule still works: wait out delayMs before reloading, or lower delayMs.`;
 }

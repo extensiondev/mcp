@@ -15,6 +15,7 @@ import {
   describeRule,
   dropNetworkStubs,
   liveNetworkStubs,
+  lostRequestsLine,
   MAX_DELAY_MS,
   MAX_REQUESTS,
   openNetworkStubs,
@@ -50,6 +51,7 @@ export const schema = {
       fail: { type: "string", enum: Object.keys(STUB_FAILS), description: 'add: no response; url "*" is offline.' },
       ruleId: { type: "string", description: "clear: one rule; without it, all." },
       confirm: { ...CONFIRM_INPUT, description: "clear without ruleId: true clears all." },
+      offset: { type: "integer", minimum: 0, description: "requests: first row, oldest first." },
       browser: SESSION_BROWSER,
     },
     required: ["projectPath", "action"],
@@ -84,6 +86,7 @@ function requestRow(request: StubRequest): Record<string, unknown> {
     ...(request.status !== undefined ? { status: request.status } : {}),
     ...(request.durationMs !== undefined ? { durationMs: request.durationMs } : {}),
     ...(request.failed ? { failed: request.failed } : {}),
+    ...(request.lost ? { lost: true } : {}),
     target: request.target,
     ...(request.ruleId ? { ruleId: request.ruleId } : request.checked ? { missed: true } : {}),
     atMs: request.at,
@@ -106,6 +109,10 @@ function engineRefusal(browser: string, reading = false): string {
     "Run the same project with extension_dev on chrome, chromium or edge, then call this tool again; on this browser, read the real traffic in its own network panel.",
     { browser },
   );
+}
+
+function lostWarning(session: StubSession): string | null {
+  return session.lost.length ? lostRequestsLine(session.lost) : null;
 }
 
 function enableWarning(session: StubSession): string | null {
@@ -165,6 +172,7 @@ export async function handler(args: {
   fail?: string;
   ruleId?: string;
   confirm?: boolean;
+  offset?: number;
   browser?: string;
 }): Promise<string> {
   const ambiguous = ambiguousSessionRefusal(schema.name, args.projectPath, args.browser);
@@ -182,7 +190,7 @@ export async function handler(args: {
       command: schema.name,
       status: "rules-listed",
       value: { browser, ...rulesValue(session) },
-      warnings: [session ? enableWarning(session) : null],
+      warnings: [session ? enableWarning(session) : null, session ? lostWarning(session) : null],
       hint: rules.length
         ? `${rules.length} rule(s) are live on the ${browser} session: ${rules.slice(0, 5).map(describeRule).join("; ")}. extension_network_read {action: "requests"} says which requests hit one; {action: "clear", ruleId} takes one down.`
         : `No network stub is live on the ${browser} session, so every request reaches its real server. extension_network_stub {action: "add", url, status, json} installs one.`,
@@ -208,7 +216,21 @@ export async function handler(args: {
     const hit = session.requests.filter((request) => request.ruleId !== null).length;
     const missed = session.requests.filter((request) => request.ruleId === null && request.checked).length;
     const total = session.requests.length;
-    const shown = session.requests.slice(-RULES_SHOWN);
+    const filter = args.url ?? "";
+    const matching = filter ? session.requests.filter((request) => request.url.includes(filter)) : session.requests;
+    const paged = typeof args.offset === "number" && Number.isFinite(args.offset);
+    const from = paged ? Math.max(0, Math.floor(args.offset as number)) : Math.max(0, matching.length - RULES_SHOWN);
+    const shown = matching.slice(from, from + RULES_SHOWN);
+    const after = Math.max(0, matching.length - from - shown.length);
+    const cut = shown.length < matching.length;
+    const filterLine = filter ? ` ${matching.length} of them have a URL containing "${filter}".` : "";
+    const pageLine = !cut
+      ? ""
+      : shown.length === 0
+        ? ` Offset ${from} is past the last of ${matching.length} row(s); offset: ${Math.max(0, matching.length - RULES_SHOWN)} reads the newest.`
+        : paged
+          ? ` Showing rows ${from} to ${from + shown.length - 1} of ${matching.length}, oldest first; ${after ? `offset: ${from + shown.length} reads the next ${after}.` : "these are the newest."}`
+          : ` Showing the newest ${shown.length}; the ${from} older row(s) are left out: call again with offset: 0 to read from the oldest, ${RULES_SHOWN} a call${filter ? "" : ", or url to keep URLs containing a text"}.`;
     const unhit = session.rules.filter((rule) => rule.hits === 0);
     const kept = session.dropped ? ` The ${session.dropped} oldest were dropped to keep the newest ${MAX_REQUESTS}.` : "";
     const ruleLine =
@@ -230,12 +252,14 @@ export async function handler(args: {
         browser,
         counts: { total, hit, missed, ...(session.dropped ? { dropped: session.dropped } : {}) },
         requests: shown.map(requestRow),
-        ...(total > shown.length ? { showingNewest: RULES_SHOWN } : {}),
+        ...(filter ? { matched: matching.length } : {}),
+        ...(cut ? { offset: from, leftOut: matching.length - shown.length } : {}),
+        ...(after ? { nextOffset: from + shown.length } : {}),
         keeps: MAX_REQUESTS,
         rules: session.rules.map(ruleRow),
       },
-      warnings: [enableWarning(session)],
-      hint: `${total} request(s) recorded on the ${browser} session since the recorder attached.${kept} ${ruleLine} A row carries status, type and durationMs once its response is in, and failed when it never completed. Read what the page did with them through extension_dom_snapshot or extension_eval.`,
+      warnings: [enableWarning(session), lostWarning(session)],
+      hint: `${total} request(s) recorded on the ${browser} session since the recorder attached.${kept}${filterLine}${pageLine} ${ruleLine} A row carries status, type and durationMs once its response is in, and failed when it never completed. Read what the page did with them through extension_dom_snapshot or extension_eval.`,
     });
   }
 
@@ -308,7 +332,7 @@ export async function handler(args: {
       covers: "requests every web page tab, extension page and background of the session makes from now on, other extensions included; requests already made, startup included, were not covered",
       until: "extension_stop, or extension_network_stub {action: \"clear\"}",
     },
-    warnings: [enableWarning(stubs)],
+    warnings: [enableWarning(stubs), lostWarning(stubs)],
     hint: `${describeRule(parsed.rule)}, from now on, on every web page, extension page and background of the ${browser} session, until extension_stop. A request made before this call was not covered: extension_reload replays the background's startup under the rule, and extension_open reopens a surface so its first fetch meets it. Then read the outcome with extension_dom_snapshot or extension_eval; extension_network_read {action: "requests"} says which requests hit the rule and which missed it.`,
   });
 }

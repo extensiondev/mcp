@@ -1648,6 +1648,18 @@
           "description": "list: the rules; requests: the requests seen."
         },
         {
+          "name": "url",
+          "type": "string",
+          "required": false,
+          "description": "requests: only URLs containing this."
+        },
+        {
+          "name": "offset",
+          "type": "integer",
+          "required": false,
+          "description": "requests: first row, oldest first."
+        },
+        {
           "name": "browser",
           "type": "string",
           "required": false,
