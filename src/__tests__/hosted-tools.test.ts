@@ -263,17 +263,20 @@ describe("the forwarder", () => {
     const read = await ask({ action: "preflight", browsers: ["chrome"], project: "acme/web" });
 
     expect(read.value.nextStep).toMatchObject({ kind: "dashboard", url: null });
-    expect(read.value.nextStep.say.startsWith(`Next I open the guided window: ${WINDOW}`)).toBe(true);
-    expect(read.value.sayToPerson.startsWith(read.value.nextStep.say)).toBe(true);
+    expect(read.value.sayToPerson.startsWith(`Next I open the guided window: ${WINDOW}`)).toBe(true);
+    expect(read.value.nextStep.say).toBe('Say value.sayToPerson to the person, then call extension_submit {action: "first-submission", store: "chrome", project: "acme/web"} yourself.');
     expect(read.value.sayToPerson).toContain("Chrome is one step from a draft.");
-    expect(read.value.stores.chrome.requirements.items[0].how.startsWith(WINDOW)).toBe(true);
+    expect(read.value.stores.chrome.requirements.items[0].how).toBe(`${WINDOW}; value.sayToPerson says what it does.`);
+    expect(JSON.stringify(read).split("which creates the item")).toHaveLength(2);
+    expect(read.hint).toBe("Follow value.nextStep; never hand the person the dashboard steps the window does. Say value.sayToPerson.");
     expect(JSON.stringify(read)).not.toMatch(/paste the item|Create the item once|upload it once/);
 
     stubLane([preflight(stale)]);
     const behind = await ask({ action: "preflight", browsers: ["chrome"], project: "acme/web" });
 
-    expect(behind.value.nextStep.say.startsWith("First build the current source, since the package checks read build a7fe956; HEAD b765693 has no platform build yet")).toBe(true);
-    expect(behind.value.nextStep.say.indexOf(WINDOW)).toBeGreaterThan(behind.value.nextStep.say.indexOf("rebuild"));
+    expect(behind.value.sayToPerson.startsWith("First build the current source, since the package checks read build a7fe956; HEAD b765693 has no platform build yet")).toBe(true);
+    expect(behind.value.sayToPerson.indexOf(WINDOW)).toBeGreaterThan(behind.value.sayToPerson.indexOf("rebuild"));
+    expect(behind.value.nextStep.say).toContain("yourself once the build it names completes.");
 
     stubLane([JSON.parse(envelopeOf({ ok: true, command: "extension_builds", status: "fetched", value: { project: "acme/web", build: { id: "b765693", status: "completed" } }, hint: "Build b765693 completed." }))]);
     const built = JSON.parse(await forwardCall("extension_builds", { action: "get", buildId: "b765693", project: "acme/web" }, async () => "local", FORWARDING));
@@ -286,7 +289,7 @@ describe("the forwarder", () => {
 
     expect(refused.value.sayToPerson.startsWith(`Next I open the guided window: ${WINDOW}`)).toBe(true);
     expect(refused.value.sayToPerson).not.toContain("paste the item");
-    expect(refused.hint.startsWith('Call extension_submit {action: "first-submission", store: "chrome", project: "acme/web"} yourself')).toBe(true);
+    expect(refused.hint).toBe("Follow value.nextStep; never hand the person the dashboard steps the window does.");
 
     expect(refused.error.hint).toBe(refused.hint);
 
@@ -294,7 +297,8 @@ describe("the forwarder", () => {
     const rehearsed = await ask({ action: "submit", browsers: ["chrome"], buildSha: "b765693", project: "acme/web" });
 
     expect(rehearsed.error.hint).toBe(rehearsed.hint);
-    expect(rehearsed.error.hint).toContain('Call extension_submit {action: "first-submission", store: "chrome", project: "acme/web"} yourself');
+    expect(rehearsed.value.nextStep.say).toContain('call extension_submit {action: "first-submission", store: "chrome", project: "acme/web"} yourself');
+    expect(rehearsed.error.hint).toContain("Follow value.nextStep");
     expect(JSON.stringify(rehearsed)).not.toMatch(/Download chrome\.zip|paste the item|upload it once/);
 
     const configured = JSON.parse(envelopeOf({ ok: true, command: "extension_submit", status: "store-configured", value: { action: "configure-store", store: "chrome", project: "acme/web", sayToPerson: "The chrome store settings are saved: enabled. Say preflight and I read the store's readiness now.", nextStep: { kind: "preflight", say: "Say preflight.", url: null } }, hint: "Saved." }));

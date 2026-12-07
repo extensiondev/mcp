@@ -136,6 +136,15 @@ function rewriteRows(value: unknown, project: string, found: Map<string, WindowS
   return out;
 }
 
+function pointedRows(value: unknown, full: string, pointer: string): unknown {
+  if (Array.isArray(value)) return value.map((entry) => pointedRows(entry, full, pointer));
+  if (!isRow(value)) return value;
+
+  const out = Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, pointedRows(entry, full, pointer)]));
+
+  return out.how === full ? { ...out, how: pointer } : out;
+}
+
 const HANDED_STATUSES: Record<string, WindowStore> = { "store-item-not-linked": "chrome", "first-submission-in-partner-center": "edge" };
 
 function handedStoreOf(status: string, value: Row): { store: WindowStore; whole: boolean } | null {
@@ -177,7 +186,9 @@ export function withGuidedWindow(body: Row, args: Row): Row {
   const said = text(value.sayToPerson);
   const rest = handed?.whole ? "" : stringsWithout(said, olds);
   const hint = handed?.whole ? "" : stringsWithout(text(body.hint), olds);
-  const call = windowStep ? `Call ${guidedWindowCall(stepStore!, project)} yourself${first ? " once the build value.nextStep names completes" : ""} and tell the person value.sayToPerson; never hand them the dashboard steps the window does.` : "";
+  const call = windowStep ? "Follow value.nextStep; never hand the person the dashboard steps the window does." : "";
+  const pointedStep = windowStep ? { ...windowStep, say: `Say value.sayToPerson to the person, then call ${guidedWindowCall(stepStore!, project)} yourself${first ? " once the build it names completes" : ""}.` } : null;
+  const shown = windowStep ? (pointedRows(rows, windowRowHow(stepStore!, project), `${guidedWindowCall(stepStore!, project)} opens the guided ${WINDOW_WORDS[stepStore!].name} window; value.sayToPerson says what it does.`) as Row) : rows;
 
   const guidedHint = [call, hint].filter(Boolean).join(" ");
   const error = isRow(body.error) ? body.error : null;
@@ -187,8 +198,8 @@ export function withGuidedWindow(body: Row, args: Row): Row {
   return {
     ...body,
     value: {
-      ...rows,
-      ...(windowStep ? { nextStep: windowStep, sayToPerson: [windowStep.say, rest].filter(Boolean).join(" ") } : said ? { sayToPerson: rest } : {}),
+      ...shown,
+      ...(windowStep && pointedStep ? { nextStep: pointedStep, sayToPerson: [windowStep.say, rest].filter(Boolean).join(" ") } : said ? { sayToPerson: rest } : {}),
     },
     ...(guidedHint ? { hint: guidedHint } : {}),
     ...(error ? { error: { ...error, message: stringsWithout(text(error.message), olds), ...(text(error.hint) ? { hint: windowStep ? guidedHint : stringsWithout(text(error.hint), olds) } : {}) } } : {}),
