@@ -54,6 +54,7 @@ import { TOOL_RENAMES, TOOL_TWINS, acceptedSchema, movedReadSentence, renamedSen
 import { withComposedRefusals } from "./composed-refusal";
 import { annotate, frameText, framedWithImages, refusedFrame, toolResultFrame, wireFrame, withImages, withStructuredContent } from "./tool-frames";
 import { attachTrack } from "./track-url";
+import { noteClientOfCall } from "./connected-client";
 import { actsAsRefusal, twinNamed } from "./twin-input";
 import { inputValidationError, type InputIssue, normalizeArgAliases, projectFolderIssues, validateToolInput } from "./validate-input";
 
@@ -554,7 +555,7 @@ export function installToolHandlers(server: Server, setup: ToolHandlerOptions): 
   server.setRequestHandler(
     "tools/call",
     async (request, ctx) =>
-      clientRootsRequest(server, ctx.mcpReq) ??
+      clientRootsRequest(server, noteClientOfCall(server, ctx.mcpReq)) ??
       withCallProgress(request.params._meta?.progressToken, (notice) => ctx.mcpReq.notify(notice), () =>
         answeredThroughClient({ client: clientOf(request.params.name, server, ctx), call: request.params, dispatch, signal: ctx.mcpReq.signal }).then(wireFrame) as Promise<CallToolResult | InputRequiredResult>,
       ),

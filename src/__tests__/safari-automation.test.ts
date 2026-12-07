@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { noteClientOfCall, noteConnectedClient } from "../lib/connected-client";
 import {
   parseSafariDriverHelp,
+  safariAgentCheck,
   safariAutomationHint,
   safariDriverCandidates,
 } from "../lib/safari-automation";
@@ -66,7 +68,8 @@ describe("safariAutomationHint", () => {
       bidi: true,
     });
     expect(hint).toContain("Allow remote automation");
-    expect(hint).toContain("claude mcp add safari-mcp");
+    expect(hint).toContain('a server named safari-mcp in your MCP client\'s configuration with command "/usr/bin/safaridriver" and args ["--mcp"]');
+    expect(hint).not.toContain("claude mcp add");
     expect(hint).toContain("no extension-aware tool");
   });
 
@@ -82,5 +85,48 @@ describe("safariAutomationHint", () => {
     expect(hint).toMatch(/WebDriver automation window/);
     expect(hint).toContain('extension_eval context: "page"');
     expect(hint).toMatch(/background and the extension's own surfaces .* out of reach/);
+  });
+});
+
+describe("safariAgentCheck", () => {
+  const ready = { safaridriver: "/usr/bin/safaridriver", mcp: true, bidi: true };
+
+  it("hands a Codex client the codex add command, read from the client that connected", () => {
+    noteClientOfCall({ getClientVersion: () => ({ name: "codex-mcp-client", version: "0.1.0" }) }, {});
+
+    const check = safariAgentCheck(ready);
+    noteConnectedClient(null);
+
+    expect(check.status).toBe("info");
+    expect(check.remediation).toContain('codex mcp add safari-mcp -- "/usr/bin/safaridriver" --mcp');
+    expect(check.remediation).not.toContain("claude mcp add");
+  });
+
+  it("hands a Claude Code client the claude add command, from the per-request clientInfo", () => {
+    noteClientOfCall({ getClientVersion: () => undefined }, { envelope: { "io.modelcontextprotocol/clientInfo": { name: "claude-code", version: "2.0.0" } } });
+
+    const check = safariAgentCheck(ready);
+    noteConnectedClient(null);
+
+    expect(check.status).toBe("info");
+    expect(check.remediation).toContain('claude mcp add safari-mcp -- "/usr/bin/safaridriver" --mcp');
+  });
+
+  it("gives an unknown client the plain command and args, never one app's command", () => {
+    noteClientOfCall({ getClientVersion: () => ({ name: "some-new-agent", version: "1" }) }, {});
+
+    const check = safariAgentCheck(ready);
+    noteConnectedClient(null);
+
+    expect(check.status).toBe("info");
+    expect(check.remediation).toContain('a server named safari-mcp in your MCP client\'s configuration with command "/usr/bin/safaridriver" and args ["--mcp"]');
+    expect(check.remediation).not.toMatch(/\b(claude|codex|grok|devin|amp) mcp add\b/);
+  });
+
+  it("warns without the add command when the driver predates MCP", () => {
+    const check = safariAgentCheck({ safaridriver: "/usr/bin/safaridriver", mcp: false, bidi: true }, "codex");
+
+    expect(check.status).toBe("warn");
+    expect(check.remediation).not.toContain("mcp add");
   });
 });

@@ -37,8 +37,7 @@ import {
 } from "../lib/webdriver";
 import {
   detectSafariAutomation,
-  safariMcpAddCommand,
-  SAFARI_MCP_SETTING,
+  safariAgentCheck,
 } from "../lib/safari-automation";
 import { readLogEvents, type LogQuery } from "./logs-filter";
 import { environmentBrowsers, type EnvironmentBrowser } from "./detect-browsers";
@@ -156,7 +155,7 @@ function browsersCheck(browsers: EnvironmentBrowser[]): {
 async function environmentPreflight(): Promise<string> {
   const checks: Array<{
     check: string;
-    status: "pass" | "warn" | "fail";
+    status: "pass" | "info" | "warn" | "fail";
     detail: string;
     remediation?: string;
   }> = [];
@@ -208,20 +207,7 @@ async function environmentPreflight(): Promise<string> {
     const automation = await detectSafariAutomation(
       fs.existsSync(safariBinary) ? safariBinary : null,
     );
-    checks.push({
-      check: "safari-agent",
-      status: automation.mcp ? "pass" : "warn",
-      detail: automation.mcp
-        ? `Apple's Safari MCP server is available (${automation.safaridriver} --mcp)`
-        : automation.helpUnreadable
-          ? `${automation.helpUnreadable}; Safari's agent-readable window is unverified from this machine`
-          : automation.safaridriver
-            ? `${automation.safaridriver} has no --mcp flag, so Safari has no agent-readable window from this machine`
-            : "No safaridriver found, so Safari has no agent-readable window from this machine",
-      remediation: automation.mcp
-        ? `Enable ${SAFARI_MCP_SETTING}, then add it beside this server: ${safariMcpAddCommand(automation.safaridriver)}. It reads pages in an isolated automation window and has no extension-aware tool.`
-        : "Install Safari 27 (Software Update) or Safari Technology Preview 247+ for Apple's Safari MCP server. A Safari dev session still builds, opens and guides the enable step without it.",
-    });
+    checks.push(safariAgentCheck(automation));
   }
 
   const healthy = checks.every((c) => c.status !== "fail");
