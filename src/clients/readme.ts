@@ -17,6 +17,15 @@ const KIRO_BADGE = "https://kiro.dev/images/add-to-kiro.svg";
 const VSCODE_BADGE =
   "https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white";
 
+const LOGOS = "https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos";
+
+export const LOGO_HEADER = "&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;";
+
+export const logoCell = (light: string, dark = light): string =>
+  light === dark
+    ? `<img src="${LOGOS}/${light}.svg" width="24" height="24" alt="">`
+    : `<picture><source media="(prefers-color-scheme: dark)" srcset="${LOGOS}/${dark}.svg"><img src="${LOGOS}/${light}.svg" width="24" height="24" alt=""></picture>`;
+
 const hostedBadge = (client: string): string => `https://img.shields.io/badge/Hosted-${client.replace(/ /g, "_")}-1c1c1e?style=flat-square&labelColor=f4f4f5`;
 
 const fence = (language: string, text: string): string =>
@@ -42,17 +51,17 @@ function hostedOf(client: ClientId): HostedRecipe {
   return hosted;
 }
 
-export function renderHostedSetup(): string[] {
-  const links = [
-    ["Grok Build", hostedOf("cursor").deeplink],
-    ["VS Code", vscodeInstallLink(hostedOf("vscode").deeplink!)],
-    ["Kiro", hostedOf("kiro").deeplink],
+function renderOneClickTable(cursor: string, vscode: string, kiro: string): string[] {
+  const rows = [
+    [logoCell("cursor-light", "cursor-dark"), "Grok Build", "Grok Build", hostedOf("cursor").deeplink!, `[![Install in Grok Build](${CURSOR_BADGE})](${cursor})`],
+    [logoCell("vscode"), "VS Code", "VS Code", vscodeInstallLink(hostedOf("vscode").deeplink!), `[![Install in VS Code](${VSCODE_BADGE})](${vscodeInstallLink(vscode)})`],
+    [logoCell("kiro"), "Kiro", "Kiro", hostedOf("kiro").deeplink!, `[![Add to Kiro](${KIRO_BADGE})](${kiro})`],
   ];
 
   return [
-    `**No install:** add \`${HOSTED_URL}\` to any client that takes a remote MCP server and sign in to extension.dev when it asks. It works on your extension.dev projects, builds and releases, not on files on your machine.`,
-    "",
-    links.map(([client, link]) => `[![Hosted server in ${client}](${hostedBadge(client!)})](${link})`).join(" "),
+    `| ${LOGO_HEADER} | Client | Hosted server | Local server |`,
+    "| --- | --- | --- | --- |",
+    ...rows.map(([logo, name, short, hosted, local]) => `| ${logo} | **${name}** | [![Hosted server in ${short}](${hostedBadge(short!)})](${hosted}) | ${local} |`),
   ];
 }
 
@@ -70,7 +79,7 @@ export function renderReadmeSetup(): string {
   return [
     README_SETUP_START,
     "",
-    ...renderHostedSetup(),
+    `**No install:** add \`${HOSTED_URL}\` to any client that takes a remote MCP server and sign in to extension.dev when it asks. It works on your extension.dev projects, builds and releases, not on files on your machine.`,
     "",
     "**Local server**, which also builds, runs and inspects the extension on your machine:",
     "",
@@ -78,7 +87,9 @@ export function renderReadmeSetup(): string {
     "",
     PLUGIN_NOTE,
     "",
-    `[![Install in Grok Build (formerly Cursor)](${CURSOR_BADGE})](${cursor.deeplink}) [![Install in VS Code](${VSCODE_BADGE})](${vscodeInstallLink(vscode.deeplink)}) [![Add to Kiro](${KIRO_BADGE})](${kiro.deeplink})`,
+    "One click installs either server in these clients:",
+    "",
+    ...renderOneClickTable(cursor.deeplink, vscode.deeplink, kiro.deeplink),
     "",
     `Other clients take the same server as \`${shared.path}\`; every client's block, with a local-only form and the hosted server's, is on [Install in your client](${CLIENTS_DOC}).`,
     "",

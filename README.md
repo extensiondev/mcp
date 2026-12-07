@@ -1,23 +1,21 @@
-[npm-version-image]: https://img.shields.io/npm/v/%40extension.dev%2Fmcp.svg?labelColor=f4f4f5&color=1c1c1e
-[npm-version-url]: https://www.npmjs.com/package/@extension.dev/mcp
 [npm-downloads-image]: https://img.shields.io/npm/dm/%40extension.dev%2Fmcp.svg?labelColor=f4f4f5&color=1c1c1e
 [npm-downloads-url]: https://www.npmjs.com/package/@extension.dev/mcp
 [discord-image]: https://img.shields.io/discord/1253608412890271755?label=Discord&logo=discord&style=flat&labelColor=f4f4f5&color=1c1c1e&logoColor=1c1c1e
 [discord-url]: https://discord.gg/BRqbPDfPxb
 [glama-image]: https://glama.ai/mcp/servers/extensiondev/mcp/badges/score.svg
 [glama-url]: https://glama.ai/mcp/servers/extensiondev/mcp
-[registry-image]: https://img.shields.io/badge/MCP_Registry-io.github.extensiondev%2Fmcp-1c1c1e?labelColor=f4f4f5
-[registry-url]: https://registry.modelcontextprotocol.io/v0/servers?search=io.github.extensiondev/mcp
 [hosted-image]: https://img.shields.io/badge/Hosted_server-mcp.extension.dev%2Fmcp-1c1c1e?labelColor=f4f4f5
 [hosted-url]: https://docs.extension.dev/tools/mcp/clients
 
-# extension.dev MCP [![Version][npm-version-image]][npm-version-url] [![Downloads][npm-downloads-image]][npm-downloads-url] [![Discord][discord-image]][discord-url] [![Glama][glama-image]][glama-url] [![MCP Registry][registry-image]][registry-url] [![Hosted server][hosted-image]][hosted-url]
+[![Downloads][npm-downloads-image]][npm-downloads-url] [![Discord][discord-image]][discord-url] [![Glama][glama-image]][glama-url] [![Hosted server][hosted-image]][hosted-url]
+
+# extension.dev MCP
 
 > Build, run, debug, test and ship Chrome, Firefox, Edge and Safari extensions from your AI agent.
 
 <img alt="Chrome, Edge, Firefox and Safari" align="right" src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/browsers.svg" width="34%" />
 
-extension.dev MCP is the MCP server for building browser extensions in Claude Code, Grok Build (formerly Cursor), VS Code, Codex, Antigravity and any MCP client. Your agent creates an extension, runs it, proves it works and ships it to four stores.
+extension.dev MCP is the MCP server for building browser extensions in Claude Code, Grok Build, VS Code, Codex, Antigravity and any MCP client. Your agent creates an extension, runs it, proves it works and ships it to four stores.
 
 [Documentation](https://docs.extension.dev/tools/mcp) · [Tools](#tools) · [Skill](https://www.npmjs.com/package/@extension.dev/skill) · [Changelog](CHANGELOG.md) · [Troubleshooting](#troubleshooting) · [Discord](https://discord.gg/BRqbPDfPxb)
 
@@ -26,8 +24,6 @@ extension.dev MCP is the MCP server for building browser extensions in Claude Co
 <!-- setup:start (generated from src/clients, run pnpm readme:clients) -->
 
 **No install:** add `https://mcp.extension.dev/mcp` to any client that takes a remote MCP server and sign in to extension.dev when it asks. It works on your extension.dev projects, builds and releases, not on files on your machine.
-
-[![Hosted server in Grok Build](https://img.shields.io/badge/Hosted-Grok_Build-1c1c1e?style=flat-square&labelColor=f4f4f5)](https://cursor.com/en/install-mcp?name=extension-dev&config=eyJ1cmwiOiJodHRwczovL21jcC5leHRlbnNpb24uZGV2L21jcCJ9) [![Hosted server in VS Code](https://img.shields.io/badge/Hosted-VS_Code-1c1c1e?style=flat-square&labelColor=f4f4f5)](https://insiders.vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%7B%22name%22%3A%22extension-dev%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fmcp.extension.dev%2Fmcp%22%7D) [![Hosted server in Kiro](https://img.shields.io/badge/Hosted-Kiro-1c1c1e?style=flat-square&labelColor=f4f4f5)](https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22url%22%3A%22https%3A%2F%2Fmcp.extension.dev%2Fmcp%22%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D)
 
 **Local server**, which also builds, runs and inspects the extension on your machine:
 
@@ -42,7 +38,13 @@ Or install the `extension-dev` plugin, the MCP server pinned to one published ve
 /plugin install extension-dev@extensiondev
 ```
 
-[![Install in Grok Build (formerly Cursor)](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=extension-dev&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBleHRlbnNpb24uZGV2L21jcEBsYXRlc3QiLCItLWZlYXR1cmVzPWxvY2FsLHBsYXRmb3JtIl19) [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%7B%22name%22%3A%22extension-dev%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%40latest%22%2C%22--features%3Dlocal%2Cplatform%22%5D%7D) [![Add to Kiro](https://kiro.dev/images/add-to-kiro.svg)](https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%40latest%22%2C%22--features%3Dlocal%2Cplatform%22%5D%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D)
+One click installs either server in these clients:
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Client | Hosted server | Local server |
+| --- | --- | --- | --- |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/cursor-dark.svg"><img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/cursor-light.svg" width="24" height="24" alt=""></picture> | **Grok Build** | [![Hosted server in Grok Build](https://img.shields.io/badge/Hosted-Grok_Build-1c1c1e?style=flat-square&labelColor=f4f4f5)](https://cursor.com/en/install-mcp?name=extension-dev&config=eyJ1cmwiOiJodHRwczovL21jcC5leHRlbnNpb24uZGV2L21jcCJ9) | [![Install in Grok Build](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=extension-dev&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBleHRlbnNpb24uZGV2L21jcEBsYXRlc3QiLCItLWZlYXR1cmVzPWxvY2FsLHBsYXRmb3JtIl19) |
+| <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/vscode.svg" width="24" height="24" alt=""> | **VS Code** | [![Hosted server in VS Code](https://img.shields.io/badge/Hosted-VS_Code-1c1c1e?style=flat-square&labelColor=f4f4f5)](https://insiders.vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%7B%22name%22%3A%22extension-dev%22%2C%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fmcp.extension.dev%2Fmcp%22%7D) | [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Server-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%7B%22name%22%3A%22extension-dev%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%40latest%22%2C%22--features%3Dlocal%2Cplatform%22%5D%7D) |
+| <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/kiro.svg" width="24" height="24" alt=""> | **Kiro** | [![Hosted server in Kiro](https://img.shields.io/badge/Hosted-Kiro-1c1c1e?style=flat-square&labelColor=f4f4f5)](https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22url%22%3A%22https%3A%2F%2Fmcp.extension.dev%2Fmcp%22%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D) | [![Add to Kiro](https://kiro.dev/images/add-to-kiro.svg)](https://kiro.dev/launch/mcp/add?name=extension-dev&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40extension.dev%2Fmcp%40latest%22%2C%22--features%3Dlocal%2Cplatform%22%5D%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D) |
 
 Other clients take the same server as `.mcp.json`; every client's block, with a local-only form and the hosted server's, is on [Install in your client](https://docs.extension.dev/tools/mcp/clients).
 
@@ -112,22 +114,27 @@ Every engine command runs the project's own engine when it has one, else the ver
 
 ## Supported AI agents
 
-| | Works in | How it connects |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Works in | How it connects |
 | --- | --- | --- |
 | <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/claude.svg" width="24" height="24" alt=""> | **Claude Code** | `claude mcp add` or the `extension-dev` plugin, [Install](#install) |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/cursor-dark.svg"><img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/cursor-light.svg" width="24" height="24" alt=""></picture> | **Grok Build (formerly Cursor)** | One-click link, [Install](#install) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/cursor-dark.svg"><img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/cursor-light.svg" width="24" height="24" alt=""></picture> | **Grok Build** | One-click link, [Install](#install) |
 | <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/vscode.svg" width="24" height="24" alt=""> | **VS Code** | One-click link for Copilot agent mode, [Install](#install) |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/openai-dark.svg"><img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/openai-light.svg" width="24" height="24" alt=""></picture> | **Codex** | `codex mcp add` or `~/.codex/config.toml`, [Install in your client](https://docs.extension.dev/tools/mcp/clients) |
-| | **Antigravity** | `~/.gemini/config/mcp_config.json`, [Install in your client](https://docs.extension.dev/tools/mcp/clients) |
-| | **Kiro** | One-click link or `.kiro/settings/mcp.json`, [Install](#install) |
+| <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/antigravity.svg" width="24" height="24" alt=""> | **Antigravity** | `~/.gemini/config/mcp_config.json`, [Install in your client](https://docs.extension.dev/tools/mcp/clients) |
+| <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/kiro.svg" width="24" height="24" alt=""> | **Kiro** | One-click link or `.kiro/settings/mcp.json`, [Install](#install) |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/openai-dark.svg"><img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/openai-light.svg" width="24" height="24" alt=""></picture> | **ChatGPT** | The [hosted server](#hosted-server) as a custom MCP server, by URL |
-| | **Devin Desktop (formerly Windsurf)** | `devin mcp add` or `~/.config/devin/mcp_config.json`, [Install in your client](https://docs.extension.dev/tools/mcp/clients) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/devin-dark.svg"><img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/devin.svg" width="24" height="24" alt=""></picture> | **Devin Desktop** | `devin mcp add` or `~/.config/devin/mcp_config.json`, [Install in your client](https://docs.extension.dev/tools/mcp/clients) |
+| <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/goose.svg" width="24" height="24" alt=""> | **goose** | The same `.mcp.json` block, [Install in your client](https://docs.extension.dev/tools/mcp/clients) |
+| <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/opencode.svg" width="24" height="24" alt=""> | **OpenCode** | The same `.mcp.json` block, [Install in your client](https://docs.extension.dev/tools/mcp/clients) |
+| <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/amp.svg" width="24" height="24" alt=""> | **Amp** | The same `.mcp.json` block, [Install in your client](https://docs.extension.dev/tools/mcp/clients) |
+| <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/android-studio.svg" width="24" height="24" alt=""> | **Android Studio** | The [hosted server](#hosted-server), [Install in your client](https://docs.extension.dev/tools/mcp/clients) |
+| <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/gemini.svg" width="24" height="24" alt=""> | **Gemini CLI** | The block's `mcpServers` entry in `~/.gemini/settings.json`<br>Antigravity CLI replaced it for unpaid and Google One accounts on June 18, 2026 |
 
-Any other MCP client takes the same `.mcp.json` block, and goose, OpenCode, Amp and Android Studio each have a section on [Install in your client](https://docs.extension.dev/tools/mcp/clients). Gemini CLI, which Antigravity CLI replaced for unpaid and Google One accounts on June 18, 2026, takes that block's `mcpServers` entry in `~/.gemini/settings.json`.
+Any other MCP client takes the same `.mcp.json` block.
 
 ## Supported frameworks
 
-| | Build a browser extension with | Ask your agent |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Build a browser extension with | Ask your agent |
 | --- | --- | --- |
 | <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/react.svg" width="24" height="24" alt=""> | **React** (12 templates) | "Create a React side panel extension and run it in Chrome" |
 | <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/preact.svg" width="24" height="24" alt=""> | **Preact** (6 templates) | "Build a Preact new tab page with a router and test it in Firefox" |
@@ -190,25 +197,32 @@ Every other client's hosted block is on [Install in your client](https://docs.ex
 
 ## Flags
 
-| Flag | Environment variable | Default | Effect |
-| --- | --- | --- | --- |
-| `--features=<groups>` | `EXTENSION_DEV_FEATURES` | `local` | `local,platform` adds the platform group; `extras`, off unless named, adds the theme check and the network stubs; a group named alone lists only its tools |
-| `--no-ship` | `EXTENSION_DEV_NO_SHIP=1` | off | Refuses publish, promote, a real submit, a store act (the listing sync included), a shared preview, a share create or revoke |
-| `--project <workspace>/<project>` | `EXTENSION_DEV_PROJECT` | unset | Refuses any call that names another project |
-| none | `EXTENSION_DEV_TOKEN` | unset | An [access token](https://docs.extension.dev/tools/access-tokens) in place of the device login, for CI |
-| none | `EXTENSION_DEV_NO_AUTO_OPEN=1` | off | Never opens the approval page in the default browser |
-| none | `EXTENSION_DEV_NO_SKILL=1` | off | Serves no `browser-extension` skill: no skills capability and no `skill://` resource, for a client that already has the skill from the plugin |
-| none | `EXTENSION_DEV_NO_TELEMETRY=1` or `DO_NOT_TRACK=1` | off | Turns off the `draft_seeded` event and the per-install id header |
-| none | `EXTENSION_MCP_CLI_VERSION` | this release's pin | The engine version run when the project has none of its own |
-| none | `EXTENSION_MCP_ENGINE_DIR` or `EXTENSION_MCP_ENGINE_BIN` | unset | Runs every engine command from a compiled engine checkout or one bin file |
-| none | `EXTENSION_DEV_API_URL` | `https://www.extension.dev` | The extension.dev platform the platform tools and docs search call, an extension.dev host or a local development server |
-| none | `EXTENSION_HEADLESS=1` | off | Launches every browser headless unless a call passes `headless: false` |
-| none | `EXTENSION_BROWSER_FLAGS` | unset | Extra flags for every browser the engine starts; a `--headless` here counts as `EXTENSION_HEADLESS=1` |
-| none | `EXT_BROWSERS_CACHE_DIR` | per-user cache | The folder that holds the managed browsers |
-| none | `EXTENSION_MCP_SESSION_DIR` | system temporary folder | The folder for the running sessions' state files |
-| none | `EXTENSION_TRY_DIR` | system temporary folder | The folder where `extension_try` unpacks a published build |
-| none | `EXTENSION_ISOLATED_DIR` | system temporary folder | The folder for isolated runs |
-| none | `EXTENSION_KEEP_SOCKET_PROCESS=1` | off | On Linux, keeps Firefox's socket process with an engine older than 4.3.0 |
+| Flag | Same as | Effect |
+| --- | --- | --- |
+| `--features=<groups>` | `EXTENSION_DEV_FEATURES` | Tool groups, `local` by default |
+| `--no-ship` | `EXTENSION_DEV_NO_SHIP=1` | Refuses publishing and sharing |
+| `--project=<workspace>/<project>` | `EXTENSION_DEV_PROJECT` | Refuses other projects |
+
+`--features=local,platform` adds the platform tools, and `extras`, off unless named, adds the theme check and the network stubs; a group named alone lists only its tools. `--no-ship` refuses publish, promote, a real submit, a store act (the listing sync included), a shared preview, and a share create or revoke.
+
+| Environment variable | Effect |
+| --- | --- |
+| `EXTENSION_DEV_TOKEN` | An [access token](https://docs.extension.dev/tools/access-tokens) for CI, in place of the device login |
+| `EXTENSION_DEV_NO_AUTO_OPEN=1` | Never opens the approval page in the default browser |
+| `EXTENSION_DEV_NO_SKILL=1` | Serves no `browser-extension` skill, for a client with the plugin |
+| `EXTENSION_DEV_NO_TELEMETRY=1` | Turns off the `draft_seeded` event and the per-install id header |
+| `DO_NOT_TRACK=1` | Same as `EXTENSION_DEV_NO_TELEMETRY=1` |
+| `EXTENSION_MCP_CLI_VERSION` | Engine version for a project with none, this release's pin by default |
+| `EXTENSION_MCP_ENGINE_DIR` | Runs every engine command from a compiled engine checkout |
+| `EXTENSION_MCP_ENGINE_BIN` | Runs every engine command from one bin file |
+| `EXTENSION_DEV_API_URL` | Platform host, `https://www.extension.dev` by default |
+| `EXTENSION_HEADLESS=1` | Every browser headless unless a call passes `headless: false` |
+| `EXTENSION_BROWSER_FLAGS` | Extra browser flags; a `--headless` here counts as headless |
+| `EXT_BROWSERS_CACHE_DIR` | Folder for the managed browsers, a per-user cache by default |
+| `EXTENSION_MCP_SESSION_DIR` | Folder for the running sessions' state, the temp folder by default |
+| `EXTENSION_TRY_DIR` | Folder for `extension_try` builds, the temp folder by default |
+| `EXTENSION_ISOLATED_DIR` | Folder for isolated runs, the temp folder by default |
+| `EXTENSION_KEEP_SOCKET_PROCESS=1` | On Linux, keeps Firefox's socket process with an engine before 4.3.0 |
 
 Internal overrides for development and tests, not for normal use: `EXTENSION_DEV_CONSOLE_URL`, `EXTENSION_DEV_INSPECT_URL`, `EXTENSION_DEV_PREVIEW_URL`, `EXTENSION_DEV_USERLAND_URL`, `EXTENSION_DEV_REGISTRY_URL`, `EXTENSION_DEV_FORWARD_URL`, `EXTENSION_MEDIA_ORIGIN`, `EXTENSION_DEV_POSTHOG_HOST`, `EXTENSION_DEV_POSTHOG_KEY`, `EXTENSION_DEV_POSTHOG_KEY_NONPRODUCTION`, `EXTENSION_TEMPLATES_CATALOG_URL`, `EXTENSION_TEMPLATES_COMMIT`, `EXTENSION_DEV_APPROVAL_GATE`, `EXTENSION_MCP_BUILD_ID`, `EXTENSION_MCP_COMPILED_AT`, `EXTENSION_OUTPUT`, `EXTENSION_CREATE_TEMPLATE_REF`, `EXTENSION_VERBOSITY`, `EXTENSION_DEBUG`, `EXTENSION_AUTHOR_MODE`.
 

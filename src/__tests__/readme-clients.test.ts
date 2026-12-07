@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { renderReadmeSetup, spliceReadmeSetup, vscodeInstallLink } from "../clients/readme";
+import { LOGO_HEADER, renderReadmeSetup, spliceReadmeSetup, vscodeInstallLink } from "../clients/readme";
 
 import snapshot from "../lib/templates-meta.snapshot.json";
 
@@ -65,7 +65,7 @@ describe("the README setup is generated from src/clients", () => {
       ["Hosted server in Kiro", hostedLink("kiro")],
     ]);
 
-    expect(buttons.filter(([label]) => !label!.startsWith("Hosted server in ")).map(([label]) => label)).toEqual(["Install in Grok Build (formerly Cursor)", "Install in VS Code", "Add to Kiro"]);
+    expect(buttons.filter(([label]) => !label!.startsWith("Hosted server in ")).map(([label]) => label)).toEqual(["Install in Grok Build", "Install in VS Code", "Add to Kiro"]);
     expect(buttons.map(([, link]) => link).filter((link) => !link!.startsWith("https://"))).toEqual([]);
   });
 });
@@ -73,14 +73,26 @@ describe("the README setup is generated from src/clients", () => {
 describe("the README tables state what the repository's own data says", () => {
   const readme = fs.readFileSync(readmePath, "utf8");
 
-  it("badges the Glama listing, the registry entry server.json names and the hosted server the recipes connect", () => {
-    const server = JSON.parse(fs.readFileSync(path.resolve(path.dirname(readmePath), "server.json"), "utf8")) as { name: string; remotes: Array<{ url: string }> };
-    const heading = readme.split("\n").find((line) => line.startsWith("# "))!;
+  it("badges the Glama listing and the hosted server the recipes connect, above the title", () => {
+    const server = JSON.parse(fs.readFileSync(path.resolve(path.dirname(readmePath), "server.json"), "utf8")) as { remotes: Array<{ url: string }> };
+    const lines = readme.split("\n");
+    const title = lines.findIndex((line) => line.startsWith("# "));
+    const badges = lines.slice(0, title).reverse().find((line) => line.startsWith("[!["))!;
 
-    expect(heading).toMatch(/\[!\[Glama\]\[glama-image\]\]\[glama-url\] \[!\[MCP Registry\]\[registry-image\]\]\[registry-url\] \[!\[Hosted server\]\[hosted-image\]\]\[hosted-url\]/);
+    expect(lines[title]).toBe("# extension.dev MCP");
+    expect(badges).toMatch(/\[!\[Glama\]\[glama-image\]\]\[glama-url\] \[!\[Hosted server\]\[hosted-image\]\]\[hosted-url\]/);
     expect(readme).toContain("[glama-url]: https://glama.ai/mcp/servers/extensiondev/mcp\n");
-    expect(readme).toContain(`[registry-url]: https://registry.modelcontextprotocol.io/v0/servers?search=${server.name}\n`);
     expect(readme).toContain(`[hosted-image]: https://img.shields.io/badge/Hosted_server-${encodeURIComponent(new URL(server.remotes[0]!.url).host + new URL(server.remotes[0]!.url).pathname)}-`);
+  });
+
+  it("draws every table logo at 24 pixels, its column held open so a wide table cannot shrink it", () => {
+    const logos = [...readme.matchAll(/<img src="[^"]*\/docs\/logos\/[^"]+"[^>]*>/g)].map(([tag]) => tag);
+    const tables = readme.split("\n").filter((line, at, lines) => line.startsWith("| ") && lines[at + 2]?.includes("/docs/logos/") && lines[at + 1]?.startsWith("| ---"));
+
+    expect(logos.length).toBeGreaterThan(0);
+    expect(logos.filter((tag) => !tag.includes('width="24" height="24"'))).toEqual([]);
+    expect(tables.length).toBe(3);
+    expect(tables.filter((header) => !header.startsWith(`| ${LOGO_HEADER} |`))).toEqual([]);
   });
 
   it("connects Codex the way docs/clients.json does", () => {
