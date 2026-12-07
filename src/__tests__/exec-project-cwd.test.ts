@@ -14,6 +14,13 @@ import {
 } from "../lib/exec";
 
 const cleanups: Array<() => void> = [];
+const NPX_CLI = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+const startsThroughNpxCli = process.platform === "win32" && fs.existsSync(NPX_CLI);
+
+function npxFallback(spec: string): { command: string; prefixArgs: string[] } {
+  return startsThroughNpxCli ? { command: process.execPath, prefixArgs: [NPX_CLI, spec] } : { command: "npx", prefixArgs: [spec] };
+}
+
 let live: SpawnedCli | undefined;
 
 function fakeProject(binScript: string): string {
@@ -86,9 +93,11 @@ describe("the engine runs in the project, not where the MCP client started the s
     cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
 
     const described = describeExtensionInvocation(dir);
+    const { command, prefixArgs } = resolveExtensionInvocation(dir);
 
-    expect(described).toContain("npx extension@");
-    expect(described).toContain("pinned engine");
+    expect({ command, prefixArgs }).toEqual(npxFallback(prefixArgs[prefixArgs.length - 1]!));
+    expect(prefixArgs[prefixArgs.length - 1]).toMatch(/^extension@\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
+    expect(described).toBe(`${command} ${prefixArgs.join(" ")} (this server's pinned engine; the project has no node_modules/.bin/extension)`);
   });
 });
 
@@ -98,10 +107,28 @@ describe("the npx fallback takes its version from the pin or the override", () =
     process.env.EXTENSION_MCP_CLI_VERSION = "9.9.9-skewtest.1";
 
     try {
-      const { command, prefixArgs } = resolveExtensionInvocation();
-      expect(command).toBe("npx");
-      expect(prefixArgs).toEqual(["extension@9.9.9-skewtest.1"]);
+      expect(resolveExtensionInvocation()).toEqual(npxFallback("extension@9.9.9-skewtest.1"));
     } finally {
+      if (prev === undefined) delete process.env.EXTENSION_MCP_CLI_VERSION;
+      else process.env.EXTENSION_MCP_CLI_VERSION = prev;
+    }
+  });
+
+  it.runIf(process.platform === "win32")("starts npx on Windows through the npx-cli.js Node ships beside it, never through npx.cmd", () => {
+    expect(fs.existsSync(NPX_CLI)).toBe(true);
+    expect(resolveExtensionInvocation()).toMatchObject({ command: process.execPath, prefixArgs: [NPX_CLI, expect.stringMatching(/^extension@\d+\.\d+\.\d+/)] });
+  });
+
+  it("falls back to bare npx when Node ships no npx-cli.js", () => {
+    const exists = fs.existsSync;
+    const spy = vi.spyOn(fs, "existsSync").mockImplementation((file) => file !== NPX_CLI && exists(file));
+    const prev = process.env.EXTENSION_MCP_CLI_VERSION;
+    process.env.EXTENSION_MCP_CLI_VERSION = "9.9.9-skewtest.1";
+
+    try {
+      expect(resolveExtensionInvocation()).toEqual({ command: "npx", prefixArgs: ["extension@9.9.9-skewtest.1"] });
+    } finally {
+      spy.mockRestore();
       if (prev === undefined) delete process.env.EXTENSION_MCP_CLI_VERSION;
       else process.env.EXTENSION_MCP_CLI_VERSION = prev;
     }
@@ -149,13 +176,13 @@ describe("1326: the pinned engine in the npx cache starts without the registry",
     expect(result.stdout.trim()).toBe("cached 9.9.9-offline.1 --version");
 
     process.env.npm_config_cache = npxCache("extension@9.9.9-offline.1", "9.9.8");
-    expect(resolveExtensionInvocation()).toEqual({ command: "npx", prefixArgs: ["extension@9.9.9-offline.1"] });
+    expect(resolveExtensionInvocation()).toEqual(npxFallback("extension@9.9.9-offline.1"));
 
     process.env.npm_config_cache = npxCache("extension@9.9.9-offline.1", "9.9.9-offline.1", false);
-    expect(resolveExtensionInvocation().command).toBe("npx");
+    expect(resolveExtensionInvocation()).toEqual(npxFallback("extension@9.9.9-offline.1"));
 
     withEnv({ EXTENSION_MCP_CLI_VERSION: "latest", npm_config_cache: npxCache("extension@latest", "9.9.9-offline.1") });
-    expect(resolveExtensionInvocation()).toEqual({ command: "npx", prefixArgs: ["extension@latest"] });
+    expect(resolveExtensionInvocation()).toEqual(npxFallback("extension@latest"));
   });
 });
 

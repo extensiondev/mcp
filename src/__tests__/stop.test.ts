@@ -399,9 +399,12 @@ describe("extension_stop orphan reaping", () => {
 describe("resolveExtensionInvocation", () => {
   it("pins the npx fallback to the vendored extension-develop version", () => {
     const { command, prefixArgs } = resolveExtensionInvocation();
-    expect(command).toBe("npx");
-    expect(prefixArgs).toHaveLength(1);
-    expect(prefixArgs[0]).toMatch(/^extension@\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
+    const npxCli = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+    const throughNpxCli = process.platform === "win32" && fs.existsSync(npxCli);
+
+    expect(command).toBe(throughNpxCli ? process.execPath : "npx");
+    expect(prefixArgs.slice(0, -1)).toEqual(throughNpxCli ? [npxCli] : []);
+    expect(prefixArgs[prefixArgs.length - 1]).toMatch(/^extension@\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
   });
 
   it("prefers the project-local extension bin when present", () => {
