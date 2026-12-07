@@ -1,4 +1,5 @@
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -112,5 +113,32 @@ describe("extension_create's transient classifier reads the scaffolder's card, n
 
     const made = JSON.parse(await create.handler({ projectName: "probe", parentDir: fresh }));
     expect(made.value.defaultsApplied.gitInit).toBe(true);
+  });
+
+  it("1666: folds the STORE.md and .mcp.json writes into the scaffold's first commit, so the new tree starts clean", async () => {
+    const parent = tmpDir();
+
+    behavior = async (input) => {
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: input, stdio: "ignore" });
+      fs.mkdirSync(input, { recursive: true });
+      fs.writeFileSync(path.join(input, "manifest.json"), "{}");
+      fs.writeFileSync(path.join(input, "STORE.md"), "Build from source with Node 22.12.0 and npm 10.9.0 (replace both): run npm install.\n");
+      fs.writeFileSync(path.join(input, ".mcp.json"), JSON.stringify({ mcpServers: { "extension-dev": { command: "npx", args: ["-y", "@extension.dev/mcp@latest"] } } }));
+      git("init", "--quiet");
+      git("config", "user.name", "Probe");
+      git("config", "user.email", "probe@example.com");
+      git("add", "--all");
+      git("-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify", "--message", "Create probe from the sidebar template");
+
+      return { projectPath: input, projectName: "probe", template: "sidebar", depsInstalled: true, packageManager: "npm" };
+    };
+
+    const out = JSON.parse(await create.handler({ projectName: "probe", parentDir: parent, template: "sidebar" }));
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: path.join(parent, "probe"), encoding: "utf8" }).trim();
+    expect(out.value.defaultsApplied.gitInit).toBe(true);
+    expect(git("status", "--short")).toBe("");
+    expect(git("log", "--format=%s")).toBe("Create probe from the sidebar template");
+    expect(git("show", "HEAD:STORE.md")).not.toContain("replace both");
+    expect(git("show", "HEAD:.mcp.json")).toContain("--features=");
   });
 });

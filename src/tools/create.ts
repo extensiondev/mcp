@@ -27,6 +27,7 @@ import { detectPackageManager, noLockfileNote, writeScaffoldToolchainNote } from
 import { FEATURES_ENV, serverOptionsInUse, toolListed } from "../lib/tool-policy";
 import { projectMcpConfigPath, projectMcpConfigSentence, settleProjectMcpConfig } from "../lib/project-mcp-config";
 import { reportProgress } from "../lib/call-progress";
+import { foldIntoFirstCommit } from "../lib/scaffold-first-commit";
 
 const COMMAND = "extension_create";
 
@@ -342,6 +343,18 @@ export async function handler(args: {
   );
   settleTemplateStoreMd(result.projectPath);
   const reviewerNoteToolchain = await writeScaffoldToolchainNote(result.projectPath, packageManager);
+  const mcpConfigSentence = projectMcpConfigSentence(
+    settleProjectMcpConfig({
+      projectPath: result.projectPath,
+      existedBefore: mcpConfigBefore,
+      keep: args.mcpJson !== false,
+      options: serverOptionsInUse(),
+    }),
+  );
+  const gitInit = !gitBefore && fs.existsSync(path.join(result.projectPath, ".git"));
+
+  if (gitInit) foldIntoFirstCommit(result.projectPath);
+
   const addDev = (spec: string): string =>
     packageManager === "npm"
       ? `npm i -D ${spec}`
@@ -363,17 +376,7 @@ export async function handler(args: {
   const resolvedParent = args.parentDir
     ? path.resolve(args.parentDir)
     : process.cwd();
-  const gitInit = !gitBefore && fs.existsSync(path.join(result.projectPath, ".git"));
-
   const storeMdWritten = fs.existsSync(path.join(result.projectPath, STORE_MD_FILENAME));
-  const mcpConfigSentence = projectMcpConfigSentence(
-    settleProjectMcpConfig({
-      projectPath: result.projectPath,
-      existedBefore: mcpConfigBefore,
-      keep: args.mcpJson !== false,
-      options: serverOptionsInUse(),
-    }),
-  );
   const sayToPerson = [storeMdWritten ? STORE_MD_DRAFT_SENTENCE : null, mcpConfigSentence].filter(Boolean).join(" ");
   const catalogUrl = templateCatalogUrl(result.template, "mcp-create");
   const catalogCommit = pinnedTemplateCommit();
