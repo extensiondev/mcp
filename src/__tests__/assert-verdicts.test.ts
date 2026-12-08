@@ -510,7 +510,7 @@ describe("surface-rendered", () => {
     live.render = { readyState: "complete", bodyElementCount: 12, textLength: 40 };
 
     const { check } = await assertOnce({ assert: "surface-rendered", surface: "newtab" });
-    expect(opens.calls).toEqual([{ projectPath: project, browser: BROWSER, surface: "newtab", timeout: undefined }]);
+    expect(opens.calls).toEqual([{ projectPath: project, browser: BROWSER, surface: "newtab", newTab: true, timeout: undefined }]);
     expect(check.outcome).toBe("inconclusive");
     expect(check.reason).toBe("not-ready");
     expect(check.detail).toContain("no page target");

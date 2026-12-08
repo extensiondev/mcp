@@ -236,7 +236,7 @@ describe("extension_eval reaches an MV3 extension page over CDP, which the page 
     );
 
     expect(cliCalls).toEqual([]);
-    expect(opens).toEqual([{ projectPath: p.dir, browser: "chrome", surface: "newtab", timeout: undefined }]);
+    expect(opens).toEqual([{ projectPath: p.dir, browser: "chrome", surface: "newtab", newTab: true, timeout: undefined }]);
     expect(result.ok).toBe(false);
     expect(result.status).toBe("surface-did-not-open");
     expect(result.error.code).toBe("E_SURFACE_DID_NOT_OPEN");
