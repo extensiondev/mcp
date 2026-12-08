@@ -66,6 +66,15 @@ describe("reviewDistReport risks", () => {
     expect(risk.files).toEqual(expect.arrayContaining(["a.js", "b.js", "page.html"]));
   });
 
+  it("reads a member call such as chrome.devtools.inspectedWindow.eval as no JavaScript eval, and still catches eval and window.eval", () => {
+    manifest({});
+    write("panel/index.js", "chrome.devtools.inspectedWindow.eval(c,(e,t)=>t);obj?.eval(x);");
+    expect(codes()).not.toContain("REMOTE_CODE");
+    write("a.js", "const run = (s) => eval(s);");
+    write("b.js", "window.eval(s);");
+    expect(reviewDistReport(dist, "chrome").risks.find((r) => r.code === "REMOTE_CODE")?.files?.sort()).toEqual(["a.js", "b.js"]);
+  });
+
   it("asks a Firefox build for its data collection declaration, and only a Firefox build", () => {
     manifest({});
     expect(codes("firefox")).toContain("FIREFOX_DATA_COLLECTION_MISSING");

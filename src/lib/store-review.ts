@@ -72,7 +72,7 @@ const API_PERMISSIONS: Record<string, string[]> = {
 };
 
 const REMOTE_CODE_PATTERNS: Array<[string, RegExp]> = [
-  ["eval()", /\beval\s*\(/],
+  ["eval()", /(?:^|[^.\w$])eval\s*\(|\b(?:window|globalThis|self)\s*\??\.\s*eval\s*\(/],
   ["new Function()", /\bnew\s+Function\s*\(/],
   ["importScripts from a URL", /importScripts\(\s*["'`]https?:/],
   ["import() from a URL", /\bimport\(\s*["'`]https?:/],
