@@ -154,7 +154,7 @@ describe("extension_release_read waitSeconds waits for the store's verdict in on
     expect(out).toMatchObject({ ok: true, status: "read" });
     expect(out.value.stores.submission.submission.status).toBe("signed");
     expect(out.value.storeWait).toEqual({ waitedSeconds: 60, changed: true, waitingOn: "firefox submission 407d0950 (submitted, the store says UNREVIEWED)" });
-    expect(out.hint).toMatch(/^This call waited 60 s for the store's review or signing state to change, and it changed: firefox submission 407d0950 \(signed, the store says PUBLIC\)\./);
+    expect(out.hint).toMatch(/^This call waited 1m for the store's review or signing state to change, and it changed: firefox submission 407d0950 \(signed, the store says PUBLIC\)\./);
     expect(lane.map((args) => args.waitSeconds)).toEqual([600, undefined, undefined]);
   });
 
@@ -166,7 +166,7 @@ describe("extension_release_read waitSeconds waits for the store's verdict in on
 
     expect(out).toMatchObject({ ok: true, status: "read" });
     expect(out.value.storeWait).toEqual({ waitedSeconds: 600, changed: false, waitingOn: "firefox submission 407d0950 (submitted, the store says UNREVIEWED)", nextCall: next, pollSeconds: 30 });
-    expect(out.hint).toContain(`This call waited 600 s for the store's review or signing state to change, reading every 30 s, and it has not: firefox submission 407d0950 (submitted, the store says UNREVIEWED). To keep waiting, call ${next}.`);
+    expect(out.hint).toContain(`This call waited 10m for the store's review or signing state to change, reading every 30s, and it has not: firefox submission 407d0950 (submitted, the store says UNREVIEWED). To keep waiting, call ${next}.`);
     expect(lane).toHaveLength(21);
   });
 

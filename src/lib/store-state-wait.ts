@@ -6,6 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { ruleDuration } from "./time-rule";
 import { callCanceled, unlessCanceled } from "./call-cancel";
 import { reportProgress } from "./call-progress";
 import { isEnvelope, reframed, type Envelope } from "./envelope";
@@ -185,12 +186,12 @@ export async function answerOnceStoresMove(args: Args, call: (args: Args) => Pro
       return withStoreWait(
         last,
         { waitedSeconds: seconds, changed: false, waitingOn, nextCall: nextCall(args, boundSeconds), pollSeconds: STORE_STATE_POLL_MS / 1000, ...(misses ? { readProblem: missesSentence(misses, seconds, lastMiss, "the stores") } : {}) },
-        `This call waited ${seconds} s for the store's review or signing state to change, reading every ${STORE_STATE_POLL_MS / 1000} s, and it has not: ${waitingOn}. To keep waiting, call ${nextCall(args, boundSeconds)}.`,
+        `This call waited ${ruleDuration(seconds * 1000, { sentence: true })} for the store's review or signing state to change, reading every ${ruleDuration(STORE_STATE_POLL_MS, { sentence: true })}, and it has not: ${waitingOn}. To keep waiting, call ${nextCall(args, boundSeconds)}.`,
         misses ? `Some reads during the wait missed: ${missesSentence(misses, seconds, lastMiss, "the stores")}.` : undefined,
       );
     }
 
-    reportProgress(`Waiting for a store verdict on ${waitingOn} (${waited()} of ${boundSeconds} s)`);
+    reportProgress(`Waiting for a store verdict on ${waitingOn} (${ruleDuration(waited() * 1000, { sentence: true })} of ${ruleDuration(boundSeconds * 1000, { sentence: true })})`);
     await unlessCanceled(outcomeClock.sleep(Math.min(pauseMs, boundMs - elapsed)));
     if (callCanceled()) continue;
 
@@ -215,7 +216,7 @@ export async function answerOnceStoresMove(args: Args, call: (args: Args) => Pro
       return withStoreWait(
         last,
         { waitedSeconds: seconds, changed: false, waitingOn, endedEarly: true },
-        `This call waited ${seconds} s for the store's review or signing state to change and ended early: the login was refused on the next read (${frame.error?.message ?? frame.status}). This is the last read.`,
+        `This call waited ${ruleDuration(seconds * 1000, { sentence: true })} for the store's review or signing state to change and ended early: the login was refused on the next read (${frame.error?.message ?? frame.status}). This is the last read.`,
       );
     }
 
@@ -233,7 +234,7 @@ export async function answerOnceStoresMove(args: Args, call: (args: Args) => Pro
       return withStoreWait(
         frame,
         { waitedSeconds: waited(), changed: true, waitingOn },
-        `This call waited ${waited()} s for the store's review or signing state to change, and it changed: ${spoken(now)}.`,
+        `This call waited ${ruleDuration(waited() * 1000, { sentence: true })} for the store's review or signing state to change, and it changed: ${spoken(now)}.`,
       );
     }
   }
