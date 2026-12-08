@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { noteClientOfCall, noteConnectedClient } from "../lib/connected-client";
 import {
@@ -125,5 +125,17 @@ describe("safariAgentCheck", () => {
 
     expect(check.status).toBe("warn");
     expect(check.remediation).not.toContain("mcp add");
+  });
+});
+
+describe("the client that connected after a reload", () => {
+  it("is read by a reloaded build's fresh copy of the module, not lost with the old one (1681)", async () => {
+    noteClientOfCall({ getClientVersion: () => ({ name: "cursor-vscode", version: "1.0.0" }) }, {});
+    vi.resetModules();
+    const reloaded = await import("../lib/connected-client");
+
+    expect(reloaded.connectedClient()).toBe("cursor");
+    noteConnectedClient(null);
+    expect(reloaded.connectedClient()).toBeNull();
   });
 });

@@ -25,7 +25,19 @@ const CLIENT_NAMES: ReadonlyArray<[RegExp, ClientId]> = [
   [/^amp\b/, "amp"],
 ];
 
-let connected: ClientId | null = null;
+/* @invariant THE CLIENT THAT CONNECTED IS ONE FACT FOR THE WHOLE PROCESS.
+ * A reload runs a newer build's dispatcher as a fresh module instance in
+ * this same process, so the client is kept on globalThis under a registered
+ * symbol, never in this module's own scope: every loaded generation reads
+ * the one value the initialize handshake or the latest call set. Cursor
+ * sends no per-call clientInfo, and after its server reloaded in place the
+ * doctor lost the client and fell back to the generic recipe (ledger 1681).
+ */
+const CONNECTED = Symbol.for("extension.dev/mcp connected client");
+
+type ClientHolder = { [CONNECTED]?: ClientId | null };
+
+const holder = globalThis as ClientHolder;
 
 export function clientIdFromName(name: unknown): ClientId | null {
   if (typeof name !== "string") return null;
@@ -36,7 +48,7 @@ export function clientIdFromName(name: unknown): ClientId | null {
 }
 
 export function noteConnectedClient(name: unknown): void {
-  connected = clientIdFromName(name);
+  holder[CONNECTED] = clientIdFromName(name);
 }
 
 export function noteClientOfCall<Call extends { envelope?: unknown }>(server: Pick<Server, "getClientVersion">, call: Call): Call {
@@ -48,5 +60,5 @@ export function noteClientOfCall<Call extends { envelope?: unknown }>(server: Pi
 }
 
 export function connectedClient(): ClientId | null {
-  return connected;
+  return holder[CONNECTED] ?? null;
 }
