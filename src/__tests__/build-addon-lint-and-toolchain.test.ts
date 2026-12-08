@@ -146,7 +146,28 @@ describe("424: the build answers the toolchain the engine recorded instead of as
 
     const result = JSON.parse(await build.handler({ projectPath: dir }));
 
-    expect(result.value.toolchain).toEqual({ node: "v24.18.1", extensionJs: "4.1.36", packageManager: { name: "npm", version: "12.0.2" } });
+    expect(result.value.toolchain).toEqual({ node: "v24.18.1", extensionJs: "4.1.36", extensionJsSource: "server-pin", packageManager: { name: "npm", version: "12.0.2" } });
+  });
+
+  it("1762: labels the server's pinned engine as the server's and names the project's declared and installed Extension.js beside it", async () => {
+    const dir = project();
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "fixture", private: true, devDependencies: { extension: "^4.1.32" } }));
+    summaryOverride = { toolchain: { ...TOOLCHAIN, extension_js: "4.4.2" } };
+    engineTheInstallLeaves = "4.1.32";
+
+    const result = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }));
+    const note = (result.warnings as string[]).find((line) => line.includes("pinned extension@4.4.2"));
+
+    expect(result.value.toolchain).toMatchObject({ extensionJs: "4.4.2", extensionJsSource: "server-pin", extensionJsDeclared: "^4.1.32", extensionJsInstalled: "4.1.32" });
+    expect(note).toContain("not the project's own Extension.js");
+    expect(note).toContain("declares extension ^4.1.32 and now has extension@4.1.32 in node_modules/extension");
+  });
+
+  it("1762: names the server's pin beside the project's own engine when the two differ", () => {
+    const chain = build.toolchainValue({ toolchain: { ...TOOLCHAIN, extension_js: "4.1.32" } }, { source: "project", pin: "4.4.4", declared: "^4.1.32", installed: "4.1.32" });
+
+    expect(chain).toEqual({ node: "v24.18.1", extensionJs: "4.1.32", extensionJsSource: "project", extensionJsServerPin: "4.4.4", extensionJsDeclared: "^4.1.32", extensionJsInstalled: "4.1.32", packageManager: { name: "npm", version: "12.0.2" } });
+    expect(build.serverPinBuildNote("/p", chain)).toBeNull();
   });
 
   it("1744: says the build ran the pin and the install left an engine the run tools refuse, with the upgrade in the project's package manager", async () => {

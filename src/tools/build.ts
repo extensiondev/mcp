@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { LAUNCH_BROWSER, PROJECT_PATH } from "../lib/common-schema";
-import { type CliResult, runExtensionCli } from "../lib/exec";
+import { type CliResult, exactVersion, pinnedCliVersion, runExtensionCli } from "../lib/exec";
 import {
   ENGINE_DOWNLOAD_RUNNING_HINT,
   INSTALL_RUNNING_HINT,
@@ -36,7 +36,7 @@ import {
   waitedForInstallNote,
 } from "../lib/project-install";
 import { compareVersions, outputJsonVerdict, refusedTheOutputFlag, resolvedEngineFacts } from "../lib/engine-version";
-import { engineUpgradeCommand, readProjectEngine, runEngineTooOld } from "../lib/project-engine-check";
+import { engineUpgradeCommand, type ExtensionEngineSource, extensionEngineSource, projectEngineValue, readProjectEngine, runEngineTooOld } from "../lib/project-engine-check";
 import { liveProjectSessions } from "../lib/session-browser";
 import { lockfileOf } from "../lib/workspace-member";
 import { readReadyContract } from "../lib/stop-ended";
@@ -305,17 +305,65 @@ export function addonLintFrame(summary: EngineBuildSummary | null, distRoot: str
   };
 }
 
-export function toolchainValue(summary: EngineBuildSummary | null): { node: string; extensionJs?: string; packageManager?: { name: string; version: string } } | null {
+export interface EngineLabels {
+  source: ExtensionEngineSource;
+  pin: string;
+  declared?: string | null;
+  installed?: string | null;
+}
+
+export interface ToolchainValue {
+  node: string;
+  extensionJs?: string;
+  extensionJsSource?: ExtensionEngineSource;
+  extensionJsServerPin?: string;
+  extensionJsDeclared?: string;
+  extensionJsInstalled?: string;
+  packageManager?: { name: string; version: string };
+}
+
+/* @invariant THE EXTENSION.JS VERSION A BUILD ANSWERS SAYS WHOSE ENGINE IT IS.
+ * The engine writes its own version into summary.toolchain.extension_js, and
+ * a build that starts on a project with no node_modules/extension runs this
+ * server's pin, which then installs the project's own engine; the answer
+ * carried "4.4.2" bare and the agent told the person the project's own
+ * Extension.js was 4.4.2 while it held 4.1.32 (ledger 1762). extensionJs
+ * stays the engine that ran; extensionJsSource names whose it is (project,
+ * server-pin or override, read from the same invocation the spawn uses),
+ * and the project's declared and installed versions ride beside it, with
+ * the server's pin when the project's own engine ran a different one. */
+export function toolchainValue(summary: EngineBuildSummary | null, labels?: EngineLabels): ToolchainValue | null {
   const chain = summary?.toolchain;
   if (!chain || typeof chain.node !== "string" || !chain.node) return null;
 
   const pm = chain.package_manager;
+  const ran = typeof chain.extension_js === "string" && chain.extension_js ? chain.extension_js : null;
+  const pinDiffers = labels !== undefined && labels.source !== "server-pin" && labels.pin !== "" && labels.pin !== "latest" && labels.pin !== ran;
 
   return {
     node: chain.node,
-    ...(typeof chain.extension_js === "string" && chain.extension_js ? { extensionJs: chain.extension_js } : {}),
+    ...(ran ? { extensionJs: ran } : {}),
+    ...(ran && labels ? { extensionJsSource: labels.source } : {}),
+    ...(ran && pinDiffers ? { extensionJsServerPin: labels.pin } : {}),
+    ...(ran && labels?.declared ? { extensionJsDeclared: labels.declared } : {}),
+    ...(ran && labels?.installed ? { extensionJsInstalled: labels.installed } : {}),
     ...(pm && typeof pm.name === "string" && typeof pm.version === "string" ? { packageManager: { name: pm.name, version: pm.version } } : {}),
   };
+}
+
+export function serverPinBuildNote(projectPath: string, toolchain: ToolchainValue | null): string | null {
+  if (!toolchain?.extensionJs || toolchain.extensionJsSource !== "server-pin") return null;
+
+  const ran = toolchain.extensionJs;
+  const declared = toolchain.extensionJsDeclared ?? null;
+  const installed = toolchain.extensionJsInstalled ?? null;
+  const declaredBase = declared && /^\d+\.\d+\.\d+/.test(exactVersion(declared)) ? exactVersion(declared) : null;
+  const differs = installed ? installed !== ran : declaredBase !== null && declaredBase !== ran;
+  if (!differs) return null;
+
+  const project = [declared ? `declares extension ${declared}` : null, installed ? `now has extension@${installed} in node_modules/extension` : null].filter(Boolean).join(" and ");
+
+  return `This build ran this server's pinned extension@${ran}, not the project's own Extension.js: ${projectPath} had no node_modules/extension when it started. The project ${project}, ${installed ? "which every later local build runs" : "which a local build runs once it is installed"}, so value.toolchain.extensionJs (${ran}) is not the project's version.`;
 }
 
 interface PersistedSummary {
@@ -1002,11 +1050,13 @@ export async function handler(args: {
   let engineKnownTooOld: boolean;
   let attempt: CliResult;
   let engineRefusedJsonOutput: boolean;
+  let engineSource: ExtensionEngineSource;
 
   try {
     reportProgress(`Building for ${browser}`);
     verdict = await outputJsonVerdict("build", args.projectPath);
     engineKnownTooOld = verdict.supported === false;
+    engineSource = extensionEngineSource(args.projectPath);
     attempt = engineKnownTooOld
       ? await runExtensionCli(cliArgs, spawn)
       : await runExtensionCli([...cliArgs, "--output", "json"], spawn);
@@ -1018,6 +1068,7 @@ export async function handler(args: {
       refusedTheOutputFlag(attempt.stderr ?? "");
 
     if (engineRefusedJsonOutput) {
+      engineSource = extensionEngineSource(args.projectPath);
       attempt = await runExtensionCli(cliArgs, spawn);
     }
   } catch (err) {
@@ -1242,7 +1293,13 @@ export async function handler(args: {
     const largestFiles = largestFilesOf(distFiles, duplicates);
     const largestFilesInline = (largestFiles[0]?.size ?? 0) >= LARGE_ASSET_FLOOR || duplicates.length > 0 ? largestFiles : null;
     const addonLint = addonLintFrame(engineSummary, distRoot, start, distFiles);
-    const toolchain = toolchainValue(engineSummary);
+    const projectEngine = projectEngineValue(args.projectPath);
+    const toolchain = toolchainValue(engineSummary, {
+      source: engineSource,
+      pin: pinnedCliVersion(),
+      declared: projectEngine.engineDeclared ?? null,
+      installed: projectEngine.engineVersion ?? null,
+    });
 
     const divergence = manifestDivergence(args.projectPath, browser);
     const safariIdentity = safari ? (engineSummary?.safari ?? null) : null;
@@ -1278,6 +1335,10 @@ export async function handler(args: {
     if (installedTooOld) {
       warnings.push(`This build ran this server's extension@${installedTooOld.pin}, since ${args.projectPath} had no node_modules/extension when it started; the install it ran put the project's own extension@${installedTooOld.version} there, and from now on every local tool runs that one, the next extension_build included. extension_start and extension_dev need ${installedTooOld.floor} or later, so they refuse it until \`${installedTooOld.install}\` moves it.`);
     }
+
+    const serverPinNote = installedTooOld ? null : serverPinBuildNote(args.projectPath, toolchain);
+
+    if (serverPinNote) warnings.push(serverPinNote);
 
     const answerPointsAtOutput =
       !engineSummary || zipNotes.length > (sourceZipProjectDir ? 1 : 0) || buildWarningsTruncated !== undefined || Boolean(safariIdentityMissingNote);

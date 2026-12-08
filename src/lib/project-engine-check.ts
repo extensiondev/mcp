@@ -20,9 +20,20 @@ import {
 } from "./engine-override";
 import { driftRemediation, readDeclaredDrift, readDeclaredEngine, type DeclaredRead } from "./engine-declared";
 import { compareVersions, engineDrift, OUTPUT_JSON_FLOOR } from "./engine-version";
-import { pinnedCliVersion } from "./exec";
+import { pinnedCliVersion, resolveExtensionInvocation } from "./exec";
 import { shellPath } from "./shell-words";
 import { findWorkspaceMember, lockfileManager, pinnedManager } from "./workspace-member";
+
+export type ExtensionEngineSource = "project" | "server-pin" | "override";
+
+export function extensionEngineSource(projectPath?: string): ExtensionEngineSource {
+  if (resolveEngineOverride()) return "override";
+
+  const { prefixArgs, pinnedVersion, ownProject } = resolveExtensionInvocation(projectPath);
+  if (ownProject) return "project";
+
+  return pinnedVersion || prefixArgs.length ? "server-pin" : "project";
+}
 
 export interface ProjectEngineCheck {
   check: "project-engine";
