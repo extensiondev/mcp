@@ -7,6 +7,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { describe, it, expect, afterEach, vi } from "vitest";
 
+import { shellPath } from "../lib/shell-words";
+
 import type * as ExecModule from "../lib/exec";
 
 const RACE_ROUNDS = 40;
@@ -1597,7 +1599,7 @@ describe("1758: a project with a lockfile is installed from it as it is, and the
     );
 
     expect(result.hint).toBe(
-      `Run \`(cd ${dir} && npm install)\` to bring package-lock.json in step with package.json, review the package-lock.json change before committing it, then call extension_build again. This server installs only from the lockfile as it is and never rewrites it. This is not a compile error.`,
+      `Run \`(cd ${shellPath(dir)} && npm install)\` to bring package-lock.json in step with package.json, review the package-lock.json change before committing it, then call extension_build again. This server installs only from the lockfile as it is and never rewrites it. This is not a compile error.`,
     );
 
     expect(result.value).toMatchObject({ installCommand: "npm ci --ignore-scripts", lockfile: path.join(dir, "package-lock.json") });
