@@ -11,14 +11,16 @@ import path from "node:path";
 import os from "node:os";
 
 import { contractPidState } from "../lib/contract-pids";
-import { runExtensionCli } from "../lib/exec";
+import { describeExtensionInvocation, resolveExtensionInvocation, runExtensionCli, type CliResult } from "../lib/exec";
 import { nodeCheck } from "../lib/node-engine";
 import {
+  compareVersions,
+  OUTPUT_JSON_FLOOR,
   outputFlagRefusalMessage,
   refusedTheOutputFlag,
 } from "../lib/engine-version";
 import { resolveEngineOverride } from "../lib/engine-override";
-import { projectEngineCheck, projectEngineValue } from "../lib/project-engine-check";
+import { projectEngineCheck, projectEngineValue, readProjectEngine } from "../lib/project-engine-check";
 import { toMcpSpeak } from "../lib/act";
 import { withoutParserQuote } from "../lib/manifest-path";
 import { envelope, isEnvelope, okOrRefusal, type EnvelopeError } from "../lib/envelope";
@@ -444,6 +446,62 @@ function blockExecutorLeg(checks: DoctorCheck[], code: string | undefined): void
   leg.remediation = compileFailureNextStep(code);
 }
 
+/* @invariant A DOCTOR THAT DID NOT ANSWER SAYS WHY FROM WHAT THE SERVER
+ * KNOWS, NEVER BY GUESS. Ledger 1731: a doctor stopped at its budget while
+ * npx was still fetching this server's pinned engine answered "the
+ * project's local install may predate it" on a project with no local
+ * install. A stop names the budget or the signal and the engine that ran;
+ * the stale engine sentence is said only when the project's own engine
+ * reports a version under the doctor floor, and names that version.
+ */
+const DOCTOR_BUDGET_MS = 30_000;
+
+interface DoctorCliFailure {
+  message: string;
+  hint: string;
+  engine: string;
+  stopped?: string;
+}
+
+function doctorCliFailure(projectPath: string, run: CliResult): DoctorCliFailure {
+  const engine = describeExtensionInvocation(projectPath);
+  const invocation = resolveExtensionInvocation(projectPath);
+  const fetching = invocation.prefixArgs.find((arg) => /^extension@/.test(arg));
+  const local = readProjectEngine(projectPath)?.version ?? null;
+  const stopped = run.timedOut
+    ? `stopped by this server after its ${DOCTOR_BUDGET_MS / 1000} s budget`
+    : run.signal
+      ? `killed by ${run.signal}`
+      : undefined;
+
+  if (stopped) {
+    return {
+      message: `extension doctor was ${stopped} before it answered; the engine was ${engine}.`,
+      engine,
+      stopped,
+      hint: fetching
+        ? `${fetching} is not in the npm cache yet, so this call spent its time on the first fetch of the engine. Call extension_doctor again once that fetch lands; an extension_dev or extension_build of this project fetches the same engine.`
+        : "The doctor was stopped, not refused: call extension_doctor again. If it stops again with the engine already installed, the engine hangs; extension_logs_read with this projectPath shows the session's last lines.",
+    };
+  }
+
+  const exited = run.stderr.trim() || `extension exited with code ${run.code} and printed nothing`;
+
+  if (local && (compareVersions(local, OUTPUT_JSON_FLOOR.doctor) ?? 0) < 0) {
+    return {
+      message: exited,
+      engine,
+      hint: `The project's own engine is extension ${local}, older than ${OUTPUT_JSON_FLOOR.doctor}, the first that answers doctor. Upgrade it (npm i -D extension@latest), then call extension_doctor again.`,
+    };
+  }
+
+  return {
+    message: exited,
+    engine,
+    hint: `The engine (${engine}) failed before it answered. Call extension_doctor with no projectPath to check node and the engine install, then read this project's log with extension_logs_read.`,
+  };
+}
+
 export async function handler(args: {
   projectPath?: string;
   browser?: string;
@@ -479,10 +537,11 @@ export async function handler(args: {
     });
   }
 
-  const { code, stdout, stderr } = await runExtensionCli(
+  const run = await runExtensionCli(
     ["doctor", projectPath, "--browser", browser, "--output", "json"],
-    { cwd: projectPath },
+    { cwd: projectPath, timeoutMs: DOCTOR_BUDGET_MS },
   );
+  const { code, stdout, stderr } = run;
 
   if (refusedTheOutputFlag(stderr ?? "")) {
     return envelope({
@@ -664,8 +723,8 @@ export async function handler(args: {
           : {}),
     });
   } catch {
-    const message = stderr.trim() || `extension exited with code ${code}`;
     const cliReport = toMcpSpeak(out).trim().slice(0, 4000);
+    const failure = doctorCliFailure(projectPath, run);
 
     return envelope({
       ok: false,
@@ -674,15 +733,17 @@ export async function handler(args: {
       error: {
         code: "E_CLI",
         name: "CliError",
-        message: toMcpSpeak(message),
+        message: toMcpSpeak(failure.message),
       },
       value: {
         browser,
+        engine: failure.engine,
+        ...(failure.stopped ? { stopped: failure.stopped } : {}),
         ...(cliReport ? { cliReport } : {}),
       },
       hint: cliReport
         ? "cliReport is the doctor's own output, unparsed: read the failing checks and remediations there."
-        : "extension doctor requires a recent extension CLI, the project's local install may predate it.",
+        : failure.hint,
     });
   }
 }
