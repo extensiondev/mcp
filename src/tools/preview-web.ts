@@ -10,7 +10,7 @@ import path from "node:path";
 
 import { PREVIEW_SURFACES, previewLocalPath, previewSharePath, type PreviewLinkOptions } from "@extension.dev/urls/paths";
 
-import { isGeckoFamily } from "../lib/browser-family";
+import { isGeckoFamily, WEBKIT_FAMILY } from "../lib/browser-family";
 import { PROJECT_PATH, REAL_BROWSERS } from "../lib/common-schema";
 import { resolveCredential } from "../lib/credential-source";
 import { envToken, requestCredential } from "../lib/credential-scope";
@@ -45,6 +45,7 @@ export interface PreviewWebLocal {
   distPaths(distDir: string): string[];
   devCheckout(projectPath: string, label: string): string | null;
   navigate(projectPath: string, browser: string, url: string): Promise<string>;
+  liveSessions?(projectPath: string): string[];
   serveLocal?(distDir: string, name: string): Promise<LocalBuildStart>;
   uploadPreview: typeof uploadPreview;
   recordSharedPreview: typeof recordSharedPreview;
@@ -193,28 +194,34 @@ const ENGINE_OWN_BROWSERS: Record<string, string[]> = { chromium: ["chrome", "ch
 
 const ENGINE_WORDS: Record<string, string> = { chromium: "Chromium", firefox: "Firefox" };
 
-/* @invariant A SHARE SAYS WHICH ENGINE IT SERVES. A brave share answered a
+/* @invariant A PREVIEW SAYS WHICH VIEW IT RUNS ON. A brave share answered a
  * link ending engine=chromium and nothing else said the preview was the
- * generic Chromium emulator, not Brave (ledger 1709). share.engine names the
- * engine, a browser that is not that engine's own gets one engineNote, and
- * a build whose files match a live share made for another browser names
- * that share, so one link can serve both.
+ * generic Chromium emulator, not Brave (ledger 1709), and a safari call
+ * answered a Chromium localLink built from dist/safari with no word that
+ * Safari has no view at all (ledger 1800). Every answer carries value.view
+ * beside value.browser, a browser that is not its view's own gets one
+ * warning, and a build whose files match a live share made for another
+ * browser names that share in share.engineNote, so one link can serve both.
  */
-function engineFacts(browser: string, engine: string, same: SameSharedBuild | null): Record<string, unknown> {
-  const words = ENGINE_WORDS[engine] ?? engine;
-  const own = (ENGINE_OWN_BROWSERS[engine] ?? []).includes(browser);
-  const sameSaid = same
-    ? ` This build holds the same files as the ${same.browser} build shared at ${same.sharedAt} (${same.previewUrl}), so either link opens the same preview; hand out one.`
-    : "";
+function viewWarning(browser: string, engine: string): string | null {
+  if ((ENGINE_OWN_BROWSERS[engine] ?? []).includes(browser)) return null;
 
+  const words = ENGINE_WORDS[engine] ?? engine;
+
+  return WEBKIT_FAMILY.has(browser)
+    ? `Safari has no emulator view, so this ${browser} build previews on the ${words} view (value.view): it shows none of Safari's own interface or behavior, so do not report it as a Safari preview; a check of those needs Safari itself (extension_dev).`
+    : `${browser} has no emulator view of its own, so this ${browser} build previews on the ${words} view (value.view), the one every ${words}-family browser shares: it shows none of ${browser}'s own interface or behavior, so a check of those needs ${browser} itself (extension_dev or extension_start).`;
+}
+
+function engineFacts(engine: string, same: SameSharedBuild | null): Record<string, unknown> {
   return {
     engine,
-    ...(own && !same
-      ? {}
-      : {
-          engineNote: `${own ? "" : `share.previewUrl runs this ${browser} build on the ${words} emulator, the one every ${words}-family browser previews on: it shows none of ${browser}'s own interface or behavior, so a check of those needs ${browser} itself (extension_dev or extension_start).`}${sameSaid}`.trim(),
-        }),
-    ...(same ? { sameBuildAs: same } : {}),
+    ...(same
+      ? {
+          engineNote: `This build holds the same files as the ${same.browser} build shared at ${same.sharedAt} (${same.previewUrl}), so either link opens the same preview; hand out one.`,
+          sameBuildAs: same,
+        }
+      : {}),
   };
 }
 
@@ -334,7 +341,7 @@ async function buildShare(
     ...(result.data.expiresAt ? { expiresAt: result.data.expiresAt } : {}),
     ...(result.data.zipUrl ? { zipUrl: result.data.zipUrl } : {}),
     ...(result.data.revokeUrl ? { revokeUrl: result.data.revokeUrl } : {}),
-    ...engineFacts(browser, linkOptions.engine ?? "chromium", same),
+    ...engineFacts(linkOptions.engine ?? "chromium", same),
     ...(themeEditor ? { themeEditorUrl: themeEditor } : {}),
     ...(result.data.leftOut.secrets.length ? { leftOut: result.data.leftOut } : {}),
     ...(counted && !shareToken ? { allowance: spendNarration({ what: "This share upload", body: result.body }) } : {}),
@@ -460,6 +467,7 @@ async function servedLocally(
   manifest: Record<string, any>,
   result: Record<string, unknown>,
   options: PreviewLinkOptions,
+  viewSaid: string | null,
 ): Promise<string> {
   const name = typeof manifest.name === "string" && manifest.name.trim() ? manifest.name.trim() : path.basename(distDir);
   const started = await (local.serveLocal as NonNullable<PreviewWebLocal["serveLocal"]>)(distDir, name);
@@ -483,9 +491,13 @@ async function servedLocally(
   }
 
   const server = started.server;
-  const warnings = args.open
-    ? ["open:true was not acted on: localLink opens once, so opening it in the live session would spend it. Open localLink yourself."]
-    : [];
+  const live = args.open ? local.liveSessions?.(args.projectPath) : undefined;
+  const openSaid = !args.open
+    ? null
+    : live && live.length === 0
+      ? "open:true was not acted on: no extension_dev or extension_start session is live for this project to open it in, and localLink opens once, so the person opens it in a browser on this machine."
+      : "open:true was not acted on: localLink opens once, so opening it in the live session would spend it. Open localLink yourself.";
+  const warnings = [viewSaid, openSaid].filter((line): line is string => line !== null);
 
   return envelope({
     ok: true,
@@ -796,8 +808,12 @@ export async function previewWebWith(args: PreviewWebArgs, local: PreviewWebLoca
 
   const distPaths = local.distPaths(distDir);
   const contentScripts = renderableContentScripts(manifest, distPaths);
+  const view = links.options.engine ?? "chromium";
+  const viewSaid = viewWarning(browser, view);
   const result: Record<string, unknown> = {
     ...(deepLink ? { deepLink } : {}),
+    browser,
+    view,
     distDir,
     manifest: {
       name: manifest.name ?? path.basename(distDir),
@@ -810,7 +826,7 @@ export async function previewWebWith(args: PreviewWebArgs, local: PreviewWebLoca
   };
 
   if (!host && !args.share) {
-    return fastPath ? servedLocally(args, local, distDir, manifest, result, links.options) : noPreviewHost(args, result);
+    return fastPath ? servedLocally(args, local, distDir, manifest, result, links.options, viewSaid) : noPreviewHost(args, result);
   }
 
   if (!args.share) {
@@ -821,7 +837,7 @@ export async function previewWebWith(args: PreviewWebArgs, local: PreviewWebLoca
   const hint = !deepLink
     ? `share.previewUrl opens for anyone and needs no local server. This answer carries no deepLink: hostUrl was not passed and no ${SURFACE.label} checkout was found near this project.`
     : `Open deepLink in a browser to see the extension render in ${SURFACE.label}'s emulator, where the Trace tab shows every chrome.* call it makes and the lane toggle switches between the emulated backend and a real carrier-equipped browser. It needs that surface's dev server running on this machine. ${remedy}`;
-  const previewWarnings: string[] = [];
+  const previewWarnings: string[] = viewSaid ? [viewSaid] : [];
 
   if (args.open && !deepLink) {
     previewWarnings.push("open:true needs a local preview server, so nothing was opened. Pass hostUrl to open the preview in the live session, or open share.previewUrl yourself.");

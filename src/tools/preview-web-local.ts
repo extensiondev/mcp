@@ -14,6 +14,7 @@ import { navigateToUrl } from "./open";
 import { engineBrowserName } from "../lib/browser-family";
 import { realPathInside } from "../lib/manifest-path";
 import { uploadPreview } from "../lib/preview-upload";
+import { liveProjectSessions } from "../lib/session-browser";
 import { engineProjectRoot } from "../lib/session-paths";
 import { startLocalBuildServer, type LocalBuildServer } from "../lib/local-build-server";
 import { readSharedPreviews, recordSharedPreview } from "../lib/share-record";
@@ -143,6 +144,7 @@ export const PREVIEW_WEB_LOCAL: PreviewWebLocal = {
   distPaths: (distDir) => reservedNamePaths(distDir, ""),
   devCheckout: (projectPath, label) => previewDevCheckout([projectPath], label),
   navigate: (projectPath, browser, url) => navigateToUrl(projectPath, browser, url),
+  liveSessions: (projectPath) => liveProjectSessions(projectPath).map((session) => session.browser),
   serveLocal: serveLocalBuild,
   uploadPreview,
   recordSharedPreview,

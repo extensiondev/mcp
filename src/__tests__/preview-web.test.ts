@@ -296,6 +296,52 @@ describe("extension_preview_web", () => {
       expect(local.recordSharedPreview).toHaveBeenCalledWith("/work/widget", expect.objectContaining({ previewUrl: out.value.share.previewUrl }));
     });
 
+    it("1800: says which view a browser without its own previews on, and says no session is live when open:true has none to open in", async () => {
+      const server = { address: "http://127.0.0.1:47000/", fragment: () => "k=key", files: 1, bytes: 10, keyExpiresAt: Date.now() + 60_000, closesBy: Date.now() + 600_000, leftOut: [] };
+      const served = (live?: string[]) => ({
+        ...linkLocal(),
+        devCheckout: vi.fn(() => null),
+        serveLocal: vi.fn(async () => ({ ok: true as const, server: server as never })),
+        ...(live ? { liveSessions: vi.fn(() => live) } : {}),
+      });
+      const answer = async (browser: string, extra: Record<string, unknown> = {}, live?: string[]) =>
+        JSON.parse(await previewWebWith({ projectPath: "/work/widget", browser, ...extra }, served(live)));
+
+      const safari = await answer("safari");
+      expect(safari).toMatchObject({ status: "previewed-local", value: { browser: "safari", view: "chromium" } });
+      expect(new URL(safari.value.localLink).searchParams.get("engine")).toBe("chromium");
+      expect(safari.warnings).toEqual([
+        "Safari has no emulator view, so this safari build previews on the Chromium view (value.view): it shows none of Safari's own interface or behavior, so do not report it as a Safari preview; a check of those needs Safari itself (extension_dev).",
+      ]);
+
+      const edge = await answer("edge");
+      expect(edge.value).toMatchObject({ browser: "edge", view: "chromium" });
+      expect(edge.warnings).toEqual([expect.stringMatching(/^edge has no emulator view of its own, so this edge build previews on the Chromium view/)]);
+
+      for (const [browser, view] of [["chrome", "chromium"], ["firefox", "firefox"]] as const) {
+        const own = await answer(browser);
+        expect(own.value, browser).toMatchObject({ browser, view });
+        expect(own.warnings ?? [], browser).toEqual([]);
+      }
+
+      const waterfox = await answer("waterfox");
+      expect(waterfox.value.view).toBe("firefox");
+      expect(waterfox.warnings).toEqual([expect.stringMatching(/^waterfox has no emulator view of its own, so this waterfox build previews on the Firefox view/)]);
+
+      const nobody = await answer("chrome", { open: true }, []);
+      expect(nobody.value.opened).toBeUndefined();
+      expect(nobody.warnings).toEqual([
+        "open:true was not acted on: no extension_dev or extension_start session is live for this project to open it in, and localLink opens once, so the person opens it in a browser on this machine.",
+      ]);
+
+      const someone = await answer("chrome", { open: true }, ["chrome"]);
+      expect(someone.warnings).toEqual(["open:true was not acted on: localLink opens once, so opening it in the live session would spend it. Open localLink yourself."]);
+
+      const both = await answer("safari", { open: true }, []);
+      expect(both.warnings).toHaveLength(2);
+      expect(both.warnings.filter((line: string) => line.startsWith("open:true"))).toHaveLength(1);
+    });
+
     it("1735: answers a share made inside an extension.dev checkout with no localhost link and no path on this machine", async () => {
       const local = linkLocal();
       const out = JSON.parse(
@@ -324,16 +370,21 @@ describe("extension_preview_web", () => {
 
     it("1709: names the engine a share serves, says a brave build previews on generic Chromium, and names an earlier share of the same files", async () => {
       const credential = { token: "claims.sig", api: "http://localhost:3100", projects: [{ workspace: "acme", project: "widget" }], expiresAt: null };
-      const share = async (browser: string, local: ReturnType<typeof linkLocal>) =>
-        JSON.parse(await withRequestCredential(credential, () => previewWebWith({ projectPath: "/work/widget", browser, share: true, probe: false }, local))).value.share;
+      const answer = async (browser: string, local: ReturnType<typeof linkLocal>) =>
+        JSON.parse(await withRequestCredential(credential, () => previewWebWith({ projectPath: "/work/widget", browser, share: true, probe: false }, local)));
+      const share = async (browser: string, local: ReturnType<typeof linkLocal>) => (await answer(browser, local)).value.share;
 
-      const chrome = await share("chrome", linkLocal());
-      expect(chrome.engine).toBe("chromium");
-      expect(chrome.engineNote).toBeUndefined();
+      const chrome = await answer("chrome", linkLocal());
+      expect(chrome.value.share.engine).toBe("chromium");
+      expect(chrome.value.share.engineNote).toBeUndefined();
+      expect(chrome.warnings.join(" ")).not.toContain("no emulator view");
 
-      const brave = await share("brave", linkLocal());
-      expect(brave.engine).toBe("chromium");
-      expect(brave.engineNote).toMatch(/^share\.previewUrl runs this brave build on the Chromium emulator, .* it shows none of brave's own interface or behavior/);
+      const brave = await answer("brave", linkLocal());
+      expect(brave.value).toMatchObject({ browser: "brave", view: "chromium", share: { engine: "chromium" } });
+      expect(brave.value.share.engineNote).toBeUndefined();
+      expect(brave.warnings.filter((line: string) => line.includes("no emulator view"))).toEqual([
+        "brave has no emulator view of its own, so this brave build previews on the Chromium view (value.view), the one every Chromium-family browser shares: it shows none of brave's own interface or behavior, so a check of those needs brave itself (extension_dev or extension_start).",
+      ]);
 
       const root = fs.mkdtempSync(path.join(os.tmpdir(), "preview-web-same-"));
 
@@ -357,7 +408,7 @@ describe("extension_preview_web", () => {
         const twin = await share("brave", local);
         expect(local.sameSharedBuild).toHaveBeenCalledWith("/work/widget", "/work/widget/dist/firefox", "brave");
         expect(twin.sameBuildAs).toEqual(same);
-        expect(twin.engineNote).toContain(`holds the same files as the chrome build shared at ${earlier.sharedAt} (${earlier.previewUrl}), so either link opens the same preview`);
+        expect(twin.engineNote).toBe(`This build holds the same files as the chrome build shared at ${earlier.sharedAt} (${earlier.previewUrl}), so either link opens the same preview; hand out one.`);
       } finally {
         fs.rmSync(root, { recursive: true, force: true });
       }
