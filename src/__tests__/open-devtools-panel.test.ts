@@ -5,6 +5,10 @@ import path from "node:path";
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { envelope } from "../lib/envelope";
+import { listedTools } from "../lib/tool-dispatch";
+import { DEFAULT_SERVER_OPTIONS } from "../lib/tool-policy";
+import { tools as registeredTools } from "../lib/tool-registry";
+import { validateToolInput } from "../lib/validate-input";
 import { readyContract } from "./fixtures/engine-answers";
 import { unpackedExtensionId } from "../lib/extension-identity";
 
@@ -190,6 +194,25 @@ describe("extension_open surface devtools opens the real DevTools and shows the 
     expect(commands).toContain("Target.openDevTools");
     expect(actCalls).toEqual([]);
   });
+
+  it("1790: every tool the hint sends context devtools to takes it in its own input schema", async () => {
+    const p = project();
+    cdpTargets = [{ id: "web", type: "page", url: "https://example.com/", title: "Example" }];
+
+    const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "devtools" }));
+    const hint = String(result.hint);
+    const contextTools = /context: "devtools" reads and acts on this panel in (.+?), as targetId/.exec(hint)![1]!.split(/, | and /);
+    const targetIdTools = [/which (extension_\w+) takes too/.exec(hint)![1]!];
+    const listed = new Map(listedTools(registeredTools, DEFAULT_SERVER_OPTIONS).map((tool) => [tool.name, tool.inputSchema as Record<string, unknown>]));
+    const issues = (name: string, args: Record<string, unknown>) =>
+      validateToolInput(listed.get(name)!, { projectPath: p.dir, ...args }).filter((issue) => Object.keys(args).some((key) => issue.path.startsWith(key)));
+
+    expect(contextTools).toEqual(["extension_eval", "extension_dom_snapshot", "extension_screenshot", "extension_element_read", "extension_element_act"]);
+    expect([...new Set(hint.match(/extension_\w+/g))].sort()).toEqual([...contextTools, ...targetIdTools, "extension_logs_read"].sort());
+    for (const name of contextTools) expect(issues(name, { context: "devtools" }), name).toEqual([]);
+    for (const name of targetIdTools) expect(issues(name, { targetId: "panel" }), name).toEqual([]);
+    expect(issues("extension_logs_read", { context: ["devtools"] })).toEqual([]);
+  }, 15_000);
 
   it("picks the panel by title and the inspected tab by url", async () => {
     const p = project();

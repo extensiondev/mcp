@@ -5,6 +5,7 @@ import nodePath from "node:path";
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { startFakeChrome } from "./fixtures/fake-chrome";
+import { solidPng } from "./fixtures/png";
 import { writeEvalToken, writeModernContract } from "./fixtures/ready-contract";
 
 import type * as ActModule from "../lib/act";
@@ -45,6 +46,7 @@ vi.mock("../tools/open", async (importOriginal) => {
 const domSnapshot = await import("../tools/dom-snapshot");
 const evalTool = await import("../tools/eval");
 const openTool = await import("../tools/open");
+const screenshot = await import("../tools/screenshot");
 
 afterEach(() => {
   calls.length = 0;
@@ -379,6 +381,39 @@ describe("1771: context devtools is the extension's DevTools panel in every tool
 
       expect(closed).toMatchObject({ ok: false, status: "no-target", error: { code: "E_NO_TARGET" } });
       expect(closed.hint).toContain(`The devtools page that registers it (chrome-extension://${id}/devtools/index.html) is targetId reg`);
+    } finally {
+      await chrome.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("1790: extension_screenshot takes context devtools", () => {
+  it("captures the open panel through the DevTools window that holds it", async () => {
+    const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "mcp-devtools-shot-"));
+    const id = "abcdefghijklmnopabcdefghijklmnop";
+    fs.mkdirSync(nodePath.join(dir, "dist", "chrome"), { recursive: true });
+    fs.writeFileSync(nodePath.join(dir, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "D", devtools_page: "devtools/index.html" }));
+    const chrome = await startFakeChrome(
+      [
+        { id: "front", type: "page", url: "devtools://devtools/bundled/devtools_app.html" },
+        { id: "panel", type: "iframe", url: `chrome-extension://${id}/panel/index.html`, parentId: "front" },
+      ],
+      (command) => {
+        if (command.method === "DOM.getFrameOwner") return { backendNodeId: 7 };
+        if (command.method === "DOM.getBoxModel") return { model: { content: [0, 0, 320, 0, 320, 240, 0, 240] } };
+        if (command.method === "Page.captureScreenshot") return command.sessionId === "S-front" ? { data: solidPng(320, 240).toString("base64") } : { cdpError: "Command can only be executed on top-level targets" };
+
+        return undefined;
+      },
+    );
+
+    try {
+      writeModernContract(dir, "chrome", { cdpPort: chrome.port, extensionId: id });
+      const shot = JSON.parse(await screenshot.handler({ projectPath: dir, browser: "chrome", context: "devtools", path: "shots/panel.png" }));
+
+      expect(shot).toMatchObject({ ok: true, value: { url: `chrome-extension://${id}/panel/index.html`, width: 320, height: 240 } });
+      expect(chrome.commands.filter((c) => c.method === "Page.captureScreenshot").map((c) => c.sessionId)).toEqual(["S-front"]);
     } finally {
       await chrome.close();
       fs.rmSync(dir, { recursive: true, force: true });

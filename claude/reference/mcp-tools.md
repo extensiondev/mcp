@@ -566,7 +566,7 @@ Take a .png of one surface, page or targetId in a live session, opening a closed
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of an extension_dev, extension_start or hand-run CLI session. |
 | `browser` | string | no |  | Session browser if several run. |
-| `context` | "page" \| "popup" \| "options" \| "side-panel" \| "newtab" \| "history" \| "bookmarks" | no | `"page"` | page: the tab url picks; else that open surface. |
+| `context` | "page" \| "popup" \| "options" \| "side-panel" \| "devtools" \| "newtab" \| "history" \| "bookmarks" | no | `"page"` | page: the tab url picks; else that open surface. |
 | `url` | string | no |  | page: tab url substring. |
 | `targetId` | string | no |  | Page targetId (extension_open, listTargets); wins over url. |
 | `width` | number | no |  | Viewport width (CSS px). |

@@ -2500,7 +2500,7 @@
         },
         {
           "name": "context",
-          "type": "\"page\" | \"popup\" | \"options\" | \"side-panel\" | \"newtab\" | \"history\" | \"bookmarks\"",
+          "type": "\"page\" | \"popup\" | \"options\" | \"side-panel\" | \"devtools\" | \"newtab\" | \"history\" | \"bookmarks\"",
           "required": false,
           "default": "page",
           "description": "page: the tab url picks; else that open surface."

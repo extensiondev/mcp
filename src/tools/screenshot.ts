@@ -101,7 +101,7 @@ import { resolveExtensionId, surfaceDocument, SURFACE_MANIFEST_KEYS } from "./op
 import type { ListingStore } from "../lib/store-md-declarations";
 
 const COMMAND = "extension_screenshot";
-const SURFACES = ["popup", "options", "side-panel", "newtab", "history", "bookmarks"];
+const SURFACES = ["popup", "options", "side-panel", "devtools", "newtab", "history", "bookmarks"];
 const DEFAULT_TIMEOUT_MS = 15_000;
 
 export const schema = {
