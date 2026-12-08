@@ -1591,6 +1591,19 @@ function noDebugPort(projectPath: string, browser: string, protocol: string): st
  */
 const TARGET_WENT_AWAY = /navigated or closed|No target with given id|Target closed|not attached to an active page|Session with given id not found/i;
 
+/* @invariant AN OVERRIDDEN BROWSER PAGE IS THE EXTENSION'S DOCUMENT. The
+ * debug port lists a tab showing a chrome_url_overrides page under the browser
+ * url (chrome://bookmarks/), while the document in it is the extension's own
+ * page; the hint names the document, read from location.href (ledger 1704).
+ */
+async function overrideDocumentOf(port: number, targetId: string, shownUrl: string): Promise<string | null> {
+  if (!/^chrome:\/\/(newtab|history|bookmarks)\b/.test(shownUrl)) return null;
+
+  const read = await evaluateOnExtensionPage(port, targetId, "location.href", 2_000);
+
+  return read.ok && typeof read.value === "string" && read.value.startsWith("chrome-extension://") ? read.value : null;
+}
+
 async function evaluateByTargetId(
   args: ActArgs & { expression: string },
   browser: string,
@@ -1670,6 +1683,12 @@ async function evaluateByTargetId(
 
   if (!outcome.ok && outcome.paused) return pausedPageRefusal(outcome.paused);
 
+  const shownUrl = navigatedTo ?? target.url;
+  const overrideDocument = outcome.ok || outcome.thrown ? await overrideDocumentOf(resolved.port, targetId, shownUrl) : null;
+  const ranIn = overrideDocument
+    ? `${shownUrl} (targetId ${targetId}), whose document is the extension's override page ${overrideDocument}: it ran in that extension document, with its chrome.* APIs, through the inspector, which the extension page CSP does not govern`
+    : null;
+
   if (!outcome.ok) {
     return envelope({
       ok: false,
@@ -1682,7 +1701,9 @@ async function evaluateByTargetId(
       },
       ...(navigatedTo !== null ? { value: { targetId, url: navigatedTo, navigated: true } } : {}),
       hint: outcome.thrown
-        ? `The expression threw inside ${navigatedTo ?? target.url} (targetId ${targetId}); it ran over CDP in that target's main world.`
+        ? ranIn
+          ? `The expression threw inside ${ranIn}.`
+          : `The expression threw inside ${navigatedTo ?? target.url} (targetId ${targetId}); it ran over CDP in that target's main world.`
         : navigatedTo !== null
           ? `The tab with targetId ${targetId} navigated while the expression ran (it now shows ${navigatedTo}) and a second attempt after the navigation failed the same way; retry once the page settles, or pass url: "${navigatedTo}".`
           : "The session's debug port refused the call. extension_doctor names why; a target that had gone would have answered E_TARGET_NOT_FOUND with the live targets.",
@@ -1700,7 +1721,9 @@ async function evaluateByTargetId(
         ? `The tab with targetId ${targetId} navigated while the first attempt ran (it now shows ${navigatedTo}), so the expression was run again after the navigation; this value is from that second run.`
         : null,
     ],
-    hint: `Evaluated over CDP in ${navigatedTo ?? target.url} (targetId ${targetId}), the target's main world through the inspector, which neither the page's CSP nor the extension's governs; a promise is awaited before returning.`,
+    hint: ranIn
+      ? `Evaluated over CDP in ${ranIn}; a promise is awaited before returning.`
+      : `Evaluated over CDP in ${navigatedTo ?? target.url} (targetId ${targetId}), the target's main world through the inspector, which neither the page's CSP nor the extension's governs; a promise is awaited before returning.`,
   });
 }
 

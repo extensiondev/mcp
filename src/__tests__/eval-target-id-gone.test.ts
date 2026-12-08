@@ -154,4 +154,19 @@ describe("399: extension_eval by targetId on a tab that has gone answers like ex
     expect(result.value).toBeNull();
     expect(evaluations).toBe(1);
   });
+
+  it("1704: names the extension's override document, not the browser page's main world, on an overridden chrome://bookmarks", async () => {
+    const dir = project();
+    const bookmarks = { ...GONE, url: "chrome://bookmarks/" };
+    const doc = "chrome-extension://abcdefghijklmnopabcdefghijklmnop/chrome_url_overrides/bookmarks.html";
+    listings = [[bookmarks]];
+    onEvaluate = () => ({ result: { type: "string", value: doc } });
+
+    const result = JSON.parse(await evalTool.handler({ projectPath: dir, browser: "chrome", targetId: GONE.id, expression: "location.href" }));
+
+    expect(result.ok).toBe(true);
+    expect(result.hint).toContain(`whose document is the extension's override page ${doc}`);
+    expect(result.hint).toContain("chrome.* APIs");
+    expect(result.hint).not.toMatch(/main world/);
+  });
 });
