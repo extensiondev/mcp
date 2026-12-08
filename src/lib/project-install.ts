@@ -14,7 +14,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { noteCallWait } from "./call-waits";
 import { envelope } from "./envelope";
-import { descendantPids, runPackageInstall } from "./exec";
+import { descendantPids, resolveExtensionInvocation, runPackageInstall } from "./exec";
+import { cachedPinnedEngineBin } from "./npx-cache";
 import { kernelCommandLine, pidState, processStart, type ProcessStart } from "./process-identity";
 import { sessionStateDir } from "./process-manager";
 import { liveProjectSessions } from "./session-browser";
@@ -95,12 +96,14 @@ export interface InstallHolder {
   role: "server" | "engine" | "installer" | "session";
   browser?: string;
   readyPath?: string;
+  fetching?: string;
 }
 
 export interface RunningInstall {
   pid: number;
   owner: "build-call" | "build-engine" | "installer" | "session";
   browser?: string;
+  fetching?: string;
 }
 
 interface InstallRecord {
@@ -112,7 +115,7 @@ interface InstallRecord {
 export interface InstallTurn {
   release: () => void;
   join: (pid: number, role: "engine" | "installer") => void;
-  handOver: (pid: number, as?: { role: "engine" | "installer" } | { role: "session"; browser: string; readyPath: string }) => void;
+  handOver: (pid: number, as?: { role: "engine"; fetching?: string } | { role: "installer" } | { role: "session"; browser: string; readyPath: string }) => void;
 }
 
 export const INSTALL_WAIT_MS = 135_000;
@@ -239,7 +242,14 @@ function recordedInstall(projectPath: string): RunningInstall | null {
     const record = name.endsWith(".json") ? parseRecord(readText(file) ?? "") : null;
     const holder = record?.holders.find((entry) => holds(entry, key, record.since));
 
-    if (holder) return { pid: holder.pid, owner: OWNER_OF_ROLE[holder.role] ?? "build-call", ...(holder.browser ? { browser: holder.browser } : {}) };
+    if (holder) {
+      return {
+        pid: holder.pid,
+        owner: OWNER_OF_ROLE[holder.role] ?? "build-call",
+        ...(holder.browser ? { browser: holder.browser } : {}),
+        ...(typeof holder.fetching === "string" ? { fetching: holder.fetching } : {}),
+      };
+    }
 
     fs.rmSync(file, { force: true });
   }
@@ -667,6 +677,31 @@ export const INSTALL_RUNNING_HINT = installRunningHint("extension_build", "build
 export function installLeftRunningMessage(browser: string, budgetMs: number, enginePid: number): string {
   return `The build did not finish in ${budgetMs} ms because the engine is still installing the project's dependencies (pid ${enginePid}). Nothing was stopped: the install keeps running, and the ${browser} build follows it in the same process.`;
 }
+
+/* @invariant A COLD PINNED ENGINE IS NAMED AS A DOWNLOAD, NEVER AS AN
+ * INSTALL OR A HANG. Ledger 1730: a first extension_build on a fresh clone
+ * spent its whole budget inside `npx extension@<pin>` fetching the engine,
+ * answered an empty build-timeout twice, and the stop threw the fetch away
+ * each time. This answers the spec npx is still fetching: the engine runs
+ * through npx and the npx cache does not hold that exact version yet.
+ */
+export function pinnedEngineDownload(projectDir?: string): string | null {
+  const spec = resolveExtensionInvocation(projectDir).prefixArgs.find((arg) => /^extension@/.test(arg));
+  if (!spec) return null;
+
+  return cachedPinnedEngineBin(spec.slice("extension@".length)) ? null : spec;
+}
+
+export function engineDownloadLeftRunningMessage(browser: string, budgetMs: number, spec: string, enginePid: number): string {
+  return `The build did not start in ${budgetMs} ms because npx is still downloading this server's engine ${spec} (pid ${enginePid}), its first run on this machine; the project's own files were not touched yet. Nothing was stopped: the download keeps running, and the ${browser} build follows it in the same process.`;
+}
+
+export function engineDownloadStillRunningMessage(install: RunningInstall, waitedMs: number, spec: string, nothing = "Nothing was built"): string {
+  return `${nothing}: npx (pid ${install.pid}), which an earlier extension_build call left running, is still downloading this server's engine ${spec}, its first run on this machine, and this call waited ${seconds(waitedMs)} for it.`;
+}
+
+export const ENGINE_DOWNLOAD_RUNNING_HINT =
+  "Call extension_build again with the same arguments: it waits for this download and the build that follows it in the same process, and never starts a second one. The download runs once per machine; do not run npx or an install by hand.";
 
 export function installStillRunningMessage(install: RunningInstall, waitedMs: number, nothing = "Nothing was built"): string {
   return `${nothing}: ${installOwnerWords(install)} is still installing this project's dependencies, and this call waited ${seconds(waitedMs)} for it to end.`;

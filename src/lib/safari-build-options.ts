@@ -131,8 +131,15 @@ export function buildBudgetMs(browser: string): number {
   return isSafariTarget(browser) ? SAFARI_BUILD_BUDGET_MS : BUILD_BUDGET_MS;
 }
 
-export function buildTimeoutWords(browser: string, budgetMs: number, signal: string | null | undefined): { message: string; hint: string } {
+export function buildTimeoutWords(browser: string, budgetMs: number, signal: string | null | undefined, downloading: string | null = null): { message: string; hint: string } {
   const seconds = Math.round(budgetMs / 1000);
+
+  if (downloading) {
+    return {
+      message: `This server stopped the build after ${budgetMs} ms (${signal ?? "a signal"}) while npx was still downloading this server's engine ${downloading}, its first run on this machine: the engine never started, so nothing was built and nothing failed.`,
+      hint: `This tool's budget for the ${browser} build is ${seconds} s. What npx downloaded stays in the npm cache, so call extension_build again with the same arguments: the download picks up from there and the build runs once it lands.`,
+    };
+  }
 
   if (isSafariTarget(browser)) {
     return {

@@ -15,6 +15,7 @@ let cliResultOverride: { code: number; stdout: string; stderr: string } | null =
   null;
 let onCli: ((args: string[]) => void) | null = null;
 let whileCliRuns: ((args: string[]) => Promise<void>) | null = null;
+let cliWithOptions: ((args: string[], options: { leaveRunning?: (pid: number) => boolean }) => Promise<unknown>) | null = null;
 const installCalls: Array<{ command: string; args: string[]; cwd: string }> = [];
 let installResult: { code: number | null; timedOut: boolean; leftRunningPid?: number; notFound?: boolean; output: string } | null = null;
 let installLinks: ((cwd: string) => string | null) | null = null;
@@ -43,8 +44,10 @@ vi.mock("../lib/exec", async (importOriginal) => {
 
       return { code: 0, timedOut: false, output: "added 1 package" };
     },
-    runExtensionCli: async (args: string[]) => {
+    runExtensionCli: async (args: string[], options: { leaveRunning?: (pid: number) => boolean } = {}) => {
       cliCalls.push(args);
+      if (cliWithOptions) return cliWithOptions(args, options);
+
       onCli?.(args);
       await whileCliRuns?.(args);
       const browser = browserFromCliArgs(args);
@@ -125,6 +128,7 @@ function serverProcess(body: string, args: string[], env: Record<string, string>
 afterEach(() => {
   cliCalls.length = 0;
   cliResultOverride = null;
+  cliWithOptions = null;
   onCli = null;
   whileCliRuns = null;
   installCalls.length = 0;
@@ -725,12 +729,39 @@ describe("extension_build names a run this server stopped", () => {
     expect(result.error.message).toContain("stopped the build after 180000 ms");
     expect(result.error.message).not.toContain("exited with code null");
   });
+
+  it("1730: names the engine download a stop cut short, and leaves out the empty output", async () => {
+    const dir = project({ manifest_version: 3, name: "Fixture", version: "1.0.0" });
+    fs.mkdirSync(path.join(dir, "node_modules"), { recursive: true });
+    cliResultOverride = { code: null, signal: "SIGTERM", timedOut: true, stdout: "", stderr: "npm warn exec The following package was not found and will be installed: extension@4.4.2" } as never;
+
+    const result = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }));
+
+    expect(result.status).toBe("build-timeout");
+    expect(result.error.message).toMatch(/^This server stopped the build after 180000 ms \(SIGTERM\) while npx was still downloading this server's engine extension@\S+, its first run on this machine: the engine never started, so nothing was built and nothing failed\.$/);
+    expect(result.value).toMatchObject({ waitingOn: "engine-download", engine: expect.stringMatching(/^extension@/) });
+    expect(result.value).not.toHaveProperty("output");
+    expect(result.hint).toContain("call extension_build again with the same arguments: the download picks up from there");
+  });
+
+  it("1730: keeps the plain stop words once the engine itself has printed", async () => {
+    const dir = project({ manifest_version: 3, name: "Fixture", version: "1.0.0" });
+    cliResultOverride = { code: null, signal: "SIGTERM", timedOut: true, stdout: "Compiling the chrome build", stderr: "" } as never;
+
+    const result = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }));
+
+    expect(result.error.message).toContain("the engine did not fail, it ran out of the time it was given");
+    expect(result.value).not.toHaveProperty("waitingOn");
+  });
 });
 
 describe("941: one dependency install runs on a project at a time, and a build says when it waits on one", () => {
   const victims: ChildProcess[] = [];
   const INSTALL_HINT =
     "Call extension_build again with the same arguments: it waits for this install to end, then builds. Do not start an install by hand and do not poll the process table; the next call does the waiting.";
+
+  const DOWNLOAD_HINT =
+    "Call extension_build again with the same arguments: it waits for this download and the build that follows it in the same process, and never starts a second one. The download runs once per machine; do not run npx or an install by hand.";
 
   function coldProject(): string {
     const dir = project({ manifest_version: 3, name: "Cold", version: "1.0.0" });
@@ -1006,6 +1037,44 @@ describe("941: one dependency install runs on a project at a time, and a build s
     expect(installCalls).toHaveLength(1);
     expect(result.warnings.join(" ")).toContain(`for the engine an earlier extension_build call left running (pid ${pid}) to finish installing`);
     expect(fs.existsSync(installRecordPath(dir))).toBe(false);
+  }, 20_000);
+
+  it("1730: leaves npx running when the budget ends inside the engine download, and the next call waits on that download", async () => {
+    const dir = coldProject();
+    const pid = installerStandIn();
+    let left: boolean | undefined;
+
+    cliWithOptions = async (_args, options) => {
+      left = options.leaveRunning?.(pid);
+
+      return { code: null, signal: null, timedOut: true, leftRunningPid: pid, stdout: "", stderr: "" };
+    };
+
+    const result = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }));
+    const engine = result.value.engine;
+
+    expect(left).toBe(true);
+    expect(engine).toMatch(/^extension@\S+$/);
+    expect(result).toMatchObject({ ok: false, status: "build-timeout", hint: DOWNLOAD_HINT });
+    expect(result.error.message).toBe(
+      `The build did not start in 180000 ms because npx is still downloading this server's engine ${engine} (pid ${pid}), its first run on this machine; the project's own files were not touched yet. Nothing was stopped: the download keeps running, and the chrome build follows it in the same process.`,
+    );
+
+    expect(result.value).toMatchObject({ waitingOn: "engine-download", installPid: pid });
+    expect(runningInstall(dir)).toEqual({ pid, owner: "build-engine", fetching: engine });
+
+    cliWithOptions = null;
+    cliCalls.length = 0;
+    vi.useFakeTimers({ toFake: ["Date"] });
+
+    const clock = setInterval(() => vi.setSystemTime(Date.now() + 136_000), 100);
+    const next = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }).finally(() => clearInterval(clock)));
+
+    expect(cliCalls).toEqual([]);
+    expect(next).toMatchObject({ ok: true, status: "installing" });
+    expect(next.value).toMatchObject({ built: false, waitingOn: "engine-download", engine, installPid: pid });
+    expect(next.hint).toMatch(new RegExp(`^Nothing was built: npx \\(pid ${pid}\\), which an earlier extension_build call left running, is still downloading this server's engine ${engine.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, its first run on this machine, and this call waited [0-9.]+ s for it\\. `));
+    expect(next.hint.endsWith(DOWNLOAD_HINT)).toBe(true);
   }, 20_000);
 
   it("says the install was left running when the budget ends inside it, and hands the record to that engine", async () => {

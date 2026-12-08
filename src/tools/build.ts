@@ -12,7 +12,10 @@ import path from "node:path";
 import { LAUNCH_BROWSER, PROJECT_PATH } from "../lib/common-schema";
 import { type CliResult, runExtensionCli } from "../lib/exec";
 import {
+  ENGINE_DOWNLOAD_RUNNING_HINT,
   INSTALL_RUNNING_HINT,
+  engineDownloadLeftRunningMessage,
+  engineDownloadStillRunningMessage,
   INSTALL_STOPPED_HINT,
   incompleteInstallHint,
   incompleteInstallMessage,
@@ -22,6 +25,7 @@ import {
   installStoppedMessage,
   installerUnder,
   noteInstallStopped,
+  pinnedEngineDownload,
   repairedInstallNote,
   settleInstall,
   waitedForInstallNote,
@@ -930,6 +934,8 @@ export async function handler(args: {
   const install = await settleInstall(args.projectPath);
 
   if (install.state === "running") {
+    const fetching = install.running.fetching && pinnedEngineDownload(args.projectPath) === install.running.fetching ? install.running.fetching : null;
+
     return envelope({
       ok: true,
       command: COMMAND,
@@ -937,14 +943,17 @@ export async function handler(args: {
       value: {
         browser,
         built: false,
-        waitingOn: "dependency-install",
+        waitingOn: fetching ? "engine-download" : "dependency-install",
+        ...(fetching ? { engine: fetching } : {}),
         ...installPidOf(install.running),
         waitedMs: install.waitedMs,
         duration: Date.now() - start,
         retry: "safe",
       },
       warnings,
-      hint: `${installStillRunningMessage(install.running, install.waitedMs)} ${INSTALL_RUNNING_HINT}`,
+      hint: fetching
+        ? `${engineDownloadStillRunningMessage(install.running, install.waitedMs, fetching)} ${ENGINE_DOWNLOAD_RUNNING_HINT}`
+        : `${installStillRunningMessage(install.running, install.waitedMs)} ${INSTALL_RUNNING_HINT}`,
     });
   }
 
@@ -960,10 +969,18 @@ export async function handler(args: {
 
   const modulesDir = path.join(engineProjectRoot(args.projectPath), "node_modules");
   const modulesBefore = fs.existsSync(modulesDir);
+  const downloading = pinnedEngineDownload(args.projectPath);
+  let leftDownloading: string | null = null;
   const spawn = {
     cwd: args.projectPath,
     timeoutMs: buildBudgetMs(browser),
-    leaveRunning: (pid: number) => install.turn !== null && installerUnder(pid) !== null,
+    leaveRunning: (pid: number) => {
+      if (install.turn === null) return false;
+
+      leftDownloading = downloading && pinnedEngineDownload(args.projectPath) === downloading ? downloading : null;
+
+      return leftDownloading !== null || installerUnder(pid) !== null;
+    },
     onSpawn: (pid: number) => install.turn?.join(pid, "engine"),
   };
   let verdict: Awaited<ReturnType<typeof outputJsonVerdict>>;
@@ -1002,7 +1019,7 @@ export async function handler(args: {
 
   if (installWasCut) noteInstallStopped(args.projectPath);
 
-  if (attempt.leftRunningPid) install.turn?.handOver(attempt.leftRunningPid);
+  if (attempt.leftRunningPid) install.turn?.handOver(attempt.leftRunningPid, leftDownloading ? { role: "engine", fetching: leftDownloading } : undefined);
   else install.turn?.release();
 
   const { code, stdout, stderr } = attempt;
@@ -1317,6 +1334,8 @@ export async function handler(args: {
   }
 
   if (attempt.timedOut && attempt.leftRunningPid) {
+    const fetching: string | null = leftDownloading;
+
     return envelope({
       ok: false,
       command: COMMAND,
@@ -1324,7 +1343,9 @@ export async function handler(args: {
       error: {
         code: "E_BUILD_TIMEOUT",
         name: "BuildTimeout",
-        message: installLeftRunningMessage(browser, spawn.timeoutMs, attempt.leftRunningPid),
+        message: fetching
+          ? engineDownloadLeftRunningMessage(browser, spawn.timeoutMs, fetching, attempt.leftRunningPid)
+          : installLeftRunningMessage(browser, spawn.timeoutMs, attempt.leftRunningPid),
         retry: "safe",
       },
       value: {
@@ -1332,12 +1353,13 @@ export async function handler(args: {
         buildExitCode: null,
         duration,
         budgetMs: spawn.timeoutMs,
-        waitingOn: "dependency-install",
+        waitingOn: fetching ? "engine-download" : "dependency-install",
+        ...(fetching ? { engine: fetching } : {}),
         installPid: attempt.leftRunningPid,
         output: lastLines(out, 12),
       },
       warnings,
-      hint: INSTALL_RUNNING_HINT,
+      hint: fetching ? ENGINE_DOWNLOAD_RUNNING_HINT : INSTALL_RUNNING_HINT,
     });
   }
 
@@ -1359,14 +1381,22 @@ export async function handler(args: {
   }
 
   if (attempt.timedOut) {
-    const words = buildTimeoutWords(browser, spawn.timeoutMs, attempt.signal);
+    const fetching = downloading && engineNeverSpoke(attempt) && pinnedEngineDownload(args.projectPath) === downloading ? downloading : null;
+    const words = buildTimeoutWords(browser, spawn.timeoutMs, attempt.signal, fetching);
 
     return envelope({
       ok: false,
       command: COMMAND,
       status: "build-timeout",
       error: { code: "E_BUILD_TIMEOUT", name: "BuildTimeout", message: words.message },
-      value: { browser, buildExitCode: null, duration, budgetMs: spawn.timeoutMs, output: lastLines(out, 12) },
+      value: {
+        browser,
+        buildExitCode: null,
+        duration,
+        budgetMs: spawn.timeoutMs,
+        ...(fetching ? { waitingOn: "engine-download", engine: fetching } : {}),
+        ...(fetching && !lastLines(out, 12) ? {} : { output: lastLines(out, 12) }),
+      },
       warnings,
       hint: words.hint,
     });
@@ -1445,6 +1475,14 @@ export async function handler(args: {
 }
 
 const INSTALL_NARRATION = /Installing (?:the )?(?:project )?dependencies/i;
+const NPM_OWN_LINE = /^npm (?:warn|notice|info|http|WARN|ERR!? network)\b/;
+
+function engineNeverSpoke(attempt: CliResult): boolean {
+  return `${attempt.stdout ?? ""}\n${attempt.stderr ?? ""}`
+    .split("\n")
+    .every((line) => !line.trim() || NPM_OWN_LINE.test(line.trim()));
+}
+
 const ENGINE_BINARY_NOT_FOUND = /\bextension(?:\.cmd)?['"]?: (?:command )?not found|'extension(?:\.cmd)?' is not recognized/i;
 
 function incompleteInstallAnswer(
