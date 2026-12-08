@@ -8,8 +8,9 @@
 
 import path from "node:path";
 
+import { CDPClient } from "./cdp";
 import { evaluateOnExtensionPage, matchExtensionPageTargets } from "./cdp-extension-page";
-import { listDocumentTargets, type PageTarget } from "./cdp-targets";
+import { devtoolsPanelTargets, filterDocumentTargets, listDocumentTargets, type PageTarget } from "./cdp-targets";
 import { cutAt } from "./linear-text";
 import { openedSurfaces } from "./local-state";
 
@@ -38,7 +39,7 @@ export function openedSurfaceTarget(projectPath: string, browser: string, surfac
 }
 
 export type SurfaceTargetsRead =
-  | { targets: PageTarget[]; wanted: string[]; note: string | null }
+  | { targets: PageTarget[]; wanted: string[]; note: string | null; noTargetHint?: string }
   | { unreadable: string; wanted: string[] };
 
 const BROWSER_ERROR_PAGE = /^(chrome|edge)-error:\/\//;
@@ -63,6 +64,45 @@ function pickNote(surface: string, targets: PageTarget[], openedLast: boolean): 
   return `${targets.length} open tabs show the ${surface} (${targets.map((t) => `${t.targetId} at ${t.url}`).join(", ")}); this used targetId ${targets[0]!.targetId}, ${why}. Pass targetId to pick another.`;
 }
 
+/* @invariant context: "devtools" IS THE EXTENSION'S DEVTOOLS PANEL IN EVERY
+ * TOOL. element_read read the panel while eval and dom_snapshot read the
+ * hidden devtools page that only registers it, so a selector read through one
+ * tool was null through the next (ledger 1771). The name means what
+ * extension_open surface: "devtools" opens, the panel a person sees, and every
+ * answer names the devtools page's own targetId as the way to read that one.
+ */
+async function readDevtoolsTargets(port: number, devtoolsPageUrl: string): Promise<SurfaceTargetsRead> {
+  const origin = devtoolsPageUrl.slice(0, devtoolsPageUrl.indexOf("/", "chrome-extension://".length) + 1);
+  const wanted = [`a DevTools panel of ${origin}`];
+  let raw: Awaited<ReturnType<typeof CDPClient.discoverTargets>>;
+
+  try {
+    raw = await CDPClient.discoverTargets(port);
+  } catch (err) {
+    return { unreadable: err instanceof Error ? err.message : String(err), wanted };
+  }
+
+  const panels = devtoolsPanelTargets(raw, origin.slice("chrome-extension://".length, -1), devtoolsPageUrl);
+  const page = matchExtensionPageTargets(filterDocumentTargets(raw), devtoolsPageUrl)[0];
+  const other = page
+    ? `the devtools page that registers it (${devtoolsPageUrl}) is targetId ${page.targetId}: pass that targetId to read it`
+    : `the devtools page that registers it (${devtoolsPageUrl}) is not open`;
+  const first = panels[0];
+
+  if (!first) {
+    return {
+      targets: [],
+      wanted,
+      note: null,
+      noTargetHint: `context: "devtools" is the extension's DevTools panel; open it with extension_open surface: "devtools", panel: "<its title>", then call the same tool again. ${other.charAt(0).toUpperCase()}${other.slice(1)}.`,
+    };
+  }
+
+  const more = panels.length > 1 ? ` ${panels.length} panels of this extension are open (${panels.map((t) => t.targetId).join(", ")}); this used the first. Pass targetId to pick another.` : "";
+
+  return { targets: panels, wanted, note: `context: "devtools" read the extension's DevTools panel (${first.url}, targetId ${first.targetId}); ${other}.${more}` };
+}
+
 /* @invariant A SURFACE IS FOUND UNDER EVERY URL ITS OPEN TAB CARRIES. An
  * overridden history, bookmarks or new tab page keeps the browser's own url
  * (chrome://history/) while its document is the extension's page, so a
@@ -75,6 +115,8 @@ export async function readSurfaceTargets(
   session: { projectPath: string; browser: string; surface: string },
   documentUrl: string,
 ): Promise<SurfaceTargetsRead> {
+  if (session.surface === "devtools") return readDevtoolsTargets(port, documentUrl);
+
   const browserPage = OVERRIDE_SURFACES.includes(session.surface) ? overriddenBrowserPageUrl(session.surface) : null;
   const wanted = browserPage ? [documentUrl, browserPage] : [documentUrl];
   let listed: PageTarget[];

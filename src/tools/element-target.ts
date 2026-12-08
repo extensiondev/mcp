@@ -7,7 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { CDP_PORT_MISSING_HINT } from "../lib/cdp-port";
-import { listDevtoolsPanelTargets, listDocumentTargets, listPageTargets, matchTargetsByUrl, TARGET_ID_NOTE } from "../lib/cdp-targets";
+import { listDocumentTargets, listPageTargets, matchTargetsByUrl, TARGET_ID_NOTE } from "../lib/cdp-targets";
 import { envelope, type EnvelopeInit } from "../lib/envelope";
 import { EXTENSION_PAGE_CONTEXTS, distinctUrls } from "../lib/extension-surfaces";
 import { readSurfaceTargets, wantedWords } from "../lib/surface-targets";
@@ -133,7 +133,7 @@ async function pickSurface(port: number, args: TargetArgs, browser: string, cont
   }
 
   const wanted = `chrome-extension://${extensionId}/${document}`;
-  if (context === "devtools") return pickDevtoolsPanel(port, extensionId, wanted);
+  if (context === "devtools") return pickDevtoolsPanel(port, args, browser, wanted);
 
   const read = await readSurfaceTargets(port, { projectPath: args.projectPath, browser, surface: context }, wanted);
   if ("unreadable" in read) return targetsUnreadable(read.unreadable);
@@ -160,16 +160,13 @@ async function pickSurface(port: number, args: TargetArgs, browser: string, cont
   };
 }
 
-async function pickDevtoolsPanel(port: number, extensionId: string, devtoolsPageUrl: string): Promise<Picked | string> {
-  let panels: Array<{ targetId: string; url: string }>;
+async function pickDevtoolsPanel(port: number, args: TargetArgs, browser: string, devtoolsPageUrl: string): Promise<Picked | string> {
+  const read = await readSurfaceTargets(port, { projectPath: args.projectPath, browser, surface: "devtools" }, devtoolsPageUrl);
+  if ("unreadable" in read) return targetsUnreadable(read.unreadable);
 
-  try {
-    panels = await listDevtoolsPanelTargets(port, extensionId, devtoolsPageUrl);
-  } catch (err) {
-    return targetsUnreadable(err instanceof Error ? err.message : String(err));
-  }
+  const target = read.targets[0];
 
-  if (panels.length === 0) {
+  if (!target) {
     return refuse({
       status: "no-target",
       error: {
@@ -178,16 +175,14 @@ async function pickDevtoolsPanel(port: number, extensionId: string, devtoolsPage
         message: `No DevTools panel of this extension is open, so there is no devtools panel to act in. ${devtoolsPageUrl} is the hidden page that registers the panel and has no UI of its own.`,
       },
       value: { devtoolsPage: devtoolsPageUrl },
-      hint: 'Open the panel first with extension_open surface: "devtools", panel: "<its title>", then call the same tool again with context: "devtools" or the panel\'s targetId.',
+      hint: read.noTargetHint ?? 'Open the panel first with extension_open surface: "devtools", panel: "<its title>", then call the same tool again.',
     });
   }
-
-  const target = panels[0];
 
   return {
     target: pageRef(target),
     where: `the devtools panel (${target.url}, targetId ${target.targetId})`,
-    warnings: [identicalPickWarning(pageRef(target), panels.slice(1).map(pageRef), "chromium")],
+    warnings: [read.note],
   };
 }
 

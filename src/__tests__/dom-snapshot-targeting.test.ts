@@ -5,7 +5,7 @@ import nodePath from "node:path";
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { startFakeChrome } from "./fixtures/fake-chrome";
-import { writeModernContract } from "./fixtures/ready-contract";
+import { writeEvalToken, writeModernContract } from "./fixtures/ready-contract";
 
 import type * as ActModule from "../lib/act";
 import type * as OpenModule from "../tools/open";
@@ -339,6 +339,50 @@ describe("open command validates against the manifest", () => {
 
     expect(result.ok).toBe(false);
     expect(result.hint).toContain("no commands at all");
+  });
+});
+
+describe("1771: context devtools is the extension's DevTools panel in every tool", () => {
+  it("dom_snapshot and eval read the panel, not the devtools page, and each names the devtools page's targetId", async () => {
+    const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "mcp-devtools-context-"));
+    const id = "abcdefghijklmnopabcdefghijklmnop";
+    fs.mkdirSync(nodePath.join(dir, "dist", "chrome"), { recursive: true });
+    fs.writeFileSync(nodePath.join(dir, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "D", devtools_page: "devtools/index.html" }));
+    const chrome = await startFakeChrome(
+      [
+        { id: "front", type: "page", url: "devtools://devtools/bundled/devtools_app.html" },
+        { id: "reg", type: "iframe", url: `chrome-extension://${id}/devtools/index.html`, parentId: "front" },
+        { id: "panel", type: "iframe", url: `chrome-extension://${id}/panel/index.html`, parentId: "front" },
+        { id: "web", type: "page", url: "https://example.com/" },
+      ],
+      (command) => (command.method === "Runtime.evaluate" ? { result: { type: "object", value: { readIn: command.sessionId } } } : undefined),
+    );
+
+    try {
+      writeModernContract(dir, "chrome", { cdpPort: chrome.port, extensionId: id });
+      writeEvalToken(dir, "chrome");
+      const note = `context: "devtools" read the extension's DevTools panel (chrome-extension://${id}/panel/index.html, targetId panel); the devtools page that registers it (chrome-extension://${id}/devtools/index.html) is targetId reg: pass that targetId to read it.`;
+
+      const snapshot = JSON.parse(await domSnapshot.handler({ projectPath: dir, browser: "chrome", context: "devtools" }));
+
+      expect(calls.filter((cli) => cli[0] === "inspect")).toEqual([]);
+      expect(snapshot.value).toMatchObject({ readIn: "S-panel", target: { targetId: "panel" } });
+      expect(snapshot.warnings).toContain(note);
+
+      const evaluated = JSON.parse(await evalTool.handler({ projectPath: dir, browser: "chrome", context: "devtools", expression: "1" }));
+
+      expect(evaluated).toMatchObject({ ok: true, value: { result: { readIn: "S-panel" } } });
+      expect(evaluated.warnings).toContain(note);
+
+      chrome.targets.splice(2, 1);
+      const closed = JSON.parse(await domSnapshot.handler({ projectPath: dir, browser: "chrome", context: "devtools" }));
+
+      expect(closed).toMatchObject({ ok: false, status: "no-target", error: { code: "E_NO_TARGET" } });
+      expect(closed.hint).toContain(`The devtools page that registers it (chrome-extension://${id}/devtools/index.html) is targetId reg`);
+    } finally {
+      await chrome.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

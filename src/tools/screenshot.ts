@@ -760,7 +760,7 @@ async function onChromium(args: Args, browser: string, context: string, timeoutM
         "no-target",
         "E_NO_TARGET",
         `No open page at ${wantedWords(surfaceRead?.wanted ?? [wanted])}, so there is nothing to capture. An extension page has a target only while it is open.`,
-        context === "page" ? "Open it first with extension_open (url: this address), then retry." : `This call opens a closed ${context} before capturing; if it closed again first, open it as a tab (extension_open surface: "${context}", asTab: true) and pass its targetId.`,
+        context === "page" ? "Open it first with extension_open (url: this address), then retry." : surfaceRead && "noTargetHint" in surfaceRead && surfaceRead.noTargetHint ? surfaceRead.noTargetHint : `This call opens a closed ${context} before capturing; if it closed again first, open it as a tab (extension_open surface: "${context}", asTab: true) and pass its targetId.`,
       );
     }
 

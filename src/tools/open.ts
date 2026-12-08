@@ -2634,8 +2634,8 @@ async function openDevToolsSurface(
           ]),
     ],
     hint: panelUrl
-      ? `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown. Read the panel with extension_eval context: "page", url: "${panelUrl}" (over CDP, with chrome.devtools available); context: "devtools" reads the devtools page itself (${doc}), the hidden document that registered the panel. The panel is a frame inside DevTools, not a tab: pass targetId "${outcome.panelTarget?.targetId}" to extension_inspect, extension_dom_snapshot or extension_eval to read it, and extension_logs_read context: ["devtools"] carries its console.`
-      : `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown. context: "devtools" on extension_eval reads the devtools page itself (${doc}).`,
+      ? `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown (${panelUrl}). context: "devtools" reads and acts on this panel in extension_eval, extension_dom_snapshot, extension_screenshot, extension_element_read and extension_element_act, as targetId "${outcome.panelTarget?.targetId}" does, which extension_inspect takes too; each answer names the targetId of the devtools page that registered it (${doc}). The panel is a frame inside DevTools, not a tab, and extension_logs_read context: ["devtools"] carries its console.`
+      : `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown. context: "devtools" reads this panel once its frame appears; the devtools page that registered it (${doc}) is reached by the targetId those answers name.`,
   });
 }
 

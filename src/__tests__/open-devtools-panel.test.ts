@@ -186,7 +186,7 @@ describe("extension_open surface devtools opens the real DevTools and shows the 
     expect(result.value.panel.title).toBe("Live");
     expect(result.value.panel.url).toBe(`chrome-extension://${p.id}/devtools/panel.html`);
     expect(result.value.panel.targetId).toBe("panel");
-    expect(result.hint).toContain(`url: "chrome-extension://${p.id}/devtools/panel.html"`);
+    expect(result.hint).toContain(`panel shown (chrome-extension://${p.id}/devtools/panel.html). context: "devtools" reads and acts on this panel in extension_eval, extension_dom_snapshot, extension_screenshot`);
     expect(commands).toContain("Target.openDevTools");
     expect(actCalls).toEqual([]);
   });

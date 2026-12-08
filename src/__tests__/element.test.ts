@@ -540,6 +540,7 @@ describe("extension_element picks its target the way extension_eval and extensio
 
       expect(result.status).toBe("acted");
       expect(result.value.target).toEqual(want);
+      if ("context" in route) expect(result.warnings.join(" ")).toContain(`the devtools page that registers it (chrome-extension://${p.id}/devtools/index.html) is targetId reg`);
     }
 
     cdpTargets = [frontend, registrar];
@@ -548,6 +549,7 @@ describe("extension_element picks its target the way extension_eval and extensio
     expect(closed.error.code).toBe("E_NO_TARGET");
     expect(closed.error.message).toContain("registers the panel");
     expect(closed.hint).toContain('extension_open surface: "devtools"');
+    expect(closed.hint).toContain("is targetId reg: pass that targetId to read it");
   });
 
   it("1769: history, bookmarks and newtab resolve the tab that keeps the browser url while it shows this extension's override", async () => {

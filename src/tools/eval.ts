@@ -427,7 +427,7 @@ async function evaluateOnChromiumExtensionPage(
     const originRead = origin ? await readExtensionPageTargets(resolved.port, origin) : null;
     const openPages = originRead && "targets" in originRead ? originRead.targets.filter((t) => !isBrowserErrorPage(t.url)).map(pageRef) : [];
     const openWords = openPages.length
-      ? ` The extension's open pages right now: ${openPages.map((t) => `${t.url} (targetId ${t.targetId})`).join(", ")}; none is ${wanted}.`
+      ? ` The extension's open pages right now: ${openPages.map((t) => `${t.url} (targetId ${t.targetId})`).join(", ")}; none is ${wantedWords(looked)}.`
       : origin
         ? " The extension has no page open at all right now."
         : "";
@@ -449,7 +449,9 @@ async function evaluateOnChromiumExtensionPage(
       hint:
         context === "page"
           ? "Open it first with extension_open (url: this address), then retry. extension_dom_snapshot with listTargets: true lists what is open."
-          : `This call opens a closed ${context} before evaluating; if it closed again first, open it as a tab (extension_open surface: "${context}", asTab: true) and pass its targetId.${sidebarWords} extension_dom_snapshot with listTargets: true lists what is open.`,
+          : surfaceRead && "noTargetHint" in surfaceRead && surfaceRead.noTargetHint
+            ? surfaceRead.noTargetHint
+            : `This call opens a closed ${context} before evaluating; if it closed again first, open it as a tab (extension_open surface: "${context}", asTab: true) and pass its targetId.${sidebarWords} extension_dom_snapshot with listTargets: true lists what is open.`,
     });
   }
 

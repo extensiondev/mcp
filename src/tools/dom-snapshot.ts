@@ -63,6 +63,7 @@ import {
 import { resolveExtensionId, surfaceDocument } from "./open";
 import { extensionPageKind } from "../lib/extension-page-kind";
 import { readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
+import { readSurfaceTargets, wantedWords } from "../lib/surface-targets";
 import { listBridgeTabs, matchTabsByUrl } from "../lib/bridge-tabs";
 import { lacksScriptingOnMv3, readGeckoTabWithoutScripting } from "../lib/gecko-no-scripting";
 import { ELEMENT_LIST_CAP, ELEMENT_LIST_FUNCTION, ELEMENTS_INCLUDE_NOTE } from "../lib/element-list";
@@ -441,6 +442,45 @@ async function snapshotByTargetId(
   return snapshotRead(schema.name, outcome.value, { targetId, url: target.url }, "cdp", warnings, targetConsole(args.projectPath, browser, target.url, consoleCount));
 }
 
+async function snapshotDevtoolsPanel(args: SnapshotArgs, consoleCount?: number): Promise<string> {
+  const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+  const document = surfaceDocument(args.projectPath, browser, "devtools");
+  const extensionId = document ? await resolveExtensionId(args.projectPath, browser) : null;
+
+  if (!document || !extensionId) {
+    return envelope({
+      ok: false,
+      command: schema.name,
+      status: document ? "no-extension-id" : "no-surface",
+      error: document
+        ? { code: "E_NO_EXTENSION_ID", name: "NoExtensionId", message: "Could not resolve the extension id from the live session's CDP targets." }
+        : { code: "E_NO_SURFACE_DOCUMENT", name: "NoSurfaceDocument", message: "This extension declares no devtools: nothing in its manifest sets devtools_page, so there is no DevTools panel to read." },
+      hint: document ? "Confirm the session is ready (extension_wait), then retry." : "To add one, set devtools_page in the manifest and rebuild.",
+    });
+  }
+
+  const cdp = await cdpPortOrError(args.projectPath, browser, "context: \"devtools\"", args.timeout);
+  if ("error" in cdp) return cdp.error;
+
+  const read = await readSurfaceTargets(cdp.port, { projectPath: args.projectPath, browser, surface: "devtools" }, `chrome-extension://${extensionId}/${document}`);
+  if ("unreadable" in read) return snapshotFailed(`Could not list page targets: ${read.unreadable}`);
+
+  const panel = read.targets[0];
+
+  if (!panel) {
+    return envelope({
+      ok: false,
+      command: schema.name,
+      status: "no-target",
+      error: { code: "E_NO_TARGET", name: "NoTarget", message: `No open page at ${wantedWords(read.wanted)}, so there is nothing to snapshot.` },
+      value: { wanted: read.wanted },
+      hint: read.noTargetHint ?? 'Open the panel with extension_open surface: "devtools", then call the same tool again.',
+    });
+  }
+
+  return snapshotByTargetId(args, browser, panel.targetId, [read.note], consoleCount);
+}
+
 async function cdpPortOrError(
   projectPath: string,
   browser: string,
@@ -636,6 +676,8 @@ async function snapshot(
 
     return snapshotByTargetId(args, browser, args.targetId, [], withConsole);
   }
+
+  if (args.context === "devtools" && isChromiumFamily(resolveSessionBrowser(args.projectPath, args.browser).browser)) return snapshotDevtoolsPanel(args, withConsole);
 
   let targetUrl = args.url;
   let targetTab = args.tab;
