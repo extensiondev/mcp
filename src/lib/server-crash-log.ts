@@ -96,12 +96,24 @@ function readRecords(file: string): ServerLogRecord[] {
   return records;
 }
 
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException)?.code === "EPERM";
+  }
+}
+
 export function readLastServerExit(
   currentPid: number = process.pid,
   file: string = serverLogPath(),
 ): LastServerExit | null {
-  const records = readRecords(file).filter((record) => record.pid !== currentPid);
-  const last = records[records.length - 1];
+  const all = readRecords(file);
+  const ownStart = all.find((record) => record.pid === currentPid && record.kind === "start");
+  const records = all.filter((record) => record.pid !== currentPid && !(ownStart && record.at > ownStart.at));
+  const last = [...records].reverse().find((record) => record.kind === "exit" || !pidAlive(record.pid));
   if (!last) return null;
 
   if (last.kind === "exit") {

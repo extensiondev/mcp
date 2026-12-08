@@ -19,8 +19,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { installCrashGuard, type CrashGuard } from "../lib/server-crash-guard";
 import {
   appendServerLog,
+  readLastServerExit,
   SERVER_LOG_CAP_BYTES,
   SERVER_LOG_KEPT_BYTES,
+  SERVER_LOG_NAME,
   serverLogPath,
   type ServerLogRecord,
 } from "../lib/server-crash-log";
@@ -166,6 +168,19 @@ describe("the server records why it failed and keeps serving", () => {
     expect(fs.statSync(file).size).toBeLessThanOrEqual(SERVER_LOG_KEPT_BYTES + 2_000);
     expect(records().length).toBeLessThan(written / 3);
     expect(records().slice(-1)[0]?.reason).toBe("newest");
+  });
+
+  it("never names a sibling server that is still running, or one that started after this one, as the previous server", () => {
+    const file = path.join(tmp("mcp-crash-log-siblings-"), SERVER_LOG_NAME);
+    const record = (pid: number, at: string, kind: "start" | "exit" = "start") => appendServerLog({ at, kind, reason: kind === "exit" ? "received SIGTERM" : "started", pid, version: "12.2.0", uptimeSeconds: 0 }, file);
+
+    record(2_000_000_001, "2026-12-07T20:00:00.000Z");
+    record(2_000_000_001, "2026-12-07T20:00:05.000Z", "exit");
+    record(process.ppid, "2026-12-07T20:59:59.000Z");
+    record(4242, "2026-12-07T21:00:00.000Z");
+    record(2_000_000_002, "2026-12-07T21:00:01.000Z");
+
+    expect(readLastServerExit(4242, file)).toMatchObject({ pid: 2_000_000_001, recorded: true, reason: "received SIGTERM" });
   });
 
   it("extension_doctor names the log and the previous server's exit reason", async () => {
