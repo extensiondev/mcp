@@ -30,6 +30,7 @@ import { buildCreateBody, installDirectoryOf, readRef, readRootDirectory, readWo
 import { projectCreateUrl, uploadProjectSource } from "./project-source-upload";
 import { consoleBase, consoleProjectUrl } from "./registry";
 import { bearerFetch } from "./platform-fetch";
+import { ruleDuration } from "./time-rule";
 
 
 const COMMAND = "extension_project_create";
@@ -486,12 +487,12 @@ function refusalHint(code: string, ref: string, retryAfterSeconds?: number, gran
 
   if (code === "RATE_LIMITED") {
     return `${createRateLimitNote()}${
-      retryAfterSeconds ? ` The platform says to wait ${retryAfterSeconds} seconds.` : ""
+      retryAfterSeconds ? ` The platform says to wait ${ruleDuration(retryAfterSeconds * 1000, { sentence: true })}.` : ""
     } ${
       retryAfterSeconds && typeof grantSecondsLeft === "number"
         ? retryAfterSeconds >= grantSecondsLeft
-          ? `The grant has about ${Math.max(0, Math.round(grantSecondsLeft))} s left, so it will have expired by then: the projects not created need a new extension_project_create call, and its approval, after the wait.`
-          : `The grant has about ${Math.round(grantSecondsLeft)} s left, so a call with this deviceCode after the wait can still finish the list.`
+          ? `The grant has ${ruleDuration(Math.max(0, grantSecondsLeft) * 1000, { sentence: true })} left, so it will have expired by then: the projects not created need a new extension_project_create call, and its approval, after the wait.`
+          : `The grant has ${ruleDuration(grantSecondsLeft * 1000, { sentence: true })} left, so a call with this deviceCode after the wait can still finish the list.`
         : "If the grant has expired by then, the projects not created need a new extension_project_create call and its approval."
     }`;
   }

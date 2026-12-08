@@ -9,6 +9,7 @@
 import { spawnSync } from "node:child_process";
 
 import { safariExtensionsPlistPath } from "./safari-extensions-plist";
+import { ruleDuration } from "./time-rule";
 
 export const SAFARI_WEB_EXTENSION_PROTOCOL = "com.apple.Safari.web-extension";
 
@@ -77,7 +78,7 @@ export const safariEnableProbes: SafariEnableProbes = {
   automation: () => {
     const result = run("osascript", ["-e", ACCESSIBILITY_PROBE]);
 
-    if (result.timedOut) return { ok: false, detail: `osascript did not answer within ${PROBE_MS / 1000} s` };
+    if (result.timedOut) return { ok: false, detail: `osascript did not answer within ${ruleDuration(PROBE_MS, { sentence: true })}` };
     if (result.status === 0 && result.stdout.trim()) return { ok: true, detail: "" };
 
     return { ok: false, detail: (result.stderr.trim() || result.stdout.trim()) || `osascript exited ${result.status}` };
@@ -96,7 +97,7 @@ export const safariEnableProbes: SafariEnableProbes = {
     const file = safariExtensionsPlistPath();
     const result = run("plutil", ["-convert", "xml1", "-o", "-", file]);
 
-    if (result.timedOut) return { xml: null, reason: `plutil did not answer within ${PROBE_MS / 1000} s reading ${file}` };
+    if (result.timedOut) return { xml: null, reason: `plutil did not answer within ${ruleDuration(PROBE_MS, { sentence: true })} reading ${file}` };
     if (result.status === 0 && result.stdout.trim()) return { xml: result.stdout, reason: "" };
 
     return { xml: null, reason: `${file} could not be read: ${(result.stderr.trim() || result.stdout.trim()) || `plutil exited ${result.status}`}` };

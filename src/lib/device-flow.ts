@@ -10,6 +10,7 @@ import { requestCredential } from "./credential-scope";
 import { persistTokenResponse } from "./login-flow";
 import { bearerFetch } from "./platform-fetch";
 import { dropTrailing } from "./linear-text";
+import { ruleDuration } from "./time-rule";
 
 import type { StoredCredentials } from "./credentials";
 
@@ -321,7 +322,7 @@ export async function pollDeviceGrant(args: {
         status: res.status,
         message: `Device token poll failed (${res.status}): ${
           typeof data.message === "string" && data.message !== text ? data.message : clipAtWord(text || "no response body", 200)
-        }${res.status === 429 ? ` The platform rate-limited this poll${retryAfter ? ` and asks for ${retryAfter} seconds before the next one` : ""}; the device code is still pending.` : ""}`,
+        }${res.status === 429 ? ` The platform rate-limited this poll${retryAfter ? ` and asks to wait ${/^\d+$/.test(retryAfter) ? ruleDuration(Number(retryAfter) * 1000, { sentence: true }) : `until ${retryAfter}`} before the next one` : ""}; the device code is still pending.` : ""}`,
         ...refusal,
       };
     }

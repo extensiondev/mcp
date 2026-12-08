@@ -158,7 +158,7 @@ describe("a Safari call that finds the background unloaded wakes it once before 
     expect(cli.calls).toHaveLength(2);
     expect(driver.calls).toContain("POST /session/S-1/url");
     expect(driver.url).toBe("https://example.test/");
-    expect(parsed.warnings.join("\n")).toContain("Safari unloads an idle background page about 30 s after its last event");
+    expect(parsed.warnings.join("\n")).toContain("Safari unloads an idle background page 30s after its last event");
     expect(parsed.warnings.join("\n")).toContain("sent the automation window to https://example.test/");
     expect(parsed.warnings.join("\n")).toContain("woke: true");
   });
@@ -186,10 +186,10 @@ describe("a Safari call that finds the background unloaded wakes it once before 
 
     expect(parsed.ok).toBe(false);
     expect(parsed.error.code).toBe("E_CONTROL_UNAVAILABLE");
-    expect(parsed.error.message).toContain("Safari unloads an idle background page about 30 s after its last event, and it comes back on the next extension event, not on its own");
+    expect(parsed.error.message).toContain("Safari unloads an idle background page 30s after its last event, and it comes back on the next extension event, not on its own");
     expect(parsed.error.message).toMatch(/its executor detached at ([A-Z][a-z]{2} \d+(, \d{4})?, )?\d{1,2}:\d{2} (AM|PM) \S+\)/);
     expect(parsed.error.message).toContain("sent the automation window to https://example.test/");
-    expect(parsed.error.message).toContain("had not attached again 400 ms later");
+    expect(parsed.error.message).toContain("had not attached again under 1s later");
     expect(parsed.error.message).toContain("woke: false");
     expect(parsed.error.message).not.toContain("MV3 workers idle out");
     expect(parsed.error.message).not.toContain("reconnect on their own");
@@ -225,7 +225,7 @@ describe("a Safari call that finds the background unloaded wakes it once before 
 
     expect(parsed.ok).toBe(false);
     expect(parsed.command).toBe("extension_storage");
-    expect(parsed.error.message).toContain("Safari unloads an idle background page about 30 s after its last event");
+    expect(parsed.error.message).toContain("Safari unloads an idle background page 30s after its last event");
     expect(parsed.error.message).toContain("records no safaridriver session for this run, so this server has no window to send the extension an event through");
     expect(parsed.error.message).toContain("woke: false");
     expect(parsed.error.message).not.toContain("MV3 workers idle out");

@@ -21,7 +21,7 @@ export const MODIFIERS = ["Alt", "Control", "Meta", "Shift"] as const;
 export type Modifier = (typeof MODIFIERS)[number];
 
 export const HIDDEN_PAGE_WARNING =
-  'The page reports document.visibilityState "hidden" (its window is covered or minimized, or another tab is shown), and Chrome holds pointer moves for a hidden page until the next press or release, or about 5 s, so this call did not wait for them; a hover read at once may still show the old state. extension_open {foreground: true} on this page raises its window.';
+  'The page reports document.visibilityState "hidden" (its window is covered or minimized, or another tab is shown), and Chrome holds pointer moves for a hidden page until the next press or release, or 5s, so this call did not wait for them; a hover read at once may still show the old state. extension_open {foreground: true} on this page raises its window.';
 
 export const HIDDEN_SCROLL_HINT =
   'Show the page with extension_open {foreground: true} on it, then scroll again. Keys do not scroll a hidden page either. To move the box without raising the window, a session started with allowEval: true can run extension_eval with element.scrollBy({top: 200}); that fires scroll events but no wheel event.';

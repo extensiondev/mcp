@@ -25,6 +25,7 @@ import {
   type Observation,
 } from "./element-list";
 import { cutAt } from "./linear-text";
+import { ruleDuration } from "./time-rule";
 
 export type ObserveTarget =
   | { kind: "cdp"; port: number; targetId: string; url: string; label: string; copies?: number }
@@ -314,7 +315,7 @@ export function attachObservation(frame: Record<string, any>, read: ObservationR
   if (!read.observation.settled) {
     addWarning(
       frame,
-      `observation.settled is false: ${read.target.label} was still loading or had finite animations running ${read.waitedMs} ms after the act, so the list may still change. Read it again with ${snapshotCallFor(read.target, context)}.`,
+      `observation.settled is false: ${read.target.label} was still loading or had finite animations running ${ruleDuration(read.waitedMs, { sentence: true })} after the act, so the list may still change. Read it again with ${snapshotCallFor(read.target, context)}.`,
     );
   }
 }

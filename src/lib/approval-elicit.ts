@@ -19,6 +19,7 @@ import { HANDED_WAIT_SECONDS_DEFAULT, outcomeClock, underWaitDeadline, waitBound
 import { isRow, text } from "./row";
 import { TOOL_POLICY } from "./tool-policy";
 import { fenceUntrusted } from "./untrusted-fence";
+import { ruleDuration } from "./time-rule";
 
 import type { RebuiltCall, ToolFrame } from "./server-reload";
 
@@ -201,7 +202,7 @@ export function withHandedApproval(frame: ToolFrame, approvalId: string, heldSec
   const value = isRow(envelope.value) ? envelope.value : {};
   const said = isRow(value.approval) ? value.approval : {};
   const by = text(said.approvedBy);
-  const sentence = `This call handed the client the approval page for ${approvalId}, the client held it for ${heldSeconds} s, and the act ran once that approval read approved${by ? ` by ${by}` : ""}. extension_approvals_read {action: "status", approvalId: "${approvalId}"} reads it.`;
+  const sentence = `This call handed the client the approval page for ${approvalId}, the client held it for ${ruleDuration(heldSeconds * 1000, { sentence: true })}, and the act ran once that approval read approved${by ? ` by ${by}` : ""}. extension_approvals_read {action: "status", approvalId: "${approvalId}"} reads it.`;
   const plain = reframed({
     ...envelope,
     value: { ...value, approval: { ...said, approvalId, given: HANDED, clientHeldSeconds: heldSeconds } },

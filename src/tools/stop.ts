@@ -54,6 +54,7 @@ import { describeGroups, groupByProject, onlyLiveSession, startedByThisServer } 
 import { killWindowsTree } from "../lib/exec";
 import { describeGuidedWindows, readGuidedWindows, stopGuidedWindow, type GuidedWindowOutcome, type GuidedWindowRead } from "../lib/guided-windows";
 import { trackUrl } from "../lib/track-url";
+import { ruleDuration } from "../lib/time-rule";
 
 import type { SessionGroup } from "../lib/only-live-session";
 import type { ProcessInfo, ReadyContract } from "../lib/types";
@@ -574,7 +575,7 @@ export async function stopOne(
     let detail: string;
 
     if (unconfirmed.length) {
-      detail = `No dev pid on record. Killed orphaned session process(es), found by a command line that names this project's engine or its managed profile, but ${unconfirmed.length} still report alive 250 ms later (pids ${unconfirmed.join(", ")})${reaped.length ? `; ${reaped.length} confirmed gone` : ""}.`;
+      detail = `No dev pid on record. Killed orphaned session process(es), found by a command line that names this project's engine or its managed profile, but ${unconfirmed.length} still report alive ${ruleDuration(250, { sentence: true })} later (pids ${unconfirmed.join(", ")})${reaped.length ? `; ${reaped.length} confirmed gone` : ""}.`;
     } else if (reaped.length) {
       detail = `No dev pid on record, but reaped ${reaped.length} orphaned session process(es), found by a command line that names this project's engine or its managed profile, each confirmed gone.`;
     } else {

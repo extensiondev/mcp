@@ -9,6 +9,7 @@
 import { envelope } from "./envelope";
 import { BUNDLE_ID_PATTERN, isSafariTarget } from "./safari-dev-options";
 import { lastRecordedSigningIdentity } from "./safari-signing";
+import { ruleDuration } from "./time-rule";
 
 export const BUILD_BUDGET_MS = 180_000;
 export const SAFARI_BUILD_BUDGET_MS = 1_200_000;
@@ -132,26 +133,25 @@ export function buildBudgetMs(browser: string): number {
 }
 
 export function buildTimeoutWords(browser: string, budgetMs: number, signal: string | null | undefined, downloading: string | null = null): { message: string; hint: string } {
-  const seconds = Math.round(budgetMs / 1000);
 
   if (downloading) {
     return {
-      message: `This server stopped the build after ${budgetMs} ms (${signal ?? "a signal"}) while npx was still downloading this server's engine ${downloading}, its first run on this machine: the engine never started, so nothing was built and nothing failed.`,
-      hint: `This tool's budget for the ${browser} build is ${seconds} s. What npx downloaded stays in the npm cache, so call extension_build again with the same arguments: the download picks up from there and the build runs once it lands.`,
+      message: `This server stopped the build after ${ruleDuration(budgetMs, { sentence: true })} (${signal ?? "a signal"}) while npx was still downloading this server's engine ${downloading}, its first run on this machine: the engine never started, so nothing was built and nothing failed.`,
+      hint: `This tool's budget for the ${browser} build is ${ruleDuration(budgetMs, { sentence: true })}. What npx downloaded stays in the npm cache, so call extension_build again with the same arguments: the download picks up from there and the build runs once it lands.`,
     };
   }
 
   if (isSafariTarget(browser)) {
     return {
       message:
-        `This server stopped the Safari build after ${budgetMs} ms (${signal ?? "a signal"}); the engine and xcodebuild did not fail, they ran out of the time this server gave them. ` +
+        `This server stopped the Safari build after ${ruleDuration(budgetMs, { sentence: true })} (${signal ?? "a signal"}); the engine and xcodebuild did not fail, they ran out of the time this server gave them. ` +
         "Any \"BUILD INTERRUPTED\" or \"Build failed\" line in the output is xcodebuild and the engine reporting that stop, not a compile error.",
-      hint: `A Safari build gets ${seconds} s here, sized for a first (cold) Xcode run that compiles its module caches. Check for a still-running xcodebuild before retrying; a retry that races it writes the same app twice.`,
+      hint: `A Safari build gets ${ruleDuration(budgetMs, { sentence: true })} here, sized for a first (cold) Xcode run that compiles its module caches. Check for a still-running xcodebuild before retrying; a retry that races it writes the same app twice.`,
     };
   }
 
   return {
-    message: `This server stopped the build after ${budgetMs} ms (${signal ?? "a signal"}); the engine did not fail, it ran out of the time it was given. A first build that installs dependencies can take longer than that, and the engine process may still be running.`,
-    hint: `This tool's budget for the ${browser} build is ${seconds} s. Check for a still-running extension build process (it may finish on its own) before retrying; a retry that races it writes the same dist twice.`,
+    message: `This server stopped the build after ${ruleDuration(budgetMs, { sentence: true })} (${signal ?? "a signal"}); the engine did not fail, it ran out of the time it was given. A first build that installs dependencies can take longer than that, and the engine process may still be running.`,
+    hint: `This tool's budget for the ${browser} build is ${ruleDuration(budgetMs, { sentence: true })}. Check for a still-running extension build process (it may finish on its own) before retrying; a retry that races it writes the same dist twice.`,
   };
 }

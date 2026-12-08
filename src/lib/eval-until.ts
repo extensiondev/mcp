@@ -9,6 +9,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { envelope, type EnvelopeError } from "./envelope";
+import { ruleDuration } from "./time-rule";
 
 export interface EvalUntil {
   timeoutMs?: number;
@@ -156,7 +157,7 @@ export async function evalUntilTruthy(
     status: "timeout",
     error: {
       code: "E_WAIT_TIMEOUT",
-      message: `The expression did not evaluate truthy in ${polls} poll${polls === 1 ? "" : "s"} over ${Date.now() - start} ms.`,
+      message: `The expression did not evaluate truthy in ${polls} poll${polls === 1 ? "" : "s"} over ${ruleDuration(Date.now() - start, { sentence: true })}.`,
     },
     value: { lastResult, lastStatus, ...(lastError ? { lastError } : {}), polls, budgetMs, intervalMs, elapsedMs: Date.now() - start },
     warnings,

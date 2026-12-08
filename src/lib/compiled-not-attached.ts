@@ -21,6 +21,7 @@ import { browserProfileRootDir } from "./session-paths";
 import { sessionPorts } from "./session-ports";
 import { dropTrailing } from "./linear-text";
 import { readUnpackedRefusal, unpackedRefusalLifted, unpackedRefusalSays, unpackedRefusalWayOut } from "./unpacked-refusal";
+import { ruleDuration } from "./time-rule";
 
 import type { ExecutorRecovery } from "./executor-recovery";
 import type { UnpackedRefusal } from "./unpacked-refusal";
@@ -323,7 +324,7 @@ export async function compiledNotAttachedAnswer(
     status: "compiled-not-attached",
     error: {
       code: "E_NOT_ATTACHED",
-      message: `The extension compiled, but the runtime executor never attached within this call's ${ctx.budgetMs}ms budget. The build is fine; the browser side is not connected, so extension_eval/storage/reload/open will fail with "no executor connected"${undiagnosed}.${observed.failedLegSays ? ` Read here instead: ${observed.failedLegSays}` : ""}${ctx.recovery ? ` ${ctx.recovery.say}` : ""} ${REBUILD_NOT_REACHING_NOTE}`,
+      message: `The extension compiled, but the runtime executor never attached within this call's ${ruleDuration(ctx.budgetMs, { sentence: true })} budget. The build is fine; the browser side is not connected, so extension_eval/storage/reload/open will fail with "no executor connected"${undiagnosed}.${observed.failedLegSays ? ` Read here instead: ${observed.failedLegSays}` : ""}${ctx.recovery ? ` ${ctx.recovery.say}` : ""} ${REBUILD_NOT_REACHING_NOTE}`,
     },
     value: {
       compiled: true,
@@ -379,7 +380,7 @@ function refusalNextStep(refusal: UnpackedRefusal, ctx: NotAttachedContext): Rec
 }
 
 function answeredAtOnce(contract: ReadyContract): string {
-  const waited = typeof contract.browserUpNotAttachedWaitMs === "number" ? ` after waiting ${Math.round(contract.browserUpNotAttachedWaitMs / 1000)} s` : "";
+  const waited = typeof contract.browserUpNotAttachedWaitMs === "number" ? ` after waiting ${ruleDuration(contract.browserUpNotAttachedWaitMs, { sentence: true })}` : "";
 
   return `This answer comes at once, not at the end of the budget, because the dev server already stamped this diagnosis into ready.json${waited}.`;
 }

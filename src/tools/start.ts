@@ -114,7 +114,7 @@ export const schema = {
         type: "boolean",
         default: true,
         description:
-          "Wait up to 45 s; false: call extension_wait.",
+          "Wait up to 45s; false: call extension_wait.",
       },
       ...IDLE_MINUTES_SCHEMA,
       ...LAUNCH_FLAG_SCHEMA,

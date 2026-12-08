@@ -490,7 +490,7 @@ describe("resolving what an act touched to a page the debug port can read", () =
     expect(frame.warnings).toEqual([]);
 
     attachObservation(frame, { observation: { ...observation, settled: false }, waitedMs: 1_500, target }, "popup");
-    expect(frame.warnings[0]).toMatch(/observation\.settled is false: the popup was still loading or had finite animations running 1500 ms after the act/);
+    expect(frame.warnings[0]).toMatch(/observation\.settled is false: the popup was still loading or had finite animations running 1s after the act/);
     expect(frame.warnings[0]).toContain('extension_dom_snapshot {targetId: "pop", include: ["elements"]}');
 
     const scalar: Record<string, any> = { ok: true, value: 5, warnings: [] };

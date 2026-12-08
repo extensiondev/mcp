@@ -188,10 +188,10 @@ describe("401: extension_start isolated runs a throwaway session beside the pers
     const custom = JSON.parse(await start.handler({ wait: false, projectPath: source, isolated: true, idleMinutes: 2 }));
 
     expect(shown.value.idleMinutes).toBe(30);
-    expect(shown.hint).toContain("ends itself after 30 minutes");
+    expect(shown.hint).toContain("ends itself after 30m");
     expect(fs.existsSync(idleRecordPath(shown.value.isolated.projectPath, "chrome"))).toBe(true);
     expect(custom.value.idleMinutes).toBe(2);
-    expect(custom.hint).toContain("ends itself after 2 minutes");
+    expect(custom.hint).toContain("ends itself after 2m");
   });
 
   it("refuses the arguments that cannot go with isolated before building anything", async () => {

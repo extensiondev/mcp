@@ -128,7 +128,7 @@ describe("ledger 254: an approval still waiting is waited for inside a call that
     expect(calls).toHaveLength(2);
     expect(calls[1]?.waitSeconds).toBe(270);
     expect(out.value.approvalWaitedSeconds).toBe(30);
-    expect(out.hint).toContain("waited 30 s for the approval, then went on once it was decided");
+    expect(out.hint).toContain("waited 30s for the approval, then went on once it was decided");
   });
 
   it("answers approval-pending only when the bound passes, saying how long it waited", async () => {
@@ -140,7 +140,7 @@ describe("ledger 254: an approval still waiting is waited for inside a call that
     expect(calls).toHaveLength(1);
     expect(polls).toHaveLength(5);
     expect(out.value.approvalWaitedSeconds).toBe(45);
-    expect(out.hint).toContain("waited 45 s for the approval, which nobody has decided yet");
+    expect(out.hint).toContain("waited 45s for the approval, which nobody has decided yet");
   });
 
   it("treats a poll the platform did not answer as a miss and keeps waiting, then runs the act once granted", async () => {
@@ -181,8 +181,8 @@ describe("ledger 254: an approval still waiting is waited for inside a call that
     expect(calls).toHaveLength(1);
     expect(polls).toHaveLength(5);
     expect(out.value.approvalWaitedSeconds).toBe(45);
-    expect(out.value.readProblem).toBe(`${API}/api/cli/approvals/${APPROVAL_ID} answered 503; 5 reads of the approval missed over 45 s`);
-    expect(out.hint).toContain("waited 45 s for the approval, which nobody has decided yet; the approval itself could not always be read (");
+    expect(out.value.readProblem).toBe(`${API}/api/cli/approvals/${APPROVAL_ID} answered 503; 5 reads of the approval missed over 45s`);
+    expect(out.hint).toContain("waited 45s for the approval, which nobody has decided yet; the approval itself could not always be read (");
   });
 
   it("ledger 1322: says one wait with the real length when the answer it wraps already said its own", async () => {
@@ -203,7 +203,7 @@ describe("ledger 254: an approval still waiting is waited for inside a call that
 
     expect(out.status).toBe("approval-pending");
     expect(out.value.approvalWaitedSeconds).toBe(600);
-    expect(out.hint.match(/This call waited \d+ s for the approval/g)).toEqual(["This call waited 600 s for the approval"]);
+    expect(out.hint.match(/This call waited \S+(?: \d+s)? for the approval/g)).toEqual(["This call waited 10m for the approval"]);
   });
 
   it("answers at once, polling nothing, when the call names no waitSeconds", async () => {

@@ -31,6 +31,7 @@ import { renderableContentScripts, renderableSurfaces, soleLinkSurface } from ".
 import { dropTrailing } from "../lib/linear-text";
 import { jsonReadFailure } from "../lib/manifest-path";
 import { THEME_EDITOR_NOTE, carriesTheme, themeEditorUrl } from "../lib/theme-editor-link";
+import { ruleDuration } from "../lib/time-rule";
 
 import type { uploadPreview } from "../lib/preview-upload";
 import type { recordSharedPreview } from "../lib/share-record";
@@ -452,10 +453,6 @@ function localLinkOf(address: string, fragment: string, options: PreviewLinkOpti
   return `${LOCAL_BUILD_ORIGIN}${view}${local.slice(local.indexOf("?"))}#${fragment}`;
 }
 
-function minutes(ms: number): number {
-  return Math.round(ms / 60_000);
-}
-
 async function servedLocally(
   args: PreviewWebArgs,
   local: PreviewWebLocal,
@@ -511,7 +508,7 @@ async function servedLocally(
         localLinkNeeds: "localLink opens once, in a browser on this machine, so to anyone else it is a dead link.",
       },
     },
-    hint: `Open localLink in a browser on this machine. ${SURFACE.label} reads this build from a server on 127.0.0.1 that answers only that page; nothing is uploaded. The link opens once and goes dead after ${minutes(LOCAL_BUILD_LIMITS.keyMs)} minutes unused, and the server stops ${minutes(LOCAL_BUILD_LIMITS.idleMs)} minutes after the page stops reading or ${minutes(LOCAL_BUILD_LIMITS.lifeMs)} minutes after it started. For a fresh link call again; for a link anyone can open pass share:true.${leftOutNote(server.leftOut)}`,
+    hint: `Open localLink in a browser on this machine. ${SURFACE.label} reads this build from a server on 127.0.0.1 that answers only that page; nothing is uploaded. The link opens once and goes dead after ${ruleDuration(LOCAL_BUILD_LIMITS.keyMs, { sentence: true })} unused, and the server stops ${ruleDuration(LOCAL_BUILD_LIMITS.idleMs, { sentence: true })} after the page stops reading or ${ruleDuration(LOCAL_BUILD_LIMITS.lifeMs, { sentence: true })} after it started. For a fresh link call again; for a link anyone can open pass share:true.${leftOutNote(server.leftOut)}`,
     warnings,
   });
 }

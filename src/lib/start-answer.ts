@@ -15,6 +15,7 @@ import { waitCall } from "./production-receipt";
 import { idleSentence } from "./session-idle";
 import { START_WAIT_BUDGET_MS } from "./start-landing";
 import { handler as waitHandler } from "../tools/wait";
+import { ruleDuration } from "./time-rule";
 
 import type { ChildProcess } from "node:child_process";
 import type { ProductionLaunchEvidence } from "./production-launch";
@@ -189,7 +190,7 @@ function waitSaid(hint: string, facts: StartFacts): string {
 
 function landedAnswer(facts: StartFacts, frame: WaitFrame): string {
   const value = frame.value ?? {};
-  const elapsed = typeof value.elapsedMs === "number" ? `${value.elapsedMs} ms` : "the wait";
+  const elapsed = typeof value.elapsedMs === "number" ? ruleDuration(value.elapsedMs, { sentence: true }) : "the wait";
   const loaded = frame.status === "ready" || value.extensionLoaded === true;
   const lead = loaded
     ? `The build landed and ${facts.browser} loaded the extension within ${elapsed} of the spawn, so no extension_wait is needed.`
@@ -223,7 +224,7 @@ function engineState(facts: StartFacts): string {
 function failedAnswer(facts: StartFacts, frame: WaitFrame): string {
   const error = frame.error ?? {
     code: "E_CONTRACT_ERROR",
-    message: `The ${facts.verb} process was alive 5 s after spawn, but the wait for the build answered ${frame.status ?? "nothing"}.`,
+    message: `The ${facts.verb} process was alive 5s after spawn, but the wait for the build answered ${frame.status ?? "nothing"}.`,
   };
   const said = String(error.message ?? "").replace(/\.\s*$/, "");
 
@@ -256,7 +257,7 @@ function launchFailedAnswer(facts: StartFacts, exit: EngineExit): string {
     status: "launch-failed",
     error: {
       code: "E_SESSION_EXITED",
-      message: `The engine's ${facts.verb} process was alive 5 s after spawn and then exited (${how}) before ${facts.browser} ran the extension, so no session is running.${said}`,
+      message: `The engine's ${facts.verb} process was alive 5s after spawn and then exited (${how}) before ${facts.browser} ran the extension, so no session is running.${said}`,
     },
     value: {
       ...sessionValue(facts),
@@ -279,11 +280,11 @@ export function startAnswer(facts: StartFacts): string {
   if (engineExit) return launchFailedAnswer(facts, engineExit);
   if (landing?.kind === "landed") return landedAnswer(facts, landing.frame);
 
-  const alive = `The engine's ${facts.verb} process was alive 5 s after spawn and`;
+  const alive = `The engine's ${facts.verb} process was alive 5s after spawn and`;
   const lead =
     landing === null
       ? alive
-      : `${alive} the build had not landed ${waitedOut(landing.frame).budgetMs} ms later (${String(landing.frame.error?.message ?? "no ready contract was observed")}). Call ${waitCall(facts.projectPath, facts.browser)} to keep waiting on the same contract, or pass wait: false to skip this wait. Meanwhile`;
+      : `${alive} the build had not landed ${ruleDuration(Number(waitedOut(landing.frame).budgetMs), { sentence: true })} later (${String(landing.frame.error?.message ?? "no ready contract was observed")}). Call ${waitCall(facts.projectPath, facts.browser)} to keep waiting on the same contract, or pass wait: false to skip this wait. Meanwhile`;
 
   return envelope({
     ok: true,
@@ -291,7 +292,7 @@ export function startAnswer(facts: StartFacts): string {
     status: "started",
     value: {
       ...sessionValue(facts),
-      observed: "the engine process was alive 5 s after it was spawned",
+      observed: "the engine process was alive 5s after it was spawned",
       ...facts.launch,
       ...(landing ? { waited: waitedOut(landing.frame) } : {}),
     },

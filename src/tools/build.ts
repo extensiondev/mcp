@@ -71,6 +71,7 @@ import { isWasmPolicyLine } from "../lib/wasm-policy";
 import { reviewCoverageNotes, reviewDistReport, reviewRiskPointer, storeMdLine, wasmGrantLine } from "../lib/store-review";
 import { dropTrailing } from "../lib/linear-text";
 import { reportProgress } from "../lib/call-progress";
+import { ruleDuration } from "../lib/time-rule";
 
 const COMMAND = "extension_build";
 const DEV_SESSION_OWNS_THE_DIST = "E_DEV_SESSION_DIST_SHARED" as const;
@@ -1062,7 +1063,7 @@ export async function handler(args: {
     );
     const dependenciesInstalled = !modulesBefore && fs.existsSync(modulesDir);
     const dependenciesNote = dependenciesInstalled
-      ? ` The engine installed the project's dependencies first (${path.dirname(modulesDir)} had no node_modules), which is most of this build's ${Math.round(duration / 1000)} s; the next build skips that.`
+      ? ` The engine installed the project's dependencies first (${path.dirname(modulesDir)} had no node_modules), which is most of this build's ${ruleDuration(duration, { sentence: true })}; the next build skips that.`
       : "";
     const isValidatorDeclarationLine = (line: string): boolean =>
       line.includes("no browser_specific_settings.gecko.data_collection_permissions");

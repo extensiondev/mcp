@@ -213,7 +213,7 @@ describe("a background reload waits for the contract to show the executor back",
     expect(out.value.reattachedMs).toBeGreaterThanOrEqual(40);
     expect(out.value.reattachedMs).toBeLessThan(5_000);
     expect(out.hint).toContain("detached at 2026-10-07T12:00:01.000Z and attached again");
-    expect(out.hint).toContain("ms after the engine answered reloading");
+    expect(out.hint).toMatch(/attached again (under 1s|\d+s) after the engine answered reloading/);
     expect(out.warnings).toEqual([]);
   });
 
@@ -229,7 +229,7 @@ describe("a background reload waits for the contract to show the executor back",
 
     expect(out.value.reattached).toBe(true);
     expect(out.value.detachedAt).toBeUndefined();
-    expect(out.hint).toMatch(/^ready.json stamped the executor attached again \d+ ms after/);
+    expect(out.hint).toMatch(/^ready.json stamped the executor attached again (under 1s|\d+s) after/);
   });
 
   it("dates the reattach when it was seen, not by the contract ts the engine leaves at the first attach", async () => {

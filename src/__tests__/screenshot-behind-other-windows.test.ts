@@ -271,8 +271,8 @@ describe("extension_screenshot captures the shown tab of a window behind other w
     const result = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: PAGE.id, timeout: 4_600 }));
 
     expect(result.status).toBe("capture-timeout");
-    expect(result.error.message).toContain("did not answer within 4600ms in all (4000ms, then 600ms");
-    expect(result.error.message).not.toContain("(4000ms)");
+    expect(result.error.message).toContain("did not answer within 4s in all (4s, then under 1s");
+    expect(result.error.message).not.toContain("(4s)");
     expect((chrome?.commands ?? []).filter((c) => c.method === "Page.captureScreenshot")).toHaveLength(2);
     expect(result.hint).toContain("on another macOS Space");
     expect(result.hint).toContain("the browser reports its window as normal");
@@ -309,7 +309,7 @@ describe("extension_screenshot captures the shown tab of a window behind other w
     const result = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: PAGE.id, timeout: 1_500 }));
 
     expect(result.status).toBe("capture-timeout");
-    expect(result.error.message).toContain("(1500ms)");
+    expect(result.error.message).toContain("(1s)");
     expect((chrome?.commands ?? []).filter((c) => c.method === "Page.captureScreenshot")).toHaveLength(1);
   }, 30_000);
 });

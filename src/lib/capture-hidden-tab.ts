@@ -12,6 +12,7 @@ import { extensionPageKind } from "./extension-page-kind";
 import { scriptLiteral } from "./script-literal";
 import { foregroundedRecently } from "./tab-foreground";
 import { tabsWorker, windowOf } from "./tab-switch-worker";
+import { ruleDuration } from "./time-rule";
 
 export const ANIMATION_SETTLE_MS = 2_000;
 
@@ -196,6 +197,6 @@ export function hiddenTabSentence(state: HiddenTab | undefined): string | null {
   }
 
   return `The page was a hidden tab, where the browser pauses CSS animations, requestAnimationFrame and timers, so this tool made it the shown tab of its window for the capture, ${
-    state.animationsFinished ? "let its running animations finish" : `waited ${ANIMATION_SETTLE_MS} ms for its running animations (some were still running)`
+    state.animationsFinished ? "let its running animations finish" : `waited ${ruleDuration(ANIMATION_SETTLE_MS, { sentence: true })} for its running animations (some were still running)`
   }, and ${state.restored ? "switched back" : "could NOT switch back to the tab shown before"}; it never brought the window forward or took the keyboard.`;
 }

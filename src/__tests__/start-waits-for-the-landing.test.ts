@@ -190,7 +190,7 @@ describe("extension_start waits for the build and the browser the way extension_
       waited: { status: "landed", budgetMs: 45_000, elapsedMs: 0 },
     });
 
-    expect(result.hint).toMatch(/^The build landed and chrome loaded the extension within 0 ms of the spawn, so no extension_wait is needed\./);
+    expect(result.hint).toMatch(/^The build landed and chrome loaded the extension within under 1s of the spawn, so no extension_wait is needed\./);
     expect(result.hint).toMatch(/This is an extension_start session/);
     expect(result.hint).toMatch(/extension_stop/);
   });
@@ -202,7 +202,7 @@ describe("extension_start waits for the build and the browser the way extension_
         ok: false,
         command: "extension_wait",
         status: "timeout",
-        error: { code: "E_WAIT_TIMEOUT", message: "Not ready after 45000ms this call: no ready contract was observed." },
+        error: { code: "E_WAIT_TIMEOUT", message: "Not ready after 45s this call: no ready contract was observed." },
         value: { compiled: false, browserAttached: false, budgetMs: 45_000, elapsedMs: 45_000 },
       });
 
@@ -212,7 +212,7 @@ describe("extension_start waits for the build and the browser the way extension_
     expect(result.status).toBe("started");
     expect(result.value.pid).toBe(ENGINE_PID);
     expect(result.value.waited).toEqual({ status: "timeout", budgetMs: 45_000, elapsedMs: 45_000 });
-    expect(result.hint).toMatch(/the build had not landed 45000 ms later \(Not ready after 45000ms this call/);
+    expect(result.hint).toMatch(/the build had not landed 45s later \(Not ready after 45s this call/);
     expect(result.hint).toContain(`extension_wait {projectPath: ${JSON.stringify(live.project)}, browser: "chrome"}`);
     expect(result.hint).toMatch(/pass wait: false to skip this wait/);
   });
@@ -244,7 +244,7 @@ describe("extension_start waits for the build and the browser the way extension_
     expect(live.waitCalls).toEqual([]);
     expect(result.status).toBe("started");
     expect(result.value.waited).toBeUndefined();
-    expect(result.hint).toMatch(/^The engine's start process was alive 5 s after spawn and/);
+    expect(result.hint).toMatch(/^The engine's start process was alive 5s after spawn and/);
   });
 
   it("refuses as launch-failed, never ok, when the engine exits during the wait, and quotes its last output without the stack", async () => {
@@ -258,7 +258,7 @@ describe("extension_start waits for the build and the browser the way extension_
     expect(result.status).toBe("launch-failed");
     expect(result.error.code).toBe("E_SESSION_EXITED");
     expect(result.error.message).toBe(
-      "The engine's preview process was alive 5 s after spawn and then exited (exit code 1) before chrome ran the extension, so no session is running. Its last output: npm notice run npx | Error: Cannot copy /tmp/run/extension/ to a subdirectory of self /tmp/run/extension/dist/extension-js/chrome/controlled",
+      "The engine's preview process was alive 5s after spawn and then exited (exit code 1) before chrome ran the extension, so no session is running. Its last output: npm notice run npx | Error: Cannot copy /tmp/run/extension/ to a subdirectory of self /tmp/run/extension/dist/extension-js/chrome/controlled",
     );
 
     expect(result.value).toMatchObject({ pid: ENGINE_PID, verb: "preview", exitCode: 1, signal: null, waited: { status: "engine-exited", budgetMs: 45_000 } });

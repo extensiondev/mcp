@@ -251,7 +251,7 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at about 120 s."
+          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at 2m."
         },
         {
           "name": "api",
@@ -900,7 +900,7 @@
           "type": "boolean",
           "required": false,
           "default": true,
-          "description": "Wait up to 45 s for ready."
+          "description": "Wait up to 45s for ready."
         },
         {
           "name": "allowEval",
@@ -2118,7 +2118,7 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at about 120 s."
+          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at 2m."
         },
         {
           "name": "login",
@@ -2356,7 +2356,7 @@
           "name": "refresh",
           "type": "array of \"chrome\" | \"edge\" | \"firefox\" | \"safari\"",
           "required": false,
-          "description": "stores: re-read these stores now (once per two minutes)."
+          "description": "stores: re-read these stores now (once per 2m)."
         },
         {
           "name": "waitSeconds",
@@ -2784,7 +2784,7 @@
           "type": "boolean",
           "required": false,
           "default": true,
-          "description": "Wait up to 45 s; false: call extension_wait."
+          "description": "Wait up to 45s; false: call extension_wait."
         },
         {
           "name": "idleMinutes",
@@ -3605,7 +3605,7 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at about 120 s."
+          "description": "With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at 2m."
         },
         {
           "name": "api",

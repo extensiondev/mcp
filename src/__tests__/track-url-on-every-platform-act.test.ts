@@ -237,7 +237,7 @@ describe("every platform act answers the console page that tracks it", () => {
 
   it("tracks a logout on the access-tokens page it names once, and names no page for a token the server no longer accepts", () => {
     const revokeUrl = `${CONSOLE}/acme/widget/project-settings/access-tokens`;
-    const live = envelope({ ok: true, command: "extension_auth", status: "logged-out", value: { cleared: true, removed: ["acme/widget"], remaining: [], revokeUrl }, hint: `Removed the login. The token stays valid server-side until it expires; revoke it now at ${revokeUrl} (takes about a minute to propagate).` });
+    const live = envelope({ ok: true, command: "extension_auth", status: "logged-out", value: { cleared: true, removed: ["acme/widget"], remaining: [], revokeUrl }, hint: `Removed the login. The token stays valid server-side until it expires; revoke it now at ${revokeUrl} (takes 1m to propagate).` });
     const gone = envelope({ ok: true, command: "extension_auth", status: "logged-out", value: { cleared: true, removed: ["acme/widget"], remaining: [], revokeUrl: null, tokenGone: true }, hint: "Removed the login. The server no longer accepts this token, so there is nothing left to revoke." });
     const tracked = JSON.parse(attachTrack("extension_auth", { action: "logout", project: "acme/widget", api: WORLD_API }, live));
     const dead = JSON.parse(attachTrack("extension_auth", { action: "logout", project: "acme/widget", api: WORLD_API }, gone));

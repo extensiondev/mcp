@@ -8,6 +8,8 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
+import { ruleDuration } from "./time-rule";
+
 export const PROGRESS_HEARTBEAT_MS = 5_000;
 
 export type ProgressToken = string | number;
@@ -48,7 +50,7 @@ export async function withCallProgress<T>(
   const started = Date.now();
   const heartbeat = setInterval(() => {
     const seconds = Math.round((Date.now() - started) / 1000);
-    emit(progress, progress.phase ? `${progress.phase} (${seconds} s)` : `Working (${seconds} s)`);
+    emit(progress, progress.phase ? `${progress.phase} (${ruleDuration(seconds * 1000)})` : `Working (${ruleDuration(seconds * 1000)})`);
   }, PROGRESS_HEARTBEAT_MS);
 
   heartbeat.unref?.();

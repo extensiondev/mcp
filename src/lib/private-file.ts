@@ -9,6 +9,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { ruleDuration } from "./time-rule";
+
 export function ensurePrivateDir(file: string): string {
   const dir = path.dirname(file);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -88,7 +90,7 @@ export function withFileLock<T>(file: string, what: string, change: () => T): T 
 
     if (Date.now() >= deadline) {
       throw new Error(
-        `Another process is writing the ${what} at ${file} and did not finish in ${LOCK_WAIT_MS} ms; nothing was stored. Try again.`,
+        `Another process is writing the ${what} at ${file} and did not finish in ${ruleDuration(LOCK_WAIT_MS, { sentence: true })}; nothing was stored. Try again.`,
       );
     }
 

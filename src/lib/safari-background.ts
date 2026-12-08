@@ -21,14 +21,14 @@ import {
   webdriverSessionEnded,
 } from "./webdriver";
 import { cutAt } from "./linear-text";
-import { ruleIsRelative, ruleMoment, ruleRelative } from "./time-rule";
+import { ruleDuration, ruleIsRelative, ruleMoment, ruleRelative } from "./time-rule";
 
 import type { ReadyContract } from "./types";
 
 export const SAFARI_WAKE_WAIT_MS = 8_000;
 
 export const SAFARI_BACKGROUND_UNLOAD =
-  "Safari unloads an idle background page about 30 s after its last event, and it comes back on the next extension event, not on its own";
+  "Safari unloads an idle background page 30s after its last event, and it comes back on the next extension event, not on its own";
 
 export interface SafariWakeOutcome {
   woke: boolean;
@@ -196,7 +196,7 @@ export async function wakeSafariBackground(
   return {
     woke: false,
     attempted: true,
-    how: `${did}, and the executor had not attached${everAttached(before) ? " again" : ""} ${waitMs} ms later`,
+    how: `${did}, and the executor had not attached${everAttached(before) ? " again" : ""} ${ruleDuration(waitMs, { sentence: true })} later`,
     waitedMs: Date.now() - started,
   };
 }
@@ -225,18 +225,18 @@ export function safariNoWindowWakeHint(reason: string | null): string {
     ? `This run has no WebDriver window (${reason})`
     : "ready.json names no safaridriver session for this run";
 
-  return `${why}, so no tool can send the automation window anywhere: extension_open url and extension_eval context "page" drive that same window and refuse the same way. Wake the extension by hand and read within 30 s of it: click its toolbar button, or open a page its content script matches in Safari yourself; extension_wait answers ready once it connects. Restart with extension_dev and replace: true to get a WebDriver window back, since the session asks for one only at launch.`;
+  return `${why}, so no tool can send the automation window anywhere: extension_open url and extension_eval context "page" drive that same window and refuse the same way. Wake the extension by hand and read within 30s of it: click its toolbar button, or open a page its content script matches in Safari yourself; extension_wait answers ready once it connects. Restart with extension_dev and replace: true to get a WebDriver window back, since the session asks for one only at launch.`;
 }
 
 export const SAFARI_NEVER_ATTACHED_HINT =
   'Call extension_wait until it answers ready, then call this tool again; if it stays unattached, the extension_wait answer names what blocks it. extension_eval context "page" with a url needs no background on Safari.';
 
 export function safariBackgroundWakeHint(): string {
-  return 'Wake the extension with an event it listens to and read within 30 s of it: extension_open url with a page its content script matches (the automation window navigates there and the content script\'s first message brings the background back), a page you open in Safari yourself, or a click on its toolbar button. When it connects, ready.json stamps executorAttachedAt again and extension_wait answers ready. extension_eval context "page" with a url needs no background on Safari: it runs over the automation window\'s WebDriver session.';
+  return 'Wake the extension with an event it listens to and read within 30s of it: extension_open url with a page its content script matches (the automation window navigates there and the content script\'s first message brings the background back), a page you open in Safari yourself, or a click on its toolbar button. When it connects, ready.json stamps executorAttachedAt again and extension_wait answers ready. extension_eval context "page" with a url needs no background on Safari: it runs over the automation window\'s WebDriver session.';
 }
 
 function wokeWarning(wake: SafariWakeOutcome): string {
-  return `The extension's background page was unloaded (${SAFARI_BACKGROUND_UNLOAD}); this call ${wake.how}${wake.attempted ? ` and the executor attached again ${wake.waitedMs} ms later` : ""}, then ran again (woke: true).`;
+  return `The extension's background page was unloaded (${SAFARI_BACKGROUND_UNLOAD}); this call ${wake.how}${wake.attempted ? ` and the executor attached again ${ruleDuration(wake.waitedMs, { sentence: true })} later` : ""}, then ran again (woke: true).`;
 }
 
 export async function answerAfterSafariWake(

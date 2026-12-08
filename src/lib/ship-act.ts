@@ -29,6 +29,7 @@ import {
 import { allowanceRefusal, allowanceValue, pricedRefusal } from "./platform-hold";
 import { isRow, text } from "./row";
 import { byHandFields, byHandSentence, offLaneHandOf, offLaneTruthOf } from "./store-act-by-hand";
+import { ruleDuration } from "./time-rule";
 
 import type { ExpiredApproval } from "./approval-verify";
 
@@ -174,7 +175,7 @@ export function shipRefusalHint(code: string, retryAfterSeconds?: number, store 
   const priced = pricedRefusal(code, body);
   if (priced) return priced.hint;
 
-  const wait = retryAfterSeconds ? ` The platform asks for ${retryAfterSeconds} seconds before the next try.` : "";
+  const wait = retryAfterSeconds ? ` The platform asks to wait ${ruleDuration(retryAfterSeconds * 1000, { sentence: true })} before the next try.` : "";
   const drafted = storeDraftHint(code, store);
 
   if (drafted) return drafted;

@@ -516,7 +516,7 @@ describe("ledger 515: a session the agent owns ends itself after an idle time, a
 
     expect(result.status).toBe("started");
     expect(result.value.idleMinutes).toBe(30);
-    expect(result.hint).toContain("ends itself after 30 minutes");
+    expect(result.hint).toContain("ends itself after 30m");
     expect(result.hint).toContain("idleMinutes");
 
     const record = JSON.parse(fs.readFileSync(idleRecordPath(project, "chrome"), "utf8"));
@@ -542,7 +542,7 @@ describe("ledger 515: a session the agent owns ends itself after an idle time, a
     const limited = JSON.parse(await dev.handler({ wait: false, projectPath: project, headless: false, idleMinutes: 5 }));
 
     expect(limited.value.idleMinutes).toBe(5);
-    expect(limited.hint).toContain("ends itself after 5 minutes");
+    expect(limited.hint).toContain("ends itself after 5m");
     expect(JSON.parse(fs.readFileSync(idleRecordPath(project, "chrome"), "utf8")).idleMs).toBe(5 * 60_000);
   });
 
@@ -602,7 +602,7 @@ describe("ledger 515: a session the agent owns ends itself after an idle time, a
 
     expect(answer.ok).toBe(false);
     expect(answer.warnings.join(" ")).toContain(`ended itself at ${ended?.idledOutAt}`);
-    expect(answer.warnings.join(" ")).toContain("no tool call named it for 0.005 minutes");
+    expect(answer.warnings.join(" ")).toContain("no tool call named it for under 1s");
     expect(fs.existsSync(idledOutPath(project, "chrome"))).toBe(false);
   }, 10_000);
 });
@@ -916,7 +916,7 @@ describe("948: extension_dev and extension_start settle the install before they 
     expect(result.value).toMatchObject({ started: false, waitingOn: "dependency-install", installPid: pid, retry: "safe" });
     expect(result.hint).toMatch(
       new RegExp(
-        `^No session was started: the engine an earlier extension_build call left running \\(pid ${pid}\\) is still installing this project's dependencies, and this call waited [0-9.]+ s for it to end\\. Call ${command} again with the same arguments: it waits for this install to end, then starts the session\\. Do not start an install by hand and do not poll the process table; the next call does the waiting\\.$`,
+        `^No session was started: the engine an earlier extension_build call left running \\(pid ${pid}\\) is still installing this project's dependencies, and this call waited (?:under 1s|\\d+[dhms](?: \\d+[hms])?) for it to end\\. Call ${command} again with the same arguments: it waits for this install to end, then starts the session\\. Do not start an install by hand and do not poll the process table; the next call does the waiting\\.$`,
       ),
     );
   }, 20_000);

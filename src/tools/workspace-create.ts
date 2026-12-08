@@ -45,6 +45,7 @@ import {
   waitValue,
   type DeviceWait,
 } from "../lib/device-wait";
+import { ruleDuration } from "../lib/time-rule";
 
 const COMMAND = "extension_workspace_create";
 
@@ -337,7 +338,7 @@ async function finishFromPoll(
         },
         hint: ctx.wait.waiting
           ? `${waitRanOutSentence({ tool: COMMAND, wait: ctx.wait, expiresAt: ctx.expiresAt, extra: SAME_ARGUMENTS })} The approval page is still ${ctx.verificationUri}.`
-          : `Still waiting for approval at ${ctx.verificationUri}; the code lives fifteen minutes from the first call and the approval dies with it. ${resumeWaitSentence(COMMAND, ctx.expiresAt, SAME_ARGUMENTS)}`,
+          : `Still waiting for approval at ${ctx.verificationUri}; the code lives 15m from the first call and the approval dies with it. ${resumeWaitSentence(COMMAND, ctx.expiresAt, SAME_ARGUMENTS)}`,
       });
     }
 
@@ -559,7 +560,7 @@ async function sendCreate(ctx: CreateContext, kept: boolean, keepGrant: () => vo
           ...(kept ? { deviceCode: ctx.deviceCode } : {}),
           nextSteps: [workspaceUrl, `extension_project_create (project: '${ctx.workspace}/<project>', projectPath: '<folder>')`, `extension_project_create (project: '${ctx.workspace}/<project>', repo: '<owner>/<repo>')`],
         },
-        hint: `Open ${workspaceUrl} to see whether the workspace is there; if it is, go on to extension_project_create with project '${ctx.workspace}/<project>'. To keep waiting instead, call ${COMMAND} again with this same deviceCode in about ${waitSeconds} s${kept ? `; the grant stays held until ${heldUntilSentence(ctx.held)}` : ""}.`,
+        hint: `Open ${workspaceUrl} to see whether the workspace is there; if it is, go on to extension_project_create with project '${ctx.workspace}/<project>'. To keep waiting instead, call ${COMMAND} again with this same deviceCode in ${ruleDuration(waitSeconds * 1000, { sentence: true })}${kept ? `; the grant stays held until ${heldUntilSentence(ctx.held)}` : ""}.`,
       });
     }
 
@@ -575,7 +576,7 @@ async function sendCreate(ctx: CreateContext, kept: boolean, keepGrant: () => vo
         ...(kept ? { deviceCode: ctx.deviceCode } : {}),
       },
       hint: kept
-        ? `The platform has been creating workspace ${ctx.workspace} for ${creatingForWords(age.seconds)} (since ${age.startedAtIso}) from the earlier request with this grant, and started nothing new. Call ${COMMAND} again with this same deviceCode and the same arguments in about ${waitSeconds} s to read the outcome; no new approval is needed while the grant lasts (until ${heldUntilSentence(ctx.held)}).`
+        ? `The platform has been creating workspace ${ctx.workspace} for ${creatingForWords(age.seconds)} (since ${age.startedAtIso}) from the earlier request with this grant, and started nothing new. Call ${COMMAND} again with this same deviceCode and the same arguments in ${ruleDuration(waitSeconds * 1000, { sentence: true })} to read the outcome; no new approval is needed while the grant lasts (until ${heldUntilSentence(ctx.held)}).`
         : `The platform is still creating workspace ${ctx.workspace} from an earlier request with this grant, and started nothing new. The grant could not be kept on this machine, so look for ${ctx.workspace} in the console at ${consoleBase(ctx.apiBase)} in a minute.`,
     });
   }

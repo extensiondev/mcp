@@ -41,6 +41,7 @@ import { nextStep, storeLabel } from "./store-connection";
 import { reloadGuidedTools, toolsReloadDriver, type ToolsReload } from "./guided-tools-reload";
 import { resolveToolsExtension, type ToolsExtension } from "./tools-extension";
 import { userCacheDir } from "./user-cache-dir";
+import { ruleDuration } from "./time-rule";
 
 type Args = Record<string, unknown>;
 
@@ -638,7 +639,7 @@ async function guidedAnswer(result: string, args: Args, runtime: GuidedConnectRu
 
   const readFrom = storeAccountsUrl(workspace, api);
   const waitedLine = waited
-    ? `This call waited ${waited.seconds} s, reading ${readFrom} every ${CONNECT_POLL_MS / 1000} s: ${storeName} is ${waited.last}. To read it again without opening anything, call ${readBack(workspace)}.`
+    ? `This call waited ${ruleDuration(waited.seconds * 1000, { sentence: true })}, reading ${readFrom} every ${ruleDuration(CONNECT_POLL_MS)}: ${storeName} is ${waited.last}. To read it again without opening anything, call ${readBack(workspace)}.`
     : `Call ${readBack(workspace)} to read whether ${storeName} is connected, or pass waitSeconds to have this call wait for it.`;
 
   return envelope({

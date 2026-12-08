@@ -72,10 +72,10 @@ export async function readDetachedVerdict(
 }
 
 function suspendRule(browser: string): string {
-  if (isChromiumFamily(browser)) return "Chrome stops an idle MV3 service worker after 30 s";
-  if (isGeckoFamily(browser)) return "Firefox suspends a non-persistent background after 30 s idle";
+  if (isChromiumFamily(browser)) return "Chrome stops an idle MV3 service worker after 30s";
+  if (isGeckoFamily(browser)) return "Firefox suspends a non-persistent background after 30s idle";
 
-  return "Safari suspends a non-persistent background after 30 s idle";
+  return "Safari suspends a non-persistent background after 30s idle";
 }
 
 function backgroundAsleepMessage(

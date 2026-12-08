@@ -13,7 +13,7 @@ export const DEVICE_WAIT_MAX_SECONDS = 900;
 
 export const DEVICE_WAIT_SUGGESTED_SECONDS = 60;
 
-const SHORT_WAIT_REASON = `many clients end a tool call at about 120 s, so keep each wait short and repeat; up to ${DEVICE_WAIT_MAX_SECONDS} is accepted`;
+const SHORT_WAIT_REASON = `many clients end a tool call at 2m, so keep each wait short and repeat; up to ${DEVICE_WAIT_MAX_SECONDS} is accepted`;
 
 const DEVICE_CODE_LIFE_SECONDS = 900;
 
@@ -225,9 +225,9 @@ export function expiredHint(tool: string, extra = ""): string {
 }
 
 export function firstCallWaitWarning(tool: string, bound: number): string {
-  return `waitSeconds applies to the call that carries deviceCode: this first answer carries the link and code so the owner can open them, so it was not held for ${bound} s. Show the link, then call ${tool} again with this deviceCode and waitSeconds to block until the owner approves.`;
+  return `waitSeconds applies to the call that carries deviceCode: this first answer carries the link and code so the owner can open them, so it was not held for ${ruleDuration(bound * 1000, { sentence: true })}. Show the link, then call ${tool} again with this deviceCode and waitSeconds to block until the owner approves.`;
 }
 
 export function deviceWaitDescription(): string {
-  return `With deviceCode, seconds the call blocks for approval (0 to ${DEVICE_WAIT_MAX_SECONDS}); pass ${DEVICE_WAIT_SUGGESTED_SECONDS} to 90 and call again with the same deviceCode while pending, since many clients end a call at about 120 s.`;
+  return `With deviceCode, seconds the call blocks for approval (0 to ${DEVICE_WAIT_MAX_SECONDS}); pass ${DEVICE_WAIT_SUGGESTED_SECONDS} to 90 and call again with the same deviceCode while pending, since many clients end a call at 2m.`;
 }

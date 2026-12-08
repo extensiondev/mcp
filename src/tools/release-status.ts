@@ -35,7 +35,7 @@ export const schema = {
           type: "string",
           enum: ["chrome", "edge", "firefox", "safari"],
         },
-        description: "stores: re-read these stores now (once per two minutes).",
+        description: "stores: re-read these stores now (once per 2m).",
       },
       waitSeconds: waitSecondsInput(`stores: seconds to wait for a submission's review or signing state to change, read every ${STORE_STATE_POLL_MS / 1000} s (with refresh, the check too)`, "0"),
       submissionId: {

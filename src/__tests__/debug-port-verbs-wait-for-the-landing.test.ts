@@ -243,7 +243,7 @@ describe("resolveCdpPort waits for a landing run within the verb's own timeout",
     expect(Date.now() - started).toBeGreaterThanOrEqual(600);
     expect(answer.warnings).toHaveLength(1);
     expect(answer.warnings[0]).toMatch(
-      /^This call waited \d+\.\d s for the chrome extension_start run to land \(its ready\.json read status starting when the call arrived\) before answering\.$/,
+      /^This call waited (?:under 1s|\d+[dhms](?: \d+[hms])?) for the chrome extension_start run to land \(its ready\.json read status starting when the call arrived\) before answering\.$/,
     );
   });
 
@@ -322,7 +322,7 @@ describe("two calls on one session run in the order they arrived", () => {
   const answer = (command: string) => envelope({ ok: true, command, status: "ok", value: null });
   const parsed = (frame: Awaited<ReturnType<ReturnType<typeof createToolDispatcher>>>) => JSON.parse(frame.content[0]?.text ?? "{}");
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-  const waitedLine = /^This call waited \d+ ms for the extension_open call ahead of it on the same session to finish before it ran; calls on one session run in the order they arrive\.$/;
+  const waitedLine = /^This call waited (?:under 1s|\d+[dhms](?: \d+[hms])?) for the extension_open call ahead of it on the same session to finish before it ran; calls on one session run in the order they arrive\.$/;
 
   function sessionTools(finished: string[], openFails = false): ToolModule[] {
     return [

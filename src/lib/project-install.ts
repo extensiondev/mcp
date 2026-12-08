@@ -23,6 +23,7 @@ import { engineProjectRoot, readyContractPath } from "./session-paths";
 import { modulesMissing, startingSession } from "./session-starting";
 import { findWorkspaceMember, isWorkspaceOrRepositoryRoot, lockfileManager, pinnedManager } from "./workspace-member";
 import { reportProgress } from "./call-progress";
+import { ruleDuration } from "./time-rule";
 
 /* @invariant ONE DEPENDENCY INSTALL PER PROJECT AT A TIME, AND EVERY BUILD
  * KNOWS WHEN ONE IS RUNNING. The engine installs a project's dependencies
@@ -653,7 +654,7 @@ export async function settleInstall(
 }
 
 function seconds(ms: number): string {
-  return ms < 1_000 ? `${ms} ms` : `${(ms / 1_000).toFixed(1)} s`;
+  return ruleDuration(ms, { sentence: true });
 }
 
 function installOwnerWords(install: RunningInstall): string {
@@ -675,7 +676,7 @@ export function installRunningHint(command: string, then: string): string {
 export const INSTALL_RUNNING_HINT = installRunningHint("extension_build", "builds");
 
 export function installLeftRunningMessage(browser: string, budgetMs: number, enginePid: number): string {
-  return `The build did not finish in ${budgetMs} ms because the engine is still installing the project's dependencies (pid ${enginePid}). Nothing was stopped: the install keeps running, and the ${browser} build follows it in the same process.`;
+  return `The build did not finish in ${ruleDuration(budgetMs, { sentence: true })} because the engine is still installing the project's dependencies (pid ${enginePid}). Nothing was stopped: the install keeps running, and the ${browser} build follows it in the same process.`;
 }
 
 /* @invariant A COLD PINNED ENGINE IS NAMED AS A DOWNLOAD, NEVER AS AN
@@ -693,7 +694,7 @@ export function pinnedEngineDownload(projectDir?: string): string | null {
 }
 
 export function engineDownloadLeftRunningMessage(browser: string, budgetMs: number, spec: string, enginePid: number): string {
-  return `The build did not start in ${budgetMs} ms because npx is still downloading this server's engine ${spec} (pid ${enginePid}), its first run on this machine; the project's own files were not touched yet. Nothing was stopped: the download keeps running, and the ${browser} build follows it in the same process.`;
+  return `The build did not start in ${ruleDuration(budgetMs, { sentence: true })} because npx is still downloading this server's engine ${spec} (pid ${enginePid}), its first run on this machine; the project's own files were not touched yet. Nothing was stopped: the download keeps running, and the ${browser} build follows it in the same process.`;
 }
 
 export function engineDownloadStillRunningMessage(install: RunningInstall, waitedMs: number, spec: string, nothing = "Nothing was built"): string {
@@ -746,7 +747,7 @@ export const INSTALL_STOPPED_HINT =
   "Call extension_build again with the same arguments: it reinstalls the dependencies first, then builds.";
 
 export function installStoppedMessage(budgetMs: number, signal: string | null | undefined): string {
-  return `This server stopped the build after ${budgetMs} ms (${signal ?? "a signal"}) while the engine was installing the project's dependencies, so that install was stopped with it and node_modules may be incomplete.`;
+  return `This server stopped the build after ${ruleDuration(budgetMs, { sentence: true })} (${signal ?? "a signal"}) while the engine was installing the project's dependencies, so that install was stopped with it and node_modules may be incomplete.`;
 }
 
 export interface SessionInstallGate {

@@ -130,6 +130,7 @@ import { contextWords, hostAccess, hostAccessCause, HOST_ACCESS_REFUSED } from "
 import { lastWarnings } from "../lib/local-state";
 import { withSplitWorkerWarning } from "../lib/split-worker";
 import { readReadyContract } from "../lib/stop-ended";
+import { ruleDuration } from "../lib/time-rule";
 
 import type { RdpPortRead } from "../lib/rdp-port-notes";
 
@@ -290,7 +291,7 @@ async function evaluateOnChromiumExtensionPage(
       if (wake.woken && woken.length > 0) {
         workers = woken;
         wakeWarnings.push(
-          "No running background worker was listed, so it was started through ServiceWorker.startWorker before evaluating. Chrome stops an idle MV3 service worker after about 30 s without events, but a worker that never started looks the same here, so this does not say it idled; any in-memory state from an earlier run of it is gone unless it was persisted.",
+          "No running background worker was listed, so it was started through ServiceWorker.startWorker before evaluating. Chrome stops an idle MV3 service worker after 30s without events, but a worker that never started looks the same here, so this does not say it idled; any in-memory state from an earlier run of it is gone unless it was persisted.",
         );
       } else {
         return envelope({
@@ -785,7 +786,7 @@ async function settleThroughEngine(
           error: {
             code: "E_WAIT_TIMEOUT",
             name: "EvalPending",
-            message: `The expression returned a promise that had not settled after ${budgetMs} ms; it is still running in ${where}.`,
+            message: `The expression returned a promise that had not settled after ${ruleDuration(budgetMs, { sentence: true })}; it is still running in ${where}.`,
           },
           value: { context: args.context ?? null, token, polls },
           hint: `Its outcome lands in globalThis.${RELAY_MARK}[${JSON.stringify(token)}] inside ${where} when it settles ({done, ok, value}): read it with extension_eval in the same context, or pass a larger timeout to wait here.`,

@@ -306,8 +306,8 @@ describe.each(ERAS)("a $era call that sends a progressToken hears each phase and
 
       expect(heard.map((progress) => progress.message)).toEqual([
         "Downloading and installing firefox",
-        "Downloading and installing firefox (5 s)",
-        "Downloading and installing firefox (10 s)",
+        "Downloading and installing firefox (5s)",
+        "Downloading and installing firefox (10s)",
       ]);
     } finally {
       vi.useRealTimers();

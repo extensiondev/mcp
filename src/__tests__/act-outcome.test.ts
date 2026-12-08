@@ -183,7 +183,7 @@ describe("awaitRecordedOutcome reads the platform's record until it shows the ac
       status: null,
       waitedSeconds: 20,
       readMisses: 5,
-      readProblem: "https://api.test/api/cli/stores/submissions answered 503; 5 reads of the record missed over 20 s",
+      readProblem: "https://api.test/api/cli/stores/submissions answered 503; 5 reads of the record missed over 20s",
     });
 
     reads = 0;
@@ -198,7 +198,7 @@ describe("awaitRecordedOutcome reads the platform's record until it shows the ac
     });
 
     expect(reads).toBe(1);
-    expect(once.outcome.readProblem).toBe("could not reach https://api.test/x: the connection was refused by api.test (ECONNREFUSED); 1 read of the record missed over 0 s");
+    expect(once.outcome.readProblem).toBe("could not reach https://api.test/x: the connection was refused by api.test (ECONNREFUSED); 1 read of the record missed over under 1s");
 
     reads = 0;
     const refused = await awaitRecordedOutcome<{ status: string }>({

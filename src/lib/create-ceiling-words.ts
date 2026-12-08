@@ -65,4 +65,4 @@ export function creatingForWords(seconds: number): string {
   return ruleDuration(seconds * 1000, { sentence: true });
 }
 
-export const CREATE_CEILING_SENTENCE = `A 'creating' answer carries when the platform started this create (startedAt) and how long it has been at it (creatingForSeconds); past ${CREATE_STUCK_AFTER_SECONDS / 60} minutes this tool answers create-stuck instead.`;
+export const CREATE_CEILING_SENTENCE = `A 'creating' answer carries when the platform started this create (startedAt) and how long it has been at it (creatingForSeconds); past ${ruleDuration(CREATE_STUCK_AFTER_SECONDS * 1000)} this tool answers create-stuck instead.`;

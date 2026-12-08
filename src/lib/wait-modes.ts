@@ -15,6 +15,7 @@ import { envelope } from "./envelope";
 import { executorAttached, RECOVERY_WATCH_MS, reloadUnattachedWorker } from "./executor-recovery";
 import { readyContractPath } from "./session-paths";
 import { SOURCE_SKIPPED_FOLDERS } from "./source-archive-words";
+import { ruleDuration } from "./time-rule";
 
 import type { ReadyContract } from "./types";
 
@@ -134,12 +135,12 @@ async function watchReload(
             outcome: "still-detached",
             waitedMs,
             detachedAt,
-            note: `ready.json stamped the executor detached at ${detachedAt} after this compile and not connected again within ${waitedMs} ms: the reloaded background has not come up yet, or it went idle. Call extension_wait (no for) to read which.`,
+            note: `ready.json stamped the executor detached at ${detachedAt} after this compile and not connected again within ${ruleDuration(waitedMs, { sentence: true })}: the reloaded background has not come up yet, or it went idle. Call extension_wait (no for) to read which.`,
           }
         : {
             outcome: "not-stamped",
             waitedMs,
-            note: `ready.json stamped no executor reconnect within ${waitedMs} ms of this compile. It stamps one only when the background reloads; a content-script or page reload${WEBKIT_FAMILY.has(browser) ? ", and the Safari app re-sync that follows a compile," : ""} leaves no stamp, so confirm the change itself with extension_eval and until.`,
+            note: `ready.json stamped no executor reconnect within ${ruleDuration(waitedMs, { sentence: true })} of this compile. It stamps one only when the background reloads; a content-script or page reload${WEBKIT_FAMILY.has(browser) ? ", and the Safari app re-sync that follows a compile," : ""} leaves no stamp, so confirm the change itself with extension_eval and until.`,
           };
     }
 
@@ -289,7 +290,7 @@ export async function waitForRebuild(
         const watched = unreached ?? await watchReload(projectPath, browser, compiledAt, contract.ts, grace, reloadFloor, stampsReloads);
         const reload: ReloadReading =
           stampsReloads && watched.outcome === "not-stamped"
-            ? { ...watched, note: `This engine stamps every reload it applies (ready.json reloadedAt), and none landed within ${watched.waitedMs} ms of this compile, so the browser has not applied the change yet. extension_doctor reports whether the extension's executor is connected.` }
+            ? { ...watched, note: `This engine stamps every reload it applies (ready.json reloadedAt), and none landed within ${ruleDuration(watched.waitedMs, { sentence: true })} of this compile, so the browser has not applied the change yet. extension_doctor reports whether the extension's executor is connected.` }
             : watched;
 
         return envelope({
@@ -321,7 +322,7 @@ export async function waitForRebuild(
     status: "timeout",
     error: {
       code: "E_WAIT_TIMEOUT",
-      message: `No compile stamped after ${baseline ?? "the session start"} within ${budgetMs} ms (ready.json compiledAt is ${last.compiledAt ?? "unset"}, status ${last.status}).`,
+      message: `No compile stamped after ${baseline ?? "the session start"} within ${ruleDuration(budgetMs, { sentence: true })} (ready.json compiledAt is ${last.compiledAt ?? "unset"}, status ${last.status}).`,
     },
     value: { since: baseline, compiledAt: last.compiledAt ?? null, lastStatus: last.status, budgetMs, elapsedMs: Date.now() - start },
     hint: `Call extension_wait again with for: "rebuild" and since: "${baseline ?? new Date(start).toISOString()}" so a compile that lands between calls still counts. If the edit was saved and nothing compiles, check that the file is part of the build. ${NO_TAILING}`,

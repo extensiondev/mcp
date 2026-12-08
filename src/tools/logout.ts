@@ -60,7 +60,7 @@ export async function clearLocalCredentials(project?: string, api?: string): Pro
   const others = (count: number): string => `${count} other login${count === 1 ? " stays" : "s stay"}`;
   const serverSide = gone
     ? "The server no longer accepts this token (it expired or was revoked, or its project or workspace was deleted), so there is nothing left to revoke."
-    : `The token stays valid server-side until it expires; ${revokeUrl ? `revoke it now at ${revokeUrl} (takes about a minute to propagate)` : pageToRevoke}.${memberNote}`;
+    : `The token stays valid server-side until it expires; ${revokeUrl ? `revoke it now at ${revokeUrl} (takes 1m to propagate)` : pageToRevoke}.${memberNote}`;
 
   const result = clearCredentials({ ...(wanted ? { project: wanted } : {}), api });
   const scope = wanted

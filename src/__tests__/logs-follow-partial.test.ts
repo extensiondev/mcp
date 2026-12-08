@@ -123,7 +123,7 @@ describe("extension_logs_read follow: control channel error mid-stream", () => {
     expect(out.value.bufferedFrom).toBe(120);
     expect(out.value.evicted).toBe(119);
     const text = out.warnings.join("\n");
-    expect(text).toMatch(/closed after \d+ s of the 4 s window/);
+    expect(text).toMatch(/closed after (under 1s|\d+s) of the 4s window/);
     expect(text).toMatch(/evicted 119 older event/);
   }, 10000);
 

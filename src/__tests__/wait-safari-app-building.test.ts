@@ -89,7 +89,7 @@ describe("extension_wait on a Safari session whose app is still building (ledger
     expect(result.value.appStage).toBe("building");
     expect(result.value.xcodebuildPid).toBe(process.pid + 2);
     expect(result.value.xcodebuildElapsedMs).toBe(252_000);
-    expect(result.hint).toContain("running for 252 s");
+    expect(result.hint).toContain("running for 4m 12s");
     expect(result.hint).toContain("Safari opens when the Xcode build finishes");
     expect(result.hint).toContain("Call extension_wait again");
     expect(result.hint).not.toContain("not enabled in Safari yet");

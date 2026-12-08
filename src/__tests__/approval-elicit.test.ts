@@ -182,7 +182,7 @@ describe.each(ERAS)("a gated act on a %s client that shows a link", (era) => {
 
     expect(out.status).toBe("promoted");
     expect(out.value).toMatchObject({ channel: "beta", approval: { approvalId: "apr_world", given: "page-this-call-opened", clientHeldSeconds: 0 } });
-    expect(out.hint).toContain('This call handed the client the approval page for apr_world, the client held it for 0 s, and the act ran once that approval read approved. extension_approvals_read {action: "status", approvalId: "apr_world"} reads it.');
+    expect(out.hint).toContain('This call handed the client the approval page for apr_world, the client held it for under 1s, and the act ran once that approval read approved. extension_approvals_read {action: "status", approvalId: "apr_world"} reads it.');
   });
 
   it.each([
@@ -217,7 +217,7 @@ describe.each(ERAS)("a gated act on a %s client that shows a link", (era) => {
 
     expect(out.ok).toBe(true);
     expect(out.value.approvalWaitedSeconds).toBe(20);
-    expect(out.hint).toContain("waited 20 s for the approval, then went on once it was decided");
+    expect(out.hint).toContain("waited 20s for the approval, then went on once it was decided");
     expect(promotes()).toHaveLength(1);
     expect(promotes()[0]?.body.waitSeconds).toBeUndefined();
   });

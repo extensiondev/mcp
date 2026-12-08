@@ -9,6 +9,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { setTimeout as timerSleep } from "node:timers/promises";
 
+import { ruleDuration } from "./time-rule";
+
 export const WAIT_SECONDS_DEFAULT = 180;
 export const WAIT_SECONDS_MAX = 600;
 export const HANDED_WAIT_SECONDS_DEFAULT = 40;
@@ -83,5 +85,5 @@ export function waitBound(raw: unknown): number {
 export const TRANSIENT_READ_STATUSES = new Set([0, 408, 425, 429, 500, 502, 503, 504]);
 
 export function missesSentence(misses: number, waitedSeconds: number, last: string, what = "the record"): string {
-  return `${last}; ${misses} ${misses === 1 ? "read" : "reads"} of ${what} missed over ${waitedSeconds} s`;
+  return `${last}; ${misses} ${misses === 1 ? "read" : "reads"} of ${what} missed over ${ruleDuration(waitedSeconds * 1000, { sentence: true })}`;
 }

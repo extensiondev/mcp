@@ -245,7 +245,7 @@ describe("extension_wait reads the extension's own state when branded Chrome tur
 
     expect(result.status).toBe("compiled-not-attached");
     expect(result.error.message).toContain("the browser turned the extension off");
-    expect(result.error.message).toContain("after waiting 15 s");
+    expect(result.error.message).toContain("after waiting 15s");
     expect(result.hint).not.toContain("profile picker");
     expect(result.hint).toContain(`Chrome 151 turned this unpacked extension off: chrome://extensions reads ${EXTENSION_ID} as DISABLED with disableReasons.unsupportedDeveloperExtension`);
     expect(result.hint).toContain("A fresh profile does not change that.");

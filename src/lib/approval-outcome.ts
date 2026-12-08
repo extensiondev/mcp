@@ -8,6 +8,7 @@
 
 import { envelope } from "./envelope";
 import { resolveApiBase } from "./login-flow";
+import { ruleDuration } from "./time-rule";
 
 export const APPROVAL_REQUIRED_STATUS = "approval-required";
 export const APPROVAL_PENDING_STATUS = "approval-pending";
@@ -93,7 +94,7 @@ export function pendingApproval(input: PendingApproval): string {
     command: input.command,
     status: APPROVAL_PENDING_STATUS,
     value: { ...(input.value ?? {}), approvalId: input.approvalId, approvalUrl, retryAfterSeconds },
-    hint: `${closed(input.message)} A person approves at the link: ${approvalUrl}. ${closed(input.undone)} Once it is approved, call again with the same arguments and approvalId ${input.approvalId}; check back in about ${retryAfterSeconds} seconds. Do not request a fresh approval while this one waits.`,
+    hint: `${closed(input.message)} A person approves at the link: ${approvalUrl}. ${closed(input.undone)} Once it is approved, call again with the same arguments and approvalId ${input.approvalId}; check back in ${ruleDuration(retryAfterSeconds * 1000, { sentence: true })}. Do not request a fresh approval while this one waits.`,
   });
 }
 

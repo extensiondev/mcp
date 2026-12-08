@@ -132,7 +132,7 @@ describe("a create approved late in a blocking call keeps the login it mints (le
 
     expect(out.status).toBe("create-unconfirmed");
     expect(out.value.deviceCode).toBe("dev-code");
-    expect(out.error.message).toContain("90 s");
+    expect(out.error.message).toContain("1m 30s");
     expect(h.creates).toHaveLength(2);
   });
 

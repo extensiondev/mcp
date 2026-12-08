@@ -9,6 +9,7 @@
 import { CDPClient } from "./cdp";
 import { resolveCdpPort } from "./cdp-port";
 import { sessionGuestIdentity } from "./extension-identity";
+import { ruleDuration } from "./time-rule";
 
 const EXTENSION_URL = /^chrome-extension:\/\/([a-p]{32})\//i;
 
@@ -65,7 +66,7 @@ export async function verifyGuestLoaded(
       CDPClient.discoverTargets(cdpPort),
       new Promise<never>((_resolve, reject) =>
         setTimeout(
-          () => reject(new Error(`CDP /json timed out after ${timeoutMs}ms`)),
+          () => reject(new Error(`CDP /json timed out after ${ruleDuration(timeoutMs, { sentence: true })}`)),
           timeoutMs,
         ),
       ),

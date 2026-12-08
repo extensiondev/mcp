@@ -21,6 +21,7 @@ import { localState } from "./local-state";
 import { verifyGuestLoaded } from "./guest-load-oracle";
 import { contractPidState } from "./contract-pids";
 import { readyContractPath } from "./session-paths";
+import { ruleDuration } from "./time-rule";
 
 import type { ReadyContract } from "./types";
 
@@ -130,7 +131,7 @@ export async function reloadUnattachedWorker(input: {
         outcome: "not-attached",
         reloadedAt,
         waitedMs,
-        say: `This server reloaded the extension over the debug port at ${reloadedAt} (chrome.runtime.reload in its background), and its background still had not connected to the dev server ${waitedMs} ms later.`,
+        say: `This server reloaded the extension over the debug port at ${reloadedAt} (chrome.runtime.reload in its background), and its background still had not connected to the dev server ${ruleDuration(waitedMs, { sentence: true })} later.`,
       };
     }
 

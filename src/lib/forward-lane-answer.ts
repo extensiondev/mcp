@@ -8,6 +8,7 @@
 
 import { readCarriedMemory, type CarriedMemory } from "./call-memory";
 import { envelope } from "./envelope";
+import { ruleDuration } from "./time-rule";
 
 type Args = Record<string, unknown>;
 
@@ -146,7 +147,7 @@ export function unreadableAnswer(args: { command: string; resource: string; read
       "hosted-off",
       "E_PLATFORM",
       `The hosted lane at ${resource} answered 503${read.said ? `: ${read.said}` : ", so it is switched off or not deployed"}`,
-      `Nothing ran. Try again ${read.retryAfterSeconds ? `in ${read.retryAfterSeconds} s` : "shortly"}. ${LOCAL_TOOLS_STILL_WORK}`,
+      `Nothing ran. Try again ${read.retryAfterSeconds ? `in ${ruleDuration(read.retryAfterSeconds * 1000, { sentence: true })}` : "shortly"}. ${LOCAL_TOOLS_STILL_WORK}`,
       { lane: resource, httpStatus: 503, ...(read.retryAfterSeconds ? { retryAfterSeconds: read.retryAfterSeconds } : {}) },
     );
   }
@@ -293,7 +294,7 @@ export function followedBuildAnswer(act: Args, read: Args | null, waitedSeconds:
   const readValue = read && isRow(read.value) ? read.value : {};
   const build = isRow(readValue.build) ? readValue.build : null;
   const recordSays = text(build?.status);
-  const kept = `This server kept waiting on the build here, past the hosted lane's limit, for ${waitedSeconds} s of the ${asked} s asked.`;
+  const kept = `This server kept waiting on the build here, past the hosted lane's limit, for ${ruleDuration(waitedSeconds * 1000, { sentence: true })} of the ${ruleDuration(asked * 1000, { sentence: true })} asked.`;
 
   if (!followSettled(read)) {
     return {

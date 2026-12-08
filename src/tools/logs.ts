@@ -43,6 +43,7 @@ import {
   sessionPathHint,
   engineProjectRoot,
 } from "../lib/session-paths";
+import { ruleDuration } from "../lib/time-rule";
 
 export { schema } from "./logs-schema";
 
@@ -622,7 +623,7 @@ async function readFromStream(
         const elapsed = Date.now() - startedAt;
 
         if (elapsed < followMs - 250) {
-          streamNote = `The control channel closed after ${Math.round(elapsed / 1000)} s of the ${Math.round(followMs / 1000)} s window (close code ${code}${reason?.length ? `, "${reason.toString()}"` : ""}), so this is a partial read; the dev session may have stopped or restarted. Re-check with extension_wait.`;
+          streamNote = `The control channel closed after ${ruleDuration(elapsed, { sentence: true })} of the ${ruleDuration(followMs, { sentence: true })} window (close code ${code}${reason?.length ? `, "${reason.toString()}"` : ""}), so this is a partial read; the dev session may have stopped or restarted. Re-check with extension_wait.`;
         }
 
         finish();

@@ -45,6 +45,7 @@ import { submitDryRunAnswer } from "./submit-dry-run";
 import { withUploadFolderVerdict } from "./upload-folder";
 import { TOOL_POLICY } from "./tool-policy";
 import { reportProgress } from "./call-progress";
+import { ruleDuration } from "./time-rule";
 
 import { version as packageVersion } from "../../package.json";
 
@@ -450,12 +451,12 @@ function firstSubmissionWaitRereads(args: Args, body: Args): boolean {
 function withWholeFirstSubmissionWait(body: Args, seconds: number): Args {
   if (typeof body.hint !== "string") return body;
 
-  return { ...body, hint: body.hint.replace(/\bThis call waited \d+ s reading\b/, `This call waited ${seconds} s reading`) };
+  return { ...body, hint: body.hint.replace(/\bThis call waited (?:\d+ s|under 1s|\d+[dhms](?: \d+[hms])?) reading\b/, `This call waited ${ruleDuration(seconds * 1000, { sentence: true })} reading`) };
 }
 
 function endedEarly(body: Args, waited: number, asked: number, why: string): Args {
   const plain = withoutHostedWait(body);
-  const said = `This call waited ${waited} s of the ${asked} s asked and ended early: ${why} The answer is the last read; call it again with waitSeconds to keep waiting.`;
+  const said = `This call waited ${ruleDuration(waited * 1000, { sentence: true })} of the ${ruleDuration(asked * 1000, { sentence: true })} asked and ended early: ${why} The answer is the last read; call it again with waitSeconds to keep waiting.`;
 
   return { ...plain, warnings: [...(Array.isArray(plain.warnings) ? plain.warnings : []), said] };
 }
@@ -1022,7 +1023,7 @@ async function followedBuild(call: LaneCall, get: Args, act: Args, startedAt: nu
     const left = askedSeconds - Math.round((outcomeClock.now() - startedAt) / 1000);
     if (left <= 0) break;
 
-    reportProgress(`Following ${call.command} on extension.dev (${askedSeconds - left} of ${askedSeconds} s)`);
+    reportProgress(`Following ${call.command} on extension.dev (${ruleDuration((askedSeconds - left) * 1000, { sentence: true })} of ${ruleDuration(askedSeconds * 1000, { sentence: true })})`);
     const leg: LaneCall = {
       ...call,
       command: FOLLOW_READ_TOOL,
@@ -1092,7 +1093,7 @@ async function forwardedAnswer(asked: { command: string; tool: string; rule: For
       break;
     }
 
-    reportProgress(`Waiting on extension.dev for ${command} (${askedSeconds - left} of ${askedSeconds} s)`);
+    reportProgress(`Waiting on extension.dev for ${command} (${ruleDuration((askedSeconds - left) * 1000, { sentence: true })} of ${ruleDuration(askedSeconds * 1000, { sentence: true })})`);
     const leg = resumes
       ? { ...call, key: crypto.randomBytes(24).toString("base64url"), sent: { ...hostedArgs(shaped, { ...(facts ?? {}), [RESUME_ACT_FACT]: true }, resource), waitSeconds: left } }
       : rereads

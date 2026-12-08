@@ -287,7 +287,7 @@ export function workspaceUnsureAnswer(options: { api: string; project: string; w
     error: { code: "E_PLATFORM", name: "CreateUnconfirmed", message: `Whether workspace ${workspace} now exists is unknown: ${options.why}. ${name} was not sent yet.` },
     value: { workspace, project: options.project, consoleUrl: consoleBase(options.api), ...(options.kept ? { deviceCode: options.deviceCode } : {}) },
     hint: options.kept
-      ? `Call extension_project_create again in about 10 s with this same deviceCode and the same arguments: the project grant is held on this machine until ${heldUntilSentence(options.held)}, and it creates ${name} once ${workspace} exists. If ${workspace} never landed, that call answers the platform's refusal and a call with no deviceCode starts a new approval.`
+      ? `Call extension_project_create again in 10s with this same deviceCode and the same arguments: the project grant is held on this machine until ${heldUntilSentence(options.held)}, and it creates ${name} once ${workspace} exists. If ${workspace} never landed, that call answers the platform's refusal and a call with no deviceCode starts a new approval.`
       : `Look for ${workspace} in the console at ${consoleBase(options.api)} in a minute. If it is there, call extension_project_create with project '${options.project}' and no newWorkspace; if not, call again with newWorkspace: true and no deviceCode.`,
   });
 }

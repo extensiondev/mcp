@@ -14,6 +14,7 @@ import { pidState, sessionStart } from "./process-identity";
 import { findSessionInfo } from "./process-manager";
 import { isSafariTarget, notAttachedHint } from "./safari-dev-options";
 import { parseSafariEngineSays } from "./safari-enable-log";
+import { ruleDuration } from "./time-rule";
 
 export type SafariAppStage = "converting" | "building" | "built" | "failed";
 
@@ -116,7 +117,7 @@ export function buildingAppSentence(building: SafariAppBuilding): string {
   const running =
     building.stage === "converting"
       ? "The session is still converting the extension into a Safari app project, and the Xcode build comes next"
-      : `The session is still building the Safari app with xcodebuild${typeof elapsed === "number" ? ` (running for ${Math.round(elapsed / 1000)} s)` : ""}`;
+      : `The session is still building the Safari app with xcodebuild${typeof elapsed === "number" ? ` (running for ${ruleDuration(elapsed, { sentence: true })})` : ""}`;
 
   return (
     `${running}, so Safari has not launched and the enable step has not run yet; nothing is wrong with it. ` +

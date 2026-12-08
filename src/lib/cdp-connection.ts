@@ -9,6 +9,7 @@
 import WS from "ws";
 
 import { summarizeConsoleMessages } from "./console-summary";
+import { ruleDuration } from "./time-rule";
 
 const COMMAND_TIMEOUT_MS = 15_000;
 
@@ -191,7 +192,7 @@ export class CDPConnection {
         this.pendingRequests.delete(id);
         reject(
           new Error(
-            `CDP command timed out (${timeoutMs}ms): ${method}`,
+            `CDP command timed out (${ruleDuration(timeoutMs, { sentence: true })}): ${method}`,
           ),
         );
       }, timeoutMs);

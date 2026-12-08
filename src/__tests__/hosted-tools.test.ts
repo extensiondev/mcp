@@ -1433,7 +1433,7 @@ describe("the forwarder gives the person the wait they asked for and keeps what 
     expect(out).toMatchObject({ ok: true, status: "built", value: { outcome: { status: "success", recorded: true, waitedSeconds: 120 }, waited: { seconds: 120, settled: true } } });
     expect(out.value).not.toHaveProperty("hostedWait");
     expect(JSON.stringify(out)).not.toContain(notice);
-    expect(out.hint).toContain("kept waiting on the build here, past the hosted lane's limit, for 120 s of the 420 s asked");
+    expect(out.hint).toContain("kept waiting on the build here, past the hosted lane's limit, for 2m of the 7m asked");
     expect(out.hint).toContain("Build c5c0007 succeeded.");
   });
 
@@ -1470,7 +1470,7 @@ describe("the forwarder gives the person the wait they asked for and keeps what 
     expect(out).toMatchObject({ ok: true, status: "first-submission-waiting" });
     expect(out.value).not.toHaveProperty("hostedWait");
     expect(JSON.stringify(out)).not.toContain(notice);
-    expect(out.hint).toContain("This call waited 300 s reading the platform's first-submission record of acme/web: waiting.");
+    expect(out.hint).toContain("This call waited 5m reading the platform's first-submission record of acme/web: waiting.");
 
     const done = { ok: true, command: "extension_submit", status: "first-submission-done", value: { action: "first-submission", store: "edge", project: "acme/web", state: "done" }, hint: "Partner Center took it for review." };
     const settled = laneOf([waiting(), waiting(), done]);
@@ -1484,7 +1484,7 @@ describe("the forwarder gives the person the wait they asked for and keeps what 
     expect(cutShort()).toHaveLength(2);
     expect(ended).toMatchObject({ ok: true, status: "first-submission-waiting" });
     expect(ended.value).not.toHaveProperty("hostedWait");
-    expect(ended.warnings).toEqual([expect.stringMatching(/^This call waited 90 s of the 300 s asked and ended early: the platform (refused|did not answer) the next read/)]);
+    expect(ended.warnings).toEqual([expect.stringMatching(/^This call waited 1m 30s of the 5m asked and ended early: the platform (refused|did not answer) the next read/)]);
   });
 
   it("1202: sends a submit the lane held before its upload once more, in a fresh call under a new key with the checked mark", async () => {

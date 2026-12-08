@@ -886,7 +886,7 @@ describe("extension_project_create", () => {
     expect(Date.parse(out.value.expiresAt) - Date.now()).toBeGreaterThan(890_000);
     expect(out.hint).toContain("The code expires at");
     expect(out.hint).toContain("waitSeconds: 60, and repeat that call while it answers pending");
-    expect(out.hint).toContain("many clients end a tool call at about 120 s");
+    expect(out.hint).toContain("many clients end a tool call at 2m");
     expect(out.hint).not.toContain("waitSeconds: 900");
     expect(out.hint).toMatch(/If the page says project creation is off for the signed-in account, that account cannot approve this code; pressing Cancel this request there ends the wait at once with the platform's reason\.$/);
     expect(pendingCreate(API, "acme/ghost-app")).toEqual({
@@ -945,7 +945,7 @@ describe("extension_project_create", () => {
     const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
     expect(out.status).toBe("create-expired");
     expect(out.error.code).toBe("E_AUTH_EXPIRED");
-    expect(out.error.message).toContain("fifteen minutes");
+    expect(out.error.message).toContain("15m from the first call");
     expect(out.error.message).toContain("no project was created");
     expect(out.error.message).toContain("without the old deviceCode");
     expect(out.error.hint).toContain("call extension_project_create again without deviceCode and the same arguments");

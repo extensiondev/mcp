@@ -32,6 +32,7 @@ import { withoutParserQuote } from "./manifest-path";
 import { projectIsTheme } from "./theme-session";
 import { withRefusalHint } from "./refusal-hints";
 import { withRetry } from "./retry";
+import { ruleDuration } from "./time-rule";
 
 export function toMcpSpeak(text: string): string {
   return (
@@ -341,7 +342,7 @@ export async function runActVerb(
       error: {
         code: "E_CLI",
         name: "CliTimeout",
-        message: `This server stopped the extension CLI after ${timeoutMs ?? 30_000} ms (${signal ?? "a signal"}) before it answered. The ${args[0]} verb may already have acted; read the state it changes before repeating it.`,
+        message: `This server stopped the extension CLI after ${ruleDuration(timeoutMs ?? 30_000, { sentence: true })} (${signal ?? "a signal"}) before it answered. The ${args[0]} verb may already have acted; read the state it changes before repeating it.`,
         retry: "after-read",
       },
     });

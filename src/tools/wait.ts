@@ -41,6 +41,7 @@ import { recentErrorLogs } from "./doctor";
 import { jsonReadFailure } from "../lib/manifest-path";
 import { readUnpackedRefusal, unpackedRefusalLifted, unpackedRefusalSays, type UnpackedRefusal } from "../lib/unpacked-refusal";
 import { THEME_READY_SAYS, helperNewTabNote, projectIsTheme, themeLaunchSettling, themeStartStep } from "../lib/theme-session";
+import { ruleDuration } from "../lib/time-rule";
 
 import type { ReadyContract } from "../lib/types";
 
@@ -517,7 +518,7 @@ export async function handler(args: {
       status: "no-session",
       error: {
         code: "E_NO_SESSION",
-        message: `No ${browser} session is known for ${args.projectPath}: this server registered none and no contract appeared at ${readyPath} in ${budgetMs} ms.`,
+        message: `No ${browser} session is known for ${args.projectPath}: this server registered none and no contract appeared at ${readyPath} in ${ruleDuration(budgetMs, { sentence: true })}.`,
       },
       value: { compiled: false, browserAttached: false, readyPath, budgetMs, elapsedMs: Date.now() - start },
       warnings: [clampNote],
@@ -543,7 +544,7 @@ export async function handler(args: {
         retry: "safe",
       },
       warnings: [clampNote, staleContractNote],
-      hint: `Call extension_wait again: that is the correct next call, and it resumes polling the same contract. ${startingSentence(starting, args.projectPath)} It was not ready after ${budgetMs}ms this call, which is progress and not a failure. ${FIRST_RUN_NOTE} The session exists: do not start or replace it. ${SOURCE_NOT_LOADABLE_NOTE} If it never readies, extension_doctor checks the dev process.`,
+      hint: `Call extension_wait again: that is the correct next call, and it resumes polling the same contract. ${startingSentence(starting, args.projectPath)} It was not ready after ${ruleDuration(budgetMs, { sentence: true })} this call, which is progress and not a failure. ${FIRST_RUN_NOTE} The session exists: do not start or replace it. ${SOURCE_NOT_LOADABLE_NOTE} If it never readies, extension_doctor checks the dev process.`,
     });
   }
 
@@ -555,10 +556,10 @@ export async function handler(args: {
       code: "E_WAIT_TIMEOUT",
       message:
         lastContractStatus === "starting"
-          ? `Not ready after ${budgetMs}ms this call: the dev server stamped its contract (status: starting) but the first compile has not landed yet.`
+          ? `Not ready after ${ruleDuration(budgetMs, { sentence: true })} this call: the dev server stamped its contract (status: starting) but the first compile has not landed yet.`
           : contractUnreadable
-            ? `Not ready after ${budgetMs}ms this call: ${contractUnreadable}. A contract that exists and cannot be read is not "no session"; the engine may be mid-write, or the file is corrupt.`
-            : `Not ready after ${budgetMs}ms this call: no ready contract was observed at ${readyPath}, so neither the compile nor a browser attach has been seen.`,
+            ? `Not ready after ${ruleDuration(budgetMs, { sentence: true })} this call: ${contractUnreadable}. A contract that exists and cannot be read is not "no session"; the engine may be mid-write, or the file is corrupt.`
+            : `Not ready after ${ruleDuration(budgetMs, { sentence: true })} this call: no ready contract was observed at ${readyPath}, so neither the compile nor a browser attach has been seen.`,
     },
     value: {
       compiled: false,

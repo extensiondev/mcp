@@ -58,6 +58,7 @@ import { localMoment } from "../lib/device-wait";
 import { loginCheck } from "../lib/login-check";
 import { versionCheck } from "../lib/version-check";
 import { readLastServerExit, serverLogPath, type LastServerExit } from "../lib/server-crash-log";
+import { ruleDuration } from "../lib/time-rule";
 
 import type { ReadyContract } from "../lib/types";
 
@@ -469,7 +470,7 @@ function doctorCliFailure(projectPath: string, run: CliResult): DoctorCliFailure
   const fetching = invocation.prefixArgs.find((arg) => /^extension@/.test(arg));
   const local = readProjectEngine(projectPath)?.version ?? null;
   const stopped = run.timedOut
-    ? `stopped by this server after its ${DOCTOR_BUDGET_MS / 1000} s budget`
+    ? `stopped by this server after its ${ruleDuration(DOCTOR_BUDGET_MS)} budget`
     : run.signal
       ? `killed by ${run.signal}`
       : undefined;

@@ -47,8 +47,8 @@ describe("Extension.js 4.1.32 stamps the Safari session into ready.json", () => 
     expect(withReason).toContain("extension_dev --browser=safari");
     const without = webdriverSessionMissingHint(null);
     expect(without).toContain("only once it reaches its WebDriver step");
-    expect(without).toContain("the session request alone waits up to 30 s");
-    expect(without).toContain("call again in 30 s");
+    expect(without).toContain("the session request alone waits up to 30s");
+    expect(without).toContain("call again in 30s");
     expect(without).toContain("replace: true");
     expect(without).not.toMatch(/an older engine in the project, or a session that is not a dev session, is the likely cause/);
 

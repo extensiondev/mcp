@@ -57,7 +57,7 @@ function webdriverState(contract: ReadyContract): Pick<SessionPorts, "webdriver"
 
   return {
     webdriver: "pending",
-    webdriverNote: "ready.json names no safaridriver session yet: the Safari launcher stamps it, or why it opened none, once its WebDriver step ends, and the session request alone waits up to 30 s. extension_wait reads it again.",
+    webdriverNote: "ready.json names no safaridriver session yet: the Safari launcher stamps it, or why it opened none, once its WebDriver step ends, and the session request alone waits up to 30s. extension_wait reads it again.",
   };
 }
 

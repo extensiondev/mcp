@@ -90,6 +90,7 @@ import {
   waitForExtensionBack,
   RELOAD_RETURN_WAIT_MS,
 } from "../lib/extension-reload";
+import { ruleDuration } from "../lib/time-rule";
 
 export const OVERRIDE_SURFACES = ["newtab", "history", "bookmarks"];
 
@@ -668,7 +669,7 @@ export async function navigateToUrl(
               const frame = JSON.parse(retried);
               addWarning(
                 frame,
-                `The first navigation to ${url} landed while the extension was reloading${evidence ? ` (${evidence.sentence})` : " (the browser listed no target of the extension)"}, so its tab closed; it was retried once after the extension came back ${came.waitedMs} ms later.`,
+                `The first navigation to ${url} landed while the extension was reloading${evidence ? ` (${evidence.sentence})` : " (the browser listed no target of the extension)"}, so its tab closed; it was retried once after the extension came back ${ruleDuration(came.waitedMs, { sentence: true })} later.`,
               );
 
               if (frame?.ok) patchValue(frame, { retriedAfterReload: true });
@@ -680,7 +681,7 @@ export async function navigateToUrl(
           }
 
           if (!evidence) {
-            absentNote = `The browser listed no target of the extension (${extensionId}) for ${came.waitedMs} ms after the navigation, so the extension is not loaded in it right now; extension_doctor says whether its load was refused.`;
+            absentNote = `The browser listed no target of the extension (${extensionId}) for ${ruleDuration(came.waitedMs, { sentence: true })} after the navigation, so the extension is not loaded in it right now; extension_doctor says whether its load was refused.`;
           }
 
           if (evidence) {
@@ -691,7 +692,7 @@ export async function navigateToUrl(
               error: {
                 code: "E_EXTENSION_RELOADING",
                 name: "ExtensionReloading",
-                message: `The extension is reloading (${evidence.sentence}), so ${url} could not be opened: Chrome closes an extension's pages while it reloads, and the extension was not back within ${came.waitedMs} ms. The file is not implicated.`,
+                message: `The extension is reloading (${evidence.sentence}), so ${url} could not be opened: Chrome closes an extension's pages while it reloads, and the extension was not back within ${ruleDuration(came.waitedMs, { sentence: true })}. The file is not implicated.`,
               },
               value: { navigated: url, reload: { kind: evidence.kind, at: evidence.at }, waitedMs: came.waitedMs },
               hint: "Try again in a moment. extension_wait with for: \"rebuild\" answers when the compile and its reload have landed; then call extension_open again with the same url.",

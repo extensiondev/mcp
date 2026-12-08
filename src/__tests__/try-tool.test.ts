@@ -236,7 +236,7 @@ describe("extension_try runs only the published build the person asked for, and 
       expect(answer.status).toBe("launched");
       expect(startCalls[0]).toMatchObject({ idleMinutes: 30, headless: true });
       expect(answer.value.idleMinutes).toBe(30);
-      expect(answer.hint).toContain("This try ends itself after 30 minutes");
+      expect(answer.hint).toContain("This try ends itself after 30m");
       expect(answer.hint).toContain("tryPath");
 
       await handler({ project: PROJECT, action: "close" });

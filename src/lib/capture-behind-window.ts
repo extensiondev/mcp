@@ -10,6 +10,7 @@ import { captureCdpTarget, settleCaptureSize, type CaptureOutcome, type CaptureS
 import { evaluateOnExtensionPage } from "./cdp-extension-page";
 import { popupWindowCheck, showHiddenTab, type HiddenTab, type PopupWindowCheck } from "./capture-hidden-tab";
 import { tabsWorkers, windowStateOf } from "./tab-switch-worker";
+import { ruleDuration } from "./time-rule";
 
 export const FIRST_CAPTURE_MS = 4_000;
 
@@ -106,7 +107,7 @@ async function openBlankTab(
 function wholeBudget(outcome: CaptureOutcome, firstMs: number, restMs: number): CaptureOutcome {
   if (outcome.ok || !outcome.timedOut) return outcome;
 
-  return { ...outcome, message: `Page.captureScreenshot did not answer within ${firstMs + restMs}ms in all (${firstMs}ms, then ${restMs}ms after this tool tried to get the page painted)` };
+  return { ...outcome, message: `Page.captureScreenshot did not answer within ${ruleDuration(firstMs + restMs, { sentence: true })} in all (${ruleDuration(firstMs, { sentence: true })}, then ${ruleDuration(restMs, { sentence: true })} after this tool tried to get the page painted)` };
 }
 
 async function capturePaintedPage(

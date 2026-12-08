@@ -15,6 +15,7 @@ import { buildWithoutBackground, NO_BACKGROUND_REFUSAL, noBackgroundWords } from
 import { describeForeignPid, pidState, type RecordedStart } from "./process-identity";
 import { waitCall } from "./production-receipt";
 import { engineProjectRoot } from "./session-paths";
+import { ruleDuration } from "./time-rule";
 
 import type { ProductionReceipt } from "./production-receipt";
 
@@ -209,7 +210,7 @@ async function executorLeg(controller: BridgeController, receipt: ProductionRece
       return {
         check: "executor",
         status: "fail",
-        detail: `executor did not answer a storage probe within ${PROBE_TIMEOUT_MS / 1000}s; the background is connected but not responding`,
+        detail: `executor did not answer a storage probe within ${ruleDuration(PROBE_TIMEOUT_MS, { sentence: true })}; the background is connected but not responding`,
         remediation: "Call extension_reload, or extension_stop and extension_start again if it stays silent.",
       };
     }
@@ -224,7 +225,7 @@ async function executorLeg(controller: BridgeController, receipt: ProductionRece
       return {
         check: "executor",
         status: "warn",
-        detail: `no executor connected yet: the browser is still launching (within ${ATTACH_GRACE_MS / 1000}s of the contract), so the background has not attached to the control channel`,
+        detail: `no executor connected yet: the browser is still launching (within ${ruleDuration(ATTACH_GRACE_MS, { sentence: true })} of the contract), so the background has not attached to the control channel`,
         remediation: "Give it a moment: extension_wait reads the contract's executorAttachedAt, or call extension_doctor again shortly.",
       };
     }

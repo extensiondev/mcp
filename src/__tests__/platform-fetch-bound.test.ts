@@ -73,7 +73,7 @@ describe("every platform call is one bounded fetch", () => {
     expect(await settledAfter(pending, PLATFORM_READ_TIMEOUT_MS - 1)).toBeNull();
     expect(await settledAfter(pending, 1)).toEqual({
       ok: false,
-      unreached: { kind: "timeout", message: `could not reach ${WHOAMI}: the platform did not answer within 15 s` },
+      unreached: { kind: "timeout", message: `could not reach ${WHOAMI}: the platform did not answer within 15s` },
     });
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -87,7 +87,7 @@ describe("every platform call is one bounded fetch", () => {
     expect(await settledAfter(pending, PLATFORM_READ_TIMEOUT_MS)).toBeNull();
     expect(await settledAfter(pending, PLATFORM_DISPATCH_TIMEOUT_MS - PLATFORM_READ_TIMEOUT_MS)).toMatchObject({
       ok: false,
-      unreached: { kind: "timeout", message: `could not reach ${WHOAMI}: the platform did not answer within 60 s` },
+      unreached: { kind: "timeout", message: `could not reach ${WHOAMI}: the platform did not answer within 1m` },
     });
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -124,7 +124,7 @@ describe("every platform call is one bounded fetch", () => {
           command: "extension_builds",
           status: "unavailable",
           value: { action: "list" },
-          error: { code: "E_NETWORK", name: "BuildsError", message: "could not reach x: the platform did not answer within 15 s" },
+          error: { code: "E_NETWORK", name: "BuildsError", message: "could not reach x: the platform did not answer within 15s" },
         }),
       ),
     );

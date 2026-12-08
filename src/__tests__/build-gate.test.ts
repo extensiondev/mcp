@@ -726,7 +726,7 @@ describe("extension_build names a run this server stopped", () => {
     expect(result.ok).toBe(false);
     expect(result.status).toBe("build-timeout");
     expect(result.error.code).toBe("E_BUILD_TIMEOUT");
-    expect(result.error.message).toContain("stopped the build after 180000 ms");
+    expect(result.error.message).toContain("stopped the build after 3m");
     expect(result.error.message).not.toContain("exited with code null");
   });
 
@@ -738,7 +738,7 @@ describe("extension_build names a run this server stopped", () => {
     const result = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }));
 
     expect(result.status).toBe("build-timeout");
-    expect(result.error.message).toMatch(/^This server stopped the build after 180000 ms \(SIGTERM\) while npx was still downloading this server's engine extension@\S+, its first run on this machine: the engine never started, so nothing was built and nothing failed\.$/);
+    expect(result.error.message).toMatch(/^This server stopped the build after 3m \(SIGTERM\) while npx was still downloading this server's engine extension@\S+, its first run on this machine: the engine never started, so nothing was built and nothing failed\.$/);
     expect(result.value).toMatchObject({ waitingOn: "engine-download", engine: expect.stringMatching(/^extension@/) });
     expect(result.value).not.toHaveProperty("output");
     expect(result.hint).toContain("call extension_build again with the same arguments: the download picks up from there");
@@ -829,7 +829,7 @@ describe("941: one dependency install runs on a project at a time, and a build s
     expect(answers.map((answer) => answer.status)).toEqual(["built", "built"]);
     expect(second.value.dependenciesInstalled).toBeUndefined();
     expect(second.warnings.join(" ")).toMatch(
-      new RegExp(`^This call waited [0-9.]+ s for another extension_build call on this project \\(server pid ${process.pid}\\) to finish installing this project's dependencies before it built; one install runs on a project at a time\\.`),
+      new RegExp(`^This call waited (?:under 1s|\\d+[dhms](?: \\d+[hms])?) for another extension_build call on this project \\(server pid ${process.pid}\\) to finish installing this project's dependencies before it built; one install runs on a project at a time\\.`),
     );
 
     expect(first.warnings.join(" ")).not.toContain("This call waited");
@@ -923,7 +923,7 @@ describe("941: one dependency install runs on a project at a time, and a build s
     expect(result.value.waitedMs).toBeGreaterThanOrEqual(135_000);
     expect(result.hint).toMatch(
       new RegExp(
-        `^Nothing was built: the engine an earlier extension_build call left running \\(pid ${pid}\\) is still installing this project's dependencies, and this call waited [0-9.]+ s for it to end\\. ${INSTALL_HINT.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+        `^Nothing was built: the engine an earlier extension_build call left running \\(pid ${pid}\\) is still installing this project's dependencies, and this call waited (?:under 1s|\\d+[dhms](?: \\d+[hms])?) for it to end\\. ${INSTALL_HINT.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
       ),
     );
   }, 20_000);
@@ -1057,7 +1057,7 @@ describe("941: one dependency install runs on a project at a time, and a build s
     expect(engine).toMatch(/^extension@\S+$/);
     expect(result).toMatchObject({ ok: false, status: "build-timeout", hint: DOWNLOAD_HINT });
     expect(result.error.message).toBe(
-      `The build did not start in 180000 ms because npx is still downloading this server's engine ${engine} (pid ${pid}), its first run on this machine; the project's own files were not touched yet. Nothing was stopped: the download keeps running, and the chrome build follows it in the same process.`,
+      `The build did not start in 3m because npx is still downloading this server's engine ${engine} (pid ${pid}), its first run on this machine; the project's own files were not touched yet. Nothing was stopped: the download keeps running, and the chrome build follows it in the same process.`,
     );
 
     expect(result.value).toMatchObject({ waitingOn: "engine-download", installPid: pid });
@@ -1073,7 +1073,7 @@ describe("941: one dependency install runs on a project at a time, and a build s
     expect(cliCalls).toEqual([]);
     expect(next).toMatchObject({ ok: true, status: "installing" });
     expect(next.value).toMatchObject({ built: false, waitingOn: "engine-download", engine, installPid: pid });
-    expect(next.hint).toMatch(new RegExp(`^Nothing was built: npx \\(pid ${pid}\\), which an earlier extension_build call left running, is still downloading this server's engine ${engine.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, its first run on this machine, and this call waited [0-9.]+ s for it\\. `));
+    expect(next.hint).toMatch(new RegExp(`^Nothing was built: npx \\(pid ${pid}\\), which an earlier extension_build call left running, is still downloading this server's engine ${engine.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}, its first run on this machine, and this call waited (?:under 1s|\\d+[dhms](?: \\d+[hms])?) for it\\. `));
     expect(next.hint.endsWith(DOWNLOAD_HINT)).toBe(true);
   }, 20_000);
 
@@ -1087,7 +1087,7 @@ describe("941: one dependency install runs on a project at a time, and a build s
     expect(result).toMatchObject({ ok: false, status: "build-timeout", hint: INSTALL_HINT });
     expect(result.error).toMatchObject({ code: "E_BUILD_TIMEOUT", retry: "safe" });
     expect(result.error.message).toBe(
-      `The build did not finish in 180000 ms because the engine is still installing the project's dependencies (pid ${pid}). Nothing was stopped: the install keeps running, and the firefox build follows it in the same process.`,
+      `The build did not finish in 3m because the engine is still installing the project's dependencies (pid ${pid}). Nothing was stopped: the install keeps running, and the firefox build follows it in the same process.`,
     );
 
     expect(result.value).toMatchObject({ browser: "firefox", buildExitCode: null, budgetMs: 180000, waitingOn: "dependency-install", installPid: pid });
@@ -1300,7 +1300,7 @@ describe("948: a folder an install left incomplete is repaired under the record,
     expect(result.status).toBe("built");
     const note = result.warnings.find((line: string) => line.includes("was left incomplete")) as string;
 
-    expect(note.replace(/\([0-9.]+ m?s\)/, "(T)")).toBe(
+    expect(note.replace(/\((?:under 1s|\d+[dhms](?: \d+[hms])?)\)/, "(T)")).toBe(
       `node_modules under ${dir} was left incomplete by an install that did not finish (the extension package was there with no binary linked, or this server had stopped an engine in the middle of installing), so this call ran npm install --ignore-scripts there first (T) before building.`,
     );
 
@@ -1514,7 +1514,7 @@ describe("948: a folder an install left incomplete is repaired under the record,
     expect(result).toMatchObject({ ok: false, status: "build-timeout", hint: AGAIN });
     expect(result.error).toMatchObject({ code: "E_BUILD_TIMEOUT", retry: "safe" });
     expect(result.error.message).toBe(
-      "This server stopped the build after 180000 ms (SIGTERM) while the engine was installing the project's dependencies, so that install was stopped with it and node_modules may be incomplete.",
+      "This server stopped the build after 3m (SIGTERM) while the engine was installing the project's dependencies, so that install was stopped with it and node_modules may be incomplete.",
     );
 
     expect(result.value.installStopped).toBe(true);

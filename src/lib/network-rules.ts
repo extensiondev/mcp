@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { joinWildcards } from "./wildcard-join";
+import { ruleDuration } from "./time-rule";
 
 export type StubFail = "connection-refused" | "timed-out" | "offline";
 
@@ -77,7 +78,7 @@ export function parseStubRule(
   if (!/^[A-Z]+$/.test(method)) return { problem: `method must be an HTTP method such as GET or POST, or ANY; got ${JSON.stringify(input.method)}.` };
 
   const delayMs = input.delayMs === undefined ? 0 : Number(input.delayMs);
-  if (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > MAX_DELAY_MS) return { problem: `delayMs must be an integer from 0 to ${MAX_DELAY_MS} (30 seconds); got ${JSON.stringify(input.delayMs)}.` };
+  if (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > MAX_DELAY_MS) return { problem: `delayMs must be an integer from 0 to ${MAX_DELAY_MS} (${ruleDuration(MAX_DELAY_MS)}); got ${JSON.stringify(input.delayMs)}.` };
 
   const answers = ["status", "body", "json", "contentType", "headers"].filter((field) => input[field as keyof StubRuleInput] !== undefined);
   const passThrough = input.passThrough === true;

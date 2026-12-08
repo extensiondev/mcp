@@ -13,6 +13,7 @@ import { optionalKernelHook } from "../lib/kernel-hooks";
 import { bearerFetch } from "../lib/platform-fetch";
 import { mcpOrigins } from "../lib/origins";
 import { dropTrailing } from "../lib/linear-text";
+import { ruleDuration } from "../lib/time-rule";
 import { STORE_MD_FORMAT_URL, renderStoreMdFormat } from "../lib/docs-store-md-fields";
 
 const COMMAND = "extension_docs_search";
@@ -181,10 +182,10 @@ export async function handler(args: {
       status: "rate-limited",
       error: {
         code: "E_PLATFORM",
-        message: `Docs search is rate limited for now; it takes searches again in ${wait} seconds.`,
+        message: `Docs search is rate limited for now; it takes searches again in ${ruleDuration(wait * 1000, { sentence: true })}.`,
       },
       value: { query, retryAfterSeconds: wait },
-      hint: `Wait ${wait} seconds, or read the docs at https://extension.js.org/docs.`,
+      hint: `Wait ${ruleDuration(wait * 1000, { sentence: true })}, or read the docs at https://extension.js.org/docs.`,
     });
   }
 

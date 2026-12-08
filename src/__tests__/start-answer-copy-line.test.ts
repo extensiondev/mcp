@@ -59,7 +59,7 @@ describe("ledger 515: extension_start names the idle time a session the agent ow
     const answer = JSON.parse(startAnswer(facts({ headless: true, idleMinutes: 30 })));
 
     expect(answer.value.idleMinutes).toBe(30);
-    expect(String(answer.hint)).toContain("ends itself after 30 minutes");
+    expect(String(answer.hint)).toContain("ends itself after 30m");
   });
 
   it("a session without one says null and nothing about ending itself", () => {

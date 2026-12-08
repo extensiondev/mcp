@@ -17,6 +17,7 @@ import { platformFetch } from "./platform-fetch";
 import { bearerHeaders } from "./request-fetch";
 import { callCanceled, unlessCanceled } from "./call-cancel";
 import { reportProgress } from "./call-progress";
+import { ruleDuration } from "./time-rule";
 
 type Args = Record<string, unknown>;
 
@@ -96,8 +97,8 @@ function withWaited(answer: string, waitedSeconds: number, pending: boolean, rea
   const frame = parsed as Envelope & { hint?: string };
   const value = frame.value && typeof frame.value === "object" && !Array.isArray(frame.value) ? (frame.value as Args) : {};
   const said = pending
-    ? `This call waited ${waitedSeconds} s for the approval, which nobody has decided yet${readProblem ? `; the approval itself could not always be read (${readProblem})` : ""}.`
-    : `This call waited ${waitedSeconds} s for the approval, then went on once it was decided.`;
+    ? `This call waited ${ruleDuration(waitedSeconds * 1000, { sentence: true })} for the approval, which nobody has decided yet${readProblem ? `; the approval itself could not always be read (${readProblem})` : ""}.`
+    : `This call waited ${ruleDuration(waitedSeconds * 1000, { sentence: true })} for the approval, then went on once it was decided.`;
 
   return reframed({
     ok: frame.ok,
@@ -155,7 +156,7 @@ export async function answerOnceDecided(args: Args, call: (args: Args) => Promis
     const elapsed = outcomeClock.now() - started;
     if (elapsed >= boundMs) return withWaited(last, waited(), true, misses ? missesSentence(misses, waited(), lastMiss, "the approval") : undefined);
 
-    reportProgress(`Waiting for approval ${approvalId} (${waited()} of ${Math.round(boundMs / 1000)} s)`);
+    reportProgress(`Waiting for approval ${approvalId} (${ruleDuration(waited() * 1000, { sentence: true })} of ${ruleDuration(boundMs, { sentence: true })})`);
     await unlessCanceled(outcomeClock.sleep(Math.min(retry * 1000, boundMs - elapsed)));
     if (callCanceled()) return withWaited(last, waited(), true);
 

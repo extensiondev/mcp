@@ -153,12 +153,12 @@ describe("a Safari build gets a budget sized for a cold Xcode run (ledger 345)",
     const result = await run({ projectPath: project(), browser: "safari" });
 
     expect(result.status).toBe("build-timeout");
-    expect(result.error.message).toContain("stopped the Safari build after 1200000 ms");
+    expect(result.error.message).toContain("stopped the Safari build after 20m");
     expect(result.error.message).toContain("xcodebuild did not fail");
     expect(result.error.message).toContain("BUILD INTERRUPTED");
     expect(result.value.budgetMs).toBe(1_200_000);
-    expect(result.hint).toContain("1200 s");
-    expect(result.hint).not.toContain("fixed at 180 s");
+    expect(result.hint).toContain("gets 20m here");
+    expect(result.hint).not.toContain("fixed at 3m");
   });
 
   it("names the browser of a build it stopped with no article that depends on the name", async () => {
@@ -167,6 +167,6 @@ describe("a Safari build gets a budget sized for a cold Xcode run (ledger 345)",
     const result = await run({ projectPath: project(), browser: "edge" });
 
     expect(result.status).toBe("build-timeout");
-    expect(result.hint).toMatch(/^This tool's budget for the edge build is 180 s\./);
+    expect(result.hint).toMatch(/^This tool's budget for the edge build is 3m\./);
   });
 });

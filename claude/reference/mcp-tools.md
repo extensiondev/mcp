@@ -70,7 +70,7 @@ Sign in to an extension.dev project (a code on the linked device page, then devi
 | `deviceCode` | string | no |  | login: resume token. |
 | `share` | boolean | no |  | login: a share sign-in, any account and no project, that only shares built dists; logout: clear it. |
 | `lifetime` | "hour" \| "day" \| "week" | no | `"week"` | login: how long it lasts. |
-| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at about 120 s. |
+| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at 2m. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 
 ## extension_auth_read
@@ -214,7 +214,7 @@ Run the dev build in a browser with hot reload while it is edited. Answers ready
 | `enableExtension` | boolean | no | `false` | Safari: enable it in Settings (Accessibility grant). |
 | `replace` | boolean | no | `false` | Replace this project's session; else refused. |
 | `allowControl` | boolean | no | `true` | Control channel for the bridge verbs. |
-| `wait` | boolean | no | `true` | Wait up to 45 s for ready. |
+| `wait` | boolean | no | `true` | Wait up to 45s for ready. |
 | `allowEval` | boolean | no | `false` | Enable extension_eval; implies allowControl. |
 | `idleMinutes` | number | no |  | Minutes idle before it ends; 0 never; default 30 headless. |
 
@@ -481,7 +481,7 @@ Create an extension.dev project from a folder (projectPath, uploaded, no push) o
 | `outputDirectories` | object | no |  | Per-browser outputDirectory overrides. |
 | `projects` | array of object | no |  | Instead of project and its source: 1 to 10 (max 20) { project, repo (and rootDirectory, workspaceRoot, ref) or projectPath } of one workspace, up to 10 per approval and at most 10 per hour, never split silently. |
 | `deviceCode` | string | no |  | Resume token; reuse re-reads the outcome. |
-| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at about 120 s. |
+| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at 2m. |
 | `login` | boolean | no | `true` | Store the minted login. |
 | `approvalId` | string | no |  | Re-seed approval. |
 | `newWorkspace` | boolean | no |  | The workspace in project is new: one approval creates it, owned by the approver, with the project. |
@@ -533,7 +533,7 @@ Read a project's channels, builds, stores, history, rollout and listings on exte
 | --- | --- | --- | --- | --- |
 | `include` | array of "releases" \| "stores" \| "history" \| "runs" \| "rollout" \| "cut" \| "listing" | no | `["releases","stores"]` | releases: channels, builds; stores: submissions, reviews; history, runs: owner only; rollout: Chrome; cut: would a release PR build; listing: listings, gaps. |
 | `since` | string | no |  | runs: earliest ISO date, within 30 days. |
-| `refresh` | array of "chrome" \| "edge" \| "firefox" \| "safari" | no |  | stores: re-read these stores now (once per two minutes). |
+| `refresh` | array of "chrome" \| "edge" \| "firefox" \| "safari" | no |  | stores: re-read these stores now (once per 2m). |
 | `waitSeconds` | number | no |  | stores: seconds to wait for a submission's review or signing state to change, read every 30 s (with refresh, the check too), 0 to 600 (omitted: 0); hosted waits at most 45 and warns. |
 | `submissionId` | string | no |  | stores: one submission by id or 8-character prefix. |
 | `store` | "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Only this store. |
@@ -624,7 +624,7 @@ Run the PRODUCTION build in a browser, as users get it; no hot reload or extensi
 | `outputPath` | string | no |  | Unpacked directory to launch as is. |
 | `replace` | boolean | no | `false` | Replace this project's session; else refused. |
 | `isolated` | boolean | no | `false` | Throwaway headless run in a temp folder (4.1.36+); later calls and extension_stop use value.isolated.projectPath. |
-| `wait` | boolean | no | `true` | Wait up to 45 s; false: call extension_wait. |
+| `wait` | boolean | no | `true` | Wait up to 45s; false: call extension_wait. |
 | `idleMinutes` | number | no |  | Minutes idle before it ends; 0 never; default 30 headless. |
 | `profile` | string | no |  | Profile path; "false" reuses the real one. |
 | `startingUrl` | string | no |  | URL opened on launch. |
@@ -807,7 +807,7 @@ Create a missing extension.dev workspace, before extension_project_create; the p
 | `description` | string | no |  | Short description. |
 | `developerUrl` | string | no |  | Public URL. |
 | `deviceCode` | string | no |  | Resume token. |
-| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at about 120 s. |
+| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at 2m. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 
 ## extension_workspace_read

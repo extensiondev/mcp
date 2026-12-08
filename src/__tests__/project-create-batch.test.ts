@@ -799,7 +799,7 @@ describe("extension_project_create with projects: every project keeps its own an
     ]);
 
     expect(out.value.results[1].hint).toContain("limits create requests to 10 per hour");
-    expect(out.value.results[1].hint).toContain("1800 seconds");
+    expect(out.value.results[1].hint).toContain("30m");
     expect(out.hint).toContain("limits create requests to 10 per hour");
     expect(out.value.nextSteps.join(" ")).toContain("['acme/beta', 'acme/gamma']");
   });
@@ -822,7 +822,7 @@ describe("extension_project_create with projects: every project keeps its own an
       retryAfterSeconds: 2400,
     });
 
-    expect(out.value.results[0].hint).toContain("2400 seconds");
+    expect(out.value.results[0].hint).toContain("40m");
   });
 
   it.each([
@@ -1470,7 +1470,7 @@ describe("extension_project_create with projects: every call answers before the 
 
       expect(out.status).toBe("creating");
       expect(out.value.results[0]).toMatchObject({ project: "acme/alpha", status: "unconfirmed" });
-      expect(out.value.results[0].message).toContain("60 s request timeout");
+      expect(out.value.results[0].message).toContain("1m request timeout");
       expect(h.to("/api/cli/projects/create")).toHaveLength(1);
     } finally {
       vi.useRealTimers();

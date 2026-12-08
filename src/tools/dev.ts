@@ -131,7 +131,7 @@ export const schema = {
         type: "boolean",
         default: true,
         description:
-          "Wait up to 45 s for ready.",
+          "Wait up to 45s for ready.",
       },
       allowEval: {
         type: "boolean",

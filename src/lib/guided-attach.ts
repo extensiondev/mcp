@@ -400,7 +400,7 @@ async function landedKey(args: { dir: string; sleep: (ms: number) => Promise<voi
     return P8.test(key) ? { p8: key } : { note: "the file that landed is not a .p8 key" };
   }
 
-  return { note: "no .p8 landed within 60 seconds" };
+  return { note: "no .p8 landed within 1m" };
 }
 
 /* @invariant THE MCP TAKES APPLE'S .P8 ONLY THROUGH A DOWNLOAD FOLDER OF ITS

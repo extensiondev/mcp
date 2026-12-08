@@ -76,7 +76,7 @@ describe("extension_wait budget disclosure", () => {
     expect(result.value).toMatchObject({ compiled: false, browserAttached: false, waitingOn: "dependency-install", pid: process.pid, budgetMs: 1200, retry: "safe" });
     expect(result.value.elapsedMs).toBeGreaterThanOrEqual(1200);
     expect(result.hint).toBe(
-      `Call extension_wait again: that is the correct next call, and it resumes polling the same contract. The dev session for ${dir} on chrome (pid ${process.pid}) is still starting: it is installing the project's dependencies, which a first run does before it compiles. It was not ready after 1200ms this call, which is progress and not a failure. A first run installs dependencies and can take a couple of minutes. The session exists: do not start or replace it. Do not load the source folder into a browser yourself: it cannot run unbuilt, because the build is what resolves the imports in its content scripts. If it never readies, extension_doctor checks the dev process.`,
+      `Call extension_wait again: that is the correct next call, and it resumes polling the same contract. The dev session for ${dir} on chrome (pid ${process.pid}) is still starting: it is installing the project's dependencies, which a first run does before it compiles. It was not ready after 1s this call, which is progress and not a failure. A first run installs dependencies and can take a couple of minutes. The session exists: do not start or replace it. Do not load the source folder into a browser yourself: it cannot run unbuilt, because the build is what resolves the imports in its content scripts. If it never readies, extension_doctor checks the dev process.`,
     );
 
     expect(result.hint).not.toMatch(/extension_dev|replace: true/);

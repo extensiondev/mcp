@@ -13,7 +13,7 @@ import { mcpOrigins } from "./origins";
 import { withoutRedirects } from "./platform-fetch";
 import { isRow, text } from "./row";
 import { nextStep, storeLabel } from "./store-connection";
-import { ruleDeadline } from "./time-rule";
+import { ruleDeadline, ruleDuration } from "./time-rule";
 
 type Args = Record<string, unknown>;
 
@@ -172,7 +172,7 @@ export function waitedConnectedAnswer(command: string, connect: { workspace: str
       nextStep: nextStep(failed ? "connect" : "done", say, url),
     },
     hint: [
-      `Read ${workspace}'s store accounts at ${readFrom} after ${seconds} s of waiting in this call: ${name} is connected${who}${account.connectedAt ? ` since ${shownTime(account.connectedAt)}` : ""}.`,
+      `Read ${workspace}'s store accounts at ${readFrom} after ${ruleDuration(seconds * 1000, { sentence: true })} of waiting in this call: ${name} is connected${who}${account.connectedAt ? ` since ${shownTime(account.connectedAt)}` : ""}.`,
       project ? `${project} uses it unless it holds a key of its own.` : "",
       `Tell the person: "${say}"${failed ? ` Only when they ask for a new key, call ${replaceCall(workspace, store)}.` : ""}`,
     ].filter(Boolean).join(" "),

@@ -27,6 +27,7 @@ import { EXTENSION_PAGE_CONTEXTS } from "../lib/extension-surfaces";
 import { noSessionEnvelope } from "../lib/production-receipt";
 import { ambiguousSessionRefusal, resolveSessionBrowser } from "../lib/session-browser";
 import { TARGET_ID_PROPERTY } from "../lib/target-pick";
+import { ruleDuration } from "../lib/time-rule";
 import { pickTargetFor, type Picked } from "./element-target";
 
 export const schema = {
@@ -248,7 +249,7 @@ function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, hand
         status: "visible",
         value: withHandle({ ...base, element: outcome.element, polls: outcome.polls, elapsedMs: outcome.elapsedMs }, picked, args, outcome.state),
         warnings,
-        hint: `The element is visible in ${picked.where} after ${outcome.elapsedMs} ms; act on it with action: "click" or "fill".`,
+        hint: `The element is visible in ${picked.where} after ${ruleDuration(outcome.elapsedMs, { sentence: true })}; act on it with action: "click" or "fill".`,
       });
     case "no-match":
       return refuse({
@@ -297,12 +298,11 @@ function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, hand
         error: {
           code: "E_WAIT_TIMEOUT",
           name: "WaitTimeout",
-          message:
-            outcome.matches === 0
-              ? `No element matched ${JSON.stringify(args.selector)} in ${picked.where} within ${outcome.elapsedMs} ms (${outcome.polls} polls).`
+          message: outcome.matches === 0
+              ? `No element matched ${JSON.stringify(args.selector)} in ${picked.where} within ${ruleDuration(outcome.elapsedMs, { sentence: true })} (${outcome.polls} polls).`
               : outcome.matches === 1
-                ? `${JSON.stringify(args.selector)} matched one element in ${picked.where} but it never became visible within ${outcome.elapsedMs} ms (${outcome.polls} polls).`
-                : `${JSON.stringify(args.selector)} matched ${outcome.matches} elements in ${picked.where} for the whole ${outcome.elapsedMs} ms (${outcome.polls} polls); wait needs exactly one.`,
+                ? `${JSON.stringify(args.selector)} matched one element in ${picked.where} but it never became visible within ${ruleDuration(outcome.elapsedMs, { sentence: true })} (${outcome.polls} polls).`
+                : `${JSON.stringify(args.selector)} matched ${outcome.matches} elements in ${picked.where} for the whole ${ruleDuration(outcome.elapsedMs, { sentence: true })} (${outcome.polls} polls); wait needs exactly one.`,
         },
         value: { ...base, matches: outcome.matches, ...(outcome.element ? { element: outcome.element } : {}), polls: outcome.polls, elapsedMs: outcome.elapsedMs, budgetMs: waitBudget(args.timeout) },
         warnings,

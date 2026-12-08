@@ -114,10 +114,10 @@ describe("extension_doctor keeps the CLI's own report when its output is not JSO
     const out = JSON.parse(await handler({ projectPath: tmpProject(), browser: "chrome" }));
 
     expect(out.status).toBe("cli-failed");
-    expect(out.error.message).toContain("stopped by this server after its 30 s budget");
+    expect(out.error.message).toContain("stopped by this server after its 30s budget");
     expect(out.error.message).toContain("npx extension@4.4.2");
     expect(out.error.message).not.toMatch(/code null/);
-    expect(out.value.stopped).toMatch(/30 s budget/);
+    expect(out.value.stopped).toMatch(/30s budget/);
     expect(out.hint).toContain("extension@4.4.2 is not in the npm cache yet");
     expect(out.hint).not.toMatch(/predate|local install/);
   });

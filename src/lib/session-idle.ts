@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { listSessionMarkers, listSessions, sessionMarkerPath, sessionSidecarPath, sessionStateDir } from "./process-manager";
 import { readyContractPath } from "./session-paths";
 import { annotate } from "./tool-frames";
+import { ruleDuration } from "./time-rule";
 
 export const DEFAULT_IDLE_MINUTES = 30;
 const WATCHDOG_FILE = path.join("bin", "session-watchdog.mjs");
@@ -138,11 +139,11 @@ export function armSessionIdle(facts: {
     fs.mkdirSync(path.dirname(recordPath), { recursive: true });
     fs.writeFileSync(recordPath, JSON.stringify(record));
   } catch (error) {
-    return `The idle record could not be written to ${recordPath} (${error instanceof Error ? error.message : String(error)}), so this session will not end itself after ${idleMinutes} minutes idle; call extension_stop when you are done.`;
+    return `The idle record could not be written to ${recordPath} (${error instanceof Error ? error.message : String(error)}), so this session will not end itself after ${ruleDuration(idleMinutes * 60_000, { sentence: true })} idle; call extension_stop when you are done.`;
   }
 
   if (startWatchdog(recordPath) === null) {
-    return `The idle watchdog could not be started, so this session will not end itself after ${idleMinutes} minutes idle; call extension_stop when you are done.`;
+    return `The idle watchdog could not be started, so this session will not end itself after ${ruleDuration(idleMinutes * 60_000, { sentence: true })} idle; call extension_stop when you are done.`;
   }
 
   return null;
@@ -151,7 +152,7 @@ export function armSessionIdle(facts: {
 export function idleSentence(idleMinutes: number | null): string {
   return idleMinutes === null
     ? "This session has no idle limit and runs until extension_stop; pass idleMinutes to have it end itself after that many minutes without a tool call."
-    : `This session ends itself after ${idleMinutes} minutes without a tool call naming its projectPath (every such call resets the clock); pass idleMinutes to change that, 0 for no limit.`;
+    : `This session ends itself after ${ruleDuration(idleMinutes * 60_000, { sentence: true })} without a tool call naming its projectPath (every such call resets the clock); pass idleMinutes to change that, 0 for no limit.`;
 }
 
 function sessionsOf(projectPath: string): Array<{ projectPath: string; browser: string }> {
@@ -214,7 +215,7 @@ export function idledOutSentence(ended: IdledOut): string {
   const left = ended.processes.filter((entry) => !entry.gone).map((entry) => entry.pid);
   const survivors = left.length ? ` Process${left.length === 1 ? "" : "es"} ${left.join(", ")} still reported alive when it ended; extension_stop reaps them.` : "";
 
-  return `The ${ended.session.browser} session for ${ended.session.projectPath}${ended.pid === null ? "" : ` (pid ${ended.pid})`} ended itself at ${ended.idledOutAt ?? "an unrecorded time"}: no tool call named it for ${ended.idleMinutes ?? "its"} minutes (the last one was at ${ended.lastCallAt ?? "an unrecorded time"}). Start it again with extension_dev or extension_start; pass idleMinutes: 0 for no limit.${survivors}`;
+  return `The ${ended.session.browser} session for ${ended.session.projectPath}${ended.pid === null ? "" : ` (pid ${ended.pid})`} ended itself at ${ended.idledOutAt ?? "an unrecorded time"}: no tool call named it for ${typeof ended.idleMinutes === "number" ? ruleDuration(ended.idleMinutes * 60_000, { sentence: true }) : "its idle limit"} (the last one was at ${ended.lastCallAt ?? "an unrecorded time"}). Start it again with extension_dev or extension_start; pass idleMinutes: 0 for no limit.${survivors}`;
 }
 
 function failed(answer: string): boolean {

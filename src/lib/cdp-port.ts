@@ -15,6 +15,7 @@ import { contractPidState } from "./contract-pids";
 import { rdpPortErrorReason } from "./rdp-port-notes";
 import { devDebugPortMiss } from "./session-ports";
 import { landingRun, type LandingRun } from "./start-landing";
+import { ruleDuration } from "./time-rule";
 
 import type { ReadyContract } from "./types";
 
@@ -43,7 +44,7 @@ function readContract(readyPath: string): PortContract | null {
 export function waitedForStartLine(landing: LandingRun, browser: string, waitedMs: number): string {
   const verb = landing.verb === "dev" ? "extension_dev" : "extension_start";
 
-  return `This call waited ${(waitedMs / 1000).toFixed(1)} s for the ${browser} ${verb} run to land (its ready.json ${landing.seen}) before answering.`;
+  return `This call waited ${ruleDuration(waitedMs, { sentence: true })} for the ${browser} ${verb} run to land (its ready.json ${landing.seen}) before answering.`;
 }
 
 async function resolveContractPort(

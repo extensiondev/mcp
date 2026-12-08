@@ -1353,7 +1353,7 @@ describe("the guided store connect opens the MCP's own browser with extension.de
     expect(free.value).not.toHaveProperty("storeAccount");
     expect(free.value.waited).toEqual({ seconds: 180, readFrom: `${API}/api/workspaces/cezaraugusto/store-accounts`, read: "not connected yet" });
     expect(free.value.sayToPerson).not.toContain("Tell me when");
-    expect(free.hint).toContain(`This call waited 180 s, reading ${API}/api/workspaces/cezaraugusto/store-accounts every 5 s: Edge Add-ons is not connected yet.`);
+    expect(free.hint).toContain(`This call waited 3m, reading ${API}/api/workspaces/cezaraugusto/store-accounts every 5s: Edge Add-ons is not connected yet.`);
 
     let reads = 0;
     const arriving = runtime("edge", (url) => {
@@ -1369,7 +1369,7 @@ describe("the guided store connect opens the MCP's own browser with extension.de
     expect(launches).toHaveLength(launchedBefore + 1);
     expect(landed).toMatchObject({ status: "workspace-store-connected", value: { account: { connectedAs: "Rebecca T" }, guidedBrowser: { opened: true }, waited: { seconds: 10, read: "connected" }, nextStep: { kind: "done" } } });
     expect(landed.value.sayToPerson).toBe("Edge Add-ons is connected for cezaraugusto as Rebecca T.");
-    expect(landed.hint).toContain(`Read cezaraugusto's store accounts at ${API}/api/workspaces/cezaraugusto/store-accounts after 10 s of waiting in this call: Edge Add-ons is connected as Rebecca T`);
+    expect(landed.hint).toContain(`Read cezaraugusto's store accounts at ${API}/api/workspaces/cezaraugusto/store-accounts after 10s of waiting in this call: Edge Add-ons is connected as Rebecca T`);
 
     const now = JSON.parse(await guideStoreConnect(workspaceConnectAnswer("extension_submit", "cezaraugusto", ["edge"], API), { browsers: ["edge"], api: API, waitSeconds: 0 }, accounts(null)));
     expect(now.status).toBe("workspace-connect-guided");
@@ -2126,7 +2126,7 @@ describe("ledger 1171: the MCP sets the Partner Center image slots of its own gu
     it.each([
       ["two .p8 files", (dir: string) => ["a.p8", "b.p8"].forEach((name) => fs.writeFileSync(path.join(dir, name), PEM)), "more than one .p8 landed, so none was read"],
       ["a file that is not a key", (dir: string) => fs.writeFileSync(path.join(dir, "AuthKey_X.p8"), "<html>"), "the file that landed is not a .p8 key"],
-      ["nothing", () => undefined, "no .p8 landed within 60 seconds"],
+      ["nothing", () => undefined, "no .p8 landed within 1m"],
     ])("hands nothing over when %s lands, and still restores the browser's setting", async (_name, land, note) => {
       const rig = keyRig({ land });
 

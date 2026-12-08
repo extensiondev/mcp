@@ -11,6 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { readyContractPath } from "./session-paths";
 import { readWebDriverSession, readWebDriverUnavailableReason, type WebDriverSessionInfo } from "./webdriver";
+import { ruleDuration } from "./time-rule";
 
 import type { ReadyContract } from "./types";
 
@@ -81,7 +82,7 @@ export async function requestSafariWebDriverSession(
   return {
     info: null,
     how: taken
-      ? `asked the dev run for a new WebDriver session and ready.json named neither a session nor a reason ${Math.round(waitMs / 1000)} s later`
-      : `asked the dev run for a new WebDriver session and it did not take the request within ${Math.round(waitMs / 1000)} s, so the dev run is not watching for one`,
+      ? `asked the dev run for a new WebDriver session and ready.json named neither a session nor a reason ${ruleDuration(waitMs, { sentence: true })} later`
+      : `asked the dev run for a new WebDriver session and it did not take the request within ${ruleDuration(waitMs, { sentence: true })}, so the dev run is not watching for one`,
   };
 }

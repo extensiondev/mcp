@@ -176,12 +176,17 @@ describe("ledger 287: a directory whose project has no login is not ambiguous", 
     const expiresAt = new Date(Date.now() + 600_000).toISOString();
     rememberPendingCreate(API, "cezaraugusto/hands-free", { userCode: "WXYZ-9876", verificationUri: `${API}/device`, verificationUriComplete: `${API}/device?code=WXYZ-9876`, expiresAt });
 
-    const out = await call("extension_submit", preflightArgs(extensionDir("hands-free", "hands-free")));
+    const zone = process.env.TZ;
+    process.env.TZ = "America/Sao_Paulo";
+    const out = await call("extension_submit", preflightArgs(extensionDir("hands-free", "hands-free"))).finally(() => {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    });
 
     expect(out.status).toBe("no-login-for-project");
     expect(out.hint).toContain("A create of cezaraugusto/hands-free is waiting for approval on this machine");
     expect(out.hint).toContain(`${API}/device?code=WXYZ-9876`);
-    expect(out.hint).toMatch(/code WXYZ-9876; it expires at \d{2}:\d{2} [+-]\d{2}/);
+    expect(out.hint).toMatch(/code WXYZ-9876; it expires at \d{1,2}:\d{2} (AM|PM) GMT-3\)/);
     expect(out.hint).not.toContain("UTC");
     expect(out.hint).toContain("call extension_project_create again with the deviceCode its first call answered");
     expect(out.hint).toContain("extension_auth_login (action: login, project: 'cezaraugusto/hands-free')");

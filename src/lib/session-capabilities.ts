@@ -10,6 +10,7 @@ import { CDPClient } from "./cdp";
 import { resolveCdpPort } from "./cdp-port";
 import { isChromiumFamily, isGeckoFamily } from "./browser-family";
 import { resolveExtensionId } from "../tools/open";
+import { ruleDuration } from "./time-rule";
 
 export type ContextKind =
   | "service-worker"
@@ -176,7 +177,7 @@ function describeError(e: unknown): string {
 async function withinMs<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | null = null;
   const cap = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(`${what} did not answer within ${ms} ms`)), ms);
+    timer = setTimeout(() => reject(new Error(`${what} did not answer within ${ruleDuration(ms, { sentence: true })}`)), ms);
   });
 
   try {

@@ -12,6 +12,7 @@ import path from "node:path";
 import { CHROMIUM_FAMILY, GECKO_FAMILY, WEBKIT_FAMILY, engineBrowserName } from "./browser-family";
 import { sourceManifestFiles } from "./project-manifest-resolver";
 import { engineProjectRoot } from "./session-paths";
+import { ruleDuration } from "./time-rule";
 
 type Manifest = Record<string, unknown>;
 
@@ -98,10 +99,6 @@ function newestSourceChange(root: string): number | null {
   return newest;
 }
 
-function minutesBetween(later: number, earlier: number): number {
-  return Math.max(1, Math.round((later - earlier) / 60000));
-}
-
 /* @invariant A BUILD FOLDER OLDER THAN THE SOURCE IS NEVER READ AS A BROWSER
  * DIFFERENCE (ledger 1558). On 2026-12-05 dist/chrome was built minutes
  * after storage was added to src/manifest.json while dist/edge and
@@ -130,7 +127,7 @@ function staleness(
       outdated.add(browser);
       stale[browser] = `dist/${browser} was built at ${iso(at)}, before the source last changed at ${iso(sourceAt)}, so it does not show the current source and is not counted in differences; ${rebuild}`;
     } else if (newestBrowser && newest - at > OLDER_THAN_OTHERS_MS) {
-      stale[browser] = `dist/${browser} was built at ${iso(at)}, ${minutesBetween(newest, at)} min before dist/${newestBrowser}; the source has not changed since, so it still matches it. ${rebuild}`;
+      stale[browser] = `dist/${browser} was built at ${iso(at)}, ${ruleDuration(Math.max(60_000, newest - at), { sentence: true })} before dist/${newestBrowser}; the source has not changed since, so it still matches it. ${rebuild}`;
     }
   }
 

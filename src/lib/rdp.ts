@@ -9,6 +9,8 @@
 import net from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { ruleDuration } from "./time-rule";
+
 import type { ConsoleMessage } from "./console-summary";
 
 export interface RdpAddon {
@@ -99,7 +101,7 @@ export class RdpSession {
         if (!settledConnect) {
           settledConnect = true;
           session.close();
-          reject(new Error(`RDP connect timed out after ${timeoutMs}ms`));
+          reject(new Error(`RDP connect timed out after ${ruleDuration(timeoutMs, { sentence: true })}`));
         }
       }, timeoutMs);
 
@@ -195,7 +197,7 @@ export class RdpSession {
 
         reject(
           new Error(
-            `RDP request ${String(packet.type)} to ${actor} timed out after ${timeoutMs}ms`,
+            `RDP request ${String(packet.type)} to ${actor} timed out after ${ruleDuration(timeoutMs, { sentence: true })}`,
           ),
         );
       }, timeoutMs);
@@ -538,7 +540,7 @@ async function consoleEvaluate(
 
       if (left <= 0) {
         throw new Error(
-          `Firefox sent no evaluation result within ${timeoutMs}ms`,
+          `Firefox sent no evaluation result within ${ruleDuration(timeoutMs, { sentence: true })}`,
         );
       }
 
@@ -710,7 +712,7 @@ async function evaluateInWatchedFrame(
         return {
           ok: false,
           name: "Timeout",
-          message: `the expression did not settle within ${timeoutMs}ms`,
+          message: `the expression did not settle within ${ruleDuration(timeoutMs, { sentence: true })}`,
         };
       }
 
@@ -776,7 +778,7 @@ export async function rdpEvaluateInParentProcess(
       if (settled !== "pending") return settled;
 
       if (Date.now() >= resultDeadline) {
-        return { ok: false, name: "Timeout", message: `the expression did not settle within ${timeoutMs}ms` };
+        return { ok: false, name: "Timeout", message: `the expression did not settle within ${ruleDuration(timeoutMs, { sentence: true })}` };
       }
 
       await sleep(RDP_RESULT_POLL_MS);

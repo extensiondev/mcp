@@ -241,7 +241,7 @@ describe("912: every refusal carries error.code and a non-empty error.hint that 
       code: "E_STATUS_UNAVAILABLE",
       message: "The release status could not be read right now.",
       retry: "safe",
-      hint: "Nothing changed and the release is as it was. Call extension_release_read again in about a minute with the same arguments.",
+      hint: "Nothing changed and the release is as it was. Call extension_release_read again in 1m with the same arguments.",
     });
 
     expect(defaultRefusalHint("E_PREFLIGHT_FAILED", "extension_submit_check")).toContain("call extension_submit_check again");

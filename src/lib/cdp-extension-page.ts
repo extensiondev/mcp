@@ -13,6 +13,7 @@ import { diagnosePausedTarget, type PausedDiagnosis } from "./cdp-paused";
 import { extensionIsolatedContexts, type ExecutionContextDescription } from "./cdp-isolated-world";
 import { listDocumentTargets, type PageTarget } from "./cdp-targets";
 import { cutAt } from "./linear-text";
+import { ruleDuration } from "./time-rule";
 
 const EVALUATE_DEFAULTS_WITHOUT_REPL_MODE = {
   returnByValue: true,
@@ -343,7 +344,7 @@ export async function evaluateOnExtensionPage(
         thrown: false,
         timedOut: true,
         ...(paused ? { paused } : {}),
-        message: `The expression did not answer within ${budget ?? 15_000} ms over the debug port. It may still be running in the target, so a retry repeats whatever it does; read the target's state first, or pass a larger timeout.`,
+        message: `The expression did not answer within ${ruleDuration(budget ?? 15_000, { sentence: true })} over the debug port. It may still be running in the target, so a retry repeats whatever it does; read the target's state first, or pass a larger timeout.`,
       };
     }
 

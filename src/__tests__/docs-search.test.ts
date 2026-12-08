@@ -382,6 +382,6 @@ describe("the host's bearer rides the docs search to its own API origin only", (
 
     expect(out).toMatchObject({ ok: false, status: "rate-limited", error: { code: "E_PLATFORM" }, value: { query: "manifest", retryAfterSeconds: 37 } });
     expect(out.error.message).toContain("37 seconds");
-    expect(out.hint).toBe("Wait 37 seconds, or read the docs at https://extension.js.org/docs.");
+    expect(out.hint).toBe("Wait 37s, or read the docs at https://extension.js.org/docs.");
   });
 });

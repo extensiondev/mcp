@@ -11,6 +11,7 @@ import path from "node:path";
 import os from "node:os";
 
 import { catalogCommitProblem, isPinnedCatalog, templateMetaUrls } from "./template-artifact-source";
+import { ruleDuration } from "./time-rule";
 
 import bundledSnapshot from "./templates-meta.snapshot.json";
 
@@ -127,7 +128,7 @@ export async function fetchTemplatesMetaWithSource(): Promise<TemplatesMetaRead>
       meta: stale,
       source: "stale-cache",
       ...(age !== undefined ? { cacheAgeMs: age } : {}),
-      note: `The catalog came from a cache older than its ${Math.round(CACHE_TTL_MS / 60000)} minute TTL${age !== undefined ? ` (${Math.round(age / 60000)} minutes)` : ""} because the live read failed (${why}); templates added or renamed since may be missing or stale.`,
+      note: `The catalog came from a cache older than its ${ruleDuration(CACHE_TTL_MS)} TTL${age !== undefined ? ` (${ruleDuration(age, { sentence: true })})` : ""} because the live read failed (${why}); templates added or renamed since may be missing or stale.`,
     };
   }
 

@@ -181,7 +181,7 @@ export function identityWarnings(identity: ControlledIdentity, loaded: LoadedId)
   return [
     `allowControl runs a copy of the build, and an unpacked extension's id comes from its folder, so this session's extension id is ${actual}, not the ${identity.plainId} that dist/<browser> gets: every chrome-extension:// address and every chrome://extensions/?options= address for this run uses ${actual}, and the copy shares no chrome.storage and no grants with the plain build's runs.`,
     loaded.replacedPlainId
-      ? `The contract read 5 s after spawn still carried the plain build's id ${identity.plainId}, which the engine derives from dist/<browser> before it prepares the copy, so ${actual} is predicted from the copy's folder; extension_wait reads the id the browser answered once the contract records it.`
+      ? `The contract read 5s after spawn still carried the plain build's id ${identity.plainId}, which the engine derives from dist/<browser> before it prepares the copy, so ${actual} is predicted from the copy's folder; extension_wait reads the id the browser answered once the contract records it.`
       : null,
     identity.rewroteStartingUrl
       ? predicted

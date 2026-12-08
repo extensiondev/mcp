@@ -10,6 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { CDPClient } from "./cdp";
 import { scriptLiteral } from "./script-literal";
+import { ruleDuration } from "./time-rule";
 
 export type DevToolsPanelOutcome =
   | {
@@ -227,10 +228,10 @@ export async function openDevToolsPanel(
         reason: !registryAnswered
           ? `the DevTools panel registry could not be read (${registryError ?? "no answer"}), so whether a panel registered is unknown`
           : !devtoolsPageLoaded
-            ? `the devtools page ${options.devtoolsPageUrl} never appeared as a frame within ${budgetMs}ms, so nothing could register a panel`
+            ? `the devtools page ${options.devtoolsPageUrl} never appeared as a frame within ${ruleDuration(budgetMs, { sentence: true })}, so nothing could register a panel`
             : wantedId
-              ? `no panel with id ${wantedId} registered within ${budgetMs}ms`
-              : `no panel from ${prefix} registered within ${budgetMs}ms`,
+              ? `no panel with id ${wantedId} registered within ${ruleDuration(budgetMs, { sentence: true })}`
+              : `no panel from ${prefix} registered within ${ruleDuration(budgetMs, { sentence: true })}`,
       };
     }
 

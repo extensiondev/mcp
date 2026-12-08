@@ -15,6 +15,7 @@ import {
   type SeenRequest,
 } from "../lib/network-watch";
 import { failCheck, inconclusiveCheck, passCheck, type CheckResult } from "../lib/verdict";
+import { ruleDuration } from "../lib/time-rule";
 
 import type { Stage } from "./assert";
 
@@ -151,7 +152,7 @@ export async function assertNoOutsideRequests(
   const watched = extensionTargets(reading.attached, [extensionId]);
   const census = targetCensus(watched);
   const classified = classifyRequests(reading.requests, { extensionIds: [extensionId], allow: clause.allow });
-  const window = `${reading.durationMs} ms`;
+  const window = ruleDuration(reading.durationMs, { sentence: true });
   const evidence = {
     durationMs: reading.durationMs,
     watched: watched.map((target) => ({ type: target.type, url: target.url })),

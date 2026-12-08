@@ -75,7 +75,7 @@ describe("a create with no answer is abandoned before the client's 60 s request 
     const out = JSON.parse(await pending);
 
     expect(out.status).toBe("create-unconfirmed");
-    expect(out.error.message).toContain("60 s request timeout");
+    expect(out.error.message).toContain("1m request timeout");
     expect(sent.filter((href) => href.endsWith("/api/cli/projects/create"))).toHaveLength(1);
   });
 
@@ -89,7 +89,7 @@ describe("a create with no answer is abandoned before the client's 60 s request 
     const out = JSON.parse(await pending);
 
     expect(out.status).toBe("create-unconfirmed");
-    expect(out.error.message).toContain("60 s request timeout");
+    expect(out.error.message).toContain("1m request timeout");
     expect(sent.filter((href) => href.endsWith("/api/cli/workspaces/create"))).toHaveLength(1);
   });
 });

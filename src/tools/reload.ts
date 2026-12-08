@@ -26,6 +26,7 @@ import {
   ambiguousSessionRefusal,
   resolveSessionBrowser,
 } from "../lib/session-browser";
+import { ruleDuration } from "../lib/time-rule";
 
 export const schema = {
   name: "extension_reload",
@@ -140,17 +141,17 @@ async function reloadOnce(args: ReloadArgs, browser: string): Promise<string> {
 
   if (watch.outcome === "reattached") {
     frame.value = { ...value, ...(watch.detachedAt ? { detachedAt: watch.detachedAt } : {}), reattachedAt: watch.reattachedAt };
-    frame.hint = `ready.json stamped the executor ${watch.detachedAt ? `detached at ${watch.detachedAt} and ` : ""}attached again ${watch.waitedMs} ms after the engine answered reloading, so the new background is connected to the dev server and the next read meets it.`;
+    frame.hint = `ready.json stamped the executor ${watch.detachedAt ? `detached at ${watch.detachedAt} and ` : ""}attached again ${ruleDuration(watch.waitedMs, { sentence: true })} after the engine answered reloading, so the new background is connected to the dev server and the next read meets it.`;
   } else if (watch.outcome === "still-detached") {
     frame.status = "reloading";
     frame.value = { ...value, detachedAt: watch.detachedAt };
     warnings.push(
-      `The engine answered reloading and ready.json stamped the executor detached at ${watch.detachedAt}, but it had not attached again ${watch.waitedMs} ms later: the new background has not connected to the dev server. Until ready.json reads runtime "attached", extension_assert answers inconclusive and reads refuse; extension_logs_read (context: ["background"]) shows what the new background wrote meanwhile.`,
+      `The engine answered reloading and ready.json stamped the executor detached at ${watch.detachedAt}, but it had not attached again ${ruleDuration(watch.waitedMs, { sentence: true })} later: the new background has not connected to the dev server. Until ready.json reads runtime "attached", extension_assert answers inconclusive and reads refuse; extension_logs_read (context: ["background"]) shows what the new background wrote meanwhile.`,
     );
   } else if (watch.outcome === "unobserved") {
     frame.value = { ...value, reattached: null };
     warnings.push(
-      `The engine answered reloading, but ready.json did not change in the ${watch.waitedMs} ms this server watched it (runtime still "${before?.runtime ?? "unstated"}", ts unchanged): no detach or reattach was stamped, so whether the background restarted is unknown. The old background may still be running.`,
+      `The engine answered reloading, but ready.json did not change in the ${ruleDuration(watch.waitedMs, { sentence: true })} this server watched it (runtime still "${before?.runtime ?? "unstated"}", ts unchanged): no detach or reattach was stamped, so whether the background restarted is unknown. The old background may still be running.`,
     );
   } else {
     frame.value = { ...value, reattached: null };

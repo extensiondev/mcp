@@ -17,6 +17,7 @@ import { liveProjectSessions, resolveSessionBrowser } from "./session-browser";
 import { engineProjectRoot, readyContractPath } from "./session-paths";
 import { toolListed } from "./tool-policy";
 import { declaredDependencyNames, findWorkspaceMember } from "./workspace-member";
+import { ruleDuration } from "./time-rule";
 
 import type { ReadyContract } from "./types";
 
@@ -169,7 +170,7 @@ function startingHint(command: string, starting: StartingSession, waited: Starti
   if (waited.waitListed) return `Call extension_wait with this projectPath and browser: "${starting.browser}", then call ${command} again. ${tail}`;
   if (waited.waitedMs === undefined) return `Call ${command} again in a few seconds with the same arguments. ${tail}`;
 
-  return `Call ${command} again with the same arguments: it waits for a starting session on its own, and this call waited ${Math.round(waited.waitedMs / 1000)} s. A larger timeout waits longer. ${tail}`;
+  return `Call ${command} again with the same arguments: it waits for a starting session on its own, and this call waited ${ruleDuration(waited.waitedMs, { sentence: true })}. A larger timeout waits longer. ${tail}`;
 }
 
 export function sessionStartingEnvelope(command: string, projectPath: string, starting: StartingSession, waited: StartingWaited = { waitListed: toolListed("extension_wait") }): string {

@@ -314,7 +314,7 @@ describe("extension_doctor reads the Chromium session's compute capabilities", (
     expect(read.capabilities).not.toBeNull();
 
     const rows = read.capabilities!.contexts;
-    expect(rows.find((r) => r.targetId === "sw")!.error).toMatch(/did not answer within 60 ms/);
+    expect(rows.find((r) => r.targetId === "sw")!.error).toMatch(/did not answer within under 1s/);
     expect(rows.find((r) => r.targetId === "popup")!.error).toBeUndefined();
   });
 

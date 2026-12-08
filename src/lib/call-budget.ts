@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { underCallDeadline } from "./outcome-clock";
+import { ruleDuration } from "./time-rule";
 
 export const FIRST_CALL_POLL_MS = 8_000;
 export const RESUME_POLL_MS = 15_000;
@@ -21,7 +22,7 @@ export function answerDeadline(callStartedAt: number): { signal: AbortSignal; re
   const timer = setTimeout(() => {
     controller.abort(
       new Error(
-        `no answer within ${Math.round(leftMs / 1000)} s; the request was abandoned so this call answers before the 60 s request timeout most MCP clients apply`,
+        `no answer within ${ruleDuration(leftMs, { sentence: true })}; the request was abandoned so this call answers before the 1m request timeout most MCP clients apply`,
       ),
     );
   }, leftMs);
@@ -44,8 +45,8 @@ export function createRequestDeadline(
     controller.abort(
       new Error(
         givenMs < CREATE_REQUEST_MS
-          ? `no answer within ${Math.round(givenMs / 1000)} s of sending the create, the time left before the hosted call itself ends`
-          : `no answer within ${Math.round(CREATE_REQUEST_MS / 1000)} s of sending the create, the time this call gives a create once it already blocks past the 45 s answer window`,
+          ? `no answer within ${ruleDuration(givenMs, { sentence: true })} of sending the create, the time left before the hosted call itself ends`
+          : `no answer within ${ruleDuration(CREATE_REQUEST_MS, { sentence: true })} of sending the create, the time this call gives a create once it already blocks past the 45s answer window`,
       ),
     );
   }, givenMs);

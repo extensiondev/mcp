@@ -18,6 +18,7 @@ import {
   type ProjectApiRefusal,
 } from "../lib/project-api";
 import { allowanceRefusal, allowanceValue, pricedRefusal } from "../lib/platform-hold";
+import { ruleDuration } from "../lib/time-rule";
 
 export const COMMAND = "extension_builds";
 export const BUILD_ENVS = ["staging", "production"] as const;
@@ -88,7 +89,7 @@ function refusalHint(code: string, retryAfterSeconds?: number, body?: unknown, b
   const priced = pricedRefusal(code, body);
   if (priced) return priced.hint;
 
-  const wait = retryAfterSeconds ? ` The platform asks for ${retryAfterSeconds} seconds before the next try.` : "";
+  const wait = retryAfterSeconds ? ` The platform asks to wait ${ruleDuration(retryAfterSeconds * 1000, { sentence: true })} before the next try.` : "";
 
   if (code === "burst_cap") return `The workspace started too many builds in the last hour.${wait} Nothing was dispatched.`;
   if (code === "RATE_LIMITED") return `This login made too many of these requests.${wait}`;

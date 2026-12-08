@@ -103,7 +103,7 @@ describe("pollDeviceGrant never calls an answer it cannot read pending", () => {
     });
     expect(result.ok).toBe(false);
     expect((result as { reason: string }).reason).toBe("error");
-    expect((result as { message?: string }).message).toMatch(/42 seconds/);
+    expect((result as { message?: string }).message).toMatch(/asks to wait 42s/);
     expect((result as { message?: string }).message).toMatch(/still pending/);
   });
 

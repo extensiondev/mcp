@@ -10,6 +10,7 @@ import path from "node:path";
 
 import { noteCallWait } from "./call-waits";
 import { resolveSessionBrowser } from "./session-browser";
+import { ruleDuration } from "./time-rule";
 
 interface SessionLane {
   tail: Promise<void>;
@@ -30,7 +31,7 @@ export function sessionLaneKey(args: Record<string, unknown>): string | null {
 }
 
 export function waitedForCallAhead(ms: number, ahead: string): string {
-  const took = ms < 1_000 ? `${ms} ms` : `${(ms / 1_000).toFixed(1)} s`;
+  const took = ruleDuration(ms, { sentence: true });
 
   return `This call waited ${took} for the ${ahead} call ahead of it on the same session to finish before it ran; calls on one session run in the order they arrive.`;
 }

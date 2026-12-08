@@ -132,7 +132,7 @@ export async function navigateToUrlViaBridge(
             ? `The engine accepted the navigation to ${url}${
                 tabId != null ? ` in tab ${tabId}` : ""
               }, but the tab list could not be read afterwards (${landed.unreadable.slice(0, 300)}), so where it landed is unknown.${
-                WEBKIT_FAMILY.has(browser) ? " On Safari that list rides the extension's background, which answers slowly right after it wakes, so the read was given 10 s and two tries." : ""
+                WEBKIT_FAMILY.has(browser) ? " On Safari that list rides the extension's background, which answers slowly right after it wakes, so the read was given 10s and two tries." : ""
               }`
             : `The engine accepted the navigation to ${url}${
                 tabId != null ? ` in tab ${tabId}` : ""

@@ -81,6 +81,7 @@ import { evaluateApproval, platformRequiresApproval, requestApprovalAfterRefusal
 import { projectHeader } from "../lib/request-fetch";
 import { namedRefusalOf } from "../lib/named-refusal";
 import { answerRefused, pairGrantsOf, pairIntentUnknown, pairLaneClosed, pairRefusal, pairStartInvalid, spendWorkspaceGrant, twoApprovalsAnswer, withWorkspaceMade, workspaceUnsureAnswer, type PairGrants } from "../lib/workspace-and-project";
+import { ruleDuration } from "../lib/time-rule";
 
 import type { ProjectApi, ProjectApiOpen } from "../lib/project-api";
 import type { SourceArchive } from "../lib/source-archive";
@@ -881,7 +882,7 @@ async function finishFromPoll(
         },
         hint: ctx.wait.waiting
           ? `${ranOut} The approval page is still ${ctx.verificationUri}.${REFUSABLE_PAGE}`
-          : `Still waiting for approval at ${ctx.verificationUri}; the code lives fifteen minutes from the first call and the approval dies with it. ${resumeWaitSentence("extension_project_create", ctx.expiresAt, " and the same arguments")}`,
+          : `Still waiting for approval at ${ctx.verificationUri}; the code lives 15m from the first call and the approval dies with it. ${resumeWaitSentence("extension_project_create", ctx.expiresAt, " and the same arguments")}`,
       });
     }
 
@@ -912,7 +913,7 @@ async function finishFromPoll(
         "CreateExpired",
         expiredSentence(
           "extension_project_create",
-          `${poll.message || "The device code has expired or is unknown."} The code lives fifteen minutes from the first call and an approval given after that is dropped, so no project was created.`,
+          `${poll.message || "The device code has expired or is unknown."} The code lives 15m from the first call and an approval given after that is dropped, so no project was created.`,
           " (without the old deviceCode) and the same arguments",
         ),
         "create-expired",
@@ -1408,7 +1409,7 @@ async function sendCreate(
           ...(kept ? { deviceCode: ctx.deviceCode } : {}),
           nextSteps: [`extension_auth_login (action: login, project: '${ctx.project}')`, projectUrl],
         },
-        hint: `Run extension_auth_login (action: login, project: '${ctx.project}'): it succeeds when the project exists, and then the project is ready. Or open ${projectUrl} to see whether it is there. To keep waiting instead, call extension_project_create again with this same deviceCode in about ${waitSeconds} s${kept ? `; the grant stays held until ${heldUntilSentence(ctx.held)}` : ""}.`,
+        hint: `Run extension_auth_login (action: login, project: '${ctx.project}'): it succeeds when the project exists, and then the project is ready. Or open ${projectUrl} to see whether it is there. To keep waiting instead, call extension_project_create again with this same deviceCode in ${ruleDuration(waitSeconds * 1000, { sentence: true })}${kept ? `; the grant stays held until ${heldUntilSentence(ctx.held)}` : ""}.`,
       });
     }
 
@@ -1424,7 +1425,7 @@ async function sendCreate(
         ...(kept ? { deviceCode: ctx.deviceCode } : {}),
       },
       hint: kept
-        ? `The platform has been creating ${ctx.project} for ${creatingForWords(age.seconds)} (since ${age.startedAtIso}) from the earlier request with this grant, and started nothing new. Call extension_project_create again with this same deviceCode and the same arguments in about ${waitSeconds} s to read the outcome; no new approval is needed while the grant lasts (until ${heldUntilSentence(ctx.held)}).`
+        ? `The platform has been creating ${ctx.project} for ${creatingForWords(age.seconds)} (since ${age.startedAtIso}) from the earlier request with this grant, and started nothing new. Call extension_project_create again with this same deviceCode and the same arguments in ${ruleDuration(waitSeconds * 1000, { sentence: true })} to read the outcome; no new approval is needed while the grant lasts (until ${heldUntilSentence(ctx.held)}).`
         : `The platform is still creating ${ctx.project} from an earlier request with this grant, and started nothing new. The grant could not be kept on this machine, so look for ${ctx.project} in the console at ${consoleBase(ctx.apiBase)} in a minute.`,
     });
   }
