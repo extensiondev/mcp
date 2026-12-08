@@ -10,7 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 
 import { handler } from "../tools/doctor";
 import { detectBrowsers } from "../tools/detect-browsers";
@@ -65,7 +65,13 @@ function nodeLeg(result: {
   return result.value.checks.find((c) => c.check === "node");
 }
 
+beforeEach(() => {
+  vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+});
+
 afterEach(() => {
+  vi.unstubAllGlobals();
+
   for (const [key, value] of [
     [ENGINE_DIR_ENV, saved.dir],
     [ENGINE_BIN_ENV, saved.bin],

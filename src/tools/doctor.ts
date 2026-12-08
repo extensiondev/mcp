@@ -54,6 +54,7 @@ import {
 } from "../lib/doctor-production";
 import { localMoment } from "../lib/device-wait";
 import { loginCheck } from "../lib/login-check";
+import { versionCheck } from "../lib/version-check";
 import { readLastServerExit, serverLogPath, type LastServerExit } from "../lib/server-crash-log";
 
 import type { ReadyContract } from "../lib/types";
@@ -164,6 +165,7 @@ async function environmentPreflight(): Promise<string> {
     remediation?: string;
   }> = [];
 
+  const latest = versionCheck();
   checks.push(nodeCheck(process.versions.node));
 
   const { code, stdout, stderr } = await runExtensionCli(["--version"], {
@@ -206,6 +208,7 @@ async function environmentPreflight(): Promise<string> {
   const browsers = await environmentBrowsers();
   checks.push(browsersCheck(browsers));
   checks.push(loginCheck());
+  checks.push(await latest);
 
   if (process.platform === "darwin") {
     const safariBinary = "/Applications/Safari.app/Contents/MacOS/Safari";

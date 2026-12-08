@@ -14,7 +14,7 @@ import path from "node:path";
 
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { installCrashGuard, type CrashGuard } from "../lib/server-crash-guard";
 import {
@@ -30,6 +30,7 @@ import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
 import { ENGINE_DIR_ENV } from "../lib/engine-override";
 import { handler as doctor } from "../tools/doctor";
 import { localMoment } from "../lib/device-wait";
+import { versionCheck } from "../lib/version-check";
 
 const saved = { xdg: process.env.XDG_CONFIG_HOME, engine: process.env[ENGINE_DIR_ENV] };
 const dirs: string[] = [];
@@ -94,6 +95,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   for (const installed of guards.splice(0)) installed.uninstall();
 
   for (const [key, value] of [
@@ -183,12 +185,26 @@ describe("the server records why it failed and keeps serving", () => {
     expect(readLastServerExit(4242, file)).toMatchObject({ pid: 2_000_000_001, recorded: true, reason: "received SIGTERM" });
   });
 
+  it("tells a server that npm has a newer release, with the step that moves an exact pin, and stays quiet when npm cannot be read", async () => {
+    const npm = (latest: string | null) => (async () => (latest ? Response.json({ "dist-tags": { latest } }) : new Response("", { status: 503 }))) as unknown as typeof fetch;
+
+    expect(await versionCheck(npm("12.3.0"), "11.3.0")).toMatchObject({
+      status: "warn",
+      detail: expect.stringContaining("11.3.0, and 12.3.0 is out on npm"),
+      remediation: expect.stringContaining("change @extension.dev/mcp@11.3.0 to @extension.dev/mcp@latest"),
+    });
+
+    expect(await versionCheck(npm("12.3.0"), "12.10.0")).toMatchObject({ status: "pass" });
+    expect(await versionCheck(npm(null), "12.2.0")).toMatchObject({ status: "info", detail: expect.stringContaining("could not be read") });
+  });
+
   it("extension_doctor names the log and the previous server's exit reason", async () => {
     const engine = tmp("mcp-crash-log-engine-");
     fs.mkdirSync(path.join(engine, "bin"), { recursive: true });
     fs.writeFileSync(path.join(engine, "bin", "extension.cjs"), 'console.log("9.9.9");\n');
     fs.writeFileSync(path.join(engine, "package.json"), JSON.stringify({ name: "extension", version: "9.9.9" }));
     process.env[ENGINE_DIR_ENV] = engine;
+    vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
     appendServerLog({ at: "2026-11-08T17:15:00.000Z", kind: "exit", reason: "received SIGTERM", code: 143, pid: 77, version: "10.22.0", uptimeSeconds: 9 });
 
     const out = JSON.parse(await doctor({}));
