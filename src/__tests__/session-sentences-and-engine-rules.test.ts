@@ -77,8 +77,9 @@ describe("stop all keeps to this server's sessions", () => {
     expect(out.warnings.join("\n")).toMatch(/other MCP servers that are still running/);
 
     const forced = JSON.parse(await stop({ all: true, includeOtherServers: true, confirm: true } as never));
-    expect(forced.status).toBe("stopped-all");
+    expect(forced.status).toBe("nothing-to-stop");
     expect(forced.value.skippedForeign).toBeUndefined();
+    expect(forced.value.reaped).toEqual([expect.objectContaining({ projectPath: project, browser: "chrome", pid: 999_999 })]);
   });
 
   it("stops a session whose marker names a server pid that now belongs to a process started at another time", async () => {
@@ -99,9 +100,9 @@ describe("stop all keeps to this server's sessions", () => {
     );
 
     const out = JSON.parse(await stop({ all: true, confirm: true } as never));
-    expect(out.status).toBe("stopped-all");
+    expect(out.status).toBe("nothing-to-stop");
     expect(out.value.skippedForeign).toBeUndefined();
-    expect(out.value.stopped.map((o: { projectPath: string; browser: string }) => [o.projectPath, o.browser])).toEqual([[project, "chrome"]]);
+    expect(out.value.reaped.map((o: { projectPath: string; browser: string }) => [o.projectPath, o.browser])).toEqual([[project, "chrome"]]);
     expect(out.warnings.join("\n")).not.toMatch(/other MCP servers that are still running/);
   });
 

@@ -296,7 +296,47 @@ describe("extension_stop all: true asks before it crosses projects", () => {
     expect(result.value.stopped).toEqual([]);
     expect(result.value.skippedForeign).toEqual([{ projectPath: leon, browser: "chrome", serverPid: process.ppid }]);
     expect(fs.existsSync(marker)).toBe(true);
+    fs.rmSync(marker, { force: true });
   });
+
+  it("1794: reaps records whose process is gone or recycled instead of asking confirm for them", async () => {
+    const leon = tmpProject();
+    const others = [tmpProject(), tmpProject(), tmpProject()];
+    const live = register(leon, "chrome");
+    const deadPids: number[] = [];
+
+    for (let i = 0; i < 2; i += 1) {
+      const child = spawn(process.execPath, ["-e", ""], { stdio: "ignore" });
+      await new Promise((resolve) => child.once("exit", resolve));
+      deadPids.push(child.pid!);
+    }
+
+    const recycled = register(others[2], "edge");
+    removeSession(others[2], "edge");
+    const markers = [
+      { pid: deadPids[0], browser: "edge", projectPath: others[0], processStartedAt: new Date(Date.now() - 3 * 3_600_000).toISOString() },
+      { pid: deadPids[1], browser: "firefox", projectPath: others[1] },
+      { pid: recycled, browser: "edge", projectPath: others[2], processStartedAt: "2020-01-01T00:00:00.000Z" },
+    ];
+
+    for (const m of markers) fs.writeFileSync(sessionMarkerPath(m.projectPath, m.browser), JSON.stringify({ ...m, command: "start", serverPid: 999_999 }));
+
+    const result = JSON.parse(await stop.handler({ all: true }));
+
+    expect(result.status).toBe("stopped-all");
+    expect(stoppedPids(result)).toEqual([live]);
+    expect(result.value.reaped).toHaveLength(3);
+    expect(result.value.reaped).toEqual(expect.arrayContaining([
+      { projectPath: others[0], browser: "edge", pid: deadPids[0], age: "3h" },
+      { projectPath: others[1], browser: "firefox", pid: deadPids[1], age: null },
+      expect.objectContaining({ projectPath: others[2], browser: "edge", pid: recycled }),
+    ]));
+
+    expect(result.warnings.join(" ")).toContain(`pid ${deadPids[0]}, recorded 3h ago`);
+    for (const m of markers) expect(fs.existsSync(sessionMarkerPath(m.projectPath, m.browser))).toBe(false);
+    expect(await gone(live)).toBe(true);
+    expect(isAlive(recycled)).toBe(true);
+  }, 20_000);
 
   it("never lists a session another running server owns under wouldStop", async () => {
     const leon = tmpProject();

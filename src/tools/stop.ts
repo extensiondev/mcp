@@ -735,6 +735,60 @@ function guidedWindowsOf(inScope: (window: GuidedWindowRead) => boolean, include
   return { windows: open.filter((window) => !skips(window)), skipped: open.filter(skips) };
 }
 
+interface ReapedRecord {
+  projectPath: string;
+  browser: string;
+  pid: number;
+  age: string | null;
+}
+
+function recordAgeMs(s: ProcessInfo): number | null {
+  for (const stamp of [s.processStartedAt, (s as ProcessInfo & { registeredAt?: string }).registeredAt]) {
+    const at = typeof stamp === "string" ? Date.parse(stamp) : Number.NaN;
+    if (Number.isFinite(at)) return Math.max(0, Date.now() - at);
+  }
+
+  return null;
+}
+
+/* @invariant A SESSION IS LIVE ONLY WHILE ITS PROCESS IS (ledger 1794). A
+ * record whose pid is gone, or now belongs to a process started at another
+ * time, is removed and listed under reaped, never signaled and never counted
+ * toward confirm. A pid that exists with nothing tying it to the session is
+ * counted as live and named, and stop never signals it.
+ */
+function sessionLiveness(s: ProcessInfo): "gone" | "live" | "untied" {
+  if (typeof s.pid !== "number") return "live";
+
+  const state = pidState(s.pid, sessionStart(s));
+  if (state === "foreign") return "untied";
+  if (state === "alive") return "live";
+
+  return typeof s.browserPid !== "number" || pidState(s.browserPid, startRecord(s.browserStartedAt, s.browserStartTicks, s.bootId)) === "dead" ? "gone" : "live";
+}
+
+function describeUntied(untied: ProcessInfo[]): string | null {
+  if (untied.length === 0) return null;
+
+  return `Counted as live because the pid still exists, though nothing on record ties it to the session: ${untied.map((u) => `${u.browser} on ${u.projectPath}, pid ${u.pid}`).join("; ")}. Stop does not signal a pid it cannot tie to its session.`;
+}
+
+function reapRecord(s: ProcessInfo): ReapedRecord {
+  removeSession(s.projectPath, s.browser, s.pid);
+  removeSessionMarker(s.projectPath, s.browser, s.pid);
+  const ageMs = recordAgeMs(s);
+
+  return { projectPath: s.projectPath, browser: s.browser, pid: s.pid, age: ageMs === null ? null : ruleDuration(ageMs, { sentence: true }) };
+}
+
+function describeReaped(reaped: ReapedRecord[]): string | null {
+  if (reaped.length === 0) return null;
+
+  const listed = reaped.map((r) => `${r.browser} on ${r.projectPath}, pid ${r.pid}${r.age ? `, recorded ${r.age} ago` : ""}`).join("; ");
+
+  return `Removed ${counted(reaped.length, "session record")} whose process no longer runs, without signaling anything: ${listed}.`;
+}
+
 function counted(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
@@ -754,8 +808,22 @@ export async function handler(args: {
     const candidates = new Map<string, ProcessInfo>();
     const notStartedHere = new Map<string, ProcessInfo>();
 
+    const reapedRecords: ReapedRecord[] = [];
+    const untied: ProcessInfo[] = [];
+
     for (const s of listSessions()) {
-      if (inScope(s.projectPath)) candidates.set(`${path.resolve(s.projectPath)}::${s.browser}`, s);
+      if (!inScope(s.projectPath)) continue;
+
+      const liveness = sessionLiveness(s);
+
+      if (liveness === "gone") {
+        reapedRecords.push(reapRecord(s));
+        continue;
+      }
+
+      if (liveness === "untied") untied.push(s);
+
+      candidates.set(`${path.resolve(s.projectPath)}::${s.browser}`, s);
     }
 
     const markersRead = readSessionMarkers();
@@ -766,6 +834,7 @@ export async function handler(args: {
 
       const key = `${path.resolve(m.projectPath)}::${m.browser}`;
       if (candidates.get(key)?.pid === m.pid) continue;
+      if (reapedRecords.some((r) => r.pid === m.pid && `${path.resolve(r.projectPath)}::${r.browser}` === key)) continue;
 
       const foreign =
         typeof m.serverPid === "number" && m.serverPid !== process.pid && pidState(m.serverPid, serverStart(m)) === "alive";
@@ -775,6 +844,15 @@ export async function handler(args: {
         candidates.delete(key);
         continue;
       }
+
+      const liveness = sessionLiveness(m);
+
+      if (liveness === "gone") {
+        reapedRecords.push(reapRecord(m));
+        continue;
+      }
+
+      if (liveness === "untied") untied.push(m);
 
       candidates.set(key, m);
       notStartedHere.set(key, m);
@@ -811,11 +889,14 @@ export async function handler(args: {
           ...(strangers.length ? { notStartedHere: strangers } : {}),
           ...(windows.length ? { guidedWindows: windows.map((window) => ({ ...listedWindow(window), startedHere: window.startedHere })) } : {}),
           foreign: skippedForeign,
+          ...(reapedRecords.length ? { reaped: reapedRecords } : {}),
           sayToPerson: `This would stop ${total}: ${listed}.${strangersNote} Say stop again with ${again} to end ${candidates.size + windows.length === 1 ? "it" : "them all"}, or name projectPath to stop one project.`,
           trackUrl: consolePage,
         },
         warnings: [
           markersRead.unreadable ? `Session markers could not be fully read: ${markersRead.unreadable}; a session recorded there may still be running.` : null,
+          describeReaped(reapedRecords),
+          describeUntied(untied),
         ],
         hint: `Nothing was stopped. Call again with ${again} to end ${windows.length ? "everything" : "every session"} listed, or pass projectPath beside all: true to stop one project's sessions with no confirmation.`,
       });
@@ -858,8 +939,8 @@ export async function handler(args: {
         })),
         command: schema.name,
         status: unreadNotes.length ? "nothing-found-unreadable" : "nothing-to-stop",
-        value: { stopped: [], ...(skippedForeign.length ? { skippedForeign } : {}), trackUrl: consolePage },
-        warnings: [...unreadNotes, skippedWindowsNote],
+        value: { stopped: [], ...(skippedForeign.length ? { skippedForeign } : {}), ...(reapedRecords.length ? { reaped: reapedRecords } : {}), trackUrl: consolePage },
+        warnings: [...unreadNotes, skippedWindowsNote, describeReaped(reapedRecords)],
         hint: unreadNotes.length
           ? "No sessions registered in this server and nothing readable on disk, but part of the record could not be read, so nothing is known to be stopped."
           : "No sessions registered in this server, no session markers on disk, and no carrier left in any project this machine recorded. Nothing to stop.",
@@ -887,9 +968,12 @@ export async function handler(args: {
         stopped: outcomes,
         ...(windowOutcomes.length ? { guidedWindows: windowOutcomes } : {}),
         ...(carriers.length ? { carriersSwept: carriers } : {}),
+        ...(reapedRecords.length ? { reaped: reapedRecords } : {}),
         trackUrl: consolePage,
       },
       warnings: [
+        describeReaped(reapedRecords),
+        describeUntied(untied),
         ...outcomes.map((o) => (o.stopped ? null : o.detail)),
         ...leftOpen.map((window) => window.detail),
         skippedWindowsNote,
