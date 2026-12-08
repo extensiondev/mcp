@@ -127,7 +127,7 @@ describe("extension_eval on a relay surface never hands the relay a promise", ()
     );
 
     expect(result.ok).toBe(true);
-    expect(result.value).toEqual({ count: 5 });
+    expect(result.value).toEqual({ result: { count: 5 } });
     expect(calls).toHaveLength(3);
 
     for (const call of calls) {

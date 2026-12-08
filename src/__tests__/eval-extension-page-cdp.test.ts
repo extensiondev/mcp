@@ -292,7 +292,7 @@ describe("extension_eval reaches an MV3 extension page over CDP, which the page 
       }),
     );
     expect(undef.ok).toBe(true);
-    expect(undef.value).toBeNull();
+    expect(undef.value).toEqual({ result: null });
 
     evaluateResponse = () => ({
       result: { type: "object", subtype: "node", description: "div#root" },

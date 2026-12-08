@@ -738,8 +738,8 @@ describe("Safari sessions over the dev window's WebDriver connection", () => {
     const background = JSON.parse(await evalTool.handler({ projectPath: project, browser: BROWSER, expression: "1", context: "background" }));
     const popup = JSON.parse(await evalTool.handler({ projectPath: project, browser: BROWSER, expression: "1", context: "popup" }));
 
-    expect(content.value.via).toBe("bridge");
-    expect(background.value.via).toBe("bridge");
+    expect(content.value.result.via).toBe("bridge");
+    expect(background.value.result.via).toBe("bridge");
     expect(popup.status).toBe("safari-context-unreachable");
     expect(act.calls).toHaveLength(2);
     expect(safari.calls).toHaveLength(0);
@@ -756,7 +756,7 @@ describe("Safari sessions over the dev window's WebDriver connection", () => {
         expression: "1",
       }),
     );
-    expect(parsed.value.via).toBe("bridge");
+    expect(parsed.value.result.via).toBe("bridge");
     expect(act.calls).toHaveLength(1);
   });
 

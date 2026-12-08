@@ -1890,10 +1890,38 @@ async function evaluateOnce(
   args: ActArgs & { expression: string; targetId?: string },
 ): Promise<string> {
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
-  const raw = await readOpeningIfClosed(() => evaluateRouted(args, browser), surfaceOpening(schema.name, { ...args, browser }));
+  const raw = await readOpeningIfClosed(async () => withResultField(await evaluateRouted(args, browser), browser), surfaceOpening(schema.name, { ...args, browser }));
   const named = nameThrowingContext(raw, args.context ?? resolveDefaultEvalContext(args.projectPath, browser), browser);
 
   return safariContextRefusal(schema.name, named, browser, args.context, safariPageRoute(args.projectPath, browser)) ?? named;
+}
+
+/* @invariant AN EVAL ANSWER CARRIES WHAT THE EXPRESSION RETURNED AS
+ * value.result, WHATEVER ITS TYPE. A string or a number moved under
+ * value.result beside the server stamp, while an object's keys were spread
+ * beside value.server, so a returned { server: 1 } hid the stamp and an agent
+ * had to guess which shape it got (ledger 1695). An object or a null result
+ * is put under value.result here; a scalar or a list is put there by the
+ * stamp. Nothing else of the result is copied beside it.
+ */
+function withResultField(raw: string, browser: string): string {
+  const frame = parseFrameObject(raw);
+  if (!frame || frame.ok !== true) return raw;
+
+  const value = frame.value;
+  const plainObject = value !== null && typeof value === "object" && !Array.isArray(value);
+  if (value !== null && value !== undefined && !plainObject) return raw;
+  if (plainObject && WEBKIT_FAMILY.has(browser) && value.context === "page" && value.browser === browser && "result" in value) return raw;
+
+  if (!plainObject) {
+    frame.value = { result: null };
+
+    return actFrameJson(frame);
+  }
+
+  frame.value = { result: value };
+
+  return actFrameJson(frame);
 }
 
 const BLAMES_THE_PAGE = /threw inside the page/i;

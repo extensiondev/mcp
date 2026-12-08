@@ -8,7 +8,6 @@
 
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { WEBKIT_FAMILY } from "./browser-family";
 import { envelope, type EnvelopeError } from "./envelope";
 
 export interface EvalUntil {
@@ -71,20 +70,10 @@ function truthy(value: unknown): boolean {
   return Boolean(value) && !(typeof value === "number" && Number.isNaN(value));
 }
 
-function resultOf(frame: { value?: unknown }, browser: string, context: string | undefined): unknown {
+function resultOf(frame: { value?: unknown }): unknown {
   const value = frame.value as Record<string, unknown> | null | undefined;
 
-  if (
-    WEBKIT_FAMILY.has(browser) &&
-    context === "page" &&
-    value &&
-    typeof value === "object" &&
-    "result" in value &&
-    value.context === "page" &&
-    value.browser === browser
-  ) {
-    return value.result;
-  }
+  if (value && typeof value === "object" && !Array.isArray(value) && "result" in value) return value.result;
 
   return frame.value ?? null;
 }
@@ -99,7 +88,7 @@ export async function evalUntilTruthy(
   command: string,
   evaluate: (pollTimeoutMs: number) => Promise<string>,
   browser: string,
-  context: string | undefined,
+  _context: string | undefined,
   until: EvalUntil,
   sessionKnown: () => boolean = () => true,
 ): Promise<string> {
@@ -127,7 +116,7 @@ export async function evalUntilTruthy(
     warnings = Array.isArray(frame.warnings) ? frame.warnings : [];
 
     if (frame.ok) {
-      lastResult = resultOf(frame, browser, context);
+      lastResult = resultOf(frame);
       lastError = null;
 
       if (truthy(lastResult)) {

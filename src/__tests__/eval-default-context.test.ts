@@ -177,6 +177,29 @@ describe("eval default context", () => {
     expect(result.hint).toContain("listTabs: true");
   });
 
+  it("1695: every result is value.result beside the server stamp, whatever its type", async () => {
+    const { createServerStamp } = await import("../lib/server-stamp");
+    const stamp = createServerStamp("");
+    const dir = project({ "dist/firefox": { manifest_version: 2, name: "F", background: { scripts: ["background.js"] } } });
+
+    const answer = async (value: unknown) => {
+      reply = () => envelope({ ok: true, command: "extension_eval", status: "ok", value });
+
+      return JSON.parse(stamp.apply(await evalTool.handler({ projectPath: dir, expression: "x", browser: "firefox" }))).value;
+    };
+
+    const text = await answer("x");
+    const object = await answer({ a: 1, server: 1 });
+    const none = await answer(null);
+
+    expect(text.result).toBe("x");
+    expect(object.result).toEqual({ a: 1, server: 1 });
+    expect(object).not.toHaveProperty("a");
+    expect(object.server.pid).toBe(process.pid);
+    expect(none).toHaveProperty("result", null);
+    expect(none.server.pid).toBe(process.pid);
+  });
+
   it("resolves the rule directly", () => {
     const mv3 = project({ "dist/chrome": { manifest_version: 3 } });
     const mv2 = project({ "dist/chrome": { manifest_version: 2 } });
