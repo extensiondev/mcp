@@ -37,6 +37,7 @@ import { APP_STORE_CONNECT_APPS, PARTNER_CENTER_OVERVIEW, guideFirstListing } fr
 import { ATTACH_SLOTS, attachSlot, checkRequest, debugPortOf, serveAttachOnce, serveKeyOnce, unpackedExtensionId, type AttachDriver, type CdpSession } from "../lib/guided-attach";
 import { headlessFromProcesses } from "../lib/guided-window";
 import { workspaceConnectAnswer } from "../lib/store-connection";
+import { forgetCreatedWorkspaces, rememberCreatedWorkspace } from "../lib/created-workspaces";
 import { AMO_ADDON_API, bundledToolsDir, crxIdOf, readBundleRecord, readCrx3, resolveToolsExtension, treeSha256 } from "../lib/tools-extension";
 import { createToolDispatcher, installToolHandlers, type ToolModule } from "../lib/tool-dispatch";
 import { tools as listedTools } from "../lib/tool-registry";
@@ -172,6 +173,77 @@ describe("a project directory names its project, by package name or GitHub origi
       state: "unmatched",
       named: ["cezaraugusto/rebeccat", "cezaraugusto/pii-shield"],
     });
+  });
+});
+
+describe("ledger 1755: a workspace read is bound by the workspace it names", () => {
+  const lane = useForwardLane();
+
+  const read = async (args: Record<string, unknown>) => {
+    const dispatch = createToolDispatcher({ tools: (listedTools as unknown as ToolModule[]).map((tool) => forwardable(tool)), options: { features: ["local", "platform"], noShip: false } });
+
+    return JSON.parse((await dispatch({ name: "extension_workspace_read", arguments: { workspace: "walk-sandbox", api: API, ...args } })).content[0]?.text ?? "{}");
+  };
+
+  const signIn = (...refs: string[]) => {
+    const file = credentialsPath();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const rows = refs.map((ref) => {
+      const [workspaceSlug = "", projectSlug = ""] = ref.split("/");
+
+      return { ...entry(projectSlug), workspaceSlug };
+    });
+    const entries = Object.fromEntries(rows.map((row) => [credentialKey(row.workspaceSlug, row.projectSlug, API), row]));
+    fs.writeFileSync(file, JSON.stringify({ version: 2, active: Object.keys(entries)[rows.length - 1], entries }));
+  };
+
+  afterEach(() => forgetCreatedWorkspaces());
+
+  it.each(["info", "usage", "settings"])("answers %s of a workspace this server just created as no project yet, sending nothing", async (action) => {
+    signIn("acme/widget", `${WORKSPACE}/surface-sampler`);
+    rememberCreatedWorkspace("walk-sandbox", "cezaraugusto", API);
+
+    const out = await read({ action });
+
+    expect(out).toMatchObject({ ok: false, status: "no-project-yet", error: { code: "E_NO_PROJECT_YET" }, value: { workspace: "walk-sandbox", signedIn: true, nextStep: { tool: "extension_project_create", args: { project: "walk-sandbox/<project>" } } } });
+    expect(out.error.message).toContain("Workspace walk-sandbox exists, owned by cezaraugusto");
+    expect(out.hint).toContain('extension_project_create {project: "walk-sandbox/<project>"}');
+    expect(JSON.stringify(out)).not.toContain("surface-sampler");
+    expect(JSON.stringify(out)).not.toContain("acme/widget");
+    expect(JSON.stringify(out)).not.toContain("Log in to that project");
+    expect(lane.sentAnything()).toBe(false);
+  });
+
+  it("names the workspace login and the create for a workspace no login is on, never another workspace's login", async () => {
+    signIn("acme/widget", `${WORKSPACE}/surface-sampler`);
+
+    const out = await read({ action: "info" });
+
+    expect(out).toMatchObject({ ok: false, status: "auth-required", error: { code: "E_AUTH_REQUIRED", name: "WorkspaceLoginMissing" } });
+    expect(out.hint).toContain('extension_auth_login {action: "login", workspace: "walk-sandbox", projects: "*"}');
+    expect(out.hint).toContain('extension_project_create {project: "walk-sandbox/<project>"}');
+    expect(JSON.stringify(out)).not.toContain("surface-sampler");
+    expect(lane.sentAnything()).toBe(false);
+  });
+
+  it("reads with a login on the named workspace, not the newest login elsewhere", async () => {
+    signIn("walk-sandbox/first", `${WORKSPACE}/surface-sampler`);
+
+    const out = await read({ action: "usage" });
+
+    expect(out.status).not.toBe("project-ambiguous");
+    expect(lane.exchanged()).toEqual(["Bearer first.sig"]);
+    expect(JSON.stringify(lane.lane().map((hit) => hit.args))).not.toContain("surface-sampler");
+  });
+
+  it("asks settings among the named workspace's logins only", async () => {
+    signIn("walk-sandbox/first", "walk-sandbox/second", "acme/widget");
+
+    const out = await read({ action: "settings" });
+
+    expect(out).toMatchObject({ status: "project-ambiguous", value: { logins: ["walk-sandbox/first", "walk-sandbox/second"] } });
+    expect(out.hint).not.toContain("acme/widget");
+    expect(lane.sentAnything()).toBe(false);
   });
 });
 

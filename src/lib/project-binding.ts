@@ -11,6 +11,7 @@ import { envToken, requestCredential } from "./credential-scope";
 import { resolveCredential } from "./credential-source";
 import { pinnedProject, readCredentials } from "./credentials";
 import { composedRefusal } from "./composed-refusal";
+import { createdWorkspace } from "./created-workspaces";
 import { isEnvelope, reframed } from "./envelope";
 import { kernelHook, registeredKernelHooks } from "./kernel-hooks";
 import { noLoginForProjectRefusal } from "./no-login-for-project";
@@ -120,17 +121,114 @@ function sharesBuiltDist(name: string, args: Args): boolean {
   return name === "extension_preview_web" && args.share === true && text(args.distPath) !== "";
 }
 
+/* @invariant A WORKSPACE READ IS BOUND BY THE WORKSPACE IT NAMES. Right
+ * after extension_workspace_create, a read of the new workspace was refused
+ * as ambiguous with every stored login listed, then sent with another
+ * workspace's login and refused as "log in to that project" for a workspace
+ * with no project (ledger 1755). A read naming workspace and no project goes
+ * with a login on that workspace, the default first; settings, which reads
+ * one project, asks among that workspace's logins only. With no login on
+ * it nothing is sent: a workspace this server created answers
+ * E_NO_PROJECT_YET with the project create as the one next call, any other
+ * names the workspace login and the create, never the stored catalog.
+ */
+const WORKSPACE_TOOL = "extension_workspace";
+const ANY_LOGIN_READS = new Set(["info", "projects", "usage"]);
+
+function askedWorkspace(name: string, args: Args): string | null {
+  if (name !== WORKSPACE_TOOL || text(args.project)) return null;
+
+  const action = text(args.action) || "info";
+  if (!ANY_LOGIN_READS.has(action) && action !== "settings") return null;
+
+  const workspace = text(args.workspace).toLowerCase();
+
+  return WORKSPACE_SLUG.test(workspace) ? workspace : null;
+}
+
+function workspacesOf(refs: string[]): string[] {
+  return [...new Set(refs.map((ref) => ref.split("/")[0] ?? "").filter(Boolean))];
+}
+
+function noLoginOnWorkspace(name: string, workspace: string, live: string[], api?: string): string {
+  const create = `extension_project_create {project: "${workspace}/<project>"}`;
+  const others = workspacesOf(live);
+  const signedIn = others.length ? `Signed in on this server, with logins on ${others.join(", ")}` : "No login is stored for this server yet";
+  const made = createdWorkspace(workspace, api);
+
+  if (made) {
+    return composedRefusal({
+      ok: false,
+      command: name,
+      status: "no-project-yet",
+      value: { workspace, signedIn: others.length > 0, createdHere: true, projectCount: 0, nextStep: { tool: "extension_project_create", args: { project: `${workspace}/<project>` } } },
+      error: {
+        code: "E_NO_PROJECT_YET",
+        name: "NoProjectYet",
+        message: `Workspace ${workspace} exists${made.owner ? `, owned by ${made.owner}` : ""}: this server created it. It has no project yet, and a login is minted for a project, so no login can read it and nothing was sent. ${signedIn}.`,
+      },
+      hint: `Create its first project with ${create}; that approval leaves a login on ${workspace}, then call ${name} again.`,
+    });
+  }
+
+  return composedRefusal({
+    ok: false,
+    command: name,
+    status: "auth-required",
+    value: { workspace, signedIn: others.length > 0, nextStep: { tool: "extension_auth_login", args: { action: "login", workspace, projects: "*" } } },
+    error: {
+      code: "E_AUTH_REQUIRED",
+      name: "WorkspaceLoginMissing",
+      message: `No login stored on this machine is on workspace ${workspace}, so nothing was sent. ${signedIn}.`,
+    },
+    hint: `Sign in to every project of ${workspace} with extension_auth_login {action: "login", workspace: "${workspace}", projects: "*"}, then call ${name} again. If ${workspace} has no project yet there is no login to give: ${create} creates the first and leaves its login.`,
+  });
+}
+
+function bindWorkspaceRead(name: string, args: Args, workspace: string, api?: string): CallProject {
+  const logins = kernelHook("serverLogins")(api);
+  const own = logins.live.filter((ref) => ref.startsWith(`${workspace}/`));
+  const kept = logins.kept && own.includes(logins.kept) ? logins.kept : null;
+  const settings = (text(args.action) || "info") === "settings";
+  const chosen = kept ?? (own.length === 1 || (own.length > 1 && !settings) ? (own[0] ?? null) : null);
+
+  if (chosen) {
+    return {
+      args: { ...args, project: chosen },
+      answeredFor: chosen,
+      ...(own.length > 1 && !settings ? { note: `Read ${workspace} with the login for ${chosen}; every login on ${workspace} reads the same workspace.` } : {}),
+    };
+  }
+
+  if (own.length) {
+    return {
+      refused: refusal(
+        name,
+        "project-ambiguous",
+        `This machine holds ${own.length} logins on workspace ${workspace} (${own.join(", ")}), and settings reads one project's settings, so it was not sent.`,
+        `Pass project: one of ${quoted(own)}.`,
+        { workspace, logins: own },
+      ),
+    };
+  }
+
+  return { refused: noLoginOnWorkspace(name, workspace, logins.live, api) };
+}
+
 export function bindCallProject(
   name: string,
   args: Args,
   inputSchema: Record<string, unknown>,
   options: ServerOptions,
 ): CallProject {
+  const api = text(args.api) || undefined;
+  const held = approvalLogin();
+  const readWorkspace = held || options.project || pinnedProject() || requestCredential() || envToken() ? null : askedWorkspace(name, args);
+
+  if (readWorkspace) return bindWorkspaceRead(name, args, readWorkspace, api);
   if (!takesProject(name, args, inputSchema)) return { args, answeredFor: null };
 
-  const api = text(args.api) || undefined;
   const named = text(args.project);
-  const held = approvalLogin();
 
   if (held) return { args, answeredFor: refOf(held) };
 

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { handleWorkspaceCreate, handler, schema, type WorkspaceCreateLocal } from "../tools/workspace-create";
 import { readCredentials } from "../lib/credentials";
+import { createdWorkspace } from "../lib/created-workspaces";
 
 const API = "https://api.test";
 const FUTURE = Math.floor(Date.now() / 1000) + 900;
@@ -251,6 +252,7 @@ describe("extension_workspace_create", () => {
     expect(body.displayName).toBe("New Org");
     expect(body.slug).toBeUndefined();
     expect(readCredentials()).toBeNull();
+    expect(createdWorkspace("new-org")).toEqual({ workspace: "new-org", owner: "octocat" });
   });
 
   it("refuses to spend a grant scoped to another workspace", async () => {

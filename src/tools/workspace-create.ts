@@ -28,6 +28,7 @@ import { closedForOf, laneClosedFacts, laneClosedHint, platformHoldEnvelope, ref
 import { WORKSPACE_CREATE_LOCAL } from "./workspace-create-local";
 import { answerIsUnknownOutcome, readCreatedWorkspace } from "../lib/create-answer";
 import { bearerFetch } from "../lib/platform-fetch";
+import { rememberCreatedWorkspace } from "../lib/created-workspaces";
 import {
   codeExpiresAt,
   codeExpiryFromStart,
@@ -648,6 +649,8 @@ async function sendCreate(ctx: CreateContext, kept: boolean, keepGrant: () => vo
 
   const finalSlug = createdAnswer.slug;
   const owner = String(data.ownerGithubLogin || ctx.ownerFallback || "");
+
+  rememberCreatedWorkspace(finalSlug, owner || null, ctx.apiBase);
 
   return envelope({
     ok: true,
