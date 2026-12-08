@@ -647,6 +647,8 @@ export async function stopOne(
     };
   }
 
+  let seenDead = state === "dead";
+
   if (state === "dead") {
     const recycled =
       reusedSince !== null
@@ -666,6 +668,8 @@ export async function stopOne(
       after = readState();
     }
 
+    seenDead = after === "dead";
+
     detail =
       after === "alive"
         ? "Sent SIGTERM and SIGKILL but the process still reports alive; it may be exiting."
@@ -677,7 +681,7 @@ export async function stopOne(
   const { reaped } = await reapSessionProcesses(projectPath, browser, hints);
 
   const { pids: survivors, verified } = sessionProcessPids(projectPath, browser, hints);
-  const settled = readState();
+  const settled = seenDead ? "dead" : readState();
   const dead = settled === "dead";
   const strangerNow = settled === "foreign";
   if (!dead && killFailure) detail += ` ${killFailure.replace(/\.$/, "")}.`;
