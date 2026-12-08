@@ -16,6 +16,7 @@ import { envelope, okOrRefusal } from "../lib/envelope";
 import { packageAddress } from "../lib/package-address";
 import { PRODUCTION_DEBUG_PORT_FLOOR } from "../lib/production-launch";
 import { userlandProjectUrl, type ProjectRef } from "../lib/registry";
+import { expiredLoginFor, expiredLoginPage, loginExpiredRefusal } from "../lib/login-expired";
 import { liveProjectSessions } from "../lib/session-browser";
 import { DEFAULT_IDLE_MINUTES, IDLE_MINUTES_SCHEMA, idleSentence } from "../lib/session-idle";
 import { buildPageRef } from "../lib/track-url";
@@ -117,6 +118,13 @@ function refusalEnvelope(refusal: TryRefusal, project: string, part: string, val
   const what = buildId ? `${part} of build ${buildId}` : part;
 
   if (refusal.kind === "not-public") {
+    const [workspace = "", slug = ""] = project.split("/");
+    const expired = expiredLoginFor({ workspace, project: slug });
+
+    if (expired) {
+      return loginExpiredRefusal({ command: COMMAND, expired, trackUrl: expiredLoginPage(expired), pageWord: "project page", extra: { browser: value.browser } });
+    }
+
     return composedRefusal({
       ok: false,
       command: COMMAND,

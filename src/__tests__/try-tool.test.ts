@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { writeCredentials } from "../lib/credentials";
 import { namesRegistryOrToken } from "../lib/package-address";
 import { readTryPermissions } from "../lib/try-permissions";
 import { openTryRun } from "../lib/try-runs";
@@ -160,6 +161,26 @@ describe("extension_try runs only the published build the person asked for, and 
     expect(answer).toMatchObject({ ok: false, status: "not-public", error: { code: "E_AUTH_REQUIRED" } });
     expect(namesRegistryOrToken(raw)).toEqual([]);
     expect(raw).not.toMatch(/actions\/runs|runId/);
+  });
+
+  it("1792: answers a private project whose stored login expired with that login and its renew call, minting nothing", async () => {
+    writeCredentials({ version: 1, token: "expired-token", workspaceSlug: "acme", projectSlug: "notes", expiresAt: Math.floor(Date.now() / 1000) - 600, api: "https://www.extension.dev" });
+    routes["/acme/notes/_extension-dev/builds/index.json"] = () => Response.json({ error: "unauthorized", reason: "missing-token" }, { status: 401 });
+
+    const raw = await handler({ project: PROJECT });
+    const answer = JSON.parse(raw);
+
+    expect(answer).toMatchObject({ ok: false, status: "not-signed-in", error: { code: "E_AUTH_EXPIRED" } });
+    expect(answer.value.login).toMatchObject({
+      project: PROJECT,
+      sent: false,
+      renew: { tool: "extension_auth_login", args: { action: "login", project: PROJECT } },
+      workspaceLogin: { tool: "extension_auth_login", args: { action: "login", workspace: "acme", projects: "*" } },
+    });
+
+    expect(answer.error.message).toContain("The login for acme/notes expired");
+    expect(raw).not.toContain("expired-token");
+    expect(fetched.filter((p) => p.startsWith("/api/"))).toEqual([]);
   });
 
   it("leaves the publisher's version string out of a package refused as not public", async () => {
