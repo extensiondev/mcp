@@ -1842,7 +1842,7 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "Raise the tab (with toolbarClick: the window, before the click); only for a page the person must act on."
+          "description": "Raise the tab (popup or action on Chromium: the window, before the click); only for a page the person must act on."
         },
         {
           "name": "newTab",

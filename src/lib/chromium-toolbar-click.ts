@@ -397,11 +397,14 @@ async function missedPopup(
  * IT IS SENT (ledger 1761). The late read of the clicked tab already showed
  * windowFocused: false, yet the click went out, the popup wait spent 3s and
  * the answer then named foreground: true, so every headed popup read cost a
- * retry. With toolbarClick: true, no foreground and a declared popup, the
- * window's focus is read first; when it reads false the call answers the
- * same refusal with no click and no wait, naming the retry with foreground:
- * true. The server never raises the window unasked, since that takes the
- * person's focus. An unread focus, or a headless session, keeps the click.
+ * retry. With no foreground and a declared popup, the window's focus is read
+ * first; when it reads false the call answers the same refusal with no click
+ * and no wait, naming the retry with foreground: true. surface "popup" and
+ * "action" without toolbarClick follow the same rule and honor foreground
+ * (ledger 1772). The server never raises the window unasked, since that
+ * takes the person's focus. An unread focus, or a headless session, keeps
+ * the click, and a click whose popup did not show never answers a bare
+ * triggered.
  */
 function unfocusedRefusal(url: string, pageTargetId: string | null, clickedTab: ClickedTab): string {
   return envelope({
@@ -476,7 +479,7 @@ export async function simulateToolbarClick(
     const session = findSessionInfo(projectPath, browser);
     const headless = typeof session?.headless === "boolean" ? session.headless : envIsHeadless(process.env);
 
-    if (strict && !foreground && !headless && !panelUrl && declaredToolbarButton(projectPath, browser)?.popup) {
+    if (!foreground && !headless && !panelUrl && declaredToolbarButton(projectPath, browser)?.popup) {
       const before = await readClickedTab(port, await extensionWorker(port, projectPath, browser, extensionId), chosen.url, tab);
 
       if (before?.windowFocused === false) {
@@ -548,7 +551,7 @@ export async function simulateToolbarClick(
   return envelope({
     ok: true,
     command: TOOL,
-    status: "triggered",
+    status: missed ? "triggered-no-popup" : "triggered",
     value: {
       gesture: SIMULATED_CLICK,
       granted,

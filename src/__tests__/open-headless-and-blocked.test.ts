@@ -1006,7 +1006,7 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
 
       const relaxed = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup" }));
 
-      expect(relaxed).toMatchObject({ ok: true, status: "triggered", value: { target: null } });
+      expect(relaxed).toMatchObject({ ok: true, status: "triggered-no-popup", value: { target: null } });
       expect(relaxed.warnings.join(" ")).toContain("no popup opened within 3s. On that tab");
       expect(relaxed.hint).not.toContain("target.targetId");
     } finally {
@@ -1065,6 +1065,42 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
 
       expect(browserCalls).toEqual([["Extensions.triggerAction", { id: p.id, targetId: "page" }]]);
       expect(unread.error.message).toMatch(/^The toolbar click was sent to/);
+    } finally {
+      quickSleeps = false;
+      done();
+    }
+  });
+
+  it("1772: surface action without toolbarClick refuses a headed unfocused click before sending it and honors foreground: true", async () => {
+    vi.stubEnv("EXTENSION_MCP_CLI_VERSION", "4.4.4");
+    const p = project("chrome", ["activeTab"]);
+    const done = launched(p, "chrome", { headless: false });
+    tabTargets = [web("page", "https://example.com/", true, 0)];
+    cdpTargets = [
+      { id: "sw", type: "service_worker", url: `chrome-extension://${p.id}/background.js` },
+      { id: "page-doc", type: "page", url: "https://example.com/" },
+    ];
+
+    backgroundAnswer = (expression) => {
+      if (expression.includes("chrome.windows.get")) return { ok: true, value: { tabId: 42, active: true, status: "complete", windowFocused: false } };
+      if (expression.includes("getPopup")) return { ok: true, value: { access: null, popup: "action/index.html", panel: false } };
+
+      return { ok: true, value: "tab" };
+    };
+
+    try {
+      const early = JSON.parse(await open.handler({ projectPath: p.dir, surface: "action" }));
+
+      expect(browserCalls).toEqual([]);
+      expect(early).toMatchObject({ ok: false, status: "popup-did-not-open", value: { target: null, clickedTab: { windowFocused: false } } });
+      expect(early.hint).toMatch(/^To read the real popup, call extension_open again with the same arguments plus foreground: true/);
+      expect(appActivations).toEqual([]);
+
+      quickSleeps = true;
+      const raised = JSON.parse(await open.handler({ projectPath: p.dir, surface: "action", foreground: true }));
+
+      expect(browserCalls.map(([method]) => method)).toContain("Extensions.triggerAction");
+      expect(raised).toMatchObject({ ok: true, status: "triggered-no-popup", value: { target: null, foreground: { requested: true } } });
     } finally {
       quickSleeps = false;
       done();

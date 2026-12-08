@@ -1447,7 +1447,7 @@ export const schema = {
         type: "boolean",
         default: false,
         description:
-          "Raise the tab (with toolbarClick: the window, before the click); only for a page the person must act on.",
+          "Raise the tab (popup or action on Chromium: the window, before the click); only for a page the person must act on.",
       },
       newTab: {
         type: "boolean",
@@ -2301,9 +2301,9 @@ async function openByClick(args: OpenArgs, browser: string, engineOpen: () => Pr
     if (isPopupWindowAnswer(parseFrameObject(shown))) return shown;
   }
 
-  const clicked = await simulateToolbarClick(args.projectPath, browser, extensionId, args.tab, false);
+  const clicked = await simulateToolbarClick(args.projectPath, browser, extensionId, args.tab, false, args.foreground === true);
   const refusal = parseFrameObject(clicked);
-  if (refusal?.ok !== false) return clicked;
+  if (refusal?.ok !== false || refusal.status === "popup-did-not-open") return clicked;
 
   const reason = String(refusal.error?.message ?? "no reason was given");
   if (!popup && /timed? ?out/i.test(reason)) return clicked;

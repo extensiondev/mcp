@@ -428,7 +428,7 @@ Open what a user opens in a running session: a surface, a url, a toolbar click, 
 | `waitMs` | number | no |  | devtools: ms to wait (default 15000). |
 | `reload` | boolean | no | `false` | devtools: reload the inspected tab; popup or url: reload the toolbar popup the person opened, or a tab foreground: true would only raise. |
 | `url` | string | no |  | Url to open (a path resolves to the extension). |
-| `foreground` | boolean | no | `false` | Raise the tab (with toolbarClick: the window, before the click); only for a page the person must act on. |
+| `foreground` | boolean | no | `false` | Raise the tab (popup or action on Chromium: the window, before the click); only for a page the person must act on. |
 | `newTab` | boolean | no | `false` | New tab even if one shows the url or the popup. |
 | `tab` | number | no |  | With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId, popup or action: the tab the click is for (default active). |
 | `toolbarClick` | boolean | no |  | popup or action: refuse when the toolbar click cannot be sent or opens no popup, with no fallback. A headed window not in front needs foreground: true. |
