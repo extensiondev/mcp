@@ -104,8 +104,33 @@ export function nextStoreScreenshotPath(projectPath: string, store: ListingStore
   return path.join(dir, `${String(next).padStart(2, "0")}.png`);
 }
 
+/* @invariant EVERY STORE'S SCREENSHOT IS TAKEN ON THAT STORE'S ENGINE.
+ * Chrome and Edge list Chromium pictures, Firefox Add-ons the add-on in
+ * Firefox, the App Store the extension in Safari. A capture made on another
+ * engine is still written, and the answer warns for every such store with
+ * the reason that store has, never for Safari alone (ledger 1710).
+ */
+export const STORE_ENGINE: Record<ListingStore, CaptureFamily> = { chrome: "chromium", edge: "chromium", firefox: "gecko", safari: "webkit" };
+
+const ENGINE_SESSION: Record<CaptureFamily, string> = { chromium: "Chromium", gecko: "Firefox", webkit: "Safari" };
+
 export function captureRecipe(store: ListingStore): string {
-  return `Screenshots for ${store}: extension_screenshot store:"${store}" on a dev session running ${store === "safari" ? "Safari" : "Chromium"}, one call per view, then sync-listing browsers:["${store}"] picks them up from ${storeScreenshotsFolder(store)}/.`;
+  return `Screenshots for ${store}: extension_screenshot store:"${store}" on a dev session running ${ENGINE_SESSION[STORE_ENGINE[store]]}, one call per view, then sync-listing browsers:["${store}"] picks them up from ${storeScreenshotsFolder(store)}/.`;
+}
+
+const OTHER_ENGINE_REASON: Record<ListingStore, string> = {
+  chrome: 'the Chrome Web Store shows how the extension looks in Chrome, and a Firefox or Safari build can lay out differently, so capture it again with store:"chrome" on a Chrome dev session (extension_dev browser:"chrome")',
+  edge: 'Edge Add-ons shows how the extension looks in Edge, and a Firefox or Safari build can lay out differently, so capture it again with store:"edge" on an Edge or Chrome dev session (extension_dev browser:"edge")',
+  firefox: 'Firefox Add-ons asks that screenshots show the add-on in Firefox, and the Firefox build (MV2 where the project ships one) can render differently, so capture it again with store:"firefox" on a Firefox dev session (extension_dev browser:"firefox")',
+  safari: 'Apple\'s review wants the extension running in Safari, so capture it again with store:"safari" on a Safari dev session (extension_dev browser:"safari")',
+};
+
+const STORE_BROWSER: Record<ListingStore, string> = { chrome: "Chrome", edge: "Edge", firefox: "Firefox", safari: "Safari" };
+
+export function otherEngineNotes(stores: readonly ListingStore[], family: CaptureFamily, browser: string): string[] {
+  return [...new Set(stores)]
+    .filter((store) => STORE_ENGINE[store] !== family)
+    .map((store) => `The ${store} file was captured on ${browser}, not ${STORE_BROWSER[store]}: ${OTHER_ENGINE_REASON[store]} before the listing push.`);
 }
 
 const BROWSER_PAGE_SCHEMES = new Set(["about", "chrome", "edge", "brave", "opera", "vivaldi", "devtools", "chrome-untrusted", "chrome-search", "chrome-error", "chrome-native", "view-source"]);

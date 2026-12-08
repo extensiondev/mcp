@@ -67,6 +67,7 @@ import {
   isBrowserPageUrl,
   isStoreChoice,
   nextStoreScreenshotPath,
+  otherEngineNotes,
   PRESET_SENTENCE,
   STORE_CHOICES,
   storeScreenshotsFolder,
@@ -457,12 +458,10 @@ async function capturedForStores(
   }
 
   if (plan.skipped.length) {
-    notes.push(`Only the safari file was written: Safari's WebDriver captures its own window at the display's pixel ratio, so ${plan.skipped.join(", ")} were skipped; capture them with store:"all" on a Chromium dev session.`);
+    notes.push(`Only the safari file was written: Safari's WebDriver captures its own window at the display's pixel ratio, so ${plan.skipped.join(", ")} were skipped; capture chrome and edge on a Chromium dev session and firefox on a Firefox one.`);
   }
 
-  if (family !== "webkit" && files.some((file) => file.store === "safari")) {
-    notes.push(`The safari file was captured on ${browser}, not Safari: Apple's review wants the extension running in Safari, so capture it again with store:"safari" on a Safari dev session (extension_dev browser:"safari") before the listing push.`);
-  }
+  notes.push(...otherEngineNotes(files.map((file) => file.store), family, browser));
 
   const single = files.length === 1 ? files[0]! : null;
   const stores = [...new Set(files.map((file) => file.store))];

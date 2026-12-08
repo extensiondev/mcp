@@ -175,6 +175,24 @@ describe("extension_screenshot store captures at the store's preset and files it
   it("the capture recipe names the session's browser after the session, with no article that depends on the name", () => {
     expect(captureRecipe("edge")).toBe('Screenshots for edge: extension_screenshot store:"edge" on a dev session running Chromium, one call per view, then sync-listing browsers:["edge"] picks them up from store/screenshots/edge/.');
     expect(captureRecipe("safari")).toContain("on a dev session running Safari, one call per view");
+    expect(captureRecipe("firefox")).toContain("on a dev session running Firefox, one call per view");
+  });
+
+  it("1710: warns for every store whose engine differs from the session's, firefox as well as safari, each with its own reason", async () => {
+    await chromium();
+
+    const firefox = await run({ projectPath: dir, browser: "chrome", url: "rebeccat", store: "firefox" });
+
+    expect(firefox.ok).toBe(true);
+    expect(firefox.warnings).toEqual([expect.stringMatching(/^The firefox file was captured on chrome, not Firefox: Firefox Add-ons asks that screenshots show the add-on in Firefox.*store:"firefox" on a Firefox dev session/)]);
+
+    const all = await run({ projectPath: dir, browser: "chrome", url: "rebeccat", store: "all" });
+    const said = all.warnings.join("\n");
+
+    expect(all.warnings.filter((line: string) => line.includes("was captured on chrome"))).toHaveLength(2);
+    expect(said).toContain("The firefox file was captured on chrome, not Firefox");
+    expect(said).toContain("The safari file was captured on chrome, not Safari: Apple's review wants");
+    expect(said).not.toMatch(/The (chrome|edge) file was captured/);
   });
 
   it("safari on a Chromium session renders 1440x900 at 2x into a 2880x1800 file and warns that Apple wants Safari", async () => {
