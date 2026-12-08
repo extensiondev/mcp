@@ -1092,7 +1092,7 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
       const early = JSON.parse(await open.handler({ projectPath: p.dir, surface: "action" }));
 
       expect(browserCalls).toEqual([]);
-      expect(early).toMatchObject({ ok: false, status: "popup-did-not-open", value: { target: null, clickedTab: { windowFocused: false } } });
+      expect(early).toMatchObject({ ok: false, status: "popup-did-not-open", value: { clicked: false, waitedForPopup: false, target: null, clickedTab: { windowFocused: false } } });
       expect(early.hint).toMatch(/^To read the real popup, call extension_open again with the same arguments plus foreground: true/);
       expect(appActivations).toEqual([]);
 

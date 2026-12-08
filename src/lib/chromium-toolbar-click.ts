@@ -436,7 +436,7 @@ function unfocusedRefusal(url: string, pageTargetId: string | null, clickedTab: 
       name: "PopupDidNotOpen",
       message: `No toolbar click was sent to ${url}${typeof clickedTab.tabId === "number" ? ` (tab ${clickedTab.tabId})` : ""}: ${UNFOCUSED}.`,
     },
-    value: { gesture: SIMULATED_CLICK, granted: false, tab: { ...(pageTargetId ? { targetId: pageTargetId } : {}), url }, target: null, clickedTab },
+    value: { gesture: SIMULATED_CLICK, clicked: false, waitedForPopup: false, granted: false, tab: { ...(pageTargetId ? { targetId: pageTargetId } : {}), url }, target: null, clickedTab },
     hint: `To read the real popup, call extension_open again with the same arguments plus foreground: true, which raises the session's browser window in front of the person's other apps before the click, so it takes the person's focus. ${AS_TAB_ROUTE}`,
   });
 }
