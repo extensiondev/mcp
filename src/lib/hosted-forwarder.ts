@@ -41,7 +41,7 @@ import { WINDOW_BUILD_FIRST_STATUS, blockedRowsOf, blockedWindowStep, forgetWind
 import { chromeItemLive, listingFillable, workspaceConnectAnswer, type NextStep } from "./store-connection";
 import { forwardSubmitFacts, imagesTheLaneWants, labeledScreenshots, withProjectRoot, type ForwardFactsArgs, type WantedImage } from "./submit-facts-forward";
 import { clientProjectPathNote, clientHoldsNoFolder, storeMdSourceNote, withClientProjectPath } from "./submit-facts-local";
-import { submitDryRunAnswer, withoutHeldDryRun } from "./submit-dry-run";
+import { DRY_RUN_PAGE_BLOCK, rehearsesSubmit, submitDryRunAnswer, withoutHeldDryRun } from "./submit-dry-run";
 import { withUploadFolderVerdict } from "./upload-folder";
 import { TOOL_POLICY } from "./tool-policy";
 import { reportProgress } from "./call-progress";
@@ -151,7 +151,7 @@ const SUBMIT_RULE: ForwardRule = {
     const facts = await forwardSubmitFacts(args as ForwardFactsArgs, wanted ? { wanted } : null);
     const hold = localPackageHolds(text(args.projectPath), facts.project.gitHead);
 
-    return { facts, ...(hold ? { [PACKAGE_HOLD_FACT]: hold } : {}), [RESENDS_HELD_FACT]: true, [PAGE_OPENING_FACT]: { block: autoOpenBlock({ noShip: false }, deps.env ?? process.env, deps.platform) } };
+    return { facts, ...(hold ? { [PACKAGE_HOLD_FACT]: hold } : {}), [RESENDS_HELD_FACT]: true, [PAGE_OPENING_FACT]: { block: args.dryRun === true ? DRY_RUN_PAGE_BLOCK : autoOpenBlock({ noShip: false }, deps.env ?? process.env, deps.platform) } };
   },
   wants: imagesTheLaneWants,
   sent: (args) => {
@@ -233,7 +233,7 @@ async function guidedFirstListing(call: LaneCall, args: Args, shown: Args, deps:
  * older than HEAD, nothing opens and the answer leads with building the
  * current source, then the window call, which then uploads that build.
  */
-async function buildFirstAnswer(call: LaneCall, args: Args, shown: Args): Promise<Args | null> {
+async function buildFirstAnswer(call: LaneCall, args: Args, shown: Args, remembers = true): Promise<Args | null> {
   const value = shown.value && typeof shown.value === "object" ? (shown.value as Args) : null;
   const store = text(value?.store);
   const project = text(value?.project);
@@ -259,7 +259,7 @@ async function buildFirstAnswer(call: LaneCall, args: Args, shown: Args): Promis
   const step = guidedWindowStep(store, { project, first });
   const kept = Object.fromEntries(Object.entries(value).filter(([key]) => !["opened", "openedNote", "openPages", "nextStep", "sayToPerson"].includes(key)));
 
-  rememberWindowAfterBuild(project, store, true);
+  if (remembers) rememberWindowAfterBuild(project, store, true);
 
   return {
     ok: true,
@@ -267,6 +267,46 @@ async function buildFirstAnswer(call: LaneCall, args: Args, shown: Args): Promis
     status: WINDOW_BUILD_FIRST_STATUS,
     value: { ...kept, opened: false, packageBuild: row!.packageBuild, sayToPerson: step.say, nextStep: step },
     hint: `No window was opened, so the item is not created from the older build. Run the build value.nextStep names first; once it completes, call ${guidedWindowCall(store, project)} again and it uploads that build.`,
+  };
+}
+
+/* @invariant A REHEARSED SUBMIT ANSWER OPENS NOTHING AND SAYS WHAT THE REAL
+ * CALL OPENS (ledger 1796). With dryRun true the lane was told no page may
+ * open, and this process calls neither the guided window nor the guided
+ * connect, opens no page the lane names and remembers no window to open
+ * after a build. A first-submission that would open the store dashboard
+ * names those pages under value.wouldOpen; one a row blocks, or whose build
+ * is older than the source, answers that row as the real call does; any
+ * other first-submission answer is a read, and says dryRun changed nothing.
+ */
+async function rehearsedAnswer(call: LaneCall, args: Args, shown: Args, deps: ForwarderDeps): Promise<Args> {
+  const first = actionOf(args, "") === "first-submission";
+  const stale = first && call.command === "extension_submit" && Number(args.waitSeconds ?? 0) <= 0 ? await buildFirstAnswer(call, args, shown, false) : null;
+  const body = stale ?? shown;
+  const value = body.value && typeof body.value === "object" && !Array.isArray(body.value) ? (body.value as Args) : null;
+  if (!value) return body;
+
+  const named = Array.isArray(value[OPEN_PAGES_KEY]) ? (value[OPEN_PAGES_KEY] as unknown[]).filter(personPage) : [];
+  const kept = Object.fromEntries(Object.entries(value).filter(([key]) => key !== OPEN_PAGES_KEY));
+  if (!first) return named.length ? { ...body, value: { ...kept, opened: false, wouldOpen: named } } : body;
+
+  const status = laneStatus(body);
+  const opens = !stale && FIRST_SUBMISSION_WAITING.has(status) && Number(args.waitSeconds ?? 0) <= 0;
+  const pages = opens ? [...new Set([...named, text(value.dashboardUrl), text(value.pageUrl)].filter(Boolean))] : [];
+  const guided = Boolean(deps.guideFirstListing ?? registeredKernelHooks().includes("guideFirstListing"));
+  const held = status === FIRST_SUBMISSION_BLOCKED || Boolean(stale);
+  const said = opens
+    ? `Dry run: no window or page was opened and nothing was written. Without dryRun this call opens ${pages.length ? pages.join(" and ") : "the store's page"}${guided ? " in the guided browser window" : ""}; no row blocks it.`
+    : held
+      ? "Dry run: no window or page was opened and nothing was written. Without dryRun this call opens nothing either, until the rows this answer names are done."
+      : "";
+  const warnings = [...(Array.isArray(body.warnings) ? body.warnings : []), ...(said ? [] : ["dryRun changed nothing here: this first-submission answer is a read, and the call opens no window and writes nothing in this state."])];
+
+  return {
+    ...body,
+    value: { ...kept, dryRun: true, written: false, opened: false, wouldOpen: pages },
+    ...(said ? { hint: [said, text(body.hint)].filter(Boolean).join(" ") } : {}),
+    ...(warnings.length ? { warnings } : {}),
   };
 }
 
@@ -878,7 +918,7 @@ export async function forwardCall(command: string, given: Args, local: (args: Ar
   if (!rule || forwardSession()) return local(given);
 
   const asked = withClientProjectPath(command, given);
-  const held = await submitDryRunAnswer(command, asked);
+  const held = await submitDryRunAnswer(command, asked, askingOnly());
   if (held) return held;
 
   const args = withoutHeldDryRun(command, asked);
@@ -1060,7 +1100,8 @@ async function forwardedAnswer(asked: { command: string; tool: string; rule: For
   if (answer.kind !== "answer") return answerText(call, answer);
 
   let body = takeMemory(resource, answer.body);
-  const wanted = rule.wants?.(body) ?? null;
+  const rehearsal = rehearsesSubmit(command, args);
+  const wanted = rehearsal ? null : (rule.wants?.(body) ?? null);
 
   if (wanted) {
     facts = (await rule.facts?.(args, deps, wanted)) ?? null;
@@ -1129,6 +1170,8 @@ async function forwardedAnswer(asked: { command: string; tool: string; rule: For
   if (rule.settled) body = (await rule.settled(args, body)) as Args;
 
   const relayed = windowedAnswer(command, args, (rule.answered ? rule.answered(args, body) : body) as Args);
+  if (rehearsal) return laneEnvelope(command, await rehearsedAnswer(call, args, relayed, deps), deps);
+
   const guided = (await guidedProjectConnect(command, args, relayed, deps)) ?? (await guidedFirstListing(call, args, relayed, deps));
   if (guided) return guided;
 

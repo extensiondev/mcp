@@ -50,6 +50,7 @@ import { createReloader, handoverState, type ActiveBuild, type BuildImporter, ty
 import { markListStale, reloadedWarning, serverStamp, staleEnvelope, type ServerStampReader } from "./server-stamp";
 import { markStaleLocal, noLocalCarryReason, predatedChecks, predatesCheckEnvelope, type HeldLocal } from "./stale-local";
 import { answeredAs } from "./submit-action-safety";
+import { rehearsesSubmit, unopenedDryRun } from "./submit-dry-run";
 import { bulkDeleteRefusal } from "./bulk-delete";
 import { TOOL_RENAMES, TOOL_TWINS, acceptedSchema, answersUnlistedValue, movedReadSentence, renamedSentence, twinArgs } from "./tool-twins";
 import { withComposedRefusals } from "./composed-refusal";
@@ -484,7 +485,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
 
             const scoped = bindCallProject(name, normalizedArgs, tool.schema.inputSchema, options);
 
-            if ("refused" in scoped) return stamp.apply(attachTrack(name, normalizedArgs, await guidedConnect(scoped.refused, normalizedArgs)));
+            if ("refused" in scoped) return stamp.apply(attachTrack(name, normalizedArgs, rehearsesSubmit(name, normalizedArgs) ? unopenedDryRun(scoped.refused) : await guidedConnect(scoped.refused, normalizedArgs)));
 
             const callArgs = scoped.args;
             const answered = await withAnsweredProject(scoped.answeredFor, () => answerOnceDecided(callArgs, tool.handler));

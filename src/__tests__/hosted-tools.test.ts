@@ -26,6 +26,7 @@ import { runAskingOnly } from "../lib/ask-only";
 import { forgetCarriedMemory } from "../lib/forward-lane-answer";
 import { staleBuildClause } from "../lib/guided-window-step";
 import { clientDirs } from "../lib/client-roots";
+import { kernelHook, registerKernelHooks } from "../lib/kernel-hooks";
 import { FORWARDED_TOOLS, forgetApprovalHolders, forwardCall } from "../lib/hosted-forwarder";
 import { outcomeClock } from "../lib/outcome-clock";
 import { createToolDispatcher } from "../lib/tool-dispatch";
@@ -1087,6 +1088,83 @@ describe("the forwarder", () => {
     for (const tool of taking) await tool.handler({ action: "set-environment", project: "acme/web", remove: [{ key: "A" }, { key: "B" }], confirm: true });
 
     expect(lane().map((hit) => [hit.body.tool, hit.body.args.confirm])).toEqual(taking.map((tool) => [tool.schema.name, true]));
+  });
+
+  it("1796: first-submission and connect with dryRun: true open no window, page or connect session, and say what the real call opens", async () => {
+    const opened: string[] = [];
+    const restore = setApprovalOpener((url) => {
+      opened.push(url);
+
+      return true;
+    });
+    const guided: unknown[] = [];
+
+    const guideFirstListing = async (answer: string) => {
+      guided.push(JSON.parse(answer));
+
+      return envelopeOf({ ok: true, command: "extension_submit", status: "first-listing-guided", value: { store: "chrome", opened: true } });
+    };
+
+    const guideStoreConnect = async (answer: string) => {
+      guided.push(JSON.parse(answer));
+
+      return envelopeOf({ ok: true, command: "extension_submit", status: "workspace-connect-guided", value: { workspace: "acme" } });
+    };
+
+    const deps = { ...FORWARDING, platform: "darwin" as const, guideFirstListing, guideStoreConnect };
+    const pageUrl = "https://console.extension.dev/acme/web/submissions/chrome";
+    const dashboardUrl = "https://chrome.google.com/webstore/devconsole/pub/abcdefghijklmnopabcdefghijklmnop/edit";
+
+    const sheet = (status: string, value: Record<string, unknown> = {}, ok = true) => {
+      const shown = { command: "extension_submit", status, value: { action: "first-submission", store: "chrome", project: "acme/web", pageUrl, ...value }, hint: "The lane's own hint." };
+
+      return JSON.parse(ok ? envelopeOf({ ...shown, ok: true }) : envelopeOf({ ...shown, ok: false, error: { code: "E_BAD_REQUEST", message: "Not ready." } }));
+    };
+
+    const ask = async (args: Record<string, unknown>) => JSON.parse(await forwardCall("extension_submit", { project: "acme/web", dryRun: true, ...args }, async () => "local", deps));
+    const originalHook = kernelHook("guideStoreConnect");
+
+    try {
+      const { lane } = stubLane([sheet("first-submission-to-do", { dashboardUrl, openPages: [dashboardUrl, pageUrl] }), sheet("first-submission-blocked", { blockedBy: [{ id: "store.enabled", label: "Chrome Web Store enabled on the project", fix: "Turn it on." }] }, false), sheet("first-listing-done", { store: "firefox" })]);
+      const todo = await ask({ action: "first-submission", store: "chrome" });
+
+      expect(lane()[0]!.body.args.local.pageOpening).toEqual({ block: "dryRun is true, so this call opens no page and no window" });
+      expect(todo).toMatchObject({ ok: true, status: "first-submission-to-do", value: { dryRun: true, written: false, opened: false, wouldOpen: [dashboardUrl, pageUrl] } });
+      expect(todo.value).not.toHaveProperty("openPages");
+      expect(todo.hint).toBe(`Dry run: no window or page was opened and nothing was written. Without dryRun this call opens ${dashboardUrl} and ${pageUrl} in the guided browser window; no row blocks it. The lane's own hint.`);
+
+      const blocked = await ask({ action: "first-submission", store: "chrome" });
+
+      expect(blocked).toMatchObject({ ok: false, status: "first-submission-blocked", value: { dryRun: true, opened: false, wouldOpen: [], blockedBy: [{ id: "store.enabled" }] } });
+      expect(blocked.hint).toContain("Without dryRun this call opens nothing either, until the rows this answer names are done.");
+
+      const read = await ask({ action: "first-submission", store: "firefox" });
+
+      expect(read).toMatchObject({ status: "first-listing-done", value: { dryRun: true, wouldOpen: [] }, warnings: ["dryRun changed nothing here: this first-submission answer is a read, and the call opens no window and writes nothing in this state."] });
+      expect(lane()).toHaveLength(3);
+
+      const connect = await ask({ action: "connect", store: "edge" });
+
+      expect(connect).toMatchObject({ ok: true, status: "dry-run-held", value: { action: "connect", dryRun: true, written: false, opened: false, stores: ["edge"], notChecked: ["whether the store already has a working key", "which of the pages the keys on file select"] } });
+      expect(connect.value.wouldOpen).toEqual(["https://console.extension.dev/acme/web/project-settings/stores?connect=edge", "https://console.extension.dev/acme/settings/store-accounts"]);
+      expect(connect.hint).toContain("no connect session was started");
+      expect(JSON.parse(await runAskingOnly(() => forwardCall("extension_submit", { action: "first-submission", store: "edge", project: "acme/web", dryRun: true }, async () => "local", deps)))).toMatchObject({ status: "dry-run-held", value: { action: "first-submission", written: false } });
+      expect(lane()).toHaveLength(3);
+
+      registerKernelHooks({ guideStoreConnect });
+      const dispatch = createToolDispatcher({ tools, options: { features: ["local", "platform"], noShip: false }, openApprovals: false });
+      const frame = await dispatch({ name: "extension_submit", arguments: { action: "connect", workspace: "acme", browsers: ["edge"], dryRun: true } });
+      const workspace = JSON.parse((frame.content as Array<{ text: string }>)[0]!.text);
+
+      expect(workspace).toMatchObject({ status: "workspace-connect-in-console", value: { dryRun: true, opened: false, wouldOpen: [expect.stringContaining("/acme/settings/store-accounts")] } });
+      expect(workspace.warnings).toContain("dryRun is true, so no browser was opened; the real call opens value.wouldOpen in the guided browser. Nothing else differs: this answer writes nothing either way.");
+      expect(guided).toEqual([]);
+      expect(opened).toEqual([]);
+      expect(lane()).toHaveLength(3);
+    } finally {
+      registerKernelHooks({ guideStoreConnect: originalHook });
+      restore();
+    }
   });
 
   it("1153: a write action that says dryRun: true sends nothing and stages no image, and sync-listing answers the listing it would write", async () => {

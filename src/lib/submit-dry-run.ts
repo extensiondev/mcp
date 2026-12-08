@@ -6,11 +6,13 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { envelope } from "./envelope";
+import { resolveCredential } from "./credential-source";
+import { envelope, isEnvelope, reframed } from "./envelope";
 import { openProjectApi, projectApiGet } from "./project-api";
 import { isRow, text } from "./row";
 import { screenshotRefusal, type ListingImage } from "./store-listing-media";
 import { LISTING_STORES, LISTING_TEXT_LIMITS, type ListingStore } from "./store-md-declarations";
+import { fallbackConnectUrl, workspaceStoreAccountsUrl } from "./store-connection";
 import { localListingOf } from "./store-listing-local";
 import { factOf } from "./submit-facts";
 import { clientProjectPathNote, noClientStoreMdNote, readSubmitFacts, type SubmitFactsArgs } from "./submit-facts-local";
@@ -18,6 +20,7 @@ import { clientProjectPathNote, noClientStoreMdNote, readSubmitFacts, type Submi
 type Args = Record<string, unknown>;
 
 const COMMAND = "extension_submit";
+const CHECK_COMMAND = "extension_submit_check";
 const LISTING_ACT = "sync-listing";
 const NOTHING_SENT = "Dry run: nothing was written, sent to extension.dev or a store, and no image was staged.";
 
@@ -171,10 +174,10 @@ async function listingPreview(args: Args): Promise<string> {
   });
 }
 
-function heldAct(action: string): string {
+function heldAct(command: string, action: string): string {
   return envelope({
     ok: true,
-    command: COMMAND,
+    command,
     status: "dry-run-held",
     value: { action, dryRun: true, written: false },
     hint: `${NOTHING_SENT} ${action} with dryRun: true runs nothing. extension_approvals_request {act: "extension_submit", args} with the same arguments asks a workspace owner's approval of it, and extension_submit with dryRun omitted runs it.`,
@@ -220,12 +223,94 @@ export function withoutHeldDryRun(command: string, args: Args): Args {
   return sent;
 }
 
-export async function submitDryRunAnswer(command: string, args: Args): Promise<string | null> {
+/* @invariant A SUBMIT CALL THAT SAYS dryRun: true OPENS NO WINDOW AND WRITES
+ * NOTHING, WHATEVER ITS ACTION (ledger 1796). On 2026-12-08 first-submission
+ * with dryRun: true opened a guided window on the Chrome Web Store dashboard,
+ * and connect answered from the lane, whose connect starts a session and asks
+ * the platform to read the store again. Every branch that opens a browser or
+ * writes reads dryRun first: a connect, and a first-submission that would ask
+ * an approval, are held in this process and never reach the lane; a
+ * first-submission read goes out telling the lane no page may open, and the
+ * forwarder then skips the guided window, the guided connect and the pages
+ * the lane names; a workspace connect answered here opens no browser. The
+ * answer carries value.dryRun true and, under value.wouldOpen, the pages the
+ * real call opens; an answer that was a read anyway says dryRun changed
+ * nothing.
+ */
+export const DRY_RUN_PAGE_BLOCK = "dryRun is true, so this call opens no page and no window";
+const NOTHING_OPENED = "Dry run: no page or window was opened, no connect session was started, and nothing was sent to extension.dev or a store.";
+const WORKSPACE_CONNECT_STATUS = "workspace-connect-in-console";
+
+export function rehearsesSubmit(command: string, args: Args): boolean {
+  return (command === COMMAND || command === CHECK_COMMAND) && args.dryRun === true;
+}
+
+function namedStores(args: Args): string[] {
+  const browsers = Array.isArray(args.browsers) ? args.browsers : [];
+
+  return [...new Set([text(args.store), ...browsers.map((entry) => text(entry))].map((store) => store.toLowerCase()).filter(Boolean))];
+}
+
+function projectRefOf(args: Args): { workspace: string; project: string } | null {
+  const [workspace = "", project = "", ...rest] = text(args.project).toLowerCase().split("/");
+  if (workspace && project && !rest.length) return { workspace, project };
+
+  return resolveCredential({ project: text(args.project) || undefined, api: text(args.api) || undefined }).ref;
+}
+
+function heldConnect(command: string, args: Args): string {
+  const stores = namedStores(args);
+  const ref = projectRefOf(args);
+  const api = text(args.api) || undefined;
+  const pages = ref ? [...stores.map((store) => fallbackConnectUrl(ref, store, api)), workspaceStoreAccountsUrl(ref, api)] : [];
+  const opens = pages.length
+    ? `The real call opens one of the pages under value.wouldOpen: the project's connect page for the store, or the workspace's Store accounts page when neither the project nor the workspace holds a key.`
+    : "The real call opens the store's connect page in the console; name project (and store) to see its address here.";
+
+  return envelope({
+    ok: true,
+    command,
+    status: "dry-run-held",
+    value: { action: "connect", dryRun: true, written: false, opened: false, ...(stores.length ? { stores } : {}), wouldOpen: pages, notChecked: ["whether the store already has a working key", "which of the pages the keys on file select"] },
+    hint: `${NOTHING_OPENED} ${opens} Not checked, since only the real call reads the keys on file: whether ${stores.length ? stores.join(", ") : "the store"} already has a working key; extension_release_read {include: ["stores"]} answers that and opens nothing. ${COMMAND} with dryRun omitted runs the connect.`,
+  });
+}
+
+export function unopenedDryRun(answer: string): string {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(answer);
+  } catch {
+    return answer;
+  }
+
+  if (!isEnvelope(parsed) || String(parsed.status) !== WORKSPACE_CONNECT_STATUS) return answer;
+
+  const frame = parsed as typeof parsed & { hint?: string };
+  const value = isRow(frame.value) ? frame.value : {};
+  const page = text(value.storeAccountsUrl);
+
+  return reframed({
+    ok: frame.ok,
+    command: frame.command,
+    status: frame.status,
+    value: { ...value, dryRun: true, written: false, opened: false, wouldOpen: page ? [page] : [] },
+    error: frame.error ?? undefined,
+    warnings: [...(frame.warnings ?? []), "dryRun is true, so no browser was opened; the real call opens value.wouldOpen in the guided browser. Nothing else differs: this answer writes nothing either way."],
+    ...(frame.hint ? { hint: frame.hint } : {}),
+  });
+}
+
+export async function submitDryRunAnswer(command: string, args: Args, asking = false): Promise<string | null> {
   if (args.dryRun === true && command in RELEASE_DEFAULT_ACTIONS) return heldRelease(command, args);
-  if (command !== COMMAND || args.dryRun !== true) return null;
+  if (!rehearsesSubmit(command, args)) return null;
 
   const action = text(args.action) || "submit";
+
+  if (action === "connect") return heldConnect(command, args);
+  if (action === "first-submission") return asking || command === CHECK_COMMAND ? heldAct(command, action) : null;
   if (!HELD.has(action)) return null;
 
-  return action === LISTING_ACT ? listingPreview(args) : heldAct(action);
+  return action === LISTING_ACT ? listingPreview(args) : heldAct(command, action);
 }
