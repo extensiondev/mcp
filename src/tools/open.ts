@@ -70,6 +70,7 @@ import {
   TAB_ID_HINT,
 } from "../lib/bridge-tabs";
 import { evaluateOnExtensionPage, openSidePanelWithSyntheticGesture } from "../lib/cdp-extension-page";
+import { overriddenBrowserPageUrl, rememberOpenedSurface, servesOverride } from "../lib/surface-targets";
 import { extensionPageKind, pageLoadedAtMs } from "../lib/extension-page-kind";
 import { openDevToolsPanel } from "../lib/cdp-devtools";
 import { listPageTargets, matchTargetsByUrl } from "../lib/cdp-targets";
@@ -1088,16 +1089,18 @@ async function openOverriddenBrowserPage(
   documentUrl: string,
   tabOptions: SurfaceTabOptions,
 ): Promise<string | null> {
-  const pageUrl = `chrome://${surface}/`;
+  const pageUrl = overriddenBrowserPageUrl(surface);
   const parsed = parseFrameObject(await navigateToUrl(projectPath, browser, pageUrl, undefined, { newTab: tabOptions.newTab === true }));
   const targetId = parsed?.value?.target?.targetId;
   if (parsed?.ok !== true || typeof targetId !== "string") return null;
 
+  rememberOpenedSurface(projectPath, browser, surface, targetId);
+
   const resolved = await resolveCdpPort(projectPath, browser);
   const read = resolved ? await evaluateOnExtensionPage(resolved.port, targetId, "location.href", 3_000) : null;
   const shown = read?.ok && typeof read.value === "string" ? read.value : null;
-  const served = shown === null ? null : cutAt(cutAt(shown, "#"), "?") === documentUrl;
-  const reach = `Pass targetId: "${targetId}" to extension_eval, extension_dom_snapshot or extension_screenshot to read this tab.`;
+  const served = shown === null ? null : servesOverride(shown, documentUrl);
+  const reach = `Pass ${served === true ? `context: "${surface}" or ` : ""}targetId: "${targetId}" to extension_eval, extension_dom_snapshot, extension_screenshot, extension_element_read or extension_element_act to reach this tab.`;
 
   patchValue(parsed, { override: { surface, page: pageUrl, served, ...(shown ? { document: shown } : {}), expected: documentUrl } });
   parsed.hint =
@@ -1215,6 +1218,7 @@ async function openSurfaceAsTab(
       patchValue(parsed, { renderedAsTab });
       const target = parsed.value?.target ?? parsed.target;
       if (typeof target?.targetId === "string") renderedTabTargets.add(target.targetId);
+      if (isChromiumFamily(browser)) rememberOpenedSurface(projectPath, browser, surface === "action" ? "popup" : surface, target?.targetId);
       if (!isChromiumFamily(browser)) renderedGeckoSurfaces.set(`${path.resolve(projectPath)}::${browser}::${surface}`, url);
 
       let popupBounds: { width: number; height: number; clamped: boolean } | null =

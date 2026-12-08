@@ -9,10 +9,11 @@
 import { addWarning, patchValue } from "./act";
 import { isChromiumFamily, isGeckoFamily } from "./browser-family";
 import { resolveCdpPort, resolveRdpPort, rdpPortMissingReason } from "./cdp-port";
-import { evaluateOnExtensionPage, readExtensionPageTargets } from "./cdp-extension-page";
+import { evaluateOnExtensionPage } from "./cdp-extension-page";
 import { listDocumentTargets, matchTargetsByUrl } from "./cdp-targets";
 import { listBridgeTabs } from "./bridge-tabs";
 import { rdpEvaluateInTab, rdpListTabs, type RdpTab } from "./rdp";
+import { openedSurfaceTarget, readSurfaceTargets, wantedWords } from "./surface-targets";
 import { findGeckoTab } from "./target-pick";
 import {
   elementListExpression,
@@ -192,11 +193,12 @@ async function surfaceTarget(pick: ObservePick, context: string, surfaces: Surfa
     if (!extensionId) return unavailable("the extension id could not be resolved from the session", label);
 
     const wanted = `chrome-extension://${extensionId}/${document}`;
-    const read = await readExtensionPageTargets(resolved.port, wanted);
+    const read = await readSurfaceTargets(resolved.port, { projectPath: pick.projectPath, browser: pick.browser, surface: context }, wanted);
     if ("unreadable" in read) return unavailable(`the session's targets could not be listed (${read.unreadable})`, label);
 
-    const target = read.targets.length > 1 ? await newestLoaded(resolved.port, read.targets) : read.targets[0];
-    if (!target) return unavailable(`no open page shows ${wanted}`, label);
+    const opened = read.targets.length > 1 && read.targets[0]!.targetId === openedSurfaceTarget(pick.projectPath, pick.browser, context);
+    const target = read.targets.length > 1 && !opened ? await newestLoaded(resolved.port, read.targets) : read.targets[0];
+    if (!target) return unavailable(`no open page shows ${wantedWords(read.wanted)}`, label);
 
     return { kind: "cdp", port: resolved.port, targetId: target.targetId, url: target.url, label, ...(read.targets.length > 1 ? { copies: read.targets.length } : {}) };
   }

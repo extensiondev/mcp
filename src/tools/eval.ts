@@ -77,6 +77,7 @@ import {
 } from "../lib/cdp-extension-page";
 import { listPageTargets, matchTargetsByUrl } from "../lib/cdp-targets";
 import { CDPClient } from "../lib/cdp";
+import { readSurfaceTargets, wantedWords } from "../lib/surface-targets";
 import { PAUSED_PAGE_HINT, pausedSentence, type PausedDiagnosis } from "../lib/cdp-paused";
 import {
   AMBIGUOUS_TARGET_HINT,
@@ -413,9 +414,11 @@ async function evaluateOnChromiumExtensionPage(
     wanted = `chrome-extension://${extensionId}/${doc}`;
   }
 
-  const pagesRead = await readExtensionPageTargets(resolved.port, wanted);
+  const surfaceRead = context === "page" ? null : await readSurfaceTargets(resolved.port, { projectPath: args.projectPath, browser, surface: context }, wanted);
+  const pagesRead = surfaceRead ?? (await readExtensionPageTargets(resolved.port, wanted));
   if ("unreadable" in pagesRead) return targetsUnreadable(pagesRead.unreadable);
 
+  const looked = surfaceRead?.wanted ?? [wanted];
   const targets = pagesRead.targets.filter((t) => !isBrowserErrorPage(t.url));
   if (context === "page" && distinctUrls(targets).length > 1) return ambiguousUrl(wanted, targets.map(pageRef));
 
@@ -440,9 +443,9 @@ async function evaluateOnChromiumExtensionPage(
       error: {
         code: "E_NO_TARGET",
         name: "NoTarget",
-        message: `No open page at ${wanted}, so there is nothing to evaluate in. An extension page evaluates over CDP on its own target, which exists only while the page is open.${openWords}`,
+        message: `No open page at ${wantedWords(looked)}, so there is nothing to evaluate in. An extension page evaluates over CDP on its own target, which exists only while the page is open.${openWords}`,
       },
-      value: { wanted, openExtensionPages: openPages },
+      value: { wanted: context === "page" ? wanted : looked, openExtensionPages: openPages },
       hint:
         context === "page"
           ? "Open it first with extension_open (url: this address), then retry. extension_dom_snapshot with listTargets: true lists what is open."
@@ -457,7 +460,7 @@ async function evaluateOnChromiumExtensionPage(
     args.expression,
     args.timeout,
   );
-  const warnings = [identicalPickWarning(pageRef(target), targets.slice(1).map(pageRef), "chromium")];
+  const warnings = [surfaceRead && "note" in surfaceRead ? surfaceRead.note : identicalPickWarning(pageRef(target), targets.slice(1).map(pageRef), "chromium")];
 
   if (!outcome.ok && outcome.paused) return pausedPageRefusal(outcome.paused);
 

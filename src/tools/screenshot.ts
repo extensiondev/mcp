@@ -21,6 +21,7 @@ import { extensionPageKind } from "../lib/extension-page-kind";
 import { rdpListTabs, type RdpTab } from "../lib/rdp";
 import { captureGeckoSidebarPanel } from "../lib/gecko-sidebar-capture";
 import { geckoDocumentTab, geckoExtensionTabsByUrl, isExtensionUrl } from "../lib/extension-surfaces";
+import { readSurfaceTargets, wantedWords } from "../lib/surface-targets";
 import {
   AMBIGUOUS_TARGET_HINT,
   findGeckoTab,
@@ -750,19 +751,20 @@ async function onChromium(args: Args, browser: string, context: string, timeoutM
       wanted = `chrome-extension://${extensionId}/${doc.document}`;
     }
 
-    const read = await readExtensionPageTargets(resolved.port, wanted);
+    const surfaceRead = context === "page" ? null : await readSurfaceTargets(resolved.port, { projectPath: args.projectPath, browser, surface: context }, wanted);
+    const read = surfaceRead ?? (await readExtensionPageTargets(resolved.port, wanted));
     if ("unreadable" in read) return refuse("cdp-failed", "E_CDP", `Could not list the session's page targets: ${read.unreadable}`);
 
     if (read.targets.length === 0) {
       return refuse(
         "no-target",
         "E_NO_TARGET",
-        `No open page at ${wanted}, so there is nothing to capture. An extension page has a target only while it is open.`,
+        `No open page at ${wantedWords(surfaceRead?.wanted ?? [wanted])}, so there is nothing to capture. An extension page has a target only while it is open.`,
         context === "page" ? "Open it first with extension_open (url: this address), then retry." : `This call opens a closed ${context} before capturing; if it closed again first, open it as a tab (extension_open surface: "${context}", asTab: true) and pass its targetId.`,
       );
     }
 
-    chosen = chooseTarget(read.targets, wanted, pageRef, "chromium");
+    chosen = surfaceRead && "note" in surfaceRead ? { target: read.targets[0]!, warning: surfaceRead.note } : chooseTarget(read.targets, wanted, pageRef, "chromium");
   }
 
   if (typeof chosen === "string") return chosen;

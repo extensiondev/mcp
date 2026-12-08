@@ -7,10 +7,10 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { CDP_PORT_MISSING_HINT } from "../lib/cdp-port";
-import { readExtensionPageTargets } from "../lib/cdp-extension-page";
 import { listDevtoolsPanelTargets, listDocumentTargets, listPageTargets, matchTargetsByUrl, TARGET_ID_NOTE } from "../lib/cdp-targets";
 import { envelope, type EnvelopeInit } from "../lib/envelope";
 import { EXTENSION_PAGE_CONTEXTS, distinctUrls } from "../lib/extension-surfaces";
+import { readSurfaceTargets, wantedWords } from "../lib/surface-targets";
 import {
   AMBIGUOUS_TARGET_HINT,
   identicalPickWarning,
@@ -135,30 +135,28 @@ async function pickSurface(port: number, args: TargetArgs, browser: string, cont
   const wanted = `chrome-extension://${extensionId}/${document}`;
   if (context === "devtools") return pickDevtoolsPanel(port, extensionId, wanted);
 
-  const read = await readExtensionPageTargets(port, wanted);
+  const read = await readSurfaceTargets(port, { projectPath: args.projectPath, browser, surface: context }, wanted);
   if ("unreadable" in read) return targetsUnreadable(read.unreadable);
 
-  const targets = read.targets.filter((t) => !isBrowserErrorPage(t.url));
+  const target = read.targets[0];
 
-  if (targets.length === 0) {
+  if (!target) {
     return refuse({
       status: "no-target",
       error: {
         code: "E_NO_TARGET",
         name: "NoTarget",
-        message: `No open page at ${wanted}, so there is no ${context} to act in; a surface has a target only while it is open.`,
+        message: `No open page at ${wantedWords(read.wanted)}, so there is no ${context} to act in; a surface has a target only while it is open.`,
       },
-      value: { wanted },
+      value: { wanted: read.wanted },
       hint: `Open it first with extension_open surface: "${context}", then call the same tool again. extension_dom_snapshot with listTargets: true lists what is open.`,
     });
   }
 
-  const target = targets[0];
-
   return {
     target: pageRef(target),
     where: `the ${context} (${target.url}, targetId ${target.targetId})`,
-    warnings: [identicalPickWarning(pageRef(target), targets.slice(1).map(pageRef), "chromium")],
+    warnings: [read.note],
   };
 }
 

@@ -43,6 +43,7 @@ let disconnected = 0;
 let page: { loaderId: string; entryId: number; url: string } | null = null;
 let withheldMoveAcks: Array<() => void> | null = null;
 let wheelTimesOut = false;
+let documents: Record<string, string> = {};
 
 function scriptKind(expression: string): ScriptKind {
   if (expression === "document.visibilityState") return "visibility";
@@ -72,6 +73,8 @@ vi.mock("../lib/cdp", () => {
       return `session-${targetId}`;
     }
     async sendCommand(method: string, params: Record<string, unknown> = {}, sessionId?: string) {
+      if (method === "Runtime.evaluate" && params.expression === "location.href") return { result: { type: "string", value: documents[String(sessionId)] ?? "chrome://history/" } };
+
       if (method === "Runtime.evaluate") {
         const expression = String(params.expression);
         const kind = scriptKind(expression);
@@ -107,6 +110,7 @@ vi.mock("../lib/cdp", () => {
 const element = await import("../tools/element");
 const { locateScript, pointScript, domClickScript, fillScript, textScript, focusScript, clipboardWritesScript, ELEMENT_ACTIONS } = await import("../lib/element-act");
 const { tools } = await import("../index");
+const { rememberOpenedSurface } = await import("../lib/surface-targets");
 const { TOOL_POLICY, isToolListed, DEFAULT_SERVER_OPTIONS } = await import("../lib/tool-policy");
 
 const tmpDirs: string[] = [];
@@ -160,6 +164,7 @@ afterEach(() => {
   for (const ack of withheldMoveAcks ?? []) ack();
   withheldMoveAcks = null;
   wheelTimesOut = false;
+  documents = {};
 
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -543,6 +548,50 @@ describe("extension_element picks its target the way extension_eval and extensio
     expect(closed.error.code).toBe("E_NO_TARGET");
     expect(closed.error.message).toContain("registers the panel");
     expect(closed.hint).toContain('extension_open surface: "devtools"');
+  });
+
+  it("1769: history, bookmarks and newtab resolve the tab that keeps the browser url while it shows this extension's override", async () => {
+    const p = project({ ...MV3, chrome_url_overrides: { history: "history.html", bookmarks: "bookmarks.html", newtab: "newtab.html" } });
+    const web: Target = { id: "web", type: "page", url: "https://example.com/", title: "Example" };
+    pageAnswer = () => ({ matches: 1, element: field, text: "", truncated: false });
+    documents = { "session-hist": `chrome-extension://${p.id}/history.html`, "session-book": `chrome-extension://${p.id}/bookmarks.html#folder=1`, "session-ntp": `chrome-extension://${p.id}/newtab.html` };
+    const act = async (context: string) => JSON.parse(await element.handler({ projectPath: p.dir, action: "text", selector: "#filter", context, browser: "chrome" }));
+
+    cdpTargets = [web, { id: "hist", type: "page", url: "chrome://history/", title: "History" }, { id: "book", type: "page", url: "chrome://bookmarks/", title: "Bookmarks" }, { id: "ntp", type: "page", url: "chrome://newtab/", title: "New Tab" }];
+    expect((await act("history")).value.target).toEqual({ targetId: "hist", url: "chrome://history/" });
+    expect((await act("bookmarks")).value.target).toEqual({ targetId: "book", url: "chrome://bookmarks/" });
+    expect((await act("newtab")).value.target).toEqual({ targetId: "ntp", url: "chrome://newtab/" });
+
+    cdpTargets = [web, { id: "own-ntp", type: "page", url: `chrome-extension://${p.id}/newtab.html`, title: "New Tab" }];
+    expect((await act("newtab")).value.target).toEqual({ targetId: "own-ntp", url: `chrome-extension://${p.id}/newtab.html` });
+
+    cdpTargets = [web, { id: "other", type: "page", url: "chrome://history/", title: "History" }];
+    documents = { "session-other": "chrome-extension://abcdefghijklmnopabcdefghijklmnop/history.html" };
+    const none = await act("history");
+
+    expect(none.status).toBe("no-target");
+    expect(none.error.code).toBe("E_NO_TARGET");
+    expect(none.value.wanted).toEqual([`chrome-extension://${p.id}/history.html`, "chrome://history/"]);
+    expect(none.error.message).toContain(`No open page at chrome-extension://${p.id}/history.html or chrome://history/ showing it`);
+    expect(none.hint).toContain('Open it first with extension_open surface: "history"');
+  });
+
+  it("1769: of several tabs showing a surface, the one extension_open opened last wins, else the most recent, and the answer names the pick", async () => {
+    const p = project({ ...MV3, chrome_url_overrides: { history: "history.html" } });
+    pageAnswer = () => ({ matches: 1, element: field, text: "", truncated: false });
+    documents = { "session-browser-page": `chrome-extension://${p.id}/history.html` };
+    cdpTargets = [{ id: "rendered", type: "page", url: `chrome-extension://${p.id}/history.html`, title: "History" }, { id: "browser-page", type: "page", url: "chrome://history/", title: "History" }];
+    const act = async () => JSON.parse(await element.handler({ projectPath: p.dir, action: "text", selector: "#filter", context: "history", browser: "chrome" }));
+
+    const recent = await act();
+    expect(recent.value.target.targetId).toBe("rendered");
+    expect(recent.warnings.join(" ")).toContain("2 open tabs show the history");
+    expect(recent.warnings.join(" ")).toContain("the most recently active one");
+
+    rememberOpenedSurface(p.dir, "chrome", "history", "browser-page");
+    const opened = await act();
+    expect(opened.value.target).toEqual({ targetId: "browser-page", url: "chrome://history/" });
+    expect(opened.warnings.join(" ")).toContain("this used targetId browser-page, the one extension_open opened last");
   });
 
   it("no context, url or targetId is a bad request that names the three", async () => {

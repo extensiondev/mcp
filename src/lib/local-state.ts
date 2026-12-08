@@ -24,6 +24,7 @@ export interface LocalState {
   announcedReloads?: Map<string, string>;
   seenClicks?: Map<string, string>;
   lastWarnings?: Map<string, string>;
+  openedSurfaces?: Map<string, string>;
 }
 
 export function createLocalState(): LocalState {
@@ -35,6 +36,7 @@ export function createLocalState(): LocalState {
     announcedReloads: new Map(),
     seenClicks: new Map(),
     lastWarnings: new Map(),
+    openedSurfaces: new Map(),
   };
 }
 
@@ -79,6 +81,12 @@ export function lastWarnings(): Map<string, string> {
   state.lastWarnings ??= new Map();
 
   return state.lastWarnings;
+}
+
+export function openedSurfaces(): Map<string, string> {
+  state.openedSurfaces ??= new Map();
+
+  return state.openedSurfaces;
 }
 
 export function isLocalState(candidate: unknown): candidate is LocalState {
