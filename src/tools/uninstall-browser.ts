@@ -9,6 +9,7 @@
 import { extensionUninstall } from "extension-install";
 
 import { envelope, okOrRefusal } from "../lib/envelope";
+import { managedWithBinary } from "./detect-browsers";
 
 export async function uninstallManagedBrowser(args: {
   browser?: string;
@@ -40,6 +41,7 @@ export async function uninstallManagedBrowser(args: {
         })
       : [];
     const removed = rows.filter((row) => row.removed).map((row) => row.browser);
+    const remaining = managedWithBinary();
     const absent = rows.filter((row) => !row.removed).map((row) => row.browser);
     const status =
       rows.length === 0
@@ -61,6 +63,7 @@ export async function uninstallManagedBrowser(args: {
         target: args.all ? "all" : args.browser,
         removed,
         notInstalled: absent,
+        remaining,
         results: rows,
         duration: Date.now() - start,
       },
@@ -69,7 +72,7 @@ export async function uninstallManagedBrowser(args: {
           ? `${absent.join(", ")} ${absent.length === 1 ? "was" : "were"} not installed in the managed cache, so nothing was removed.`
           : status === "uninstalled-partially"
             ? `Removed ${removed.join(", ")}; ${absent.join(", ")} ${absent.length === 1 ? "was" : "were"} not installed.`
-            : 'Use extension_browsers_read with action: "list" to confirm what remains in the managed cache.',
+            : `Removed ${removed.join(", ")}; the managed cache now holds ${remaining.length ? remaining.join(", ") : "no browsers"}.`,
     });
   } catch (err) {
     return envelope({

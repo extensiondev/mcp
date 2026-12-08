@@ -220,10 +220,14 @@ describe("extension_browsers uninstall reads the per-browser result", () => {
     const partial = JSON.parse(await uninstall.uninstallManagedBrowser({ all: true }));
     expect(partial.status).toBe("uninstalled-partially");
     expect(partial.value.removed).toEqual(["chrome"]);
+    vi.stubEnv("EXT_BROWSERS_CACHE_DIR", tmpDir("mcp-cache-"));
     uninstallAnswer = [{ browser: "chrome", removed: true, path: "/cache/chrome" }];
     const full = JSON.parse(await uninstall.uninstallManagedBrowser({ browser: "chrome" }));
+    vi.unstubAllEnvs();
     expect(full.status).toBe("uninstalled");
     expect(full.ok).toBe(true);
+    expect(full.value.remaining).toEqual([]);
+    expect(full.hint).toBe("Removed chrome; the managed cache now holds no browsers.");
   });
 
   it("is unconfirmed when the library returned no rows", async () => {

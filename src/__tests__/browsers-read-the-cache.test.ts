@@ -112,6 +112,7 @@ describe("detect", () => {
     expect(chrome.source).toBe("managed");
     expect(chrome.version).toBeNull();
     expect(chrome.versionProbe).toBe("failed");
+    expect(out.value.managed.availableToInstall).toEqual(["chromium", "edge", "firefox"]);
     expect(out.value.summary.available).not.toContain("chrome");
     expect(out.value.summary.unverified).toEqual(["chrome"]);
     expect(out.hint).not.toMatch(/All requested browsers are available/);

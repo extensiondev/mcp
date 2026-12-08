@@ -185,7 +185,7 @@ const SYSTEM_PATHS: Record<string, Record<string, string[]>> = {
   },
 };
 
-function resolveCacheRoot(): string {
+export function resolveCacheRoot(): string {
   const explicit = String(process.env.EXT_BROWSERS_CACHE_DIR || "").trim();
   if (explicit) return path.resolve(explicit);
 
@@ -457,15 +457,24 @@ export async function environmentBrowsers(): Promise<EnvironmentBrowser[]> {
   return (await Promise.all(answered)).filter((b): b is EnvironmentBrowser => b !== null);
 }
 
+export const MANAGED_BROWSERS = ["chrome", "chromium", "edge", "firefox"] as const;
+
+export function managedWithBinary(cacheRoot: string = resolveCacheRoot()): string[] {
+  return MANAGED_BROWSERS.filter((browser) => findManagedBinaryIn(path.join(cacheRoot, browser), browser) !== null);
+}
+
 export async function detectBrowsers(
   browsers?: string[],
 ): Promise<string> {
   const browsersToCheck = browsers ?? [...ALL_BROWSERS];
   const detected: DetectedBrowser[] = [];
-  const managed: { cacheRoot: string; installed: string[] } = {
+  const managed: { cacheRoot: string; installed: string[]; availableToInstall: string[] } = {
     cacheRoot: resolveCacheRoot(),
     installed: [],
+    availableToInstall: [],
   };
+  const withBinary = managedWithBinary(managed.cacheRoot);
+  managed.availableToInstall = MANAGED_BROWSERS.filter((browser) => !withBinary.includes(browser));
 
   for (const browser of ALL_BROWSERS) {
     const browserDir = path.join(managed.cacheRoot, browser);

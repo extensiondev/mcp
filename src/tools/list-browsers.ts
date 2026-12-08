@@ -13,9 +13,8 @@ import { getManagedBrowsersCacheRoot } from "extension-install";
 
 import { envelope } from "../lib/envelope";
 import { formatBytes } from "../lib/format-bytes";
-import { findManagedBinaryIn, readBrowserVersion } from "./detect-browsers";
+import { MANAGED_BROWSERS, findManagedBinaryIn, readBrowserVersion } from "./detect-browsers";
 
-const BROWSER_NAMES = ["chrome", "chromium", "edge", "firefox"] as const;
 
 function getDirSize(dir: string): number {
   let total = 0;
@@ -52,7 +51,7 @@ export async function listManagedBrowsers(): Promise<string> {
   }> = [];
   const incomplete: Array<{ browser: string; path: string; size: number; sizeFormatted: string }> = [];
 
-  for (const browser of BROWSER_NAMES) {
+  for (const browser of MANAGED_BROWSERS) {
     const browserDir = path.join(cacheRoot, browser);
     if (!fs.existsSync(browserDir)) continue;
 
@@ -84,7 +83,7 @@ export async function listManagedBrowsers(): Promise<string> {
       cacheExists: fs.existsSync(cacheRoot),
       installed,
       incomplete,
-      availableToInstall: BROWSER_NAMES.filter(
+      availableToInstall: MANAGED_BROWSERS.filter(
         (b) => !installed.some((i) => i.browser === b),
       ),
     },
