@@ -277,9 +277,10 @@ export function createToolSurface(setup: ToolHandlerOptions): {
    * listed from the build that validates its calls (ledger 285), a tool the
    * rebuild added is listed and dispatched from it; while the client holds a
    * list an older build served, every reloaded answer carries
-   * value.server.listStale with the build it was listed at and a hint to
-   * list again, and the client is told the list changed once per build
-   * (ledger 289). The first answer after each reload says so in warnings,
+   * value.server.listStale with the build it was listed at, the hint to
+   * list again rides only the first of them per build (ledger 1786: a
+   * client that never lists again read it on 25 answers in a row), and the
+   * client is told the list changed once per build (ledger 289). The first answer after each reload says so in warnings,
    * once. E_SERVER_STALE remains only when the reload fails (no loader, an
    * import error, a build without the reload contract, a refused handover),
    * with value.reloadError saying why and the /mcp sentence as the last
@@ -292,18 +293,17 @@ export function createToolSurface(setup: ToolHandlerOptions): {
     if ("reloadError" in outcome) return outcome;
 
     const stale = listedAt !== rebuilt;
-
-    if (stale && announced !== rebuilt) {
-      announced = rebuilt;
-      setup.onToolsChanged?.();
-    }
-
     const text = frameText(outcome.frame);
     const said = annotate(
       pageShown(text),
       outcome.reloaded ? { warning: reloadedWarning(outcome.reloaded) } : {},
     );
-    const told = stale ? markListStale(said, listedAt, rebuilt) : said;
+    const told = stale ? markListStale(said, listedAt, rebuilt, announced !== rebuilt) : said;
+
+    if (stale && announced !== rebuilt) {
+      announced = rebuilt;
+      setup.onToolsChanged?.();
+    }
 
     return told === text ? outcome.frame : withImages(toolResultFrame(told, untrusted), outcome.frame);
   };

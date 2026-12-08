@@ -72,14 +72,14 @@ function envelopeRow(result: string): Envelope | null {
   return isEnvelope(parsed) ? parsed : null;
 }
 
-export function markListStale(result: string, listedAt: string | null, builtAt: string): string {
+export function markListStale(result: string, listedAt: string | null, builtAt: string, say = true): string {
   const parsed = envelopeRow(result);
   if (!parsed) return result;
 
   const value = valueRow(parsed.value);
   const server: Row = value.server && typeof value.server === "object" && !Array.isArray(value.server) ? (value.server as Row) : { builtAt };
   const stale: ListStaleStamp = { ...server, listStale: true, listedAt };
-  const sentence = listStaleSentence(listedAt, builtAt);
+  const sentence = say ? listStaleSentence(listedAt, builtAt) : "";
 
   return reframed({
     ok: parsed.ok,
@@ -89,7 +89,7 @@ export function markListStale(result: string, listedAt: string | null, builtAt: 
     error: parsed.error,
     warnings: parsed.warnings,
     ...(parsed.truncated !== undefined ? { truncated: parsed.truncated } : {}),
-    hint: parsed.hint ? `${parsed.hint} ${sentence}` : sentence,
+    hint: [parsed.hint, sentence].filter(Boolean).join(" ") || undefined,
   });
 }
 

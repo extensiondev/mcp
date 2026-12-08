@@ -117,6 +117,7 @@ describe.each(ERAS)("the tool schema a $era client lists is the one the answerin
     const second = await call();
     expect(second.value.server).toEqual({ builtAt: REBUILT, listStale: true, listedAt: BUILT });
     expect(second.warnings).toEqual([]);
+    expect(second.hint).toBeUndefined();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(changed).toEqual(["tools/list_changed"]);
 
