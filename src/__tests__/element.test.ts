@@ -518,6 +518,30 @@ describe("extension_element picks its target the way extension_eval and extensio
     expect(result.value.liveTargets).toEqual([{ targetId: "pop", url: `chrome-extension://${p.id}/popup.html` }]);
   });
 
+  it("1698: a DevTools panel is reached by its targetId, its url and context devtools, never the registrar", async () => {
+    const p = project({ ...MV3, devtools_page: "devtools/index.html" });
+    const frontend: Target = { id: "front", type: "page", url: "devtools://devtools/bundled/devtools_app.html", title: "DevTools" };
+    const registrar = { id: "reg", type: "iframe", url: `chrome-extension://${p.id}/devtools/index.html`, title: "", parentId: "front" };
+    const panel = { id: "panel", type: "iframe", url: `chrome-extension://${p.id}/panel/index.html`, title: "", parentId: "front" };
+    cdpTargets = [frontend, registrar, panel, { id: "web", type: "page", url: "https://example.com/", title: "Example" }];
+    pageAnswer = () => ({ matches: 1, element: button, point: { x: 1, y: 1 }, covered: false });
+    const want = { targetId: "panel", url: panel.url };
+
+    for (const route of [{ targetId: "panel" }, { url: panel.url }, { context: "devtools" }]) {
+      const result = JSON.parse(await element.handler({ projectPath: p.dir, action: "click", selector: "#save", browser: "chrome", ...route }));
+
+      expect(result.status).toBe("acted");
+      expect(result.value.target).toEqual(want);
+    }
+
+    cdpTargets = [frontend, registrar];
+    const closed = JSON.parse(await element.handler({ projectPath: p.dir, action: "click", selector: "#save", context: "devtools", browser: "chrome" }));
+
+    expect(closed.error.code).toBe("E_NO_TARGET");
+    expect(closed.error.message).toContain("registers the panel");
+    expect(closed.hint).toContain('extension_open surface: "devtools"');
+  });
+
   it("no context, url or targetId is a bad request that names the three", async () => {
     const p = project(MV3);
     cdpTargets = [popupOpen(p.id)];

@@ -8,7 +8,7 @@
 
 import { CDP_PORT_MISSING_HINT } from "../lib/cdp-port";
 import { readExtensionPageTargets } from "../lib/cdp-extension-page";
-import { listPageTargets, matchTargetsByUrl, TARGET_ID_NOTE } from "../lib/cdp-targets";
+import { listDevtoolsPanelTargets, listDocumentTargets, listPageTargets, matchTargetsByUrl, TARGET_ID_NOTE } from "../lib/cdp-targets";
 import { envelope, type EnvelopeInit } from "../lib/envelope";
 import { EXTENSION_PAGE_CONTEXTS, distinctUrls } from "../lib/extension-surfaces";
 import {
@@ -25,6 +25,8 @@ const COMMAND = "extension_element";
 const BROWSER_ERROR_PAGE = /^(chrome|edge)-error:\/\//;
 
 const isBrowserErrorPage = (url: string): boolean => BROWSER_ERROR_PAGE.test(url);
+
+const isExtensionPageUrl = (url: string): boolean => /^chrome-extension:\/\//i.test(url);
 
 const refuse = (init: Omit<Extract<EnvelopeInit, { ok: false }>, "ok" | "command">): string => envelope({ ok: false, command: COMMAND, ...init });
 
@@ -43,7 +45,7 @@ async function pickByTargetId(port: number, args: TargetArgs, browser: string, t
   let live: TargetRef[];
 
   try {
-    live = (await listPageTargets(port)).map(pageRef);
+    live = (await listDocumentTargets(port)).map(pageRef);
   } catch (err) {
     return targetsUnreadable(err instanceof Error ? err.message : String(err));
   }
@@ -58,7 +60,7 @@ async function pickByUrl(port: number, url: string): Promise<Picked | string> {
   let matches: Array<{ targetId: string; url: string; title: string }>;
 
   try {
-    matches = matchTargetsByUrl(await listPageTargets(port), url).filter((t) => !isBrowserErrorPage(t.url));
+    matches = matchTargetsByUrl(await (isExtensionPageUrl(url) ? listDocumentTargets(port) : listPageTargets(port)), url).filter((t) => !isBrowserErrorPage(t.url));
   } catch (err) {
     return targetsUnreadable(err instanceof Error ? err.message : String(err));
   }
@@ -131,6 +133,8 @@ async function pickSurface(port: number, args: TargetArgs, browser: string, cont
   }
 
   const wanted = `chrome-extension://${extensionId}/${document}`;
+  if (context === "devtools") return pickDevtoolsPanel(port, extensionId, wanted);
+
   const read = await readExtensionPageTargets(port, wanted);
   if ("unreadable" in read) return targetsUnreadable(read.unreadable);
 
@@ -155,6 +159,37 @@ async function pickSurface(port: number, args: TargetArgs, browser: string, cont
     target: pageRef(target),
     where: `the ${context} (${target.url}, targetId ${target.targetId})`,
     warnings: [identicalPickWarning(pageRef(target), targets.slice(1).map(pageRef), "chromium")],
+  };
+}
+
+async function pickDevtoolsPanel(port: number, extensionId: string, devtoolsPageUrl: string): Promise<Picked | string> {
+  let panels: Array<{ targetId: string; url: string }>;
+
+  try {
+    panels = await listDevtoolsPanelTargets(port, extensionId, devtoolsPageUrl);
+  } catch (err) {
+    return targetsUnreadable(err instanceof Error ? err.message : String(err));
+  }
+
+  if (panels.length === 0) {
+    return refuse({
+      status: "no-target",
+      error: {
+        code: "E_NO_TARGET",
+        name: "NoTarget",
+        message: `No DevTools panel of this extension is open, so there is no devtools panel to act in. ${devtoolsPageUrl} is the hidden page that registers the panel and has no UI of its own.`,
+      },
+      value: { devtoolsPage: devtoolsPageUrl },
+      hint: 'Open the panel first with extension_open surface: "devtools", panel: "<its title>", then call the same tool again with context: "devtools" or the panel\'s targetId.',
+    });
+  }
+
+  const target = panels[0];
+
+  return {
+    target: pageRef(target),
+    where: `the devtools panel (${target.url}, targetId ${target.targetId})`,
+    warnings: [identicalPickWarning(pageRef(target), panels.slice(1).map(pageRef), "chromium")],
   };
 }
 

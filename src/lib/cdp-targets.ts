@@ -14,7 +14,10 @@ export interface PageTarget {
   type: string;
   url: string;
   title: string;
+  parentId?: string;
 }
+
+type RawTarget = { id: string; type: string; url: string; title: string; parentId?: string };
 
 export const TARGET_ID_NOTE =
   "targetId is a CDP target id, NOT a chrome.tabs id: do not pass it as `tab`. " +
@@ -39,9 +42,7 @@ export async function listPageTargets(port: number): Promise<PageTarget[]> {
   return filterPageTargets(await CDPClient.discoverTargets(port));
 }
 
-export function filterDocumentTargets(
-  raw: Array<{ id: string; type: string; url: string; title: string }>,
-): PageTarget[] {
+export function filterDocumentTargets(raw: RawTarget[]): PageTarget[] {
   return raw
     .filter(
       (t) =>
@@ -53,7 +54,30 @@ export function filterDocumentTargets(
       type: String(t.type),
       url: String(t.url ?? ""),
       title: String(t.title ?? ""),
+      ...(typeof t.parentId === "string" && t.parentId ? { parentId: t.parentId } : {}),
     }));
+}
+
+/* @invariant A DEVTOOLS PANEL IS A DOCUMENT TARGET (ledger 1698). Chromium
+ * hosts an extension's DevTools panel as an iframe target whose parent is
+ * the devtools:// frontend, beside the devtools page that registered it.
+ * The panel is the frame under that frontend that is not the devtools page;
+ * every tool that picks a target reads it from here, as extension_eval does. */
+export function devtoolsPanelTargets(raw: RawTarget[], extensionId: string, devtoolsPageUrl: string): PageTarget[] {
+  const frontends = new Set(raw.filter((t) => String(t.url ?? "").startsWith("devtools://")).map((t) => String(t.id)));
+  const origin = `chrome-extension://${extensionId}/`;
+
+  return filterDocumentTargets(raw).filter(
+    (t) =>
+      t.type === "iframe" &&
+      t.url.startsWith(origin) &&
+      !t.url.startsWith(devtoolsPageUrl) &&
+      (t.parentId === undefined || frontends.has(t.parentId)),
+  );
+}
+
+export async function listDevtoolsPanelTargets(port: number, extensionId: string, devtoolsPageUrl: string): Promise<PageTarget[]> {
+  return devtoolsPanelTargets(await CDPClient.discoverTargets(port), extensionId, devtoolsPageUrl);
 }
 
 export async function listDocumentTargets(port: number): Promise<PageTarget[]> {
