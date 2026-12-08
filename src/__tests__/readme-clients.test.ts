@@ -120,3 +120,25 @@ describe("the README tables state what the repository's own data says", () => {
     expect(Number(/from (\d+)\+ \[templates\]/.exec(readme)?.[1])).toBeLessThanOrEqual(snapshot.templates.length);
   });
 });
+
+describe("the README's hosted server section cannot drift from what the server serves (1683)", () => {
+  it("names no hosted tool and no tool count, and links the list generated from the server's reach", () => {
+    const readme = fs.readFileSync(readmePath, "utf8");
+    const section = readme.slice(readme.indexOf("## Hosted server"), readme.indexOf("\n## ", readme.indexOf("## Hosted server") + 1));
+
+    expect(section).toContain("[hosted tool list](https://docs.extension.dev/tools/mcp#hosted-server)");
+    expect(section).not.toMatch(/`extension_[a-z_]+`/);
+    expect(section).not.toMatch(/\b\d+ tools\b/);
+  });
+
+  it("gives ChatGPT, which reaches only the hosted server, the URL and sign-in its own recipe uses", () => {
+    const readme = fs.readFileSync(readmePath, "utf8");
+    const documented = JSON.parse(fs.readFileSync(path.resolve(path.dirname(readmePath), "docs", "clients.json"), "utf8")) as { clients: Array<{ id: string; recipes: { everything: { hosted?: { steps?: string[] } } } }> };
+    const steps = documented.clients.find((client) => client.id === "chatgpt")!.recipes.everything.hosted!.steps!.join(" ");
+    const row = readme.split("\n").find((line) => line.includes("| **ChatGPT** |"))!;
+
+    expect(steps).toContain("https://mcp.extension.dev/mcp");
+    expect(row).toContain("`https://mcp.extension.dev/mcp`");
+    expect(row).toContain("OAuth");
+  });
+});
