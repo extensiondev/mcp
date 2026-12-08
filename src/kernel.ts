@@ -44,7 +44,7 @@ export { envToken } from "./lib/credential-scope";
 export { serverOf, targetServer } from "./lib/credential-server";
 export { laneClosedByServer, readTokenClaims, resolveCredential } from "./lib/credential-source";
 export type { CredentialRef, ResolvedCredential } from "./lib/credential-source";
-export { LOGIN_STEPS, MEMBER_PROJECT, NO_TOKEN_MESSAGE, PROJECT_TOKEN_INPUT, credentialStoreProblem, defaultLoginDrift, isMemberLogin, isProjectRef, listCredentials, loginDriftSentence, memberLabel, memberProjects, noStoredLoginHint, readCredentials, tokenExpiry, writeCredentialBatch } from "./lib/credentials";
+export { LOGIN_STEPS, MEMBER_PROJECT, NO_TOKEN_MESSAGE, PROJECT_TOKEN_INPUT, credentialStoreProblem, defaultLoginDrift, isMemberLogin, isProjectRef, listCredentials, loginDriftSentence, memberLabel, memberProjects, noStoredLoginHint, readCredentials, tokenExpiry, workspaceOfBareProject, writeCredentialBatch } from "./lib/credentials";
 export type { CredentialSelector, StoredCredentials } from "./lib/credentials";
 export { composedDashboardUrl } from "./lib/dashboard-url-meter";
 export { deferWarning } from "./lib/deferred-warnings";
