@@ -5,7 +5,7 @@ import { handler } from "../tools/inspect";
 const COMPANION = "kgdaecdpfkikjncaalnmmnjjfpofkcbl";
 
 const cdp = vi.hoisted(() => ({
-  targets: [] as Array<{ id: string; type: string; url: string; title: string }>,
+  targets: [] as Array<{ id: string; type: string; url: string; title: string; parentId?: string }>,
   evaluations: [] as string[],
   evalResult: undefined as unknown,
 }));
@@ -146,5 +146,25 @@ describe("extension_inspect default target selection", () => {
     );
     expect(out.value.target.id).toBe("web");
     expect(out.warnings).toEqual([]);
+  });
+
+  it("1766: reads a live DevTools panel frame by targetId and names it a panel, not a missing target", async () => {
+    const ext = "aaaabbbbccccddddeeeeffffgggghhhh";
+    cdp.targets = [
+      { id: "web", type: "page", url: "https://site.test/", title: "site" },
+      { id: "dt", type: "page", url: "devtools://devtools/bundled/devtools_app.html", title: "DevTools" },
+      { id: "panel", type: "iframe", url: `chrome-extension://${ext}/panel/index.html`, title: "", parentId: "dt" },
+    ];
+
+    const out = JSON.parse(await handler({ projectPath: "/p", browser: "chrome", targetId: "panel", include: ["console"] }));
+
+    expect(out.ok).toBe(true);
+    expect(out.value.target.id).toBe("panel");
+    expect(out.warnings.join(" ")).toMatch(/a DevTools panel inside the DevTools window/);
+
+    const gone = JSON.parse(await handler({ projectPath: "/p", browser: "chrome", targetId: "nope", include: [] }));
+
+    expect(gone.status).toBe("target-not-found");
+    expect(gone.value.liveTargets.map((t: { targetId: string }) => t.targetId)).toEqual(["web", "panel"]);
   });
 });

@@ -48,7 +48,7 @@ export const schema = {
             "bookmarks",
           ],
         },
-        description: "Only these contexts.",
+        description: "Only these contexts; devtools also reads the console of an open DevTools panel.",
       },
       signalsOnly: {
         type: "boolean",

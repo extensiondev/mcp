@@ -1793,6 +1793,26 @@ async function observeOpened(raw: string, args: OpenArgs, browser: string): Prom
   if (!frame || frame.ok !== true) return raw;
 
   const value = frame.value && typeof frame.value === "object" ? (frame.value as Record<string, any>) : {};
+
+  /* @invariant OBSERVE ON A DEVTOOLS OPEN READS THE PANEL (ledger 1767). It
+   * read the inspected page named by url and answered about 20 KB of its
+   * links as the observation. The panel's own frame target is read, and with
+   * no panel target the observation is null, never the page. */
+  if (args.surface === "devtools") {
+    const panelTargetId = typeof value.panel?.targetId === "string" ? value.panel.targetId : undefined;
+
+    if (!panelTargetId) {
+      patchValue(frame, { observation: null });
+      addWarning(frame, "observation is null: the panel's own document target was not found, so there was nothing to observe. The inspected page is never read in the panel's place.");
+
+      return actFrameJson(frame);
+    }
+
+    await observeAfterAct(frame, observeAsked(args.observe), { projectPath: args.projectPath, browser, targetId: panelTargetId, timeout: args.timeout }, { surfaceDocument, resolveExtensionId });
+
+    return actFrameJson(frame);
+  }
+
   const landed = value.surfaceTarget ?? value.target ?? null;
   const targetId = isChromiumFamily(browser) && typeof landed?.targetId === "string" ? landed.targetId : undefined;
   const url = typeof landed?.url === "string" ? landed.url : args.url;
@@ -2610,7 +2630,7 @@ async function openDevToolsSurface(
           ]),
     ],
     hint: panelUrl
-      ? `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown. Read the panel with extension_eval context: "page", url: "${panelUrl}" (over CDP, with chrome.devtools available); context: "devtools" reads the devtools page itself (${doc}), the hidden document that registered the panel. The panel is an iframe inside DevTools, not a tab, so extension_dom_snapshot and extension_inspect do not reach it.`
+      ? `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown. Read the panel with extension_eval context: "page", url: "${panelUrl}" (over CDP, with chrome.devtools available); context: "devtools" reads the devtools page itself (${doc}), the hidden document that registered the panel. The panel is a frame inside DevTools, not a tab: pass targetId "${outcome.panelTarget?.targetId}" to extension_inspect, extension_dom_snapshot or extension_eval to read it, and extension_logs_read context: ["devtools"] carries its console.`
       : `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown. context: "devtools" on extension_eval reads the devtools page itself (${doc}).`,
   });
 }

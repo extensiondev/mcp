@@ -42,6 +42,7 @@ let reloaded = false;
 const otherCommands: Array<{ method: string; sessionId?: string }> = [];
 let extensionId = "";
 const commands: string[] = [];
+const evaluatedIn: string[] = [];
 vi.mock("../lib/cdp", () => {
   class CDPClient {
     static async discoverTargets() {
@@ -75,6 +76,7 @@ vi.mock("../lib/cdp", () => {
 
       if (method === "Runtime.evaluate") {
         const expression = String(params?.expression ?? "");
+        evaluatedIn.push(String(sessionId));
 
         if (expression.includes("tabIds()")) {
           expect(sessionId).toBe("session-dt");
@@ -156,6 +158,7 @@ function project(options: { devtools?: boolean; browser?: string } = {}): { dir:
 afterEach(() => {
   actCalls.length = 0;
   commands.length = 0;
+  evaluatedIn.length = 0;
   cdpTargets = [];
   openDevToolsSupported = true;
   reloadRejects = false;
@@ -352,6 +355,32 @@ describe("extension_open surface devtools opens the real DevTools and shows the 
     expect(result.error.code).toBe("E_CDP");
     expect(result.error.message).toContain("Target.openDevTools");
   });
+});
+
+describe("1767: observe on a devtools open reads the panel, never the inspected page", () => {
+  it("observes the panel's own frame target", async () => {
+    const p = project();
+    cdpTargets = [{ id: "web", type: "page", url: "https://example.com/", title: "Example" }];
+
+    const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "devtools", url: "example.com", observe: true }));
+
+    expect(result.value.panel.targetId).toBe("panel");
+    expect(evaluatedIn).toContain("session-panel");
+    expect(evaluatedIn.filter((s) => s === "session-web")).toEqual([]);
+  }, 15_000);
+
+  it("answers a null observation, not the page, when the panel target is unknown", async () => {
+    const p = project();
+    showAddsFrame = false;
+    cdpTargets = [{ id: "web", type: "page", url: "https://example.com/", title: "Example" }];
+
+    const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "devtools", url: "example.com", observe: true }));
+
+    expect(result.value.panel.targetId).toBeNull();
+    expect(result.value.observation).toBeNull();
+    expect(result.warnings.join("\n")).toMatch(/inspected page is never read in the panel's place/);
+    expect(evaluatedIn.filter((s) => s === "session-web")).toEqual([]);
+  }, 15_000);
 });
 
 describe("a panel document is reachable as an extension page even though it is an iframe target", () => {

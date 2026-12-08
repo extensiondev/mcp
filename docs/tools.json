@@ -1515,7 +1515,7 @@
           "name": "context",
           "type": "array of \"background\" | \"content\" | \"sidebar\" | \"popup\" | \"options\" | \"devtools\" | \"newtab\" | \"history\" | \"bookmarks\"",
           "required": false,
-          "description": "Only these contexts."
+          "description": "Only these contexts; devtools also reads the console of an open DevTools panel."
         },
         {
           "name": "signalsOnly",

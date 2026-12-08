@@ -2,13 +2,59 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { emptyReason, handler } from "../tools/logs";
 import { registerSession, removeSession } from "../lib/process-manager";
 import { logsPath } from "../lib/session-paths";
 import { writeModernContract } from "./fixtures/ready-contract";
 import { logEvent, logFile, logGap, logHeader } from "./fixtures/engine-answers";
+
+const devtools = vi.hoisted(() => ({
+  document: "devtools/index.html" as string | null,
+  targets: [] as Array<{ id: string; type: string; url: string; title: string; parentId?: string }>,
+  consoleOf: {} as Record<string, Array<{ level: string; text: string; source: string; timestamp: number }>>,
+}));
+
+vi.mock("../lib/cdp", () => ({
+  CDPClient: class {
+    private messages: Array<{ level: string; text: string; source: string; timestamp: number }> = [];
+    static async discoverTargets() {
+      return devtools.targets;
+    }
+    static async discoverBrowserWsUrl() {
+      return "ws://127.0.0.1:1/browser";
+    }
+    async connect() {
+      return undefined;
+    }
+    async attachToTarget(id: string) {
+      return `session-${id}`;
+    }
+    async sendCommand(method: string, _params: unknown, sessionId?: string) {
+      if (method === "Runtime.enable") this.messages = devtools.consoleOf[String(sessionId).replace(/^session-/, "")] ?? [];
+
+      return {};
+    }
+    getConsoleMessages() {
+      return this.messages;
+    }
+    resetConsole() {
+      this.messages = [];
+    }
+    disconnect() {}
+  },
+}));
+
+vi.mock("../lib/cdp-port", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  resolveCdpPort: async () => ({ port: 9222, source: "contract" as const }),
+}));
+
+vi.mock("../tools/open", () => ({
+  resolveExtensionId: async () => "extid",
+  surfaceDocument: () => devtools.document,
+}));
 
 let dir: string;
 
@@ -123,6 +169,53 @@ describe("extension_logs_read says when the file it read is not the whole run", 
     expect(out.status).toBe("empty");
     expect(out.value.total).toBe(0);
     expect(out.warnings.join(" ")).toContain("nothing in the extension has logged");
+  });
+});
+
+describe("1768: context devtools reads an open DevTools panel's console", () => {
+  beforeEach(() => {
+    devtools.document = "devtools/index.html";
+    devtools.targets = [
+      { id: "web", type: "page", url: "https://site.test/", title: "site" },
+      { id: "dt", type: "page", url: "devtools://devtools/bundled/devtools_app.html", title: "DevTools" },
+      { id: "dtpage", type: "iframe", url: "chrome-extension://extid/devtools/index.html", title: "", parentId: "dt" },
+      { id: "panel", type: "iframe", url: "chrome-extension://extid/panel/index.html", title: "", parentId: "dt" },
+    ];
+
+    devtools.consoleOf = {
+      panel: [
+        { level: "log", text: "[devtools-panel] loaded", source: "console-api", timestamp: 1 },
+        { level: "log", text: "[devtools-panel] filter: chrome", source: "console-api", timestamp: 2 },
+      ],
+    };
+
+    writeLog(logFile("run-1", [logEvent("background", "info", ["bg"], { seq: 1 })]));
+  });
+
+  it("answers the panel's lines beside the timeline, filtered by match", async () => {
+    const out = await read({ context: ["devtools"] });
+
+    expect(out.status).toBe("read");
+    expect(out.value.devtoolsPanels).toHaveLength(1);
+    expect(out.value.devtoolsPanels[0].targetId).toBe("panel");
+    expect(out.value.devtoolsPanels[0].lines.map((l: { text: string }) => l.text)).toEqual(["[devtools-panel] loaded", "[devtools-panel] filter: chrome"]);
+
+    const matched = await read({ context: ["devtools"], match: "filter" });
+
+    expect(matched.value.devtoolsPanels[0].lines.map((l: { text: string }) => l.text)).toEqual(["[devtools-panel] filter: chrome"]);
+  });
+
+  it("names what must be open when no panel shows, and leaves other contexts alone", async () => {
+    devtools.targets = devtools.targets.filter((t) => t.id !== "panel");
+
+    const out = await read({ context: ["devtools"] });
+
+    expect(out.value.devtoolsPanels).toBeUndefined();
+    expect(out.warnings.join(" ")).toMatch(/no DevTools panel of this extension is open.*extension_open \{surface: "devtools"\}/);
+
+    const background = await read({ context: ["background"] });
+
+    expect(background.warnings.join(" ")).not.toMatch(/DevTools panel/);
   });
 });
 

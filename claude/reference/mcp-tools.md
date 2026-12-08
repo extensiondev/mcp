@@ -358,7 +358,7 @@ Read a dev session's console from every context in one timeline, replayed, plus 
 | `projectPath` | string | yes |  | Project root of an extension_dev, extension_start or hand-run CLI session. |
 | `browser` | string | no |  | Session browser; default the live session, else chrome. |
 | `level` | "off" \| "error" \| "warn" \| "info" \| "debug" \| "trace" \| "all" | no | `"all"` | Minimum severity. |
-| `context` | array of "background" \| "content" \| "sidebar" \| "popup" \| "options" \| "devtools" \| "newtab" \| "history" \| "bookmarks" | no |  | Only these contexts. |
+| `context` | array of "background" \| "content" \| "sidebar" \| "popup" \| "options" \| "devtools" \| "newtab" \| "history" \| "bookmarks" | no |  | Only these contexts; devtools also reads the console of an open DevTools panel. |
 | `signalsOnly` | boolean | no | `false` | Only dx.signal diagnostics. |
 | `since` | number | no |  | Only events after this seq (the polling cursor). |
 | `url` | string | no |  | Only events whose url matches (glob or substring). |

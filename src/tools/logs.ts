@@ -25,8 +25,10 @@ import {
   MAX_FOLLOW_MS,
 } from "./logs-constants";
 import { engineEchoNote, isEngineStorageEcho, makeFilter, type LogsArgs } from "./logs-filter";
-import { envelope, type ErrorCode } from "../lib/envelope";
-import { WEBKIT_FAMILY } from "../lib/browser-family";
+import { envelope, hintedAnswer, type ErrorCode } from "../lib/envelope";
+import { isChromiumFamily, WEBKIT_FAMILY } from "../lib/browser-family";
+import { readDevtoolsPanelConsole } from "../lib/devtools-panel-console";
+import { parseFrameObject } from "../lib/frame-json";
 import { contractPidState } from "../lib/contract-pids";
 import { sessionStartingEnvelope, startingSession } from "../lib/session-starting";
 import { WASM_GRANT, WASM_POLICY_BLOCK } from "../lib/wasm-policy";
@@ -689,9 +691,47 @@ export async function handler(args: LogsArgs): Promise<string> {
     });
   }
 
-  if (args.follow) {
-    return readFromStream(args, browser, limit);
+  const read = args.follow ? await readFromStream(args, browser, limit) : await readFromFile(args, browser, limit);
+
+  return withDevtoolsPanels(read, args, browser, limit);
+}
+
+function asksDevtools(context: LogsArgs["context"]): boolean {
+  return (Array.isArray(context) ? context : context ? [context] : []).includes("devtools");
+}
+
+async function withDevtoolsPanels(raw: string, args: LogsArgs, browser: string, limit: number): Promise<string> {
+  if (!asksDevtools(args.context) || !isChromiumFamily(browser)) return raw;
+
+  const frame = parseFrameObject(raw);
+  if (!frame || frame.ok !== true) return raw;
+
+  const { resolveExtensionId, surfaceDocument } = await import("./open");
+  const read = await readDevtoolsPanelConsole(args.projectPath, browser, { resolveExtensionId, surfaceDocument });
+  const warnings: unknown[] = Array.isArray(frame.warnings) ? frame.warnings : [];
+
+  if ("absent" in read) {
+    frame.warnings = [...warnings, `No DevTools panel console was read: ${read.absent}. A panel's console is read over the debug port while the panel shows; open it with extension_open {surface: "devtools"} and read again.`];
+
+    return hintedAnswer(JSON.stringify(frame));
   }
 
-  return readFromFile(args, browser, limit);
+  const keep = makeFilter({ ...args, context: ["devtools"], since: undefined, tab: undefined });
+  const panels = read.panels.map((panel) => {
+    const lines = panel.lines.filter((line) => keep({ ...line, context: "devtools", url: panel.url, messageParts: [line.text] }));
+
+    return { ...panel, matched: lines.length, lines: lines.slice(-limit) };
+  });
+  const lineCount = panels.reduce((sum, panel) => sum + panel.lines.length, 0);
+
+  frame.value = { ...(frame.value ?? {}), devtoolsPanels: panels };
+  if (frame.status === "empty" && lineCount > 0) frame.status = "read";
+
+  frame.warnings = [
+    ...warnings,
+    `value.devtoolsPanels holds the console of ${panels.length} open DevTools panel${panels.length === 1 ? "" : "s"} (${lineCount} line${lineCount === 1 ? "" : "s"}), read over the debug port: the engine's timeline does not reach a panel, so these lines carry no seq and are read whole on every call.`,
+    ...panels.filter((panel) => panel.unread).map((panel) => `The panel ${panel.url} (targetId ${panel.targetId}) could not be read: ${panel.unread}.`),
+  ];
+
+  return hintedAnswer(JSON.stringify(frame));
 }

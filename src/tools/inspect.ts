@@ -138,8 +138,16 @@ async function inspect(args: InspectArgs): Promise<string> {
     const ref = (t: { id: string; url: string }) => ({ targetId: String(t.id), url: t.url });
     let pickWarning: string | null = null;
 
-    const byId = args.targetId ? allTargets.find((t) => String(t.id) === args.targetId && t.type === "page") : undefined;
-    if (args.targetId && !byId) return targetNotFound(schema.name, args.targetId, pageTargets.map(ref), { projectPath: args.projectPath, browser });
+    const frameTargets = allTargets.filter((t) => t.type === "iframe" && /^(chrome|moz)-extension:\/\//.test(String(t.url ?? "")));
+    const byId = args.targetId
+      ? allTargets.find((t) => String(t.id) === args.targetId && (t.type === "page" || frameTargets.includes(t)) && !String(t.url ?? "").startsWith("devtools://"))
+      : undefined;
+    if (args.targetId && !byId) return targetNotFound(schema.name, args.targetId, [...pageTargets, ...frameTargets].map(ref), { projectPath: args.projectPath, browser });
+
+    const holder = byId?.type === "iframe" ? allTargets.find((t) => String(t.id) === String((byId as { parentId?: unknown }).parentId ?? "")) : undefined;
+    const frameNote = byId?.type === "iframe"
+      ? `targetId ${byId.id} is a frame, not a tab: ${holder && String(holder.url).startsWith("devtools://") ? "a DevTools panel inside the DevTools window" : `an extension page inside ${holder?.url ?? "another page"}`}. This read is of that frame's own document and console.`
+      : null;
 
     const urlMatches = url ? pageTargets.filter((t) => t.url.includes(url)) : [];
     const pick = pickTarget(urlMatches, ref);
@@ -358,6 +366,7 @@ async function inspect(args: InspectArgs): Promise<string> {
       warnings: [
         typeof probeWarning === "string" ? probeWarning : null,
         pickWarning,
+        frameNote,
         landingWarning,
         ...failedSections.map(
           (f) => `${f.section} could not be read: ${f.reason}. Its value is null, not empty.`,
