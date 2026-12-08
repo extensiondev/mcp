@@ -1694,6 +1694,8 @@ describe("the guided store connect opens the MCP's own browser with extension.de
         expect(out.value.sayToPerson).toContain("presses Publish once, and Partner Center's confirm, only after a workspace owner's extension.dev approval");
         expect(out.value.sayToPerson).not.toContain("the person presses Publish");
         expect(out.value.sayToPerson).toContain("Hidden");
+        expect(out.value.sayToPerson).toContain('the three "I do not ..." boxes under "I certify that the following disclosures are true" are yours to certify');
+        expect(out.value.sayToPerson).not.toMatch(/(?:panel|tools|agent) (?:ticks|will tick|can tick)/i);
         expect(out.hint).toContain(`extension_approvals_request {act: "extension_submit", args: {action: "first-submission", store: "edge", project: "${WORKSPACE}/rebeccat"}}`);
         expect(out.hint).toContain(`without waiting for their word, call extension_submit {action: "first-submission", store: "edge", project: "${WORKSPACE}/rebeccat", waitSeconds: 300}`);
         expect(out.hint).not.toContain("When they say");
