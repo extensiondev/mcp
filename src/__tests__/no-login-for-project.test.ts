@@ -406,7 +406,8 @@ describe("ledger 287: a directory whose project has no login is not ambiguous", 
       expect(seen.filter((req) => req.url.endsWith("/device/code"))).toHaveLength(1);
 
       const stored = path.join(path.dirname(credentialsPath()), "share-sign-in.json");
-      expect(fs.statSync(stored).mode & 0o777).toBe(0o600);
+      if (process.platform !== "win32") expect(fs.statSync(stored).mode & 0o777).toBe(0o600);
+
       expect(fs.existsSync(credentialsPath())).toBe(false);
       expect(listCredentials()).toEqual([]);
       expect(serverLogins(API).live).toEqual([]);

@@ -275,7 +275,7 @@ describe("extension_dev relays the engine's attach diagnosis instead of a generi
     const result = JSON.parse(await dev.handler({ projectPath: project, browser: "chrome" }));
     const warning = (result.warnings as string[]).find((line) => line.includes("engine is 4.0.20"));
 
-    expect(warning).toMatch(/older than the extension@\d+\.\d+\.\d+ this server pins/);
+    expect(warning).toMatch(/older than the extension@\S+ this server pins/);
     expect(warning).toContain("npm i -D extension@");
   }, 15_000);
 

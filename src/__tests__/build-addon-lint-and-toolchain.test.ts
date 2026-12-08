@@ -4,6 +4,8 @@ import path from "node:path";
 
 import { describe, it, expect, afterEach, vi } from "vitest";
 
+import { DEFAULT_SERVER_OPTIONS, setServerOptions } from "../lib/tool-policy";
+
 import type * as ExecModule from "../lib/exec";
 
 let summaryOverride: Record<string, unknown> = {};
@@ -64,6 +66,7 @@ function staleNote(dir: string): string {
 }
 
 afterEach(() => {
+  setServerOptions(DEFAULT_SERVER_OPTIONS);
   summaryOverride = {};
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -271,6 +274,8 @@ describe("916: a build answer says each review risk once and stays light", () =>
   });
 
   it("answers a Firefox build with two review risks, a missing lint, a toolchain and the STORE.md line of ledgers 919 and 947 in under 3,000 characters, with a hint under 300 and no output tail the fields already carry", async () => {
+    setServerOptions({ features: ["local"], noShip: false });
+
     const dir = riskyProject();
     summaryOverride = { addon_lint: { status: "missing" }, toolchain: TOOLCHAIN };
 

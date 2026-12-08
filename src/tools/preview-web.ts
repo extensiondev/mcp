@@ -341,7 +341,7 @@ async function buildShare(
     ...(verdict.browserLoadable === true ? {} : { ...(zipCheck ? { browserCheck: zipCheck } : {}), ...(pageRead ? { pageCheck: pageRead } : {}) }),
     record: {
       recorded: record.recorded,
-      path: onLocalApi() ? record.path : path.relative(projectPath, record.path),
+      path: onLocalApi() ? record.path : path.relative(projectPath, record.path).split(path.sep).join("/"),
       ...(record.entries !== undefined ? { entries: record.entries } : {}),
       ...(record.gitignored ? { gitignored: record.gitignored } : {}),
       ...(record.gitignoreAdded ? { gitignoreAdded: record.gitignoreAdded } : {}),

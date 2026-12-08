@@ -4,6 +4,8 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DEFAULT_SERVER_OPTIONS, setServerOptions } from "../lib/tool-policy";
+
 import { resolveCredential } from "../lib/credential-source";
 import {
   credentialsPath,
@@ -54,6 +56,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setServerOptions(DEFAULT_SERVER_OPTIONS);
   vi.unstubAllGlobals();
 
   for (const [key, value] of Object.entries(saved)) {
@@ -239,7 +242,9 @@ describe("a read-only project lookup follows the server a tool names", () => {
 });
 
 describe("the doctor's login check", () => {
-  it("says who is signed in, says when nobody is, and points a default install at the features that sign in", () => {
+  it("says who is signed in, says when nobody is, and points a local-only start at the features that sign in", () => {
+    setServerOptions({ features: ["local"], noShip: false });
+
     const signedOut = loginCheck();
 
     expect(signedOut).toMatchObject({ check: "login", status: "info" });
