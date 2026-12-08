@@ -253,7 +253,9 @@ async function keyEvents(page: InputPage, descriptor: KeyDescriptor, modifiers: 
  * capture and a drag never moves (ledger 1690). On a page whose
  * document.visibilityState is "hidden", Chrome withholds the mouseMoved ack
  * for about 5 s and never acks a wheel, so moves go out without waiting and a
- * scroll is refused before anything is sent (ledgers 1691 and 1696).
+ * scroll is refused before anything is sent (ledgers 1691 and 1696). A wheel
+ * that still times out on a page that reads hidden by then answers the same
+ * refusal, never a dead session (ledger 1742).
  */
 const unheld: HeldButton = { get: () => undefined, set: () => undefined };
 
@@ -321,7 +323,13 @@ export async function sendInput(page: InputPage, request: InputRequest, scripts:
   if (request.action === "scroll") {
     const delta = { x: Number.isFinite(request.deltaX) ? Math.round(request.deltaX!) : 0, y: Number.isFinite(request.deltaY) ? Math.round(request.deltaY!) : 0 };
 
-    await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: at.x, y: at.y, deltaX: delta.x, deltaY: delta.y, modifiers });
+    try {
+      await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: at.x, y: at.y, deltaX: delta.x, deltaY: delta.y, modifiers });
+    } catch (error) {
+      if (/timed out/i.test(error instanceof Error ? error.message : String(error)) && (await page.hidden?.()) === true) return { kind: "hidden-page", action: "scroll", at, element };
+
+      throw error;
+    }
 
     return { ...base, action: "scroll", input: "mouse", events: 1, at, delta, element, covered };
   }

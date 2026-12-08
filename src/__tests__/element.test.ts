@@ -42,6 +42,7 @@ let attached = 0;
 let disconnected = 0;
 let page: { loaderId: string; entryId: number; url: string } | null = null;
 let withheldMoveAcks: Array<() => void> | null = null;
+let wheelTimesOut = false;
 
 function scriptKind(expression: string): ScriptKind {
   if (expression === "document.visibilityState") return "visibility";
@@ -80,6 +81,7 @@ vi.mock("../lib/cdp", () => {
       }
 
       if (method === "Input.dispatchMouseEvent") mouse.push({ ...params, sessionId });
+      if (wheelTimesOut && method === "Input.dispatchMouseEvent" && params.type === "mouseWheel") throw new Error("CDP command timed out (15000ms): Input.dispatchMouseEvent");
 
       const held = withheldMoveAcks;
       if (held && method === "Input.dispatchMouseEvent" && params.type === "mouseMoved") return new Promise((resolve) => held.push(() => resolve({})));
@@ -157,6 +159,7 @@ afterEach(() => {
   page = null;
   for (const ack of withheldMoveAcks ?? []) ack();
   withheldMoveAcks = null;
+  wheelTimesOut = false;
 
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -747,6 +750,20 @@ describe("1689, 1690, 1691 and 1696: act answers the field's value, holds the bu
     }
 
     expect(mouse).toEqual([]);
+  });
+
+  it("1742: a wheel that times out on a tab hidden by then answers the hidden-page refusal, never a dead session", async () => {
+    const p = project(MV3);
+    cdpTargets = [popupOpen(p.id, "F903")];
+    wheelTimesOut = true;
+    pageAnswer = (kind) => (kind === "visibility" ? "hidden" : { matches: 1, element: button, point: { x: 378, y: 221 }, covered: false });
+
+    const result = JSON.parse(await element.handler({ projectPath: p.dir, targetId: "F903", action: "scroll", selector: "#notes", deltaY: 600 }));
+
+    expect(result).toMatchObject({ ok: false, status: "page-hidden", error: { code: "E_PAGE_HIDDEN" } });
+    expect(result.hint).toContain("extension_open {foreground: true}");
+    expect(result.hint).not.toContain("extension_dev");
+    expect(mouse.map((m) => m.type)).toEqual(["mouseWheel"]);
   });
 
   it("1696: on a hidden page click, move and press do not wait on Chrome's withheld move ack, and say why once", async () => {
