@@ -377,3 +377,33 @@ describe("1782: a login named by its project slug alone takes its workspace from
     expect(picked.error.message).toContain('This machine has logins in acme, beta: pass project as "acme/widget"');
   });
 });
+
+describe("1793: a login for a project a live login already covers mints no code", () => {
+  it("names the live member login for a bare slug and the project's own login, and still resumes a deviceCode", async () => {
+    writeCredentials({ ...stored("*", "member-token"), kind: "member", projectSlugs: ["widget", "gadget"] });
+    writeCredentials(stored("notes", "notes-token"));
+    const h = harness({});
+
+    const bare = await handler({ action: "login", project: "widget" } as never);
+    const covered = JSON.parse(bare);
+
+    expect(covered.ok).toBe(true);
+    expect(covered.status).toBe("already-logged-in");
+    expect(covered.value).toMatchObject({ workspaceSlug: "acme", projectSlug: "widget", login: "acme/*", kind: "member", expiresAt: new Date(1_900_000_000 * 1000).toISOString() });
+    expect(covered.hint).toContain("No code was minted and nothing needs approving");
+    expect(covered.hint).toContain('extension_auth_login {action: "logout", project: "acme/*"}');
+    expect(bare).not.toContain("member-token");
+
+    const own = await run({ action: "login", project: "acme/notes" });
+
+    expect(own.status).toBe("already-logged-in");
+    expect(own.value.login).toBe("acme/notes");
+    expect(h.to("/api/cli/device/code")).toHaveLength(0);
+    expect(h.fn).not.toHaveBeenCalled();
+
+    const resumed = await run({ action: "login", project: "acme/notes", deviceCode: "dev-code", waitSeconds: 0 });
+
+    expect(resumed.status).not.toBe("already-logged-in");
+    expect(h.to("/api/cli/device/token")).toHaveLength(1);
+  });
+});

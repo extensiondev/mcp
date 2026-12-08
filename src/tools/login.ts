@@ -43,7 +43,16 @@ import {
   parseWorkspaceSlug,
 } from "../lib/project-batch";
 import { consoleBase } from "../lib/registry";
-import { isMemberLogin, isProjectRef, memberLabel, memberProjects, workspaceOfBareProject, type StoredCredentials } from "../lib/credentials";
+import {
+  isMemberLogin,
+  isProjectRef,
+  liveAt,
+  memberLabel,
+  memberProjects,
+  readCredentials,
+  workspaceOfBareProject,
+  type StoredCredentials,
+} from "../lib/credentials";
 import { followProjectMove, followSentence, readProjectMove } from "../lib/project-move";
 import { DEFAULT_LOGIN_LIFETIME, deviceLifetimeFor, type LoginLifetime } from "../lib/login-lifetime";
 import { forgetPendingLogin, pendingLogin, rememberPendingLogin } from "../lib/pending-logins";
@@ -142,6 +151,35 @@ function replayedLogin(
     status: "logged-in",
     value: { ...value, logins, codeAlreadyUsed: true },
     hint: `This deviceCode already completed its login ${localMoment(replay.at)}, and the login it stored is still on this machine: ${logins.map((login) => login.project).join(", ")}. Nothing needs approving and no new login is needed; carry on with the task. The login ${endsSentence(logins[0]?.expiresAt)}.`,
+  });
+}
+
+/* @invariant A LOGIN ASKED FOR A PROJECT A LIVE STORED LOGIN ALREADY
+ * COVERS MINTS NO DEVICE CODE (ledger 1793). The live login, its own or the
+ * member login of its workspace, is named with its expiry, and the person
+ * is not asked to approve anything. Replacing it is a logout of that login
+ * first; a call that carries a deviceCode still resumes as before.
+ */
+function coveringLogin(project: string, apiBase: string): StoredCredentials | null {
+  const creds = readCredentials({ project, api: apiBase });
+  const ref = project.toLowerCase();
+
+  if (!creds?.token || !liveAt(creds) || creds.movedTo) return null;
+
+  return `${creds.workspaceSlug}/${creds.projectSlug}`.toLowerCase() === ref ? creds : null;
+}
+
+function alreadyLoggedIn(project: string, creds: StoredCredentials): string {
+  const ref = loginRef(creds);
+  const expiresAt = isoOf(creds.expiresAt);
+  const via = isMemberLogin(creds) ? `the member login ${ref}, which reads every project it lists` : `its own login ${ref}`;
+
+  return envelope({
+    ok: true,
+    command: "extension_auth",
+    status: "already-logged-in",
+    value: { workspaceSlug: creds.workspaceSlug, projectSlug: creds.projectSlug, login: ref, ...(isMemberLogin(creds) ? { kind: "member" } : {}), expiresAt },
+    hint: `${project} is already covered by ${via}, live on this machine; it ${endsSentence(expiresAt)}. No code was minted and nothing needs approving; carry on with the task. To replace it, run extension_auth_login {action: "logout", project: "${ref}"} first, then log in again.`,
   });
 }
 
@@ -397,6 +435,10 @@ export async function loginToProject(args: {
 
     return replayedLogin(replay, { workspaceSlug: creds.workspaceSlug, projectSlug: creds.projectSlug, expiresAt: isoOf(creds.expiresAt) });
   }
+
+  const covering = args.deviceCode ? null : coveringLogin(project, apiBase);
+
+  if (covering) return alreadyLoggedIn(project, covering);
 
   let config;
 
