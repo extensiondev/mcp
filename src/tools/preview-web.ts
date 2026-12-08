@@ -317,6 +317,9 @@ async function buildShare(
   const notes = [
     record.recorded ? "" : record.note,
     record.warning ?? "",
+    record.gitignoreAdded
+      ? `This share created .extension.dev/shared-previews.json in the project, which holds the link's revoke handle, so the line "${record.gitignoreAdded}" was appended to the project's .gitignore to keep it out of commits; no other line was written. Tell the person, since it shows in git status.`
+      : "",
     leftOutNote(result.data.leftOut.secrets).trim(),
     themeEditor ? THEME_EDITOR_NOTE : "",
   ].filter(Boolean);
@@ -341,6 +344,7 @@ async function buildShare(
       path: onLocalApi() ? record.path : path.relative(projectPath, record.path),
       ...(record.entries !== undefined ? { entries: record.entries } : {}),
       ...(record.gitignored ? { gitignored: record.gitignored } : {}),
+      ...(record.gitignoreAdded ? { gitignoreAdded: record.gitignoreAdded } : {}),
       ...(record.preserved ? { preserved: record.preserved } : {}),
       ...(record.warning ? { warning: record.warning } : {}),
     },

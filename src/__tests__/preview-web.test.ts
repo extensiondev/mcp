@@ -1514,9 +1514,10 @@ describe("extension_preview_web", () => {
       }
     });
 
-    it("gitignores the share record when the project is a git repository", async () => {
+    it("1736: appends one named .gitignore line only when the share creates its record, and writes the brand lowercase", async () => {
       const dir = tmpDist(MANIFEST);
       fs.mkdirSync(path.join(dir, ".git"));
+      fs.writeFileSync(path.join(dir, ".gitignore"), "node_modules/");
       process.env.EXTENSION_DEV_TOKEN = "tok_test";
       global.fetch = (async () => ({
         ok: true,
@@ -1534,15 +1535,16 @@ describe("extension_preview_web", () => {
           await handler({ projectPath: dir, build: false, distPath: dir, probe: false, share: true }),
         );
         expect(out.value.share.record.gitignored).toBe("added");
+        expect(out.value.share.record.gitignoreAdded).toBe(".extension.dev/");
+        expect(out.value.share.note).toContain('the line ".extension.dev/" was appended to the project\'s .gitignore');
         expect(out.value.share.record.warning).toBeUndefined();
-        expect(fs.readFileSync(path.join(dir, ".gitignore"), "utf8")).toContain(
-          ".extension.dev/",
-        );
+        expect(fs.readFileSync(path.join(dir, ".gitignore"), "utf8")).toBe("node_modules/\n.extension.dev/\n");
 
         const again = JSON.parse(
           await handler({ projectPath: dir, build: false, distPath: dir, probe: false, share: true }),
         );
-        expect(again.value.share.record.gitignored).toBe("already-ignored");
+        expect(again.value.share.record).not.toHaveProperty("gitignored");
+        expect(again.value.share).not.toHaveProperty("note");
         const entries = fs
           .readFileSync(path.join(dir, ".gitignore"), "utf8")
           .split("\n")

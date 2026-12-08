@@ -877,7 +877,7 @@ export async function handler(args: {
 
   if (carrierCleanup.removed) {
     carrierNotes.push(
-      "Removed the Extension.dev live-preview carrier from ./extensions before building. It is a debug companion, not part of your extension; run extension_dev with carrier: true to get it back.",
+      "Removed the extension.dev live-preview carrier from ./extensions before building. It is a debug companion, not part of your extension; run extension_dev with carrier: true to get it back.",
     );
   } else if (carrierCleanup.note) {
     carrierNotes.push(carrierCleanup.note);
@@ -1143,7 +1143,7 @@ export async function handler(args: {
         error: {
           code: "E_CARRIER_IN_DIST",
           message:
-            `The build output contains the Extension.dev live-preview carrier: ${contamination.paths.join(", ")}. ` +
+            `The build output contains the extension.dev live-preview carrier: ${contamination.paths.join(", ")}. ` +
             "That is a local debug companion and must never ship. This artifact is not safe to submit.",
         },
         value: {

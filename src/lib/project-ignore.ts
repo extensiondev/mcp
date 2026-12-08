@@ -35,7 +35,7 @@ function insideRepository(projectPath: string): boolean {
 
 export function ensureProjectIgnored(
   projectPath: string,
-  options: { entry: string; aliases?: string[]; comment: string },
+  options: { entry: string; aliases?: string[] },
 ): ProjectIgnoreOutcome {
   const entry = options.entry;
 
@@ -60,7 +60,7 @@ export function ensureProjectIgnored(
 
   try {
     const prefix = current === "" || current.endsWith("\n") ? "" : "\n";
-    fs.appendFileSync(file, `${prefix}\n${options.comment}\n${entry}\n`);
+    fs.appendFileSync(file, `${prefix}${entry}\n`);
 
     return { state: "added", entry };
   } catch {

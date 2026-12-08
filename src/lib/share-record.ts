@@ -18,8 +18,7 @@ export const SHARE_RECORD_FILE = "shared-previews.json";
 const FILE_NOTE =
   "Every preview link shared from this project. revokeUrl is the handle that kills a link before expiresAt. Losing it is recoverable: run extension_shares_read to list every share this token owns, each with its revokeUrl. Re-sharing an unchanged build returns the same link rather than a new one, and only a revoked link is replaced. Safe to delete once every link below has expired.";
 
-const IGNORE_COMMENT =
-  "# Extension.dev local state: revoke handles for shared previews, not part of your extension.";
+export const SHARE_IGNORE_LINE = `${SHARE_STATE_DIR}/`;
 
 export interface SharedPreviewEntry {
   sharedAt: string;
@@ -40,6 +39,7 @@ export interface ShareRecordOutcome {
   entries?: number;
   firstSharedAt?: string;
   gitignored?: ProjectIgnoreState;
+  gitignoreAdded?: string;
   preserved?: string;
   note: string;
   warning?: string;
@@ -109,6 +109,13 @@ export function readSharedPreviews(projectPath: string): SharedPreviewsFile {
  * fresh sharedAt (ledger 1729). A share whose artifactId the record already
  * holds keeps that row as it is and answers its first sharedAt.
  */
+/* @invariant A SHARE TOUCHES .gitignore ONCE, BY ONE NAMED LINE. A share
+ * appended a comment and an entry to a repository's tracked .gitignore on
+ * every call, unasked, with the brand capitalized (ledger 1736). The line
+ * .extension.dev/ is appended only when this call creates the record inside
+ * the project, no other line is written or rewritten, and the answer names
+ * the line and why it was added.
+ */
 export function recordSharedPreview(
   projectPath: string,
   entry: SharedPreviewEntry,
@@ -117,6 +124,7 @@ export function recordSharedPreview(
   let preserved: string | undefined;
   let entries: SharedPreviewEntry[];
   let earlier: SharedPreviewEntry | undefined;
+  const created = !fs.existsSync(file);
 
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -150,25 +158,27 @@ export function recordSharedPreview(
     };
   }
 
-  const ignore = ensureProjectIgnored(projectPath, {
-    entry: `${SHARE_STATE_DIR}/`,
-    aliases: [SHARE_STATE_DIR, `/${SHARE_STATE_DIR}`, `/${SHARE_STATE_DIR}/`],
-    comment: IGNORE_COMMENT,
-  });
+  const ignore = created
+    ? ensureProjectIgnored(projectPath, {
+        entry: SHARE_IGNORE_LINE,
+        aliases: [SHARE_STATE_DIR, `/${SHARE_STATE_DIR}`, `/${SHARE_STATE_DIR}/`],
+      })
+    : null;
 
   return {
     recorded: true,
     path: file,
     entries: entries.length,
     ...(earlier ? { firstSharedAt: earlier.sharedAt } : {}),
-    gitignored: ignore.state,
+    ...(ignore ? { gitignored: ignore.state } : {}),
+    ...(ignore?.state === "added" ? { gitignoreAdded: SHARE_IGNORE_LINE } : {}),
     ...(preserved ? { preserved } : {}),
     note:
       `The revoke handle was also written to ${file}, which keeps every share this project has made.${ 
       preserved
         ? ` The previous file could not be read, so it was kept as ${preserved} rather than overwritten.`
         : ""}`,
-    ...(ignore.state === "failed"
+    ...(ignore?.state === "failed"
       ? {
           warning: `${SHARE_STATE_DIR}/ is not in this project's .gitignore and could not be added, so add it yourself before committing.`,
         }
