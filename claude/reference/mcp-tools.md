@@ -513,7 +513,7 @@ Release a build to a channel on extension.dev, cut a version-bump PR, or roll on
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `action` | "promote" \| "cut" \| "rollback" \| "notes" | no | `"promote"` | promote: channel to buildId; cut: version-bump pull request; rollback: previous build; notes: replace a channel's releaseNotes. |
+| `action` | "promote" \| "cut" \| "rollback" \| "notes" | no | `"promote"` | promote: channel to buildId; cut: version bump, as a pull request or, for uploaded source, in the stored source with a build; rollback: previous build; notes: replace a channel's releaseNotes. |
 | `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
 | `buildId` | string | no |  | Build commit sha (7+ characters). |
 | `channel` | string | no |  | Target channel, e.g. stable, preview. |
