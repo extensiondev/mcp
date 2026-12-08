@@ -37,6 +37,8 @@ const UNFOCUSED = "its window did not have the focus, and Chrome may not show a 
 const AS_TAB_ROUTE = 'For the popup\'s document without the click, call extension_open with surface: "popup" and asTab: true, which holds no activeTab grant.';
 const ASK_PERSON = "Ask the person to click the extension's toolbar button on that tab instead.";
 
+const POPUP_WAIT_MS = 3_000;
+
 const NO_POPUP_HINT = {
   onClicked: "The button has no popup, so the click fired action.onClicked with that tab. Read what the listener did with extension_logs_read.",
   sidePanel: 'openPanelOnActionClick is true, so the click opens the side panel. Read it with extension_dom_snapshot context: "side-panel".',
@@ -244,16 +246,21 @@ async function panelAfterClick(port: number, wanted: string | null, before: Pane
   return {};
 }
 
-async function popupTarget(port: number, extensionId: string, popup: string): Promise<{ targetId: string; url: string; title: string; pageKind: string } | null> {
+async function popupTarget(port: number, extensionId: string, popup: string, budget: () => Promise<number> = async () => POPUP_WAIT_MS): Promise<{ targetId: string; url: string; title: string; pageKind: string } | null> {
   const wanted = new URL(popup, `chrome-extension://${extensionId}/`).href.split(/[?#]/)[0];
 
-  for (let waited = 0; waited <= 3_000; waited += 250) {
+  let waitMs: number | null = null;
+
+  for (let waited = 0; ; waited += 250) {
     const shown = (await CDPClient.discoverTargets(port).catch(() => [])).filter((t) => t.type === "page" && t.url.split(/[?#]/)[0] === wanted);
 
     for (const found of shown) {
       const pageKind = await extensionPageKind(port, found.id, found.url);
       if (pageKind !== "tab") return { targetId: found.id, url: found.url, title: found.title, pageKind };
     }
+
+    waitMs ??= await budget();
+    if (waited >= waitMs) break;
 
     await sleep(250);
   }
@@ -360,6 +367,7 @@ async function missedPopup(
   extensionId: string,
   popup: string | null,
   raised: boolean,
+  waited: boolean,
 ): Promise<{ message: string; hint: string; clickedTab: ClickedTab }> {
   const found = (await readClickedTab(port, worker, url, tab)) ?? {};
   const where = pageTargetId ? await evaluateOnExtensionPage(port, pageTargetId, "location.href", 1_500).catch(() => null) : null;
@@ -387,7 +395,7 @@ async function missedPopup(
         : `call ${CLICK_AND_OBSERVE_RAISED}: foreground: true raises the session's browser window in front of the person's other apps before the click.`;
 
   return {
-    message: `The toolbar click was sent to ${url}${typeof found.tabId === "number" ? ` (tab ${found.tabId})` : ""}, and no popup opened within 3s.${state}${copyWords}`,
+    message: `The toolbar click was sent to ${url}${typeof found.tabId === "number" ? ` (tab ${found.tabId})` : ""}, and ${waited ? "no popup opened within 3s" : "no popup had opened, so none was waited for"}.${state}${copyWords}`,
     hint: `To read the real popup, ${retry} ${AS_TAB_ROUTE}`,
     clickedTab,
   };
@@ -404,8 +412,20 @@ async function missedPopup(
  * (ledger 1772). The server never raises the window unasked, since that
  * takes the person's focus. An unread focus, or a headless session, keeps
  * the click, and a click whose popup did not show never answers a bare
- * triggered.
+ * triggered. A manifest that also declares a side panel kept the click and
+ * the 3s wait (ledger 1795): its focus is read the same way, and the click
+ * is refused when the action's live popup is set and the panel does not
+ * open on a click. After any click on a window that reads unfocused, with
+ * no foreground, no time is spent waiting for a popup.
  */
+async function popupExpected(port: number, worker: string | null, url: string, declaredPopup: string | null, panelUrl: string | null): Promise<boolean> {
+  if (!panelUrl) return declaredPopup !== null;
+
+  const read = await readClick(port, worker, url, false);
+
+  return read !== null && !read.panel && read.popup !== "";
+}
+
 function unfocusedRefusal(url: string, pageTargetId: string | null, clickedTab: ClickedTab): string {
   return envelope({
     ok: false,
@@ -452,6 +472,8 @@ export async function simulateToolbarClick(
   const panelUrl = panelPath ? `chrome-extension://${extensionId}/${panelPath}` : null;
   let panelBefore: PanelTarget[] = [];
   let raised: Foreground | null = null;
+  let headless = false;
+  let focusBefore: boolean | undefined;
 
   try {
     await cdp.connect(await CDPClient.discoverBrowserWsUrl(port));
@@ -477,12 +499,15 @@ export async function simulateToolbarClick(
     }
 
     const session = findSessionInfo(projectPath, browser);
-    const headless = typeof session?.headless === "boolean" ? session.headless : envIsHeadless(process.env);
+    headless = typeof session?.headless === "boolean" ? session.headless : envIsHeadless(process.env);
+    const declaredPopup = declaredToolbarButton(projectPath, browser)?.popup ?? null;
 
-    if (!foreground && !headless && !panelUrl && declaredToolbarButton(projectPath, browser)?.popup) {
-      const before = await readClickedTab(port, await extensionWorker(port, projectPath, browser, extensionId), chosen.url, tab);
+    if (!foreground && !headless && (declaredPopup || panelUrl)) {
+      const worker = await extensionWorker(port, projectPath, browser, extensionId);
+      const before = await readClickedTab(port, worker, chosen.url, tab);
+      focusBefore = before?.windowFocused;
 
-      if (before?.windowFocused === false) {
+      if (before?.windowFocused === false && (await popupExpected(port, worker, chosen.url, declaredPopup, panelUrl))) {
         cdp.disconnect();
 
         return unfocusedRefusal(chosen.url, await pageTargetOf(port, chosen.url), before);
@@ -511,14 +536,27 @@ export async function simulateToolbarClick(
 
   cdp.disconnect();
 
+  const clickedUrl = chosen.url;
+  let popupWait: number | null = null;
+
+  const waitBudget = async (): Promise<number> => {
+    popupWait ??= foreground || headless || focusBefore === true
+      ? POPUP_WAIT_MS
+      : (await readClickedTab(port, await extensionWorker(port, projectPath, browser, extensionId), clickedUrl, tab))?.windowFocused === false
+        ? 0
+        : POPUP_WAIT_MS;
+
+    return popupWait;
+  };
+
   const button = declaredToolbarButton(projectPath, browser);
-  let opened = button?.popup && !panelUrl ? await popupTarget(port, extensionId, button.popup) : null;
+  let opened = button?.popup && !panelUrl ? await popupTarget(port, extensionId, button.popup, waitBudget) : null;
   const worker = opened ? null : await extensionWorker(port, projectPath, browser, extensionId);
   const read = await readClick(port, opened?.targetId ?? worker, chosen.url, grantReadable(projectPath, browser, chosen.url));
   const panel = read?.panel ? await panelAfterClick(port, panelUrl, panelBefore) : null;
   const popup = panel ? null : (button?.popup ?? (read?.popup || null));
 
-  if (!opened && popup && (panelUrl || !button?.popup)) opened = await popupTarget(port, extensionId, popup);
+  if (!opened && popup && (panelUrl || !button?.popup)) opened = await popupTarget(port, extensionId, popup, waitBudget);
   if (opened) rememberClickedPopup(opened.targetId);
 
   const hasPopup = !panel && Boolean(opened || (read ? read.popup : button?.popup));
@@ -527,7 +565,7 @@ export async function simulateToolbarClick(
   const granted = grantOf(projectPath, browser, chosen.url, read);
   const pageTargetId = await pageTargetOf(port, chosen.url);
   const raiseWords = raised ? [toolbarRaiseSentence(raised)] : [];
-  const missed = hasPopup && !opened ? await missedPopup(port, worker, chosen.url, tab, pageTargetId, extensionId, popup, raised !== null) : null;
+  const missed = hasPopup && !opened ? await missedPopup(port, worker, chosen.url, tab, pageTargetId, extensionId, popup, raised !== null, popupWait !== 0) : null;
 
   if (missed && strict) {
     return envelope({

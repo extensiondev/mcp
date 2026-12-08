@@ -1107,6 +1107,85 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
     }
   });
 
+  it("1795: surface action refuses before the click with a side panel declared, and never waits for a popup on an unfocused window", async () => {
+    vi.stubEnv("EXTENSION_MCP_CLI_VERSION", "4.4.4");
+    const p = project("chrome", ["activeTab", "sidePanel"]);
+
+    const rewrite = (action: Record<string, unknown>) => {
+      for (const file of [path.join(p.dir, "src", "manifest.json"), path.join(p.dir, "dist", "chrome", "manifest.json")]) {
+        fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), action, side_panel: { default_path: "sidepanel.html" } }));
+      }
+    };
+
+    rewrite({ default_popup: "action/index.html" });
+    const done = launched(p, "chrome", { headless: false });
+    tabTargets = [web("page", "https://example.com/", true, 0)];
+    cdpTargets = [
+      { id: "sw", type: "service_worker", url: `chrome-extension://${p.id}/background.js` },
+      { id: "page-doc", type: "page", url: "https://example.com/" },
+    ];
+
+    let focusReads: Array<boolean | undefined> = [false];
+    let livePopup = "action/index.html";
+    let opensPanel = false;
+
+    backgroundAnswer = (expression) => {
+      if (expression.includes("chrome.windows.get")) {
+        const focused = focusReads.length > 1 ? focusReads.shift() : focusReads[0];
+
+        return { ok: true, value: { tabId: 42, active: true, status: "complete", ...(focused === undefined ? {} : { windowFocused: focused }) } };
+      }
+
+      if (expression.includes("getPopup")) return { ok: true, value: { access: null, popup: livePopup, panel: opensPanel } };
+      if (expression.includes("hasListeners")) return { ok: true, value: true };
+
+      return { ok: true, value: "tab" };
+    };
+
+    const popupWaits = () => sleeps.filter((ms) => ms === 250).length;
+
+    try {
+      const early = JSON.parse(await open.handler({ projectPath: p.dir, surface: "action" }));
+
+      expect(browserCalls).toEqual([]);
+      expect(sleeps).toEqual([]);
+      expect(early).toMatchObject({ ok: false, status: "popup-did-not-open", value: { target: null, clickedTab: { windowFocused: false } } });
+      expect(early.hint).toMatch(/^To read the real popup, call extension_open again with the same arguments plus foreground: true/);
+
+      quickSleeps = true;
+      focusReads = [undefined, false];
+      const late = JSON.parse(await open.handler({ projectPath: p.dir, surface: "action" }));
+
+      expect(browserCalls.map(([method]) => method)).toContain("Extensions.triggerAction");
+      expect(popupWaits()).toBe(0);
+      expect(late).toMatchObject({ ok: true, status: "triggered-no-popup", value: { target: null, clickedTab: { windowFocused: false } } });
+      expect(late.warnings.join(" ")).toContain("no popup had opened, so none was waited for");
+
+      browserCalls.length = 0;
+      sleeps.length = 0;
+      rewrite({});
+      livePopup = "";
+      focusReads = [false];
+      const bare = JSON.parse(await open.handler({ projectPath: p.dir, surface: "action" }));
+
+      expect(browserCalls.map(([method]) => method)).toContain("Extensions.triggerAction");
+      expect(popupWaits()).toBe(0);
+      expect(bare).toMatchObject({ ok: true, status: "triggered", value: { triggered: "onClicked" } });
+      expect(bare.hint).toMatch(/^The button has no popup/);
+
+      browserCalls.length = 0;
+      rewrite({ default_popup: "action/index.html" });
+      livePopup = "action/index.html";
+      opensPanel = true;
+      await open.handler({ projectPath: p.dir, surface: "action" });
+
+      expect(browserCalls.map(([method]) => method)).toContain("Extensions.triggerAction");
+    } finally {
+      quickSleeps = false;
+      done();
+    }
+  });
+
   it("1650: observes nothing, not the popup copy in a tab, when the click opened no real popup", async () => {
     vi.stubEnv("EXTENSION_MCP_CLI_VERSION", "4.4.4");
     quickSleeps = true;
