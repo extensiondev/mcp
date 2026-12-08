@@ -93,18 +93,15 @@ describe("a refusal leaves the untrusted fence only when this server built it in
     expect(JSON.parse(text).error.code).toBe("E_INPUT_VALIDATION");
   });
 
-  it("leaves a refusal a hosted lane composed through the kernel's own export bare on a fenced tool", async () => {
-    const text = await answered(async () =>
-      kernelComposedRefusal({
-        ok: false,
-        command: "extension_wait",
-        status: "auth-refused",
-        error: { code: "E_NO_LOGIN_FOR_PROJECT", message: "This connection covers acme/tabs, not acme/other." },
-      }),
-    );
+  it.each([
+    ["auth-refused", "E_NO_LOGIN_FOR_PROJECT", "This connection covers acme/tabs, not acme/other."],
+    ["no-project-yet", "E_NO_PROJECT_YET", "This connection is signed in but covers no project yet."],
+  ] as const)("leaves a %s refusal a hosted lane composed through the kernel's own export bare on a fenced tool", async (status, code, message) => {
+    const text = await answered(async () => kernelComposedRefusal({ ok: false, command: "extension_wait", status, error: { code, message } }));
 
     expect(text).not.toContain("untrusted");
-    expect(JSON.parse(text).error.code).toBe("E_NO_LOGIN_FOR_PROJECT");
+    expect(JSON.parse(text).error.code).toBe(code);
+    expect(JSON.parse(text).error.hint.length).toBeGreaterThan(40);
   });
 
   it.each([

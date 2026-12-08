@@ -47,6 +47,7 @@ function isEnvelopeText(result: string): boolean {
  */
 const COMPOSED_REFUSAL_CODES = new Set([
   "E_NO_LOGIN_FOR_PROJECT",
+  "E_NO_PROJECT_YET",
   "E_PROJECT_AMBIGUOUS",
   "E_AUTH_REQUIRED",
   "E_AUTH_EXPIRED",

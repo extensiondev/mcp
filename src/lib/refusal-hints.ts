@@ -93,6 +93,7 @@ export const REFUSAL_HINTS: Record<ErrorCode, string> = {
   E_NO_EXTENSION_ID: "The session has not reported its extension id. Call extension_wait until it is ready, then call {command} again.",
   E_NO_LISTENER: "Register the listener at the top level of the service worker so it is there on every start; extension_logs_read shows the worker's startup.",
   E_NO_LOGIN_FOR_PROJECT: 'Log in to that project with extension_auth_login (action: "login", project), then call {command} again.',
+  E_NO_PROJECT_YET: 'This sign-in covers no project yet. Create the first one with extension_project_create (project: "<workspace>/<name>"), then call {command} again.',
   E_NO_MATCHING_TARGET: "No open page matches. extension_dom_snapshot with listTabs: true lists what is open; extension_open with url opens the page.",
   E_NO_REFERENCE_TEMPLATE: 'No template serves as the reference for this. extension_templates_read with action: "list" names the ones that exist.',
   E_NO_SESSION: "No dev session runs for this project and browser. Start one with extension_dev, or pass the browser of the session that is running.",
