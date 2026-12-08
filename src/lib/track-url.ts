@@ -357,6 +357,10 @@ export const TRACK_ACTS: Record<string, (call: TrackCall) => TrackPlan | null> =
 
     if (call.status === "logged-out") return { track: { page: "console" } };
 
+    if (call.args.projects === MEMBER_PROJECT && text(call.args.workspace)) {
+      return { track: { page: "workspace", target: { workspace: text(call.args.workspace).toLowerCase() } } };
+    }
+
     if (Array.isArray(call.args.projects) && call.args.projects.length) {
       const named = call.args.projects.map((entry) => splitPair(text(entry).toLowerCase()));
       const [one] = named;
@@ -373,10 +377,11 @@ export const TRACK_ACTS: Record<string, (call: TrackCall) => TrackPlan | null> =
   },
 };
 
-/* @invariant A WILDCARD IS NEVER A PROJECT ON A PAGE (ledger 1722).
+/* @invariant A WILDCARD IS NEVER A PROJECT ON A PAGE (ledgers 1722, 1723).
  * `<workspace>/*` names a member login for every project of the workspace,
- * and no console page lives under `*`, so a ref read from `*` keeps only its
- * workspace.
+ * and no console page lives under `*`. A login for every project checks the
+ * workspace's page, never the one project an older stored login names, and
+ * a ref read from `*` keeps only its workspace.
  */
 function splitPair(value: string): { workspace: string; project: string } | null {
   const [workspace, project, ...rest] = value.split("/");
