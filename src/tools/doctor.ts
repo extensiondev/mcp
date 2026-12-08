@@ -53,6 +53,7 @@ import {
   spliceProductionLegs,
 } from "../lib/doctor-production";
 import { localMoment } from "../lib/device-wait";
+import { loginCheck } from "../lib/login-check";
 import { readLastServerExit, serverLogPath, type LastServerExit } from "../lib/server-crash-log";
 
 import type { ReadyContract } from "../lib/types";
@@ -204,6 +205,7 @@ async function environmentPreflight(): Promise<string> {
 
   const browsers = await environmentBrowsers();
   checks.push(browsersCheck(browsers));
+  checks.push(loginCheck());
 
   if (process.platform === "darwin") {
     const safariBinary = "/Applications/Safari.app/Contents/MacOS/Safari";

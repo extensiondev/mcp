@@ -13,6 +13,7 @@ import {
   writeCredentials,
   type StoredCredentials,
 } from "../lib/credentials";
+import { loginCheck } from "../lib/login-check";
 import { persistTokenResponse } from "../lib/login-flow";
 import { clearLocalCredentials } from "../tools/logout";
 import * as auth from "../tools/auth";
@@ -234,5 +235,25 @@ describe("a read-only project lookup follows the server a tool names", () => {
     writeCredentials(login("sandbox-prod", PROD));
     expect(resolveProjectRef({ api: LOCAL })).toEqual({ workspace: "open-source-demo", project: "sandbox-local" });
     expect(resolveProjectRef({ api: PROD })).toEqual({ workspace: "open-source-demo", project: "sandbox-prod" });
+  });
+});
+
+describe("the doctor's login check", () => {
+  it("says who is signed in, says when nobody is, and points a default install at the features that sign in", () => {
+    const signedOut = loginCheck();
+
+    expect(signedOut).toMatchObject({ check: "login", status: "info" });
+    expect(signedOut.detail).toContain("Not signed in to extension.dev.");
+    expect(signedOut.remediation).toContain("--features=local,platform");
+
+    writeCredentials({ ...login("expired-one", PROD), expiresAt: 100 });
+    expect(loginCheck()).toMatchObject({ status: "warn", detail: expect.stringContaining("The stored login for open-source-demo/expired-one has expired.") });
+
+    writeCredentials(login("alpha", PROD));
+    const signedIn = loginCheck();
+
+    expect(signedIn.status).toBe("info");
+    expect(signedIn.detail).toMatch(/^Signed in to extension\.dev as open-source-demo\/alpha on https:\/\/www\.extension\.dev, until /);
+    expect(signedIn.remediation).toBeUndefined();
   });
 });
