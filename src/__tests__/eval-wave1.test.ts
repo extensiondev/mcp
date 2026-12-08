@@ -15,10 +15,14 @@ import { schema as evalSchema } from "../tools/eval";
 
 import type * as ExecModule from "../lib/exec";
 
-const exec = vi.hoisted(() => ({ result: { code: 0, stdout: "", stderr: "", timedOut: false, signal: null as string | null } }));
+const exec = vi.hoisted(() => ({ result: { code: 0, stdout: "", stderr: "", timedOut: false, signal: null as string | null }, args: [] as string[] }));
 vi.mock("../lib/exec", async (importOriginal) => ({
   ...(await importOriginal<typeof ExecModule>()),
-  runExtensionCli: async () => exec.result,
+  runExtensionCli: async (args: string[]) => {
+    exec.args = args;
+
+    return exec.result;
+  },
 }));
 
 const { runActVerb } = await import("../lib/act");
@@ -61,6 +65,14 @@ describe("wave 1: extension_eval says where and what it ran", () => {
     const engineFrame = { schema: 1, ok: false, command: "open", status: "no-session", value: null, error: { code: "E_NO_SESSION", message: "no session" }, warnings: [] };
     exec.result = { code: 1, stdout: JSON.stringify(engineFrame), stderr: "", timedOut: false, signal: null };
     expect(JSON.parse(await runActVerb(["open", "popup", "/p"], "/p", 1000, "extension_open")).error.retry).toBe("no");
+  });
+
+  it("1776: sends the engine its sidebar name for a side-panel context and leaves the expression alone", async () => {
+    exec.result = { code: 0, stdout: JSON.stringify({ ok: true, value: {} }), stderr: "", timedOut: false, signal: null };
+    await runActVerb(["inspect", "/p", "--context", "side-panel", "--browser", "chrome"], "/p", 1000, "extension_dom_snapshot");
+    expect(exec.args.slice(0, 6)).toEqual(["inspect", "/p", "--context", "sidebar", "--browser", "chrome"]);
+    await runActVerb(["eval", "/p", "--context", "popup", "--", "--context side-panel"], "/p", 1000, "extension_eval");
+    expect(exec.args).toEqual(["eval", "/p", "--context", "popup", "--output", "json", "--", "--context side-panel"]);
   });
 
   it("values JSON cannot carry are named", () => {

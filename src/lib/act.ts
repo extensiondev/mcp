@@ -311,6 +311,13 @@ function wrapLegacyFrame(frame: any, command: string): Record<string, unknown> {
   return { ...extras, ...wrapped };
 }
 
+/* @invariant THE ENGINE HEARS "sidebar" FOR THE SIDE PANEL (ledger 1776).
+ * Every tool calls the side panel "side-panel", and the engine's --context
+ * flag refuses that name with E_INVALID_OPTION, so each act verb sends the
+ * engine's name. Its answer is read back as "side-panel" by toMcpSpeak.
+ */
+const ENGINE_CONTEXT_NAMES: Readonly<Record<string, string>> = { "side-panel": "sidebar" };
+
 export async function runActVerb(
   args: string[],
   projectPath: string,
@@ -320,14 +327,15 @@ export async function runActVerb(
 ): Promise<string> {
   const command = commandNamePerD6(args[0], tool);
   const separatorAt = args.indexOf("--");
+  const engineArgs = args.map((arg, i) => ((separatorAt === -1 || i < separatorAt) && args[i - 1] === "--context" ? (ENGINE_CONTEXT_NAMES[arg] ?? arg) : arg));
   const cliArgs =
     separatorAt === -1
-      ? [...args, "--output", "json"]
+      ? [...engineArgs, "--output", "json"]
       : [
-          ...args.slice(0, separatorAt),
+          ...engineArgs.slice(0, separatorAt),
           "--output",
           "json",
-          ...args.slice(separatorAt),
+          ...engineArgs.slice(separatorAt),
         ];
   const { code, stdout, stderr, timedOut, signal } = await runExtensionCli(cliArgs, {
     cwd: projectPath,
