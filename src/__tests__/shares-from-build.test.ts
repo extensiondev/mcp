@@ -81,7 +81,7 @@ describe("extension_shares create shares a platform build as a public link", () 
   let prevFetch: typeof fetch;
   let calls: Call[];
   let zip: Buffer;
-  let artifacts: unknown;
+  let artifacts: Array<Record<string, unknown>>;
 
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), "extdev-share-build-"));
