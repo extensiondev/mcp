@@ -285,10 +285,10 @@ async function buildShare(
   const loadVerdict = shareLoadVerdict(browserCheck, pageCheck);
 
   const themeEditor = carriesTheme(manifest) ? themeEditorUrl(result.data.artifactId) : null;
-  const sharedAt = new Date().toISOString();
+  const sharedNow = new Date().toISOString();
   const sharedAtFrom = "this machine's clock at the moment the platform answered, not the platform's record";
   const record = local.recordSharedPreview(projectPath, {
-    sharedAt,
+    sharedAt: sharedNow,
     previewUrl,
     artifactId: result.data.artifactId,
     ...(result.data.revokeUrl ? { revokeUrl: result.data.revokeUrl } : {}),
@@ -301,11 +301,13 @@ async function buildShare(
     browser,
     distDir,
   });
+  const sharedAt = record.firstSharedAt ?? sharedNow;
 
   return {
     requested: true,
     ok: true,
     previewUrl,
+    ...(record.firstSharedAt ? { reused: true } : {}),
     ...engineFacts(browser, linkOptions.engine ?? "chromium", same),
     ...(themeEditor ? { themeEditorUrl: themeEditor } : {}),
     artifactId: result.data.artifactId,

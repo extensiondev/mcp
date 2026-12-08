@@ -144,7 +144,9 @@ describe("extension_shares", () => {
     const reshared = "2026-08-03T10:00:00.000Z";
 
     seedRecord(dir, LOCAL_ID);
-    recordSharedPreview(dir, { sharedAt: reshared, previewUrl: `https://preview.extension.dev/?preview=${LOCAL_ID}`, artifactId: LOCAL_ID, revokeUrl: `https://extension.dev/api/artifacts/${LOCAL_ID}` });
+    const written = JSON.parse(fs.readFileSync(sharedPreviewsPath(dir), "utf8"));
+    written.shares.push({ sharedAt: reshared, previewUrl: `https://preview.extension.dev/?preview=${LOCAL_ID}`, artifactId: LOCAL_ID, revokeUrl: `https://extension.dev/api/artifacts/${LOCAL_ID}` });
+    fs.writeFileSync(sharedPreviewsPath(dir), JSON.stringify(written));
     seedRecord(dir, GONE_ID);
 
     const forwarded = forwardable(sharesTool as unknown as ToolModule).handler as (args: Record<string, unknown>) => Promise<string>;

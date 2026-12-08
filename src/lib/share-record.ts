@@ -38,6 +38,7 @@ export interface ShareRecordOutcome {
   recorded: boolean;
   path: string;
   entries?: number;
+  firstSharedAt?: string;
   gitignored?: ProjectIgnoreState;
   preserved?: string;
   note: string;
@@ -103,6 +104,11 @@ export function readSharedPreviews(projectPath: string): SharedPreviewsFile {
   };
 }
 
+/* @invariant ONE ROW PER LINK. The platform answers the same artifactId for
+ * an unchanged build, and a second share of it appended a second row with a
+ * fresh sharedAt (ledger 1729). A share whose artifactId the record already
+ * holds keeps that row as it is and answers its first sharedAt.
+ */
 export function recordSharedPreview(
   projectPath: string,
   entry: SharedPreviewEntry,
@@ -110,6 +116,7 @@ export function recordSharedPreview(
   const file = sharedPreviewsPath(projectPath);
   let preserved: string | undefined;
   let entries: SharedPreviewEntry[];
+  let earlier: SharedPreviewEntry | undefined;
 
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -124,11 +131,15 @@ export function recordSharedPreview(
       fs.renameSync(file, preserved);
     }
 
-    entries = [...existing.entries, entry];
-    fs.writeFileSync(
-      file,
-      `${JSON.stringify({ version: 1, note: FILE_NOTE, shares: entries }, null, 2)}\n`,
-    );
+    earlier = existing.entries.find((row) => row?.artifactId === entry.artifactId && typeof row.sharedAt === "string");
+    entries = earlier ? existing.entries : [...existing.entries, entry];
+
+    if (!earlier) {
+      fs.writeFileSync(
+        file,
+        `${JSON.stringify({ version: 1, note: FILE_NOTE, shares: entries }, null, 2)}\n`,
+      );
+    }
   } catch (error) {
     return {
       recorded: false,
@@ -149,6 +160,7 @@ export function recordSharedPreview(
     recorded: true,
     path: file,
     entries: entries.length,
+    ...(earlier ? { firstSharedAt: earlier.sharedAt } : {}),
     gitignored: ignore.state,
     ...(preserved ? { preserved } : {}),
     note:

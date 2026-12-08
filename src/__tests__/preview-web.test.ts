@@ -1429,6 +1429,39 @@ describe("extension_preview_web", () => {
       }
     });
 
+    it("1729: answers an unchanged build's second share with its first sharedAt and keeps one record row", async () => {
+      const dir = tmpDist(MANIFEST);
+      process.env.EXTENSION_DEV_TOKEN = "tok_test";
+      global.fetch = (async () => ({
+        ok: true,
+        status: 201,
+        text: async () =>
+          JSON.stringify({
+            artifactId: "gen_same",
+            previewUrl: "https://preview.extension.dev/?preview=gen_same",
+            zipUrl: "https://www.extension.dev/api/artifacts/gen_same/source.zip",
+            revokeUrl: "https://www.extension.dev/api/artifacts/gen_same",
+            expiresAt: "2027-08-23T00:00:00.000Z",
+          }),
+      })) as unknown as typeof fetch;
+
+      try {
+        const call = () => handler({ projectPath: dir, build: false, distPath: dir, probe: false, share: true });
+        const first = JSON.parse(await call());
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        const second = JSON.parse(await call());
+        const recordPath = path.join(dir, ".extension.dev", "shared-previews.json");
+
+        expect(first.value.share.reused).toBeUndefined();
+        expect(second.value.share.reused).toBe(true);
+        expect(second.value.share.sharedAt).toBe(first.value.share.sharedAt);
+        expect(second.value.share.record.entries).toBe(1);
+        expect(JSON.parse(fs.readFileSync(recordPath, "utf8")).shares).toHaveLength(1);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
     it("gitignores the share record when the project is a git repository", async () => {
       const dir = tmpDist(MANIFEST);
       fs.mkdirSync(path.join(dir, ".git"));
