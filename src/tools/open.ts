@@ -2644,7 +2644,7 @@ async function openDevToolsSurface(
           ]),
     ],
     hint: panelUrl
-      ? `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown (${panelUrl}). context: "devtools" reads and acts on this panel in extension_eval, extension_dom_snapshot, extension_screenshot, extension_element_read and extension_element_act, as targetId "${outcome.panelTarget?.targetId}" does, which extension_inspect takes too; each answer names the targetId of the devtools page that registered it (${doc}). The panel is a frame inside DevTools, not a tab, and extension_logs_read context: ["devtools"] carries its console. ${labels}`
+      ? `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown (${panelUrl}). context: "devtools" reads and acts on this panel in extension_eval, extension_dom_snapshot, extension_screenshot, extension_element_read and extension_element_act, as targetId "${outcome.panelTarget?.targetId}" does, which extension_inspect takes too; each answer names the targetId of the devtools page that registered it (${doc}). The panel is a frame inside DevTools, not a tab: extension_screenshot pictures it only while DevTools is on screen, and extension_logs_read context: ["devtools"] carries its console. ${labels}`
       : `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown. context: "devtools" reads this panel once its frame appears; the devtools page that registered it (${doc}) is reached by the targetId those answers name. ${labels}`,
   });
 }

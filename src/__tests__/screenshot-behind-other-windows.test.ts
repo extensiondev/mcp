@@ -395,4 +395,52 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
     expect(loose.error.message).not.toContain("-32000");
     expect(loose.hint).not.toMatch(/then retry/);
   });
+
+  it("1804: answers a DevTools window that does not paint within 2s as devtools-not-painted, names the dock side and opens no blank tab", async () => {
+    let dock = "right";
+
+    chrome = await startFakeChrome([FRONT, PANEL, WORKER], (command) => {
+      if (command.method === "Browser.getWindowForTarget") return { windowId: WINDOW_ID, bounds: { windowState: "normal" } };
+      if (command.method === "DOM.getFrameOwner") return { backendNodeId: 33 };
+      if (command.method === "DOM.getBoxModel") return { model: { content: [200, 30, 520, 30, 520, 270, 200, 270] } };
+      if (command.method === "Runtime.evaluate" && String(command.params.expression).includes("DockController")) return { result: { type: "string", value: dock } };
+      if (command.method === "Page.captureScreenshot") return HANG;
+
+      return undefined;
+    });
+
+    session(chrome.port);
+    fs.mkdirSync(path.join(dir, "dist", "chrome"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "D", devtools_page: "devtools/index.html" }));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+
+    const timed = async (args: Record<string, unknown>): Promise<{ answer: Record<string, any>; ms: number }> => {
+      const started = Date.now();
+      const settled: { text: string | null } = { text: null };
+      const call = screenshot.handler({ projectPath: dir, path: "shots/devtools.png", ...args } as Parameters<typeof screenshot.handler>[0]).then((text) => (settled.text = text));
+
+      while (settled.text === null) await vi.advanceTimersByTimeAsync(10);
+
+      return { answer: JSON.parse(await call), ms: Date.now() - started };
+    };
+
+    try {
+      const docked = await timed({ targetId: PANEL.id });
+
+      expect(docked.answer).toMatchObject({ ok: false, status: "devtools-not-painted", error: { code: "E_DEVTOOLS_NOT_PAINTED" } });
+      expect(docked.ms).toBeLessThan(3_000);
+      expect(docked.answer.error.message).toContain(`No image of ${PANEL.url}, the DevTools panel inside the DevTools window (targetId FRONT) was made. DevTools is docked to the right of the inspected tab`);
+      expect(docked.answer.hint).toContain('extension_dom_snapshot {context: "devtools"} and extension_eval {context: "devtools"} read the panel without a picture');
+
+      dock = "undocked";
+      const window = await timed({ targetId: FRONT.id });
+
+      expect(window.answer).toMatchObject({ ok: false, status: "devtools-not-painted" });
+      expect(window.ms).toBeLessThan(3_000);
+      expect(window.answer.error.message).toContain("DevTools is undocked into a window of its own, and Chrome did not paint that window within 2s");
+      expect(evaluated("chrome.tabs.create")).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

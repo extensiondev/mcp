@@ -13,6 +13,7 @@ import { CALL_TIMEOUT, SESSION_BROWSER, SESSION_PROJECT_PATH } from "../lib/comm
 import { envelope } from "../lib/envelope";
 import { noSessionEnvelope } from "../lib/production-receipt";
 import { ambiguousSessionRefusal, resolveSessionBrowser } from "../lib/session-browser";
+import { ruleDuration } from "../lib/time-rule";
 import { isChromiumFamily, isGeckoFamily, WEBKIT_FAMILY } from "../lib/browser-family";
 import { CDP_PORT_MISSING_HINT, rdpPortMissingHint, resolveCdpPort, resolveRdpPort } from "../lib/cdp-port";
 import { listCapturableTargets, listPageTargets, matchTargetsByUrl, type PageTarget } from "../lib/cdp-targets";
@@ -117,7 +118,7 @@ export const schema = {
         type: "string",
         enum: ["page", ...SURFACES],
         default: "page",
-        description: "page: the tab url picks; else that open surface.",
+        description: "page: the tab url picks; else that open surface (devtools: only while on screen).",
       },
       url: { type: "string", description: "page: tab url substring." },
       targetId: TARGET_ID_PROPERTY,
@@ -356,12 +357,74 @@ async function captureFrame(args: Args, browser: string, context: string, port: 
   if (storeChoiceOf(args)) return frameRefusal(target.url, "a frame cannot be laid out at a store's screenshot size");
   if (!target.parentId) return frameRefusal(target.url, "the browser did not say which page holds it");
 
-  const outcome = await captureCdpTarget(port, target.parentId, {}, timeoutMs, target.targetId);
+  const shot = context === "devtools" ? await captureDevtools(port, target.parentId, {}, args, timeoutMs, target.targetId) : null;
+  if (shot?.unpainted) return devtoolsNotPainted(target.url, target.parentId, shot.unpainted);
+
+  const outcome = shot ? shot.outcome : await captureCdpTarget(port, target.parentId, {}, timeoutMs, target.targetId);
   if (!outcome.ok && !outcome.timedOut) return frameRefusal(target.url, `capturing it through the page that holds it (targetId ${target.parentId}) failed: ${outcome.message}`);
 
   const holder = context === "devtools" ? `the DevTools front end window (devtools://) that holds it, targetId ${target.parentId}` : `the page that holds it (targetId ${target.parentId})`;
 
   return captured(args, browser, context, outcome, target.url, "cdp", [warning, `${target.url} is a frame, so this is the area it fills in ${holder}, as the person sees it there.`], target.targetId);
+}
+
+const DEVTOOLS_PAINT_PROBE_MS = 2_000;
+const DOCK_SIDE_EXPRESSION = "import('./ui/legacy/legacy.js').then((m) => m.DockController.DockController.instance().dockSide())";
+
+const isDevtoolsFront = (target: PageTarget): boolean => target.type === "page" && target.url.startsWith("devtools://");
+
+interface Unpainted {
+  waitedMs: number;
+  dock: string | null;
+}
+
+async function dockSideOf(port: number, frontId: string): Promise<string | null> {
+  const read = await evaluateOnExtensionPage(port, frontId, DOCK_SIDE_EXPRESSION, 1_000).catch(() => null);
+
+  return read?.ok && typeof read.value === "string" && read.value ? read.value : null;
+}
+
+/* @invariant A DEVTOOLS WINDOW GETS ONE SHORT TRY AND A NAMED ANSWER, NEVER
+ * THE BLANK-TAB RESCUE (ledger 1804). The DevTools front end paints only
+ * while it is on screen, docked in the inspected tab's window or undocked in
+ * its own, and showing a blank tab would hide a docked DevTools with its tab.
+ * The 1790 route spent the whole 15s on Page.captureScreenshot and answered a
+ * bare capture-timeout. The capture now waits DEVTOOLS_PAINT_PROBE_MS unless
+ * the call names a timeout, and a window that did not paint is answered as
+ * devtools-not-painted with the dock side the front end reports and the
+ * reads that need no paint.
+ */
+async function captureDevtools(
+  port: number,
+  frontId: string,
+  size: CaptureSize,
+  args: Args,
+  timeoutMs: number,
+  frameId?: string,
+): Promise<{ outcome: CaptureOutcome; unpainted: Unpainted | null }> {
+  const waitedMs = args.timeout === undefined ? Math.min(timeoutMs, DEVTOOLS_PAINT_PROBE_MS) : timeoutMs;
+  const [outcome, dock] = await Promise.all([captureCdpTarget(port, frontId, size, waitedMs, frameId), dockSideOf(port, frontId)]);
+
+  return { outcome, unpainted: !outcome.ok && outcome.timedOut ? { waitedMs, dock } : null };
+}
+
+function dockWords(dock: string | null, waited: string): string {
+  if (dock === "undocked") return `DevTools is undocked into a window of its own, and Chrome did not paint that window within ${waited}: a window paints only while it is on screen, and one that is minimized, behind another app's window or on another macOS Space does not.`;
+
+  if (dock) return `DevTools is docked to the ${dock} of the inspected tab, so it paints only while that tab is the shown tab of a window on screen, and Chrome did not paint it within ${waited}: the tab is not the shown one, or its window is minimized, behind another app's window or on another macOS Space.`;
+
+  return `Chrome did not paint the DevTools window within ${waited}. DevTools paints only while it is on screen: docked, while the inspected tab is the shown tab of a window on screen; undocked, while its own window is on screen.`;
+}
+
+function devtoolsNotPainted(url: string, frontId: string, unpainted: Unpainted): string {
+  const what = url.startsWith("devtools://") ? `the DevTools window (targetId ${frontId})` : `${url}, the DevTools panel inside the DevTools window (targetId ${frontId})`;
+
+  return refuse(
+    "devtools-not-painted",
+    "E_DEVTOOLS_NOT_PAINTED",
+    `No image of ${what} was made. ${dockWords(unpainted.dock, ruleDuration(unpainted.waitedMs, { sentence: true }))}`,
+    'extension_dom_snapshot {context: "devtools"} and extension_eval {context: "devtools"} read the panel without a picture. For a picture, put DevTools on screen (docked: show the inspected tab in a window on screen; or undock DevTools into its own window and keep it in view) and call extension_screenshot again; this tool never brings a window forward.',
+  );
 }
 
 function captureFailure(outcome: CaptureOutcome & { ok: false }, url: string, behindWindow?: BehindWindow): string {
@@ -795,6 +858,14 @@ async function onChromium(args: Args, browser: string, asked: string, timeoutMs:
 
   const set = args.browserCapture ? captureSetOf(browser) : null;
   const capturedIn = set ? await capturedInChromium(resolved.port, set.set, timeoutMs, set.name) : null;
+
+  if (isDevtoolsFront(target)) {
+    const shot = await captureDevtools(resolved.port, target.targetId, args, args, timeoutMs);
+    if (shot.unpainted) return devtoolsNotPainted(target.url, target.targetId, shot.unpainted);
+
+    return captured(args, browser, context, shot.outcome, target.url, "cdp", [warning], target.targetId, undefined, undefined, capturedIn);
+  }
+
   const { outcome, behindWindow, hiddenTab, size } = await captureCdpPage(resolved.port, target.targetId, args, timeoutMs, session);
   const behindNote = behindWindow.tried && behindWindow.shown && outcome.ok ? BEHIND_WINDOW_CAPTURED : null;
   const cutNote = outcome.ok ? await cutPageNote(resolved.port, target, args) : null;
