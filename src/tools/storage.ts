@@ -88,6 +88,20 @@ function sourceManifestDeclaresStorage(projectPath: string): { file: string; dec
   return null;
 }
 
+/* @invariant A WHOLE-AREA READ NAMES THE AREA AND ITS ITEMS, {} WHEN EMPTY.
+ * The area's keys were the whole value, so an empty storage.local answered
+ * nothing but the server stamp and an agent could not tell an empty area
+ * from a failed read (ledger 1692). value.area names the area read and
+ * value.items holds what it holds, so a stored key named server or area
+ * can no longer collide with the answer's own fields.
+ */
+function wholeAreaRead(parsed: any, area: string): void {
+  const held = parsed.value;
+  const items: Record<string, unknown> = held && typeof held === "object" && !Array.isArray(held) ? held : {};
+
+  parsed.value = { area, items };
+}
+
 export async function handler(
   args: ActArgs & {
     action: "get" | "set" | "remove" | "clear";
@@ -188,6 +202,8 @@ export async function handler(
   }
 
   if (!parsed || typeof parsed !== "object") return raw;
+
+  if (args.action === "get" && args.key === undefined && parsed.ok === true) wholeAreaRead(parsed, args.area ?? "local");
 
   if (args.context && args.context !== "background") {
     addWarning(

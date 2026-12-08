@@ -2882,7 +2882,7 @@
       "name": "extension_storage_read",
       "tier": "act",
       "group": "extras",
-      "description": "Read extension storage without eval. Answers a key's value or the whole area; extension_storage_write sets, removes or clears. Needs the control channel (on by default).",
+      "description": "Read extension storage without eval. Answers a key's value, or the whole area as value.items beside value.area; extension_storage_write sets, removes or clears. Needs the control channel (on by default).",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras; a dev session, which carries control unless started with allowControl: false",
       "samplePrompt": "Read chrome.storage.local and tell me the saved theme",
       "readOnly": true,

@@ -51,7 +51,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Read extension storage",
     annotations: reads(),
-    description: "Read extension storage without eval. Answers a key's value or the whole area; extension_storage_write sets, removes or clears. Needs the control channel (on by default).",
+    description: "Read extension storage without eval. Answers a key's value, or the whole area as value.items beside value.area; extension_storage_write sets, removes or clears. Needs the control channel (on by default).",
     params: { action: { description: "get: a key, or the whole area with no key." }, key: { type: "string", description: "Key to read." } },
   },
   {

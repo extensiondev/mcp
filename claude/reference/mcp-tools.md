@@ -647,7 +647,7 @@ Stop a dev or start session and its browser. Answers the server and browser pid 
 
 ## extension_storage_read
 
-Read extension storage without eval. Answers a key's value or the whole area; extension_storage_write sets, removes or clears. Needs the control channel (on by default).
+Read extension storage without eval. Answers a key's value, or the whole area as value.items beside value.area; extension_storage_write sets, removes or clears. Needs the control channel (on by default).
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |

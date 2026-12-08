@@ -146,6 +146,16 @@ describe("extension_storage reads a set back before calling it set", () => {
     expect(out.warnings.join("\n")).toMatch(/context: "content" is not honored/);
     expect(act.calls[0]).not.toContain("--context");
   });
+
+  it("1692: a whole-area read names the area and its items, {} when empty", async () => {
+    const empty = JSON.parse(await storage.handler({ projectPath: "/p", action: "get" }));
+    act.stored = { theme: "dark", server: 1 };
+    const full = JSON.parse(await storage.handler({ projectPath: "/p", action: "get", area: "local" }));
+
+    expect(empty.value).toEqual({ area: "local", items: {} });
+    expect(full.value.items).toEqual({ theme: "dark", server: 1 });
+    expect(full.value).toEqual({ area: "local", items: { theme: "dark", server: 1 } });
+  });
 });
 
 describe("extension_storage keeps every JSON value's type from the call to the store and back", () => {
