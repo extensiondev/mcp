@@ -285,6 +285,7 @@ export async function handler(
       observeAsked(args.observe),
       { projectPath: args.projectPath, browser, context: "popup", timeout: args.timeout },
       { surfaceDocument, resolveExtensionId },
+      `write to storage.${args.area ?? "local"}`,
     );
   }
 
@@ -437,6 +438,7 @@ async function eraseHandler(args: EraseArgs, browser: string): Promise<string> {
     observeAsked(args.observe),
     { projectPath: args.projectPath, browser, context: "popup", timeout: args.timeout },
     { surfaceDocument, resolveExtensionId },
+    `${args.action} on storage.${area}`,
   );
 
   return actFrameJson(parsed);

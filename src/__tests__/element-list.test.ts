@@ -370,7 +370,9 @@ vi.mock("../lib/cdp-extension-page", async (importOriginal) => {
     evaluateOnExtensionPage: async (_port: number, targetId: string, expression: string) => {
       cdp.evaluated.push({ targetId, expression });
 
-      return cdp.answer === null ? { ok: false, message: "Inspected target navigated or closed", thrown: false } : { ok: true, value: cdp.answer };
+      const answer = typeof cdp.answer === "function" ? (cdp.answer as (id: string, expression: string) => unknown)(targetId, expression) : cdp.answer;
+
+      return answer === null ? { ok: false, message: "Inspected target navigated or closed", thrown: false } : { ok: true, value: answer };
     },
   };
 });
@@ -396,7 +398,7 @@ const bridge = vi.hoisted(() => ({ tabs: [] as Array<{ tabId: number | null; url
 
 vi.mock("../lib/bridge-tabs", () => ({ listBridgeTabs: async () => ({ tabs: bridge.tabs }) }));
 
-const { attachObservation, observeAsked, readObservationOn, resolveObserveTarget } = await import("../lib/observe-surface");
+const { attachObservation, observeAfterAct, observeAsked, readObservationOn, resolveObserveTarget } = await import("../lib/observe-surface");
 
 const surfaces = {
   surfaceDocument: (_projectPath: string, _browser: string, surface: string) => (surface === "popup" ? "popup.html" : null),
@@ -499,6 +501,29 @@ describe("resolving what an act touched to a page the debug port can read", () =
     const textOnly: Record<string, any> = { ok: true, value: {}, warnings: [] };
     attachObservation(textOnly, { observation: { ...observation, elements: [], elementCount: 0, text: "Words: 42" }, waitedMs: 1_500, target }, "popup");
     expect(textOnly.warnings[0]).toBe('observation.elements is empty because it lists interactive elements only (scope: "interactive"); the popup shows text, in observation.text. Read its structure with extension_dom_snapshot {targetId: "pop", include: ["html"]}.');
+  });
+
+  it("1718: after a write, reads the most recently loaded copy, names it, and says it was not re-rendered", async () => {
+    cdp.targets = [
+      { id: "stale", type: "page", url: "chrome-extension://abc/popup.html", title: "Popup" },
+      { id: "fresh", type: "page", url: "chrome-extension://abc/popup.html", title: "Popup" },
+    ];
+
+    cdp.answer = (targetId: string, expression: string) => (expression === "performance.timeOrigin" ? (targetId === "fresh" ? 2_000 : 1_000) : observation);
+
+    const frame: Record<string, any> = { ok: true, value: { readBack: { matches: true } }, warnings: [] };
+
+    await observeAfterAct(frame, { on: true, context: "popup" }, { projectPath: "/p", browser: "chrome" }, surfaces, "write to storage.local");
+
+    expect(cdp.evaluated.filter((entry) => entry.expression !== "performance.timeOrigin").map((entry) => entry.targetId)).toEqual(["fresh"]);
+    expect(frame.value.observedTarget).toEqual({ targetId: "fresh", url: "chrome-extension://abc/popup.html", openCopies: 2 });
+    expect(frame.warnings.join(" ")).toContain(
+      'observe read the popup already open at chrome-extension://abc/popup.html (targetId fresh), the most recently loaded of 2 open copies; it was not re-rendered after the write to storage.local, so observation shows the write only if that page reads storage again (a storage.onChanged listener). To see a render that reads the new value, call extension_open {surface: "popup", asTab: true, newTab: true, observe: true}.',
+    );
+
+    const opened: Record<string, any> = { ok: true, value: {}, warnings: [] };
+    await observeAfterAct(opened, { on: true, context: "popup" }, { projectPath: "/p", browser: "chrome" }, surfaces);
+    expect(opened.value.observedTarget).toBeUndefined();
   });
 
   it("reads observe as off, on for the act's own surface, on for a named surface, or refused for a name that is no surface", () => {

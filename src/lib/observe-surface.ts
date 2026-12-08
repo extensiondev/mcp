@@ -27,7 +27,7 @@ import {
 import { cutAt } from "./linear-text";
 
 export type ObserveTarget =
-  | { kind: "cdp"; port: number; targetId: string; url: string; label: string }
+  | { kind: "cdp"; port: number; targetId: string; url: string; label: string; copies?: number }
   | { kind: "rdp"; port: number; url: string; label: string }
   | { kind: "unavailable"; reason: string; label: string };
 
@@ -162,6 +162,22 @@ async function targetById(pick: ObservePick, targetId: string, label: string): P
   return noDebugPort(pick.browser, label);
 }
 
+async function newestLoaded<T extends { targetId: string }>(port: number, targets: T[]): Promise<T | undefined> {
+  const loaded = await Promise.all(
+    targets.map(async (target) => {
+      const read = await evaluateOnExtensionPage(port, target.targetId, "performance.timeOrigin", 1_500).catch(() => null);
+
+      return read?.ok && typeof read.value === "number" && Number.isFinite(read.value) ? read.value : -Infinity;
+    }),
+  );
+  let best = 0;
+  loaded.forEach((at, index) => {
+    if (at > loaded[best]!) best = index;
+  });
+
+  return targets[best];
+}
+
 async function surfaceTarget(pick: ObservePick, context: string, surfaces: SurfaceResolvers): Promise<ObserveTarget> {
   const label = `the ${context}`;
   const document = surfaces.surfaceDocument(pick.projectPath, pick.browser, context);
@@ -178,10 +194,10 @@ async function surfaceTarget(pick: ObservePick, context: string, surfaces: Surfa
     const read = await readExtensionPageTargets(resolved.port, wanted);
     if ("unreadable" in read) return unavailable(`the session's targets could not be listed (${read.unreadable})`, label);
 
-    const target = read.targets[0];
+    const target = read.targets.length > 1 ? await newestLoaded(resolved.port, read.targets) : read.targets[0];
     if (!target) return unavailable(`no open page shows ${wanted}`, label);
 
-    return { kind: "cdp", port: resolved.port, targetId: target.targetId, url: target.url, label };
+    return { kind: "cdp", port: resolved.port, targetId: target.targetId, url: target.url, label, ...(read.targets.length > 1 ? { copies: read.targets.length } : {}) };
   }
 
   if (isGeckoFamily(pick.browser)) {
@@ -303,11 +319,20 @@ export function attachObservation(frame: Record<string, any>, read: ObservationR
   }
 }
 
+/* @invariant AN OBSERVATION AFTER A WRITE NAMES THE DOCUMENT IT READ AND SAYS
+ * IT WAS NOT RE-RENDERED. extension_storage_write {observe: "popup"} read the
+ * first open copy of the popup, one whose script never loaded, and answered
+ * its text as the popup after the write, with no targetId and no word that
+ * the copy had rendered before the write (ledger 1718). Of several open
+ * copies the most recently loaded one is read; the answer carries
+ * value.observedTarget and says the document shows the write only if it reads
+ * storage again, with the call that renders a fresh copy. */
 export async function observeAfterAct(
   frame: Record<string, any>,
   ask: ObserveAsk,
   pick: ObservePick,
   surfaces: SurfaceResolvers,
+  wrote?: string,
 ): Promise<void> {
   if (!ask.on || !frame || frame.ok !== true) return;
 
@@ -319,5 +344,21 @@ export async function observeAfterAct(
 
   const chosen = ask.context ? { ...pick, context: ask.context, url: undefined, tab: undefined, targetId: undefined } : pick;
   const target = await resolveObserveTarget(chosen, surfaces);
-  attachObservation(frame, await readObservationOn(target, pick.timeout), chosen.context);
+  const read = await readObservationOn(target, pick.timeout);
+  attachObservation(frame, read, chosen.context);
+
+  if (wrote && !("unavailable" in read) && target.kind !== "unavailable") attachWrittenDocument(frame, target, wrote, chosen.context);
+}
+
+function attachWrittenDocument(frame: Record<string, any>, target: Exclude<ObserveTarget, { kind: "unavailable" }>, wrote: string, context?: string): void {
+  const copies = target.kind === "cdp" && target.copies ? target.copies : 0;
+  const fresh = context && context !== "devtools" && SURFACE_CONTEXTS.includes(context)
+    ? `call extension_open {surface: "${context}", asTab: true, newTab: true, observe: true}`
+    : "reload it and observe again";
+
+  patchValue(frame, { observedTarget: { ...(target.kind === "cdp" ? { targetId: target.targetId } : {}), url: target.url, ...(copies ? { openCopies: copies } : {}) } });
+  addWarning(
+    frame,
+    `observe read ${target.label} already open at ${target.url}${target.kind === "cdp" ? ` (targetId ${target.targetId})` : ""}${copies ? `, the most recently loaded of ${copies} open copies` : ""}; it was not re-rendered after the ${wrote}, so observation shows the write only if that page reads storage again (a storage.onChanged listener). To see a render that reads the new value, ${fresh}.`,
+  );
 }
