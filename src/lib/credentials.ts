@@ -815,8 +815,42 @@ export const LOGIN_STEPS =
 
 export const NO_TOKEN_MESSAGE = `No token. ${LOGIN_STEPS}`;
 
-export function loginStep(project?: string): string {
-  return `Run extension_auth_login (action: login${project ? `, project: "${project}"` : ""}).`;
+/* @invariant A LOGIN STEP NAMES A CALL extension_auth_login ACCEPTS (ledger
+ * 1782). A project named by its slug alone was handed back as the login
+ * step, and auth_login refuses a project without its workspace, so the agent
+ * asked the person for it. A bare slug takes its workspace from this
+ * machine's logins: the one workspace where a login carries that slug, else
+ * the one workspace with a live login. Otherwise the workspaces known here
+ * are the candidates, and the step says to pick one.
+ */
+export function workspaceOfBareProject(project: string, api?: string, nowSeconds: number = Math.floor(Date.now() / 1000)): { project: string; resolved: boolean; candidates: string[] } {
+  const asked = project.trim();
+  if (!asked || asked.includes("/")) return { project: asked, resolved: false, candidates: [] };
+
+  const slug = asked.toLowerCase();
+  const server = targetServer(api);
+  const entries = listCredentials().filter((entry) => entry.server === server);
+  const unique = (list: typeof entries) => [...new Set(list.map((entry) => entry.workspaceSlug.toLowerCase()))].sort();
+  const matching = unique(entries.filter((entry) => entry.projectSlug.toLowerCase() === slug));
+  const live = unique(entries.filter((entry) => liveAt(entry, nowSeconds)));
+  const workspace = matching.length === 1 ? matching[0] : matching.length === 0 && live.length === 1 ? live[0] : undefined;
+
+  if (workspace) return { project: `${workspace}/${slug}`, resolved: true, candidates: [workspace] };
+
+  return { project: asked, resolved: false, candidates: matching.length ? matching : unique(entries) };
+}
+
+function loginCallWords(project: string, api?: string): string {
+  const named = workspaceOfBareProject(project, api);
+  if (named.resolved || project.includes("/")) return `extension_auth_login (action: login, project: "${named.project}")`;
+
+  const picks = named.candidates.length ? ` with one of the workspaces this machine has logins for: ${named.candidates.join(", ")}` : ", the workspace being the first name in the project's console address";
+
+  return `extension_auth_login (action: login, project: "<workspace>/${named.project}")${picks}`;
+}
+
+export function loginStep(project?: string, api?: string): string {
+  return `Run ${project ? loginCallWords(project, api) : "extension_auth_login (action: login)"}.`;
 }
 
 /* @invariant A LOGIN REFUSAL NAMES THE LOGIN THIS CALL NEEDS AND ONLY COUNTS
@@ -843,5 +877,5 @@ export function noStoredLoginHint(project: string, expired: ExpiredLogin[] = [])
     return `This connection's token does not cover ${project}${covered.length ? `; it covers ${covered.join(", ")}` : ""}. Sign in again from the MCP client and approve ${project} to use it.`;
   }
 
-  return `No stored login for ${project}. extension_auth_read (action: status) lists the logins on this machine; extension_auth_login (action: login, project: "${project}") adds one. Logging in to another project no longer replaces this one. If ${project} is a GitHub repository, its project may have another name: pass that project, or projectPath for the repository's folder.`;
+  return `No stored login for ${project}. extension_auth_read (action: status) lists the logins on this machine; ${loginCallWords(project)} adds one. Logging in to another project no longer replaces this one. If ${project} is a GitHub repository, its project may have another name: pass that project, or projectPath for the repository's folder.`;
 }

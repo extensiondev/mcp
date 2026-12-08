@@ -483,7 +483,7 @@ export function projectApiOpenFailure(
     status: auth ? "auth-required" : "unavailable",
     value: options.value ?? {},
     error: { code, name: `${options.name}AuthError`, message: open.message },
-    ...(open.reason === "no-login" && open.project ? { hint: loginStep(open.project) } : {}),
+    ...(open.reason === "no-login" && open.project ? { hint: loginStep(open.project, options.api) } : {}),
   });
 }
 

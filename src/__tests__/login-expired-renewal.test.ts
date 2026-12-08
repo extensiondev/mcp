@@ -271,6 +271,24 @@ describe("a token-scoped tool under an expired login names the expiry and starts
     expect(seen.urls).toEqual([]);
   });
 
+  it("1782: a project named by its slug alone gets its workspace in the login step, or the workspaces to pick from", async () => {
+    if (process.platform === "win32") return;
+
+    login("notes", NOW + 1200);
+    const out = JSON.parse(await builds({ action: "list", project: "gadget" }));
+
+    expect(out.error.code).toBe("E_AUTH_REQUIRED");
+    expect(out.hint).toContain('extension_auth_login (action: login, project: "acme/gadget")');
+    expect(out.error.message).toContain("No stored login for acme/gadget");
+
+    writeCredentials({ version: 1, token: "stored-beta", workspaceSlug: "beta", projectSlug: "tasks", projectId: "prj_tasks", expiresAt: NOW + 1200, api: API });
+    const two = JSON.parse(await builds({ action: "list", project: "gadget" }));
+
+    expect(two.hint).toContain('project: "<workspace>/gadget") with one of the workspaces this machine has logins for: acme, beta');
+    expect(two.error.message).not.toContain('project: "gadget"');
+    expect(seen.urls).toEqual([]);
+  });
+
   it("1781: counts the other expired and live logins of the workspace instead of naming each one", async () => {
     if (process.platform === "win32") return;
 

@@ -15,7 +15,7 @@ import { PACKAGE_HOLD_FACT } from "./build-inputs";
 import { localPackageHolds } from "./build-inputs-local";
 import { resolveCredential, type CredentialRef } from "./credential-source";
 import { composedRefusal, relayedAnswer } from "./composed-refusal";
-import { NO_TOKEN_MESSAGE, expiredLoginsInWorkspace, loginStep, noStoredLoginHint } from "./credentials";
+import { NO_TOKEN_MESSAGE, expiredLoginsInWorkspace, loginStep, noStoredLoginHint, workspaceOfBareProject } from "./credentials";
 import { envelope, isEnvelope, reframed } from "./envelope";
 import { localizedStamps } from "./device-wait";
 import { forwardSession, withForwardSession, type ForwardSession } from "./forward-approval-state";
@@ -947,7 +947,9 @@ async function signedOutRefusal(command: string, args: Args, login: StoredLogin,
 
   const named = text(args.project);
   const workspace = text(args.workspace);
-  const project = named && workspace && !named.includes("/") ? `${workspace}/${named}` : named;
+  const given = named && workspace && !named.includes("/") ? `${workspace}/${named}` : named;
+  const bare = given ? workspaceOfBareProject(given, api) : null;
+  const project = bare?.resolved ? bare.project : given;
 
   return composedRefusal({
     ok: false,
@@ -955,7 +957,7 @@ async function signedOutRefusal(command: string, args: Args, login: StoredLogin,
     status: "auth-required",
     value: { hosted: true },
     error: { code: "E_AUTH_REQUIRED", name: "PlatformAuthError", message: project ? noStoredLoginHint(project, expiredLoginsInWorkspace(project, api)) : (login.note ?? NO_TOKEN_MESSAGE) },
-    hint: loginStep(project || undefined),
+    hint: loginStep(project || undefined, api),
   });
 }
 

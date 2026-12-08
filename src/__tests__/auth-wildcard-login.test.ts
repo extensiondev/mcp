@@ -326,3 +326,21 @@ describe("extension_auth login to every project of a workspace with projects: \"
     expect(Date.now() - started).toBeLessThanOrEqual(45_000);
   });
 });
+
+describe("1782: a login named by its project slug alone takes its workspace from this machine's logins", () => {
+  it("logs in to the one workspace the live logins name, and lists the workspaces when there are several", async () => {
+    writeCredentials(stored("notes"));
+    const h = harness({});
+    const out = await run({ action: "login", project: "widget" });
+
+    expect(out.status).not.toBe("bad-request");
+    expect(h.to("/api/cli/device/code")[0]?.body).toMatchObject({ project: "acme/widget" });
+    expect(out.warnings.join(" ")).toContain("Logging in to acme/widget: project named no workspace");
+
+    writeCredentials({ ...stored("tasks"), workspaceSlug: "beta" });
+    const picked = await run({ action: "login", project: "widget" });
+
+    expect(picked.status).toBe("bad-request");
+    expect(picked.error.message).toContain('This machine has logins in acme, beta: pass project as "acme/widget"');
+  });
+});

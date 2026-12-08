@@ -43,7 +43,7 @@ import {
   parseWorkspaceSlug,
 } from "../lib/project-batch";
 import { consoleBase } from "../lib/registry";
-import { isMemberLogin, isProjectRef, memberLabel, memberProjects } from "../lib/credentials";
+import { isMemberLogin, isProjectRef, memberLabel, memberProjects, workspaceOfBareProject } from "../lib/credentials";
 import { followProjectMove, followSentence, readProjectMove } from "../lib/project-move";
 import { DEFAULT_LOGIN_LIFETIME, deviceLifetimeFor, type LoginLifetime } from "../lib/login-lifetime";
 import { forgetPendingLogin, pendingLogin, rememberPendingLogin } from "../lib/pending-logins";
@@ -320,9 +320,12 @@ export async function loginToProject(args: {
   const project = String(args.project || "").trim();
 
   if (!isProjectRef(project)) {
+    const bare = project && !project.includes("/") ? workspaceOfBareProject(project, args.api) : null;
+    const picks = bare?.candidates.length ? ` This machine has logins in ${bare.candidates.join(", ")}: pass project as "${bare.candidates[0]}/${project}" or the workspace you mean.` : "";
+
     return fail(
       "BadRequest",
-      "project must be in the form '<workspace>/<project>'. The slug pair is the console address bar: an existing project's page is console.extension.dev/<workspace>/<project>. If the project does not exist yet, create it at www.extension.dev/new, then log in with the slugs the console shows.",
+      `project must be in the form '<workspace>/<project>'.${picks} The slug pair is the console address bar: an existing project's page is console.extension.dev/<workspace>/<project>. If the project does not exist yet, create it at www.extension.dev/new, then log in with the slugs the console shows.`,
       "bad-request",
       "E_BAD_REQUEST",
     );

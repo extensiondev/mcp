@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { API_BASE, PROJECT_PATH } from "../lib/common-schema";
+import { workspaceOfBareProject } from "../lib/credentials";
 import { appendWarnings } from "../lib/envelope-warnings";
 import { DEVICE_WAIT_MAX_SECONDS, deviceWaitDescription } from "../lib/device-wait";
 import { envelope } from "../lib/envelope";
@@ -210,13 +211,16 @@ export async function handler(args: {
       );
     }
 
+    const bare = named && !named.includes("/") ? workspaceOfBareProject(named, args.api) : null;
     const out = await loginToProject({
-      project: atPath?.project ?? named,
+      project: atPath?.project ?? (bare?.resolved ? bare.project : named),
       deviceCode: args.deviceCode,
       waitSeconds: args.waitSeconds,
       lifetime: lifetime ?? undefined,
       api: args.api,
     });
+
+    if (bare?.resolved) return appendWarnings(out, [`Logging in to ${bare.project}: project named no workspace, and ${bare.candidates[0]} is the one workspace this machine's logins name for it.`]);
 
     return atPath ? appendWarnings(out, [`Logging in to ${atPath.project}, the project at projectPath (${atPath.via}).`]) : out;
   }
