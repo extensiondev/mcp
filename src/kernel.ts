@@ -138,6 +138,7 @@ export { STORE_STATE_POLL_MS, answerOnceStoresMove } from "./lib/store-state-wai
 export { factOf, staleSentence, storeMdFileOf } from "./lib/submit-facts";
 export type { DraftFacts, GalleryFacts, IconOrigin, IconPick, IconStale, LocalIcon, ProjectFacts, SafariDescriptionRead, StoreMdRead, SubmitFacts } from "./lib/submit-facts";
 export { renderableContentScripts, renderableSurfaces, soleLinkSurface, withSoleSurface } from "./lib/surface-names";
+export { ruleCalendarDate, ruleClock, ruleDate, ruleDeadline, ruleDuration, ruleIsRelative, ruleMoment, ruleRelative } from "./lib/time-rule";
 export { buildPageRef, numberedBuildUrl, trackFields, trackUrl } from "./lib/track-url";
 export type { InputIssue } from "./lib/validate-input";
 export { readZipEntry, unpackZip } from "./lib/zip-entries";

@@ -107,4 +107,12 @@ describe("the time rule matches the platform's rule for the same input", () => {
       process.env.TZ = ZONE;
     }
   });
+
+  it("serves a hosted lane the same rule through the kernel, so its own sentences take time from here too", async () => {
+    const kernel: Record<string, unknown> = await import("../kernel");
+    const rule: Record<string, unknown> = await import("../lib/time-rule");
+
+    expect(Object.keys(rule).filter((name) => kernel[name] !== rule[name])).toEqual([]);
+    expect(Object.keys(rule).length).toBeGreaterThanOrEqual(8);
+  });
 });
