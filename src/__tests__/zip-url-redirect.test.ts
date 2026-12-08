@@ -156,7 +156,7 @@ describe("extension_preview_web names the redirect beside the zip it hands out",
     })) as unknown as typeof fetch;
   }
 
-  it("carries the note in the share block when a zipUrl came back", async () => {
+  it("1728: leaves the redirect note to extension_shares_read even when a zipUrl came back", async () => {
     const dir = tmpProject();
     fs.writeFileSync(
       path.join(dir, "manifest.json"),
@@ -181,7 +181,7 @@ describe("extension_preview_web names the redirect beside the zip it hands out",
     );
 
     expect(out.value.share.zipUrl).toBeTruthy();
-    expect(String(out.value.share.note)).toContain(ZIP_URL_REDIRECT_NOTE);
+    expect(JSON.stringify(out)).not.toContain(ZIP_URL_REDIRECT_NOTE);
   });
 
   it("leaves the note out when the share carries no zip", async () => {

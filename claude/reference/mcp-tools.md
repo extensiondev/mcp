@@ -440,7 +440,7 @@ Open what a user opens in a running session: a surface, a url, a toolbar click, 
 
 ## extension_preview_web
 
-Preview a build in the web emulator; share:true uploads it for share.previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.
+Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -454,7 +454,7 @@ Preview a build in the web emulator; share:true uploads it for share.previewUrl,
 | `open` | boolean | no | `false` | Also open it in a live session. |
 | `openIn` | "chrome" \| "chromium" \| "edge" \| "brave" \| "opera" \| "vivaldi" \| "yandex" \| "firefox" \| "waterfox" \| "librewolf" \| "zen" \| "floorp" \| "safari" | no |  | Session browser to open in. |
 | `surface` | string | no |  | Page the link opens on: popup, options, side-panel, newtab, devtools, history, bookmarks. |
-| `share` | boolean | no | `false` | Upload for share.previewUrl; metered against the workspace's allowance, and hands over the code. |
+| `share` | boolean | no | `false` | Upload for previewUrl; metered against the workspace's allowance, and hands over the code. |
 
 ## extension_project_create
 

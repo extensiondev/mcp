@@ -12,12 +12,11 @@ import { PREVIEW_SURFACES, previewLocalPath, previewSharePath, type PreviewLinkO
 
 import { isGeckoFamily } from "../lib/browser-family";
 import { PROJECT_PATH, REAL_BROWSERS } from "../lib/common-schema";
-import { ZIP_URL_REDIRECT_NOTE } from "../lib/artifacts-api";
 import { resolveCredential } from "../lib/credential-source";
 import { requestCredential } from "../lib/credential-scope";
 import { LOCAL_BUILD_LIMITS, LOCAL_BUILD_ORIGIN, type LocalBuildStart } from "../lib/local-build-server";
 import { LOGIN_STEPS, PROJECT_TOKEN_INPUT } from "../lib/credentials";
-import { spendNarration, ALLOWANCE_PHRASE  } from "../lib/allowance";
+import { readPlatformAllowance, spendNarration, ALLOWANCE_PHRASE } from "../lib/allowance";
 import { probeShareCors, probeSharePage, SHARE_PAGE_NOT_CHECKED } from "../lib/share-cors-probe";
 import { envelope } from "../lib/envelope";
 import {
@@ -286,7 +285,6 @@ async function buildShare(
 
   const themeEditor = carriesTheme(manifest) ? themeEditorUrl(result.data.artifactId) : null;
   const sharedNow = new Date().toISOString();
-  const sharedAtFrom = "this machine's clock at the moment the platform answered, not the platform's record";
   const record = local.recordSharedPreview(projectPath, {
     sharedAt: sharedNow,
     previewUrl,
@@ -302,43 +300,56 @@ async function buildShare(
     distDir,
   });
   const sharedAt = record.firstSharedAt ?? sharedNow;
+  const counted = readPlatformAllowance(result.body);
+  const { browserCheck: zipCheck, pageCheck: pageRead, ...verdict } = loadVerdict;
+  const notes = [
+    record.recorded ? "" : record.note,
+    record.warning ?? "",
+    leftOutNote(result.data.leftOut.secrets).trim(),
+    themeEditor ? THEME_EDITOR_NOTE : "",
+  ].filter(Boolean);
 
   return {
-    requested: true,
     ok: true,
     previewUrl,
     ...(record.firstSharedAt ? { reused: true } : {}),
-    ...engineFacts(browser, linkOptions.engine ?? "chromium", same),
-    ...(themeEditor ? { themeEditorUrl: themeEditor } : {}),
     artifactId: result.data.artifactId,
     sharedAt,
     ...(result.data.expiresAt ? { expiresAt: result.data.expiresAt } : {}),
     ...(result.data.zipUrl ? { zipUrl: result.data.zipUrl } : {}),
     ...(result.data.revokeUrl ? { revokeUrl: result.data.revokeUrl } : {}),
-    serves: "uploaded-local-build",
-    localBuildUploaded: true,
-    leftOut: result.data.leftOut,
-    allowance: spendNarration({ what: "This share upload", body: result.body }),
-    sharedAtFrom,
-    ...loadVerdict,
-    record,
-    note:
-      `Anyone with this link can open the build you just made, running in the emulator. No install, no sign-in, no dev server. They can also download the whole build as a zip from zipUrl, so the link hands over the built code. It stays live until expiresAt; DELETE revokeUrl with the same token to kill it sooner, and a revoked link stays dead. revokeUrl is the handle that pulls this link early. Re-sharing an unchanged build returns this same link rather than a second one, and only a revoked link is replaced by a different one, so ${ 
-      record.recorded
-        ? `it was also written to ${record.path} (record.path), which lists every share from this project.`
-        : `keep it: ${record.note}` 
-      } To find this link again later, or to pull it back once it has left this conversation, run extension_shares_read: it lists every link this token has shared with its live or dead state, and extension_shares_manage revokes one by artifactId or by pasting any of its URLs.${ 
-      result.data.zipUrl ? ` ${ZIP_URL_REDIRECT_NOTE}` : "" 
-      }${record.warning ? ` ${record.warning}` : ""}${leftOutNote(result.data.leftOut.secrets)}${themeEditor ? ` ${THEME_EDITOR_NOTE}` : ""}`,
+    ...engineFacts(browser, linkOptions.engine ?? "chromium", same),
+    ...(themeEditor ? { themeEditorUrl: themeEditor } : {}),
+    ...(result.data.leftOut.secrets.length ? { leftOut: result.data.leftOut } : {}),
+    ...(counted ? { allowance: spendNarration({ what: "This share upload", body: result.body }) } : {}),
+    ...verdict,
+    ...(verdict.browserLoadable === true ? {} : { ...(zipCheck ? { browserCheck: zipCheck } : {}), ...(pageRead ? { pageCheck: pageRead } : {}) }),
+    record: {
+      recorded: record.recorded,
+      path: record.path,
+      ...(record.entries !== undefined ? { entries: record.entries } : {}),
+      ...(record.gitignored ? { gitignored: record.gitignored } : {}),
+      ...(record.preserved ? { preserved: record.preserved } : {}),
+      ...(record.warning ? { warning: record.warning } : {}),
+    },
+    ...(notes.length ? { note: notes.join(" ") } : {}),
   };
 }
 
+/* @invariant A SHARE ANSWER LEADS WITH ITS LINK. A share answered 4.5 KB with
+ * the link at value.share.previewUrl beside revoke, record and zip-redirect
+ * prose that extension_shares_read and extension_shares_manage already own
+ * (ledger 1728). value.previewUrl comes first and the hint's first sentence
+ * is the link, who can open it and until when; the share block keeps the
+ * handles and drops passing probe details, empty leftOut, an allowance with
+ * no count, and the notes that repeat its fields.
+ */
 function sharedAnswer(
   result: Record<string, unknown>,
   previewWarnings: string[],
   localLane: { hostBase: string; error: string } | null,
 ): string {
-  const shared = result.share as { browserLoadable?: unknown; heldFromPublic?: unknown; zipUrl?: unknown };
+  const shared = result.share as { previewUrl?: string; expiresAt?: string; browserLoadable?: unknown; heldFromPublic?: unknown; zipUrl?: unknown };
   const linkChecked =
     shared.browserLoadable === true && shared.heldFromPublic !== true && typeof shared.zipUrl === "string";
   const laneNote = localLane
@@ -350,8 +361,17 @@ function sharedAnswer(
       : shared.browserLoadable === false
         ? "The share uploaded, but a check on its page or zip failed, so the link will not render for anyone until that is fixed; see share.checked."
         : linkChecked
-          ? `The share page answered as an HTML page and the build's zip is readable from the preview origin (share.checked). No real browser opened the link (share.notChecked), so a failure that only shows in a visitor's browser, such as a sign-in or challenge step, would not show here.${laneNote}`
+          ? laneNote.trim()
           : `The share uploaded, but whether its link renders was not checked (no probe verdict).${laneNote}`;
+  const until = shared.expiresAt ? ` until ${shared.expiresAt}` : "";
+  const lead = `${shared.previewUrl}: anyone with this link opens the build in the emulator with no install or sign-in, and can download it as a zip${until}. extension_shares_manage revokes it early and extension_shares_read finds it again.`;
+  const { share, ...rest } = result;
+  const value = {
+    previewUrl: shared.previewUrl,
+    ...(shared.expiresAt ? { expiresAt: shared.expiresAt } : {}),
+    ...rest,
+    share,
+  };
 
   return envelope({
     ok: true,
@@ -359,17 +379,17 @@ function sharedAnswer(
     status: linkChecked ? "shared" : "shared-unverified",
     value: localLane
       ? {
-          ...result,
+          ...value,
           hostReachable: false,
           previewLoadable: false,
           previewLoadableLane: "local-dev-host",
           probe: { error: localLane.error },
         }
-      : result,
+      : value,
     hint: linkChecked
-      ? `share.previewUrl answered as a page, needs no local server, and its zip is readable; share.checked and share.notChecked say exactly what that covers, so hand it out as checked to that extent, not as proven in a browser.${localLane ? " The deepLink lane is separate: it only resolves against a preview.extension.dev dev server on this machine, and none answered." : ""}`
-      : `share.previewUrl exists but is not confirmed to render; read share.checked before handing the link to anyone.${localLane ? " The deepLink lane is separate and needs a local preview.extension.dev dev server, which did not answer." : ""}`,
-    warnings: [...previewWarnings, linkNote],
+      ? `${lead} Its page and zip answered (share.checked); only a person opening it proves it renders (share.notChecked).`
+      : `${lead} It is not confirmed to render; read share.checked before handing it to anyone.`,
+    warnings: [...previewWarnings, ...(linkNote ? [linkNote] : [])],
   });
 }
 
@@ -481,7 +501,7 @@ async function servedLocally(
 export const schema = {
   name: "extension_preview_web",
   description:
-    "Preview a build in the web emulator; share:true uploads it for share.previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
+    "Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -536,7 +556,7 @@ export const schema = {
         type: "boolean",
         default: false,
         description:
-          "Upload for share.previewUrl; metered against the workspace's allowance, and hands over the code.",
+          "Upload for previewUrl; metered against the workspace's allowance, and hands over the code.",
       },
     },
     required: ["projectPath"],

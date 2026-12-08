@@ -1901,7 +1901,7 @@
       "name": "extension_preview_web",
       "tier": "platform",
       "group": "local",
-      "description": "Preview a build in the web emulator; share:true uploads it for share.previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
+      "description": "Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
       "gate": "none for the local preview; share:true needs the server started with --features=local,platform, and a login",
       "samplePrompt": "Share this build with my designer",
       "readOnly": false,
@@ -1979,7 +1979,7 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "Upload for share.previewUrl; metered against the workspace's allowance, and hands over the code."
+          "description": "Upload for previewUrl; metered against the workspace's allowance, and hands over the code."
         }
       ]
     },

@@ -350,7 +350,7 @@ describe("extension_preview_web", () => {
       expect(withTheme.note).toContain("themeEditorUrl opens this theme in the theme editor");
       expect(withTheme.note.slice(withTheme.note.indexOf("themeEditorUrl"))).not.toContain("extension.dev");
       expect(withoutTheme).not.toHaveProperty("themeEditorUrl");
-      expect(withoutTheme.note).not.toContain("themeEditorUrl");
+      expect(withoutTheme).not.toHaveProperty("note");
     });
 
     it("answers an unknown surface plainly before it builds or uploads anything", async () => {
@@ -1191,7 +1191,8 @@ describe("extension_preview_web", () => {
           await handler({ projectPath: dir, build: false, distPath: dir, share: true }),
         );
         expect(out.value.share.browserLoadable).toBe(true);
-        expect(out.value.share.browserCheck.redirects).toBe(0);
+        expect(out.value.share.checked.join(" ")).toContain("0 redirect(s)");
+        expect(out.value.share).not.toHaveProperty("browserCheck");
         expect(out.warnings.join(" ")).not.toMatch(/will not render/);
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
@@ -1254,8 +1255,8 @@ describe("extension_preview_web", () => {
           "https://preview.extension.dev/?preview=gen_abc123&engine=chromium",
         );
 
-        expect(out.value.share.serves).toBe("uploaded-local-build");
-        expect(out.value.share.localBuildUploaded).toBe(true);
+        expect(out.value.share).not.toHaveProperty("serves");
+        expect(out.value.share).not.toHaveProperty("localBuildUploaded");
         expect(out.value.share.revokeUrl).toBeTruthy();
         expect(out.value.share.expiresAt).toBeTruthy();
 
@@ -1324,13 +1325,22 @@ describe("extension_preview_web", () => {
         expect(out.value).not.toHaveProperty("hostReachable");
         expect(out.value).not.toHaveProperty("previewLoadable");
         expect(out.value).not.toHaveProperty("probe");
-        expect(out.value.share.pageCheck).toMatchObject({ ok: true, status: 200 });
+        expect(out.value.share).not.toHaveProperty("pageCheck");
         expect(out.value.share.checked.join(" ")).toMatch(/share page: .*200.*build zip: /);
         expect(out.value.share.notChecked.join(" ")).toContain("No real browser opened share.previewUrl");
         expect(out.value.share.notChecked.join(" ")).toMatch(/bot check.*automated browsers.*401 from \/api\/browser-sessions.*does not mean the share is broken.*person/);
         expect(out.warnings.join(" ")).not.toMatch(/works/);
-        expect(out.warnings.join(" ")).toContain("No real browser opened the link");
-        expect(out.hint).toMatch(/needs no local server/);
+        expect(out.warnings).toEqual([]);
+        expect(Object.keys(out.value)[0]).toBe("previewUrl");
+        expect(out.value.previewUrl).toBe(out.value.share.previewUrl);
+        expect(out.value.expiresAt).toBe("2026-08-23T00:00:00.000Z");
+        expect(out.hint.startsWith(`${out.value.previewUrl}: anyone with this link opens the build`)).toBe(true);
+        expect(out.hint).toContain("until 2026-08-23T00:00:00.000Z");
+        for (const gone of ["requested", "serves", "localBuildUploaded", "sharedAtFrom", "allowance", "leftOut", "browserCheck", "pageCheck", "note"]) {
+          expect(out.value.share).not.toHaveProperty(gone);
+        }
+        expect(out.value.share.record).not.toHaveProperty("note");
+        expect(JSON.stringify(out).length).toBeLessThan(2600);
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }
@@ -1399,7 +1409,7 @@ describe("extension_preview_web", () => {
         expect(first.value.share.record.recorded).toBe(true);
         expect(first.value.share.record.path).toBe(recordPath);
         expect(first.value.share.record.entries).toBe(1);
-        expect(String(first.value.share.note)).toContain(recordPath);
+        expect(first.value.share).not.toHaveProperty("note");
 
         const afterFirst = JSON.parse(fs.readFileSync(recordPath, "utf8"));
         expect(afterFirst.version).toBe(1);
