@@ -30,13 +30,33 @@ function loginStep(ref: string): string {
   return `extension_auth_login (action: login, project: '${ref}')`;
 }
 
-function fullRef(ref: string, api?: string): string {
-  if (!ref || ref.includes("/")) return ref;
+interface ResolvedRef {
+  ref: string;
+  workspaces: string[];
+  unresolved: boolean;
+}
+
+function resolveRef(named: string, apiBase: string, api?: string): ResolvedRef {
+  if (!named || named.includes("/")) return { ref: named, workspaces: [], unresolved: false };
 
   const logins = serverLogins(api);
-  const workspaces = [...new Set([...logins.live, ...logins.expired].map((login) => login.split("/")[0]).filter(Boolean))];
+  const workspaces = [...new Set([...logins.live, ...logins.expired].map((login) => login.split("/")[0]).filter((workspace): workspace is string => Boolean(workspace)))];
 
-  return workspaces.length === 1 ? `${workspaces[0]}/${ref}` : ref;
+  if (workspaces.length === 1) return { ref: `${workspaces[0]}/${named}`, workspaces, unresolved: false };
+
+  const recorded = workspaces
+    .map((workspace) => `${workspace}/${named}`)
+    .find((ref) => pendingCreate(apiBase, ref) || heldBatchForRef(apiBase, ref) || createdOnServer(apiBase, ref));
+
+  return recorded ? { ref: recorded, workspaces, unresolved: false } : { ref: `<workspace>/${named}`, workspaces, unresolved: true };
+}
+
+function workspaceSaid(resolved: ResolvedRef): string {
+  if (!resolved.unresolved) return "";
+
+  return resolved.workspaces.length
+    ? ` <workspace> is the workspace the project belongs to: ${resolved.workspaces.map((workspace) => `'${workspace}'`).join(" or ")} (the workspaces of this machine's logins) or another one of yours; both tools refuse a project without it.`
+    : " <workspace> is the slug of your extension.dev workspace, the first part of a console.extension.dev/<workspace>/<project> address; both tools refuse a project without it.";
 }
 
 const CREATE_STORES_LOGIN = "it stores the project's login on this machine too (login defaults to true), so extension_auth_login is needed only when its answer names it";
@@ -52,16 +72,20 @@ const CREATE_STORES_LOGIN = "it stores the project's login on this machine too (
  * offered. A directory with no GitHub origin names only its project slug,
  * so when every stored login on the server is in one workspace the steps
  * name '<workspace>/<project>', the form both tools take (ledger 1708).
+ * With logins in several workspaces, or none, the steps keep the
+ * '<workspace>/' placeholder and say where the slug comes from, because
+ * both tools refuse a bare project slug (ledger 1726).
  */
 export function nextStepForUnloggedProject(named: string, projectPath: string, api?: string): UnloggedProjectStep {
   const apiBase = resolveApiBase(api);
-  const ref = fullRef(named, api);
-  const pending = pendingCreate(apiBase, ref);
+  const resolved = resolveRef(named, apiBase, api);
+  const ref = resolved.ref;
+  const pending = resolved.unresolved ? null : pendingCreate(apiBase, ref);
 
   const approveAt = pending ? devicePageOn(apiBase, pending.verificationUriComplete || pending.verificationUri) : null;
   const userCode = pending ? plainUserCode(pending.userCode) : null;
   const expiresAt = pending && Number.isFinite(Date.parse(pending.expiresAt)) ? new Date(pending.expiresAt).toISOString() : null;
-  const project = ref === named ? {} : { project: ref };
+  const project = resolved.unresolved ? { workspaces: resolved.workspaces } : ref === named ? {} : { project: ref };
 
   if (approveAt && userCode && expiresAt) {
     return {
@@ -77,7 +101,7 @@ export function nextStepForUnloggedProject(named: string, projectPath: string, a
     };
   }
 
-  const held = heldBatchForRef(apiBase, ref);
+  const held = resolved.unresolved ? null : heldBatchForRef(apiBase, ref);
 
   if (held) {
     const until = new Date(held.grantExpiresAt * 1000).toISOString();
@@ -88,7 +112,7 @@ export function nextStepForUnloggedProject(named: string, projectPath: string, a
     };
   }
 
-  if (createdOnServer(apiBase, ref)) {
+  if (!resolved.unresolved && createdOnServer(apiBase, ref)) {
     return {
       hint: `${ref} exists on this server (this machine created it) and only its login is missing: sign in with ${loginStep(ref)}, then call this again.`,
       value: { ...project, createdHere: true },
@@ -99,7 +123,7 @@ export function nextStepForUnloggedProject(named: string, projectPath: string, a
   const repoSaid = owner && repo ? `, repo: '${owner}/${repo}'` : "";
 
   return {
-    hint: `If ${ref} does not exist on extension.dev yet, create it with extension_project_create (project: '${ref}'${repoSaid}): ${CREATE_STORES_LOGIN}. If it already exists, only the login is missing and ${loginStep(ref)} is the step. Then call this again.`,
+    hint: `If ${ref} does not exist on extension.dev yet, create it with extension_project_create (project: '${ref}'${repoSaid}): ${CREATE_STORES_LOGIN}. If it already exists, only the login is missing and ${loginStep(ref)} is the step. Then call this again.${workspaceSaid(resolved)}`,
     value: project,
   };
 }
