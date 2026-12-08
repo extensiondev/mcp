@@ -350,7 +350,12 @@ describe("extension_preview_web", () => {
       themed.readManifest.mockImplementation(() => ({ ...MANIFEST, theme: { colors: { frame: [0, 0, 0] } } }));
       const plain = linkLocal();
       const share = async (local: ReturnType<typeof linkLocal>) =>
-        JSON.parse(await previewWebWith({ projectPath: "/work/widget", share: true, probe: false }, local)).value.share;
+        JSON.parse(
+          await withRequestCredential(
+            { token: "claims.sig", api: "https://www.extension.dev", projects: [{ workspace: "acme", project: "widget" }], expiresAt: null },
+            () => previewWebWith({ projectPath: "/work/widget", share: true, probe: false }, local),
+          ),
+        ).value.share;
 
       const withTheme = await share(themed);
       const withoutTheme = await share(plain);
@@ -976,19 +981,26 @@ describe("extension_preview_web", () => {
       fs.rmSync(cfg, { recursive: true, force: true });
     });
 
-    it("degrades gracefully with a login hint when not authenticated", async () => {
+    it("1727: starts a share sign-in when not authenticated, and uploads nothing", async () => {
       const dir = tmpDist(MANIFEST);
+      const urls: string[] = [];
+      global.fetch = (async (input: string) => {
+        urls.push(String(input));
+
+        return String(input).endsWith("/api/cli/device/code")
+          ? new Response(JSON.stringify({ device_code: "dev_1", user_code: "WXYZ-1234", verification_uri: "https://www.extension.dev/device", verification_uri_complete: "https://www.extension.dev/device?code=WXYZ-1234", expires_in: 900, interval: 1 }), { status: 200 })
+          : new Response(JSON.stringify({ error: "authorization_pending" }), { status: 400 });
+      }) as unknown as typeof fetch;
 
       try {
         const out = JSON.parse(
           await handler({ projectPath: dir, build: false, distPath: dir, probe: false, share: true, hostUrl: "http://localhost:3110" }),
         );
         expect(out.ok).toBe(true);
-        expect(out.value.deepLink).toBeTruthy();
-        expect(out.value.share.requested).toBe(true);
-        expect(out.value.share.ok).toBe(false);
-        expect(out.value.share.supported).toBe(false);
-        expect(String(out.value.share.loginHint)).toMatch(/extension_auth/);
+        expect(out.status).toBe("authorization-pending");
+        expect(out.value).toMatchObject({ signIn: "share", deviceCode: "dev_1", userCode: "WXYZ-1234" });
+        expect(out.hint).toContain("deviceCode: 'dev_1'");
+        expect(urls.some((url) => url.endsWith("/api/artifacts"))).toBe(false);
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }
@@ -1345,9 +1357,11 @@ describe("extension_preview_web", () => {
         expect(out.value.expiresAt).toBe("2026-08-23T00:00:00.000Z");
         expect(out.hint.startsWith(`${out.value.previewUrl}: anyone with this link opens the build`)).toBe(true);
         expect(out.hint).toContain("until 2026-08-23T00:00:00.000Z");
+
         for (const gone of ["requested", "serves", "localBuildUploaded", "sharedAtFrom", "allowance", "leftOut", "browserCheck", "pageCheck", "note"]) {
           expect(out.value.share).not.toHaveProperty(gone);
         }
+
         expect(out.value.share.record).not.toHaveProperty("note");
         expect(JSON.stringify(out).length).toBeLessThan(2600);
       } finally {

@@ -35,6 +35,7 @@ import { bearerFetch, unreachedBy } from "./platform-fetch";
 import { PROJECT_HEADER } from "./request-fetch";
 import { identityHeaders } from "./session-identity";
 import { readSharedPreviews } from "./share-record";
+import { readShareSignIn } from "./share-sign-in";
 import { WINDOW_BUILD_FIRST_STATUS, blockedRowsOf, blockedWindowStep, forgetWindowAfterBuild, guidedWindowCall, guidedWindowStep, isWindowStore, rememberWindowAfterBuild, staleBuildClause, withGuidedWindow, withWindowAfterBuild, type BlockedRow, type WindowStore } from "./guided-window-step";
 import { chromeItemLive, listingFillable, workspaceConnectAnswer, type NextStep } from "./store-connection";
 import { forwardSubmitFacts, imagesTheLaneWants, labeledScreenshots, withProjectRoot, type ForwardFactsArgs, type WantedImage } from "./submit-facts-forward";
@@ -490,7 +491,9 @@ export const FORWARDED_TOOLS: Readonly<Record<string, ForwardRule>> = Object.fre
     reads: reading("list", "list"),
     local: (args) => actionOf(args, "list") === "create",
     facts: (args) => (text(args.projectPath) ? { sharedPreviews: readSharedPreviews(text(args.projectPath)) } : null),
-    signedOut: (args, login) => !login.expired && actionOf(args, "list") === "list" && text(args.projectPath) !== "",
+    signedOut: (args, login) =>
+      (!login.expired && actionOf(args, "list") === "list" && text(args.projectPath) !== "") ||
+      (["list", "revoke"].includes(actionOf(args, "list")) && readShareSignIn(text(args.api) || undefined) !== null),
   },
   extension_workspace_create: { local: (args) => !text(args.deviceCode), signedOut: true, resumesWhereStarted: true },
   extension_project_create: { local: (args) => !text(args.deviceCode), signedOut: true, resumesWhereStarted: true },

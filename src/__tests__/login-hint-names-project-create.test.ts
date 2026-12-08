@@ -89,11 +89,12 @@ describe("a missing login names extension_project_create, since an extension wit
   });
 
 
-  it("extension_preview_web share:true", async () => {
+  it("1727: extension_preview_web share:true of a dist names the share sign-in, not a project create", async () => {
     const result = JSON.parse(await previewWeb({ projectPath: dir, distPath: distDir(), share: true }));
 
     expect(result.ok).toBe(false);
-    namesProjectCreate(JSON.stringify(result));
+    expect(result.value.signIn).toBe("share");
+    expect(JSON.stringify(result)).not.toContain("extension_project_create");
   });
 
   it("the shares listing call", async () => {

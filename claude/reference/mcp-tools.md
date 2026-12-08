@@ -68,6 +68,7 @@ Sign in to an extension.dev project (a code on the linked device page, then devi
 | `projects` | array \| string | no |  | login: 1 to 20 existing projects of one workspace, at most 48 characters each, or "*" with workspace. |
 | `workspace` | string | no |  | login with projects: "*": the workspace. |
 | `deviceCode` | string | no |  | login: resume token. |
+| `share` | boolean | no |  | login: a share sign-in, any account and no project, that only shares built dists; logout: clear it. |
 | `lifetime` | "hour" \| "day" \| "week" | no | `"week"` | login: how long it lasts. |
 | `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at about 120 s. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
@@ -440,7 +441,7 @@ Open what a user opens in a running session: a surface, a url, a toolbar click, 
 
 ## extension_preview_web
 
-Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.
+Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing, on any account's sign-in. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -454,6 +455,7 @@ Preview a build in the web emulator; share:true uploads it for previewUrl, a lin
 | `open` | boolean | no | `false` | Also open it in a live session. |
 | `openIn` | "chrome" \| "chromium" \| "edge" \| "brave" \| "opera" \| "vivaldi" \| "yandex" \| "firefox" \| "waterfox" \| "librewolf" \| "zen" \| "floorp" \| "safari" | no |  | Session browser to open in. |
 | `surface` | string | no |  | Page the link opens on: popup, options, side-panel, newtab, devtools, history, bookmarks. |
+| `deviceCode` | string | no |  | share: resume a share sign-in with the deviceCode its first answer gave. |
 | `share` | boolean | no | `false` | Upload for previewUrl; metered against the workspace's allowance, and hands over the code. |
 
 ## extension_project_create

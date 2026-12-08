@@ -153,7 +153,7 @@ export const TOOL_TWINS: ToolTwin[] = [
   },
   {
     name: "extension_auth_read",
-    drop: ["projectPath", "projects", "workspace", "deviceCode", "lifetime", "waitSeconds"],
+    drop: ["projectPath", "projects", "workspace", "deviceCode", "lifetime", "waitSeconds", "share"],
     of: "extension_auth",
     actions: ["status"],
     group: "platform",

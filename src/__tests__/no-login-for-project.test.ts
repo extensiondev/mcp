@@ -13,7 +13,8 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { rememberCreatedProject } from "../lib/created-projects";
-import { credentialKey, credentialsPath } from "../lib/credentials";
+import { credentialKey, credentialsPath, listCredentials } from "../lib/credentials";
+import { serverLogins } from "../lib/path-project";
 import { saveHeldBatch } from "../lib/held-batches";
 import { forgetPendingCreate, pendingCreate, pendingCreatesPath, rememberPendingCreate } from "../lib/pending-creates";
 import { installPlatformKernelHooks } from "../lib/platform-kernel-hooks";
@@ -144,7 +145,7 @@ describe("ledger 287: a directory whose project has no login is not ambiguous", 
     const dir = path.join(tmp, "word-tally");
     fs.mkdirSync(path.join(dir, "dist", "chrome"), { recursive: true });
     fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "word-tally" }));
-    const share = { projectPath: dir, distPath: path.join(dir, "dist", "chrome"), share: true };
+    const share = { projectPath: dir, share: true };
 
     const none = await call("extension_preview_web", share);
 
@@ -330,6 +331,99 @@ describe("ledger 287: a directory whose project has no login is not ambiguous", 
       'Chrome Web Store: "### Permissions justification" in STORE.md gives no reason for scripting, and the store asks one for each permission the manifest declares. Write one "- <permission>: <reason>" bullet there for each, saying what the extension does with it.',
       expect.stringContaining("Single purpose"),
     ]);
+  });
+
+  it("1727: shares a built dist with a share sign-in in two calls, stores it apart from logins, and sends its token only to /api/artifacts", async () => {
+    const SHARE_TOKEN = "share-sign-in.secret-sig";
+    const dir = path.join(tmp, "word-tally");
+    const dist = path.join(dir, "dist", "chrome");
+    fs.mkdirSync(dist, { recursive: true });
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "word-tally" }));
+    fs.writeFileSync(path.join(dist, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "word-tally", version: "1.0.0", action: { default_popup: "popup.html" } }));
+    fs.writeFileSync(path.join(dist, "popup.html"), "<p>hi</p>");
+    const seen: Array<{ url: string; auth: string; body: string }> = [];
+    let approved = false;
+    const logged: string[] = [];
+    const keep = { log: console.log, error: console.error, warn: console.warn, write: process.stderr.write };
+    const capture = (...parts: unknown[]) => void logged.push(parts.map(String).join(" "));
+    console.log = capture;
+    console.error = capture;
+    console.warn = capture;
+    process.stderr.write = ((chunk: unknown) => {
+      logged.push(String(chunk));
+
+      return true;
+    }) as typeof process.stderr.write;
+
+    global.fetch = (async (input: string, init?: RequestInit) => {
+      const url = String(input);
+      const headers = new Headers(init?.headers);
+      seen.push({ url, auth: headers.get("authorization") ?? "", body: String(init?.body ?? "") });
+      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+      if (url.endsWith("/api/cli/device/code")) {
+        return json({ device_code: "dev_share_1", user_code: "ABCD-EFGH", verification_uri: `${API}/device`, verification_uri_complete: `${API}/device?code=ABCD-EFGH`, expires_in: 900, interval: 1 });
+      }
+
+      if (url.endsWith("/api/cli/device/token")) {
+        return approved
+          ? json({ token: SHARE_TOKEN, expiresAt: Math.floor(Date.now() / 1000) + 3600, ttlSeconds: 3600, tokenKind: "share", login: "stranger" })
+          : json({ error: "authorization_pending" }, 400);
+      }
+
+      if (url.endsWith("/api/artifacts") && init?.method === "POST") {
+        return json({ artifactId: "gen_stranger", previewUrl: "https://preview.extension.dev/?preview=gen_stranger", zipUrl: `${API}/api/artifacts/gen_stranger/source.zip`, revokeUrl: `${API}/api/artifacts/gen_stranger`, expiresAt: "2027-12-08T00:00:00.000Z" }, 201);
+      }
+
+      return json({});
+    }) as unknown as typeof fetch;
+
+    try {
+      const args = { projectPath: dir, distPath: dist, share: true, probe: false };
+      const first = await call("extension_preview_web", args);
+
+      expect(first.ok).toBe(true);
+      expect(first.status).toBe("authorization-pending");
+      expect(first.value.deviceCode).toBe("dev_share_1");
+      expect(first.value.verificationUriComplete).toBe(`${API}/device?code=ABCD-EFGH`);
+      expect(first.hint).toContain("any extension.dev account, and no project, invite or platform build");
+      expect(JSON.parse(seen.find((req) => req.url.endsWith("/device/code"))?.body ?? "{}")).toEqual({ clientName: "extension-mcp", intent: "share" });
+
+      approved = true;
+      const second = await call("extension_preview_web", { ...args, deviceCode: "dev_share_1" });
+
+      expect(second.ok).toBe(true);
+      expect(second.value.previewUrl).toBe("https://preview.extension.dev/?preview=gen_stranger&engine=chromium&surface=popup");
+      expect(second.value.answeredFor).toBeUndefined();
+      expect(second.value.share).not.toHaveProperty("allowance");
+
+      const upload = seen.find((req) => req.url.endsWith("/api/artifacts"));
+      expect(upload?.auth).toBe(`Bearer ${SHARE_TOKEN}`);
+      expect(seen.filter((req) => req.auth.includes(SHARE_TOKEN)).every((req) => new URL(req.url).pathname.startsWith("/api/artifacts"))).toBe(true);
+
+      const third = await call("extension_preview_web", args);
+      expect(third.value.share.reused).toBe(true);
+      expect(seen.filter((req) => req.url.endsWith("/device/code"))).toHaveLength(1);
+
+      const stored = path.join(path.dirname(credentialsPath()), "share-sign-in.json");
+      expect(fs.statSync(stored).mode & 0o777).toBe(0o600);
+      expect(fs.existsSync(credentialsPath())).toBe(false);
+      expect(listCredentials()).toEqual([]);
+      expect(serverLogins(API).live).toEqual([]);
+
+      const submitted = await call("extension_submit", preflightArgs(dir));
+      expect(submitted.status).toBe("no-login-for-project");
+      expect(seen.filter((req) => req.auth.includes(SHARE_TOKEN)).every((req) => new URL(req.url).pathname.startsWith("/api/artifacts"))).toBe(true);
+
+      for (const answer of [first, second, third, submitted]) expect(JSON.stringify(answer)).not.toContain(SHARE_TOKEN);
+      expect(fs.readFileSync(path.join(dir, ".extension.dev", "shared-previews.json"), "utf8")).not.toContain(SHARE_TOKEN);
+      expect(logged.join("\n")).not.toContain(SHARE_TOKEN);
+    } finally {
+      console.log = keep.log;
+      console.error = keep.error;
+      console.warn = keep.warn;
+      process.stderr.write = keep.write;
+    }
   });
 
   it("says when the directory has no STORE.md, and carries no local half for a submit", async () => {

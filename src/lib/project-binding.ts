@@ -109,6 +109,17 @@ export type CallProject = { args: Args; answeredFor: string | null; note?: strin
  * login (ledger 287). The project an answer was made for leads its value as
  * answeredFor.
  */
+/* @invariant A SHARE OF A BUILT DIST NEVER WAITS ON A PROJECT LOGIN. A
+ * stranger with a dist learned on the fourth call that a share needed a
+ * project, a platform build and an invite (ledger 1727). extension_preview_web
+ * with share:true and a distPath whose folder no stored login is for goes
+ * through with no project and rides the share sign-in, never another
+ * project's login.
+ */
+function sharesBuiltDist(name: string, args: Args): boolean {
+  return name === "extension_preview_web" && args.share === true && text(args.distPath) !== "";
+}
+
 export function bindCallProject(
   name: string,
   args: Args,
@@ -179,6 +190,8 @@ export function bindCallProject(
     }
 
     if (found.state === "unmatched") {
+      if (sharesBuiltDist(name, args)) return { args: { ...args, shareSignInLane: true }, answeredFor: null };
+
       return {
         refused: noLoginForProjectRefusal({ name, callArgs: args, projectPath, named: found.named, defaultLogin: fallback, api }),
       };
@@ -196,6 +209,8 @@ export function bindCallProject(
         note: `Answered for ${origin.project}, from the origin remote of ${dir} (github.com/${origin.owner}/${origin.repo}); ${logins.live.length} logins are stored, so pass project to answer for another.`,
       };
     }
+
+    if (sharesBuiltDist(name, args)) return { args: { ...args, shareSignInLane: true }, answeredFor: null };
 
     const expired = logins.expired ?? [];
     const expiredSaid = expired.length

@@ -26,7 +26,7 @@ export interface DeviceCodeStart {
   createOpenTo?: string;
 }
 
-export type DeviceIntent = "login" | "create" | "create-workspace" | "create-workspace-and-project";
+export type DeviceIntent = "login" | "create" | "create-workspace" | "create-workspace-and-project" | "share";
 
 export const WORKSPACE_AND_PROJECT_KIND = "workspace-and-project-provisioning";
 

@@ -13,7 +13,9 @@ import { PREVIEW_SURFACES, previewLocalPath, previewSharePath, type PreviewLinkO
 import { isGeckoFamily } from "../lib/browser-family";
 import { PROJECT_PATH, REAL_BROWSERS } from "../lib/common-schema";
 import { resolveCredential } from "../lib/credential-source";
-import { requestCredential } from "../lib/credential-scope";
+import { envToken, requestCredential } from "../lib/credential-scope";
+import { resolveApiBase, safeApiBase } from "../lib/login-flow";
+import { clearShareSignIn, readShareSignIn, sharePendingHint, shareSignInStep, type ShareSignIn } from "../lib/share-sign-in";
 import { LOCAL_BUILD_LIMITS, LOCAL_BUILD_ORIGIN, type LocalBuildStart } from "../lib/local-build-server";
 import { LOGIN_STEPS, PROJECT_TOKEN_INPUT } from "../lib/credentials";
 import { readPlatformAllowance, spendNarration, ALLOWANCE_PHRASE } from "../lib/allowance";
@@ -244,19 +246,22 @@ async function buildShare(
   verifyInBrowserTerms: boolean,
   linkOptions: PreviewLinkOptions,
   project?: string,
+  shareToken?: string,
 ): Promise<Record<string, unknown>> {
-  const credential = resolveCredential({ ...(project ? { project } : {}) });
+  const credential = shareToken ? null : resolveCredential({ ...(project ? { project } : {}) });
   const same = local.sameSharedBuild?.(projectPath, distDir, browser) ?? null;
   const result = await local.uploadPreview({
     distDir,
     manifest,
     browser,
-    ...(project ? { token: credential.token } : {}),
-    ref: credential.ref,
+    ...(shareToken ? { token: shareToken, ref: null } : { ...(project ? { token: credential?.token } : {}), ref: credential?.ref ?? null }),
   });
 
   if (!result.ok) {
     const isAuth = result.error.name === "PreviewAuthError";
+    const signInGone = Boolean(shareToken) && /\(401\)/.test(result.error.message);
+
+    if (signInGone) clearShareSignIn();
 
     return {
       requested: true,
@@ -277,6 +282,7 @@ async function buildShare(
             loginHint: LOGIN_STEPS,
           }
         : {}),
+      ...(signInGone ? { loginHint: "The platform refused this machine's share sign-in, so it was removed; call this again to sign in for sharing." } : {}),
     };
   }
 
@@ -327,7 +333,7 @@ async function buildShare(
     ...engineFacts(browser, linkOptions.engine ?? "chromium", same),
     ...(themeEditor ? { themeEditorUrl: themeEditor } : {}),
     ...(result.data.leftOut.secrets.length ? { leftOut: result.data.leftOut } : {}),
-    ...(counted ? { allowance: spendNarration({ what: "This share upload", body: result.body }) } : {}),
+    ...(counted && !shareToken ? { allowance: spendNarration({ what: "This share upload", body: result.body }) } : {}),
     ...verdict,
     ...(verdict.browserLoadable === true ? {} : { ...(zipCheck ? { browserCheck: zipCheck } : {}), ...(pageRead ? { pageCheck: pageRead } : {}) }),
     record: {
@@ -504,10 +510,60 @@ async function servedLocally(
   });
 }
 
+function usesShareSignIn(args: PreviewWebArgs): boolean {
+  if (text(args.project) || requestCredential() || envToken()) return false;
+
+  return args.shareSignInLane === true || !resolveCredential({}).token;
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+async function shareSignInFirst(args: PreviewWebArgs): Promise<string | ShareSignIn> {
+  const api = safeApiBase(resolveApiBase(undefined), undefined);
+
+  if (!api.ok) {
+    return envelope({ ok: false, command: COMMAND, status: "share-sign-in-failed", error: { code: "E_AUTH_FAILED", message: api.message } });
+  }
+
+  const step = await shareSignInStep({ apiBase: api.base, ...(text(args.deviceCode) ? { deviceCode: text(args.deviceCode) } : {}) });
+
+  if (step.state === "signed-in") return step.signIn;
+
+  if (step.state === "pending") {
+    return envelope({
+      ok: true,
+      command: COMMAND,
+      status: "authorization-pending",
+      value: {
+        deviceCode: step.deviceCode,
+        ...(step.userCode ? { userCode: step.userCode } : {}),
+        ...(step.approveAt ? { verificationUriComplete: step.approveAt } : {}),
+        ...(step.expiresAt ? { expiresAt: step.expiresAt } : {}),
+        signIn: "share",
+      },
+      hint: sharePendingHint(step, `call ${COMMAND} again with the same arguments`),
+    });
+  }
+
+  return envelope({
+    ok: false,
+    command: COMMAND,
+    status: "share-sign-in-failed",
+    error: {
+      code: "E_AUTH_FAILED",
+      message: `The share sign-in did not complete: ${step.message.replace(/\.?$/, ".")} Nothing was uploaded.`,
+      hint: `Call ${COMMAND} again with the same arguments and no deviceCode to start a fresh sign-in.`,
+    },
+    value: { signIn: "share", ...(step.code ? { platformCode: step.code } : {}) },
+  });
+}
+
 export const schema = {
   name: "extension_preview_web",
   description:
-    "Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
+    "Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing, on any account's sign-in. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -558,6 +614,10 @@ export const schema = {
         type: "string",
         description: `Page the link opens on: ${PREVIEW_SURFACES.join(", ")}.`,
       },
+      deviceCode: {
+        type: "string",
+        description: "share: resume a share sign-in with the deviceCode its first answer gave.",
+      },
       share: {
         type: "boolean",
         default: false,
@@ -581,6 +641,8 @@ interface PreviewWebArgs {
   share?: boolean;
   surface?: string;
   project?: string;
+  deviceCode?: string;
+  shareSignInLane?: boolean;
 }
 
 export async function handler(args: PreviewWebArgs): Promise<string> {
@@ -636,6 +698,16 @@ export async function previewWebWith(args: PreviewWebArgs, local: PreviewWebLoca
       },
       value: { stage: "resolve-dist" },
     });
+  }
+
+  const sharesSignedIn = Boolean(args.share) && usesShareSignIn(args);
+  let shareSignIn = sharesSignedIn ? readShareSignIn() : null;
+
+  if (sharesSignedIn && !shareSignIn) {
+    const signedIn = await shareSignInFirst(args);
+    if (typeof signedIn === "string") return signedIn;
+
+    shareSignIn = signedIn;
   }
 
   const hostBase = host ? host.base : null;
@@ -766,6 +838,7 @@ export async function previewWebWith(args: PreviewWebArgs, local: PreviewWebLoca
       args.probe !== false,
       shareLinkOptions(links.options, args.surface, result.surfaces as string[]),
       args.project,
+      shareSignIn?.token,
     );
     result.share = share;
 

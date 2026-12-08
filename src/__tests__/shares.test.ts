@@ -9,6 +9,7 @@ import * as sharesTool from "../tools/shares";
 import { forwardable } from "../lib/hosted-forwarder";
 import { parseArtifactRef } from "../lib/artifacts-api";
 import { recordSharedPreview, sharedPreviewsPath } from "../lib/share-record";
+import { writeShareSignIn } from "../lib/share-sign-in";
 
 import type { ToolModule } from "../lib/tool-dispatch";
 
@@ -72,6 +73,31 @@ describe("extension_shares", () => {
     else process.env.XDG_CONFIG_HOME = origXdg;
     if (origAppData === undefined) delete process.env.APPDATA;
     else process.env.APPDATA = origAppData;
+  });
+
+  it("1727: lists and revokes with the share sign-in when no project login is held, sending no project header", async () => {
+    const MINE = `gen_${"a".repeat(32)}`;
+    delete process.env.EXTENSION_DEV_TOKEN;
+    writeShareSignIn("https://www.extension.dev", { token: "share.sig", expiresAt: Math.floor(Date.now() / 1000) + 3600, tokenKind: "share", login: "stranger" });
+    const sent: Array<{ url: string; method: string; headers: Headers }> = [];
+    global.fetch = (async (input: string, init?: RequestInit) => {
+      sent.push({ url: String(input), method: init?.method ?? "GET", headers: new Headers(init?.headers) });
+
+      return init?.method === "DELETE"
+        ? new Response(JSON.stringify({ artifactId: MINE, revoked: true }), { status: 200 })
+        : new Response(JSON.stringify({ artifacts: [{ artifactId: MINE, live: true, previewUrl: `https://preview.extension.dev/?preview=${MINE}` }], count: 1 }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const listed = JSON.parse(await handler({ action: "list" }));
+    const revoked = JSON.parse(await handler({ action: "revoke", url: `https://preview.extension.dev/?preview=${MINE}` }));
+
+    expect(listed.ok).toBe(true);
+    expect(listed.value.signIn).toBe("share");
+    expect(listed.value.shares.map((row: { artifactId: string }) => row.artifactId)).toEqual([MINE]);
+    expect(revoked.status).toBe("revoked");
+    expect(sent.map((req) => `${req.method} ${new URL(req.url).pathname}`)).toEqual(["GET /api/artifacts", `DELETE /api/artifacts/${MINE}`]);
+    expect(sent.every((req) => req.headers.get("authorization") === "Bearer share.sig" && !req.headers.has("x-extensiondev-project"))).toBe(true);
+    expect(JSON.stringify([listed, revoked])).not.toContain("share.sig");
   });
 
   it("names the tool and defaults to listing", () => {

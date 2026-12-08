@@ -10,6 +10,8 @@ import { API_BASE, PROJECT_PATH } from "../lib/common-schema";
 import { appendWarnings } from "../lib/envelope-warnings";
 import { DEVICE_WAIT_MAX_SECONDS, deviceWaitDescription } from "../lib/device-wait";
 import { envelope } from "../lib/envelope";
+import { resolveApiBase, safeApiBase } from "../lib/login-flow";
+import { clearShareSignIn, readShareSignIn, sharePendingHint, shareSignInStep } from "../lib/share-sign-in";
 import { loginToProject, loginToProjects, loginToWorkspace } from "./login";
 import { LOGIN_LIFETIMES, readLoginLifetime } from "../lib/login-lifetime";
 import { WORKSPACE_WILDCARD } from "../lib/project-batch";
@@ -51,6 +53,10 @@ export const schema = {
         type: "string",
         description: "login: resume token.",
       },
+      share: {
+        type: "boolean",
+        description: "login: a share sign-in, any account and no project, that only shares built dists; logout: clear it.",
+      },
       lifetime: {
         type: "string",
         enum: [...LOGIN_LIFETIMES],
@@ -68,6 +74,50 @@ export const schema = {
     required: [],
   },
 };
+
+async function shareSignIn(action: string, deviceCode: string | undefined, api: string | undefined): Promise<string> {
+  if (action === "logout") {
+    const cleared = clearShareSignIn(api);
+
+    return envelope({ ok: true, command: "extension_auth", status: cleared ? "logged-out" : "not-logged-in", value: { signIn: "share", cleared } });
+  }
+
+  const held = readShareSignIn(api);
+
+  if (held && !deviceCode) {
+    return envelope({ ok: true, command: "extension_auth", status: "logged-in", value: { signIn: "share", login: held.login, expiresAt: held.expiresAt } });
+  }
+
+  const apiCheck = safeApiBase(resolveApiBase(api), api);
+
+  if (!apiCheck.ok) {
+    return envelope({ ok: false, command: "extension_auth", status: "login-failed", error: { code: "E_AUTH_FAILED", message: apiCheck.message } });
+  }
+
+  const step = await shareSignInStep({ apiBase: apiCheck.base, ...(deviceCode ? { deviceCode } : {}) });
+
+  if (step.state === "signed-in") {
+    return envelope({
+      ok: true,
+      command: "extension_auth",
+      status: "logged-in",
+      value: { signIn: "share", login: step.signIn.login, expiresAt: step.signIn.expiresAt },
+      hint: "extension_preview_web share:true with a distPath now shares a built extension with no project.",
+    });
+  }
+
+  if (step.state === "pending") {
+    return envelope({
+      ok: true,
+      command: "extension_auth",
+      status: "authorization-pending",
+      value: { signIn: "share", deviceCode: step.deviceCode, ...(step.userCode ? { userCode: step.userCode } : {}), ...(step.approveAt ? { verificationUriComplete: step.approveAt } : {}), ...(step.expiresAt ? { expiresAt: step.expiresAt } : {}) },
+      hint: sharePendingHint(step, "call extension_auth_login (action: login, share: true) again"),
+    });
+  }
+
+  return envelope({ ok: false, command: "extension_auth", status: "login-failed", error: { code: "E_AUTH_FAILED", message: `The share sign-in did not complete: ${step.message}` }, value: { signIn: "share" } });
+}
 
 function listMisuse(message: string): string {
   return envelope({
@@ -87,6 +137,7 @@ export async function handler(args: {
   deviceCode?: string;
   waitSeconds?: unknown;
   lifetime?: unknown;
+  share?: boolean;
   api?: string;
 }): Promise<string> {
   const action = args.action ?? "status";
@@ -117,6 +168,8 @@ export async function handler(args: {
       `projects is a login input: action '${action}' does not take a list. Use project to name one login, or call once per project.`,
     );
   }
+
+  if (args.share === true && (action === "login" || action === "logout")) return shareSignIn(action, args.deviceCode, args.api);
 
   if (action === "logout") return clearLocalCredentials(args.project, args.api);
 
