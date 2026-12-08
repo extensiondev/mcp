@@ -1147,6 +1147,16 @@ describe("wave-2 swarm lies stay fixed", () => {
     expect(result.value.runtimeErrors).toHaveLength(1);
     expect(result.value.runtimeErrors[0]).toContain("boom");
 
+    writeReady(project, "chrome", { status: "ready", pid: process.pid, runtime: "attached", cdpPort: 9222, browser: "chrome", startedAt: "2026-12-08T15:00:00.000Z" });
+    writeLogs(project, "chrome", [
+      { v: 1, level: "error", context: "background", timestamp: Date.parse("2026-12-08T14:59:59.000Z"), messageParts: ["WebSocket is already in CLOSING or CLOSED state."], runId: "r1" },
+      { v: 1, level: "error", context: "background", timestamp: Date.parse("2026-12-08T15:00:02.000Z"), messageParts: ["Uncaught Error: boom after start"], runId: "r1" },
+    ]);
+
+    const scoped = JSON.parse(await waitTool.handler({ projectPath: project, browser: "chrome" }));
+
+    expect(scoped.value.runtimeErrors).toEqual(["Uncaught Error: boom after start"]);
+
     targets.mockRestore();
     expect(result.warnings.join(" ")).toContain("throwing at runtime");
   });

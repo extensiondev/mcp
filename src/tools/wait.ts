@@ -392,7 +392,8 @@ export async function handler(args: {
 
         const reloadedMs = unattached.recovery?.outcome === "attached" ? Date.parse(unattached.recovery.reloadedAt) : Number.NaN;
         const recovered = Number.isFinite(reloadedMs);
-        const runtimeErrors = recentErrorLogs(args.projectPath, browser, 3, {}, recovered ? { fromMs: reloadedMs } : {});
+        const startedMs = Date.parse(String(contract.startedAt ?? ""));
+        const runtimeErrors = recentErrorLogs(args.projectPath, browser, 3, {}, recovered ? { fromMs: reloadedMs } : Number.isFinite(startedMs) ? { fromMs: startedMs } : {});
         const beforeRecovery = recovered ? recentErrorLogs(args.projectPath, browser, 3, {}, { beforeMs: reloadedMs }) : [];
         const guestCheck = await verifyGuestLoaded(args.projectPath, browser);
         const signingFrame = await safariSigningFrame(args.projectPath, browser);

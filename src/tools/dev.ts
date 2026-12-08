@@ -729,6 +729,7 @@ export async function handler(
       readiness ? newTabNoteFor(args.projectPath, browser, args.startingUrl) : null,
       markerWarning,
       idleWarning,
+      runtimeErrorsWarning(readiness?.ready),
     ],
     hint: args.noBrowser
       ? "Build-only session (noBrowser: true): no browser will launch, so no runtime will ever attach. extension_wait returns as soon as the first compile lands (compiled: true, browserAttached: false) instead of waiting out its budget; do not wait for a browser. The control verbs (storage/reload/open/dom_snapshot/eval) need a live browser and will not work against this session. When you are done, call extension_stop to shut down the dev server."
@@ -821,6 +822,29 @@ async function awaitReadyAndFirstLogs(projectPath: string, browser: string, budg
         ? ({ safari: safariRead as SafariEnableValue, hint: typeof ready.hint === "string" ? ready.hint : "" } satisfies SafariEnableRead)
         : null,
   };
+}
+
+/* @invariant AN ERROR IN THE READY CONTRACT IS EXPLAINED WHERE IT IS
+ * ANSWERED. extension_dev answered ready.runtimeErrors ["WebSocket is already
+ * in CLOSING or CLOSED state."] under status started, with a hint that the
+ * session is ready and no warning, because the warning extension_wait writes
+ * for it was dropped with the rest of that answer (ledger 1775). Lines logged
+ * before the session started are left out of runtimeErrors; the ones kept
+ * get a warning that says where they come from, what reads them in full and,
+ * for the closed-socket line the dev engine's own control socket can log,
+ * when it changes nothing.
+ */
+const CLOSED_SOCKET = /WebSocket is already in CLOSING or CLOSED state/;
+
+export function runtimeErrorsWarning(ready: Record<string, unknown> | undefined): string | null {
+  const errors = Array.isArray(ready?.runtimeErrors) ? ready.runtimeErrors.map(String) : [];
+  if (errors.length === 0) return null;
+
+  const socket = errors.some((line) => CLOSED_SOCKET.test(line))
+    ? ' "WebSocket is already in CLOSING or CLOSED state." is what Chrome logs when code sends on a socket that is closing, and the dev engine\'s control socket in the background can log it while the extension reloads; if the extension opens no WebSocket of its own, that line is the engine\'s and changes nothing.'
+    : "";
+
+  return `ready.runtimeErrors holds ${errors.length} error line${errors.length === 1 ? "" : "s"} the browser logged for this extension since the session started; extension_logs_read with level: "error" shows each with its context and url.${socket}`;
 }
 
 function engineGone(child: { exitCode: number | null; signalCode: NodeJS.Signals | null }): boolean {

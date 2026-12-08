@@ -304,6 +304,20 @@ describe("extension_dev relays the engine's attach diagnosis instead of a generi
   }, 15_000);
 });
 
+describe("1775: extension_dev explains the runtime errors its ready contract carries", () => {
+  it("warns with where each line comes from and when the closed-socket line changes nothing", async () => {
+    const project = tmpProject();
+    waitAnswer = () => JSON.stringify({ ok: true, status: "ready", value: { compiled: true, browserAttached: true, runtimeErrors: ["WebSocket is already in CLOSING or CLOSED state."] }, warnings: ["Compiled and attached, but the extension is throwing at runtime"] });
+
+    const result = JSON.parse(await dev.handler({ projectPath: project }));
+
+    expect(result).toMatchObject({ ok: true, status: "started", value: { ready: { status: "ready", runtimeErrors: ["WebSocket is already in CLOSING or CLOSED state."] } } });
+    expect(result.warnings).toContain(
+      'ready.runtimeErrors holds 1 error line the browser logged for this extension since the session started; extension_logs_read with level: "error" shows each with its context and url. "WebSocket is already in CLOSING or CLOSED state." is what Chrome logs when code sends on a socket that is closing, and the dev engine\'s control socket in the background can log it while the extension reloads; if the extension opens no WebSocket of its own, that line is the engine\'s and changes nothing.',
+    );
+  }, 15_000);
+});
+
 describe("extension_dev relays the legs this server read when the engine stamps no diagnosis", () => {
   it("answers compiled-not-attached with the failed leg and the fresh-profile relaunch, and calls the kept control port by design", async () => {
     const project = tmpProject();
