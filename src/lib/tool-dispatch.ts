@@ -51,7 +51,7 @@ import { markListStale, reloadedWarning, serverStamp, staleEnvelope, type Server
 import { markStaleLocal, noLocalCarryReason, predatedChecks, predatesCheckEnvelope, type HeldLocal } from "./stale-local";
 import { answeredAs } from "./submit-action-safety";
 import { bulkDeleteRefusal } from "./bulk-delete";
-import { TOOL_RENAMES, TOOL_TWINS, acceptedSchema, movedReadSentence, renamedSentence, twinArgs } from "./tool-twins";
+import { TOOL_RENAMES, TOOL_TWINS, acceptedSchema, answersUnlistedAction, movedReadSentence, renamedSentence, twinArgs } from "./tool-twins";
 import { withComposedRefusals } from "./composed-refusal";
 import { annotate, frameText, framedWithImages, refusedFrame, toolResultFrame, wireFrame, withImages, withStructuredContent } from "./tool-frames";
 import { attachTrack } from "./track-url";
@@ -429,7 +429,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
     if ("refused" in bound) return refusedAct(bound.refused, pinned.args);
 
     const normalizedArgs = bound.args;
-    const argumentIssues = validateToolInput(acceptedSchema(name, tool.schema.inputSchema), normalizedArgs);
+    const argumentIssues = validateToolInput(acceptedSchema(name, tool.schema.inputSchema), normalizedArgs).filter((issue) => issue.path !== "action" || !answersUnlistedAction(name, normalizedArgs.action));
     const issues = argumentIssues.some((issue) => issue.path === "projectPath")
       ? argumentIssues
       : [...argumentIssues, ...projectFolderIssues(name, tool.schema.inputSchema, normalizedArgs)];

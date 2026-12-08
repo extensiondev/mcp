@@ -131,7 +131,7 @@ Rebuild, recheck or configure builds on extension.dev, or set up channels; exten
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `action` | "rebuild" \| "recheck" \| "configure" \| "create-channel" \| "configure-channel" \| "delete-channel" | yes |  | rebuild; recheck: rerun integrity; configure: buildSettings; create-, configure-channel; delete-channel: console only. |
+| `action` | "rebuild" \| "recheck" \| "configure" \| "create-channel" \| "configure-channel" | yes |  | rebuild; recheck: rerun integrity; configure: buildSettings; create-, configure-channel. No delete here: a workspace owner deletes a channel in the console, project settings, Channels. |
 | `buildId` | string | no |  | Commit sha, never the build number. rebuild: the commit to build (default the branch head); required for recheck. |
 | `buildEnv` | "staging" \| "production" | no |  | rebuild: staging (default, Preview) or production (Stable, stores). |
 | `buildSettings` | object | no |  | configure: per-browser changes, e.g. { firefox: { buildCommand: 'pnpm build' } }. |

@@ -569,6 +569,22 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     expect(refused.body.error.hint).toContain('call extension_builds_act {action: "rebuild"} with the same arguments');
   });
 
+  it("1783: lists no delete-channel on the act tool, says where a channel is deleted, and still passes a caller that sends it on to the lane", async () => {
+    const client = await connected(ALL);
+    const { tools: listed } = await client.listTools();
+    const action = (listed.find((tool) => tool.name === "extension_builds_act")!.inputSchema.properties as Record<string, { enum: string[]; description: string }>).action;
+
+    expect(action.enum).toEqual(["rebuild", "recheck", "configure", "create-channel", "configure-channel"]);
+    expect(action.description).toContain("a workspace owner deletes a channel in the console, project settings, Channels");
+
+    const sent = await call(client, "extension_builds_act", { action: "delete-channel", channel: "beta" });
+    const unknown = await call(client, "extension_builds_act", { action: "drop-channel", channel: "beta" });
+
+    expect(sent.body.status).not.toBe("invalid-arguments");
+    expect(unknown.body).toMatchObject({ status: "invalid-arguments", error: { code: "E_INPUT_VALIDATION" } });
+    expect(unknown.body.error.message).not.toContain("delete-channel");
+  });
+
   const spiedDispatch = (answer: string) => {
     const ran = vi.fn(async () => answer);
     const parents = new Set(["extension_auth", "extension_storage", "extension_element", "extension_browsers", "extension_approvals", "extension_workspace", "extension_submit"]);

@@ -18,8 +18,8 @@ export const schema = {
     properties: {
       action: {
         type: "string",
-        enum: ["rebuild", "recheck", "configure", "create-channel", "configure-channel", "delete-channel"],
-        description: "rebuild; recheck: rerun integrity; configure: buildSettings; create-, configure-channel; delete-channel: console only.",
+        enum: ["rebuild", "recheck", "configure", "create-channel", "configure-channel"],
+        description: "rebuild; recheck: rerun integrity; configure: buildSettings; create-, configure-channel. No delete here: a workspace owner deletes a channel in the console, project settings, Channels.",
       },
       buildId: {
         type: "string",

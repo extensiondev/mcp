@@ -391,6 +391,23 @@ export function acceptedSchema(name: string, schema: Record<string, unknown>): R
   return { ...schema, properties: { ...properties, action: { ...action, enum: [...action.enum, ...moved.filter((read) => !action.enum!.includes(read))] } } };
 }
 
+/* @invariant A TOOL LISTS ONLY THE ACTS IT CAN RUN, AND STILL ANSWERS THE
+ * ONES IT ONCE LISTED (ledger 1783). extension_builds_act listed
+ * delete-channel, which the lane refuses E_CONSOLE_ONLY on every call
+ * because a delete stays in the console (ruling 2026-10-23), so an agent
+ * planned around an act that could never run. The enum no longer carries it
+ * and the action's description says where a channel is deleted; a caller
+ * that still sends it passes validation, so it gets the lane's console page,
+ * and no refusal lists it among the values to pass.
+ */
+const UNLISTED_ACTIONS: Record<string, readonly string[]> = {
+  extension_builds_act: ["delete-channel"],
+};
+
+export function answersUnlistedAction(name: string, action: unknown): boolean {
+  return typeof action === "string" && (UNLISTED_ACTIONS[name] ?? []).includes(action);
+}
+
 /* @invariant AN ANSWER NAMES ONLY TOOLS ITS READER SERVES. The hosted lane
  * runs the newest kernel, so its answers name the read and write twins, but
  * a forwarder released before the split (11.3.0 and older) lists none of
