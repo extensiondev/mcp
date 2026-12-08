@@ -97,6 +97,31 @@ export function toolTitle(name: string): string {
   return TOOL_TITLES[name] ?? name;
 }
 
+/* @invariant CLAUDE CODE LOADS THE ENTRY TOOLS UPFRONT AND ASKS A PERSON
+ * BEFORE EVERY ACT THAT SHIPS. Claude Code defers MCP tools behind its tool
+ * search and reads two keys from a listed tool's `_meta`:
+ * `anthropic/alwaysLoad` keeps a tool in context from the first turn, and
+ * `anthropic/requiresUserInteraction` shows the permission prompt on every
+ * call, in auto and bypass modes too, with no "don't ask again". The entry
+ * tools are the two an agent starts from (a new extension, a running one);
+ * each upfront tool costs context, so the list stays this short. The acts
+ * that ship are the three that send a build to people (a store submit, a
+ * published build link, a release promote); each still asks the owner's
+ * approval on extension.dev as well. Other clients ignore both keys.
+ */
+export const ALWAYS_LOAD_TOOLS: readonly string[] = ["extension_create", "extension_dev"];
+
+export const USER_INTERACTION_TOOLS: readonly string[] = ["extension_submit", "extension_publish", "extension_release_promote"];
+
+export function toolMeta(name: string): { _meta?: Record<string, true> } {
+  const meta: Record<string, true> = {
+    ...(ALWAYS_LOAD_TOOLS.includes(name) ? { "anthropic/alwaysLoad": true as const } : {}),
+    ...(USER_INTERACTION_TOOLS.includes(name) ? { "anthropic/requiresUserInteraction": true as const } : {}),
+  };
+
+  return Object.keys(meta).length ? { _meta: meta } : {};
+}
+
 /* @invariant A TOOL THAT ACTS ON OR READS A LIVE SESSION SAYS SO HERE, ONCE.
  * `liveSession` is what the dispatcher reads to answer E_SESSION_STARTING
  * before the handler runs, while the dev session the call names exists and

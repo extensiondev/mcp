@@ -34,6 +34,7 @@ import {
   runsOnPlatform,
   type ServerOptions,
   type ToolAnnotations,
+  toolMeta,
   toolTitle,
 } from "./tool-policy";
 import { withCallApi } from "./origins";
@@ -149,6 +150,7 @@ export function listedToolEntry(tool: ListedTool): {
   inputSchema: Record<string, unknown>;
   outputSchema: Record<string, unknown>;
   annotations: ToolAnnotations & { title: string };
+  _meta?: Record<string, true>;
 } {
   const title = tool.title ?? toolTitle(tool.name);
   const hints = tool.annotations ?? TOOL_POLICY[tool.name]?.annotations ?? {
@@ -158,7 +160,7 @@ export function listedToolEntry(tool: ListedTool): {
     openWorldHint: false,
   };
 
-  return { name: tool.name, title, description: tool.description, inputSchema: tool.inputSchema, outputSchema: tool.outputSchema ?? ENVELOPE_OUTPUT_SCHEMA, annotations: { title, ...hints } };
+  return { name: tool.name, title, description: tool.description, inputSchema: tool.inputSchema, outputSchema: tool.outputSchema ?? ENVELOPE_OUTPUT_SCHEMA, annotations: { title, ...hints }, ...toolMeta(tool.name) };
 }
 
 function isFenced(text: string): boolean {

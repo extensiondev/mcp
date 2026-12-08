@@ -93,6 +93,21 @@ describe("the tool policy table", () => {
   });
 
   it("marks a read of the person's own extension.dev account as closed-world, and leaves the public docs and template search open", async () => expect(Object.fromEntries((await (await connected({ features: ["local", "platform"], noShip: false })).listTools()).tools.map((tool) => [tool.name, tool.annotations?.openWorldHint]))).toMatchObject({ extension_auth_read: false, extension_workspace_read: false, extension_builds_read: false, extension_release_read: false, extension_approvals_read: false, extension_shares_read: false, extension_submission_read: false, extension_docs_search: true, extension_templates_read: true }));
+
+  it("lists the two entry tools for Claude Code to load upfront and asks a person on every call of the three acts that ship, and no other tool carries either key", async () => {
+    const listed = (await (await connected({ features: ["local", "platform", "extras"], noShip: false })).listTools()).tools;
+    const meta = Object.fromEntries(listed.filter((tool) => tool._meta).map((tool) => [tool.name, tool._meta]));
+
+    expect(meta).toEqual({
+      extension_create: { "anthropic/alwaysLoad": true },
+      extension_dev: { "anthropic/alwaysLoad": true },
+      extension_submit: { "anthropic/requiresUserInteraction": true },
+      extension_publish: { "anthropic/requiresUserInteraction": true },
+      extension_release_promote: { "anthropic/requiresUserInteraction": true },
+    });
+
+    for (const name of ["extension_submit", "extension_publish", "extension_release_promote"]) expect(TOOL_POLICY[name]!.ships, name).toBeDefined();
+  });
 });
 
 describe("resolveServerOptions", () => {
