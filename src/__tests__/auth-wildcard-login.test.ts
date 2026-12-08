@@ -238,6 +238,28 @@ describe("extension_auth login to every project of a workspace with projects: \"
     expect(new Set(listCredentials().map((login) => login.key))).toEqual(new Set([`${API} acme/*`]));
   });
 
+  it("1788: polling the same deviceCode again after the workspace login answers that login, without a new approval", async () => {
+    const list = ["alpha", "beta"];
+    const h = harness({
+      token: [
+        { status: 200, body: { token: "member-login-token", tokenKind: "member", workspaceSlug: "acme", projectSlugs: list, expiresAt: 1_900_000_000, ttlSeconds: 604800, tokens: list.map((slug) => entry(slug)) } },
+        { status: 400, body: { error: "expired_token" } },
+      ],
+    });
+    await run({ action: "login", workspace: "acme", projects: "*", deviceCode: "replayed-code" });
+    const text = await handler({ action: "login", workspace: "acme", projects: "*", deviceCode: "replayed-code" } as never);
+    const again = JSON.parse(text);
+
+    expect(again.ok).toBe(true);
+    expect(again.status).toBe("logged-in");
+    expect(again.value).toMatchObject({ workspaceSlug: "acme", projects: "*", codeAlreadyUsed: true });
+    expect(again.value.logins).toEqual([{ project: "acme/*", workspaceSlug: "acme", kind: "member", projects: ["acme/alpha", "acme/beta"], expiresAt: new Date(1_900_000_000 * 1000).toISOString() }]);
+    expect(again.hint).toContain("Nothing needs approving");
+    expect(text).not.toContain("member-login-token");
+    expect(h.to("/api/cli/device/token")).toHaveLength(1);
+    expect(h.to("/api/cli/device/code")).toHaveLength(0);
+  });
+
   it("stores one login per project when the platform answers only tokens[], the shape before member logins", async () => {
     const h = harness({ token: [tokens(["alpha", "beta", "gamma", "delta"])] });
     const text = await handler({ action: "login", workspace: "acme", projects: "*", deviceCode: "dev-code" } as never);

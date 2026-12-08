@@ -43,16 +43,20 @@ import {
   parseWorkspaceSlug,
 } from "../lib/project-batch";
 import { consoleBase } from "../lib/registry";
-import { isMemberLogin, isProjectRef, memberLabel, memberProjects, workspaceOfBareProject } from "../lib/credentials";
+import { isMemberLogin, isProjectRef, memberLabel, memberProjects, workspaceOfBareProject, type StoredCredentials } from "../lib/credentials";
 import { followProjectMove, followSentence, readProjectMove } from "../lib/project-move";
 import { DEFAULT_LOGIN_LIFETIME, deviceLifetimeFor, type LoginLifetime } from "../lib/login-lifetime";
 import { forgetPendingLogin, pendingLogin, rememberPendingLogin } from "../lib/pending-logins";
+import { redeemedLogins, rememberRedeemedCode } from "../lib/redeemed-codes";
 import { projectPresence, sameSlugElsewhere } from "./auth-local";
 
 import type { ProjectPresence } from "../lib/project-on-server";
 
 const FIRST_CALL_BUDGET_MS = 8_000;
 const RESUME_BUDGET_MS = 22_000;
+
+const DEAD_CODE_HINT =
+  'This is the device code, not a stored login. extension_auth_read (action: "status") lists the logins this machine holds; start a new login only for a project it does not list.';
 
 const LIFETIME_WORDS: Record<LoginLifetime, string> = { hour: "1 hour", day: "1 day", week: "7 days" };
 
@@ -109,6 +113,47 @@ function success(creds: {
         : "extension_publish can now use the stored token."
     } The login ${endsSentence(expiresAt)} and stops working by itself then.`,
   });
+}
+
+function loginRef(creds: StoredCredentials): string {
+  return isMemberLogin(creds) ? memberLabel(creds) : `${creds.workspaceSlug}/${creds.projectSlug}`.toLowerCase();
+}
+
+function isoOf(seconds: number | undefined): string | null {
+  return seconds ? new Date(seconds * 1000).toISOString() : null;
+}
+
+function replayedLogin(
+  replay: { at: string; logins: StoredCredentials[] },
+  value: Record<string, unknown>,
+): string {
+  const logins = replay.logins.map((creds) => ({
+    project: loginRef(creds),
+    workspaceSlug: creds.workspaceSlug,
+    ...(isMemberLogin(creds)
+      ? { kind: "member", projects: memberProjects(creds).map((project) => `${creds.workspaceSlug}/${project}`) }
+      : { projectSlug: creds.projectSlug }),
+    expiresAt: isoOf(creds.expiresAt),
+  }));
+
+  return envelope({
+    ok: true,
+    command: "extension_auth",
+    status: "logged-in",
+    value: { ...value, logins, codeAlreadyUsed: true },
+    hint: `This deviceCode already completed its login ${localMoment(replay.at)}, and the login it stored is still on this machine: ${logins.map((login) => login.project).join(", ")}. Nothing needs approving and no new login is needed; carry on with the task. The login ${endsSentence(logins[0]?.expiresAt)}.`,
+  });
+}
+
+function redeemedSuccess(
+  apiBase: string,
+  deviceCode: string,
+  scope: string,
+  creds: { workspaceSlug: string; projectSlug: string; expiresAt: number },
+): string {
+  rememberRedeemedCode(apiBase, deviceCode, { scope, refs: [`${creds.workspaceSlug}/${creds.projectSlug}`] });
+
+  return success(creds);
 }
 
 function pending(
@@ -269,6 +314,7 @@ function pollRefusal(
       expiredSentence("extension_auth_login (action: login)", "The device code expired, and an approval given after that is dropped.", " and the same project"),
       "login-expired",
       "E_AUTH_EXPIRED",
+      { hint: DEAD_CODE_HINT },
     );
   }
 
@@ -343,6 +389,14 @@ export async function loginToProject(args: {
   }
 
   const apiBase = apiCheck.base;
+  const scope = `project:${project.toLowerCase()}`;
+  const replay = args.deviceCode ? redeemedLogins(apiBase, args.deviceCode, scope) : null;
+
+  if (replay?.logins[0]) {
+    const [creds] = replay.logins;
+
+    return replayedLogin(replay, { workspaceSlug: creds.workspaceSlug, projectSlug: creds.projectSlug, expiresAt: isoOf(creds.expiresAt) });
+  }
 
   let config;
 
@@ -375,7 +429,7 @@ export async function loginToProject(args: {
       forgetPendingLogin(apiBase, project, deviceCode);
     }
 
-    if (poll.ok) return success(poll.creds);
+    if (poll.ok) return redeemedSuccess(apiBase, deviceCode, scope, poll.creds);
 
     const refused = pollRefusal(poll, { apiBase, project });
     if (refused) return refused;
@@ -402,7 +456,7 @@ export async function loginToProject(args: {
       forgetPendingLogin(apiBase, project, held.deviceCode);
     }
 
-    if (poll.ok) return success(poll.creds);
+    if (poll.ok) return redeemedSuccess(apiBase, held.deviceCode, scope, poll.creds);
 
     if (poll.reason === "pending") {
       return pending({ ...held, waitSeconds: args.waitSeconds }, undefined, wait);
@@ -446,7 +500,7 @@ export async function loginToProject(args: {
   });
 
   if (poll.ok || poll.reason !== "pending") forgetCodeExpiry(start.deviceCode);
-  if (poll.ok) return success(poll.creds);
+  if (poll.ok) return redeemedSuccess(apiBase, start.deviceCode, scope, poll.creds);
 
   const refused = pollRefusal(poll, { apiBase, project });
   if (refused) return refused;
@@ -522,6 +576,7 @@ function batchRefusal(
       "The device code expired or was already spent. Run extension_auth_login (action: login) again with the same projects to restart.",
       "login-expired",
       "E_AUTH_EXPIRED",
+      { hint: DEAD_CODE_HINT },
     );
   }
 
@@ -608,6 +663,10 @@ export async function loginToProjects(args: {
   }
 
   const apiBase = apiCheck.base;
+  const scope = `projects:${[...projects].map((ref) => ref.toLowerCase()).sort().join(",")}`;
+  const replay = args.deviceCode ? redeemedLogins(apiBase, args.deviceCode, scope) : null;
+
+  if (replay) return replayedLogin(replay, { workspaceSlug: parsed.batch.workspace });
 
   let config;
 
@@ -731,6 +790,7 @@ export async function loginToProjects(args: {
       ? new Date(creds.expiresAt * 1000).toISOString()
       : null,
   }));
+  rememberRedeemedCode(apiBase, deviceCode, { scope, refs: logins.map((login) => login.project) });
 
   return envelope({
     ok: true,
@@ -806,6 +866,10 @@ export async function loginToWorkspace(args: {
   }
 
   const apiBase = apiCheck.base;
+  const scope = `workspace:${workspace}`;
+  const replay = args.deviceCode ? redeemedLogins(apiBase, args.deviceCode, scope) : null;
+
+  if (replay) return replayedLogin(replay, { workspaceSlug: workspace, projects: WORKSPACE_WILDCARD });
 
   let config;
 
@@ -914,6 +978,7 @@ export async function loginToWorkspace(args: {
   const member = stored.find((creds) => isMemberLogin(creds));
 
   if (member) {
+    rememberRedeemedCode(apiBase, deviceCode, { scope, refs: [memberLabel(member)] });
     const projects = memberProjects(member);
     const expiresAt = member.expiresAt ? new Date(member.expiresAt * 1000).toISOString() : null;
 
@@ -939,6 +1004,7 @@ export async function loginToWorkspace(args: {
       ? new Date(creds.expiresAt * 1000).toISOString()
       : null,
   }));
+  rememberRedeemedCode(apiBase, deviceCode, { scope, refs: logins.map((login) => login.project) });
 
   return envelope({
     ok: true,

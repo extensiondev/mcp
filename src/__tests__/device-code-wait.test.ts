@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readCredentials } from "../lib/credentials";
+import { clearCredentials, readCredentials } from "../lib/credentials";
 import { codeDeadlineSentence, localizedStamps, resumeWaitSentence, waitRanOutSentence } from "../lib/device-wait";
 import { registerKernelHooks } from "../lib/kernel-hooks";
 import { rememberPendingCreate } from "../lib/pending-creates";
@@ -282,6 +282,30 @@ describe("extension_auth login waits inside the call (ledger 292)", () => {
     expect(out.status).toBe("login-expired");
     expect(out.error.message).toContain("a new code is needed");
     expect(out.error.message).toContain("without deviceCode");
+  });
+
+  it("1788: a deviceCode polled again after it logged in answers the same login, never expired, and never a token", async () => {
+    const h = platform({ token: [LOGIN_TOKEN, EXPIRED] });
+    const first = await login({ deviceCode: "dev-code" });
+    const stored = readCredentials({ project: PROJECT, api: API });
+    const text = await loginToProject({ project: PROJECT, deviceCode: "dev-code" } as never);
+    const again = JSON.parse(text);
+
+    expect(first.status).toBe("logged-in");
+    expect(again.status).toBe("logged-in");
+    expect(again.value).toMatchObject({ workspaceSlug: "acme", projectSlug: "ghost-app", codeAlreadyUsed: true, expiresAt: first.value.expiresAt });
+    expect(again.hint).toContain("already completed its login");
+    expect(again.hint).toContain("Nothing needs approving");
+    expect(text).not.toContain("project-token");
+    expect(h.tokenPolls()).toBe(1);
+    expect(readCredentials({ project: PROJECT, api: API })).toEqual(stored);
+
+    clearCredentials({ project: PROJECT, api: API });
+    const gone = await login({ deviceCode: "dev-code" });
+
+    expect(gone.status).toBe("login-expired");
+    expect(gone.hint).toContain("extension_auth_read");
+    expect(gone.hint).not.toContain("The stored login expired");
   });
 
   it("1359: names the code's expiry in the machine's local time with its offset, never UTC", async () => {
