@@ -272,6 +272,7 @@ export interface NavigateOptions {
   reloadRetried?: boolean;
   foreground?: boolean;
   reloadPopupWindow?: boolean;
+  reload?: boolean;
 }
 
 const SETTLE_POLL_MS = 6000;
@@ -339,9 +340,60 @@ function reloadedInPlace(raw: string, url: string, tabId: number): string {
   if (frame?.ok !== true) return raw;
 
   patchValue(frame, { created: false, reused: true, reloaded: true });
-  addWarning(frame, `Tab ${tabId} already showed ${url}, so it was reloaded in place instead of opening a second tab; newTab: true opens a second tab on purpose.`);
+  addWarning(frame, startedOverWarning(`Tab ${tabId}`, url));
 
   return actFrameJson(frame);
+}
+
+function startedOverWarning(tab: string, url: string): string {
+  return `${tab} already showed ${url}, so it was reloaded in place instead of opening a second tab: the page started over and lost the state earlier input built. foreground: true alone raises it without a reload; newTab: true opens a second tab on purpose.`;
+}
+
+function keptInPlaceHint(tab: string, url: string): string {
+  return `${tab} already showed ${url}, so it was brought forward as it is and not reloaded: the page keeps its state. reload: true reloads it in place.`;
+}
+
+async function raisedInPlace(
+  cdp: CDPClient,
+  port: number,
+  projectPath: string,
+  browser: string,
+  url: string,
+  target: { id: unknown; url?: unknown; title?: unknown },
+): Promise<string> {
+  const id = String(target.id);
+  const headless = sessionIsHeadless(projectPath, browser);
+  const foreground = confirmWindowRaised(await bringTabForward(cdp, id), { headless, browserPid: sessionBrowserPid(projectPath, browser) });
+
+  if (foreground.activated) rememberForeground(id);
+
+  rememberExtensionTarget(id, String(target.url ?? ""));
+
+  const stale = staleSince(projectPath, browser, await pageLoadedAtMs(port, id));
+  const view = await readTabView(cdp, id);
+
+  return envelope({
+    ok: true,
+    command: "extension_open",
+    status: "raised",
+    value: {
+      navigated: url,
+      reused: true,
+      reloaded: false,
+      target: { targetId: id, title: target.title, url: String(target.url ?? "") },
+      ...view,
+      headless,
+      foreground,
+      ...(stale ? { predatesRebuild: true } : {}),
+    },
+    hint: `${foregroundSentence(foreground, headless)} ${keptInPlaceHint(`Tab ${id}`, url)}`,
+    warnings: [
+      stale
+        ? `The tab loaded at ${stale.loadedAt}, before the last rebuild at ${stale.compiledAt}, so it still runs the code from before that rebuild. Call extension_open again with reload: true to reload it in place with the new code.`
+        : null,
+      foreground.activated ? null : foregroundSentence(foreground, headless),
+    ],
+  });
 }
 
 function noSessionAnswer(projectPath: string, browser: string, need: string): string {
@@ -385,6 +437,23 @@ export async function navigateToUrl(
 
   if (!isChromiumFamily(browser)) {
     const shown = options.newTab !== true && isGeckoFamily(browser) ? await bridgeTabShowing(projectPath, browser, url, timeout) : null;
+
+    if (shown && options.foreground === true && options.reload !== true) {
+      const kept = envelope({
+        ok: true,
+        command: "extension_open",
+        status: "raised",
+        value: { navigated: url, created: false, reused: true, reloaded: false, tabId: shown.tabId },
+        hint: keptInPlaceHint(`Tab ${shown.tabId}`, url),
+      });
+
+      return withSessionHeadless(
+        await withNavigatedTabForward(kept, { projectPath, browser, headless: sessionIsHeadless(projectPath, browser), timeout }, shown.tabId),
+        projectPath,
+        browser,
+      );
+    }
+
     const navigated = shown
       ? reloadedInPlace(await navigateToUrlViaBridge(projectPath, browser, url, timeout, schema.name, { tab: shown.tabId }), url, shown.tabId)
       : await navigateToUrlViaBridge(projectPath, browser, url, timeout, schema.name, {
@@ -466,6 +535,20 @@ export async function navigateToUrl(
       const loadedMs = await pageLoadedAtMs(resolved.port, String(popupWindow.id));
 
       return popupWindowLeftOpen(url, popupWindow, sessionIsHeadless(projectPath, browser), staleSince(projectPath, browser, loadedMs));
+    }
+
+    /* @invariant foreground: true RAISES A TAB THAT ALREADY SHOWS THE URL; IT
+     * DOES NOT RELOAD IT. A popup document driven in a tab was reloaded by
+     * extension_open { url, foreground: true }, so the state the earlier
+     * input had built was gone and nothing in the call asked for a reload
+     * (ledger 1693). With foreground and without reload: true, that tab is
+     * brought forward as it is and answered reloaded: false; a tab loaded
+     * before the last rebuild says so and names reload: true, as the
+     * person's popup does (ledger 1583). Without foreground the same-url
+     * reload of ledger 433 stands, and its answer says the page started over.
+     */
+    if (sameUrl && options.foreground === true && options.reload !== true) {
+      return await raisedInPlace(cdp, resolved.port, projectPath, browser, url, sameUrl);
     }
 
     const reusable =
@@ -674,6 +757,7 @@ export async function navigateToUrl(
         `It is a CDP target id, NOT a chrome.tabs id: do not pass it as \`tab\`. If you need a numeric tab id, call extension_dom_snapshot with listTabs: true.${ 
         viewSentence ? ` ${viewSentence}` : ""}`,
       warnings: [
+        sameUrl ? startedOverWarning(`Tab ${settled.id}`, url) : null,
         unreadableNote,
         foreground && !foreground.activated ? foregroundSentence(foreground, headless) : null,
         newTabNoteFor(projectPath, browser, url, settled.url),
@@ -1341,7 +1425,7 @@ export const schema = {
         type: "boolean",
         default: false,
         description:
-          "devtools: reload the inspected tab; popup or url: reload the toolbar popup the person opened.",
+          "devtools: reload the inspected tab; popup or url: reload the toolbar popup the person opened, or a tab foreground: true would only raise.",
       },
       url: {
         type: "string",
@@ -1888,6 +1972,7 @@ async function openOnce(args: OpenArgs): Promise<string> {
       foreground: args.foreground === true,
       newTab: args.newTab === true,
       reloadPopupWindow: args.reload === true,
+      reload: args.reload === true,
     });
 
     return args.foreground === true ? withForegroundRefusal(opened, args.projectPath, browser, args.tab) : opened;

@@ -1823,7 +1823,7 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "devtools: reload the inspected tab; popup or url: reload the toolbar popup the person opened."
+          "description": "devtools: reload the inspected tab; popup or url: reload the toolbar popup the person opened, or a tab foreground: true would only raise."
         },
         {
           "name": "url",

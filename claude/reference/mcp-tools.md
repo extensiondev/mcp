@@ -425,7 +425,7 @@ Open what a user opens in a running session: a surface, a url, a toolbar click, 
 | `menuItemId` | string | no |  | action: replay contextMenus.onClicked for this item instead of the toolbar click (Chromium debug port). |
 | `panel` | string | no |  | devtools: panel title. |
 | `waitMs` | number | no |  | devtools: ms to wait (default 15000). |
-| `reload` | boolean | no | `false` | devtools: reload the inspected tab; popup or url: reload the toolbar popup the person opened. |
+| `reload` | boolean | no | `false` | devtools: reload the inspected tab; popup or url: reload the toolbar popup the person opened, or a tab foreground: true would only raise. |
 | `url` | string | no |  | Url to open (a path resolves to the extension). |
 | `foreground` | boolean | no | `false` | Raise the tab (with toolbarClick: the window, before the click); only for a page the person must act on. |
 | `newTab` | boolean | no | `false` | New tab even if one shows the url or the popup. |

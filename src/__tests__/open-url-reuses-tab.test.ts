@@ -177,6 +177,26 @@ describe("433: extension_open reloads a tab that already shows the url instead o
     expect(warnings).toContain("this server cannot read whether a tab holds it");
   });
 
+  it("1693: foreground raises the tab already showing the url without reloading it, reload: true still reloads, and a reload says the page started over", async () => {
+    cdpTargets = [{ id: "site", type: "page", url: SITE, title: "Site" }];
+    const dir = project();
+
+    const raised = JSON.parse(await open.handler({ projectPath: dir, url: SITE, foreground: true }));
+
+    expect(raised.ok).toBe(true);
+    expect(raised.status).toBe("raised");
+    expect(raised.value).toMatchObject({ reused: true, reloaded: false, target: { targetId: "site" } });
+    expect(raised.value.foreground.requested).toBe(true);
+    expect(raised.hint).toContain("not reloaded");
+    expect(navigations).toEqual([]);
+
+    const reloaded = JSON.parse(await open.handler({ projectPath: dir, url: SITE, foreground: true, reload: true }));
+
+    expect(reloaded.value.reloaded).toBe(true);
+    expect(navigations).toEqual([{ id: "site", url: SITE }]);
+    expect(reloaded.warnings.join(" ")).toContain("the page started over");
+  });
+
   it("names the reuse rule and the newTab switch in the schema", () => {
     expect((open.schema.inputSchema.properties as Record<string, { description: string }>).newTab.description).toContain("even if one shows the url");
   });
