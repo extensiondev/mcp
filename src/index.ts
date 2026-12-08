@@ -106,8 +106,16 @@ export const CHROME_STORE_GOAL = [
   "7. Every step above runs through extension.dev, and no answer carries a secret.",
 ];
 
+/* @invariant A BARE START SAYS THE PLATFORM TOOLS EXIST, ARE OFF HERE, AND
+ * WHO TURNS THEM ON. Ledger 1733: the line said "starting this server with
+ * --features=local,platform lists" them, which reads as a setup tip, so an
+ * agent asked to put a project on extension.dev spent two tool searches and
+ * two docs searches before it concluded the tools were off, then tried to
+ * edit the MCP config itself. The line states the fact, the exact change in
+ * args or env, and that the person makes it and reconnects.
+ */
 const PLATFORM_OFF =
-  "When the ask is to share, publish, deploy, distribute, release or ship an extension, send it to testers, get a link to it, or put it in a store, starting this server with --features=local,platform lists the extension.dev tools for it (a link per build with a download and a run command for each browser, release channels and store submission); a zip the person asks for is built as said above.";
+  "When the ask is to share, publish, deploy, distribute, release or ship an extension, send it to testers, get a link to it, or put it in a store, the extension.dev tools for it (a link per build with a download and a run command for each browser, release channels and store submission) exist, but this server was started without them, so no tool search lists them: ask the person to add --features=local,platform to this server's args in their MCP config (or EXTENSION_DEV_FEATURES=local,platform to its env) and reconnect it (/mcp in Claude Code), then carry on; a zip the person asks for is built as said above.";
 
 const THEME_ROUTE = ", and a theme manifest then goes to extension_theme_verify, which reads the colors Chromium paints";
 

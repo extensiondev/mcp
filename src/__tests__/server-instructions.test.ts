@@ -134,7 +134,7 @@ describe("the instructions say what the tools do", () => {
 
     const share = lines.find((line) => line.startsWith("When the ask is to share")) ?? "";
 
-    expect(share).toMatch(/--features=local,platform lists the extension\.dev tools for it .*; a zip the person asks for is built as said above\.$/);
+    expect(share).toMatch(/the extension\.dev tools for it .* exist, but this server was started without them.*; a zip the person asks for is built as said above\.$/);
     expect(lines.indexOf(share)).toBeGreaterThan(2);
     expect(platform).not.toContain("a zip the person asks for");
     expect(platform).toContain("extension_build output stays on the person's machine: its dist folder and zip are not a share, a send, a test with someone or a submission;");
@@ -189,8 +189,17 @@ describe("every share, publish or store intent names extension.dev as a fact, no
     const sentence = text.split("\n").find((line) => line.includes("--features=local,platform")) ?? "";
 
     expect(sentence).toMatch(new RegExp(`\\b${word}\\b`));
-    expect(sentence).toMatch(/--features=local,platform lists the extension\.dev tools for it/);
+    expect(sentence).toMatch(/the extension\.dev tools for it .* exist, but this server was started without them/);
     expect(text).not.toContain("extension_publish");
+  });
+
+  it("1733: a bare start says the platform tools exist but are off, that no tool search lists them, and the one change the person makes", () => {
+    const sentence = serverInstructions().split("\n").find((line) => line.startsWith("When the ask is to share")) ?? "";
+
+    expect(sentence).toContain("exist, but this server was started without them, so no tool search lists them");
+    expect(sentence).toContain("ask the person to add --features=local,platform to this server's args in their MCP config (or EXTENSION_DEV_FEATURES=local,platform to its env) and reconnect it (/mcp in Claude Code)");
+    expect(sentence).not.toMatch(/starting this server with --features/);
+    expect(serverInstructions({ features: ["local", "platform"], noShip: false })).not.toContain("was started without them");
   });
 
   it.each([
