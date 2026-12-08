@@ -260,6 +260,26 @@ describe("a token-scoped tool under an expired login names the expiry and starts
     expect(seen.urls).toEqual([]);
   });
 
+  it("1781: counts the other expired and live logins of the workspace instead of naming each one", async () => {
+    if (process.platform === "win32") return;
+
+    login("old-one", EXPIRED_AT);
+    login("old-two", EXPIRED_AT);
+    const out = JSON.parse(await builds({ action: "list", project: "acme/gadget" }));
+
+    expect(out.error.code).toBe("E_AUTH_REQUIRED");
+    expect(out.error.message).toContain("3 other stored logins in acme are expired; if acme/gadget is one of them under a new name");
+    expect(out.error.message).toContain('extension_auth_login {action: "login", project: "acme/gadget"}');
+    expect(out.error.message).not.toMatch(/acme\/(widget|old-one|old-two)|expired at/);
+
+    login("rebeccat", NOW + 1200);
+    login("sam", NOW + 1200);
+    const expired = JSON.parse(await submit({ action: "preflight", project: "acme/widget", browsers: ["chrome"] }));
+
+    expect(expired.value.nextStep.say).toContain("The 2 live logins for acme read only their own projects, so none is sent here.");
+    expect(expired.value.nextStep.say).not.toMatch(/acme\/(rebeccat|sam)/);
+  });
+
   it("extension_auth status reports the expired login and never starts a device flow", async () => {
     if (process.platform === "win32") return;
 

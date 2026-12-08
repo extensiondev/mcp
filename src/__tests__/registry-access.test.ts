@@ -353,6 +353,19 @@ describe("private projects", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it("1781: counts several logins stored for the workspace instead of naming each", async () => {
+    writeCredentials({ ...STORED, projectSlug: "gadget", projectId: "prj_gadget", token: "gadget-token" });
+    const fetchImpl = vi.fn(async () => jsonResponse({ error: "unauthorized", reason: "missing-token" }, 401));
+    const res = await fetchRegistryJson("https://registry.extension.land/acme/other/_extension-dev/channels.json", fetchImpl as any, {
+      ref: { workspace: "acme", project: "other" },
+      tokens: new RegistryAccessTokens({ fetchImpl: fetchImpl as any }),
+    });
+    const detail = (res as { loginNeeded?: string }).loginNeeded ?? "";
+
+    expect(detail).toContain("and the 2 logins stored for acme do not read it, so run");
+    expect(detail).not.toMatch(/acme\/(widget|gadget)/);
+  });
+
   it("leaves the old behavior untouched when no ref is given", async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({}, 401));
     const res = await fetchRegistryJson(URL_UNDER_TEST, fetchImpl as any);

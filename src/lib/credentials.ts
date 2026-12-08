@@ -819,13 +819,22 @@ export function loginStep(project?: string): string {
   return `Run extension_auth_login (action: login${project ? `, project: "${project}"` : ""}).`;
 }
 
+/* @invariant A LOGIN REFUSAL NAMES THE LOGIN THIS CALL NEEDS AND ONLY COUNTS
+ * THE OTHERS (ledger 1781). Every refusal for one project listed each expired
+ * login of its workspace with its time, four of them on every call of a walk
+ * on 2026-12-08, none the project asked and none the agent could act on. One
+ * expired login is still named, since it may be this project under its old
+ * slug (ledger 1183); several are a count, and extension_auth_read lists them.
+ */
 export function noStoredLoginHint(project: string, expired: ExpiredLogin[] = []): string {
   if (expired.length && !requestCredential()) {
-    const named = expired.map((login) => `${login.project} expired at ${localMoment(login.expiresAt)}`).join("; ");
-
     const [workspace = ""] = project.split("/");
+    const others =
+      expired.length === 1
+        ? `In its workspace the stored login for ${expired[0]!.project} expired at ${localMoment(expired[0]!.expiresAt)}; if ${project} is that project`
+        : `${expired.length} other stored logins in ${workspace} are expired; if ${project} is one of them`;
 
-    return `No stored login for ${project}. In its workspace the stored login${expired.length === 1 ? "" : "s"} for ${named}; if ${project} is ${expired.length === 1 ? "that project" : "one of them"} under a new name, the same call renews it. Run extension_auth_login {action: "login", project: "${project}"} either way, or extension_auth_login {action: "login", workspace: "${workspace}", projects: "*"} to sign in to every project of ${workspace} at once.`;
+    return `No stored login for ${project}. ${others} under a new name, the same call renews it. Run extension_auth_login {action: "login", project: "${project}"} either way, or extension_auth_login {action: "login", workspace: "${workspace}", projects: "*"} to sign in to every project of ${workspace} at once.`;
   }
 
   if (requestCredential()) {

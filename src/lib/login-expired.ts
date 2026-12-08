@@ -154,7 +154,7 @@ export function loginNeededDetail(ref: ProjectSlugs, api?: string): string {
       ? ""
       : held.length === 1
         ? `, and the login stored for ${workspace} (${held[0]}) does not read it`
-        : `, and the ${held.length} logins stored for ${workspace} (${held.join(", ")}) do not read it`;
+        : `, and the ${held.length} logins stored for ${workspace} do not read it`;
   const env = envToken();
   const claims = env ? readTokenClaims(env) : null;
   const envNote = claims && !claimsCover(claims, ref) ? ` (EXTENSION_DEV_TOKEN names ${claims.workspace}/${claims.project} and was not sent)` : "";
@@ -172,7 +172,9 @@ function liveLoginsElsewhere(expired: ExpiredLogin, api?: string): string {
   const live = workspaceLogins(workspace, api).filter((project) => project !== expired.project);
   if (live.length === 0) return "";
 
-  return ` The live login${live.length === 1 ? "" : "s"} for ${live.join(", ")} ${live.length === 1 ? "reads" : "read"} only ${live.length === 1 ? "its own project" : "their own projects"}, so none is sent here.`;
+  return live.length === 1
+    ? ` The live login for ${live[0]} reads only its own project, so none is sent here.`
+    : ` The ${live.length} live logins for ${workspace} read only their own projects, so none is sent here.`;
 }
 
 export function workspaceLoginOf(workspace: string): WorkspaceLoginCall {
