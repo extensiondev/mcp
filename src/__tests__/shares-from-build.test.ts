@@ -197,6 +197,20 @@ describe("extension_shares create shares a platform build as a public link", () 
     expect(out.hint).toContain("extension_shares");
   });
 
+  it("1734: shares a build whose package the platform names by its workspace subdomain page", async () => {
+    if (process.platform === "win32") return;
+
+    login();
+    artifacts[0] = { ...artifacts[0], downloadUrl: "https://acme.extension.dev/widget/builds/603fc8a/chrome.zip" };
+
+    const out = JSON.parse(await shares({ action: "create", buildId: "603fc8a", api: API }));
+
+    expect(out.ok).toBe(true);
+    expect(out.status).toBe("shared");
+    expect(calls.some((call) => new URL(call.url).pathname === ZIP_PATH)).toBe(true);
+    expect(calls.some((call) => new URL(call.url).hostname === "acme.extension.dev")).toBe(false);
+  });
+
   it("refuses a browser the build has no package for, naming the ones it has", async () => {
     if (process.platform === "win32") return;
 

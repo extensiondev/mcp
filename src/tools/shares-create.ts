@@ -63,19 +63,35 @@ function isPackage(row: Row): boolean {
  * the path below <workspace>/<project>/builds/ is kept, and it is read from
  * the registry this server's own reads use.
  */
+/* @invariant A BUILD PAGE ADDRESS IS READ AS THE SAME PACKAGE. On a
+ * platform that serves builds on workspace subdomains the artifact list names
+ * https://<workspace>.<host>/<project>/builds/<id>/<browser>.zip, and the
+ * path above held no workspace, so every share of such a build was refused
+ * as unreadable (ledger 1734). A host whose first label is the workspace and
+ * a path that starts /<project>/builds/ name the registry object
+ * <workspace>/<project>/builds/<id>/<browser>.zip.
+ */
 function packageUrl(api: ProjectApi, downloadUrl: string, apiHint?: string): string | null {
-  let pathname: string;
+  let address: URL;
 
   try {
-    pathname = new URL(downloadUrl).pathname;
+    address = new URL(downloadUrl);
   } catch {
     return null;
   }
 
-  const marker = `/${encodeURIComponent(api.ref.workspace)}/${encodeURIComponent(api.ref.project)}/builds/`;
+  const pathname = address.pathname;
+  const workspace = encodeURIComponent(api.ref.workspace);
+  const project = encodeURIComponent(api.ref.project);
+  const marker = `/${workspace}/${project}/builds/`;
   const at = pathname.toLowerCase().indexOf(marker.toLowerCase());
 
-  return at < 0 ? null : `${registryBase(apiHint)}${pathname.slice(at)}`;
+  if (at >= 0) return `${registryBase(apiHint)}${pathname.slice(at)}`;
+
+  const onSubdomain = address.hostname.toLowerCase().split(".")[0] === api.ref.workspace.toLowerCase();
+  const pagePath = `/${project}/builds/`;
+
+  return onSubdomain && pathname.toLowerCase().startsWith(pagePath.toLowerCase()) ? `${registryBase(apiHint)}/${workspace}${pathname}` : null;
 }
 
 export async function createShareFromBuild(args: {
