@@ -95,11 +95,35 @@ function sourceManifestDeclaresStorage(projectPath: string): { file: string; dec
  * value.items holds what it holds, so a stored key named server or area
  * can no longer collide with the answer's own fields.
  */
+const ENGINE_KEY_PREFIX = "__extjs";
+const PENDING_ERRORS_KEY = "__extjsPendingErrors";
+
 function wholeAreaRead(parsed: any, area: string): void {
   const held = parsed.value;
   const items: Record<string, unknown> = held && typeof held === "object" && !Array.isArray(held) ? held : {};
 
   parsed.value = { area, items };
+}
+
+/* @invariant A KEYED READ SAYS WHETHER THE KEY WAS THERE (ledger 1777).
+ * The engine answers a keyed get with the area's own map, {} for a key that
+ * is not stored, so ok with value {} could not be told from a filtered or a
+ * failed read. value.found says whether the key was there and value.value
+ * holds what it held. The engine never filters a keyed read; its own
+ * __extjs keys come and go as the dev runtime writes and removes them.
+ */
+function keyedRead(parsed: any, area: string, key: string): void {
+  const held = parsed.value;
+  const found = held !== null && typeof held === "object" && !Array.isArray(held) && Object.prototype.hasOwnProperty.call(held, key);
+
+  parsed.value = { area, key, found, value: found ? held[key] : null };
+
+  if (!found && key.startsWith(ENGINE_KEY_PREFIX)) {
+    addWarning(
+      parsed,
+      `"${key}" is one of the dev runtime's own keys, which it writes and removes itself (it removes ${PENDING_ERRORS_KEY} once it has reported the errors parked there), so it was not stored at this read; nothing filtered it. A whole-area read never lists these keys.`,
+    );
+  }
 }
 
 export async function handler(
@@ -204,6 +228,7 @@ export async function handler(
   if (!parsed || typeof parsed !== "object") return raw;
 
   if (args.action === "get" && args.key === undefined && parsed.ok === true) wholeAreaRead(parsed, args.area ?? "local");
+  if (args.action === "get" && args.key !== undefined && parsed.ok === true) keyedRead(parsed, args.area ?? "local", args.key);
 
   if (args.context && args.context !== "background") {
     addWarning(

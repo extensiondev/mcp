@@ -156,6 +156,19 @@ describe("extension_storage reads a set back before calling it set", () => {
     expect(full.value.items).toEqual({ theme: "dark", server: 1 });
     expect(full.value).toEqual({ area: "local", items: { theme: "dark", server: 1 } });
   });
+
+  it("1777: a keyed read names the area and key and says whether it was found", async () => {
+    act.stored = { theme: "dark" };
+    const hit = JSON.parse(await storage.handler({ projectPath: "/p", action: "get", key: "theme", area: "session" }));
+    const miss = JSON.parse(await storage.handler({ projectPath: "/p", action: "get", key: "zz" }));
+    const engineKey = JSON.parse(await storage.handler({ projectPath: "/p", action: "get", key: "__extjsPendingErrors" }));
+
+    expect(hit.value).toEqual({ area: "session", key: "theme", found: true, value: "dark" });
+    expect(miss.value).toEqual({ area: "local", key: "zz", found: false, value: null });
+    expect(miss.warnings ?? []).toEqual([]);
+    expect(engineKey.value.found).toBe(false);
+    expect(engineKey.warnings.join(" ")).toMatch(/dev runtime's own keys.*nothing filtered it/);
+  });
 });
 
 describe("extension_storage keeps every JSON value's type from the call to the store and back", () => {
