@@ -18,6 +18,7 @@ import {
   type ProjectApi,
 } from "../lib/project-api";
 import { fetchRegistryBytes, registryBase } from "../lib/registry";
+import { renderableSurfaces, withSoleSurface } from "../lib/surface-names";
 
 import type { uploadPreview } from "../lib/preview-upload";
 import type { SharedPreviewsFile } from "../lib/share-record";
@@ -167,6 +168,7 @@ export async function createShareFromBuild(args: {
     }
 
     const share = uploaded.data;
+    const previewUrl = withSoleSurface(share.previewUrl, renderableSurfaces(manifest));
 
     return envelope({
       ok: true,
@@ -176,7 +178,7 @@ export async function createShareFromBuild(args: {
         ...value,
         project: `${api.ref.workspace}/${api.ref.project}`,
         artifactId: share.artifactId,
-        previewUrl: share.previewUrl,
+        previewUrl,
         ...(share.zipUrl ? { zipUrl: share.zipUrl } : {}),
         ...(share.revokeUrl ? { revokeUrl: share.revokeUrl } : {}),
         ...(share.expiresAt ? { expiresAt: share.expiresAt } : {}),

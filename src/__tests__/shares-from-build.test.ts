@@ -190,7 +190,7 @@ describe("extension_shares create shares a platform build as a public link", () 
       buildId: "603fc8a",
       browser: "chrome",
       artifactId: ARTIFACT_ID,
-      previewUrl: `http://preview.extension.localhost/?preview=${ARTIFACT_ID}`,
+      previewUrl: `http://preview.extension.localhost/?preview=${ARTIFACT_ID}&surface=popup`,
       serves: "platform-build",
     });
 

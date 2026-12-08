@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { canonicalPreviewSurface } from "@extension.dev/urls/paths";
+import { PREVIEW_SURFACES, canonicalPreviewSurface } from "@extension.dev/urls/paths";
 
 export function canonicalSurfaceName(name: string): string {
   return canonicalPreviewSurface(name) ?? name;
@@ -58,4 +58,33 @@ export function renderableContentScripts(manifest: Record<string, any>, paths: r
   return manifest.content_scripts
     .filter((script: unknown) => script && typeof script === "object")
     .map((script: Record<string, unknown>) => ({ matches: strings(script.matches), js: strings(script.js), css: strings(script.css) }));
+}
+
+/* @invariant A SHARE OF A ONE-PAGE EXTENSION OPENS ON THAT PAGE. A share
+ * with no surface named opened the preview's default tab, so a popup-only
+ * extension landed on a New Tab with its popup closed. Neither www nor the
+ * MCP named a surface; only the preview page wrote one into its own address
+ * once a visitor opened the popup. When the manifest has exactly one page
+ * the preview can open, the share link names it.
+ */
+export function soleLinkSurface(surfaces: readonly string[]): string | undefined {
+  const pages = surfaces.filter((surface) => (PREVIEW_SURFACES as readonly string[]).includes(surface));
+
+  return pages.length === 1 ? pages[0] : undefined;
+}
+
+export function withSoleSurface(previewUrl: string, surfaces: readonly string[]): string {
+  const sole = soleLinkSurface(surfaces);
+  if (!sole) return previewUrl;
+
+  try {
+    const url = new URL(previewUrl);
+    if (url.searchParams.has("surface")) return previewUrl;
+
+    url.searchParams.set("surface", sole);
+
+    return url.toString();
+  } catch {
+    return previewUrl;
+  }
 }

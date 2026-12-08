@@ -7,6 +7,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { withRequestCredential } from "../lib/credential-scope";
+import { soleLinkSurface, withSoleSurface } from "../lib/surface-names";
 import { handler, previewWebWith, schema } from "../tools/preview-web";
 import { PREVIEW_WEB_LOCAL } from "../tools/preview-web-local";
 
@@ -271,10 +272,10 @@ describe("extension_preview_web", () => {
     }
 
     it.each([
-      { browser: "chrome", surface: undefined, engine: "chromium", landed: null },
-      { browser: "firefox", surface: "sidebar", engine: "firefox", landed: "side-panel" },
-      { browser: "edge", surface: "popup", engine: "chromium", landed: "popup" },
-    ])("names engine $engine and surface $landed on both links for a $browser build asking for $surface", async ({ browser, surface, engine, landed }) => {
+      { browser: "chrome", surface: undefined, engine: "chromium", landed: null, opens: "popup" },
+      { browser: "firefox", surface: "sidebar", engine: "firefox", landed: "side-panel", opens: "side-panel" },
+      { browser: "edge", surface: "popup", engine: "chromium", landed: "popup", opens: "popup" },
+    ])("names engine $engine and surface $landed on the local link, and $opens on the share, for a $browser build asking for $surface", async ({ browser, surface, engine, landed, opens }) => {
       const local = linkLocal();
       const out = JSON.parse(
         await withRequestCredential(
@@ -291,8 +292,16 @@ describe("extension_preview_web", () => {
       expect(shared.origin).toBe("https://preview.extension.dev");
       expect(shared.searchParams.get("preview")).toBe("gen_link");
       expect(shared.searchParams.get("engine")).toBe(engine);
-      expect(shared.searchParams.get("surface")).toBe(landed);
+      expect(shared.searchParams.get("surface")).toBe(opens);
       expect(local.recordSharedPreview).toHaveBeenCalledWith("/work/widget", expect.objectContaining({ previewUrl: out.value.share.previewUrl }));
+    });
+
+    it("opens a share on the extension's one page and names none when it has several", () => {
+      expect(soleLinkSurface(["popup", "background-worker"])).toBe("popup");
+      expect(soleLinkSurface(["popup", "options"])).toBeUndefined();
+      expect(soleLinkSurface(["background-worker"])).toBeUndefined();
+      expect(withSoleSurface("https://preview.extension.dev/?preview=gen_x&engine=firefox", ["popup"])).toBe("https://preview.extension.dev/?preview=gen_x&engine=firefox&surface=popup");
+      expect(withSoleSurface("https://preview.extension.dev/?preview=gen_x&surface=options", ["popup"])).toBe("https://preview.extension.dev/?preview=gen_x&surface=options");
     });
 
     it("1709: names the engine a share serves, says a brave build previews on generic Chromium, and names an earlier share of the same files", async () => {
@@ -1102,7 +1111,7 @@ describe("extension_preview_web", () => {
           await handler({ projectPath: dir, build: false, distPath: dir, share: true }),
         );
         expect(out.value.share.ok).toBe(true);
-        expect(out.value.share.previewUrl).toBe(`${uploaded.previewUrl}&engine=chromium`);
+        expect(out.value.share.previewUrl).toBe(`${uploaded.previewUrl}&engine=chromium&surface=popup`);
         expect(out.value.share.browserLoadable).toBe(false);
         expect(out.value.share.browserCheck.finalUrl).toBe(signed);
         expect(out.value.share.browserCheck.finalStatus).toBe(200);
@@ -1252,7 +1261,7 @@ describe("extension_preview_web", () => {
         );
         expect(out.value.share.ok).toBe(true);
         expect(out.value.share.previewUrl).toBe(
-          "https://preview.extension.dev/?preview=gen_abc123&engine=chromium",
+          "https://preview.extension.dev/?preview=gen_abc123&engine=chromium&surface=popup",
         );
 
         expect(out.value.share).not.toHaveProperty("serves");
@@ -1319,7 +1328,7 @@ describe("extension_preview_web", () => {
         expect(out.status).toBe("shared");
         expect(out.value.share.ok).toBe(true);
         expect(out.value.share.previewUrl).toBe(
-          "https://preview.extension.dev/?preview=gen_abc123&engine=chromium",
+          "https://preview.extension.dev/?preview=gen_abc123&engine=chromium&surface=popup",
         );
 
         expect(out.value).not.toHaveProperty("hostReachable");
@@ -1416,7 +1425,7 @@ describe("extension_preview_web", () => {
         expect(afterFirst.shares).toHaveLength(1);
         expect(afterFirst.shares[0]).toMatchObject({
           artifactId: "gen_share1",
-          previewUrl: "https://preview.extension.dev/?preview=gen_share1&engine=chromium",
+          previewUrl: "https://preview.extension.dev/?preview=gen_share1&engine=chromium&surface=popup",
           revokeUrl: "https://www.extension.dev/api/artifacts/gen_share1",
           expiresAt: "2026-08-23T00:00:00.000Z",
           name: MANIFEST.name,

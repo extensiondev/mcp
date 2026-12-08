@@ -25,7 +25,7 @@ import {
   templatesOrigin,
 } from "../lib/platform-hold";
 import { PREVIEW_WEB_LOCAL } from "./preview-web-local";
-import { renderableContentScripts, renderableSurfaces } from "../lib/surface-names";
+import { renderableContentScripts, renderableSurfaces, soleLinkSurface } from "../lib/surface-names";
 import { dropTrailing } from "../lib/linear-text";
 import { jsonReadFailure } from "../lib/manifest-path";
 import { THEME_EDITOR_NOTE, carriesTheme, themeEditorUrl } from "../lib/theme-editor-link";
@@ -213,6 +213,12 @@ function engineFacts(browser: string, engine: string, same: SameSharedBuild | nu
         }),
     ...(same ? { sameBuildAs: same } : {}),
   };
+}
+
+function shareLinkOptions(options: PreviewLinkOptions, asked: string | undefined, surfaces: string[]): PreviewLinkOptions {
+  const sole = asked === undefined ? soleLinkSurface(surfaces) : undefined;
+
+  return sole ? { ...options, surface: sole as PreviewLinkOptions["surface"] } : options;
 }
 
 function sharedPreviewUrl(previewUrl: string, artifactId: string, options: PreviewLinkOptions): string {
@@ -758,7 +764,7 @@ export async function previewWebWith(args: PreviewWebArgs, local: PreviewWebLoca
       manifest,
       browser,
       args.probe !== false,
-      links.options,
+      shareLinkOptions(links.options, args.surface, result.surfaces as string[]),
       args.project,
     );
     result.share = share;
