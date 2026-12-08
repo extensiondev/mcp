@@ -276,7 +276,7 @@ Click or fill one element by CSS selector, or send trusted mouse and key input t
 | `modifiers` | array of "Alt" \| "Control" \| "Meta" \| "Shift" | no |  | Modifiers held during the input. |
 | `deltaX` | number | no |  | scroll: CSS pixels, positive right. |
 | `deltaY` | number | no |  | scroll: CSS pixels, positive down. |
-| `context` | "popup" \| "options" \| "side-panel" \| "newtab" \| "devtools" \| "history" \| "bookmarks" | no |  | An open surface (extension_open first). |
+| `context` | "popup" \| "options" \| "side-panel" \| "newtab" \| "devtools" \| "history" \| "bookmarks" \| "content" \| "page" | no |  | An open surface (extension_open first); content or page: a web page's tab, by url or the one open. |
 | `url` | string | no |  | A web page's tab by url. |
 | `targetId` | string | no |  | Page targetId (extension_open, listTargets); wins over url. |
 | `handle` | string | no |  | value.handle of an extension_element_read answer: its page and selector; a changed page answers E_TARGET_STALE. |
@@ -292,7 +292,7 @@ Read one element's text by CSS selector, or wait until it is visible, in a surfa
 | `projectPath` | string | yes |  | Project root of an extension_dev, extension_start or hand-run CLI session. |
 | `action` | "text" \| "wait" | no | `"text"` | text: the element's text; wait: until it is visible. |
 | `selector` | string | no |  | CSS selector of exactly one element. |
-| `context` | "popup" \| "options" \| "side-panel" \| "newtab" \| "devtools" \| "history" \| "bookmarks" | no |  | An open surface (extension_open first). |
+| `context` | "popup" \| "options" \| "side-panel" \| "newtab" \| "devtools" \| "history" \| "bookmarks" \| "content" \| "page" | no |  | An open surface (extension_open first); content or page: a web page's tab, by url or the one open. |
 | `url` | string | no |  | A web page's tab by url. |
 | `targetId` | string | no |  | Page targetId (extension_open, listTargets); wins over url. |
 | `browser` | string | no |  | Session browser if several run. |

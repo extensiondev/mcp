@@ -552,6 +552,31 @@ describe("extension_element picks its target the way extension_eval and extensio
     expect(closed.hint).toContain("is targetId reg: pass that targetId to read it");
   });
 
+  it("1774: context content and page pick a web page's tab, by url or the one open, and name the tab when several are", async () => {
+    const p = project(MV3);
+    const wiki: Target = { id: "wiki", type: "page", url: "https://en.wikipedia.org/wiki/Browser_extension", title: "Wiki" };
+    const news: Target = { id: "news", type: "page", url: "https://news.example.org/", title: "News" };
+    pageAnswer = () => ({ matches: 1, element: button, text: "Browser extension", truncated: false });
+    const read = async (extra: Record<string, unknown>) => JSON.parse(await element.handler({ projectPath: p.dir, action: "text", selector: "#firstHeading", browser: "chrome", ...extra }));
+    const schemaContext = element.schema.inputSchema.properties.context as { enum: string[] };
+
+    expect(schemaContext.enum).toEqual(expect.arrayContaining(["content", "page"]));
+
+    cdpTargets = [wiki, { id: "pop", type: "page", url: `chrome-extension://${p.id}/popup.html`, title: "Popup" }];
+    const only = await read({ context: "content" });
+
+    expect(only.value.target).toEqual({ targetId: "wiki", url: wiki.url });
+    expect(only.warnings.join(" ")).toContain(`the one web page open, ${wiki.url}`);
+
+    cdpTargets = [wiki, news];
+    expect((await read({ context: "content", url: "wikipedia" })).value.target).toEqual({ targetId: "wiki", url: wiki.url });
+
+    const several = await read({ context: "page" });
+
+    expect(several).toMatchObject({ ok: false, status: "bad-request", value: { openPages: [{ targetId: "wiki", url: wiki.url }, { targetId: "news", url: news.url }] } });
+    expect(several.error.message).toBe('context: "page" needs the tab named when 2 web pages are open: pass url (a substring or * glob of its address) or targetId.');
+  });
+
   it("1769: history, bookmarks and newtab resolve the tab that keeps the browser url while it shows this extension's override", async () => {
     const p = project({ ...MV3, chrome_url_overrides: { history: "history.html", bookmarks: "bookmarks.html", newtab: "newtab.html" } });
     const web: Target = { id: "web", type: "page", url: "https://example.com/", title: "Example" };

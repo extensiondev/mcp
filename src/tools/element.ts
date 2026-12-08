@@ -60,8 +60,8 @@ export const schema = {
       deltaY: { type: "number", description: "scroll: CSS pixels, positive down." },
       context: {
         type: "string",
-        enum: [...EXTENSION_PAGE_CONTEXTS],
-        description: "An open surface (extension_open first).",
+        enum: [...EXTENSION_PAGE_CONTEXTS, "content", "page"],
+        description: "An open surface (extension_open first); content or page: a web page's tab, by url or the one open.",
       },
       url: { type: "string", description: "A web page's tab by url." },
       targetId: TARGET_ID_PROPERTY,

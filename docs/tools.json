@@ -1172,9 +1172,9 @@
         },
         {
           "name": "context",
-          "type": "\"popup\" | \"options\" | \"side-panel\" | \"newtab\" | \"devtools\" | \"history\" | \"bookmarks\"",
+          "type": "\"popup\" | \"options\" | \"side-panel\" | \"newtab\" | \"devtools\" | \"history\" | \"bookmarks\" | \"content\" | \"page\"",
           "required": false,
-          "description": "An open surface (extension_open first)."
+          "description": "An open surface (extension_open first); content or page: a web page's tab, by url or the one open."
         },
         {
           "name": "url",
@@ -1242,9 +1242,9 @@
         },
         {
           "name": "context",
-          "type": "\"popup\" | \"options\" | \"side-panel\" | \"newtab\" | \"devtools\" | \"history\" | \"bookmarks\"",
+          "type": "\"popup\" | \"options\" | \"side-panel\" | \"newtab\" | \"devtools\" | \"history\" | \"bookmarks\" | \"content\" | \"page\"",
           "required": false,
-          "description": "An open surface (extension_open first)."
+          "description": "An open surface (extension_open first); content or page: a web page's tab, by url or the one open."
         },
         {
           "name": "url",

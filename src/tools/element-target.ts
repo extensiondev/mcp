@@ -198,23 +198,46 @@ function targetsUnreadable(why: string): string {
   });
 }
 
+/* @invariant context: "content" AND "page" NAME A WEB PAGE'S TAB FOR THE
+ * ELEMENT TOOLS. A content script's isolated world shares the page's DOM and
+ * only splits JavaScript globals, which an element read or act never touches,
+ * so both names pick the same tab: the one url names, else the one web page
+ * open. The element tools refused "content" though dom_snapshot, eval and
+ * logs_read accept it (ledger 1774).
+ */
+async function pickWebPage(port: number, context: string): Promise<Picked | string> {
+  let pages: Array<{ targetId: string; url: string }>;
+
+  try {
+    pages = (await listPageTargets(port)).filter((t) => /^(https?|file):/i.test(t.url));
+  } catch (err) {
+    return targetsUnreadable(err instanceof Error ? err.message : String(err));
+  }
+
+  const only = pages.length === 1 ? pages[0]! : null;
+  if (only) return { target: pageRef(only), where: `${only.url} (targetId ${only.targetId})`, warnings: [`No url was passed, so this used the one web page open, ${only.url}.`] };
+
+  return refuse({
+    status: "bad-request",
+    error: {
+      code: "E_BAD_REQUEST",
+      name: "BadRequest",
+      message: `context: "${context}" needs the tab named when ${pages.length === 0 ? "no web page is open" : `${pages.length} web pages are open`}: pass url (a substring or * glob of its address) or targetId.`,
+    },
+    ...(pages.length ? { value: { openPages: pages.map(pageRef) } } : {}),
+    hint: pages.length ? "Pass the url of one of value.openPages, or its targetId." : "Open the page first with extension_open (url), then call the same tool again.",
+  });
+}
+
 export async function pickTargetFor(port: number, args: TargetArgs, browser: string): Promise<Picked | string> {
   if (args.targetId) return pickByTargetId(port, args, browser, args.targetId);
 
   const context = args.context ?? (args.url ? "page" : undefined);
 
-  if (context === "page") {
+  if (context === "page" || context === "content") {
     if (args.url) return pickByUrl(port, args.url);
 
-    return refuse({
-      status: "bad-request",
-      error: {
-        code: "E_BAD_REQUEST",
-        name: "BadRequest",
-        message: 'context: "page" needs the tab named: pass url (a substring or * glob of its address) or targetId.',
-      },
-      hint: "extension_dom_snapshot with listTargets: true lists the open pages with their targetId.",
-    });
+    return pickWebPage(port, context);
   }
 
   if (context && EXTENSION_PAGE_CONTEXTS.includes(context)) return pickSurface(port, args, browser, context);
@@ -226,6 +249,6 @@ export async function pickTargetFor(port: number, args: TargetArgs, browser: str
       name: "BadRequest",
       message: "No element target named: pass context (an open surface such as popup or options), url for a web page, or targetId.",
     },
-    hint: `Surfaces: ${EXTENSION_PAGE_CONTEXTS.join(", ")}. extension_dom_snapshot with listTargets: true lists what is open.`,
+    hint: `Surfaces: ${EXTENSION_PAGE_CONTEXTS.join(", ")}; for a web page, pass url (context: "content" or "page" is optional). extension_dom_snapshot with listTargets: true lists what is open.`,
   });
 }
