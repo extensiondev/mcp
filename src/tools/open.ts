@@ -73,7 +73,7 @@ import { evaluateOnExtensionPage, openSidePanelWithSyntheticGesture } from "../l
 import { overriddenBrowserPageUrl, rememberOpenedSurface, servesOverride } from "../lib/surface-targets";
 import { extensionPageKind, pageLoadedAtMs } from "../lib/extension-page-kind";
 import { openDevToolsPanel } from "../lib/cdp-devtools";
-import { listPageTargets, matchTargetsByUrl } from "../lib/cdp-targets";
+import { devtoolsTargets, listPageTargets, matchTargetsByUrl } from "../lib/cdp-targets";
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
 import { SURFACE_CONTEXTS } from "../lib/element-list";
 import { answeredExtensionId, loadedExtensionIds, sessionGuestIdentity } from "../lib/extension-identity";
@@ -788,6 +788,13 @@ export async function navigateToUrl(
     } catch {
     }
   }
+}
+
+export async function devtoolsPageUrlOf(projectPath: string, browser: string): Promise<string | null> {
+  const document = surfaceDocument(projectPath, browser, "devtools");
+  const extensionId = document ? await resolveExtensionId(projectPath, browser) : null;
+
+  return document && extensionId ? `chrome-extension://${extensionId}/${document}` : null;
 }
 
 export async function resolveExtensionId(
@@ -2596,6 +2603,8 @@ async function openDevToolsSurface(
   }
 
   const panelUrl = outcome.panelTarget?.url ?? null;
+  const devtoolsPage = devtoolsTargets(await CDPClient.discoverTargets(resolved.port).catch(() => []), extensionId, devtoolsPageUrl).devtoolsPage;
+  const labels = `devtoolsTargetId ${outcome.devtoolsTargetId} is the DevTools front end window (devtools://), not the extension's; devtoolsPageTargetId ${devtoolsPage?.targetId ?? "null (not listed)"} is the extension's devtools page (${doc})${outcome.panelTarget ? `; panel.targetId ${outcome.panelTarget.targetId} is the panel` : ""}.`;
 
   return envelope({
     ok: true,
@@ -2613,6 +2622,7 @@ async function openDevToolsSurface(
       },
       panels: outcome.panels,
       devtoolsPage: devtoolsPageUrl,
+      devtoolsPageTargetId: devtoolsPage?.targetId ?? null,
       reloadedInspected: outcome.reloadedInspected,
     },
     warnings: [
@@ -2634,8 +2644,8 @@ async function openDevToolsSurface(
           ]),
     ],
     hint: panelUrl
-      ? `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown (${panelUrl}). context: "devtools" reads and acts on this panel in extension_eval, extension_dom_snapshot, extension_screenshot, extension_element_read and extension_element_act, as targetId "${outcome.panelTarget?.targetId}" does, which extension_inspect takes too; each answer names the targetId of the devtools page that registered it (${doc}). The panel is a frame inside DevTools, not a tab, and extension_logs_read context: ["devtools"] carries its console.`
-      : `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown. context: "devtools" reads this panel once its frame appears; the devtools page that registered it (${doc}) is reached by the targetId those answers name.`,
+      ? `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown (${panelUrl}). context: "devtools" reads and acts on this panel in extension_eval, extension_dom_snapshot, extension_screenshot, extension_element_read and extension_element_act, as targetId "${outcome.panelTarget?.targetId}" does, which extension_inspect takes too; each answer names the targetId of the devtools page that registered it (${doc}). The panel is a frame inside DevTools, not a tab, and extension_logs_read context: ["devtools"] carries its console. ${labels}`
+      : `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown. context: "devtools" reads this panel once its frame appears; the devtools page that registered it (${doc}) is reached by the targetId those answers name. ${labels}`,
   });
 }
 

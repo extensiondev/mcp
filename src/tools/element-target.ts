@@ -10,7 +10,7 @@ import { CDP_PORT_MISSING_HINT } from "../lib/cdp-port";
 import { listDocumentTargets, listPageTargets, matchTargetsByUrl, TARGET_ID_NOTE } from "../lib/cdp-targets";
 import { envelope, type EnvelopeInit } from "../lib/envelope";
 import { EXTENSION_PAGE_CONTEXTS, distinctUrls } from "../lib/extension-surfaces";
-import { readSurfaceTargets, wantedWords } from "../lib/surface-targets";
+import { panelPairOf, readSurfaceTargets, wantedWords } from "../lib/surface-targets";
 import {
   AMBIGUOUS_TARGET_HINT,
   identicalPickWarning,
@@ -18,7 +18,7 @@ import {
   targetNotFound,
   type TargetRef,
 } from "../lib/target-pick";
-import { resolveExtensionId, surfaceDocument, SURFACE_MANIFEST_KEYS } from "./open";
+import { devtoolsPageUrlOf, resolveExtensionId, surfaceDocument, SURFACE_MANIFEST_KEYS } from "./open";
 
 const COMMAND = "extension_element";
 
@@ -39,21 +39,26 @@ export interface TargetArgs {
 
 const pageRef = (t: { targetId: string; url: string }): TargetRef => ({ targetId: t.targetId, url: t.url });
 
-export type Picked = { target: TargetRef; where: string; warnings: Array<string | null> };
+export type Picked = { target: TargetRef; where: string; warnings: Array<string | null>; context?: string };
 
 async function pickByTargetId(port: number, args: TargetArgs, browser: string, targetId: string): Promise<Picked | string> {
-  let live: TargetRef[];
+  let live: Array<TargetRef & { type: string }>;
 
   try {
-    live = (await listDocumentTargets(port)).map(pageRef);
+    live = (await listDocumentTargets(port)).map((t) => ({ ...pageRef(t), type: t.type }));
   } catch (err) {
     return targetsUnreadable(err instanceof Error ? err.message : String(err));
   }
 
-  const target = live.find((t) => t.targetId === targetId);
-  if (!target) return targetNotFound(COMMAND, targetId, live, { projectPath: args.projectPath, browser });
+  const found = live.find((t) => t.targetId === targetId);
+  if (!found) return targetNotFound(COMMAND, targetId, live.map(pageRef), { projectPath: args.projectPath, browser });
 
-  return { target, where: `${target.url} (targetId ${targetId})`, warnings: [] };
+  const target = pageRef(found);
+  const pair = found.type === "iframe" ? await panelPairOf(port, targetId, () => devtoolsPageUrlOf(args.projectPath, browser)) : null;
+
+  return pair
+    ? { target, where: `the devtools panel (${target.url}, targetId ${targetId})`, warnings: [pair.note], context: "devtools" }
+    : { target, where: `${target.url} (targetId ${targetId})`, warnings: [] };
 }
 
 async function pickByUrl(port: number, url: string): Promise<Picked | string> {
@@ -183,6 +188,7 @@ async function pickDevtoolsPanel(port: number, args: TargetArgs, browser: string
     target: pageRef(target),
     where: `the devtools panel (${target.url}, targetId ${target.targetId})`,
     warnings: [read.note],
+    context: "devtools",
   };
 }
 

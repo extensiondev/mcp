@@ -8,13 +8,14 @@
 
 import { CDPClient } from "./cdp";
 import { resolveCdpPort } from "./cdp-port";
-import { listDevtoolsPanelTargets } from "./cdp-targets";
+import { devtoolsTargets } from "./cdp-targets";
+import { devtoolsPairOf } from "./surface-targets";
 
 export type PanelConsoleLine = { level: string; text: string; timestamp: number };
 
 export type PanelConsole = { targetId: string; url: string; lines: PanelConsoleLine[]; unread?: string };
 
-export type PanelConsoleRead = { panels: PanelConsole[] } | { absent: string };
+export type PanelConsoleRead = { panels: PanelConsole[]; note: string } | { absent: string };
 
 export interface PanelResolvers {
   surfaceDocument: (projectPath: string, browser: string, surface: string) => string | null;
@@ -50,15 +51,19 @@ export async function readDevtoolsPanelConsole(projectPath: string, browser: str
   const extensionId = await resolvers.resolveExtensionId(projectPath, browser);
   if (!extensionId) return { absent: "the extension id could not be read from the session, so its panel frames cannot be told apart" };
 
-  let panels;
+  const devtoolsPageUrl = `chrome-extension://${extensionId}/${doc}`;
+  let raw;
 
   try {
-    panels = await listDevtoolsPanelTargets(resolved.port, extensionId, `chrome-extension://${extensionId}/${doc}`);
+    raw = await CDPClient.discoverTargets(resolved.port);
   } catch (err) {
     return { absent: `the session's targets could not be listed (${message(err)})` };
   }
 
-  if (panels.length === 0) return { absent: `no DevTools panel of this extension is open, so only ${doc} (the devtools page) could have written lines` };
+  const panels = devtoolsTargets(raw, extensionId, devtoolsPageUrl).panels;
+  const pair = devtoolsPairOf(raw, devtoolsPageUrl);
+
+  if (!pair) return { absent: `no DevTools panel of this extension is open, so only ${doc} (the devtools page) could have written lines` };
 
   const cdp = new CDPClient();
 
@@ -75,7 +80,7 @@ export async function readDevtoolsPanelConsole(projectPath: string, browser: str
       }
     }
 
-    return { panels: read };
+    return { panels: read, note: pair.note };
   } catch (err) {
     return { absent: `the debug port refused the connection (${message(err)})` };
   } finally {

@@ -21,7 +21,7 @@ import { extensionPageKind } from "../lib/extension-page-kind";
 import { rdpListTabs, type RdpTab } from "../lib/rdp";
 import { captureGeckoSidebarPanel } from "../lib/gecko-sidebar-capture";
 import { geckoDocumentTab, geckoExtensionTabsByUrl, isExtensionUrl } from "../lib/extension-surfaces";
-import { readSurfaceTargets, wantedWords } from "../lib/surface-targets";
+import { panelPairOf, readSurfaceTargets, wantedWords } from "../lib/surface-targets";
 import {
   AMBIGUOUS_TARGET_HINT,
   findGeckoTab,
@@ -96,7 +96,7 @@ import { POPUP_TAB_COPY, readOpeningIfClosed, surfaceOpening } from "../lib/open
 import { mcpOrigins } from "../lib/origins";
 import { readBuiltManifest } from "../lib/project-manifest";
 import { NO_FRAME_CAPTURE, newTabNoteFor, projectIsTheme } from "../lib/theme-session";
-import { resolveExtensionId, surfaceDocument, SURFACE_MANIFEST_KEYS } from "./open";
+import { devtoolsPageUrlOf, resolveExtensionId, surfaceDocument, SURFACE_MANIFEST_KEYS } from "./open";
 
 import type { ListingStore } from "../lib/store-md-declarations";
 
@@ -359,7 +359,9 @@ async function captureFrame(args: Args, browser: string, context: string, port: 
   const outcome = await captureCdpTarget(port, target.parentId, {}, timeoutMs, target.targetId);
   if (!outcome.ok && !outcome.timedOut) return frameRefusal(target.url, `capturing it through the page that holds it (targetId ${target.parentId}) failed: ${outcome.message}`);
 
-  return captured(args, browser, context, outcome, target.url, "cdp", [warning, `${target.url} is a frame, so this is the area it fills in the page that holds it (targetId ${target.parentId}), as the person sees it there.`], target.targetId);
+  const holder = context === "devtools" ? `the DevTools front end window (devtools://) that holds it, targetId ${target.parentId}` : `the page that holds it (targetId ${target.parentId})`;
+
+  return captured(args, browser, context, outcome, target.url, "cdp", [warning, `${target.url} is a frame, so this is the area it fills in ${holder}, as the person sees it there.`], target.targetId);
 }
 
 function captureFailure(outcome: CaptureOutcome & { ok: false }, url: string, behindWindow?: BehindWindow): string {
@@ -705,7 +707,8 @@ async function capturedPopupFrame(args: Args, browser: string, context: string, 
   return capturedForStores(args, browser, context, "chromium", shoot, over.page.url, "cdp", [warning, note], over.page.targetId);
 }
 
-async function onChromium(args: Args, browser: string, context: string, timeoutMs: number): Promise<string> {
+async function onChromium(args: Args, browser: string, asked: string, timeoutMs: number): Promise<string> {
+  let context = asked;
   const resolved = await resolveCdpPort(args.projectPath, browser, { waitMs: Math.min(timeoutMs, 5_000), graceMs: 1_000, timeoutMs });
 
   if (!resolved) {
@@ -733,7 +736,10 @@ async function onChromium(args: Args, browser: string, context: string, timeoutM
     if (!found) return targetNotFound(COMMAND, args.targetId, all.map(pageRef), { projectPath: args.projectPath, browser });
 
     const kept = storeTargets(args, [found], (t) => t.url);
-    chosen = typeof kept === "string" ? kept : { target: found, warning: null };
+    const pair = found.type === "iframe" ? await panelPairOf(resolved.port, found.targetId, () => devtoolsPageUrlOf(args.projectPath, browser)) : null;
+    if (pair) context = "devtools";
+
+    chosen = typeof kept === "string" ? kept : { target: found, warning: pair?.note ?? null };
   } else if (context === "page" && !isExtensionUrl(args.url)) {
     const pages = await listPageTargets(resolved.port).catch(() => [] as PageTarget[]);
     const matches = storeTargets(args, args.url ? matchTargetsByUrl(pages, args.url) : pages.filter((t) => !isExtensionUrl(t.url)), (t) => t.url);

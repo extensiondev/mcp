@@ -58,22 +58,44 @@ export function filterDocumentTargets(raw: RawTarget[]): PageTarget[] {
     }));
 }
 
-/* @invariant A DEVTOOLS PANEL IS A DOCUMENT TARGET (ledger 1698). Chromium
- * hosts an extension's DevTools panel as an iframe target whose parent is
- * the devtools:// frontend, beside the devtools page that registered it.
- * The panel is the frame under that frontend that is not the devtools page;
- * every tool that picks a target reads it from here, as extension_eval does. */
-export function devtoolsPanelTargets(raw: RawTarget[], extensionId: string, devtoolsPageUrl: string): PageTarget[] {
-  const frontends = new Set(raw.filter((t) => String(t.url ?? "").startsWith("devtools://")).map((t) => String(t.id)));
-  const origin = `chrome-extension://${extensionId}/`;
+export type DevtoolsTargets = { frontends: PageTarget[]; devtoolsPage: PageTarget | null; panels: PageTarget[] };
 
-  return filterDocumentTargets(raw).filter(
-    (t) =>
-      t.type === "iframe" &&
-      t.url.startsWith(origin) &&
-      !t.url.startsWith(devtoolsPageUrl) &&
-      (t.parentId === undefined || frontends.has(t.parentId)),
-  );
+const NOT_A_DOCUMENT = new Set(["service_worker", "shared_worker", "worker", "browser", "auction_worklet"]);
+
+const documentPath = (url: string): string => url.split(/[?#]/)[0]!;
+
+/* @invariant THE THREE DEVTOOLS TARGETS ARE TOLD APART BY WHAT CHROME
+ * REPORTS, NEVER BY POSITION (ledgers 1698, 1791). The DevTools front end is
+ * a page target at a devtools:// url. The extension's panel is an iframe
+ * target at the extension's origin whose parentId is that front end. The
+ * devtools page is the target at the manifest's devtools_page url, of
+ * whatever type Chrome lists it as (page, other or iframe). A real Chrome
+ * listed the devtools page apart from the panel while a mock nested both
+ * under the front end, so a rule read off the mock named the wrong one. */
+export function devtoolsTargets(raw: RawTarget[], extensionId: string, devtoolsPageUrl: string): DevtoolsTargets {
+  const ref = (t: RawTarget): PageTarget => ({
+    targetId: String(t.id),
+    type: String(t.type),
+    url: String(t.url ?? ""),
+    title: String(t.title ?? ""),
+    ...(typeof t.parentId === "string" && t.parentId ? { parentId: t.parentId } : {}),
+  });
+  const frontends = raw.filter((t) => t.type === "page" && String(t.url ?? "").startsWith("devtools://")).map(ref);
+  const frontendIds = new Set(frontends.map((t) => t.targetId));
+  const origin = `chrome-extension://${extensionId}/`;
+  const wantedPage = documentPath(devtoolsPageUrl);
+  const pages = raw.filter((t) => !NOT_A_DOCUMENT.has(t.type) && documentPath(String(t.url ?? "")) === wantedPage).map(ref);
+  const panels = raw
+    .map(ref)
+    .filter((t) => t.type === "iframe" && t.url.startsWith(origin) && documentPath(t.url) !== wantedPage && t.parentId !== undefined && frontendIds.has(t.parentId));
+  const holder = panels[0]?.parentId;
+  const devtoolsPage = pages.find((t) => t.parentId !== undefined && t.parentId === holder) ?? pages.find((t) => t.type !== "iframe") ?? pages[0] ?? null;
+
+  return { frontends, devtoolsPage, panels };
+}
+
+export function devtoolsPanelTargets(raw: RawTarget[], extensionId: string, devtoolsPageUrl: string): PageTarget[] {
+  return devtoolsTargets(raw, extensionId, devtoolsPageUrl).panels;
 }
 
 export async function listDevtoolsPanelTargets(port: number, extensionId: string, devtoolsPageUrl: string): Promise<PageTarget[]> {

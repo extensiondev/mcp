@@ -77,7 +77,7 @@ import {
 } from "../lib/cdp-extension-page";
 import { listPageTargets, matchTargetsByUrl } from "../lib/cdp-targets";
 import { CDPClient } from "../lib/cdp";
-import { readSurfaceTargets, wantedWords } from "../lib/surface-targets";
+import { panelPairOf, readSurfaceTargets, wantedWords } from "../lib/surface-targets";
 import { PAUSED_PAGE_HINT, pausedSentence, type PausedDiagnosis } from "../lib/cdp-paused";
 import {
   AMBIGUOUS_TARGET_HINT,
@@ -93,6 +93,7 @@ import {
 import {
   activeTabWithoutClick,
   declaredSurfaces,
+  devtoolsPageUrlOf,
   resolveExtensionId,
   surfaceDocument,
   SURFACE_MANIFEST_KEYS,
@@ -1723,6 +1724,7 @@ async function evaluateByTargetId(
     status: "evaluated",
     value: outcome.value,
     warnings: [
+      (await panelPairOf(resolved.port, targetId, () => devtoolsPageUrlOf(args.projectPath, browser)))?.note ?? null,
       outcome.note ?? null,
       navigatedTo !== null
         ? `The tab with targetId ${targetId} navigated while the first attempt ran (it now shows ${navigatedTo}), so the expression was run again after the navigation; this value is from that second run.`

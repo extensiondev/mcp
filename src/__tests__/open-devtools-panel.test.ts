@@ -35,7 +35,7 @@ vi.mock("../lib/cdp-port", async (importOriginal) => {
   return { ...actual, resolveCdpPort: async () => ({ port: 9222, source: "contract" as const }) };
 });
 
-type Target = { id: string; type: string; url: string; title: string };
+type Target = { id: string; type: string; url: string; title: string; parentId?: string };
 let cdpTargets: Target[] = [];
 let openDevToolsSupported = true;
 let reloadRejects = false;
@@ -72,7 +72,7 @@ vi.mock("../lib/cdp", () => {
         cdpTargets = [
           ...cdpTargets,
           { id: "dt", type: "page", url: "devtools://devtools/bundled/devtools_app.html?targetType=tab", title: "DevTools" },
-          { id: "dtpage", type: "iframe", url: `chrome-extension://${extensionId}/devtools/index.html`, title: "" },
+          { id: "dtpage", type: "other", url: `chrome-extension://${extensionId}/devtools/index.html`, title: "" },
         ];
 
         return { targetId: "dt" };
@@ -107,7 +107,7 @@ vi.mock("../lib/cdp", () => {
           if (showAddsFrame) {
             cdpTargets = [
               ...cdpTargets,
-              { id: "panel", type: "iframe", url: `chrome-extension://${extensionId}/${doc}`, title: "" },
+              { id: "panel", type: "iframe", url: `chrome-extension://${extensionId}/${doc}`, title: "", parentId: "dt" },
             ];
           }
 
@@ -214,6 +214,16 @@ describe("extension_open surface devtools opens the real DevTools and shows the 
     expect(issues("extension_logs_read", { context: ["devtools"] })).toEqual([]);
   }, 15_000);
 
+  it("1791: labels the DevTools front end, the extension's devtools page and the panel by what Chrome lists", async () => {
+    const p = project();
+    cdpTargets = [{ id: "web", type: "page", url: "https://example.com/", title: "Example" }];
+
+    const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "devtools" }));
+
+    expect(result.value).toMatchObject({ devtoolsTargetId: "dt", devtoolsPageTargetId: "dtpage", panel: { targetId: "panel" } });
+    expect(result.hint).toContain("devtoolsTargetId dt is the DevTools front end window (devtools://), not the extension's; devtoolsPageTargetId dtpage is the extension's devtools page (devtools/index.html); panel.targetId panel is the panel.");
+  }, 15_000);
+
   it("picks the panel by title and the inspected tab by url", async () => {
     const p = project();
     cdpTargets = [
@@ -267,8 +277,8 @@ describe("extension_open surface devtools opens the real DevTools and shows the 
     showAddsFrame = false;
     cdpTargets = [
       { id: "web", type: "page", url: "https://example.com/", title: "Example" },
-      { id: "old-a", type: "iframe", url: `chrome-extension://${p.id}/devtools/second.html`, title: "" },
-      { id: "old-b", type: "iframe", url: `chrome-extension://${p.id}/injected.html`, title: "" },
+      { id: "old-a", type: "iframe", url: `chrome-extension://${p.id}/devtools/second.html`, title: "", parentId: "dt" },
+      { id: "old-b", type: "iframe", url: `chrome-extension://${p.id}/injected.html`, title: "", parentId: "dt" },
     ];
 
     const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "devtools" }));
@@ -411,7 +421,7 @@ describe("a panel document is reachable as an extension page even though it is a
     const p = project();
     cdpTargets = [
       { id: "web", type: "page", url: "https://example.com/", title: "Example" },
-      { id: "panel", type: "iframe", url: `chrome-extension://${p.id}/devtools/panel.html`, title: "" },
+      { id: "panel", type: "iframe", url: `chrome-extension://${p.id}/devtools/panel.html`, title: "", parentId: "dt" },
       { id: "dt", type: "page", url: "devtools://devtools/bundled/devtools_app.html", title: "DevTools" },
     ];
 

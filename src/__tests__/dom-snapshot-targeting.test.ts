@@ -345,26 +345,40 @@ describe("open command validates against the manifest", () => {
 });
 
 describe("1771: context devtools is the extension's DevTools panel in every tool", () => {
-  it("dom_snapshot and eval read the panel, not the devtools page, and each names the devtools page's targetId", async () => {
+  const id = "abcdefghijklmnopabcdefghijklmnop";
+  const note = `context: "devtools" is the extension's DevTools panel (chrome-extension://${id}/panel/index.html, targetId panel); the extension's devtools page that registers it (chrome-extension://${id}/devtools/index.html) is targetId reg: pass that targetId to read it.`;
+
+  async function withRealChrome(run: (dir: string, chrome: Awaited<ReturnType<typeof startFakeChrome>>) => Promise<void>): Promise<void> {
     const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "mcp-devtools-context-"));
-    const id = "abcdefghijklmnopabcdefghijklmnop";
     fs.mkdirSync(nodePath.join(dir, "dist", "chrome"), { recursive: true });
     fs.writeFileSync(nodePath.join(dir, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "D", devtools_page: "devtools/index.html" }));
-    const chrome = await startFakeChrome(
-      [
-        { id: "front", type: "page", url: "devtools://devtools/bundled/devtools_app.html" },
-        { id: "reg", type: "iframe", url: `chrome-extension://${id}/devtools/index.html`, parentId: "front" },
-        { id: "panel", type: "iframe", url: `chrome-extension://${id}/panel/index.html`, parentId: "front" },
-        { id: "web", type: "page", url: "https://example.com/" },
-      ],
-      (command) => (command.method === "Runtime.evaluate" ? { result: { type: "object", value: { readIn: command.sessionId } } } : undefined),
-    );
+    const targets = [
+      { id: "front", type: "page", url: "devtools://devtools/bundled/devtools_app.html?remoteBase=x" },
+      { id: "reg", type: "other", url: `chrome-extension://${id}/devtools/index.html` },
+      { id: "panel", type: "iframe", url: `chrome-extension://${id}/panel/index.html`, parentId: "front" },
+      { id: "web", type: "page", url: "https://example.com/" },
+    ];
+    const chrome = await startFakeChrome(targets, (command) => {
+      if (command.method === "Runtime.evaluate") return { result: { type: "object", value: String(command.params.expression).includes("var snap") ? { context: "page", readIn: command.sessionId } : { readIn: command.sessionId } } };
+      if (command.method === "DOM.getFrameOwner") return { backendNodeId: 7 };
+      if (command.method === "DOM.getBoxModel") return { model: { content: [0, 0, 320, 0, 320, 240, 0, 240] } };
+      if (command.method === "Page.captureScreenshot") return command.sessionId === "S-front" ? { data: solidPng(320, 240).toString("base64") } : { cdpError: "Command can only be executed on top-level targets" };
+
+      return undefined;
+    });
 
     try {
       writeModernContract(dir, "chrome", { cdpPort: chrome.port, extensionId: id });
       writeEvalToken(dir, "chrome");
-      const note = `context: "devtools" read the extension's DevTools panel (chrome-extension://${id}/panel/index.html, targetId panel); the devtools page that registers it (chrome-extension://${id}/devtools/index.html) is targetId reg: pass that targetId to read it.`;
+      await run(dir, chrome);
+    } finally {
+      await chrome.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
 
+  it("dom_snapshot and eval read the panel, not the devtools page, and each names the devtools page's targetId", () =>
+    withRealChrome(async (dir, chrome) => {
       const snapshot = JSON.parse(await domSnapshot.handler({ projectPath: dir, browser: "chrome", context: "devtools" }));
 
       expect(calls.filter((cli) => cli[0] === "inspect")).toEqual([]);
@@ -380,45 +394,30 @@ describe("1771: context devtools is the extension's DevTools panel in every tool
       const closed = JSON.parse(await domSnapshot.handler({ projectPath: dir, browser: "chrome", context: "devtools" }));
 
       expect(closed).toMatchObject({ ok: false, status: "no-target", error: { code: "E_NO_TARGET" } });
-      expect(closed.hint).toContain(`The devtools page that registers it (chrome-extension://${id}/devtools/index.html) is targetId reg`);
-    } finally {
-      await chrome.close();
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
+      expect(closed.hint).toContain(`The extension's devtools page that registers it (chrome-extension://${id}/devtools/index.html) is targetId reg`);
+    }));
 
-describe("1790: extension_screenshot takes context devtools", () => {
-  it("captures the open panel through the DevTools window that holds it", async () => {
-    const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "mcp-devtools-shot-"));
-    const id = "abcdefghijklmnopabcdefghijklmnop";
-    fs.mkdirSync(nodePath.join(dir, "dist", "chrome"), { recursive: true });
-    fs.writeFileSync(nodePath.join(dir, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "D", devtools_page: "devtools/index.html" }));
-    const chrome = await startFakeChrome(
-      [
-        { id: "front", type: "page", url: "devtools://devtools/bundled/devtools_app.html" },
-        { id: "panel", type: "iframe", url: `chrome-extension://${id}/panel/index.html`, parentId: "front" },
-      ],
-      (command) => {
-        if (command.method === "DOM.getFrameOwner") return { backendNodeId: 7 };
-        if (command.method === "DOM.getBoxModel") return { model: { content: [0, 0, 320, 0, 320, 240, 0, 240] } };
-        if (command.method === "Page.captureScreenshot") return command.sessionId === "S-front" ? { data: solidPng(320, 240).toString("base64") } : { cdpError: "Command can only be executed on top-level targets" };
-
-        return undefined;
-      },
-    );
-
-    try {
-      writeModernContract(dir, "chrome", { cdpPort: chrome.port, extensionId: id });
+  it("1790: extension_screenshot takes context devtools and captures the open panel", () =>
+    withRealChrome(async (dir, chrome) => {
       const shot = JSON.parse(await screenshot.handler({ projectPath: dir, browser: "chrome", context: "devtools", path: "shots/panel.png" }));
 
       expect(shot).toMatchObject({ ok: true, value: { url: `chrome-extension://${id}/panel/index.html`, width: 320, height: 240 } });
       expect(chrome.commands.filter((c) => c.method === "Page.captureScreenshot").map((c) => c.sessionId)).toEqual(["S-front"]);
-    } finally {
-      await chrome.close();
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  });
+    }));
+
+  it("1791: every devtools answer names the same pair and echoes context devtools, by context or by the panel's targetId", () =>
+    withRealChrome(async (dir) => {
+      const snapshot = JSON.parse(await domSnapshot.handler({ projectPath: dir, browser: "chrome", context: "devtools" }));
+      const byTarget = JSON.parse(await domSnapshot.handler({ projectPath: dir, browser: "chrome", targetId: "panel" }));
+      const evaluated = JSON.parse(await evalTool.handler({ projectPath: dir, browser: "chrome", targetId: "panel", expression: "1" }));
+      const shot = JSON.parse(await screenshot.handler({ projectPath: dir, browser: "chrome", targetId: "panel", path: "shots/by-target.png" }));
+      const page = JSON.parse(await domSnapshot.handler({ projectPath: dir, browser: "chrome", targetId: "web" }));
+
+      expect([snapshot.value.context, byTarget.value.context, shot.value.context, page.value.context]).toEqual(["devtools", "devtools", "devtools", "page"]);
+      for (const read of [snapshot, byTarget, evaluated, shot]) expect(read.warnings).toContain(note);
+      expect(shot.warnings.join(" ")).toContain("the DevTools front end window (devtools://) that holds it, targetId front");
+      expect(page.warnings.join(" ")).not.toContain("DevTools panel");
+    }));
 });
 
 describe("open popup validates against the manifest", () => {

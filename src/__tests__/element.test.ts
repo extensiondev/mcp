@@ -529,7 +529,7 @@ describe("extension_element picks its target the way extension_eval and extensio
   it("1698: a DevTools panel is reached by its targetId, its url and context devtools, never the registrar", async () => {
     const p = project({ ...MV3, devtools_page: "devtools/index.html" });
     const frontend: Target = { id: "front", type: "page", url: "devtools://devtools/bundled/devtools_app.html", title: "DevTools" };
-    const registrar = { id: "reg", type: "iframe", url: `chrome-extension://${p.id}/devtools/index.html`, title: "", parentId: "front" };
+    const registrar = { id: "reg", type: "other", url: `chrome-extension://${p.id}/devtools/index.html`, title: "" };
     const panel = { id: "panel", type: "iframe", url: `chrome-extension://${p.id}/panel/index.html`, title: "", parentId: "front" };
     cdpTargets = [frontend, registrar, panel, { id: "web", type: "page", url: "https://example.com/", title: "Example" }];
     pageAnswer = () => ({ matches: 1, element: button, point: { x: 1, y: 1 }, covered: false });
@@ -540,7 +540,10 @@ describe("extension_element picks its target the way extension_eval and extensio
 
       expect(result.status).toBe("acted");
       expect(result.value.target).toEqual(want);
-      if ("context" in route) expect(result.warnings.join(" ")).toContain(`the devtools page that registers it (chrome-extension://${p.id}/devtools/index.html) is targetId reg`);
+      if ("url" in route) continue;
+
+      expect(result.value.context).toBe("devtools");
+      expect(result.warnings).toContain(`context: "devtools" is the extension's DevTools panel (${panel.url}, targetId panel); the extension's devtools page that registers it (chrome-extension://${p.id}/devtools/index.html) is targetId reg: pass that targetId to read it.`);
     }
 
     cdpTargets = [frontend, registrar];

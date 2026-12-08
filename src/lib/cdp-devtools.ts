@@ -9,6 +9,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { CDPClient } from "./cdp";
+import { devtoolsTargets } from "./cdp-targets";
 import { scriptLiteral } from "./script-literal";
 import { ruleDuration } from "./time-rule";
 
@@ -34,7 +35,7 @@ export type DevToolsPanelOutcome =
       devtoolsPageLoaded?: boolean;
     };
 
-type RawTarget = { id: string; type: string; url: string; title?: string };
+type RawTarget = { id: string; type: string; url: string; title: string; parentId?: string };
 
 type EvaluateResponse = {
   result?: { value?: unknown };
@@ -57,7 +58,7 @@ export function panelTitleFromId(panelId: string, extensionId: string): string {
 }
 
 function isDevToolsFrontend(target: RawTarget): boolean {
-  return String(target.url ?? "").startsWith("devtools://");
+  return target.type === "page" && String(target.url ?? "").startsWith("devtools://");
 }
 
 export async function openDevToolsPanel(
@@ -124,10 +125,7 @@ export async function openDevToolsPanel(
       const frameDeadline = Date.now() + Math.min(5000, budgetMs / 2);
 
       while (Date.now() < frameDeadline) {
-        const frame = (await listTargets().catch(() => [])).find(
-          (t) => t.type === "iframe" && String(t.url ?? "").startsWith(options.devtoolsPageUrl),
-        );
-        if (frame) break;
+        if (devtoolsTargets(await listTargets().catch(() => []), options.extensionId, options.devtoolsPageUrl).devtoolsPage) break;
 
         await sleep(200);
       }
@@ -181,9 +179,7 @@ export async function openDevToolsPanel(
       }
 
       if (!devtoolsPageLoaded) {
-        devtoolsPageLoaded = (await listTargets().catch(() => [])).some(
-          (t) => t.type === "iframe" && String(t.url ?? "").startsWith(options.devtoolsPageUrl),
-        );
+        devtoolsPageLoaded = devtoolsTargets(await listTargets().catch(() => []), options.extensionId, options.devtoolsPageUrl).devtoolsPage !== null;
       }
 
       if (Array.isArray(ids)) {
@@ -197,13 +193,11 @@ export async function openDevToolsPanel(
 
       if (!nudged && Date.now() >= nudgeAt) {
         nudged = true;
-        const frame = (await listTargets().catch(() => [])).find(
-          (t) => t.type === "iframe" && String(t.url ?? "").startsWith(options.devtoolsPageUrl),
-        );
+        const frame = devtoolsTargets(await listTargets().catch(() => []), options.extensionId, options.devtoolsPageUrl).devtoolsPage;
 
         if (frame) {
           try {
-            const frameSession = await cdp.attachToTarget(frame.id);
+            const frameSession = await cdp.attachToTarget(frame.targetId);
             await cdp.sendCommand(
               "Runtime.evaluate",
               { expression: "1", returnByValue: true },
@@ -236,11 +230,8 @@ export async function openDevToolsPanel(
     }
 
     reached = "panel";
-    const framesBefore = new Set(
-      (await listTargets().catch(() => []))
-        .filter((t) => t.type === "iframe" && String(t.url ?? "").startsWith(`${prefix}/`))
-        .map((t) => t.id),
-    );
+    const panelFrames = async () => devtoolsTargets(await listTargets().catch(() => []), options.extensionId, options.devtoolsPageUrl).panels;
+    const framesBefore = new Set((await panelFrames()).map((t) => t.targetId));
     const shown = await evaluate(showPanelExpression(panelId));
 
     if (!shown || shown.exceptionDetails) {
@@ -260,23 +251,18 @@ export async function openDevToolsPanel(
     const showDeadline = Date.now() + 3000;
 
     for (;;) {
-      const frames = (await listTargets().catch(() => [])).filter(
-        (t) =>
-          t.type === "iframe" &&
-          String(t.url ?? "").startsWith(`${prefix}/`) &&
-          !String(t.url ?? "").startsWith(options.devtoolsPageUrl),
-      );
+      const frames = await panelFrames();
       panelFrameCandidates = frames.length;
-      const fresh = frames.find((t) => !framesBefore.has(t.id));
+      const fresh = frames.find((t) => !framesBefore.has(t.targetId));
 
       if (fresh) {
-        panelTarget = { targetId: fresh.id, url: String(fresh.url) };
+        panelTarget = { targetId: fresh.targetId, url: fresh.url };
         break;
       }
 
       if (Date.now() >= showDeadline) {
         if (frames.length === 1) {
-          panelTarget = { targetId: frames[0].id, url: String(frames[0].url) };
+          panelTarget = { targetId: frames[0]!.targetId, url: frames[0]!.url };
           panelTargetInferred = true;
         }
 

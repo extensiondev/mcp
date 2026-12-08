@@ -140,7 +140,7 @@ function sentAnswer(args: ElementArgs, picked: Picked, outcome: Extract<InputOut
     ok: true,
     command: schema.name,
     status: "sent",
-    value: { ...sent, selector: args.selector, target: picked.target },
+    value: { ...sent, selector: args.selector, target: picked.target, ...(picked.context ? { context: picked.context } : {}) },
     warnings: [
       ...picked.warnings,
       outcome.covered ? "Another element covers the center of the one the selector names, so the input landed on whatever covers it (an overlay, a modal), the way a person's would." : null,
@@ -193,7 +193,7 @@ function withHandle(value: Record<string, unknown>, picked: Picked, args: Elemen
 }
 
 function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, handle: ElementHandle | null = null): string {
-  const base = { action: args.action, selector: args.selector, target: picked.target };
+  const base = { action: args.action, selector: args.selector, target: picked.target, ...(picked.context ? { context: picked.context } : {}) };
   const warnings = picked.warnings;
 
   switch (outcome.kind) {

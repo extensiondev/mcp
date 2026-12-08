@@ -60,10 +60,10 @@ import {
   namesExtensionDocument,
   productionSessionCommand,
 } from "../lib/extension-surfaces";
-import { resolveExtensionId, surfaceDocument } from "./open";
+import { devtoolsPageUrlOf, resolveExtensionId, surfaceDocument } from "./open";
 import { extensionPageKind } from "../lib/extension-page-kind";
 import { readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
-import { readSurfaceTargets, wantedWords } from "../lib/surface-targets";
+import { panelPairOf, readSurfaceTargets, wantedWords } from "../lib/surface-targets";
 import { listBridgeTabs, matchTabsByUrl } from "../lib/bridge-tabs";
 import { lacksScriptingOnMv3, readGeckoTabWithoutScripting } from "../lib/gecko-no-scripting";
 import { ELEMENT_LIST_CAP, ELEMENT_LIST_FUNCTION, ELEMENTS_INCLUDE_NOTE } from "../lib/element-list";
@@ -357,6 +357,7 @@ function snapshotRead(
   transport: string,
   warnings: Array<string | null>,
   consoleRead: TargetConsole = { note: null },
+  context?: string,
 ): string {
   return envelope({
     ok: true,
@@ -364,6 +365,7 @@ function snapshotRead(
     status: "ok",
     value: {
       ...(value && typeof value === "object" ? value : {}),
+      ...(context ? { context } : {}),
       target: { ...target, transport },
       ...(consoleRead.lines ? { console: consoleRead.lines } : {}),
     },
@@ -387,6 +389,7 @@ async function snapshotByTargetId(
   targetId: string,
   warnings: Array<string | null>,
   consoleCount?: number,
+  context?: string,
 ): Promise<string> {
   const expression = protocolSnapshotExpression(args.include?.includes("html") === true, args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, wantsElements(args.include));
 
@@ -436,10 +439,11 @@ async function snapshotByTargetId(
   const target = targets.find((t) => t.targetId === targetId);
   if (!target) return targetNotFound(schema.name, targetId, targets.map((t) => ({ targetId: t.targetId, url: t.url })), { projectPath: args.projectPath, browser });
 
+  const pair = !context && target.type === "iframe" ? await panelPairOf(cdp.port, targetId, () => devtoolsPageUrlOf(args.projectPath, browser)) : null;
   const outcome = await evaluateOnExtensionPage(cdp.port, targetId, expression, args.timeout);
   if (!outcome.ok) return snapshotFailed(outcome.message);
 
-  return snapshotRead(schema.name, outcome.value, { targetId, url: target.url }, "cdp", warnings, targetConsole(args.projectPath, browser, target.url, consoleCount));
+  return snapshotRead(schema.name, outcome.value, { targetId, url: target.url }, "cdp", pair ? [...warnings, pair.note] : warnings, targetConsole(args.projectPath, browser, target.url, consoleCount), pair ? "devtools" : context);
 }
 
 async function snapshotDevtoolsPanel(args: SnapshotArgs, consoleCount?: number): Promise<string> {
@@ -478,7 +482,7 @@ async function snapshotDevtoolsPanel(args: SnapshotArgs, consoleCount?: number):
     });
   }
 
-  return snapshotByTargetId(args, browser, panel.targetId, [read.note], consoleCount);
+  return snapshotByTargetId(args, browser, panel.targetId, [read.note], consoleCount, "devtools");
 }
 
 async function cdpPortOrError(

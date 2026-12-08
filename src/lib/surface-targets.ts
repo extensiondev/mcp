@@ -10,7 +10,7 @@ import path from "node:path";
 
 import { CDPClient } from "./cdp";
 import { evaluateOnExtensionPage, matchExtensionPageTargets } from "./cdp-extension-page";
-import { devtoolsPanelTargets, filterDocumentTargets, listDocumentTargets, type PageTarget } from "./cdp-targets";
+import { devtoolsTargets, listDocumentTargets, type PageTarget } from "./cdp-targets";
 import { cutAt } from "./linear-text";
 import { openedSurfaces } from "./local-state";
 
@@ -64,6 +64,45 @@ function pickNote(surface: string, targets: PageTarget[], openedLast: boolean): 
   return `${targets.length} open tabs show the ${surface} (${targets.map((t) => `${t.targetId} at ${t.url}`).join(", ")}); this used targetId ${targets[0]!.targetId}, ${why}. Pass targetId to pick another.`;
 }
 
+export type DevtoolsPair = { panel: PageTarget; devtoolsPage: PageTarget | null; devtoolsPageUrl: string; note: string };
+
+const extensionIdOf = (url: string): string => /^chrome-extension:\/\/([^/]+)\//.exec(url)?.[1] ?? "";
+
+function devtoolsPageWords(devtoolsPageUrl: string, devtoolsPage: PageTarget | null): string {
+  return devtoolsPage
+    ? `the extension's devtools page that registers it (${devtoolsPageUrl}) is targetId ${devtoolsPage.targetId}: pass that targetId to read it`
+    : `the extension's devtools page that registers it (${devtoolsPageUrl}) is not open`;
+}
+
+/* @invariant ONE SENTENCE NAMES THE DEVTOOLS PAIR IN EVERY TOOL (ledger
+ * 1791). eval, dom_snapshot and element named the devtools page, logs_read
+ * named none and screenshot named the DevTools front end, so each tool
+ * pointed at a different "other" document. Every answer about a DevTools
+ * panel carries this note: the panel's targetId and the targetId of the
+ * extension's devtools page (devtools_page), never the devtools:// window. */
+export function devtoolsPairNote(panel: PageTarget, devtoolsPageUrl: string, devtoolsPage: PageTarget | null): string {
+  return `context: "devtools" is the extension's DevTools panel (${panel.url}, targetId ${panel.targetId}); ${devtoolsPageWords(devtoolsPageUrl, devtoolsPage)}.`;
+}
+
+export function devtoolsPairOf(raw: Parameters<typeof devtoolsTargets>[0], devtoolsPageUrl: string, panelTargetId?: string): DevtoolsPair | null {
+  const read = devtoolsTargets(raw, extensionIdOf(devtoolsPageUrl), devtoolsPageUrl);
+  const panel = panelTargetId === undefined ? read.panels[0] : read.panels.find((t) => t.targetId === panelTargetId);
+  if (!panel) return null;
+
+  return { panel, devtoolsPage: read.devtoolsPage, devtoolsPageUrl, note: devtoolsPairNote(panel, devtoolsPageUrl, read.devtoolsPage) };
+}
+
+export async function panelPairOf(port: number, targetId: string, devtoolsPageUrl: () => Promise<string | null>): Promise<DevtoolsPair | null> {
+  const raw: Array<{ id: string; type: string; url: string; title: string; parentId?: string }> = await CDPClient.discoverTargets(port).catch(() => []);
+  const target = raw.find((t) => String(t.id) === targetId);
+  const holder = target?.parentId ? raw.find((t) => String(t.id) === target.parentId) : undefined;
+  if (target?.type !== "iframe" || !String(holder?.url ?? "").startsWith("devtools://")) return null;
+
+  const pageUrl = await devtoolsPageUrl();
+
+  return pageUrl ? devtoolsPairOf(raw, pageUrl, targetId) : null;
+}
+
 /* @invariant context: "devtools" IS THE EXTENSION'S DEVTOOLS PANEL IN EVERY
  * TOOL. element_read read the panel while eval and dom_snapshot read the
  * hidden devtools page that only registers it, so a selector read through one
@@ -72,8 +111,8 @@ function pickNote(surface: string, targets: PageTarget[], openedLast: boolean): 
  * answer names the devtools page's own targetId as the way to read that one.
  */
 async function readDevtoolsTargets(port: number, devtoolsPageUrl: string): Promise<SurfaceTargetsRead> {
-  const origin = devtoolsPageUrl.slice(0, devtoolsPageUrl.indexOf("/", "chrome-extension://".length) + 1);
-  const wanted = [`a DevTools panel of ${origin}`];
+  const extensionId = extensionIdOf(devtoolsPageUrl);
+  const wanted = [`a DevTools panel of chrome-extension://${extensionId}/`];
   let raw: Awaited<ReturnType<typeof CDPClient.discoverTargets>>;
 
   try {
@@ -82,14 +121,12 @@ async function readDevtoolsTargets(port: number, devtoolsPageUrl: string): Promi
     return { unreadable: err instanceof Error ? err.message : String(err), wanted };
   }
 
-  const panels = devtoolsPanelTargets(raw, origin.slice("chrome-extension://".length, -1), devtoolsPageUrl);
-  const page = matchExtensionPageTargets(filterDocumentTargets(raw), devtoolsPageUrl)[0];
-  const other = page
-    ? `the devtools page that registers it (${devtoolsPageUrl}) is targetId ${page.targetId}: pass that targetId to read it`
-    : `the devtools page that registers it (${devtoolsPageUrl}) is not open`;
+  const { panels, devtoolsPage } = devtoolsTargets(raw, extensionId, devtoolsPageUrl);
   const first = panels[0];
 
   if (!first) {
+    const other = devtoolsPageWords(devtoolsPageUrl, devtoolsPage);
+
     return {
       targets: [],
       wanted,
@@ -100,7 +137,7 @@ async function readDevtoolsTargets(port: number, devtoolsPageUrl: string): Promi
 
   const more = panels.length > 1 ? ` ${panels.length} panels of this extension are open (${panels.map((t) => t.targetId).join(", ")}); this used the first. Pass targetId to pick another.` : "";
 
-  return { targets: panels, wanted, note: `context: "devtools" read the extension's DevTools panel (${first.url}, targetId ${first.targetId}); ${other}.${more}` };
+  return { targets: panels, wanted, note: `${devtoolsPairNote(first, devtoolsPageUrl, devtoolsPage)}${more}` };
 }
 
 /* @invariant A SURFACE IS FOUND UNDER EVERY URL ITS OPEN TAB CARRIES. An

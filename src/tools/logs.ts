@@ -729,6 +729,7 @@ async function withDevtoolsPanels(raw: string, args: LogsArgs, browser: string, 
 
   frame.warnings = [
     ...warnings,
+    read.note,
     `value.devtoolsPanels holds the console of ${panels.length} open DevTools panel${panels.length === 1 ? "" : "s"} (${lineCount} line${lineCount === 1 ? "" : "s"}), read over the debug port: the engine's timeline does not reach a panel, so these lines carry no seq and are read whole on every call.`,
     ...panels.filter((panel) => panel.unread).map((panel) => `The panel ${panel.url} (targetId ${panel.targetId}) could not be read: ${panel.unread}.`),
   ];
