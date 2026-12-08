@@ -423,7 +423,7 @@ function devtoolsNotPainted(url: string, frontId: string, unpainted: Unpainted):
     "devtools-not-painted",
     "E_DEVTOOLS_NOT_PAINTED",
     `No image of ${what} was made. ${dockWords(unpainted.dock, ruleDuration(unpainted.waitedMs, { sentence: true }))}`,
-    'extension_dom_snapshot {context: "devtools"} and extension_eval {context: "devtools"} read the panel without a picture. For a picture, put DevTools on screen (docked: show the inspected tab in a window on screen; or undock DevTools into its own window and keep it in view) and call extension_screenshot again; this tool never brings a window forward.',
+    'extension_dom_snapshot {context: "devtools"} and extension_eval {context: "devtools"} read the panel without a picture. For a picture, show the inspected tab in a window on screen and call extension_screenshot again; this tool never brings a window forward and no tool docks or undocks DevTools.',
   );
 }
 

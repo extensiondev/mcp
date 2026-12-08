@@ -431,6 +431,7 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
       expect(docked.ms).toBeLessThan(3_000);
       expect(docked.answer.error.message).toContain(`No image of ${PANEL.url}, the DevTools panel inside the DevTools window (targetId FRONT) was made. DevTools is docked to the right of the inspected tab`);
       expect(docked.answer.hint).toContain('extension_dom_snapshot {context: "devtools"} and extension_eval {context: "devtools"} read the panel without a picture');
+      expect(docked.answer.hint).not.toMatch(/undock (DevTools|it)\b|keep it in view/i);
 
       dock = "undocked";
       const window = await timed({ targetId: FRONT.id });
