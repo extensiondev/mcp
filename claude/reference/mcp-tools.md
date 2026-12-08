@@ -713,7 +713,7 @@ Submit an extension.dev build to the browser stores. A call without approvalId, 
 | `detail` | boolean \| array | no |  | true, or ["chrome", "safari.subtitle"], answers those readiness rows in full. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 | `store` | "chrome" \| "firefox" \| "edge" \| "safari" | no |  | cancel, rollout (default chrome), release (safari), configure-store (required). |
-| `storeSettings` | object | no |  | configure-store: only what changes; a publishing mode asks approval; no credentials; Safari release mode is STORE.md's `- Release:` line. |
+| `storeSettings` | object | no |  | configure-store: only what changes; a publishing mode asks approval; no credentials; Safari release mode is STORE.md's `- Release:` line; TestFlight contact: betaReviewContactName, Email, Phone. |
 | `submissionId` | string | no |  | cancel, publish, release: the submission; default newest. |
 | `buildNumber` | integer | no |  | Safari publish or release: TestFlight build number (default newest). |
 | `deployPercentage` | number | no |  | rollout: new share of users, 1 to 100, above the current one. |

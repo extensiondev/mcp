@@ -75,6 +75,37 @@ describe("extension_submit configure-store changes a store's settings as a plain
     expect(submitCheckRefused({ action: "configure-store", store: "chrome", storeSettings: { enabled: true } })).toContain("asks for one, as does a change of the store version source");
   });
 
+  it("takes the TestFlight beta review contact as Safari settings, hashed after the version source as the platform hashes it, and never repeats a value", async () => {
+    const { createHash } = await import("node:crypto");
+    const contact = { betaReviewContactPhone: "+5511999990000", betaReviewContactName: " Ana Maria Lima ", betaReviewContactEmail: "review@example.com" };
+    const read = readStoreSettingsChange("safari", { ...contact, versionSource: "repo" });
+    const platformBytes = JSON.stringify({
+      store: "safari",
+      settings: { versionSource: "repo", betaReviewContactName: "Ana Maria Lima", betaReviewContactEmail: "review@example.com", betaReviewContactPhone: "+5511999990000" },
+    });
+
+    expect(read).toEqual({
+      patch: { betaReviewContactName: "Ana Maria Lima", betaReviewContactEmail: "review@example.com", betaReviewContactPhone: "+5511999990000", versionSource: "repo" },
+      requested: { betaReviewContactName: "saved", betaReviewContactEmail: "saved", betaReviewContactPhone: "saved", versionSource: "repo" },
+    });
+
+    expect(storeSettingsDigest("safari", "patch" in read ? read.patch : {})).toBe(createHash("sha256").update(platformBytes).digest("hex"));
+    expect(readStoreSettingsChange("safari", { betaReviewContactPhone: "" })).toEqual({ patch: { betaReviewContactPhone: "" }, requested: { betaReviewContactPhone: "cleared" } });
+    expect(readStoreSettingsChange("chrome", { betaReviewContactName: "Ana" })).toEqual({ problem: '"betaReviewContactName" is a safari store setting; chrome does not have it.' });
+
+    for (const [patch, words] of [
+      [{ betaReviewContactEmail: "not-an-email" }, "storeSettings.betaReviewContactEmail must be an email address."],
+      [{ betaReviewContactPhone: "(11) 99999-0000" }, "storeSettings.betaReviewContactPhone must be an E.164 phone number: a plus, the country code and the digits, for example +5511999999999."],
+      [{ betaReviewContactName: "x".repeat(101) }, "storeSettings.betaReviewContactName must be one line of at most 100 characters."],
+      [{ betaReviewContactName: 7 }, "storeSettings.betaReviewContactName must be a string."],
+    ] as const) {
+      expect(readStoreSettingsChange("safari", patch)).toEqual({ problem: words });
+    }
+
+    expect(validateToolInput(submitSchema.inputSchema, { action: "configure-store", store: "safari", storeSettings: { betaReviewContactName: "Ana" } })).toEqual([]);
+    expect(submitSchema.inputSchema.properties.storeSettings.description).toContain("betaReviewContactName, Email, Phone");
+  });
+
   it("refuses an Edge listing URL without a crx id, a Chrome store URL off the dashboard, and a store URL off Edge and Chrome, before anything is sent", () => {
     expect(readStoreSettingsChange("edge", { storeUrl: "" })).toEqual({ patch: { storeUrl: "" }, requested: { storeUrl: "" } });
 

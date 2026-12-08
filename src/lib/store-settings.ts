@@ -33,7 +33,14 @@ export const SAFARI_RELEASE_LINE_SENTENCE =
 
 const SAFARI_RELEASE_KEYS = new Set(["releasetype", "release", "releasemode"]);
 
-export const STORE_SETTING_KEYS = ["enabled", "submissionMode", "sourceArchive", "releaseChannel", "chromeItemId", "edgeProductId", "firefoxAddonGuid", "appStoreId", "bundleId", "firstSubmitted", "storeUrl", "publisherId", "dashboardPasted", "versionSource"] as const;
+export const STORE_SETTING_KEYS = ["enabled", "submissionMode", "sourceArchive", "releaseChannel", "chromeItemId", "edgeProductId", "firefoxAddonGuid", "appStoreId", "bundleId", "firstSubmitted", "storeUrl", "publisherId", "dashboardPasted", "versionSource", "betaReviewContactName", "betaReviewContactEmail", "betaReviewContactPhone"] as const;
+
+export const BETA_REVIEW_CONTACT_KEYS = ["betaReviewContactName", "betaReviewContactEmail", "betaReviewContactPhone"] as const;
+
+const BETA_REVIEW_CONTACT_LIMITS: Record<(typeof BETA_REVIEW_CONTACT_KEYS)[number], number> = { betaReviewContactName: 100, betaReviewContactEmail: 200, betaReviewContactPhone: 20 };
+
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const E164_PHONE = /^\+[1-9]\d{1,14}$/;
 
 const FIREFOX_ONLY_KEYS = new Set(["sourceArchive", "releaseChannel"]);
 
@@ -87,7 +94,7 @@ const CONSOLE_ONLY_KEYS = new Set([
 
 const CREDENTIAL_KEY = /secret|token|password|credential|issuer|key|client|json|p8|pem|cert|account|oauth|refresh/i;
 
-export const PATCH_KEYS = ["enabled", "dryRun", "skipPublish", "stagedPublish", "publishAfter", "releaseChannel", "sourceArchive", "storeId", "bundleId", "firstSubmitted", "storeUrl", "publisherId", "dashboardPasted", "versionSource"] as const;
+export const PATCH_KEYS = ["enabled", "dryRun", "skipPublish", "stagedPublish", "publishAfter", "releaseChannel", "sourceArchive", "storeId", "bundleId", "firstSubmitted", "storeUrl", "publisherId", "dashboardPasted", "versionSource", ...BETA_REVIEW_CONTACT_KEYS] as const;
 
 export type StoreSettingsPatch = Partial<Record<(typeof PATCH_KEYS)[number], boolean | string | null>>;
 
@@ -276,6 +283,37 @@ function readStoreSettingsRow(store: StoreSettingsStore, raw: Row): StoreSetting
     requested.bundleId = bundleId;
   }
 
+  /* @invariant THE TESTFLIGHT BETA REVIEW CONTACT IS A SAFARI SETTING, CHECKED
+   * BY THE PLATFORM'S RULE AND NEVER REPEATED (ledger 1756). The name, email
+   * and phone Apple asks for before an external beta review live in the
+   * Safari store settings, so saving them pushes nothing to the App Store
+   * listing. Each is one line, the email has an email's shape and the phone
+   * is E.164, the form App Store Connect takes; "" clears a field. A refusal
+   * names the field and the rule, never the value, and the answer's
+   * storeSettings echo says "saved" or "cleared" in place of the value.
+   */
+  for (const key of BETA_REVIEW_CONTACT_KEYS) {
+    if (!(key in raw)) continue;
+
+    if (store !== "safari") return { problem: `"${key}" is a safari store setting; ${store} does not have it.` };
+    if (typeof raw[key] !== "string") return { problem: `storeSettings.${key} must be a string.` };
+
+    const value = text(raw[key]);
+
+    if (/[\r\n]/.test(value) || value.length > BETA_REVIEW_CONTACT_LIMITS[key]) {
+      return { problem: `storeSettings.${key} must be one line of at most ${BETA_REVIEW_CONTACT_LIMITS[key]} characters.` };
+    }
+
+    if (value && key === "betaReviewContactEmail" && !EMAIL_SHAPE.test(value)) return { problem: "storeSettings.betaReviewContactEmail must be an email address." };
+
+    if (value && key === "betaReviewContactPhone" && !E164_PHONE.test(value)) {
+      return { problem: "storeSettings.betaReviewContactPhone must be an E.164 phone number: a plus, the country code and the digits, for example +5511999999999." };
+    }
+
+    patch[key] = value;
+    requested[key] = value ? "saved" : "cleared";
+  }
+
   if ("enabled" in raw) {
     if (typeof raw.enabled !== "boolean") return { problem: "storeSettings.enabled must be true or false." };
 
@@ -445,7 +483,8 @@ function readStoreId(store: StoreSettingsStore, raw: Row): { key: string; storeI
  * a sha256 over {store, settings} with the settings keys in the order
  * enabled, dryRun, skipPublish, stagedPublish, publishAfter, releaseChannel,
  * sourceArchive, storeId, bundleId, firstSubmitted, storeUrl, publisherId,
- * dashboardPasted, versionSource, only the keys the patch carries, rendered with JSON.stringify. A digest that differs from the platform's asks a human to
+ * dashboardPasted, versionSource, betaReviewContactName,
+ * betaReviewContactEmail, betaReviewContactPhone, only the keys the patch carries, rendered with JSON.stringify. A digest that differs from the platform's asks a human to
  * approve a change that can never run, so it is refused instead.
  */
 export function storeSettingsDigest(store: StoreSettingsStore, patch: StoreSettingsPatch): string {

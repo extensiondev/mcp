@@ -154,7 +154,7 @@ export const schema = {
             description: "Chrome: dashboard-only fields pasted.",
           },
         },
-        description: "configure-store: only what changes; a publishing mode asks approval; no credentials; Safari release mode is STORE.md's `- Release:` line.",
+        description: "configure-store: only what changes; a publishing mode asks approval; no credentials; Safari release mode is STORE.md's `- Release:` line; TestFlight contact: betaReviewContactName, Email, Phone.",
       },
       submissionId: {
         type: "string",
