@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-export { kernelHook, registerKernelHooks, registeredKernelHooks, type KernelHooks, type CallerLane, type PathLoginRead, type ReaderClock, type UnloggedProjectStep } from "./lib/kernel-hooks";
+export { kernelHook, registerKernelHooks, registeredKernelHooks, type KernelHooks, type CallerLane, type HostBearer, type PathLoginRead, type ReaderClock, type UnloggedProjectStep } from "./lib/kernel-hooks";
 export { createToolDispatcher, installToolHandlers, listedTools, toolResultFrame, type ToolModule } from "./lib/tool-dispatch";
 export { envelope, isEnvelope, okOrRefusal, reframed, type Envelope, type ParsedFrame } from "./lib/envelope";
 export { composedRefusal } from "./lib/composed-refusal";

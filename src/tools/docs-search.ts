@@ -9,6 +9,8 @@
 import { API_BASE } from "../lib/common-schema";
 import { docsSection } from "../lib/docs-section";
 import { envelope } from "../lib/envelope";
+import { optionalKernelHook } from "../lib/kernel-hooks";
+import { bearerFetch } from "../lib/platform-fetch";
 import { mcpOrigins } from "../lib/origins";
 import { dropTrailing } from "../lib/linear-text";
 import { STORE_MD_FORMAT_URL, renderStoreMdFormat } from "../lib/docs-store-md-fields";
@@ -53,6 +55,44 @@ function heldBackPlatformPages(heldBack: unknown): number {
 
 function holdFiltered(count: number): string {
   return `The public hold is on: the platform held back ${count} of its own platform pages from these results server-side, so this list is partial and an extension.dev topic can be absent for that reason alone.`;
+}
+
+function originOf(value: string): string | null {
+  try {
+    return new URL(value).origin;
+  } catch {
+    return null;
+  }
+}
+
+/* @invariant THE HOST'S BEARER GOES TO THE HOST'S OWN API ORIGIN AND NOWHERE
+ * ELSE. The hosted server answers every connected person from one address,
+ * so www counts docs searches per signed workspace when a bearer comes with
+ * the search. The token comes from the host through a kernel hook, never
+ * from a tool argument, so a model can neither pass nor read it. It is sent
+ * only when the search URL's origin is the origin the host minted it for,
+ * which an api argument cannot move, and through bearerFetch, so a 3xx is
+ * refused and never a hop that carries the bearer on. The local server
+ * registers no such hook and sends exactly what it always sent.
+ */
+function searchInit(url: string): RequestInit {
+  const plain: RequestInit = { headers: { accept: "application/json" } };
+  const bearer = optionalKernelHook("docsSearchBearer")?.();
+  const token = String(bearer?.token ?? "").trim();
+  const allowed = bearer ? originOf(String(bearer.api ?? "")) : null;
+
+  if (!token || !allowed || originOf(url) !== allowed) return plain;
+
+  return { headers: { accept: "application/json", authorization: `Bearer ${token}` } };
+}
+
+function retryAfterSeconds(res: Response, body: { retryAfterSeconds?: unknown }): number {
+  const fromBody = Number(body.retryAfterSeconds);
+  if (Number.isFinite(fromBody) && fromBody > 0) return Math.ceil(fromBody);
+
+  const fromHeader = Number(String(res.headers?.get?.("retry-after") ?? "").trim());
+
+  return Number.isFinite(fromHeader) && fromHeader > 0 ? Math.ceil(fromHeader) : 60;
 }
 
 async function withTopSection(results: Result[]): Promise<{ results: Array<Result | SectionResult>; hint: string }> {
@@ -107,7 +147,7 @@ export async function handler(args: {
   let res: Response;
 
   try {
-    res = await fetch(url, { headers: { accept: "application/json" } });
+    res = await bearerFetch(url, searchInit(url));
   } catch (err) {
     return envelope({
       ok: false,
@@ -132,18 +172,31 @@ export async function handler(args: {
     bodyUnreadable = err instanceof Error ? err.message : String(err);
   }
 
+  if (res.status === 429) {
+    const wait = retryAfterSeconds(res, body);
+
+    return envelope({
+      ok: false,
+      command: COMMAND,
+      status: "rate-limited",
+      error: {
+        code: "E_PLATFORM",
+        message: `Docs search is rate limited for now; it takes searches again in ${wait} seconds.`,
+      },
+      value: { query, retryAfterSeconds: wait },
+      hint: `Wait ${wait} seconds, or read the docs at https://extension.js.org/docs.`,
+    });
+  }
+
   if (!res.ok) {
     return envelope({
       ok: false,
       command: COMMAND,
-      status: res.status === 429 ? "rate-limited" : "search-failed",
+      status: "search-failed",
       error: {
         code: "E_PLATFORM",
         message: body.message || `Docs search answered ${res.status}.`,
       },
-      ...(res.status === 429
-        ? { hint: `Wait ${body.retryAfterSeconds ?? 60} seconds, or read the docs at https://extension.js.org/docs.` }
-        : {}),
     });
   }
 

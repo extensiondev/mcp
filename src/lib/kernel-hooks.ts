@@ -31,6 +31,11 @@ export type ReaderClock = "local" | "relative";
 
 export type CallerLane = "local" | "hosted";
 
+export interface HostBearer {
+  api: string;
+  token: string;
+}
+
 export interface KernelHooks {
   shapeStoreAnswer(command: string, args: Args, result: string): string;
   openApprovalOnce(result: string, options: { noShip: boolean }): string;
@@ -52,6 +57,7 @@ export interface KernelHooks {
   chromeFillEnded?(project: string): boolean;
   readerClock?(): ReaderClock;
   callerLane?(): CallerLane;
+  docsSearchBearer?(): HostBearer | null;
 }
 
 let registered: Partial<KernelHooks> = {};

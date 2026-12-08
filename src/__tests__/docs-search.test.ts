@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { registerKernelHooks } from "../lib/kernel-hooks";
 import { BULLET_KEYS, LISTING_SECTION, PRIVACY_SECTION, STORE_SECTIONS, SUBSECTION_KEYS } from "../lib/store-md-declarations";
 import { frameWithoutUnlistedTools } from "../lib/listed-tools";
 import { DEFAULT_SERVER_OPTIONS } from "../lib/tool-policy";
@@ -280,5 +281,107 @@ describe("1633: the first result carries its whole section", () => {
     expect(out).toMatchObject({ ok: true, status: "found", hint: `The snippet from ${url} is cut; read the rest there.` });
     expect(out.value.results).toEqual([first, second]);
     expect(calls).toHaveLength(url === PAGE ? 2 : 1);
+  });
+});
+
+describe("the host's bearer rides the docs search to its own API origin only", () => {
+  const TOKEN = "ext_oauth_caller_a_7f3c9e";
+  const seen: Array<{ url: string; init: RequestInit | undefined }> = [];
+
+  function answer(status: number, body: unknown, headers: Record<string, string> = {}) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        seen.push({ url: String(url), init });
+
+        return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+      }),
+    );
+  }
+
+  const bearerOf = (init: RequestInit | undefined) => new Headers(init?.headers).get("authorization");
+
+  beforeEach(() => {
+    seen.length = 0;
+  });
+
+  afterEach(() => {
+    registerKernelHooks({ docsSearchBearer: undefined });
+  });
+
+  it("sends the hook's bearer to the API base with redirects refused, and nothing once the hook is gone", async () => {
+    answer(200, { results: [] });
+    registerKernelHooks({ docsSearchBearer: () => ({ api: "https://www.extension.dev", token: TOKEN }) });
+
+    await handler({ query: "side panel" });
+
+    expect(seen[0]?.url).toBe("https://www.extension.dev/api/docs/search?q=side%20panel&limit=5");
+    expect(bearerOf(seen[0]?.init)).toBe(`Bearer ${TOKEN}`);
+    expect(seen[0]?.init?.redirect).toBe("manual");
+
+    registerKernelHooks({ docsSearchBearer: undefined });
+    await handler({ query: "side panel" });
+
+    expect(seen[1]?.init).toEqual({ headers: { accept: "application/json" } });
+  });
+
+  it("sends nothing when the hook names another origin or no token, or the search goes to another host", async () => {
+    answer(200, { results: [] });
+    registerKernelHooks({ docsSearchBearer: () => ({ api: "https://www.extension.dev/", token: TOKEN }) });
+
+    await handler({ query: "popup" });
+    await handler({ query: "popup", api: "https://elsewhere.example" });
+    registerKernelHooks({ docsSearchBearer: () => ({ api: "https://elsewhere.example", token: TOKEN }) });
+    await handler({ query: "popup" });
+    registerKernelHooks({ docsSearchBearer: () => ({ api: "https://www.extension.dev", token: " " }) });
+    await handler({ query: "popup" });
+    registerKernelHooks({ docsSearchBearer: () => null });
+    await handler({ query: "popup" });
+
+    expect(seen.map((call) => new URL(call.url).origin)).toEqual(["https://www.extension.dev", "https://elsewhere.example", "https://www.extension.dev", "https://www.extension.dev", "https://www.extension.dev"]);
+    expect(seen.map((call) => bearerOf(call.init))).toEqual([`Bearer ${TOKEN}`, null, null, null, null]);
+    expect(seen.slice(1).map((call) => call.init)).toEqual(Array.from({ length: 4 }, () => ({ headers: { accept: "application/json" } })));
+  });
+
+  it("never puts the token in an answer, whatever www says", async () => {
+    registerKernelHooks({ docsSearchBearer: () => ({ api: "https://www.extension.dev", token: TOKEN }) });
+    const answers: string[] = [];
+
+    for (const [status, body] of [
+      [200, { results: [{ title: "Popup", url: "https://extension.js.org/docs/popup", snippet: "x", score: 1 }] }],
+      [200, { results: [] }],
+      [302, {}],
+      [429, { retryAfterSeconds: 9 }],
+      [500, {}],
+      [200, { nope: true }],
+    ] as const) {
+      answer(status, body);
+      answers.push(await handler({ query: "popup" }));
+    }
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        seen.push({ url: String(url), init });
+
+        throw new Error("offline");
+      }),
+    );
+
+    answers.push(await handler({ query: "popup" }));
+
+    expect(seen.filter((call) => call.url.includes("/api/docs/search")).every((call) => bearerOf(call.init) === `Bearer ${TOKEN}`)).toBe(true);
+    expect(seen.filter((call) => !call.url.includes("/api/docs/search")).map((call) => bearerOf(call.init))).toEqual([null]);
+    for (const text of answers) expect(text).not.toContain(TOKEN);
+    expect(JSON.parse(answers[2] ?? "{}")).toMatchObject({ ok: false, status: "network-failed" });
+  });
+
+  it("answers a 429 as a rate limit with the Retry-After seconds, not a search failure", async () => {
+    answer(429, { code: "RATE_LIMITED", message: "Too many searches." }, { "retry-after": "37" });
+    const out = JSON.parse(await handler({ query: "manifest" }));
+
+    expect(out).toMatchObject({ ok: false, status: "rate-limited", error: { code: "E_PLATFORM" }, value: { query: "manifest", retryAfterSeconds: 37 } });
+    expect(out.error.message).toContain("37 seconds");
+    expect(out.hint).toBe("Wait 37 seconds, or read the docs at https://extension.js.org/docs.");
   });
 });
