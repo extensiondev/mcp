@@ -19,7 +19,7 @@ import {
   resolveEngineOverride,
 } from "./engine-override";
 import { driftRemediation, readDeclaredDrift, readDeclaredEngine, type DeclaredRead } from "./engine-declared";
-import { engineDrift } from "./engine-version";
+import { compareVersions, engineDrift, OUTPUT_JSON_FLOOR } from "./engine-version";
 import { pinnedCliVersion } from "./exec";
 import { shellPath } from "./shell-words";
 
@@ -149,4 +149,47 @@ export function projectEngineCheck(projectPath: string): ProjectEngineCheck | nu
   if (engine.linkedCheckout) return withDeclared(projectPath, linkedCheck(engine), declared);
 
   return withDeclared(projectPath, pinnedCheck(projectPath, engine.version!), declared);
+}
+
+/* @invariant extension_dev READS THE PROJECT'S ENGINE BEFORE IT SPAWNS IT.
+ * A project pinned to extension 2.1.3 refused --allow-control, never wrote
+ * ready.json, and the dev answer still read ok:true while every session
+ * tool waited on a session that could not come (ledger 1732). Below the
+ * floor the call refuses; between the floor and the pin it warns, both with
+ * the two versions and the one install that moves the project.
+ */
+export const DEV_ENGINE_FLOOR = OUTPUT_JSON_FLOOR.dev;
+
+export type DevEngineVerdict =
+  | { kind: "too-old"; version: string; pin: string; message: string; install: string }
+  | { kind: "behind"; version: string; pin: string; warning: string };
+
+export function devEngineVerdict(projectPath: string): DevEngineVerdict | null {
+  if (resolveEngineOverride()) return null;
+
+  const engine = readProjectEngine(projectPath);
+  if (!engine?.version || engine.linkedCheckout) return null;
+
+  const pin = pinnedCliVersion();
+  const target = pin === "" || pin === "latest" ? "latest" : pin;
+  const install = `(cd ${shellPath(projectPath)} && npm i -D extension@${target})`;
+
+  if ((compareVersions(engine.version, DEV_ENGINE_FLOOR) ?? 0) < 0) {
+    return {
+      kind: "too-old",
+      version: engine.version,
+      pin: target,
+      install,
+      message: `The project's own Extension.js engine is ${engine.version} (node_modules/extension), and extension_dev needs ${DEV_ENGINE_FLOOR} or later; this server pins extension@${target}. An engine that old refuses the session flags and never writes the ready.json contract the session tools read. Nothing was started.`,
+    };
+  }
+
+  if (target === "latest" || engineDrift(engine.version, target) !== "older") return null;
+
+  return {
+    kind: "behind",
+    version: engine.version,
+    pin: target,
+    warning: `The project's own Extension.js engine is ${engine.version}, older than the extension@${target} this server pins and tests against, and the dev session runs the project's engine, not the pin. Run \`${install}\` to move it, then extension_dev with replace: true.`,
+  };
 }

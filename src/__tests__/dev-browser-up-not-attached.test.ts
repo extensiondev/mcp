@@ -128,6 +128,12 @@ function diagnosed(projectPath: string): string {
   });
 }
 
+function localEngine(projectPath: string, version: string): void {
+  const dir = path.join(projectPath, "node_modules", "extension");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "extension", version }));
+}
+
 const tmpDirs: string[] = [];
 
 function tmpProject(): string {
@@ -244,6 +250,33 @@ describe("extension_dev relays the engine's attach diagnosis instead of a generi
     expect(result.value.headless).toBe(true);
     expect(result.hint.startsWith(relaunch)).toBe(true);
     expect(JSON.stringify(result)).not.toMatch(/no extension_wait is needed|"ready":\{"status":"ready"/);
+  }, 15_000);
+
+  it("1732: refuses before it spawns when the project's own engine is older than the dev floor, naming both versions and the install", async () => {
+    const project = tmpProject();
+    localEngine(project, "2.1.3");
+    const before = spawned.length;
+
+    const result = JSON.parse(await dev.handler({ projectPath: project, browser: "chrome" }));
+
+    expect(result.ok).toBe(false);
+    expect(result.status).toBe("engine-unsupported");
+    expect(result.error.code).toBe("E_ENGINE_TOO_OLD");
+    expect(result.error.message).toMatch(/engine is 2\.1\.3 .*needs 4\.0\.17 or later; this server pins extension@\d+\.\d+\.\d+/);
+    expect(result.value).toMatchObject({ engineVersion: "2.1.3" });
+    expect(result.hint).toContain(`npm i -D extension@${result.value.pinnedVersion}`);
+    expect(spawned.length).toBe(before);
+  }, 15_000);
+
+  it("1732: warns with both versions and the install when the project's engine is past the floor but behind the pin", async () => {
+    const project = tmpProject();
+    localEngine(project, "4.0.20");
+
+    const result = JSON.parse(await dev.handler({ projectPath: project, browser: "chrome" }));
+    const warning = (result.warnings as string[]).find((line) => line.includes("engine is 4.0.20"));
+
+    expect(warning).toMatch(/older than the extension@\d+\.\d+\.\d+ this server pins/);
+    expect(warning).toContain("npm i -D extension@");
   }, 15_000);
 
   it("keeps the started answer for an engine that stamps no diagnosis and says the engine reports none", async () => {

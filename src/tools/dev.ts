@@ -22,6 +22,7 @@ import { pollBootVerdict,
   bootFailureMessage,
 } from "../lib/boot-verdict";
 import { engineLaunchNotes } from "../lib/legacy-stdout";
+import { devEngineVerdict, type DevEngineVerdict } from "../lib/project-engine-check";
 import { isDeadContractCode, stopFailedBoot } from "../lib/boot-failed-stop";
 import {
   profileCarryoverBeforeLaunch,
@@ -167,6 +168,9 @@ export async function handler(
   const teamRefusal = await teamUnknownToXcodeRefusal(schema.name, browser, args.developmentTeam);
   if (teamRefusal) return teamRefusal;
 
+  let engineVerdict = devEngineVerdict(args.projectPath);
+  if (engineVerdict?.kind === "too-old") return engineTooOldAnswer(args.projectPath, browser, engineVerdict);
+
   const guard = await guardSameBrowserSession({
     tool: schema.name,
     projectPath: args.projectPath,
@@ -201,6 +205,9 @@ export async function handler(
   const launchEnv = { ...visibility.env, ...geckoEnv };
   const installGate = await sessionInstallGate(schema.name, args.projectPath);
   if (installGate.refusal) return installGate.refusal;
+
+  engineVerdict ??= devEngineVerdict(args.projectPath);
+  if (engineVerdict?.kind === "too-old") return engineTooOldAnswer(args.projectPath, browser, engineVerdict);
 
   const distFolder = `dist/${engineBrowserName(browser)}`;
   const productionAt = productionBuildAt(path.join(engineProjectRoot(args.projectPath), distFolder));
@@ -602,6 +609,7 @@ export async function handler(
         : "The engine has not stamped its ready.json contract yet, so the bound port is not known at response time (a taken port makes the server bind the next free one). extension_wait reports the bound port from that contract once it lands; requestedPort above is only what was asked for.";
 
   boot.warnings.push(...engineLaunchNotes(spawned.readOutput()));
+  if (engineVerdict?.kind === "behind") boot.warnings.push(engineVerdict.warning);
 
   const diagnosis = readiness
     ? (browserUpNotAttachedRelay(readiness.ready) ?? observedNotAttachedRelay(readiness.ready))
@@ -733,6 +741,17 @@ export async function handler(
               : `Control was requested; ready.json has not stamped the control port yet, so ${toolListed("extension_wait") ? `extension_wait is what confirms ${listedControlTools} will work` : `${listedControlTools} wait for a starting session within their own timeout`}.`
           : "Control channel is OFF because this session was started with allowControl: false: extension_storage_read, extension_storage_write, extension_reload, extension_open and extension_dom_snapshot are locked, and extension_eval needs allowEval: true. To unlock them, call extension_dev again without allowControl: false (plus allowEval: true for eval) and replace: true (it stops this session first); a plain second call is refused so the session does not fork."
         } When you are done, call extension_stop to shut down the dev server and browser.${idleMinutes === null ? "" : ` ${idleSentence(idleMinutes)}`}`,
+  });
+}
+
+function engineTooOldAnswer(projectPath: string, browser: string, verdict: Extract<DevEngineVerdict, { kind: "too-old" }>): string {
+  return envelope({
+    ok: false,
+    command: schema.name,
+    status: "engine-unsupported",
+    error: { code: "E_ENGINE_TOO_OLD", message: verdict.message },
+    value: { projectPath, browser, engineVersion: verdict.version, pinnedVersion: verdict.pin, install: verdict.install },
+    hint: `Run \`${verdict.install}\` to move the project to the engine this server pins, then call extension_dev again.`,
   });
 }
 
