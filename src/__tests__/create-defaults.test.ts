@@ -345,6 +345,7 @@ describe("extension_create defaultsApplied", () => {
   });
 
   it("970: with the platform tools off, the ship step names no platform tool and says how to turn them on", async () => {
+    setServerOptions({ features: ["local"], noShip: false });
     scaffoldTarget = path.join(tmpDir(), "probe");
 
     const result = JSON.parse(await create.handler({ projectName: "probe" }));

@@ -351,7 +351,7 @@ describe("924: a theme Chromium cannot load is a Chromium issue, and a theme man
     const listed = await validate(dir, ["chrome"]);
     const extension = await validate(project({ ...THEME }), ["chrome"]);
 
-    expect(unlisted.hint).toBe(`This is a theme manifest: extension_theme_verify with manifestPath "${fs.realpathSync(path.join(dir, "src", "manifest.json"))}" reads the colors Chromium paints from it and the keys it drops, and it is in the extras feature group this server was started without: start it with --features=local,extras (or EXTENSION_DEV_FEATURES) to list it.`.replace(fs.realpathSync(dir), dir));
+    expect(unlisted.hint).toBe(`This is a theme manifest: extension_theme_verify with manifestPath "${fs.realpathSync(path.join(dir, "src", "manifest.json"))}" reads the colors Chromium paints from it and the keys it drops, and it is in the extras feature group this server was started without: start it with --features=local,platform,extras (or EXTENSION_DEV_FEATURES) to list it.`.replace(fs.realpathSync(dir), dir));
     expect(JSON.parse(frameWithoutUnlistedTools({ content: [{ type: "text", text: JSON.stringify(unlisted) }] }, "extension_manifest_validate", DEFAULT_SERVER_OPTIONS).content[0]!.text).hint).toBe(unlisted.hint);
     expect(listed.hint).toMatch(/keys it drops; call it next\.$/);
     expect(listed.hint).not.toContain("--features");

@@ -58,7 +58,8 @@ describe("buildRecipe", () => {
   it("drops the pin for a local-only server, and still names the group", () => {
     const local = recipe("claude-code", "local");
     expect(local.command).toBe("claude mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local");
-    expect(resolveServerOptions([], {})).toEqual(resolveServerOptions(["--features=local"], {}));
+    expect(resolveServerOptions(["--features=local"], {})).toEqual({ ok: true, options: { features: ["local"], noShip: false } });
+    expect(resolveServerOptions([], {})).not.toEqual(resolveServerOptions(["--features=local"], {}));
   });
 
   it("names both groups whenever the agent may reach the platform", () => {

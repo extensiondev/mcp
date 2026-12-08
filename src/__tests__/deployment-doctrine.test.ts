@@ -102,7 +102,7 @@ describe("the deployment doctrine sits in the server instructions, in order, bes
   });
 
   it("is absent when the platform tools are off", () => {
-    expect(serverInstructions()).not.toContain(ORDER[0]);
+    expect(serverInstructions({ features: ["local"], noShip: false })).not.toContain(ORDER[0]);
   });
 
   it("the Chrome goal playbook calls preflight on the next message instead of waiting to be told", () => {

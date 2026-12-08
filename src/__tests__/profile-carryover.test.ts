@@ -97,7 +97,7 @@ describe("reusedProfileNote", () => {
 
     const withoutEval = dispatched(reusedProfileNote("/p"));
 
-    expect(withoutEval).toContain("extension_storage_read reads it without eval, and it is in the extras feature group this server was started without: start it with --features=local,extras (or EXTENSION_DEV_FEATURES) to list it.");
+    expect(withoutEval).toContain("extension_storage_read reads it without eval, and it is in the extras feature group this server was started without: start it with --features=local,platform,extras (or EXTENSION_DEV_FEATURES) to list it.");
     expect(withoutEval).not.toContain("storage read tool");
 
     setServerOptions({ features: ["local", "extras"], noShip: false });

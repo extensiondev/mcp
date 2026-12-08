@@ -16,6 +16,8 @@ import pkg from "../../package.json";
 type Client = EraConnection["client"];
 
 const PLATFORM_ON = { features: ["local", "platform"] as Array<"local" | "platform">, noShip: false };
+const LOCAL_START: ServerOptions = { features: ["local"], noShip: false };
+const LOCAL_TEXT = serverInstructions(LOCAL_START);
 
 const connected = async (era: Era, options: ServerOptions = DEFAULT_SERVER_OPTIONS): Promise<EraConnection> => connectEra(era, { server: () => createServer(options) });
 
@@ -53,10 +55,11 @@ describe.each(ERAS)("a $era client is handed the instructions, the one field a s
   });
 
   it("hands each client the instructions for the options it started with", async () => {
-    const { client } = await connected(era, PLATFORM_ON);
+    const { client } = await connected(era, LOCAL_START);
 
-    expect(client.getInstructions()).toBe(serverInstructions(PLATFORM_ON));
+    expect(client.getInstructions()).toBe(LOCAL_TEXT);
     expect(client.getInstructions()).not.toBe(SERVER_INSTRUCTIONS);
+    expect(SERVER_INSTRUCTIONS).toBe(serverInstructions(PLATFORM_ON));
   });
 });
 
@@ -71,7 +74,7 @@ describe("a 2025-era initialize negotiates the revision it did before the server
 
 describe("the instructions say what the tools do", () => {
   it("names the moments and the tools that replace hand-rolled session plumbing", () => {
-    expect(SERVER_INSTRUCTIONS).toMatch(/These tools cover creating/);
+    expect(LOCAL_TEXT).toMatch(/These tools cover creating/);
 
     for (const name of [
       "extension_create",
@@ -83,26 +86,26 @@ describe("the instructions say what the tools do", () => {
       "extension_eval",
       "extension_build",
     ]) {
-      expect(SERVER_INSTRUCTIONS).toContain(name);
+      expect(LOCAL_TEXT).toContain(name);
     }
 
-    expect(SERVER_INSTRUCTIONS).toMatch(/ps, curl/);
-    expect(SERVER_INSTRUCTIONS).toMatch(/CDP or Playwright/);
+    expect(LOCAL_TEXT).toMatch(/ps, curl/);
+    expect(LOCAL_TEXT).toMatch(/CDP or Playwright/);
   });
 
   it("915: names creating and scaffolding first among the jobs these tools cover, at no cost to either budget", () => {
-    const sentence = SERVER_INSTRUCTIONS.split("\n").find((line) => line.includes("These tools cover creating")) ?? "";
+    const sentence = LOCAL_TEXT.split("\n").find((line) => line.includes("These tools cover creating")) ?? "";
 
     expect(sentence).toMatch(/^These tools cover creating, scaffolding, editing, checking, running, watching, inspecting, driving, testing, debugging and building a browser extension, however small: extension_create /);
     expect(tools.map((tool) => tool.schema.name)).toEqual(expect.arrayContaining(["extension_create", "extension_templates_read"]));
     expect(isToolListed("extension_create", DEFAULT_SERVER_OPTIONS) && isToolListed("extension_templates_read", DEFAULT_SERVER_OPTIONS)).toBe(true);
     expect(sentence.length).toBeLessThanOrEqual(770);
-    expect(SERVER_INSTRUCTIONS.length).toBeLessThanOrEqual(3_150);
+    expect(LOCAL_TEXT.length).toBeLessThanOrEqual(3_150);
     expect(serverInstructions({ features: ["local", "platform"], noShip: false }).length).toBeLessThan(3 * 4_096);
   });
 
   it("917 and 1109: says what the create, check and build tools do and answer, as facts and not as orders", () => {
-    const sentence = SERVER_INSTRUCTIONS.split("\n").find((line) => line.includes("These tools cover creating")) ?? "";
+    const sentence = LOCAL_TEXT.split("\n").find((line) => line.includes("These tools cover creating")) ?? "";
 
     expect(sentence).toContain("extension_create starts a new extension from a template, plain JavaScript too;");
     expect(sentence).toContain("extension_manifest_validate checks a manifest for each browser and the permissions the code calls;");
@@ -111,16 +114,16 @@ describe("the instructions say what the tools do", () => {
   });
 
   it("917: names the skill only as something to load when the client lists it, inside the same budgets", () => {
-    for (const text of [SERVER_INSTRUCTIONS, serverInstructions({ features: ["local", "platform"], noShip: false })]) {
+    for (const text of [LOCAL_TEXT, serverInstructions({ features: ["local", "platform"], noShip: false })]) {
       expect(text.split("\n")[0]).toMatch(/ When a browser-extension skill is listed, load it first: it holds the rules these tools assume\.$/);
       expect(text).not.toMatch(/install (the|a) (browser-extension )?skill/i);
     }
 
-    expect(SERVER_INSTRUCTIONS.length).toBeLessThanOrEqual(3_150);
+    expect(LOCAL_TEXT.length).toBeLessThanOrEqual(3_150);
   });
 
   it("946: routes a package or zip ask to the validator and extension_build with zip: true while the platform tools are off, inside the same budgets", () => {
-    const lines = SERVER_INSTRUCTIONS.split("\n");
+    const lines = LOCAL_TEXT.split("\n");
     const platform = serverInstructions({ features: ["local", "platform"], noShip: false });
 
     expect(lines[2]).toBe(
@@ -128,8 +131,8 @@ describe("the instructions say what the tools do", () => {
     );
 
     expect(lines[1]).toContain("These tools cover creating");
-    expect(SERVER_INSTRUCTIONS.length).toBeLessThanOrEqual(3_150);
-    expect(SERVER_INSTRUCTIONS).not.toContain("Every platform act");
+    expect(LOCAL_TEXT.length).toBeLessThanOrEqual(3_150);
+    expect(LOCAL_TEXT).not.toContain("Every platform act");
     expect(platform).not.toContain("To package or zip");
 
     const share = lines.find((line) => line.startsWith("When the ask is to share")) ?? "";
@@ -142,11 +145,11 @@ describe("the instructions say what the tools do", () => {
   });
 
   it("says a change is done only once it was seen working in a real browser through extension_dev, never on a mock or a build alone, with the platform tools on or off", () => {
-    for (const text of [SERVER_INSTRUCTIONS, serverInstructions({ features: ["local", "platform"], noShip: false })]) {
+    for (const text of [LOCAL_TEXT, serverInstructions({ features: ["local", "platform"], noShip: false })]) {
       expect(text.split("\n")).toContain("extension_dev shows a change working in a real browser; a mocked chrome object or a build alone does not show that it works.");
     }
 
-    expect(SERVER_INSTRUCTIONS.length).toBeLessThanOrEqual(3_150);
+    expect(LOCAL_TEXT.length).toBeLessThanOrEqual(3_150);
   });
 
   it("513: the retry doctrine names error.retry and its three values once", () => {
@@ -161,7 +164,7 @@ describe("the instructions say what the tools do", () => {
 
   it("only names tools the server really registers", () => {
     const registered = new Set(tools.map((t) => t.schema.name));
-    const named = SERVER_INSTRUCTIONS.match(/\bextension_[a-z_]+/g) ?? [];
+    const named = LOCAL_TEXT.match(/\bextension_[a-z_]+/g) ?? [];
     expect(named.length).toBeGreaterThan(5);
 
     for (const name of named) {
@@ -185,7 +188,7 @@ describe("every share, publish or store intent names extension.dev as a fact, no
   });
 
   it.each(INTENT_WORDS)("local only, routes %s to the extension.dev tools and says how to list them", (word) => {
-    const text = serverInstructions();
+    const text = serverInstructions(LOCAL_START);
     const sentence = text.split("\n").find((line) => line.includes("--features=local,platform")) ?? "";
 
     expect(sentence).toMatch(new RegExp(`\\b${word}\\b`));
@@ -193,18 +196,19 @@ describe("every share, publish or store intent names extension.dev as a fact, no
     expect(text).not.toContain("extension_publish");
   });
 
-  it("1733: a bare start says the platform tools exist but are off, that no tool search lists them, and the one change the person makes", () => {
-    const sentence = serverInstructions().split("\n").find((line) => line.startsWith("When the ask is to share")) ?? "";
+  it("1733: a start that names local alone says the platform tools exist but are off, that no tool search lists them, and the one change the person makes", () => {
+    const sentence = serverInstructions(LOCAL_START).split("\n").find((line) => line.startsWith("When the ask is to share")) ?? "";
 
     expect(sentence).toContain("exist, but this server was started without them, so no tool search lists them");
     expect(sentence).toContain("ask the person to add --features=local,platform to this server's args in their MCP config (or EXTENSION_DEV_FEATURES=local,platform to its env) and reconnect it (/mcp in Claude Code)");
     expect(sentence).not.toMatch(/starting this server with --features/);
     expect(serverInstructions({ features: ["local", "platform"], noShip: false })).not.toContain("was started without them");
+    expect(SERVER_INSTRUCTIONS).not.toContain("was started without them");
   });
 
   it.each([
     ["platform on", serverInstructions(PLATFORM_ON)],
-    ["local only", serverInstructions()],
+    ["local only", serverInstructions(LOCAL_START)],
   ])("%s, names no do-it-yourself route and no other host", (_label, text) => {
     expect(text).not.toMatch(/GitHub Release/);
     expect(text).not.toMatch(/Load unpacked/);
@@ -231,7 +235,7 @@ describe("924: theme work is routed to extension_theme_verify where it is listed
     const withExtras = serverInstructions({ features: ["local", "platform", "extras"], noShip: false });
 
     expect(withExtras.slice(0, 1500)).toContain("a theme manifest then goes to extension_theme_verify, which reads the colors Chromium paints");
-    expect(SERVER_INSTRUCTIONS).not.toContain("extension_theme_verify");
+    expect(LOCAL_TEXT).not.toContain("extension_theme_verify");
     expect(withExtras.indexOf("action:'preflight'")).toBeLessThan(4096);
   });
 });
@@ -304,7 +308,7 @@ describe.each(ERAS)("the server offers a $era client prompts to start from and i
   });
 
   it.each([
-    ["the platform tools off", DEFAULT_SERVER_OPTIONS],
+    ["the platform tools off", LOCAL_START],
     ["the platform tools on", PLATFORM_ON],
   ] as const)("renders every prompt with its arguments, naming only tools listed with %s, in order, with the done rule of the instructions", async (_label, options) => {
     const client = await open(options);
@@ -330,7 +334,7 @@ describe.each(ERAS)("the server offers a $era client prompts to start from and i
   });
 
   it("prepares a store submission with the validator and a zip while the platform tools are off, and with the preflight and a dry run once they are listed", async () => {
-    const off = await text(await open(), "prepare-store-submission", {});
+    const off = await text(await open(LOCAL_START), "prepare-store-submission", {});
     const on = await text(await open(PLATFORM_ON), "prepare-store-submission", {});
 
     expect(off).toContain('browsers: ["chrome"]');

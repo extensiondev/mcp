@@ -42,7 +42,7 @@ export const ENVIRONMENT_VARIABLES: EnvironmentVariable[] = [
   {
     name: FEATURES_ENV,
     description: "Same as --features: the tool groups to expose.",
-    default: "local",
+    default: "local,platform",
     choices: FEATURE_CHOICES,
   },
   {

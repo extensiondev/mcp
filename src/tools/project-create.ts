@@ -123,7 +123,7 @@ function storedNotes(stored: unknown): string[] {
 export const schema = {
   name: "extension_project_create",
   description:
-    "Create an extension.dev project from a folder (projectPath, uploaded, no push) or a GitHub repo, BEFORE extension_auth_login. The first call answers a URL a signed-in workspace member approves; resume with deviceCode and waitSeconds, the login is stored too. The first build spends one build of the workspace's monthly allowance, build command exactly as stored. extension_create, extension_templates_read and extension_feature_plan work locally.",
+    "Create an extension.dev project from a folder (projectPath, uploaded, no push) or GitHub repo, BEFORE extension_auth_login. It answers a URL a signed-in workspace member approves; deviceCode and waitSeconds resume, storing the login. The first build is one of the workspace's monthly builds, command exactly as stored. extension_create, extension_templates_read and extension_feature_plan are local.",
   inputSchema: {
     type: "object" as const,
     properties: {

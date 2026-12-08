@@ -159,6 +159,6 @@ describe("the server instructions carry the Chrome Web Store goal playbook in or
     expect(text).not.toMatch(/comes first: never offer/);
 
     expect(playbook.join("\n")).not.toMatch(SECRET_NAMES);
-    expect(serverInstructions()).not.toContain("Chrome Web Store goal:");
+    expect(serverInstructions({ features: ["local"], noShip: false })).not.toContain("Chrome Web Store goal:");
   });
 });

@@ -201,11 +201,11 @@ Every other client's hosted block is on [Install in your client](https://docs.ex
 
 | Flag | Same as | Effect |
 | --- | --- | --- |
-| `--features=<groups>` | `EXTENSION_DEV_FEATURES` | Tool groups, `local` by default |
+| `--features=<groups>` | `EXTENSION_DEV_FEATURES` | Tool groups, `local,platform` by default |
 | `--no-ship` | `EXTENSION_DEV_NO_SHIP=1` | Refuses publishing and sharing |
 | `--project=<workspace>/<project>` | `EXTENSION_DEV_PROJECT` | Refuses other projects |
 
-`--features=local,platform` adds the platform tools, and `extras`, off unless named, adds the theme check and the network stubs; a group named alone lists only its tools. `--no-ship` refuses publish, promote, a real submit, a store act (the listing sync included), a shared preview, and a share create or revoke.
+A start with no flag lists the local and the platform tools, and `--features=local` lists the local tools alone; `extras`, off unless named, adds the theme check and the network stubs; a group named alone lists only its tools. `--no-ship` refuses publish, promote, a real submit, a store act (the listing sync included), a shared preview, and a share create or revoke.
 
 | Environment variable | Effect |
 | --- | --- |

@@ -460,7 +460,7 @@ Preview a build in the web emulator; share:true uploads it for previewUrl, a lin
 
 ## extension_project_create
 
-Create an extension.dev project from a folder (projectPath, uploaded, no push) or a GitHub repo, BEFORE extension_auth_login. The first call answers a URL a signed-in workspace member approves; resume with deviceCode and waitSeconds, the login is stored too. The first build spends one build of the workspace's monthly allowance, build command exactly as stored. extension_create, extension_templates_read and extension_feature_plan work locally.
+Create an extension.dev project from a folder (projectPath, uploaded, no push) or GitHub repo, BEFORE extension_auth_login. It answers a URL a signed-in workspace member approves; deviceCode and waitSeconds resume, storing the login. The first build is one of the workspace's monthly builds, command exactly as stored. extension_create, extension_templates_read and extension_feature_plan are local.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -695,7 +695,7 @@ Read a project's store state. Answers preflight, status or a dry run, as action 
 
 ## extension_submit
 
-Submit an extension.dev build to the browser stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_submission_read answers preflight and dry runs, extension_release_read reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.
+Submit an extension.dev build to the browser stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_release_read answers reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |

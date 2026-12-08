@@ -449,7 +449,7 @@ describe("1296 and 1297: the default server names no tool it does not list in a 
     const strays = listedTools(ALL_TOOLS, DEFAULT_SERVER_OPTIONS).flatMap((tool) => extrasNamed(JSON.stringify({ d: tool.description, p: tool.inputSchema })).map((name) => `${tool.name}: ${name}`));
     const all = { features: ["local", "platform", "extras"] as Array<"local" | "platform" | "extras">, noShip: false };
 
-    expect(UNLISTED).toEqual(expect.arrayContaining(["extension_wait", "extension_storage_read", "extension_builds_read", "extension_publish", "extension_source_read"]));
+    expect(UNLISTED).toEqual(expect.arrayContaining(["extension_wait", "extension_storage_read", "extension_theme_verify", "extension_network", "extension_source_read"]));
     expect(strays).toEqual([]);
     expect(listedTools(ALL_TOOLS, DEFAULT_SERVER_OPTIONS).flatMap((tool) => [...JSON.stringify({ d: tool.description, p: tool.inputSchema }).matchAll(/"(?:d|description)":"\s*"/g)].map(() => tool.name))).toEqual([]);
     expect(listedTools(ALL_TOOLS, all).map((tool) => tool.description)).toEqual(ALL_TOOLS.filter((tool) => isToolListed(tool.schema.name, all)).map((tool) => tool.schema.description));

@@ -360,8 +360,15 @@ export interface ServerOptions {
   hosted?: boolean;
 }
 
+/* @invariant A BARE START LISTS THE PLATFORM TOOLS. Ledger 1733 (Cezar,
+ * 2026-12-08): the bare npx entry that templates ship listed the local
+ * tools alone, so an agent asked to put a project on extension.dev
+ * concluded the platform tools did not exist and stopped for a config edit
+ * and a reconnect. extras stays off unless named, and --features=local
+ * still lists the local tools alone.
+ */
 export const DEFAULT_SERVER_OPTIONS: ServerOptions = {
-  features: ["local"],
+  features: ["local", "platform"],
   noShip: false,
 };
 

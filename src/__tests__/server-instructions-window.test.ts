@@ -33,8 +33,9 @@ describe("428: the brief a client shows before cutting the instructions carries 
   });
 
   it("the local-only instructions fit the window whole, and the platform ones never grow past three windows", () => {
-    expect(serverInstructions().length).toBeLessThanOrEqual(INSTRUCTIONS_WINDOW);
+    expect(serverInstructions({ features: ["local"], noShip: false }).length).toBeLessThanOrEqual(INSTRUCTIONS_WINDOW);
     expect(full.length).toBeLessThan(3 * INSTRUCTIONS_WINDOW);
+    expect(serverInstructions()).toBe(full);
   });
 });
 

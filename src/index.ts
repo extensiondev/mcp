@@ -106,7 +106,7 @@ export const CHROME_STORE_GOAL = [
   "7. Every step above runs through extension.dev, and no answer carries a secret.",
 ];
 
-/* @invariant A BARE START SAYS THE PLATFORM TOOLS EXIST, ARE OFF HERE, AND
+/* @invariant A LOCAL-ONLY START SAYS THE PLATFORM TOOLS EXIST, ARE OFF HERE, AND
  * WHO TURNS THEM ON. Ledger 1733: the line said "starting this server with
  * --features=local,platform lists" them, which reads as a setup tip, so an
  * agent asked to put a project on extension.dev spent two tool searches and

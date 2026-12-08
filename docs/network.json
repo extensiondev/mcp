@@ -6,7 +6,7 @@
       "reachedBy": "extension_docs_search (local group, no login); every platform tool, login and the guided store connect (platform group)",
       "sends": "Docs search: the query text and the result limit, with no login and no id header. Platform tools: the access token, the per-install id header (x-extensiondev-install), the project ref and the tool's arguments; a shared preview uploads the build it made, a project created from a folder uploads that folder, a listing write uploads its images, a capture sync uploads the capture files.",
       "login": "Docs search: none. Platform tools: the stored login or EXTENSION_DEV_TOKEN.",
-      "optOut": "Do not call extension_docs_search. Platform tools stay off unless --features names platform. EXTENSION_DEV_NO_TELEMETRY=1 or DO_NOT_TRACK=1 drops the id header."
+      "optOut": "Do not call extension_docs_search. Platform tools stay off with --features=local. EXTENSION_DEV_NO_TELEMETRY=1 or DO_NOT_TRACK=1 drops the id header."
     },
     {
       "host": "extension.js.org",
@@ -27,7 +27,7 @@
       "reachedBy": "the platform tools answered by the hosted lane (platform group)",
       "sends": "A credential that lasts ten minutes, the tool's arguments and the project ref; a store check or a listing sync also sends the text of STORE.md, the manifest's name and description in each _locales language, the icon and screenshot sizes and digests, and the git HEAD. Never the login, a file path or the api override.",
       "login": "A ten-minute credential exchanged at www.extension.dev, never the login.",
-      "optOut": "Platform tools stay off unless --features names platform."
+      "optOut": "Platform tools stay off with --features=local."
     },
     {
       "host": "registry.extension.land",
@@ -82,21 +82,21 @@
       "reachedBy": "the guided store connect on Chrome (downloads the extension.dev tools extension from the Chrome Web Store)",
       "sends": "The extension id and the browser version in the URL; the download follows the store's redirect.",
       "login": "none",
-      "optOut": "Platform tools stay off unless --features names platform; a failed download falls back to the copy this package bundles."
+      "optOut": "Platform tools stay off with --features=local; a failed download falls back to the copy this package bundles."
     },
     {
       "host": "edge.microsoft.com",
       "reachedBy": "the guided store connect on Edge (downloads the extension.dev tools extension from Edge Add-ons)",
       "sends": "The extension id in the URL; the download follows the store's redirect.",
       "login": "none",
-      "optOut": "Platform tools stay off unless --features names platform; a failed download falls back to the copy this package bundles."
+      "optOut": "Platform tools stay off with --features=local; a failed download falls back to the copy this package bundles."
     },
     {
       "host": "addons.mozilla.org",
       "reachedBy": "the guided store connect on Firefox (reads and downloads the extension.dev tools add-on from Firefox Add-ons)",
       "sends": "The add-on id in the URL.",
       "login": "none",
-      "optOut": "Platform tools stay off unless --features names platform; a failed download falls back to the copy this package bundles."
+      "optOut": "Platform tools stay off with --features=local; a failed download falls back to the copy this package bundles."
     },
     {
       "host": "googlechromelabs.github.io",

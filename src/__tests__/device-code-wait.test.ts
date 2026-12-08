@@ -438,6 +438,6 @@ describe("extension_project_create stores the login the create minted (ledger 29
   it("declares login as a boolean that defaults to true", () => {
     expect(createSchema.inputSchema.properties.login.type).toBe("boolean");
     expect(createSchema.inputSchema.properties.login.default).toBe(true);
-    expect(createSchema.description).toContain("the login is stored too");
+    expect(createSchema.description).toContain("deviceCode and waitSeconds resume, storing the login");
   });
 });

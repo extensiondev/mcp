@@ -111,8 +111,8 @@ describe("the tool policy table", () => {
 });
 
 describe("resolveServerOptions", () => {
-  it("defaults to the local group alone, with shipping allowed", () => {
-    expect(DEFAULT_SERVER_OPTIONS).toEqual({ features: ["local"], noShip: false });
+  it("defaults to the local and platform groups, with shipping allowed", () => {
+    expect(DEFAULT_SERVER_OPTIONS).toEqual({ features: ["local", "platform"], noShip: false });
     expect(resolveServerOptions([], {})).toEqual({
       ok: true,
       options: DEFAULT_SERVER_OPTIONS,
@@ -138,9 +138,9 @@ describe("resolveServerOptions", () => {
   });
 
   it("reads --no-ship bare or with true or false, as server.json declares it, and refuses any other value", () => {
-    expect(resolveServerOptions(["--no-ship=true"], {})).toEqual({ ok: true, options: { features: ["local"], noShip: true } });
-    expect(resolveServerOptions(["--no-ship=1"], {})).toEqual({ ok: true, options: { features: ["local"], noShip: true } });
-    expect(resolveServerOptions(["--no-ship=false"], { EXTENSION_DEV_NO_SHIP: "1" })).toEqual({ ok: true, options: { features: ["local"], noShip: false } });
+    expect(resolveServerOptions(["--no-ship=true"], {})).toEqual({ ok: true, options: { features: ["local", "platform"], noShip: true } });
+    expect(resolveServerOptions(["--no-ship=1"], {})).toEqual({ ok: true, options: { features: ["local", "platform"], noShip: true } });
+    expect(resolveServerOptions(["--no-ship=false"], { EXTENSION_DEV_NO_SHIP: "1" })).toEqual({ ok: true, options: { features: ["local", "platform"], noShip: false } });
     expect(resolveServerOptions(["--no-ship=maybe"], {})).toEqual({ ok: false, message: '--no-ship takes true or false, got "maybe".' });
     expect(isServerFlag("--no-ship=true")).toBe(true);
   });
@@ -169,19 +169,35 @@ describe("resolveServerOptions", () => {
   });
 });
 
-describe("the default start stays under a directory's tool ceiling", () => {
+describe("the default start lists the local and platform groups and leaves extras off", () => {
   const MOVED = { extension_try: "platform", extension_theme_verify: "extras", extension_network: "extras" } as const;
 
-  it("lists exactly 20 tools on a bare start, none of the moved ones (ledgers 1106 and 1108)", async () => {
+  it("lists exactly 40 tools on a bare start, extension_try among them and neither extras tool (ledgers 1106, 1108 and 1733)", async () => {
     const listed = (await (await connected()).listTools()).tools.map((t) => t.name);
 
-    expect(listed).toHaveLength(20);
-    for (const name of Object.keys(MOVED)) expect(listed, name).not.toContain(name);
+    expect(listed).toHaveLength(40);
+    expect(listed).toContain("extension_try");
+    expect(listed).not.toContain("extension_theme_verify");
+    expect(listed).not.toContain("extension_network");
+  });
+
+  it("1733: lists the platform entry tools on a bare start, and a start that names local alone lists none of them", async () => {
+    const bare = (await (await connected()).listTools()).tools.map((t) => t.name);
+    const resolved = resolveServerOptions(["--features=local"], {});
+    const local = resolved.ok ? (await (await connected(resolved.options)).listTools()).tools.map((t) => t.name) : [];
+
+    for (const name of ["extension_project_create", "extension_auth_login", "extension_publish"]) {
+      expect(bare, name).toContain(name);
+      expect(local, name).not.toContain(name);
+    }
+
+    expect(resolveServerOptions([], { EXTENSION_DEV_FEATURES: "local" })).toEqual({ ok: true, options: { features: ["local"], noShip: false } });
+    expect(local).toHaveLength(20);
   });
 
   it("keeps extension_try in the platform group and the two niche tools in extras, a group that is off unless named", () => {
     expect(FEATURE_GROUPS).toEqual(["local", "platform", "extras"]);
-    expect(DEFAULT_SERVER_OPTIONS.features).toEqual(["local"]);
+    expect(DEFAULT_SERVER_OPTIONS.features).toEqual(["local", "platform"]);
 
     for (const [name, group] of Object.entries(MOVED)) expect(TOOL_POLICY[name].group, name).toBe(group);
 
@@ -233,7 +249,7 @@ describe("the default start stays under a directory's tool ceiling", () => {
   });
 
   it("answers a call to an unlisted tool with E_TOOL_DISABLED and the flag that lists it", async () => {
-    const bare = await connected();
+    const bare = await connected({ features: ["local"], noShip: false });
 
     for (const [name, group] of Object.entries(MOVED)) {
       const out = await call(bare, name, name === "extension_try" ? { project: "acme/app" } : { projectPath: "/nowhere" });
@@ -293,7 +309,7 @@ describe("1175: the stored source tools are hosted only", () => {
       const client = await connected(options);
       const listed = (await client.listTools()).tools.map((tool) => tool.name);
 
-      expect(listed).toHaveLength(options ? 51 : 20);
+      expect(listed).toHaveLength(options ? 51 : 40);
 
       for (const name of SOURCE) {
         expect(listed, name).not.toContain(name);
@@ -332,14 +348,11 @@ describe.each(ERAS)("the server honors the options for a $era client at revision
     }
   });
 
-  it("lists the local group alone on a bare start", async () => {
+  it("lists the local and platform groups on a bare start", async () => {
     const client = await connected(undefined, era);
     const listed = (await client.listTools()).tools.map((t) => t.name).sort();
-    const local = registered.filter((name) => TOOL_POLICY[name].group === "local" && !TOOL_POLICY[name].aliasOf);
-    expect(listed).toEqual(local);
-    const out = await call(client, "extension_auth", { action: "status" });
-    expect(out.body.error.code).toBe("E_TOOL_DISABLED");
-    expect(out.body.hint).toContain("--features");
+    const listedByDefault = registered.filter((name) => ["local", "platform"].includes(TOOL_POLICY[name].group) && !TOOL_POLICY[name].aliasOf);
+    expect(listed).toEqual(listedByDefault);
   });
 
   it("lists only the local group and refuses a platform call with E_TOOL_DISABLED", async () => {
