@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { INSTRUCTIONS_WINDOW, serverInstructions } from "../index";
 
@@ -35,6 +35,25 @@ describe("428: the brief a client shows before cutting the instructions carries 
   it("the local-only instructions fit the window whole, and the platform ones never grow past three windows", () => {
     expect(serverInstructions().length).toBeLessThanOrEqual(INSTRUCTIONS_WINDOW);
     expect(full.length).toBeLessThan(3 * INSTRUCTIONS_WINDOW);
+  });
+});
+
+describe("with extras on, the instructions keep both windows even while an engine override names no bin", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ["no override", null],
+    ["a dead override", "/nonexistent/extension-engine/bin/extension.cjs"],
+  ])("%s: nextStep and the preflight sit in the first 4,096 characters and the whole stays under three windows", (_label, bin) => {
+    if (bin) vi.stubEnv("EXTENSION_MCP_ENGINE_BIN", bin);
+
+    const full = serverInstructions({ features: ["local", "platform", "extras"], noShip: false });
+    const shown = full.slice(0, INSTRUCTIONS_WINDOW);
+
+    expect(shown).toContain("value.nextStep");
+    expect(shown).toContain("action:'preflight'");
+    expect(full.length).toBeLessThan(3 * INSTRUCTIONS_WINDOW);
+    expect(full).not.toContain("names no engine bin");
   });
 });
 

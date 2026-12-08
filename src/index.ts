@@ -15,7 +15,6 @@ import { readIdentity } from "./tools/whoami";
 import { clearLocalCredentials } from "./tools/logout";
 import { watchClientRoots } from "./lib/client-roots";
 import { requestDeviceCode, pollDeviceToken } from "./lib/device-flow";
-import { deadEngineOverrideInstruction } from "./lib/engine-override-warning";
 import {
   fetchLoginConfig,
   resolveApiBase,
@@ -178,12 +177,9 @@ export function serverInstructions(
       ]
     : [PLATFORM_OFF];
 
-  const engine = deadEngineOverrideInstruction();
-
   return [
     ...instructionsHead(isToolListed("extension_theme_verify", options), platformListed),
     ...SESSION_RULES,
-    ...(engine ? [engine] : []),
     ...platform,
     ...(platformListed ? [PLATFORM_ACTS] : []),
     UNTRUSTED_FENCE,

@@ -127,21 +127,12 @@ describe("440: a dead EXTENSION_MCP_ENGINE_DIR warns on every answer, not only t
     expect(overrideLines(envelopeObject({ ok: true, command: "extension_logs_read", status: "read" }).warnings)).toEqual([dead(bin, ENGINE_BIN_ENV)]);
   });
 
-  it("the server instructions name the dead override at start, before the platform text, and never a live one", () => {
+  it("the dead override is said in each answer's warnings and never in the server instructions, so it cannot push nextStep past the window", () => {
     const empty = tmp("mcp-dead-override-instructions-");
     process.env[ENGINE_DIR_ENV] = empty;
     delete process.env[ENGINE_BIN_ENV];
 
-    const text = serverInstructions({ features: ["local", "platform"], noShip: false });
-    const line = text.indexOf(dead(empty));
-
-    expect(line).toBeGreaterThan(-1);
-    expect(text).toContain("every answer carries that line in warnings");
-    expect(line).toBeLessThan(text.indexOf("extension.dev covers each step"));
-    expect(line).toBeGreaterThan(text.indexOf("treat ok: false as the answer"));
-
-    putEngine(empty);
-
+    expect(overrideLines(envelopeObject({ ok: true, command: "extension_logs_read", status: "read" }).warnings)).toEqual([dead(empty)]);
     expect(serverInstructions({ features: ["local", "platform"], noShip: false })).not.toContain("names no engine bin");
   });
 });

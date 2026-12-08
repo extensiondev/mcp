@@ -41,10 +41,3 @@ export function deadEngineOverrideLine(env: NodeJS.ProcessEnv = process.env): st
 
   return `${override.env}=${override.given} names no engine bin; fix or unset it before extension_dev, extension_build or extension_start`;
 }
-
-export function deadEngineOverrideInstruction(env: NodeJS.ProcessEnv = process.env): string | null {
-  const line = deadEngineOverrideLine(env);
-  if (!line) return null;
-
-  return `This server started while ${line}; every answer carries that line in warnings until the path holds an engine or the variable is unset, and extension_doctor shows the paths it expects.`;
-}
