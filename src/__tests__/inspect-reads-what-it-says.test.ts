@@ -198,7 +198,8 @@ describe("every cap is said", () => {
     expect(out.value.summary).toEqual({ htmlLength: LONG_PAGE.length });
     expect(out.hint).toContain(`value.html is the first 32768 of ${LONG_PAGE.length} characters`);
     expect(out.hint).toContain("pass probe with the CSS selectors");
-    expect(out.hint).toContain('include: ["dom_snapshot"]');
+    expect(out.hint).toContain('include: ["extension_roots"]');
+    expect(out.hint).not.toContain("dom_snapshot");
     expect(out.hint).toContain(`maxBytes, up to ${LONG_PAGE.length}`);
     expect(raw.length).toBeLessThan(40_000);
   });
@@ -243,6 +244,26 @@ describe("every cap is said", () => {
     const out = JSON.parse(await handler({ projectPath: "/p", browser: "chrome", include: ["dom_snapshot"] }));
     expect(out.value.domSnapshot).toHaveLength(500);
     expect(out.value.domSnapshotTruncated).toEqual({ listed: 500, totalElements: 1234, maxNodes: 500, maxDepth: 20 });
+  });
+
+  it("1773: cuts the dom snapshot rows to maxBytes and says what was cut and how to read the rest", async () => {
+    const row = { tag: "div", depth: 3, classes: "vector-menu-content-list mw-list-item", childCount: 2 };
+    cdp.domSnapshot = { nodes: Array.from({ length: 500 }, () => row), truncated: true, totalElements: 2476 };
+    const per = JSON.stringify(row).length + 1;
+
+    const out = JSON.parse(await handler({ projectPath: "/p", browser: "chrome", include: ["dom_snapshot"], maxBytes: 2_000 }));
+    const listed = Math.floor((2_000 - 2) / per);
+
+    expect(out.value.domSnapshot).toHaveLength(listed);
+    expect(JSON.stringify(out.value.domSnapshot).length).toBeLessThanOrEqual(2_000);
+    expect(out.value.domSnapshotTruncated).toEqual({ listed, totalElements: 2476, maxNodes: 500, maxDepth: 20, maxBytes: 2_000 });
+    expect(out.warnings).toContain(
+      `value.domSnapshot lists the first ${listed} of 2476 elements in document order, cut where its rows reach maxBytes (2000 characters) (value.domSnapshotTruncated). To read one part of the page, pass probe with its CSS selectors, or include: ["extension_roots"] for the extension's own roots. To list more rows, pass a larger maxBytes, or 0 for the walk's limit of 500 rows.`,
+    );
+
+    const whole = JSON.parse(await handler({ projectPath: "/p", browser: "chrome", include: ["dom_snapshot"], maxBytes: 0 }));
+
+    expect(whole.value.domSnapshot).toHaveLength(500);
   });
 
   it("normalizes a bare array as untruncated and an object as what it says", () => {

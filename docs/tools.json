@@ -1441,7 +1441,7 @@
           "type": "number",
           "required": false,
           "default": 32768,
-          "description": "HTML byte cap (0 = none)."
+          "description": "Byte cap on the html and on the dom_snapshot rows (0 = none)."
         },
         {
           "name": "deepDom",

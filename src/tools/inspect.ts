@@ -20,7 +20,7 @@ import {
   ambiguousSessionRefusal,
   resolveSessionBrowser,
 } from "../lib/session-browser";
-import { HTML_DEFAULT_MAX_BYTES, withHtmlCap, withinOneCap } from "../lib/html-cap";
+import { HTML_DEFAULT_MAX_BYTES, withHtmlCap, withinOneCap, withSnapshotCap } from "../lib/html-cap";
 import { inspectViaBridge } from "./inspect-gecko";
 import { identicalPickWarning, pickTarget, targetNotFound } from "../lib/target-pick";
 import { schema } from "./inspect-schema";
@@ -38,10 +38,12 @@ type InspectArgs = {
   deepDom?: boolean;
 };
 
-const READ_LESS = 'pass probe with the CSS selectors you look for, which counts and samples their elements, or include: ["dom_snapshot"] for the element tree without its text';
+const READ_LESS = 'pass probe with the CSS selectors you look for, which counts and samples their elements, or include: ["extension_roots"] for the extension\'s own roots';
 
 export async function handler(args: InspectArgs): Promise<string> {
-  return withHtmlCap(await inspect(args), args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, READ_LESS);
+  const maxBytes = args.maxBytes ?? HTML_DEFAULT_MAX_BYTES;
+
+  return withSnapshotCap(withHtmlCap(await inspect(args), maxBytes, READ_LESS), maxBytes);
 }
 
 async function inspect(args: InspectArgs): Promise<string> {

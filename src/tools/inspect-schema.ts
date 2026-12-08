@@ -53,7 +53,7 @@ export const schema = {
       maxBytes: {
         type: "number",
         default: HTML_DEFAULT_MAX_BYTES,
-        description: "HTML byte cap (0 = none).",
+        description: "Byte cap on the html and on the dom_snapshot rows (0 = none).",
       },
       deepDom: {
         type: "boolean",
