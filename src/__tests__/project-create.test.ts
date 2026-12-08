@@ -1525,18 +1525,55 @@ describe("extension_project_create", () => {
     expect(calls.filter((c) => c.url.endsWith("/plan"))).toHaveLength(1);
   });
 
-  it("asks the platform for no plan without a login of that workspace, and still says the first build spent one", async () => {
+  it("asks the platform for no plan without a login of that workspace, and never claims the first build spent a month's allowance", async () => {
     const out = await createdWith({ initialBuild: { dispatched: true } });
 
     expect(out.value.firstBuild).toEqual({ dispatched: true, spent: 1 });
     expect(out.value.allowance.remains).toContain("never invents one");
-    expect(out.value.allowance.remains).toContain("The first build spent one of the month's allowance");
+    expect(out.value.allowance.remains).not.toContain("spent one of the month's allowance");
+    expect(out.value.allowance.remains).toContain("depends on the workspace's plan; extension_workspace_read (action: info)");
     expect(out.value.allowance.remaining).toBeUndefined();
 
     const withheld = await createdWith({ initialBuild: { dispatched: false, reason: "no_commits" } });
 
     expect(withheld.value.firstBuild).toEqual({ dispatched: false, reason: "no_commits" });
     expect(withheld.value.allowance.remains).not.toContain("first build spent one");
+  });
+
+  it.each([
+    ["before the create, with a stored login of the workspace", true],
+    ["after a device-code create, with the login it stored", false],
+  ])("says nothing of an allowance when the plan report names the workspace unlimited, read %s", async (_when, storedBefore) => {
+    if (storedBefore) {
+      const { writeCredentials } = await import("../lib/credentials");
+      writeCredentials({ version: 1, token: "other.sig", workspaceSlug: "acme", projectSlug: "other-app", expiresAt: FUTURE + 3600, api: API });
+    }
+
+    const { fn } = createFetch({
+      token: [{ status: 200, body: grantBody }],
+      create: {
+        status: 200,
+        body: { success: true, projectId: "prj_new", projectSlug: "ghost-app", workspaceSlug: "acme", idempotencyKey: "idem-1", token: "new.sig", tokenIssued: true, expiresAt: FUTURE + 3600, initialBuild: { dispatched: true } },
+      },
+    });
+    const plans: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: any, init?: RequestInit) => {
+      if (String(url).endsWith("/api/workspaces/acme/plan")) {
+        plans.push(String(url));
+
+        return jsonResponse({ plan: "pro", unlimited: true, limits: { buildsPerMonth: 350, projects: 10 }, used: { buildsThisMonth: 2, projects: 3 } });
+      }
+
+      return fn(url, init);
+    }));
+
+    const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
+
+    expect(out.status).toBe("created");
+    expect(plans).toHaveLength(1);
+    expect(out.value.firstBuild).toEqual({ dispatched: true, spent: 1 });
+    expect(out.value.allowance).toBeUndefined();
+    expect(JSON.stringify(out)).not.toMatch(/month's allowance|metered against/);
   });
 
   it("names the one blocking read of the first build as the step after the login, in value.nextSteps and after Next: in the hint, and never extension_publish", async () => {

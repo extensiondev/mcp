@@ -44,7 +44,7 @@ import { SOURCE_SKIPPED_EXTENSIONS, SOURCE_SKIPPED_FOLDERS } from "../lib/source
 import { consoleBase, consoleProjectUrl } from "../lib/registry";
 import { mcpOrigins } from "../lib/origins";
 import { closedForOf, closedForThisAccount, laneClosedFacts, laneClosedHint, platformHoldEnvelope, refusedAtApproval, sawPlatformHold, type CreatePrefill } from "../lib/platform-hold";
-import { firstBuildSpendNarration, type BuildAllowance } from "../lib/build-allowance";
+import { firstBuildSpendNarration, isUnlimitedAllowance, type PlanAllowance } from "../lib/build-allowance";
 import { answerIsUnknownOutcome, readCreatedProject } from "../lib/create-answer";
 import { CREATE_CEILING_SENTENCE, CREATE_STUCK_AFTER_SECONDS, creatingAgeAt, creatingForWords } from "../lib/create-ceiling-words";
 import { isProjectRef, type StoredCredentials } from "../lib/credentials";
@@ -103,7 +103,7 @@ export interface ProjectCreateLocal extends BatchCreateLocal {
   rememberCreatedProject(apiBase: string, project: string): boolean;
   persistTokenResponse(args: { apiBase: string; project: string; data: Record<string, unknown> }): StoredCredentials;
   findProjectByStoredLogin(args: { apiBase: string; project: string; command: string }): Promise<ProjectFoundByRead | null>;
-  readWorkspaceBuildAllowance(args: { apiBase: string; workspace: string; command: string }): Promise<BuildAllowance | null>;
+  readWorkspaceBuildAllowance(args: { apiBase: string; workspace: string; command: string }): Promise<PlanAllowance | null>;
   readWorkspaceProjectRoom(args: { apiBase: string; workspace: string; command: string }): Promise<ProjectRoom | null>;
   readCreateLogin(args: { data: Record<string, unknown>; apiBase: string; project: string; login: boolean }): CreateLoginRead;
   openStoredLogin(args: { project: string; api?: string; command: string }): Promise<ProjectApiOpen>;
@@ -1616,6 +1616,9 @@ async function sendCreate(
   });
   const ref = `${finalWorkspace}/${finalProject}`;
   const signedIn = login.login.stored || login.login.held === true;
+  const planAfter = !allowanceBefore && login.login.stored
+    ? await local.readWorkspaceBuildAllowance({ apiBase: ctx.apiBase, workspace: finalWorkspace, command: COMMAND })
+    : null;
   const builtSha = data.ref && typeof data.ref === "object" ? String((data.ref as { sha?: unknown }).sha ?? "").trim() : "";
   const buildStep =
     firstBuild.state === "dispatched"
@@ -1635,6 +1638,18 @@ async function sendCreate(
     ? `Project ${ref} was re-seeded from ${uploadWords}: the platform wrote ${reseedFiles.written} files and removed ${reseedFiles.removed} the new archive no longer holds, and created nothing, since the project already existed.${reseedFiles.removed > 0 ? " The platform's answer counts the removed files without naming them." : ""}`
     : `Project ${ref} exists${uploadWords ? `, created from ${uploadWords}` : ""}.${data.replayed === true ? " The platform read this back from its record of the earlier create request with this grant; nothing was created twice." : ""}`;
   const act = reseeded ? "This re-seed" : "This project creation";
+  const allowance = firstBuildSpendNarration({
+    what:
+      firstBuild.state === "dispatched"
+        ? `${act}, including its ${buildWord},`
+        : firstBuild.state === "withheld"
+          ? `${act}, with no ${buildWord} dispatched,`
+          : `${act}, and its ${buildWord} if the platform dispatched one,`,
+    body: data,
+    api: ctx.apiBase,
+    dispatched: firstBuild.state === "dispatched",
+    before: isUnlimitedAllowance(planAfter) ? planAfter : allowanceBefore,
+  });
   const install = { rootDirectory: rootDirectoryOf(ctx.args.rootDirectory), workspaceRoot: workspaceRootOf(ctx.args.workspaceRoot, rootDirectoryOf(ctx.args.rootDirectory)) };
   const installDirectory = ctx.source.kind === "github" ? installDirectoryOf({ ...install, answered: data.installDirectory }) : "";
   const installWarning = ctx.source.kind === "github" && installDirectory === install.rootDirectory ? installDirectoryWarning(install) : null;
@@ -1660,18 +1675,7 @@ async function sendCreate(
       links,
       login: login.login,
       firstBuild: { ...firstBuildValue(firstBuild), ...(firstBuild.state === "dispatched" ? { spent: 1 } : {}) },
-      allowance: firstBuildSpendNarration({
-        what:
-          firstBuild.state === "dispatched"
-            ? `${act}, including its ${buildWord},`
-            : firstBuild.state === "withheld"
-              ? `${act}, with no ${buildWord} dispatched,`
-              : `${act}, and its ${buildWord} if the platform dispatched one,`,
-        body: data,
-        api: ctx.apiBase,
-        dispatched: firstBuild.state === "dispatched",
-        before: allowanceBefore,
-      }),
+      ...(allowance ? { allowance } : {}),
       nextSteps: [
         ...(signedIn ? [] : [`extension_auth_login (action: login, project: '${ref}')`]),
         buildStep,

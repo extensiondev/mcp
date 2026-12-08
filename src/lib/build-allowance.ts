@@ -57,6 +57,22 @@ export function readBuildAllowance(plan: unknown): BuildAllowance | null {
   return { used, limit, remaining, low: buildsRunLow(remaining, limit) };
 }
 
+export interface UnlimitedAllowance {
+  unlimited: true;
+}
+
+export type PlanAllowance = BuildAllowance | UnlimitedAllowance;
+
+export function isUnlimitedAllowance(allowance: PlanAllowance | null | undefined): allowance is UnlimitedAllowance {
+  return Boolean(allowance && "unlimited" in allowance && allowance.unlimited === true);
+}
+
+export function readPlanAllowance(plan: unknown): PlanAllowance | null {
+  if (asRecord(plan)?.unlimited === true) return { unlimited: true };
+
+  return readBuildAllowance(plan);
+}
+
 /* @invariant THE PUSH COST IS SAID WITH ITS FILTERS. The platform builds a
  * push only on the project's build branch, only when it changes a file under
  * the root directory, and never when it changes only documentation or license
@@ -113,8 +129,8 @@ export async function readWorkspaceBuildAllowance(args: {
   apiBase: string;
   workspace: string;
   command: string;
-}): Promise<BuildAllowance | null> {
-  return readBuildAllowance(await readWorkspacePlan(args));
+}): Promise<PlanAllowance | null> {
+  return readPlanAllowance(await readWorkspacePlan(args));
 }
 
 export async function readWorkspaceProjectRoom(args: {
@@ -130,13 +146,20 @@ export interface FirstBuildSpend extends SpendNarration {
   warning?: string;
 }
 
+/* @invariant AN UNLIMITED WORKSPACE HEARS NO ALLOWANCE SENTENCE, AND AN
+ * UNREAD PLAN HEARS NO SPEND. The plan report's unlimited flag drops the
+ * narration whole; with no plan read, the answer sends the agent to the plan
+ * instead of saying the first build spent one of a month's allowance the
+ * workspace may not have (ledger 1748). */
 export function firstBuildSpendNarration(options: {
   what: string;
   body?: unknown;
   api?: string;
   dispatched: boolean;
-  before: BuildAllowance | null;
-}): FirstBuildSpend {
+  before: PlanAllowance | null;
+}): FirstBuildSpend | null {
+  if (isUnlimitedAllowance(options.before)) return null;
+
   const narration = spendNarration({ what: options.what, body: options.body, api: options.api });
   const spends = options.dispatched ? 1 : 0;
 
@@ -144,7 +167,7 @@ export function firstBuildSpendNarration(options: {
     return {
       ...narration,
       remains: options.dispatched
-        ? `${narration.remains} The first build spent one of the month's allowance; extension_workspace_read (action: info) reads what remains.`
+        ? `${narration.remains} Whether the first build counted against a monthly allowance depends on the workspace's plan; extension_workspace_read (action: info) reads the plan and what remains.`
         : narration.remains,
     };
   }
