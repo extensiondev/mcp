@@ -122,3 +122,7 @@ export function launchFacts(launched: { replaced?: true; reloaded?: true; reload
 
   return launched.replaced ? { replaced: true, signInsLost: ["App Store Connect"], ...(launched.reloadMissed ? { reloadMissed: launched.reloadMissed } : {}) } : {};
 }
+
+export const GUIDED_WINDOW_STAYS = "This window stays open after the chat ends, so the next call reuses it and its store sign-in; close it like any window when you are done, or ask the agent to stop it. The sign-in is kept on disk either way.";
+
+export const GUIDED_WINDOW_CLOSE = "The guided window is still open; offer to close it with extension_stop {all: true} (it ends the guided store windows this server opened; its sign-in stays on disk for the next run).";

@@ -18,7 +18,7 @@ import { envelope } from "./envelope";
 import { guidedEngine } from "./guided-browser";
 import { guidedConnectRuntime, openGuided, readStoreAccount, type GuidedConnectRuntime } from "./guided-connect";
 import { replacing } from "./guided-connect-account";
-import { guidedProcess, guidedWindowEnded, launchFacts, launchWord, type GuidedProcess } from "./guided-window-end";
+import { GUIDED_WINDOW_CLOSE, GUIDED_WINDOW_STAYS, guidedProcess, guidedWindowEnded, launchFacts, launchWord, type GuidedProcess } from "./guided-window-end";
 import { projectApiBytes } from "./project-api-bytes";
 import { openProjectApi, projectApiGet, projectApiSend, type ProjectApi } from "./project-api";
 import { STORE_MD_FILENAME } from "./store-md";
@@ -261,7 +261,7 @@ export function chromeListingSay(args: { label: string; itemId: string; slug: st
   const make = args.itemId ? "" : "presses \"New item\" once, attaches the platform's verified package after checking its SHA-256 and saves the new item on the project; it ";
   const distribution = args.live ? "and leaves Distribution as Chrome serves it" : "and Distribution (Unlisted, the least public option)";
 
-  return `The ${args.label} window opened on the Chrome Web Store developer dashboard (${start}) for ${args.slug}${args.live ? ", an item Chrome already serves" : ""}. ${signInLine(args.account ?? "")} The extension.dev tools panel then opens on the dashboard with its one button; the next step is to press ${args.itemId ? '"Fill the Chrome listing"' : '"Create and fill the Chrome listing"'} in the panel, and the panel ${make}fills Store listing and Privacy from the listing on extension.dev ${distribution}, pressing only "Save draft" on each tab.${languagesSaid(args.locales ?? [])} It ends with a checklist: certifications are yours, and Submit for review is one approval-gated extension_submit publish call afterwards, through the Chrome Web Store API.`;
+  return `The ${args.label} window opened on the Chrome Web Store developer dashboard (${start}) for ${args.slug}${args.live ? ", an item Chrome already serves" : ""}. ${signInLine(args.account ?? "")} The extension.dev tools panel then opens on the dashboard with its one button; the next step is to press ${args.itemId ? '"Fill the Chrome listing"' : '"Create and fill the Chrome listing"'} in the panel, and the panel ${make}fills Store listing and Privacy from the listing on extension.dev ${distribution}, pressing only "Save draft" on each tab.${languagesSaid(args.locales ?? [])} It ends with a checklist: certifications are yours, and Submit for review is one approval-gated extension_submit publish call afterwards, through the Chrome Web Store API. ${GUIDED_WINDOW_STAYS}`;
 }
 
 function progressOf(run: ChromeRun): Record<string, unknown> {
@@ -337,7 +337,7 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
     const say = lineOf(live);
     const again = `extension_submit {action: "first-submission", store: "chrome", project: "${slug}", replace: true}`;
     const hint = live.progress.finished
-      ? `The guided Chrome run finished and this read changed nothing. To send the saved draft to review, ${submitRow(live).replace(/^Submit for review: /, "")}. To fill the dashboard again from the listing as it is now (for example after sync-listing changed it), call ${again}.`
+      ? `The guided Chrome run finished and this read changed nothing. To send the saved draft to review, ${submitRow(live).replace(/^Submit for review: /, "")}. To fill the dashboard again from the listing as it is now (for example after sync-listing changed it), call ${again}. ${GUIDED_WINDOW_CLOSE}`
       : `The guided window already holds the tools panel for this Chrome listing; nothing new was opened. ${live.progress.running ? "" : `If the panel stopped, the person presses Continue on it; ${again} starts a fresh run.`}`.trim();
 
     return envelope({

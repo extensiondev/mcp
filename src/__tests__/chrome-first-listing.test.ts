@@ -21,6 +21,7 @@ import { installPlatformKernelHooks } from "../lib/platform-kernel-hooks";
 import { chromePlan, type ChromePlan } from "../lib/chrome-listing-plan";
 import { answerPanel, DASHBOARD_HOME, mergeProgress, newRun, PAGE_HOST_GLOBAL, panelSource, panelTick, submitRow } from "../lib/chrome-panel";
 import { type LaunchPlan } from "../lib/guided-connect";
+import { GUIDED_WINDOW_CLOSE, GUIDED_WINDOW_STAYS } from "../lib/guided-window-end";
 import { chromeTick, guideChromeListing, liveRun, signInLine, watchChromeListing, type ChromeDriver, type ChromeListingDeps } from "../lib/guided-chrome-listing";
 import { treeSha256 } from "../lib/tools-extension";
 import { png, runtime, served, sha, sheet, ZIP, sheetAnswer } from "./fixtures/chrome-listing-sheet";
@@ -275,6 +276,7 @@ describe("the guided Chrome first listing answer", () => {
     expect(out.value.sayToPerson).toContain("the next step is to press \"Create and fill the Chrome listing\" in the panel");
     expect(out.value.sayToPerson).toContain("presses \"New item\" once");
     expect(out.value.sayToPerson).toContain("Submit for review is one approval-gated extension_submit publish call afterwards");
+    expect(out.value.sayToPerson).toContain(GUIDED_WINDOW_STAYS);
     expect(out.hint).toContain("it presses nothing on the page");
 
     const running = liveRun("extensiondev/extension-dev-tools")!;
@@ -316,6 +318,7 @@ describe("the guided Chrome first listing answer", () => {
     expect(launches).toHaveLength(1);
     expect(after.value.nextStep).toMatchObject({ kind: "publish", say: expect.stringMatching(/^Submit for review: extension_approvals_request \{act: "extension_submit", args: \{action: "publish", project: "extensiondev\/extension-dev-tools", browsers: \["chrome"\]\}\}/) });
     expect(after.hint).toMatch(/^The guided Chrome run finished and this read changed nothing\. To send the saved draft to review, extension_approvals_request/);
+    expect(after.hint).toContain(GUIDED_WINDOW_CLOSE);
 
     const refilled = JSON.parse((await guideChromeListing(sheetAnswer("first-submission-to-do"), { replace: true }, runtime(launches, tmp), deps))!);
 
