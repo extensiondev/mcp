@@ -194,7 +194,7 @@ const LOCAL_RELEASE_ACTIONS = new Set(["sync-captures"]);
 const NOT_SENT_KEYS = new Set(["dryRun", "approvalId", "api", "waitSeconds", "projectPath"]);
 const NOTHING_RELEASED = "Dry run: nothing was written or sent to extension.dev, and no approval was asked.";
 
-function heldRelease(command: string, args: Args): string | null {
+export function heldRelease(command: string, args: Args): string | null {
   const fallback = RELEASE_DEFAULT_ACTIONS[command];
   const action = text(args.action) || fallback;
   if (!fallback || !action || LOCAL_RELEASE_ACTIONS.has(action)) return null;
