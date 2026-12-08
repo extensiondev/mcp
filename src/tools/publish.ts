@@ -36,6 +36,10 @@ export const schema = {
         type: "string",
         description: "sync-captures: project root.",
       },
+      dryRun: {
+        type: "boolean",
+        description: "true sends nothing and answers what the call would send.",
+      },
       approvalId: {
         type: "string",
         description: "Approved approval id.",

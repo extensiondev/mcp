@@ -2186,6 +2186,12 @@
           "description": "sync-captures: project root."
         },
         {
+          "name": "dryRun",
+          "type": "boolean",
+          "required": false,
+          "description": "true sends nothing and answers what the call would send."
+        },
+        {
           "name": "approvalId",
           "type": "string",
           "required": false,
@@ -2302,6 +2308,12 @@
           "type": "string",
           "required": false,
           "description": "Markdown, shown on the approval page and the build's public What's New, ahead of the store listing's notes."
+        },
+        {
+          "name": "dryRun",
+          "type": "boolean",
+          "required": false,
+          "description": "true sends nothing and answers what the call would send."
         },
         {
           "name": "approvalId",

@@ -181,7 +181,47 @@ function heldAct(action: string): string {
   });
 }
 
+/* @invariant A RELEASE DRY RUN SENDS NOTHING AND SAYS WHAT WOULD BE SENT
+ * (ledger 1779). extension_release_promote and extension_publish took no
+ * dryRun, so a release check could not rehearse cut, promote, notes,
+ * rollback or a publish without doing them. With dryRun true this process
+ * answers dry-run-held, the shape a held submit act answers, with the
+ * arguments the real call would send, and asks nothing of extension.dev.
+ * sync-captures reads its files on this machine and answers them instead.
+ */
+const RELEASE_DEFAULT_ACTIONS: Readonly<Record<string, string>> = { extension_release_promote: "promote", extension_publish: "publish" };
+const LOCAL_RELEASE_ACTIONS = new Set(["sync-captures"]);
+const NOT_SENT_KEYS = new Set(["dryRun", "approvalId", "api", "waitSeconds", "projectPath"]);
+const NOTHING_RELEASED = "Dry run: nothing was written or sent to extension.dev, and no approval was asked.";
+
+function heldRelease(command: string, args: Args): string | null {
+  const fallback = RELEASE_DEFAULT_ACTIONS[command];
+  const action = text(args.action) || fallback;
+  if (!fallback || !action || LOCAL_RELEASE_ACTIONS.has(action)) return null;
+
+  const wouldSend = Object.fromEntries(Object.entries(args).filter(([key, value]) => !NOT_SENT_KEYS.has(key) && value !== undefined));
+  const approval = command === "extension_release_promote" ? ` extension_approvals_request {act: "${command}", args} with the same arguments asks a workspace owner's approval of it, and` : "";
+
+  return envelope({
+    ok: true,
+    command,
+    status: "dry-run-held",
+    value: { action, dryRun: true, written: false, wouldSend: { action, ...wouldSend } },
+    hint: `${NOTHING_RELEASED} value.wouldSend is what ${action} would send; extension.dev settles what it leaves out (the build's version, the channel's current build) only on the real call, and extension_release_read answers the channels as they are now.${approval} ${command} with dryRun omitted runs it.`,
+  });
+}
+
+export function withoutHeldDryRun(command: string, args: Args): Args {
+  const fallback = RELEASE_DEFAULT_ACTIONS[command];
+  if (!fallback || !("dryRun" in args) || LOCAL_RELEASE_ACTIONS.has(text(args.action) || fallback)) return args;
+
+  const { dryRun: _dropped, ...sent } = args;
+
+  return sent;
+}
+
 export async function submitDryRunAnswer(command: string, args: Args): Promise<string | null> {
+  if (args.dryRun === true && command in RELEASE_DEFAULT_ACTIONS) return heldRelease(command, args);
   if (command !== COMMAND || args.dryRun !== true) return null;
 
   const action = text(args.action) || "submit";

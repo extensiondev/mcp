@@ -41,7 +41,7 @@ import { WINDOW_BUILD_FIRST_STATUS, blockedRowsOf, blockedWindowStep, forgetWind
 import { chromeItemLive, listingFillable, workspaceConnectAnswer, type NextStep } from "./store-connection";
 import { forwardSubmitFacts, imagesTheLaneWants, labeledScreenshots, withProjectRoot, type ForwardFactsArgs, type WantedImage } from "./submit-facts-forward";
 import { clientProjectPathNote, clientHoldsNoFolder, storeMdSourceNote, withClientProjectPath } from "./submit-facts-local";
-import { submitDryRunAnswer } from "./submit-dry-run";
+import { submitDryRunAnswer, withoutHeldDryRun } from "./submit-dry-run";
 import { withUploadFolderVerdict } from "./upload-folder";
 import { TOOL_POLICY } from "./tool-policy";
 import { reportProgress } from "./call-progress";
@@ -877,10 +877,11 @@ export async function forwardCall(command: string, given: Args, local: (args: Ar
   const rule = FORWARDED_TOOLS[command];
   if (!rule || forwardSession()) return local(given);
 
-  const args = withClientProjectPath(command, given);
-
-  const held = await submitDryRunAnswer(command, args);
+  const asked = withClientProjectPath(command, given);
+  const held = await submitDryRunAnswer(command, asked);
   if (held) return held;
+
+  const args = withoutHeldDryRun(command, asked);
 
   const tool = laneToolOf(command);
   const here = rule.local?.(args) === true;

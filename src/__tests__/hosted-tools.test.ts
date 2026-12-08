@@ -1114,6 +1114,25 @@ describe("the forwarder", () => {
     expect(seen).toHaveLength(0);
   });
 
+  it("1779: a promote or publish dry run sends nothing and answers what the real call would send, and dryRun false reaches the lane as no argument", async () => {
+    const { seen, lane } = stubLane([LISTED]);
+    const local = vi.fn(async () => "local");
+    const cut = JSON.parse(await forwardCall("extension_release_promote", { action: "cut", level: "minor", project: "acme/web", approvalId: "apr_1", dryRun: true }, local, FORWARDING));
+    const promote = JSON.parse(await forwardCall("extension_release_promote", { channel: "stable", buildId: "abc1234", releaseNotes: "Faster", project: "acme/web", dryRun: true }, local, FORWARDING));
+    const publish = JSON.parse(await forwardCall("extension_publish", { channel: "preview", project: "acme/web", dryRun: true }, local, FORWARDING));
+
+    expect(cut).toMatchObject({ ok: true, status: "dry-run-held", value: { action: "cut", dryRun: true, written: false, wouldSend: { action: "cut", level: "minor", project: "acme/web" } } });
+    expect(cut.value.wouldSend).not.toHaveProperty("approvalId");
+    expect(promote.value.wouldSend).toEqual({ action: "promote", channel: "stable", buildId: "abc1234", releaseNotes: "Faster", project: "acme/web" });
+    expect(promote.hint).toContain("nothing was written or sent to extension.dev, and no approval was asked");
+    expect(publish).toMatchObject({ status: "dry-run-held", value: { action: "publish", wouldSend: { channel: "preview" } } });
+    expect(seen).toHaveLength(0);
+    expect(local).not.toHaveBeenCalled();
+
+    await forwardCall("extension_release_promote", { action: "notes", channel: "stable", releaseNotes: "x", project: "acme/web", dryRun: false }, local, FORWARDING);
+    expect(lane()[0]?.body.args).toEqual({ action: "notes", channel: "stable", releaseNotes: "x", project: "acme/web" });
+  });
+
   it("1659: the sync-listing dry run says whether the real call asks an owner's approval, from the stored Safari listing the platform's rule reads", async () => {
     const root = path.join(tmp, "safari");
     fs.mkdirSync(path.join(root, "dist", "safari"), { recursive: true });

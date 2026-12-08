@@ -42,6 +42,7 @@ export interface SyncCapturesArgs {
   approvalId?: string;
   project?: string;
   api?: string;
+  dryRun?: boolean;
 }
 
 export interface PublishLocal {
@@ -153,6 +154,21 @@ function capturesTrackUrl(api: ProjectApi, args: SyncCapturesArgs): string {
  * change as the platform computed it, the second with that approvalId writes
  * once and answers what the platform recorded, with the console page that
  * tracks the set and the public listing page that shows it. */
+function capturesDryRun(sets: ReadSet[]): string {
+  const wouldSend = Object.fromEntries(
+    sets.map((set) => [set.browser, { folder: set.folder, captures: set.captures.map((shot) => ({ file: shot.file, sha256: shot.sha256, width: shot.width, height: shot.height, bytes: shot.bytes.byteLength, ...(shot.surface ? { surface: shot.surface } : {}) })) }]),
+  );
+  const said = sets.map((set) => `${plural(set.captures.length, `${browserDisplayName(set.browser)} capture`)} from ${set.folder}`).join(", ");
+
+  return envelope({
+    ok: true,
+    command: COMMAND,
+    status: "dry-run-held",
+    value: { action: SYNC_CAPTURES, dryRun: true, written: false, wouldSend },
+    hint: `Dry run: nothing was written or sent to extension.dev, and no approval was asked. sync-captures would send ${said}, one approval per browser. Call it again with dryRun omitted to send them.`,
+  });
+}
+
 export async function syncCaptures(args: SyncCapturesArgs, local: PublishLocal): Promise<string> {
   const browsers = (Array.isArray(args.browsers) ? args.browsers : []).map((b) => text(b).toLowerCase()).filter(Boolean);
   const unknown = browsers.filter((b) => !isCaptureBrowser(b));
@@ -183,6 +199,8 @@ export async function syncCaptures(args: SyncCapturesArgs, local: PublishLocal):
 
     sets.push({ browser, ...read });
   }
+
+  if (args.dryRun === true) return capturesDryRun(sets);
 
   const opened = await openShipApi(COMMAND, args, { action: SYNC_CAPTURES, browsers });
   if ("refused" in opened) return opened.refused;

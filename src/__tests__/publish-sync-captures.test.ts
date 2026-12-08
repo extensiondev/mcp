@@ -161,6 +161,21 @@ describe("extension_publish sync-captures sends captures/<browser>/ once, after 
     expect(minted[0]!.body.description).toBe("Show 2 Chrome captures of acme/widget on its public build pages, captured in Chrome 142.");
   });
 
+  it("1779: a dry run reads the set here, answers what it would send and sends nothing", async () => {
+    if (process.platform === "win32") return;
+
+    const held = await sync({ projectPath: root, dryRun: true });
+
+    expect(held).toMatchObject({ ok: true, status: "dry-run-held", value: { action: "sync-captures", dryRun: true, written: false } });
+    expect(held.value.wouldSend.chrome.captures.map((row: { file: string; sha256: string }) => [row.file, row.sha256])).toEqual([
+      ["captures/chrome/page-01.png", sha(PAGE)],
+      ["captures/chrome/popup-01.png", sha(POPUP)],
+    ]);
+
+    expect(held.hint).toContain("would send 2 Chrome captures");
+    expect(platform.calls).toHaveLength(0);
+  });
+
   it("runs its platform half on the facts the local half hands it, reading no path itself", async () => {
     if (process.platform === "win32") return;
 
