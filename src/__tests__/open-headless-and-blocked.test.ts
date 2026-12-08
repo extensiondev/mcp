@@ -830,6 +830,25 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
     }
   });
 
+  it.each([[true], [false]])("1719: clicks on the active chrome:// tab, not on the one web page behind it, toolbarClick %s", async (toolbarClick) => {
+    const p = project("chrome", ["activeTab", "scripting"]);
+    const done = launched(p);
+    tabTargets = [web("ver", "chrome://version/", true, 0), web("wiki", "https://en.wikipedia.org/wiki/Web_browser", false, 1)];
+    cdpTargets = [{ id: "pop", type: "page", url: `chrome-extension://${p.id}/action/index.html` }];
+    backgroundAnswer = (expression) => ({ ok: true, value: expression.includes("getPopup") ? { access: false, popup: "", panel: false } : "unknown" });
+
+    try {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", ...(toolbarClick ? { toolbarClick } : {}) }));
+
+      expect(browserCalls).toEqual([["Extensions.triggerAction", { id: p.id, targetId: "ver" }]]);
+      expect(result).toMatchObject({ ok: true, value: { granted: false, tab: { url: "chrome://version/" } } });
+      expect(result.warnings.join(" ")).toContain("Extensions cannot read that page");
+      expect(result.warnings.join(" ")).not.toContain("the click went to");
+    } finally {
+      done();
+    }
+  });
+
   it.each([
     ["a profile the caller named", { customProfile: true }, null, "launched with a profile the caller named"],
     ["a Chromium without the click", {}, "'Extensions.triggerAction' wasn't found", "'Extensions.triggerAction' wasn't found"],

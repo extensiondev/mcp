@@ -393,7 +393,6 @@ export async function simulateToolbarClick(
   const { port } = resolved;
   const cdp = new CDPClient();
   let chosen: TabTarget | string;
-  let passedOver: string | null = null;
   const panelPath = sidePanelPath(projectPath, browser);
   const panelUrl = panelPath ? `chrome-extension://${extensionId}/${panelPath}` : null;
   let panelBefore: PanelTarget[] = [];
@@ -402,13 +401,16 @@ export async function simulateToolbarClick(
   try {
     await cdp.connect(await CDPClient.discoverBrowserWsUrl(port));
 
+    /* @invariant THE CLICK GOES TO THE ACTIVE TAB, WHATEVER IT SHOWS. With
+     * chrome://version in front and one web page behind it, the click was
+     * sent to the web page, so the popup ran on a page the person had not
+     * clicked on and its "cannot read this page" path could not be tested
+     * (ledger 1719). The one active tab takes the click, as a person's click
+     * does; another tab only through tab. */
     if (tab === undefined) {
       const targets = await tabTargets(cdp);
       const active = targets.filter((t) => t.active === true);
-      chosen = defaultTab(targets);
-
-      if (typeof chosen === "string" && active.length === 1 && (!strict || !targets.some((t) => WEB_PAGE.test(t.url)))) chosen = active[0]!;
-      if (typeof chosen !== "string" && chosen.active === false && active.length === 1) passedOver = active[0]!.url;
+      chosen = active.length === 1 ? active[0]! : defaultTab(targets);
     } else {
       chosen = await namedTab(cdp, port, projectPath, browser, tab);
     }
@@ -458,7 +460,6 @@ export async function simulateToolbarClick(
   const granted = grantOf(projectPath, browser, chosen.url, read);
   const pageTargetId = await pageTargetOf(port, chosen.url);
   const raiseWords = raised ? [toolbarRaiseSentence(raised)] : [];
-  const moved = passedOver === null ? "" : ` The active tab showed ${passedOver}, which extensions cannot read, so the click went to the one web page open; to click on another tab, ${PASS_TAB}.`;
   const missed = hasPopup && !opened ? await missedPopup(port, worker, chosen.url, tab, pageTargetId, extensionId, popup, raised !== null) : null;
 
   if (missed && strict) {
@@ -475,7 +476,7 @@ export async function simulateToolbarClick(
         clickedTab: missed.clickedTab,
         ...(raised ? { foreground: raised } : {}),
       },
-      warnings: [...raiseWords, `Simulated toolbar click: Chrome's own toolbar action (Extensions.triggerAction) ran on ${chosen.url}.${moved}`],
+      warnings: [...raiseWords, `Simulated toolbar click: Chrome's own toolbar action (Extensions.triggerAction) ran on ${chosen.url}.`],
       hint: missed.hint,
     });
   }
@@ -499,7 +500,7 @@ export async function simulateToolbarClick(
     },
     warnings: [
       ...raiseWords,
-      `Simulated toolbar click: Chrome's own toolbar action (Extensions.triggerAction) ran on ${chosen.url}. ${grantWords(projectPath, browser, chosen.url, granted)}${moved} It is a test step; a store user still clicks the button themselves.`,
+      `Simulated toolbar click: Chrome's own toolbar action (Extensions.triggerAction) ran on ${chosen.url}. ${grantWords(projectPath, browser, chosen.url, granted)} It is a test step; a store user still clicks the button themselves.`,
       ...(missed ? [missed.message] : []),
       ...(!hasPopup && triggered === "nothing"
         ? ["The button has no popup, no onClicked listener and no side panel set to open on a click, so the click did nothing. Register an action.onClicked listener at the top level of the background script."]
