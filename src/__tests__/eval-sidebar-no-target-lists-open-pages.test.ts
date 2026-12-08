@@ -19,6 +19,7 @@ vi.mock("../lib/cdp-port", async (importOriginal) => {
 
 type Target = { id: string; type: string; url: string; title: string };
 let cdpTargets: Target[] = [];
+let shownDocuments: Record<string, string> = {};
 vi.mock("../lib/cdp", () => {
   class CDPClient {
     static async discoverTargets() {
@@ -31,7 +32,9 @@ vi.mock("../lib/cdp", () => {
     async attachToTarget(targetId: string) {
       return `session-${targetId}`;
     }
-    async sendCommand() {
+    async sendCommand(_method: string, params: { expression?: unknown } = {}, sessionId?: string) {
+      if (params.expression === "location.href" && shownDocuments[String(sessionId)]) return { result: { type: "string", value: shownDocuments[String(sessionId)] } };
+
       return { result: { type: "string", value: "panel" } };
     }
     disconnect() {}
@@ -80,6 +83,7 @@ function project(): { dir: string; id: string } {
 
 afterEach(() => {
   cdpTargets = [];
+  shownDocuments = {};
   opens.length = 0;
   openReply = () =>
     JSON.stringify({ ok: false, command: "extension_open", status: "no-session", error: { code: "E_NO_SESSION", name: "NoSession", message: "no live session answers in this cell" } });
@@ -166,6 +170,32 @@ describe("404: a Chrome side panel is a page target at its document url, and a c
     expect(result.error.message).toContain("sidePanel.open needs a user gesture.");
     expect(result.value).toMatchObject({ opened: false, openExtensionPages: [{ targetId: "compact", url: other }] });
     expect(result.hint).toBe("Retry with asTab: true to render the surface document in a tab instead.");
+  });
+
+  it("1770: a read that misses an open override tab opens the page in a new tab, never reloading that one, and its hint names the opened tab", async () => {
+    const p = project();
+    fs.writeFileSync(path.join(p.dir, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "F", chrome_url_overrides: { bookmarks: "bookmarks.html" } }));
+    cdpTargets = [
+      { id: "sw", type: "service_worker", url: `chrome-extension://${p.id}/bg.js`, title: "" },
+      { id: "typed", type: "page", url: "chrome://bookmarks/", title: "Bookmarks" },
+    ];
+
+    openReply = () => JSON.stringify({ ok: true, command: "extension_open", status: "navigated", value: { created: true, target: { targetId: "fresh", url: "chrome://bookmarks/" } } });
+
+    const result = JSON.parse(await evalTool.handler({ projectPath: p.dir, browser: "chrome", context: "bookmarks", expression: "1" }));
+
+    expect(opens).toEqual([{ projectPath: p.dir, browser: "chrome", surface: "bookmarks", timeout: undefined, newTab: true }]);
+    expect(result.ok).toBe(false);
+    expect(result.value.opened).toBe(true);
+    expect(result.hint).toBe('This call opened the bookmarks (extension_open answered navigated) and the read that followed still found it closed. Pass targetId: "fresh", the tab it opened, to read that tab.');
+
+    shownDocuments = { "session-typed": `chrome-extension://${p.id}/bookmarks.html` };
+    opens.length = 0;
+    const found = JSON.parse(await evalTool.handler({ projectPath: p.dir, browser: "chrome", context: "bookmarks", expression: "1" }));
+
+    expect(opens).toEqual([]);
+    expect(found).toMatchObject({ ok: true, status: "evaluated" });
+    expect(found.value).toBe("panel");
   });
 
   it("says the extension has no page open at all when that is the case", async () => {

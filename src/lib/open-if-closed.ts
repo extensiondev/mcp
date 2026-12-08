@@ -14,6 +14,7 @@ import { activePageAccess, CLICK_AND_OBSERVE } from "./chromium-toolbar-click";
 import { envelope } from "./envelope";
 import { parseFrameObject } from "./frame-json";
 import { resolveSessionBrowser } from "./session-browser";
+import { OVERRIDE_SURFACES } from "./surface-targets";
 
 export const OPENABLE_SURFACES: readonly string[] = ["popup", "options", "side-panel", "newtab", "history", "bookmarks"];
 
@@ -80,6 +81,14 @@ export function openCall(request: Pick<OpenRequest, "surface" | "asTab">): strin
   return `extension_open surface: "${request.surface}"${request.asTab ? ", asTab: true" : ""}`;
 }
 
+/* @invariant A READ NEVER RELOADS OR NAVIGATES A TAB THAT IS ALREADY OPEN.
+ * eval and screenshot by context: "bookmarks" missed the open chrome://
+ * bookmarks tab, and the open step they fall back on navigated that same tab
+ * to chrome://bookmarks/ again, a reload that wiped the filter the person had
+ * typed, and the read then failed anyway (ledger 1770). An override page a
+ * read opens goes to a new tab, so whatever tab the lookup missed keeps its
+ * state.
+ */
 export async function openClosedSurface(request: OpenRequest): Promise<SurfaceOpen> {
   const raw = await openSurface({
     projectPath: request.projectPath,
@@ -87,6 +96,7 @@ export async function openClosedSurface(request: OpenRequest): Promise<SurfaceOp
     surface: request.surface,
     timeout: request.timeout,
     ...(request.asTab ? { asTab: true } : {}),
+    ...(OVERRIDE_SURFACES.includes(request.surface) ? { newTab: true } : {}),
   });
   const answer = parseFrameObject(raw) ?? {
     ok: false,
@@ -131,7 +141,14 @@ function openFailedRefusal(request: OpenRequest, read: Record<string, any> | nul
 }
 
 function stillClosedHint(request: OpenRequest, answer: Record<string, any>): string {
-  return `This call opened the ${request.surface.replace("-", " ")} (extension_open answered ${String(answer.status ?? "ok")}) and the read that followed still found it closed; a popup window closes when focus leaves it. Open it as a tab with extension_open surface: "${request.surface}", asTab: true and pass the targetId it answers.`;
+  const opened = `This call opened the ${request.surface.replace("-", " ")} (extension_open answered ${String(answer.status ?? "ok")}) and the read that followed still found it closed`;
+  if (request.surface === "popup") return `${opened}; a popup window closes when focus leaves it. Open it as a tab with extension_open surface: "popup", asTab: true and pass the targetId it answers.`;
+
+  const target = answer.value?.target?.targetId ?? answer.target?.targetId;
+
+  return typeof target === "string" && target
+    ? `${opened}. Pass targetId: "${target}", the tab it opened, to read that tab.`
+    : `${opened}. Call extension_open surface: "${request.surface}" and pass the targetId it answers.`;
 }
 
 /* @invariant A POPUP THIS SERVER OPENED SAYS WHERE IT RENDERED AND WHAT IT
