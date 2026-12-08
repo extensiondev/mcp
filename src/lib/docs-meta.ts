@@ -18,6 +18,7 @@ export interface ToolDocsMeta {
 
 const NONE = "none";
 const SESSION = "a live dev or start session";
+const DEV_SESSION = "a live dev session; extension_start keeps no console to read";
 const CONTROL = "a dev session, which carries control unless started with allowControl: false";
 const EVAL = "a session started with allowEval: true on extension_dev";
 const CHROMIUM_SESSION = "a live Chromium dev or start session with its debug port; no allowEval";
@@ -42,7 +43,7 @@ export const TOOL_DOCS: Record<string, ToolDocsMeta> = {
   extension_dom_snapshot: { tier: "see", gate: CONTROL, samplePrompt: "Snapshot the popup and tell me what it rendered" },
   extension_screenshot: { tier: "see", gate: SESSION, samplePrompt: "Open the popup and take a screenshot of it for the store listing" },
   extension_installed_read: { tier: "see", gate: `${EXTRAS}; ${SESSION}`, samplePrompt: "Which extensions are loaded in the dev browser right now?" },
-  extension_logs_read: { tier: "see", gate: SESSION, samplePrompt: "Show me every log line since the session started, in order" },
+  extension_logs_read: { tier: "see", gate: DEV_SESSION, samplePrompt: "Show me every log line since the session started, in order" },
   extension_doctor: { tier: "see", gate: SESSION, samplePrompt: "The session looks stuck. Diagnose it" },
   extension_theme_verify: { tier: "see", gate: EXTRAS, samplePrompt: "Does this theme manifest paint the colors it declares?" },
   extension_assert: { tier: "test", gate: SESSION, samplePrompt: "Check that the worker booted, the popup rendered and the console is clean" },

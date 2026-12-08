@@ -1484,7 +1484,7 @@
       "tier": "see",
       "group": "local",
       "description": "Read a dev session's console from every context in one timeline, replayed, plus live lines with follow. Answers past events with a seq to poll; extension_inspect and extension_dom_snapshot answer what shows now, extension_element_act acts, extension_eval runs code. Works on a `npx extension dev` run by hand (follow needs --allow-control there); not on extension_start.",
-      "gate": "a live dev or start session",
+      "gate": "a live dev session; extension_start keeps no console to read",
       "samplePrompt": "Show me every log line since the session started, in order",
       "readOnly": true,
       "destructive": false,
