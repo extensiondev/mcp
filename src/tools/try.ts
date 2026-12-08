@@ -16,6 +16,7 @@ import { envelope, okOrRefusal } from "../lib/envelope";
 import { packageAddress } from "../lib/package-address";
 import { PRODUCTION_DEBUG_PORT_FLOOR } from "../lib/production-launch";
 import { userlandProjectUrl, type ProjectRef } from "../lib/registry";
+import { liveProjectSessions } from "../lib/session-browser";
 import { DEFAULT_IDLE_MINUTES, IDLE_MINUTES_SCHEMA, idleSentence } from "../lib/session-idle";
 import { buildPageRef } from "../lib/track-url";
 import { downloadTryPackage, pickTryBuild, readTryBuilds, type TryRefusal } from "../lib/try-package";
@@ -205,6 +206,19 @@ async function close(args: Args, project: string): Promise<string> {
   });
 }
 
+/* @invariant A TRY NEVER STARTS A SECOND BROWSER UNSAID (ledger 1780). A run
+ * of a build whose try is still live is refused with that try named, and a
+ * run of another build beside a live one says so, so close is never the
+ * first place the agent learns two browsers were up.
+ */
+function liveTries(project: string, browser: string): TryRun[] {
+  return listTryRuns(project, browser).filter((run) => liveProjectSessions(run.dir).some((session) => session.browser === browser));
+}
+
+function tryRef(run: TryRun): Record<string, unknown> {
+  return { buildId: run.buildId, version: run.version, browser: run.browser, startedAt: run.startedAt, tryPath: run.dir };
+}
+
 function validUrl(raw: string): boolean {
   try {
     return ["http:", "https:"].includes(new URL(raw).protocol);
@@ -266,6 +280,19 @@ export async function handler(args: Args): Promise<string> {
     buildPage: userlandProjectUrl(ref, `builds/${buildPageRef(buildId, build.buildNumber)}`),
     packageAddress: packageAddress(ref, buildId, `${browser}.zip`),
   };
+  const live = liveTries(project, browser);
+  const same = live.find((run) => run.buildId === buildId);
+
+  if (same) {
+    return refuse(
+      "already-running",
+      "E_SESSION_EXISTS",
+      `Build ${buildId} of ${project} is already being tried in ${browser} (started ${same.startedAt}), so no second browser was started and nothing was downloaded.`,
+      `Use that try: pass value.alreadyRunning.tryPath as projectPath to extension_screenshot or extension_eval. To start it fresh, call ${closeCall(project)} first, then run again.`,
+      { ...value, alreadyRunning: tryRef(same) },
+    );
+  }
+
   const download = await downloadTryPackage(ref, buildId, browser);
 
   if (!download.ok) {
@@ -361,9 +388,13 @@ export async function handler(args: Args): Promise<string> {
       permissions: { everySite: facts.everySite, sites: facts.sites, contentScriptSites: facts.contentScriptSites, permissions: facts.permissions, optionalPermissions: facts.optionalPermissions, plainWords: facts.plainWords },
       session: { pid: launched.pid ?? null, browserPid: launched.browserPid ?? null, extensionId: launched.extensionId ?? null },
       tryPath: run.dir,
+      ...(live.length ? { alsoRunning: live.map(tryRef) } : {}),
       close: { tool: COMMAND, arguments: { project, action: "close" } },
     },
     hint: `${screenshot ? `The screenshot is ${screenshot.path}; look at it before you describe the extension.` : "No screenshot was taken."} Say only what value.confirmed lists, and name what value.notConfirmed lists as not checked. Before the person relies on ${name}, tell them: ${warn} Nothing is installed in their own browser. When they are done, call ${closeCall(project)}, which ends the browser and deletes the folder and the profile.${typeof launched.idleMinutes === "number" ? ` ${idleSentence(launched.idleMinutes).replace("This session", "This try").replace("naming its projectPath", "naming its tryPath as projectPath")}` : ""}`,
-    warnings: [headless ? null : "The browser window is on the person's screen and took the keyboard when it opened."],
+    warnings: [
+      headless ? null : "The browser window is on the person's screen and took the keyboard when it opened.",
+      live.length ? `${live.length === 1 ? `A try of build ${live[0]!.buildId}` : `${live.length} other tries`} of ${project} ${live.length === 1 ? "is" : "are"} still running in ${browser} beside this one (value.alsoRunning); ${closeCall(project)} ends them all.` : null,
+    ],
   });
 }

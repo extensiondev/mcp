@@ -12,6 +12,7 @@ import { handler } from "../tools/try";
 import { storedZip } from "./fixtures/stored-zip";
 
 import type * as EngineVersionModule from "../lib/engine-version";
+import type * as SessionBrowserModule from "../lib/session-browser";
 import type * as StartModule from "../tools/start";
 
 const startCalls: Array<Record<string, unknown>> = [];
@@ -36,6 +37,17 @@ vi.mock("../lib/engine-version", async (importOriginal) => {
   return {
     ...actual,
     resolvedEngineFacts: async () => ({ version: "4.1.30", outputJsonCommands: null }),
+  };
+});
+
+const liveDirs = new Set<string>();
+
+vi.mock("../lib/session-browser", async (importOriginal) => {
+  const actual = await importOriginal<typeof SessionBrowserModule>();
+
+  return {
+    ...actual,
+    liveProjectSessions: (projectPath: string) => (liveDirs.has(projectPath) ? [{ browser: "chrome", pid: 4242, source: "registry" as const }] : actual.liveProjectSessions(projectPath)),
   };
 });
 
@@ -240,6 +252,35 @@ describe("extension_try runs only the published build the person asked for, and 
       expect(answer.hint).toContain("tryPath");
 
       await handler({ project: PROJECT, action: "close" });
+    });
+
+    it("1780: refuses a second browser for a build whose try is live and names the one already running beside another build", async () => {
+      const bytes = storedZip({ "manifest.json": JSON.stringify({ manifest_version: 3, name: "Notes", version: "0.3.0" }) });
+      routes["/acme/notes/builds/bbbbbbb/chrome.zip"] = () => new Response(bytes);
+      routes["/acme/notes/builds/bbbbbbb/artifact-integrity/chrome.json"] = () => Response.json(integrityReport("chrome.zip", bytes));
+      const running = openTryRun({ project: PROJECT, browser: "chrome", buildId: "bbbbbbb", version: "0.3.0" });
+      const older = openTryRun({ project: PROJECT, browser: "chrome", buildId: "ddddddd", version: "0.2.0" });
+      liveDirs.add(running.dir);
+      liveDirs.add(older.dir);
+
+      try {
+        const again = JSON.parse(await handler({ project: PROJECT }));
+
+        expect(again).toMatchObject({ ok: false, status: "already-running", error: { code: "E_SESSION_EXISTS" } });
+        expect(again.value.alreadyRunning).toMatchObject({ buildId: "bbbbbbb", browser: "chrome", tryPath: running.dir });
+        expect(startCalls).toEqual([]);
+        expect(fetched.filter((p) => p.endsWith(".zip"))).toEqual([]);
+
+        liveDirs.delete(running.dir);
+        const beside = JSON.parse(await handler({ project: PROJECT }));
+
+        expect(beside.status).toBe("launched");
+        expect(beside.value.alsoRunning).toEqual([expect.objectContaining({ buildId: "ddddddd", tryPath: older.dir })]);
+        expect(beside.warnings.join(" ")).toContain("A try of build ddddddd of acme/notes is still running in chrome beside this one");
+      } finally {
+        liveDirs.clear();
+        await handler({ project: PROJECT, action: "close" });
+      }
     });
 
     it("passes idleMinutes through, 0 meaning never", async () => {
