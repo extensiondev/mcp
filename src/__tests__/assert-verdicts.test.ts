@@ -20,6 +20,7 @@ const live = vi.hoisted(() => ({
   probeError: null as string | null,
   port: 9222 as number | null,
   runtimeIds: {} as Record<string, string | null>,
+  tabs: null as null | { active: number; urls: Record<number, string>; stuck: boolean },
 }));
 
 vi.mock("../lib/cdp", async (importOriginal) => {
@@ -49,6 +50,14 @@ vi.mock("../lib/cdp", async (importOriginal) => {
     }
     async evaluate(sessionId: string, expression: string) {
       return expression.includes("chrome.runtime.id") ? live.runtimeIds[sessionId] : undefined;
+    }
+    async sendCommand(method: string, params: { expression?: string }) {
+      if (method !== "Runtime.evaluate" || !live.tabs) throw new Error(`${method} has no answer in this cell`);
+
+      const update = /tabs\.update\((\d+)/.exec(String(params.expression));
+      if (update && !live.tabs.stuck) live.tabs.active = Number(update[1]);
+
+      return { result: { value: { id: live.tabs.active, url: live.tabs.urls[live.tabs.active] ?? null } } };
     }
     disconnect() {}
   }
@@ -148,6 +157,7 @@ beforeEach(() => {
   opens.answer = null;
   live.targets = [];
   live.runtimeIds = {};
+  live.tabs = null;
   live.render = null;
   live.probeCount = 0;
   live.port = 9222;
@@ -1122,6 +1132,43 @@ describe("the verdict document", () => {
     ]);
 
     expect(frame.value.checks.map((c: { evidence: { opened?: boolean } }) => c.evidence.opened)).toEqual([undefined, true]);
+  });
+
+  it("1706: makes the tab that was active before the check opened the options active again, and warns naming the tab when it cannot", async () => {
+    writeManifest({ options_ui: { page: "options.html" } });
+    liveSession();
+    const options = `chrome-extension://${GUEST_ID}/options.html`;
+
+    const run = async (stuck: boolean) => {
+      live.targets = [
+        { id: "sw", type: "service_worker", url: `chrome-extension://${GUEST_ID}/sw.js` },
+        { id: "article", type: "page", url: "https://example.test/article" },
+      ];
+
+      live.tabs = { active: 7, urls: { 7: "https://example.test/article", 9: options }, stuck };
+
+      opens.answer = () => {
+        live.targets = [...live.targets, { id: "options", type: "page", url: options }];
+        live.tabs!.active = 9;
+
+        return JSON.stringify({ ok: true, command: "extension_open", status: "ok", value: { surface: "options", opened: true } });
+      };
+
+      return (await assertOnce({ assert: "surface-rendered", surface: "options" })).frame;
+    };
+
+    live.render = { readyState: "complete", bodyElementCount: 5, textLength: 9 };
+
+    const restored = await run(false);
+    expect(restored.value.checks[0].outcome).toBe("pass");
+    expect(live.tabs!.active).toBe(7);
+    expect(restored.warnings.join(" ")).not.toContain("This assert opened");
+
+    const stuck = await run(true);
+    expect(live.tabs!.active).toBe(9);
+    expect(stuck.warnings).toContain(
+      `This assert opened the options to check it, and could not make tab 7 (https://example.test/article) active again: the active tab is tab 9 (${options}), so a command replay or an active-tab query now goes to the tab left active, not to the page the person was on.`,
+    );
   });
 
   it("names the checks it knows when handed one it does not", async () => {

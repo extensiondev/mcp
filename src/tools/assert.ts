@@ -87,6 +87,8 @@ import { openCall, openClosedSurface, openFailedSentence, readsCopy } from "../l
 import { notReadyCheck } from "../lib/verdict-not-ready";
 import { dropTrailing } from "../lib/linear-text";
 import { canonicalSurfaceName } from "../lib/surface-names";
+import { evaluateOnExtensionPage } from "../lib/cdp-extension-page";
+import { tabsWorker } from "../lib/tab-switch-worker";
 
 const COMMAND = "extension_assert";
 
@@ -406,8 +408,34 @@ interface CdpTarget {
 const NO_SESSION_SETTLED_BY =
   "Start the session with extension_dev, or extension_start with allowControl: true for the production build, then assert again.";
 
+type ActiveTab = { id: number; url: string | null };
+
+const ACTIVE_TAB_SCRIPT =
+  "(async () => { const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }); return tab ? { id: tab.id, url: tab.url ?? null } : null; })()";
+
+const restoreTabScript = (id: number): string =>
+  `(async () => { await chrome.tabs.update(${id}, { active: true }); const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }); return tab ? { id: tab.id, url: tab.url ?? null } : null; })()`;
+
+function activeTabOf(value: unknown): ActiveTab | null {
+  const tab = value as { id?: unknown; url?: unknown } | null;
+
+  return tab && typeof tab.id === "number" ? { id: tab.id, url: typeof tab.url === "string" ? tab.url : null } : null;
+}
+
+const tabWords = (tab: ActiveTab): string => (tab.url ? `tab ${tab.id} (${tab.url})` : `tab ${tab.id}`);
+
+/* @invariant AN ASSERT LEAVES THE ACTIVE TAB WHERE IT FOUND IT. A
+ * surface-rendered check that opened the options page as a tab left it
+ * active, so the next command replay went to the options page instead of
+ * the article the person was on (ledger 1706). Before the first open the
+ * stage reads the active tab from the extension background, and after the
+ * checks it makes that tab active again; when it cannot, a warning names
+ * the tab left active.
+ */
 export class Stage {
   readonly chromium: boolean;
+  private openedSurfaces: string[] = [];
+  private activeBefore: ActiveTab | { unread: string } | undefined;
   readonly webkit: boolean;
   private cdpPort: number | null | undefined;
   private discovered: CdpTarget[] | null = null;
@@ -513,6 +541,51 @@ export class Stage {
     } catch {
       return null;
     }
+  }
+
+  private async evaluateInBackground(expression: string): Promise<{ value: ActiveTab | null } | { unread: string }> {
+    const port = await this.port();
+    if (port === null) return { unread: "the session has no debugging port" };
+
+    const worker = await tabsWorker(port, this.projectPath, this.browser);
+    if ("reason" in worker) return { unread: worker.reason };
+
+    const answer = await evaluateOnExtensionPage(port, worker.targetId, expression, 3_000).catch((error: unknown) => ({
+      ok: false as const,
+      message: error instanceof Error ? error.message : String(error),
+    }));
+
+    return answer.ok ? { value: activeTabOf(answer.value) } : { unread: `the extension background could not read the tabs: ${answer.message}` };
+  }
+
+  async beforeOpening(surface: string): Promise<void> {
+    this.openedSurfaces.push(surface.replace("-", " "));
+    if (!this.chromium || this.activeBefore !== undefined) return;
+
+    const read = await this.evaluateInBackground(ACTIVE_TAB_SCRIPT);
+    this.activeBefore = "unread" in read ? read : (read.value ?? { unread: "the browser named no active tab" });
+  }
+
+  async restoreActiveTab(): Promise<string | null> {
+    if (!this.openedSurfaces.length) return null;
+
+    const opened = `This assert opened the ${[...new Set(this.openedSurfaces)].join(" and the ")} to check ${this.openedSurfaces.length === 1 ? "it" : "them"}`;
+    const after = "so a command replay or an active-tab query now goes to the tab left active, not to the page the person was on.";
+
+    if (!this.chromium) {
+      return this.openedSurfaces.some((surface) => surface !== "popup" && surface !== "side panel")
+        ? `${opened}, and on ${this.browser} it cannot switch back to the tab that was active before, ${after}`
+        : null;
+    }
+
+    const before = this.activeBefore;
+    if (!before || "unread" in before) return `${opened}, and could not read which tab was active before (${before?.unread ?? "it was never read"}), ${after}`;
+
+    const back = await this.evaluateInBackground(restoreTabScript(before.id));
+    if ("unread" in back) return `${opened}, and could not make ${tabWords(before)} active again (${back.unread}), ${after}`;
+    if (back.value?.id === before.id) return null;
+
+    return `${opened}, and could not make ${tabWords(before)} active again: the active tab is ${back.value ? tabWords(back.value) : "unknown"}, ${after}`;
   }
 
   dispose(): void {
@@ -765,6 +838,7 @@ async function openThenAssertSurface(
   evidence: Record<string, unknown> = {},
 ): Promise<CheckResult> {
   const request = { command: COMMAND, projectPath: stage.projectPath, browser: stage.browser, surface: clause.surface, timeout: stage.timeout, asTab: readsCopy(clause.surface, stage.browser) };
+  await stage.beforeOpening(clause.surface);
   const open = await openClosedSurface(request);
 
   if (!open.opened) {
@@ -1636,11 +1710,14 @@ export async function handler(args: {
   );
   const stage = new Stage(args.projectPath, browser, args.timeout);
   const checks: CheckResult[] = [];
+  let leftActive: string | null = null;
 
   try {
     for (const clause of clauses) {
       checks.push(await evaluateClause(clause, stage));
     }
+
+    leftActive = await stage.restoreActiveTab();
   } finally {
     stage.dispose();
   }
@@ -1670,6 +1747,7 @@ export async function handler(args: {
       ? `The session's build failed (${compileErrors.length} compile error(s), the first: ${compileErrors[0]}): fix it, let the dev server recompile, then assert again. ${verdictSentence(verdict)}`
       : verdictSentence(verdict),
     warnings: [
+      ...(leftActive ? [leftActive] : []),
       ...(compileErrors.length
         ? [
             `ready.json records ${compileErrors.length} compile error(s) for this session, so the extension never loaded as written; inconclusive checks below are explained by that build, not by what this platform can cover.`,
