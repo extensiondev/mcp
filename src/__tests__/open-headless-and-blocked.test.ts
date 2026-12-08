@@ -767,6 +767,18 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
     }
   });
 
+  it("1724: on Firefox says why no click was simulated and names the popup route that needs no person", async () => {
+    const p = project("firefox", ["activeTab"]);
+    const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, browser: "firefox" }));
+
+    expect(result.status).toBe("toolbar-click-refused");
+    expect(result.error.message).toContain("no debugger call that clicks the toolbar button");
+    expect(result.hint).toContain('surface: "popup" and asTab: true');
+    expect(result.hint).toContain('extension_screenshot and extension_dom_snapshot with context: "popup"');
+    expect(result.hint).toContain("do not drive the screen");
+    expect(browserCalls).toEqual([]);
+  });
+
   it("answers the browser's exact refusal and claims no grant", async () => {
     const p = project("chrome", ["activeTab"]);
     const done = launched(p);

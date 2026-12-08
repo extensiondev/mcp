@@ -55,6 +55,30 @@ function refused(message: string, hint = ASK_PERSON): string {
   });
 }
 
+/* @invariant A FIREFOX TOOLBAR CLICK REFUSAL NAMES THE ROUTE THAT NEEDS NO
+ * PERSON (ledger 1724). Firefox has no debugger call that clicks the toolbar
+ * button as the person, as Chrome's Extensions.triggerAction does, so a bare
+ * "ask the person" sent an agent to drive the screen with its own tools. The
+ * refusal says why in one sentence and names the tab copy of the popup, which
+ * the Firefox screenshot and DOM readers capture over RDP, or the action run
+ * for a popup-less button; element verbs are Chromium only, so they are not
+ * offered. Only the activeTab grant still needs the person's own click.
+ */
+function geckoToolbarClickRefusal(projectPath: string, browser: string): string {
+  const button = declaredToolbarButton(projectPath, browser);
+  const why = "toolbarClick is Chromium only: Firefox has no debugger call that clicks the toolbar button as the person, the way Chrome's Extensions.triggerAction does, so no click was simulated and no activeTab grant was given.";
+  const grant = "Only a step that needs the activeTab grant on the page needs the person's own click on the toolbar button; do not drive the screen with other tools to make it.";
+
+  if (button && !button.popup) {
+    return refused(why, `This button has no popup: call extension_open with surface: "action" and no toolbarClick, which replays its action.onClicked without the gesture, then read what it did with extension_logs_read. ${grant}`);
+  }
+
+  return refused(
+    why,
+    `To show the popup without the person, call extension_open with surface: "popup" and asTab: true, which renders the popup's document in a tab with the same extension APIs, then extension_screenshot and extension_dom_snapshot with context: "popup" to capture and read it (extension_element_read is Chromium only). ${grant}`,
+  );
+}
+
 /* @invariant A SIMULATED TOOLBAR CLICK RUNS ONLY IN A BROWSER THIS SERVER
  * LAUNCHED ON A PROFILE IT MADE. Chrome's Extensions.triggerAction is the
  * toolbar click itself: it grants activeTab to the tab, as the person's click
@@ -63,11 +87,7 @@ function refused(message: string, hint = ASK_PERSON): string {
  * person in their own browser, so it is refused there and says why.
  */
 export function toolbarClickRefusal(projectPath: string, browser: string): string | null {
-  if (isGeckoFamily(browser)) {
-    return refused(
-      "toolbarClick is Chromium only. Firefox's toolbar action is reachable (surface: \"action\" runs it for a popup-less button), but this server has not proven that it grants activeTab, so it does not claim to.",
-    );
-  }
+  if (isGeckoFamily(browser)) return geckoToolbarClickRefusal(projectPath, browser);
 
   if (!isChromiumFamily(browser)) return refused(`toolbarClick is Chromium only; ${browser} has no debugger call for a toolbar click.`);
 
