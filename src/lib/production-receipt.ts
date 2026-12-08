@@ -8,8 +8,12 @@
 
 import { envelope } from "./envelope";
 import { contractErrorList } from "./wait-modes";
+import { contractPidState } from "./contract-pids";
 import { liveProjectSessions } from "./session-browser";
+import { devDebugPortMiss, devDebugPortRelaunch } from "./session-ports";
 import { readSessionReceipt, waitCall, type ProductionReceipt } from "./session-receipt";
+
+import type { ReadyContract } from "./types";
 
 export { readSessionReceipt, waitCall } from "./session-receipt";
 export type { ProductionPhase, ProductionReceipt, SessionReceipt } from "./session-receipt";
@@ -115,7 +119,24 @@ export function noSessionWords(
     };
   }
 
+  if (receipt.kind === "dev") return devWithoutDebugPort(receipt.path, receipt.contract, projectPath, browser, need) ?? dev;
+
   return dev;
+}
+
+function devWithoutDebugPort(path: string, contract: ReadyContract, projectPath: string, browser: string, need: string): NoSessionWords | null {
+  if (contract.status !== "ready") return null;
+  if (contractPidState(projectPath, browser, contract, "engine") === "dead") return null;
+
+  const miss = devDebugPortMiss(contract);
+  if (!miss) return null;
+
+  const browserPid = typeof contract.browserPid === "number" && contract.browserPid > 0 ? contract.browserPid : null;
+
+  return {
+    message: `The ${browser} dev session (extension_dev, engine pid ${contract.pid ?? "unknown"}${browserPid !== null ? `, browser pid ${browserPid}` : ""}) is running but has no debug port, ${need}: ${path} reads status ready with no cdpPort because ${miss.reason}.`,
+    hint: devDebugPortRelaunch(projectPath, browser),
+  };
 }
 
 export function noSessionEnvelope(input: {

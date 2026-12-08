@@ -17,7 +17,7 @@ import { contractPidState } from "../lib/contract-pids";
 import { readyContractPath } from "../lib/session-paths";
 import { productionLaunchEvidence, readLoadOverDebugPort } from "../lib/production-launch";
 import { productionWaitHint } from "../lib/production-wait-words";
-import { sessionPorts } from "../lib/session-ports";
+import { devDebugPortMiss, devDebugPortRelaunch, sessionPorts } from "../lib/session-ports";
 import { envelope, sessionCommandSinceEnvelopeOwnsCommand } from "../lib/envelope";
 import { verifyGuestLoaded } from "../lib/guest-load-oracle";
 import { detachedVerdictFrame, readDetachedVerdict } from "../lib/background-liveness";
@@ -63,6 +63,7 @@ const SAFE_CEILING_MS = 50_000;
 const DEFAULT_TIMEOUT_MS = 45_000;
 const MIN_TIMEOUT_MS = 1_000;
 const READY_POLL_MS = 100;
+const DEBUG_PORT_GRACE_MS = 5_000;
 
 export const schema = {
   name: "extension_wait",
@@ -130,6 +131,7 @@ export async function handler(args: {
   let lastContractStatus: string | null = null;
   let staleContractNote: string | null = null;
   let contractUnreadable: string | null = null;
+  let portMissSeenAt: number | null = null;
   const clampNote = clamped
     ? `requested ${requested}ms was clamped to ${SAFE_CEILING_MS}ms to stay under the MCP client request timeout`
     : null;
@@ -345,6 +347,46 @@ export async function handler(args: {
           if (!(await unattached.reattachedNow(contract, budgetMs - (Date.now() - start)))) await sleep(unattached.pollDelayMs(pollInterval));
 
           continue;
+        }
+
+        const portMiss = devDebugPortMiss(contract);
+
+        if (portMiss) {
+          const attachedMs = Date.parse(String(contract.executorAttachedAt ?? ""));
+          portMissSeenAt ??= Date.now();
+          const settling = !portMiss.faultCode && Date.now() - (Number.isFinite(attachedMs) ? attachedMs : portMissSeenAt) < DEBUG_PORT_GRACE_MS;
+
+          if (settling && Date.now() - start + READY_POLL_MS < budgetMs) {
+            await sleep(READY_POLL_MS);
+            continue;
+          }
+
+          return envelope({
+            ok: false,
+            command: schema.name,
+            status: "no-debug-port",
+            error: {
+              code: "E_CDP",
+              retry: "no",
+              message: `The ${browser} dev session compiled and its extension attached, but its ready.json names no cdpPort because ${portMiss.reason}. extension_open, extension_eval, extension_dom_snapshot, extension_screenshot and the other debugger tools have nothing to connect to, so this session is not ready for them.`,
+            },
+            value: {
+              compiled: true,
+              browserAttached: true,
+              ...sessionCommandSinceEnvelopeOwnsCommand(contract),
+              browser: contract.browser,
+              ...sessionPorts(contract),
+              ...(portMiss.faultCode ? { cdpFaultCode: portMiss.faultCode, cdpFaultMessage: contract.cdpFaultMessage ?? null } : {}),
+              pid: contract.pid,
+              ...(typeof contract.browserPid === "number" ? { browserPid: contract.browserPid } : {}),
+              readyPath,
+              budgetMs,
+              elapsedMs: Date.now() - start,
+              nextStep: { tool: "extension_dev", args: { projectPath: args.projectPath, browser, replace: true } },
+            },
+            warnings: [clampNote, staleContractNote],
+            hint: devDebugPortRelaunch(args.projectPath, browser),
+          });
         }
 
         const reloadedMs = unattached.recovery?.outcome === "attached" ? Date.parse(unattached.recovery.reloadedAt) : Number.NaN;

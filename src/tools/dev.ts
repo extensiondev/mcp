@@ -638,6 +638,32 @@ export async function handler(
     });
   }
 
+  if (readiness?.debugPortMiss) {
+    const { debugPortMiss, ...missReadiness } = readiness;
+
+    return envelope({
+      ok: false,
+      command: schema.name,
+      status: "no-debug-port",
+      error: { code: "E_CDP", retry: "no", message: debugPortMiss.message },
+      value: {
+        pid,
+        browser,
+        ...portReport,
+        ...missReadiness,
+        projectPath: args.projectPath,
+        ...(replaced.length > 0 ? { replacedSession: replaced[0] } : {}),
+        headless: visibility.headless,
+        idleMinutes,
+        capabilities,
+        engine: describeExtensionInvocation(args.projectPath),
+        logPath,
+      },
+      warnings: [portNote, portKeptNote, ...boot.warnings, markerWarning, idleWarning],
+      hint: `${debugPortMiss.hint} The session keeps running until extension_stop or replace: true ends it.`,
+    });
+  }
+
   const safariEnable =
     !sessionReady && readiness?.ready.status === "compiled-not-attached" && isSafariTarget(browser)
       ? awaited?.safariEnableRead
@@ -767,6 +793,7 @@ async function awaitReadyAndFirstLogs(projectPath: string, browser: string, budg
     readiness: {
       ready: { status: ready.status, ...readyValue },
       ...(ready.status === "contract-error" ? { readyError: ready.error ?? unnamedReadyError(readyValue) } : {}),
+      ...(ready.status === "no-debug-port" ? { debugPortMiss: { message: ready.error?.message ?? "The session has no debug port.", hint: ready.hint ?? "" } } : {}),
       firstLogs: logs.ok ? (logs.value ?? {}) : { status: logs.status },
       ...(firstLogsNote ? { firstLogsNote } : {}),
     },

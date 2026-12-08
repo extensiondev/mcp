@@ -13,6 +13,7 @@ import { noteCallWait } from "./call-waits";
 import { readyContractPath } from "./session-paths";
 import { contractPidState } from "./contract-pids";
 import { rdpPortErrorReason } from "./rdp-port-notes";
+import { devDebugPortMiss } from "./session-ports";
 import { landingRun, type LandingRun } from "./start-landing";
 
 import type { ReadyContract } from "./types";
@@ -82,6 +83,7 @@ async function resolveContractPort(
 
       const portError = field === "rdpPort" && !engineGone ? rdpPortErrorReason(contract.rdpPortError) : "";
       if (portError) return { port: null, contractSeen, portError };
+      if (field === "cdpPort" && !engineGone && contract.status === "ready" && devDebugPortMiss(contract)?.faultCode) return { port: null, contractSeen };
 
       landing = landingWaitMs > 0 ? landingRun(projectPath, browser, now) : null;
       if (engineGone && !landing) return { port: null, contractSeen };
@@ -138,6 +140,6 @@ export async function resolveRdpPort(
 }
 
 export const CDP_PORT_MISSING_HINT =
-  "The session's ready contract has no CDP port (the browser may still be binding its debug port, or was launched without one). Confirm the session with extension_wait, give it a moment, and retry.";
+  "The session's ready contract has no CDP port, so repeating this call unchanged finds the same. extension_wait says which case it is: a session still starting answers starting until the browser binds its port, and one launched without a port answers no-debug-port with the call that relaunches it.";
 
 export { RDP_PORT_MISSING_HINT, rdpPortMissingHint, rdpPortMissingReason } from "./rdp-port-notes";

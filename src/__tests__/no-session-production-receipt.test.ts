@@ -218,6 +218,31 @@ describe("the no-session answer reads the start receipt before choosing its word
     expect(envelope.error).toEqual({ code: "E_NO_SESSION", name: "NoSession", message: DEV.message, retry: "no", hint: REFUSAL_HINTS.E_NO_SESSION });
     expect(envelope.hint).toBeUndefined();
   });
+
+  it("1725: names the running dev session and the port it lacks instead of saying no dev session runs", async () => {
+    const project = tmpProject();
+    const file = writeContract(project, "chrome", "dev", {
+      status: "ready",
+      pid: process.pid,
+      browserPid: 49212,
+      runtime: "attached",
+      executorAttachedAt: new Date().toISOString(),
+      cdpPort: undefined,
+      cdpFaultCode: "W_CDP_TIMEOUT",
+      cdpFaultMessage: "CDP command timed out (12000ms): Target.setDiscoverTargets",
+    });
+
+    const out = JSON.parse(await navigateToUrl(project, "chrome", "https://example.com/", 500));
+
+    expect(out.status).toBe("no-session");
+    expect(out.error).toMatchObject({ code: "E_NO_SESSION", retry: "no" });
+    expect(out.error.message).toBe(
+      `The chrome dev session (extension_dev, engine pid ${process.pid}, browser pid 49212) is running but has no debug port, so https://example.com/ cannot be opened: ${file} reads status ready with no cdpPort because the engine's debugger connection to the browser failed at launch (W_CDP_TIMEOUT: CDP command timed out (12000ms): Target.setDiscoverTargets).`,
+    );
+
+    expect(out.hint).toMatch(/^Repeating the call finds the same missing port\. Call extension_dev \{projectPath: .*, browser: "chrome", replace: true\}/);
+    expect(JSON.stringify(out)).not.toMatch(/No dev session runs|give it a moment/);
+  });
 });
 
 describe("the engine's own control refusals carry the receipt's words too", () => {

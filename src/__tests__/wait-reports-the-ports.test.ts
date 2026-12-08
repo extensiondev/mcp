@@ -43,14 +43,38 @@ describe("extension_wait names every port the session bound, so 'tell me the por
     targets.mockRestore();
   }, 10_000);
 
-  it("says in one field that the session opened no debug port instead of leaving the key out", async () => {
+  it("1725: answers a Chromium dev session with no cdpPort as not ready, naming the engine's CDP fault and the relaunch", async () => {
+    const dir = project();
+    contract(dir, "chrome", attachedDevContract("chrome", {
+      cdpPort: undefined,
+      cdpFaultCode: "W_CDP_TIMEOUT",
+      cdpFaultMessage: "CDP command timed out (12000ms): Target.setDiscoverTargets",
+      executorAttachedAt: new Date().toISOString(),
+    }));
+
+    const started = Date.now();
+    const out = JSON.parse(await wait({ projectPath: dir, browser: "chrome", timeoutMs: 20_000 }));
+
+    expect(Date.now() - started).toBeLessThan(4_500);
+    expect(out.ok).toBe(false);
+    expect(out.status).toBe("no-debug-port");
+    expect(out.error).toMatchObject({ code: "E_CDP", retry: "no" });
+    expect(out.error.message).toMatch(/W_CDP_TIMEOUT: CDP command timed out \(12000ms\): Target\.setDiscoverTargets/);
+    expect(out.value).toMatchObject({ browserAttached: true, cdpPort: null, cdpFaultCode: "W_CDP_TIMEOUT" });
+    expect(out.value.debugPortNote).toMatch(/opened no browser debug port: the engine's debugger connection/);
+    expect(out.value.nextStep).toEqual({ tool: "extension_dev", args: { projectPath: dir, browser: "chrome", replace: true } });
+    expect(out.hint).toMatch(/replace: true/);
+    expect(out.hint).not.toMatch(/give it a moment|no extension_wait is needed/);
+  }, 30_000);
+
+  it("1725: gives a Chromium dev session that names no cdpPort and no fault a short grace, then answers not ready", async () => {
     const dir = project();
     contract(dir, "chrome", attachedDevContract("chrome", { cdpPort: undefined }));
 
     const out = JSON.parse(await wait({ projectPath: dir, browser: "chrome", timeoutMs: 1500 }));
 
-    expect(out.status).toBe("ready");
-    expect(out.value.cdpPort).toBeNull();
+    expect(out.status).toBe("no-debug-port");
+    expect(out.error.message).toMatch(/names no cdpPort because the engine stamped none and named no reason/);
     expect(out.value.debugPortNote).toMatch(/no browser debug port/i);
   }, 10_000);
 

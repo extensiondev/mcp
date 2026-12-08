@@ -6,7 +6,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { RDP_PORT_MISSING_HINT, rdpPortMissingHint, resolveCdpPort, resolveRdpPort } from "../lib/cdp-port";
+import { CDP_PORT_MISSING_HINT, RDP_PORT_MISSING_HINT, rdpPortMissingHint, resolveCdpPort, resolveRdpPort } from "../lib/cdp-port";
 import { writeModernContract } from "./fixtures/ready-contract";
 
 let dir: string;
@@ -85,6 +85,18 @@ describe("resolveCdpPort dials only the project's own live session", () => {
     writeModernContract(dir, "chrome", { cdpPort: 9555, pid: stranger.pid });
 
     expect(await resolveCdpPort(dir, "chrome", { waitMs: 50 })).toBeNull();
+  });
+
+  it("1725: answers at once on a ready Chromium dev contract whose engine stamped a CDP fault, and the hint never asks to retry unchanged", async () => {
+    writeModernContract(dir, "chrome", { cdpPort: undefined, pid: process.pid, cdpFaultCode: "W_CDP_TIMEOUT", cdpFaultMessage: "CDP command timed out (12000ms): Target.setDiscoverTargets" });
+
+    const started = Date.now();
+    const resolved = await resolveCdpPort(dir, "chrome", { waitMs: 3_000, graceMs: 1_000, timeoutMs: 3_000 });
+
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(resolved).toBeNull();
+    expect(CDP_PORT_MISSING_HINT).not.toMatch(/give it a moment|and retry/);
+    expect(CDP_PORT_MISSING_HINT).toMatch(/repeating this call unchanged finds the same/);
   });
 });
 

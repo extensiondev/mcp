@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { isGeckoFamily, WEBKIT_FAMILY } from "./browser-family";
+import { isChromiumFamily, isGeckoFamily, WEBKIT_FAMILY } from "./browser-family";
 import { PRODUCTION_DEBUG_PORT_FLOOR, productionDebugPortOutlook } from "./production-launch";
 import { olderGeckoEngineNote, RDP_PORT_ERROR_NEXT_STEP, RDP_READY_FLOOR, rdpPortErrorReason } from "./rdp-port-notes";
 
@@ -73,8 +73,47 @@ function geckoNoDebugPortNote(contract: ReadyContract): string {
   return `This ${contract.browser} session names no rdpPort: Firefox serves the Remote Debugging Protocol (RDP), not CDP. ${olderGeckoEngineNote(engine)}. The debugger tools wait for it on their own and extension_wait reads it again; moving the project's extension dependency to ${RDP_READY_FLOOR} or later makes ready carry it.`;
 }
 
+/* @invariant A CHROMIUM DEV SESSION WITHOUT A cdpPort IS NOT READY.
+ * Every debugger tool reaches the browser through it, so a headless dev run
+ * whose engine lost its CDP handshake answered ready, "no extension_wait is
+ * needed", then E_NO_SESSION on every surface call (ledger 1725). The miss
+ * names the engine's own cdpFault when it stamped one.
+ */
+export interface DevDebugPortMiss {
+  faultCode: string | null;
+  reason: string;
+}
+
+function said(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+export function devDebugPortMiss(contract: ReadyContract): DevDebugPortMiss | null {
+  const command = (contract as { command?: unknown }).command;
+  if (command === "start" || command === "preview" || command === "build") return null;
+  if (!isChromiumFamily(contract.browser)) return null;
+  if (portOrNull(contract.cdpPort) !== null) return null;
+
+  const faultCode = said(contract.cdpFaultCode);
+  const faultMessage = said(contract.cdpFaultMessage);
+
+  return {
+    faultCode,
+    reason: faultCode
+      ? `the engine's debugger connection to the browser failed at launch (${faultCode}: ${faultMessage ?? "no detail given"})`
+      : "the engine stamped none and named no reason",
+  };
+}
+
+export function devDebugPortRelaunch(projectPath: string, browser: string): string {
+  return `Repeating the call finds the same missing port. Call extension_dev {projectPath: ${JSON.stringify(projectPath)}, browser: ${JSON.stringify(browser)}, replace: true} to launch the browser again; if that launch also names no cdpPort, extension_start runs the built extension with a debug port of its own.`;
+}
+
 function noDebugPortNote(contract: ReadyContract): string {
   if (isGeckoFamily(contract.browser)) return geckoNoDebugPortNote(contract);
+
+  const miss = devDebugPortMiss(contract);
+  if (miss?.faultCode) return `The session opened no browser debug port: ${miss.reason}, so nothing can connect a debugger to this browser.`;
 
   return "The session opened no browser debug port: the contract carries neither cdpPort (Chromium) nor rdpPort (Gecko), so nothing can connect a debugger to this browser; a Chromium dev session normally stamps cdpPort once the browser binds it.";
 }

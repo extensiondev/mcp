@@ -221,6 +221,31 @@ describe("extension_dev relays the engine's attach diagnosis instead of a generi
     expect(result.value.nextStep.args.chromiumBinary).toBe(binary);
   }, 15_000);
 
+  it("1725: answers no-debug-port, not ready, when the wait finds a Chromium dev session without a cdpPort", async () => {
+    const project = tmpProject();
+    const said = "The chrome dev session compiled and its extension attached, but its ready.json names no cdpPort because the engine's debugger connection to the browser failed at launch (W_CDP_TIMEOUT: CDP command timed out (12000ms): Target.setDiscoverTargets).";
+    const relaunch = `Repeating the call finds the same missing port. Call extension_dev {projectPath: ${JSON.stringify(project)}, browser: "chrome", replace: true} to launch the browser again.`;
+
+    waitAnswer = () =>
+      JSON.stringify({
+        ok: false,
+        status: "no-debug-port",
+        error: { code: "E_CDP", message: said, retry: "no" },
+        value: { compiled: true, browserAttached: true, cdpPort: null, cdpFaultCode: "W_CDP_TIMEOUT" },
+        hint: relaunch,
+      });
+
+    const result = JSON.parse(await dev.handler({ projectPath: project, headless: true }));
+
+    expect(result.ok).toBe(false);
+    expect(result.status).toBe("no-debug-port");
+    expect(result.error).toMatchObject({ code: "E_CDP", retry: "no", message: said });
+    expect(result.value.ready).toMatchObject({ status: "no-debug-port", cdpPort: null, cdpFaultCode: "W_CDP_TIMEOUT" });
+    expect(result.value.headless).toBe(true);
+    expect(result.hint.startsWith(relaunch)).toBe(true);
+    expect(JSON.stringify(result)).not.toMatch(/no extension_wait is needed|"ready":\{"status":"ready"/);
+  }, 15_000);
+
   it("keeps the started answer for an engine that stamps no diagnosis and says the engine reports none", async () => {
     const project = tmpProject();
 

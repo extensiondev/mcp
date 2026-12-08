@@ -84,6 +84,8 @@ export interface ReadyContract {
   toolchainVersion?: string;
   instanceId?: string;
   cdpPort?: number;
+  cdpFaultCode?: string;
+  cdpFaultMessage?: string;
   rdpPort?: number;
   rdpPortError?: string;
   webdriverPort?: number;
