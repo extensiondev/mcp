@@ -385,6 +385,12 @@ describe("924: a theme Chromium cannot load is a Chromium issue, and a theme man
       expect.stringMatching(/^Chrome Web Store and Edge Add-ons: "### Single purpose" in STORE\.md is still the template's text/),
       `Chrome Web Store and Edge Add-ons: the listing icon ${path.join("src", "images", "icon-128.png")} is the template's placeholder icon, and stores reject a listing whose icon is a generic starter logo. Replace the icon files with the extension's own.`,
     ]);
+
+    const brave = JSON.parse(await manifestValidate.handler({ projectPath: dir, browsers: ["brave"], include: ["storeReadiness"] }));
+    const chrome = JSON.parse(await manifestValidate.handler({ projectPath: dir, browsers: ["chrome"], include: ["storeReadiness"] }));
+
+    expect(brave.value.storeReadiness.filter((line: string) => line.startsWith("Chrome Web Store:"))).toHaveLength(3);
+    expect(brave.value.storeReadiness).toEqual(chrome.value.storeReadiness);
   });
 });
 

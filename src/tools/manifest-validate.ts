@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { engineManifestView } from "../lib/engine-manifest-view";
-import { CHROMIUM_FAMILY, GECKO_FAMILY, WEBKIT_FAMILY, isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
+import { CHROME_WEB_STORE_FAMILY, CHROMIUM_FAMILY, GECKO_FAMILY, WEBKIT_FAMILY, isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
 import { listTemplates } from "../lib/templates-cache";
 import { envelope, okOrRefusal } from "../lib/envelope";
 import { apiUsesIn, chromePromiseUsesIn, resolveNamespaceAliases, type ApiUse, type ChromePromiseUse } from "../lib/guarded-api-uses";
@@ -453,7 +453,7 @@ function storeMdReadiness(projectRoot: string, roots: string[], manifest: Record
     return [];
   }
 
-  const stores = [...new Set(browsers)].filter((browser): browser is ListingStore => (LISTING_STORES as readonly string[]).includes(browser));
+  const stores = [...new Set(browsers.map((browser) => (CHROME_WEB_STORE_FAMILY.has(browser) ? "chrome" : browser)))].filter((browser): browser is ListingStore => (LISTING_STORES as readonly string[]).includes(browser));
   const declared = (chromiumManifest.icons as Record<string, unknown> | undefined)?.["128"];
   const iconFile = typeof declared === "string" ? roots.map((root) => path.resolve(root, declared)).find((file) => fs.existsSync(file)) : undefined;
   const sha256 = iconFile ? fileSha256(iconFile) : null;

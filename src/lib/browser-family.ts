@@ -32,6 +32,20 @@ export const WEBKIT_FAMILY: ReadonlySet<string> = new Set([
   "webkit-based",
 ]);
 
+/* @invariant A CHROMIUM BROWSER THAT INSTALLS FROM THE CHROME WEB STORE IS
+ * READ AGAINST THAT STORE. A brave build dropped the STORE.md checks the
+ * chrome build gave for the same emitted manifest (ledger 1707). Edge and
+ * Opera keep their own stores.
+ */
+export const CHROME_WEB_STORE_FAMILY: ReadonlySet<string> = new Set([
+  "chrome",
+  "chromium",
+  "brave",
+  "vivaldi",
+  "yandex",
+  "chromium-based",
+]);
+
 export function isChromiumFamily(browser: string): boolean {
   return CHROMIUM_FAMILY.has(browser);
 }
