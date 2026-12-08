@@ -15,7 +15,7 @@ import { noSessionEnvelope } from "../lib/production-receipt";
 import { ambiguousSessionRefusal, resolveSessionBrowser } from "../lib/session-browser";
 import { isChromiumFamily, isGeckoFamily, WEBKIT_FAMILY } from "../lib/browser-family";
 import { CDP_PORT_MISSING_HINT, rdpPortMissingHint, resolveCdpPort, resolveRdpPort } from "../lib/cdp-port";
-import { listDocumentTargets, listPageTargets, matchTargetsByUrl, type PageTarget } from "../lib/cdp-targets";
+import { listCapturableTargets, listPageTargets, matchTargetsByUrl, type PageTarget } from "../lib/cdp-targets";
 import { evaluateOnExtensionPage, readExtensionPageTargets } from "../lib/cdp-extension-page";
 import { extensionPageKind } from "../lib/extension-page-kind";
 import { rdpListTabs, type RdpTab } from "../lib/rdp";
@@ -48,6 +48,7 @@ import { BEHIND_WINDOW_CAPTURED, captureCdpPage, type BehindWindow } from "../li
 import { hiddenTabSentence, type HiddenTab } from "../lib/capture-hidden-tab";
 import {
   askedPixels,
+  captureCdpTarget,
   captureRdpTab,
   pngDimensions,
   resolveScreenshotPath,
@@ -322,7 +323,38 @@ function capturedForBrowser(
   });
 }
 
+const storeChoiceOf = (args: Args): StoreChoice | null => (isStoreChoice(args.store) ? args.store : null);
+
+const FRAME_NOT_ALONE = /top-level targets/i;
+
+function frameRefusal(url: string, why: string): string {
+  return refuse(
+    "frame-not-capturable",
+    "E_SURFACE_NOT_CAPTURABLE",
+    `${url} is a frame inside another page (a DevTools panel is one), and the browser pictures only whole pages: ${why}. No image was made, and the same call will answer the same.`,
+    `Pass the targetId of the page that holds the frame (for a DevTools panel, the devtoolsTargetId extension_open answered), or open ${url} in a tab of its own with extension_open {url} and capture that tab.`,
+  );
+}
+
+/* @invariant A FRAME IS CAPTURED THROUGH THE PAGE THAT HOLDS IT (ledger
+ * 1699). Page.captureScreenshot runs only on top-level targets, so a
+ * DevTools panel's iframe target answered a raw CDP error with a "retry"
+ * hint that could never work. The holder named by the frame's parentId is
+ * captured clipped to the frame's box; with no holder, or at a store size,
+ * the answer is a named refusal with no retry advice. */
+async function captureFrame(args: Args, browser: string, context: string, port: number, target: PageTarget, warning: string | null, timeoutMs: number): Promise<string> {
+  if (storeChoiceOf(args)) return frameRefusal(target.url, "a frame cannot be laid out at a store's screenshot size");
+  if (!target.parentId) return frameRefusal(target.url, "the browser did not say which page holds it");
+
+  const outcome = await captureCdpTarget(port, target.parentId, {}, timeoutMs, target.targetId);
+  if (!outcome.ok && !outcome.timedOut) return frameRefusal(target.url, `capturing it through the page that holds it (targetId ${target.parentId}) failed: ${outcome.message}`);
+
+  return captured(args, browser, context, outcome, target.url, "cdp", [warning, `${target.url} is a frame, so this is the area it fills in the page that holds it (targetId ${target.parentId}), as the person sees it there.`], target.targetId);
+}
+
 function captureFailure(outcome: CaptureOutcome & { ok: false }, url: string, behindWindow?: BehindWindow): string {
+  if (FRAME_NOT_ALONE.test(outcome.message)) return frameRefusal(url, "the browser refused to picture the frame on its own");
+
   const behind = behindWindow?.tried
     ? behindWindow.shown
       ? " This tool already showed a blank tab in the page's window and retried, and the page still did not paint."
@@ -348,8 +380,6 @@ function captureFailure(outcome: CaptureOutcome & { ok: false }, url: string, be
       : "Confirm the session is ready (extension_wait) and the page is still open, then retry.",
   );
 }
-
-const storeChoiceOf = (args: Args): StoreChoice | null => (isStoreChoice(args.store) ? args.store : null);
 
 const storeName = (store: ListingStore): string => STORE_SCREENSHOT_SPECS[store].name;
 const pixels = (file: StoreFile): string => `${file.path} (${file.width} x ${file.height} pixels)`;
@@ -575,7 +605,7 @@ async function onChromium(args: Args, browser: string, context: string, timeoutM
     let all: PageTarget[];
 
     try {
-      all = await listDocumentTargets(resolved.port);
+      all = await listCapturableTargets(resolved.port);
     } catch (error) {
       return refuse("cdp-failed", "E_CDP", `Could not list the session's page targets: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -620,6 +650,8 @@ async function onChromium(args: Args, browser: string, context: string, timeoutM
   if (typeof chosen === "string") return chosen;
 
   const { target, warning } = chosen;
+  if (target.type === "iframe") return captureFrame(args, browser, context, resolved.port, target, warning, timeoutMs);
+
   const session = { projectPath: args.projectPath, browser };
   const copyNote = context === "popup" && !args.targetId && (await extensionPageKind(resolved.port, target.targetId, target.url)) === "tab" ? POPUP_TAB_COPY : null;
 

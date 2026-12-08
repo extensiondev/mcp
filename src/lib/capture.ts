@@ -33,10 +33,42 @@ async function nextFrames(cdp: CDPClient, sessionId: string): Promise<void> {
   await cdp.sendCommand("Runtime.evaluate", { expression: TWO_FRAMES, awaitPromise: true, returnByValue: true }, sessionId, 1_000).catch(() => undefined);
 }
 
-async function shoot(cdp: CDPClient, sessionId: string, timeoutMs: number): Promise<string | null> {
+type Clip = { x: number; y: number; width: number; height: number; scale: 1 };
+
+async function frameClip(cdp: CDPClient, sessionId: string, frameId: string, timeoutMs: number): Promise<Clip | null> {
+  const owner = (await cdp.sendCommand("DOM.getFrameOwner", { frameId }, sessionId, timeoutMs)) as { backendNodeId?: number } | undefined;
+  if (typeof owner?.backendNodeId !== "number") return null;
+
+  const box = (await cdp.sendCommand("DOM.getBoxModel", { backendNodeId: owner.backendNodeId }, sessionId, timeoutMs)) as
+    | { model?: { content?: number[] } }
+    | undefined;
+  const quad = box?.model?.content;
+  if (!Array.isArray(quad) || quad.length < 8) return null;
+
+  const xs = [quad[0], quad[2], quad[4], quad[6]];
+  const ys = [quad[1], quad[3], quad[5], quad[7]];
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  const width = Math.max(...xs) - x;
+  const height = Math.max(...ys) - y;
+
+  return width > 0 && height > 0 ? { x, y, width, height, scale: 1 } : null;
+}
+
+export function cdpErrorWords(message: string): string {
+  try {
+    const parsed = JSON.parse(message) as { message?: unknown } | null;
+    if (parsed && typeof parsed.message === "string") return parsed.message;
+  } catch {
+  }
+
+  return message;
+}
+
+async function shoot(cdp: CDPClient, sessionId: string, timeoutMs: number, clip?: Clip): Promise<string | null> {
   const shot = (await cdp.sendCommand(
     "Page.captureScreenshot",
-    { format: "png", fromSurface: true, captureBeyondViewport: false },
+    { format: "png", fromSurface: true, captureBeyondViewport: false, ...(clip ? { clip } : {}) },
     sessionId,
     timeoutMs,
   )) as { data?: unknown } | undefined;
@@ -120,6 +152,7 @@ export async function captureCdpTarget(
   targetId: string,
   size: CaptureSize,
   timeoutMs: number,
+  frameId?: string,
 ): Promise<CaptureOutcome> {
   const cdp = new CDPClient();
   let sessionId = "";
@@ -149,7 +182,10 @@ export async function captureCdpTarget(
       await nextFrames(cdp, sessionId);
     }
 
-    let data = await shoot(cdp, sessionId, timeoutMs);
+    const clip = frameId ? await frameClip(cdp, sessionId, frameId, timeoutMs) : undefined;
+    if (clip === null) return { ok: false, message: `the page that holds frame ${frameId} did not say where that frame sits, so there is no area to picture` };
+
+    let data = await shoot(cdp, sessionId, timeoutMs, clip);
 
     answered = true;
 
@@ -170,7 +206,7 @@ export async function captureCdpTarget(
 
     return { ok: true, png: Buffer.from(data, "base64") };
   } catch (error) {
-    const message = errorText(error);
+    const message = cdpErrorWords(errorText(error));
 
     return { ok: false, message, ...(/timed out/i.test(message) ? { timedOut: true } : {}) };
   } finally {
@@ -225,7 +261,7 @@ export async function captureRdpTab(
 
     return { ok: true, png: Buffer.from(data.slice(comma + 1), "base64") };
   } catch (error) {
-    const message = errorText(error);
+    const message = cdpErrorWords(errorText(error));
 
     return { ok: false, message, ...(/timed out/i.test(message) ? { timedOut: true } : {}) };
   } finally {

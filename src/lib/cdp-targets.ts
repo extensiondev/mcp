@@ -80,6 +80,13 @@ export async function listDevtoolsPanelTargets(port: number, extensionId: string
   return devtoolsPanelTargets(await CDPClient.discoverTargets(port), extensionId, devtoolsPageUrl);
 }
 
+export async function listCapturableTargets(port: number): Promise<PageTarget[]> {
+  const raw: RawTarget[] = await CDPClient.discoverTargets(port);
+  const frontends = raw.filter((t) => t.type === "page" && String(t.url ?? "").startsWith("devtools://"));
+
+  return [...filterDocumentTargets(raw), ...frontends.map((t) => ({ targetId: String(t.id), type: "page", url: String(t.url), title: String(t.title ?? "") }))];
+}
+
 export async function listDocumentTargets(port: number): Promise<PageTarget[]> {
   return filterDocumentTargets(await CDPClient.discoverTargets(port));
 }

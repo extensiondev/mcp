@@ -17,6 +17,7 @@ export interface FakeTarget {
   id: string;
   type: string;
   url: string;
+  parentId?: string;
 }
 
 export interface FakeCommand {
