@@ -87,6 +87,20 @@ describe("extension_logs_read says when the file it read is not the whole run", 
     expect(filtered.warnings.filter((w: string) => w.includes("filter"))).toHaveLength(1);
   });
 
+  it("1694: since with limit pages forward from the cursor, and no since reads the newest", async () => {
+    writeLog(logFile("run-1", [1, 2, 3, 4, 5].map((seq) => logEvent("background", "info", [`line ${seq}`], { seq }))));
+
+    const first = await read({ since: 0, limit: 2 });
+    const next = await read({ since: first.value.nextSince, limit: 2 });
+    const tail = await read({ limit: 2 });
+
+    expect(first.value.events.map((e: { seq: number }) => e.seq)).toEqual([1, 2]);
+    expect(first.value.windowTruncated).toBe(true);
+    expect(first.value.nextSince).toBe(2);
+    expect(next.value.events.map((e: { seq: number }) => e.seq)).toEqual([3, 4]);
+    expect(tail.value.events.map((e: { seq: number }) => e.seq)).toEqual([4, 5]);
+  });
+
   it("says a live session with a header-only file has logged nothing yet", async () => {
     writeLog(`${JSON.stringify(logHeader("run-1"))}\n`);
 

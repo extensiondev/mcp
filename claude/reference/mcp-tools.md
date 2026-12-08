@@ -365,7 +365,7 @@ Read a dev session's console from every context in one timeline, replayed, plus 
 | `match` | string | no |  | Only lines matching this regex or substring. |
 | `follow` | boolean | no | `false` | Also collect live lines for followMs. |
 | `followMs` | number | no | `4000` | ms to collect live frames (500 to 15000). |
-| `limit` | number | no | `200` | How many recent events. |
+| `limit` | number | no | `200` | How many events: the newest, or with since the first after it. |
 
 ## extension_manifest_validate
 

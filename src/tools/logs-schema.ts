@@ -88,7 +88,7 @@ export const schema = {
       limit: {
         type: "number",
         default: DEFAULT_LIMIT,
-        description: "How many recent events.",
+        description: "How many events: the newest, or with since the first after it.",
       },
     },
     required: ["projectPath"],

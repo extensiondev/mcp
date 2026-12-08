@@ -48,14 +48,22 @@ export { schema } from "./logs-schema";
 
 const TOOL = "extension_logs_read";
 
-function capRecent(
+/* @invariant A since CURSOR PAGES FORWARD; NO CURSOR READS THE NEWEST.
+ * since: 0 with limit: 40 answered the newest 40 events and nextSince after
+ * them, so polling forward from 0 never showed the first lines (ledger
+ * 1694). With since the oldest limit events after it answer and nextSince
+ * continues from the last one; without since the newest limit answer, as a
+ * tail does.
+ */
+function capWindow(
   events: any[],
   limit: number,
+  forward: boolean,
 ): { events: any[]; windowTruncated: boolean } {
   if (events.length <= limit) return { events, windowTruncated: false };
 
   return {
-    events: events.slice(events.length - limit),
+    events: forward ? events.slice(0, limit) : events.slice(events.length - limit),
     windowTruncated: true,
   };
 }
@@ -135,9 +143,10 @@ function summarize(
   streamNote?: string,
   extra: Record<string, unknown> = {},
   cursor = -1,
+  forward = false,
 ): string {
   const matched = events.length;
-  const { events: out, windowTruncated } = capRecent(events, limit);
+  const { events: out, windowTruncated } = capWindow(events, limit, forward);
   const lastSeq = out.length
     ? out.reduce(
         (m, e) => (typeof e.seq === "number" && e.seq > m ? e.seq : m),
@@ -336,6 +345,7 @@ async function readFromFile(
     notes.join(" ") || undefined,
     { total, ...(rotatedFrom ? { rotatedFrom } : {}) },
     Math.max(since, events.length ? -1 : maxSeq),
+    args.since !== undefined,
   );
 }
 
@@ -516,6 +526,7 @@ async function readFromStream(
             ...(typeof evicted === "number" ? { evicted } : {}),
           },
           args.since === undefined ? -1 : Number(args.since),
+          args.since !== undefined,
         ),
       );
     };
