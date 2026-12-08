@@ -75,6 +75,22 @@ export function textMatcher(args: LogsArgs): ((event: unknown) => boolean) | nul
   };
 }
 
+export const ENGINE_STORAGE_KEYS = ["__extjsPendingErrors"];
+
+export function isEngineStorageEcho(event: unknown): boolean {
+  const record = (event ?? {}) as { message?: unknown; messageParts?: unknown };
+  const parts = Array.isArray(record.messageParts) ? record.messageParts : [];
+  const line = [record.message, ...parts].map((part) => (typeof part === "string" ? part : JSON.stringify(part) ?? "")).join(" ");
+
+  return ENGINE_STORAGE_KEYS.some((key) => line.includes(key));
+}
+
+export function engineEchoNote(count: number): string | undefined {
+  if (count === 0) return undefined;
+
+  return `Left out ${count} line${count === 1 ? "" : "s"} the extension logged about ${ENGINE_STORAGE_KEYS.join(", ")}: the dev engine (Extension.js) writes that key to chrome.storage.local while its log channel connects, so the extension's storage.onChanged listener saw writes the extension never made.`;
+}
+
 export function makeFilter(args: LogsArgs): (event: unknown) => boolean {
   const level = String(args.level || "all").toLowerCase();
   const loggingOff = level === "off";

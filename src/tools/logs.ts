@@ -24,7 +24,7 @@ import {
   MIN_FOLLOW_MS,
   MAX_FOLLOW_MS,
 } from "./logs-constants";
-import { makeFilter, type LogsArgs } from "./logs-filter";
+import { engineEchoNote, isEngineStorageEcho, makeFilter, type LogsArgs } from "./logs-filter";
 import { envelope, type ErrorCode } from "../lib/envelope";
 import { WEBKIT_FAMILY } from "../lib/browser-family";
 import { contractPidState } from "../lib/contract-pids";
@@ -280,6 +280,7 @@ async function readFromFile(
   let dropped = 0;
   let total = 0;
   let maxSeq = -1;
+  let engineEchoes = 0;
   const events: any[] = [];
 
   for (const line of lines) {
@@ -305,7 +306,8 @@ async function readFromFile(
 
     total += 1;
     if (typeof event?.seq === "number" && event.seq > maxSeq) maxSeq = event.seq;
-    if (matches(event)) events.push(event);
+    if (isEngineStorageEcho(event)) engineEchoes += 1;
+    else if (matches(event)) events.push(event);
   }
 
   const notes: string[] = [];
@@ -322,9 +324,13 @@ async function readFromFile(
     );
   }
 
+  const echoNote = engineEchoNote(engineEchoes);
+
+  if (echoNote) notes.push(echoNote);
+
   const since = args.since === undefined ? -1 : Number(args.since);
 
-  if (events.length === 0 && total > 0) {
+  if (events.length === 0 && total > engineEchoes) {
     notes.push(
       since > maxSeq
         ? `No event matched: the since cursor ${args.since} is past this run's newest seq (${maxSeq}), so it belongs to another run or process.`
@@ -344,7 +350,7 @@ async function readFromFile(
     args.projectPath,
     staleFileNote(args.projectPath, browser, runId),
     notes.join(" ") || undefined,
-    { total, ...(rotatedFrom ? { rotatedFrom } : {}) },
+    { total, ...(engineEchoes ? { engineLinesLeftOut: engineEchoes } : {}), ...(rotatedFrom ? { rotatedFrom } : {}) },
     Math.max(since, events.length ? -1 : maxSeq),
     args.since !== undefined,
   );
@@ -448,6 +454,7 @@ async function readFromStream(
   const matches = makeFilter(args);
   const events: any[] = [];
   let dropped = 0;
+  let engineEchoes = 0;
   let runId = ready.runId;
   let connectedAt = Date.now();
   let replayed = 0;
@@ -508,6 +515,7 @@ async function readFromStream(
           undefined,
           [
             streamNote,
+            engineEchoNote(engineEchoes),
             opened && !readySeen
               ? "The control channel opened but the broker never sent its ready frame, so whether the replay covered the run is unknown."
               : null,
@@ -520,6 +528,7 @@ async function readFromStream(
           {
             replayed,
             live: liveCount,
+            ...(engineEchoes ? { engineLinesLeftOut: engineEchoes } : {}),
             followMs,
             opened,
             readySeen,
@@ -566,7 +575,8 @@ async function readFromStream(
         if (typeof frame.bufferedFrom === "number") bufferedFrom = frame.bufferedFrom;
         if (typeof frame.evicted === "number") evicted = frame.evicted;
       } else if (frame.type === "log" && frame.event) {
-        if (matches(frame.event)) {
+        if (isEngineStorageEcho(frame.event)) engineEchoes += 1;
+        else if (matches(frame.event)) {
           events.push(frame.event);
           const at = Number(frame.event.timestamp);
           if (Number.isFinite(at) && at < connectedAt) replayed += 1;

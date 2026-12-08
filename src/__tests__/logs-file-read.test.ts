@@ -101,6 +101,20 @@ describe("extension_logs_read says when the file it read is not the whole run", 
     expect(tail.value.events.map((e: { seq: number }) => e.seq)).toEqual([4, 5]);
   });
 
+  it("1765: leaves out the extension's echoes of the engine's own storage key and says how many", async () => {
+    writeLog(logFile("run-1", [
+      logEvent("background", "log", ["[background] installed"], { seq: 1 }),
+      ...[2, 3, 4].map((seq) => logEvent("background", "log", ["[background] storage.local changed:", "__extjsPendingErrors"], { seq })),
+      logEvent("background", "log", ["[background] storage.local changed:", "theme"], { seq: 5 }),
+    ]));
+
+    const out = await read();
+
+    expect(out.value.events.map((e: { seq: number }) => e.seq)).toEqual([1, 5]);
+    expect(out.value.engineLinesLeftOut).toBe(3);
+    expect(out.warnings.join(" ")).toContain("Left out 3 lines the extension logged about __extjsPendingErrors");
+  });
+
   it("says a live session with a header-only file has logged nothing yet", async () => {
     writeLog(`${JSON.stringify(logHeader("run-1"))}\n`);
 
