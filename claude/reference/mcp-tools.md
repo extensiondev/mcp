@@ -431,7 +431,7 @@ Open what a user opens in a running session: a surface, a url, a toolbar click, 
 | `foreground` | boolean | no | `false` | Raise the tab (with toolbarClick: the window, before the click); only for a page the person must act on. |
 | `newTab` | boolean | no | `false` | New tab even if one shows the url or the popup. |
 | `tab` | number | no |  | With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId, popup or action: the tab the click is for (default active). |
-| `toolbarClick` | boolean | no |  | popup or action: refuse when the toolbar click cannot be sent or opens no popup, with no fallback. |
+| `toolbarClick` | boolean | no |  | popup or action: refuse when the toolbar click cannot be sent or opens no popup, with no fallback. A headed window not in front needs foreground: true. |
 | `asTab` | boolean | no | `false` | Render the surface in a tab: no click, no activeTab; stays open. |
 | `close` | boolean | no |  | Close the tab named by tab or targetId instead; only one this server opened or a popup or side panel copy. |
 | `targetId` | string | no |  | close: the page targetId. |

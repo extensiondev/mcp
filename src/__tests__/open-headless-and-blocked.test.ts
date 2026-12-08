@@ -16,10 +16,18 @@ import type * as CdpPortModule from "../lib/cdp-port";
 import type * as CdpExtensionPageModule from "../lib/cdp-extension-page";
 
 let quickSleeps = false;
+const sleeps: number[] = [];
 vi.mock("node:timers/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof TimersModule>();
 
-  return { ...actual, setTimeout: <T>(ms: number, value?: T) => actual.setTimeout(quickSleeps ? Math.min(ms, 5) : ms, value) };
+  return {
+    ...actual,
+    setTimeout: <T>(ms: number, value?: T) => {
+      sleeps.push(ms);
+
+      return actual.setTimeout(quickSleeps ? Math.min(ms, 5) : ms, value);
+    },
+  };
 });
 
 const actCalls: string[][] = [];
@@ -230,6 +238,7 @@ afterEach(() => {
 
   vi.unstubAllEnvs();
   actCalls.length = 0;
+  sleeps.length = 0;
   backgroundEvals.length = 0;
   backgroundAnswer = () => ({ ok: true, value: { windowId: 7 } });
   createdTabs.length = 0;
@@ -1000,6 +1009,62 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
       expect(relaxed).toMatchObject({ ok: true, status: "triggered", value: { target: null } });
       expect(relaxed.warnings.join(" ")).toContain("no popup opened within 3s. On that tab");
       expect(relaxed.hint).not.toContain("target.targetId");
+    } finally {
+      quickSleeps = false;
+      done();
+    }
+  });
+
+  it("1761: refuses a headed toolbarClick on an unfocused window before the click and any wait, naming foreground: true", async () => {
+    const p = project("chrome", ["activeTab"]);
+    const done = launched(p, "chrome", { headless: false });
+    tabTargets = [web("page", "https://example.com/", true, 0)];
+    cdpTargets = [
+      { id: "sw", type: "service_worker", url: `chrome-extension://${p.id}/background.js` },
+      { id: "page-doc", type: "page", url: "https://example.com/" },
+    ];
+
+    let focused: boolean | undefined = false;
+
+    backgroundAnswer = (expression) => {
+      if (expression.includes("chrome.windows.get")) return { ok: true, value: { tabId: 42, active: true, status: "complete", ...(focused === undefined ? {} : { windowFocused: focused }) } };
+      if (expression.includes("getPopup")) return { ok: true, value: { access: null, popup: "action/index.html", panel: false } };
+
+      return { ok: true, value: "tab" };
+    };
+
+    try {
+      const early = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, observe: true }));
+
+      expect(browserCalls).toEqual([]);
+      expect(sleeps).toEqual([]);
+      expect(early).toMatchObject({
+        ok: false,
+        status: "popup-did-not-open",
+        error: { code: "E_SURFACE_DID_NOT_OPEN" },
+        value: { granted: false, target: null, tab: { targetId: "page-doc", url: "https://example.com/" }, clickedTab: { tabId: 42, windowFocused: false } },
+      });
+
+      expect(early.error.message).toBe(
+        "No toolbar click was sent to https://example.com/ (tab 42): its window did not have the focus, and Chrome may not show a toolbar popup over a window without it, as when the person works in another app.",
+      );
+
+      expect(early.hint).toMatch(/^To read the real popup, call extension_open again with the same arguments plus foreground: true, .*takes the person's focus\./);
+      expect(appActivations).toEqual([]);
+
+      quickSleeps = true;
+      const raised = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, foreground: true, observe: true }));
+
+      expect(browserCalls.map(([method]) => method)).toContain("Extensions.triggerAction");
+      expect(raised).toMatchObject({ ok: false, error: { code: "E_SURFACE_DID_NOT_OPEN" }, value: { foreground: { requested: true } } });
+      expect(raised.error.message).toMatch(/^The toolbar click was sent to/);
+
+      browserCalls.length = 0;
+      focused = undefined;
+      const unread = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, observe: true }));
+
+      expect(browserCalls).toEqual([["Extensions.triggerAction", { id: p.id, targetId: "page" }]]);
+      expect(unread.error.message).toMatch(/^The toolbar click was sent to/);
     } finally {
       quickSleeps = false;
       done();

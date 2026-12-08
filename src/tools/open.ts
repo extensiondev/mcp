@@ -1458,7 +1458,7 @@ export const schema = {
       },
       toolbarClick: {
         type: "boolean",
-        description: "popup or action: refuse when the toolbar click cannot be sent or opens no popup, with no fallback.",
+        description: "popup or action: refuse when the toolbar click cannot be sent or opens no popup, with no fallback. A headed window not in front needs foreground: true.",
       },
       asTab: {
         type: "boolean",

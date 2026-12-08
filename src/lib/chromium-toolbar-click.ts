@@ -33,6 +33,8 @@ export const REAL_POPUP_CLOSES = "The real popup closes when Chrome loses focus 
 export const CLICK_AND_OBSERVE = 'extension_open with surface: "popup", toolbarClick: true and observe: true';
 const CLICK_AND_OBSERVE_RAISED = 'extension_open with surface: "popup", toolbarClick: true, foreground: true and observe: true';
 export const CLICKED_POPUP_HINT = `${REAL_POPUP_CLOSES} To read it, call ${CLICK_AND_OBSERVE}: that answer carries its text and a screenshot taken while it is open.`;
+const UNFOCUSED = "its window did not have the focus, and Chrome may not show a toolbar popup over a window without it, as when the person works in another app";
+const AS_TAB_ROUTE = 'For the popup\'s document without the click, call extension_open with surface: "popup" and asTab: true, which holds no activeTab grant.';
 const ASK_PERSON = "Ask the person to click the extension's toolbar button on that tab instead.";
 
 const NO_POPUP_HINT = {
@@ -334,6 +336,12 @@ const clickedTabScript = (url: string, tab: number | undefined): string => `(asy
   return { tabId: t.id, active: t.active, status: t.status, windowFocused: w.focused };
 })()`;
 
+async function readClickedTab(port: number, worker: string | null, url: string, tab: number | undefined): Promise<ClickedTab | null> {
+  const read = worker ? await evaluateOnExtensionPage(port, worker, clickedTabScript(url, tab), 3_000).catch(() => null) : null;
+
+  return read?.ok && read.value && typeof read.value === "object" ? (read.value as ClickedTab) : null;
+}
+
 /* @invariant A CLICK THAT OPENS NO POPUP SAYS WHAT IT FOUND, AND toolbarClick
  * REFUSES IT. After a first click opened the popup, later clicks answered
  * ok: true, "No popup was open within 3s" and a hint that pointed at a null
@@ -353,15 +361,14 @@ async function missedPopup(
   popup: string | null,
   raised: boolean,
 ): Promise<{ message: string; hint: string; clickedTab: ClickedTab }> {
-  const read = worker ? await evaluateOnExtensionPage(port, worker, clickedTabScript(url, tab), 3_000).catch(() => null) : null;
-  const found = (read?.ok && read.value && typeof read.value === "object" ? read.value : {}) as ClickedTab;
+  const found = (await readClickedTab(port, worker, url, tab)) ?? {};
   const where = pageTargetId ? await evaluateOnExtensionPage(port, pageTargetId, "location.href", 1_500).catch(() => null) : null;
   const errorPage = where?.ok === true && /^chrome-error:/.test(String(where.value));
   const clickedTab: ClickedTab = { ...found, ...(where?.ok ? { errorPage } : {}) };
   const wanted = popup ? new URL(popup, `chrome-extension://${extensionId}/`).href.split(/[?#]/)[0] : null;
   const copies = wanted ? (await CDPClient.discoverTargets(port).catch(() => [])).filter((t) => t.type === "page" && t.url.split(/[?#]/)[0] === wanted).map((t) => t.id) : [];
   const facts = [
-    clickedTab.windowFocused === false ? "its window did not have the focus, and Chrome may not show a toolbar popup over a window without it, as when the person works in another app" : null,
+    clickedTab.windowFocused === false ? UNFOCUSED : null,
     clickedTab.active === false ? "it was not the active tab of its window" : null,
     clickedTab.status === "loading" ? "its page was still loading" : null,
     errorPage ? "it showed the browser's error page" : null,
@@ -381,9 +388,34 @@ async function missedPopup(
 
   return {
     message: `The toolbar click was sent to ${url}${typeof found.tabId === "number" ? ` (tab ${found.tabId})` : ""}, and no popup opened within 3s.${state}${copyWords}`,
-    hint: `To read the real popup, ${retry} For the popup's document without the click, call extension_open with surface: "popup" and asTab: true, which holds no activeTab grant.`,
+    hint: `To read the real popup, ${retry} ${AS_TAB_ROUTE}`,
     clickedTab,
   };
+}
+
+/* @invariant A HEADED TOOLBAR CLICK ON AN UNFOCUSED WINDOW IS REFUSED BEFORE
+ * IT IS SENT (ledger 1761). The late read of the clicked tab already showed
+ * windowFocused: false, yet the click went out, the popup wait spent 3s and
+ * the answer then named foreground: true, so every headed popup read cost a
+ * retry. With toolbarClick: true, no foreground and a declared popup, the
+ * window's focus is read first; when it reads false the call answers the
+ * same refusal with no click and no wait, naming the retry with foreground:
+ * true. The server never raises the window unasked, since that takes the
+ * person's focus. An unread focus, or a headless session, keeps the click.
+ */
+function unfocusedRefusal(url: string, pageTargetId: string | null, clickedTab: ClickedTab): string {
+  return envelope({
+    ok: false,
+    command: TOOL,
+    status: "popup-did-not-open",
+    error: {
+      code: "E_SURFACE_DID_NOT_OPEN",
+      name: "PopupDidNotOpen",
+      message: `No toolbar click was sent to ${url}${typeof clickedTab.tabId === "number" ? ` (tab ${clickedTab.tabId})` : ""}: ${UNFOCUSED}.`,
+    },
+    value: { gesture: SIMULATED_CLICK, granted: false, tab: { ...(pageTargetId ? { targetId: pageTargetId } : {}), url }, target: null, clickedTab },
+    hint: `To read the real popup, call extension_open again with the same arguments plus foreground: true, which raises the session's browser window in front of the person's other apps before the click, so it takes the person's focus. ${AS_TAB_ROUTE}`,
+  });
 }
 
 export async function openPopupWindow(port: number, url: string): Promise<boolean> {
@@ -441,12 +473,24 @@ export async function simulateToolbarClick(
       return refused(`No toolbar click was simulated: ${chosen}.`, tab === undefined ? `Open a web page with extension_open url, or ${PASS_TAB}, then click again.` : ASK_PERSON);
     }
 
+    const session = findSessionInfo(projectPath, browser);
+    const headless = typeof session?.headless === "boolean" ? session.headless : envIsHeadless(process.env);
+
+    if (strict && !foreground && !headless && !panelUrl && declaredToolbarButton(projectPath, browser)?.popup) {
+      const before = await readClickedTab(port, await extensionWorker(port, projectPath, browser, extensionId), chosen.url, tab);
+
+      if (before?.windowFocused === false) {
+        cdp.disconnect();
+
+        return unfocusedRefusal(chosen.url, await pageTargetOf(port, chosen.url), before);
+      }
+    }
+
     if (chosen.active !== true) await cdp.sendCommand("Target.activateTarget", { targetId: chosen.targetId });
 
     if (foreground) {
-      const session = findSessionInfo(projectPath, browser);
       raised = await raiseSessionWindow(cdp, (await pageTargetOf(port, chosen.url)) ?? chosen.targetId, {
-        headless: typeof session?.headless === "boolean" ? session.headless : envIsHeadless(process.env),
+        headless,
         browserPid: sessionBrowserPid(projectPath, browser),
       });
     }
