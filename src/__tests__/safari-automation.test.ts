@@ -61,16 +61,13 @@ describe("safariDriverCandidates", () => {
 });
 
 describe("safariAutomationHint", () => {
-  it("names the setting and the add command when MCP is available", () => {
-    const hint = safariAutomationHint({
-      safaridriver: "/usr/bin/safaridriver",
-      mcp: true,
-      bidi: true,
-    });
-    expect(hint).toContain("Allow remote automation");
-    expect(hint).toContain('a server named safari-mcp in your MCP client\'s configuration with command "/usr/bin/safaridriver" and args ["--mcp"]');
-    expect(hint).not.toContain("claude mcp add");
-    expect(hint).toContain("no extension-aware tool");
+  it("points at the doctor's safari-agent check for the setup step instead of repeating it when MCP is available", () => {
+    const ready = { safaridriver: "/usr/bin/safaridriver", mcp: true, bidi: true };
+    const hint = safariAutomationHint(ready);
+
+    expect(hint).toContain("extension_doctor's safari-agent check gives its setup step");
+    expect(hint).not.toContain("Allow remote automation");
+    expect(safariAgentCheck(ready, null).remediation).toContain("Allow remote automation");
   });
 
   it("names the version floor when the driver predates MCP", () => {

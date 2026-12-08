@@ -139,11 +139,7 @@ export async function readSafariVersion(
 
 export function safariAutomationHint(automation: SafariAutomation): string {
   if (automation.mcp) {
-    return (
-      `Safari ships Apple's Safari MCP server (${automation.safaridriver} --mcp). ` +
-      `Enable ${SAFARI_MCP_SETTING}, then add it beside this server: ${safariMcpAddCommand(automation.safaridriver)}. ` +
-      "It drives an isolated automation window with page-level tools (tabs, console, network, screenshots, evaluate); it has no extension-aware tool, so use it to read a page your content script touches, not the popup or background."
-    );
+    return `Safari ships Apple's optional Safari MCP server (${automation.safaridriver} --mcp); extension_doctor's safari-agent check gives its setup step.`;
   }
 
   if (automation.safaridriver) {
