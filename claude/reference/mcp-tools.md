@@ -534,7 +534,7 @@ Read a project's channels, builds, stores, history, rollout and listings on exte
 | `include` | array of "releases" \| "stores" \| "history" \| "runs" \| "rollout" \| "cut" \| "listing" | no | `["releases","stores"]` | releases: channels, builds; stores: submissions, reviews; history, runs: owner only; rollout: Chrome; cut: would a release PR build; listing: listings, gaps. |
 | `since` | string | no |  | runs: earliest ISO date, within 30 days. |
 | `refresh` | array of "chrome" \| "edge" \| "firefox" \| "safari" | no |  | stores: re-read these stores now (once per 2m). |
-| `waitSeconds` | number | no |  | stores: seconds to wait for a submission's review or signing state to change, read every 30 s (with refresh, the check too), 0 to 600 (omitted: 0); hosted waits at most 45 and warns. |
+| `waitSeconds` | number | no |  | stores: seconds to wait for a submission's review or signing state to change, read every 30s (with refresh, the check too), 0 to 600 (omitted: 0); hosted waits at most 45 and warns. |
 | `submissionId` | string | no |  | stores: one submission by id or 8-character prefix. |
 | `store` | "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Only this store. |
 | `releaseId` | string | no |  | One release, e.g. chrome-stable. |
