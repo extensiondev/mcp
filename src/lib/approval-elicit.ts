@@ -14,10 +14,11 @@ import { APPROVAL_PENDING_STATUS, APPROVAL_REQUIRED_STATUS } from "./approval-ou
 import { waitingAsHanded } from "./approval-wait";
 import { callCanceled, unlessCanceled, withCallSignal } from "./call-cancel";
 import { reportProgress } from "./call-progress";
-import { isEnvelope } from "./envelope";
+import { isEnvelope, reframed, type Envelope } from "./envelope";
 import { HANDED_WAIT_SECONDS_DEFAULT, outcomeClock, underWaitDeadline, waitBound } from "./outcome-clock";
 import { isRow, text } from "./row";
 import { TOOL_POLICY } from "./tool-policy";
+import { fenceUntrusted } from "./untrusted-fence";
 
 import type { RebuiltCall, ToolFrame } from "./server-reload";
 
@@ -101,6 +102,7 @@ interface Held {
   args: string;
   approvalId: string;
   frame: ToolFrame;
+  askedAt: number;
 }
 
 const HELD_MAX = 32;
@@ -168,6 +170,52 @@ function takeHeld(state: string, call: RebuiltCall): Held | null {
   return entry;
 }
 
+/* @invariant AN ACT THAT RAN ON A PAGE THE CLIENT SHOWED SAYS SO, WITH HOW
+ * LONG THE CLIENT HELD THE QUESTION. A call with no approvalId that the
+ * client was handed the approval page for answers the act's own outcome, so
+ * nothing in it said an approval was asked, where it was given or what the
+ * minutes before the answer were: the walk of ledger 1712 read an upload
+ * with no approval on record after a client kept the question open for 703
+ * seconds. The answer of an act that ran carries the approvalId it spent,
+ * that the page was the one this call handed over, and the seconds between
+ * the question and the client's answer. Who approved and when stay the
+ * platform's words (value.approval.approvedBy and approvedAt) and are kept
+ * as they came, and an answer that already says this call opened the page
+ * keeps its own sentence. An answer that ran nothing is left as it is.
+ */
+const HANDED = "page-this-call-opened";
+
+export function withHandedApproval(frame: ToolFrame, approvalId: string, heldSeconds: number): ToolFrame {
+  const answer = frame.content[0]?.text ?? "";
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(answer);
+  } catch {
+    return frame;
+  }
+
+  if (!isEnvelope(parsed) || parsed.ok !== true || parsed.status === APPROVAL_PENDING_STATUS || parsed.status === APPROVAL_REQUIRED_STATUS) return frame;
+
+  const { schema: _schema, untrusted: _untrusted, untrustedEnd: _untrustedEnd, ...envelope } = parsed as Envelope & { hint?: string; untrusted?: unknown; untrustedEnd?: unknown };
+  const value = isRow(envelope.value) ? envelope.value : {};
+  const said = isRow(value.approval) ? value.approval : {};
+  const by = text(said.approvedBy);
+  const sentence = `This call handed the client the approval page for ${approvalId}, the client held it for ${heldSeconds} s, and the act ran once that approval read approved${by ? ` by ${by}` : ""}. extension_approvals_read {action: "status", approvalId: "${approvalId}"} reads it.`;
+  const plain = reframed({
+    ...envelope,
+    value: { ...value, approval: { ...said, approvalId, given: HANDED, clientHeldSeconds: heldSeconds } },
+    hint: [text(said.given) === HANDED ? "" : sentence, envelope.hint ?? ""].filter(Boolean).join(" "),
+  });
+  const stamped = "untrustedEnd" in parsed ? fenceUntrusted(plain) : plain;
+
+  return {
+    ...frame,
+    content: [{ type: "text", text: stamped }, ...frame.content.slice(1)],
+    ...(frame.structuredContent ? { structuredContent: JSON.parse(stamped) as Record<string, unknown> } : {}),
+  };
+}
+
 function actionOf(reply: unknown): string {
   return isRow(reply) ? text(reply.action) : "";
 }
@@ -226,7 +274,11 @@ async function answeredUnderSignal(input: HandedCall): Promise<ToolFrame | Appro
     const kept = takeHeld(client.state, call);
     if (!kept) return dispatch(call);
 
-    return actionOf(client.responses?.[APPROVAL_INPUT]) === "accept" ? onceDecided(kept.approvalId, boundSeconds, kept.frame) : kept.frame;
+    if (actionOf(client.responses?.[APPROVAL_INPUT]) !== "accept") return kept.frame;
+
+    const heldSeconds = Math.round((outcomeClock.now() - kept.askedAt) / 1000);
+
+    return withHandedApproval(await onceDecided(kept.approvalId, boundSeconds, kept.frame), kept.approvalId, heldSeconds);
   }
 
   const first = await offering.run(true, () => dispatch(call));
@@ -237,7 +289,7 @@ async function answeredUnderSignal(input: HandedCall): Promise<ToolFrame | Appro
     return {
       resultType: "input_required",
       inputRequests: { [APPROVAL_INPUT]: { method: "elicitation/create", params: { mode: "url", url: offer.url, message: offer.message } } },
-      requestState: hold({ name: call.name, args: JSON.stringify(args), approvalId: offer.approvalId, frame: first }),
+      requestState: hold({ name: call.name, args: JSON.stringify(args), approvalId: offer.approvalId, frame: first, askedAt: outcomeClock.now() }),
     };
   }
 
@@ -246,8 +298,9 @@ async function answeredUnderSignal(input: HandedCall): Promise<ToolFrame | Appro
   const reply = await unlessCanceled(client.ask({ url: offer.url, message: offer.message }, boundSeconds * 1000).then(actionOf, () => ""));
   if (reply !== "accept") return first;
 
-  const answer = await onceDecided(offer.approvalId, Math.max(0, boundSeconds - Math.round((outcomeClock.now() - asked) / 1000)), first);
+  const heldSeconds = Math.round((outcomeClock.now() - asked) / 1000);
+  const answer = await onceDecided(offer.approvalId, Math.max(0, boundSeconds - heldSeconds), first);
   if (envelopeOf(answer.content[0]?.text ?? "")?.status !== APPROVAL_PENDING_STATUS) client.decided?.();
 
-  return answer;
+  return withHandedApproval(answer, offer.approvalId, heldSeconds);
 }

@@ -175,6 +175,16 @@ describe.each(ERAS)("a gated act on a %s client that shows a link", (era) => {
     expect(promotes().map((call) => call.body.approvalId)).toEqual(["apr_world"]);
   });
 
+  it("1712: an act that ran on the page the client showed says which approval it spent, that this call handed the page over and how long the client held it", async () => {
+    ownerDecides("approved");
+
+    const out = await promote(era, "accept");
+
+    expect(out.status).toBe("promoted");
+    expect(out.value).toMatchObject({ channel: "beta", approval: { approvalId: "apr_world", given: "page-this-call-opened", clientHeldSeconds: 0 } });
+    expect(out.hint).toContain('This call handed the client the approval page for apr_world, the client held it for 0 s, and the act ran once that approval read approved. extension_approvals_read {action: "status", approvalId: "apr_world"} reads it.');
+  });
+
   it.each([
     { approver: "octocat", said: "(approved by octocat on the approval page this call opened)" },
     { approver: undefined, said: "(approved on the approval page this call opened)" },
@@ -195,7 +205,8 @@ describe.each(ERAS)("a gated act on a %s client that shows a link", (era) => {
 
     expect(asked).toHaveLength(1);
     expect(out.status).toBe("reseeded");
-    expect(out.value.approval).toEqual({ approvalId: "apr_world", given: "page-this-call-opened", ...(approver ? { approvedBy: approver } : {}) });
+    expect(out.value.approval).toEqual({ approvalId: "apr_world", given: "page-this-call-opened", ...(approver ? { approvedBy: approver } : {}), clientHeldSeconds: 0 });
+    expect(out.hint).not.toContain("This call handed the client");
     expect(out.hint).toContain(`approval apr_world, which is spent ${said}`);
   });
 
