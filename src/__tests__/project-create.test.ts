@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProject, handler, schema, type ProjectCreateLocal } from "../tools/project-create";
 import { readCredentials } from "../lib/credentials";
 import { registerKernelHooks } from "../lib/kernel-hooks";
+import { PLATFORM_KERNEL_HOOKS } from "../lib/platform-kernel-hooks";
 import { installLocalKernelHooks } from "../lib/local-kernel-hooks";
 import { pendingCreate } from "../lib/pending-creates";
 import { actionFingerprint } from "../lib/approval-gate";
@@ -1730,6 +1731,29 @@ describe("extension_project_create", () => {
     expect(out.value.approval).toEqual({ approvalId: "apr_new", given, ...(approver ? { approvedBy: approver } : {}) });
     expect(out.hint).toContain(`approval apr_new, which is spent ${said}`);
     expect(out.hint).toContain("counts the removed files without naming them");
+  });
+
+  it("1737: a call that names only projectPath re-seeds the project the folder is linked to, under the same approval, and a folder no login is for still has to name one", async () => {
+    registerKernelHooks({ loginForPath: PLATFORM_KERNEL_HOOKS.loginForPath });
+    await storedLogin();
+    const dir = extensionFolder("ext");
+    const stranger = extensionFolder("stranger", { "package.json": JSON.stringify({ name: "stranger" }) });
+    const { seen } = loginFetch({ create: RESEEDED });
+
+    try {
+      const asked = JSON.parse(await handler({ projectPath: dir }));
+      const out = JSON.parse(await handler({ projectPath: dir, approvalId: "apr_new" }));
+      const sent = seen.length;
+      const refused = JSON.parse(await handler({ projectPath: stranger }));
+
+      expect(asked).toMatchObject({ ok: false, status: "approval-required", value: { answeredFor: "acme/ghost-app", approvalId: "apr_new" } });
+      expect(asked.hint).toContain("Answered for acme/ghost-app, the project the folder at projectPath is linked to (its package.json name).");
+      expect(out).toMatchObject({ ok: true, status: "reseeded", value: { answeredFor: "acme/ghost-app", approval: { approvalId: "apr_new" } } });
+      expect(refused).toMatchObject({ ok: false, error: { code: "E_BAD_REQUEST", message: "project must be in the form '<workspace>/<project>'." } });
+      expect(seen.length).toBe(sent);
+    } finally {
+      registerKernelHooks({ loginForPath: () => ({ state: "unnamed" }) });
+    }
   });
 
   it("539: the same archive uploaded twice says the project already built that tree and names the existing build, asking for no upload and no login", async () => {

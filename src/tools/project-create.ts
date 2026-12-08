@@ -15,8 +15,8 @@ import { createRequestDeadline, readBackOnce, RESUME_POLL_MS } from "../lib/call
 import { API_BASE } from "../lib/common-schema";
 import { CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, type DeviceCodeStart, type DeviceLifetime } from "../lib/device-flow";
 import { laneClosedByServer } from "../lib/credential-source";
-import { envelope, type ErrorCode } from "../lib/envelope";
-import { kernelHook } from "../lib/kernel-hooks";
+import { envelope, isEnvelope, reframed, type ErrorCode } from "../lib/envelope";
+import { kernelHook, optionalKernelHook } from "../lib/kernel-hooks";
 import { fetchLoginConfig, resolveApiBase, safeApiBase } from "../lib/login-flow";
 import {
   DEFAULT_CREATE_PROJECTS_PER_APPROVAL,
@@ -500,7 +500,58 @@ export async function handler(args: ProjectCreateArgs): Promise<string> {
   return createProject(args, PROJECT_CREATE_LOCAL);
 }
 
+/* @invariant A FOLDER LINKED TO A PROJECT NAMES THAT PROJECT TO ITS OWN
+ * CREATE. Ledger 1737: extension_project_create {projectPath} alone refused
+ * "project must be in the form '<workspace>/<project>'" for a folder every
+ * other tool answered for as cezaraugusto/word-count, because the call
+ * binding skips a create and the create never read the folder. A call that
+ * names only projectPath takes the project the folder's stored login is for
+ * (path-project.ts, the same read every bound tool makes), says so as
+ * answeredFor, and runs the re-seed under the same approval as a named one.
+ * A folder no stored login is for, a repo, a template or a deviceCode resume
+ * still has to name the project, since a new project's name is the caller's
+ * to give.
+ */
+function folderProject(args: ProjectCreateArgs): { project: string; via: string } | null {
+  const projectPath = String(args.projectPath || "").trim();
+  if (!projectPath || [args.project, args.repo, args.template, args.deviceCode].some((named) => String(named || "").trim())) return null;
+
+  const found = optionalKernelHook("loginForPath")?.(projectPath, String(args.api || "").trim() || undefined);
+
+  return found?.state === "match" ? { project: found.project, via: found.via } : null;
+}
+
+function answeredForFolder(answer: string, linked: { project: string; via: string }): string {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(answer);
+  } catch {
+    return answer;
+  }
+
+  if (!isEnvelope(parsed)) return answer;
+
+  const frame = parsed as typeof parsed & { hint?: string };
+  const value = frame.value && typeof frame.value === "object" && !Array.isArray(frame.value) ? (frame.value as Record<string, unknown>) : {};
+  const said = `Answered for ${linked.project}, the project the folder at projectPath is linked to (its ${linked.via}).`;
+
+  return reframed({
+    ok: frame.ok,
+    command: frame.command,
+    status: frame.status,
+    value: { answeredFor: linked.project, ...value },
+    error: frame.error ?? undefined,
+    warnings: frame.warnings,
+    ...(frame.truncated !== undefined ? { truncated: frame.truncated } : {}),
+    hint: [said, frame.hint ?? ""].filter(Boolean).join(" "),
+  });
+}
+
 export async function createProject(args: ProjectCreateArgs, local: ProjectCreateLocal): Promise<string> {
+  const linked = args.projects === undefined || args.projects === null ? folderProject(args) : null;
+  if (linked) return answeredForFolder(await createProject({ ...args, project: linked.project }, local), linked);
+
   const batchArgs = args.projects !== undefined && args.projects !== null ? args : await resumedBatch(args);
   if (typeof batchArgs === "string") return batchArgs;
 
