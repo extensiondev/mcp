@@ -1086,9 +1086,9 @@
       "gate": "a live Chromium dev or start session with its debug port; no allowEval",
       "samplePrompt": "Click the Save button in the popup",
       "readOnly": false,
-      "destructive": false,
+      "destructive": true,
       "idempotent": false,
-      "openWorld": false,
+      "openWorld": true,
       "untrusted": true,
       "inputs": [
         {
@@ -1392,7 +1392,7 @@
       "readOnly": false,
       "destructive": false,
       "idempotent": true,
-      "openWorld": false,
+      "openWorld": true,
       "untrusted": true,
       "inputs": [
         {

@@ -246,7 +246,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     actions: ["click", "fill", "move", "press", "release", "type", "key", "scroll"],
     group: "local",
     title: "Act on an element",
-    annotations: writes(),
+    annotations: writes({ destructiveHint: true, openWorldHint: true }),
     description: "Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, without code or allowEval. Answers the element's state after; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only.",
     params: { action: { description: "click (a real mouse press) and fill; move, press, release, type, key and scroll send trusted input." }, timeout: { description: "Timeout ms (default 10000, max 30000)." } },
   },
