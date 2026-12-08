@@ -35,6 +35,8 @@ import { awaitStartLanding, engineExitAfterBoot, startAnswer } from "../lib/star
 import { controlledIdentity, resolveLoadedId, sessionIdentityWarnings, settledIdentity } from "../lib/controlled-identity";
 import { spawnExtensionCli, spawnFailedEnvelope, type SpawnedCli } from "../lib/exec";
 import { sessionInstallGate } from "../lib/project-install";
+import { DEV_ENGINE_FLOOR, engineUpgradeCommand, readProjectEngine, runEngineTooOld } from "../lib/project-engine-check";
+import { compareVersions } from "../lib/engine-version";
 import { geckoAddonId } from "../lib/gecko-addon";
 import {
   registerSession,
@@ -243,6 +245,19 @@ export async function handler(
   const installGate = await sessionInstallGate(schema.name, args.projectPath);
   if (installGate.refusal) return installGate.refusal;
 
+  const tooOld = runEngineTooOld(args.projectPath);
+
+  if (tooOld) {
+    return envelope({
+      ok: false,
+      command: schema.name,
+      status: "engine-unsupported",
+      error: { code: "E_ENGINE_TOO_OLD", message: tooOld.message },
+      value: { projectPath: args.projectPath, browser, engineVersion: tooOld.version, pinnedVersion: tooOld.pin, install: tooOld.install },
+      hint: `Run \`${tooOld.install}\` to move the project to the engine this server pins, then call extension_start again.`,
+    });
+  }
+
   const spawnedAt = Date.now();
   let spawned: SpawnedCli;
 
@@ -317,16 +332,20 @@ export async function handler(
       : null;
 
     if (refusedFlag) {
+      const own = readProjectEngine(args.projectPath)?.version ?? null;
+      const devRuns = own !== null && (compareVersions(own, DEV_ENGINE_FLOOR) ?? -1) >= 0;
+      const install = engineUpgradeCommand(args.projectPath);
+
       return envelope({
         ok: false,
         command: schema.name,
         status: "engine-unsupported",
         error: {
           code: "E_ENGINE_TOO_OLD",
-          message: `The project's Extension.js engine refused ${refusedFlag[1]}: its ${command} verb has no control channel. Extension.js 4.1.33 and earlier do not have it; a production run takes --allow-control and --allow-eval from Extension.js 4.1.34 on. No session is running.`,
+          message: `The project's Extension.js engine${own ? ` (extension@${own} in node_modules)` : ""} refused ${refusedFlag[1]}: its ${command} verb has no control channel. Extension.js 4.1.33 and earlier do not have it; a production run takes --allow-control and --allow-eval from Extension.js 4.1.34 on. No session is running.`,
         },
-        value: { ...session, exitCode: code, signal, allowControl, allowEval },
-        hint: "Upgrade the project's engine to Extension.js 4.1.34 or later (npm i -D extension@latest), or drive the run with extension_dev, which carries the control channel. extension_start without allowControl still runs the production build.",
+        value: { ...session, exitCode: code, signal, allowControl, allowEval, ...(own ? { engineVersion: own } : {}), install },
+        hint: `Upgrade the project's engine to Extension.js 4.1.34 or later with \`${install}\`${devRuns ? `, or drive the run with extension_dev, which carries the control channel on extension@${own}` : ""}. extension_start without allowControl still runs the production build.`,
         warnings: boot.warnings,
       });
     }

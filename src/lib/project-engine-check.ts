@@ -22,6 +22,7 @@ import { driftRemediation, readDeclaredDrift, readDeclaredEngine, type DeclaredR
 import { compareVersions, engineDrift, OUTPUT_JSON_FLOOR } from "./engine-version";
 import { pinnedCliVersion } from "./exec";
 import { shellPath } from "./shell-words";
+import { findWorkspaceMember, lockfileManager, pinnedManager } from "./workspace-member";
 
 export interface ProjectEngineCheck {
   check: "project-engine";
@@ -132,7 +133,7 @@ function pinnedCheck(projectPath: string, engineVersion: string): ProjectEngineC
     detail: `project-local extension@${engineVersion}${drift === "newer" ? `, newer than the extension@${pin} the MCP pins; the dev loop uses the project bin, not the pin, so keep it` : older ? `, but the MCP pins extension@${pin}; the dev loop uses the project bin, not the pin` : ""}`,
     ...(older
       ? {
-          remediation: `Run \`(cd ${shellPath(projectPath)} && npm i -D extension@${pin})\` to match the pinned engine.`,
+          remediation: `Run \`${engineUpgradeCommand(projectPath, pin)}\` to match the pinned engine.`,
         }
       : {}),
   };
@@ -161,8 +162,65 @@ export function projectEngineCheck(projectPath: string): ProjectEngineCheck | nu
 export const DEV_ENGINE_FLOOR = OUTPUT_JSON_FLOOR.dev;
 
 export type DevEngineVerdict =
-  | { kind: "too-old"; version: string; pin: string; message: string; install: string }
+  | ({ kind: "too-old" } & RunEngineTooOld)
   | { kind: "behind"; version: string; pin: string; warning: string };
+
+/* @invariant ONE ENGINE RULE FOR EVERY LOCAL TOOL, AND ONE UPGRADE IN THE
+ * PROJECT'S OWN PACKAGE MANAGER. Every local tool runs the project's
+ * node_modules/extension when it holds one and this server's pin only when
+ * it holds none, so a build made before the install ran the pin and every
+ * run after it ran the project's engine. A refusal for an engine below the
+ * run floor names the project's version, says which local tools refuse it,
+ * and gives the upgrade with the manager the lockfile or the packageManager
+ * field names; its hint names no other tool that would refuse the same
+ * engine (ledger 1744).
+ */
+export const DOCTOR_ENGINE_FLOOR = OUTPUT_JSON_FLOOR.doctor;
+
+export function engineUpgradeCommand(projectPath: string, target = "latest"): string {
+  const manager = findWorkspaceMember(projectPath)?.manager ?? lockfileManager(projectPath) ?? pinnedManager(projectPath) ?? "npm";
+  const add = manager === "npm" ? "npm i -D" : `${manager} add -D`;
+
+  return `(cd ${shellPath(projectPath)} && ${add} extension@${target})`;
+}
+
+function pinTarget(): string {
+  const pin = pinnedCliVersion();
+
+  return pin === "" || pin === "latest" ? "latest" : pin;
+}
+
+export function engineRuleSentence(target = pinTarget()): string {
+  return `Every local tool runs the project's own node_modules/extension when it holds one, and this server's extension@${target} only when it holds none, so an extension_build made before the install put an engine there ran extension@${target}.`;
+}
+
+export interface RunEngineTooOld {
+  version: string;
+  pin: string;
+  floor: string;
+  install: string;
+  message: string;
+}
+
+export function runEngineTooOld(projectPath: string, floor: string = DEV_ENGINE_FLOOR, nothing = "Nothing was started."): RunEngineTooOld | null {
+  if (resolveEngineOverride()) return null;
+
+  const engine = readProjectEngine(projectPath);
+  if (!engine?.version || engine.linkedCheckout) return null;
+  if ((compareVersions(engine.version, floor) ?? 0) >= 0) return null;
+
+  const target = pinTarget();
+  const doctorWorks = (compareVersions(engine.version, DOCTOR_ENGINE_FLOOR) ?? 0) >= 0;
+  const floors = `extension_start and extension_dev need ${DEV_ENGINE_FLOOR} or later${doctorWorks ? "" : ` and extension_doctor ${DOCTOR_ENGINE_FLOOR} or later`}`;
+
+  return {
+    version: engine.version,
+    pin: target,
+    floor,
+    install: engineUpgradeCommand(projectPath, target),
+    message: `The project's own Extension.js engine is ${engine.version} (node_modules/extension): ${floors}; this server pins extension@${target}. An engine that old refuses the session flags and never writes the ready.json contract the session tools read, so ${doctorWorks ? "neither runs this project until it moves" : "no local run tool works on this project until it moves"}. ${engineRuleSentence(target)} ${nothing}`,
+  };
+}
 
 export function devEngineVerdict(projectPath: string): DevEngineVerdict | null {
   if (resolveEngineOverride()) return null;
@@ -170,19 +228,11 @@ export function devEngineVerdict(projectPath: string): DevEngineVerdict | null {
   const engine = readProjectEngine(projectPath);
   if (!engine?.version || engine.linkedCheckout) return null;
 
-  const pin = pinnedCliVersion();
-  const target = pin === "" || pin === "latest" ? "latest" : pin;
-  const install = `(cd ${shellPath(projectPath)} && npm i -D extension@${target})`;
+  const tooOld = runEngineTooOld(projectPath);
+  if (tooOld) return { kind: "too-old", ...tooOld };
 
-  if ((compareVersions(engine.version, DEV_ENGINE_FLOOR) ?? 0) < 0) {
-    return {
-      kind: "too-old",
-      version: engine.version,
-      pin: target,
-      install,
-      message: `The project's own Extension.js engine is ${engine.version} (node_modules/extension), and extension_dev needs ${DEV_ENGINE_FLOOR} or later; this server pins extension@${target}. An engine that old refuses the session flags and never writes the ready.json contract the session tools read. Nothing was started.`,
-    };
-  }
+  const target = pinTarget();
+  const install = engineUpgradeCommand(projectPath, target);
 
   if (target === "latest" || engineDrift(engine.version, target) !== "older") return null;
 

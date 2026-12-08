@@ -9,6 +9,7 @@ import { DEFAULT_SERVER_OPTIONS, setServerOptions } from "../lib/tool-policy";
 import type * as ExecModule from "../lib/exec";
 
 let summaryOverride: Record<string, unknown> = {};
+let engineTheInstallLeaves: string | null = null;
 vi.mock("../lib/exec", async (importOriginal) => {
   const actual = await importOriginal<typeof ExecModule>();
 
@@ -18,6 +19,12 @@ vi.mock("../lib/exec", async (importOriginal) => {
       const browser = browserFromCliArgs(args);
       const answer = buildCliAnswer(args[1]!, browser);
       writeEngineDist(args[1]!, browser);
+
+      if (engineTheInstallLeaves && args[0] === "build") {
+        fs.mkdirSync(path.join(args[1]!, "node_modules", "extension"), { recursive: true });
+        fs.writeFileSync(path.join(args[1]!, "node_modules", "extension", "package.json"), JSON.stringify({ name: "extension", version: engineTheInstallLeaves }));
+      }
+
       const frame = JSON.parse(answer.stdout) as { value: { summaries: Array<Record<string, unknown>> } };
       frame.value.summaries = frame.value.summaries.map((s) => ({ ...s, ...summaryOverride }));
       answer.stdout = `${JSON.stringify(frame)}\n`;
@@ -68,6 +75,7 @@ function staleNote(dir: string): string {
 afterEach(() => {
   setServerOptions(DEFAULT_SERVER_OPTIONS);
   summaryOverride = {};
+  engineTheInstallLeaves = null;
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -139,6 +147,27 @@ describe("424: the build answers the toolchain the engine recorded instead of as
     const result = JSON.parse(await build.handler({ projectPath: dir }));
 
     expect(result.value.toolchain).toEqual({ node: "v24.18.1", extensionJs: "4.1.36", packageManager: { name: "npm", version: "12.0.2" } });
+  });
+
+  it("1744: says the build ran the pin and the install left an engine the run tools refuse, with the upgrade in the project's package manager", async () => {
+    const dir = project();
+    fs.writeFileSync(path.join(dir, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+    summaryOverride = { toolchain: { ...TOOLCHAIN, extension_js: "4.4.2" } };
+    engineTheInstallLeaves = "2.0.0-rc.23";
+
+    const result = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }));
+    const warning = (result.warnings as string[]).find((line) => line.includes("2.0.0-rc.23"));
+
+    expect(result.status).toBe("built");
+    expect(warning).toMatch(/had no node_modules\/extension when it started; the install it ran put the project's own extension@2\.0\.0-rc\.23 there/);
+    expect(warning).toContain("the next extension_build included");
+    expect(warning).toContain("pnpm add -D extension@");
+    expect(warning).not.toContain("npm i -D");
+
+    engineTheInstallLeaves = null;
+    const again = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }));
+
+    expect((again.warnings as string[]).join(" ")).not.toContain("the install it ran put");
   });
 
   it("leaves toolchain out when the engine wrote none", async () => {

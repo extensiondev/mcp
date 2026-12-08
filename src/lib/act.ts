@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { runExtensionCli } from "./exec";
+import { engineUpgradeCommand } from "./project-engine-check";
 import { canonicalSurfaceName } from "./surface-names";
 import { nameRefusedInjection } from "./injection-refusal";
 import { NO_BACKGROUND_REFUSAL, noBackgroundStep } from "./no-background";
@@ -388,7 +389,7 @@ export async function runActVerb(
         name: "CliError",
         message: await outputFlagRefusalMessage("act", args[0], projectPath),
       },
-      hint: "extension_doctor reports the project's engine version next to the one this server pins.",
+      hint: `Upgrade the project's engine with \`${engineUpgradeCommand(projectPath)}\`, then call ${command} again.`,
     });
   }
 

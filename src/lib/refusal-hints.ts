@@ -67,7 +67,7 @@ export const REFUSAL_HINTS: Record<ErrorCode, string> = {
   E_ELEMENT_NOT_EDITABLE: "Pick a selector that matches an input, a textarea, a select or a contenteditable element.",
   E_ELEMENT_NOT_FOUND: 'extension_dom_snapshot with include: ["html"] shows the markup to pick a selector from; extension_element_read with action: "wait" waits for a late element.',
   E_ELEMENT_NOT_VISIBLE: 'Wait for the element with action: "wait", pick one that renders, or pass x and y.',
-  E_ENGINE_TOO_OLD: "Update the project's Extension.js to the version extension_doctor says this server pins, then call {command} again.",
+  E_ENGINE_TOO_OLD: "Upgrade the project's Extension.js to the version error.message names, with the project's own package manager, then call {command} again.",
   E_ENTRYPOINT_MISSING: "Point each manifest entry error.message lists at a file that exists in the source, then call extension_build again.",
   E_EVAL: "The expression threw or could not run. Fix it where error.message points; extension_doctor says whether the session is still up.",
   E_EVAL_DISABLED: "Call extension_dev again with allowEval: true and replace: true, then extension_eval again.",

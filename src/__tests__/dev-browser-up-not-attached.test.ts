@@ -262,7 +262,7 @@ describe("extension_dev relays the engine's attach diagnosis instead of a generi
     expect(result.ok).toBe(false);
     expect(result.status).toBe("engine-unsupported");
     expect(result.error.code).toBe("E_ENGINE_TOO_OLD");
-    expect(result.error.message).toMatch(/engine is 2\.1\.3 .*needs 4\.0\.17 or later; this server pins extension@\d+\.\d+\.\d+/);
+    expect(result.error.message).toMatch(/engine is 2\.1\.3 .*extension_dev need 4\.0\.17 or later and extension_doctor 4\.0\.11 or later; this server pins extension@\d+\.\d+\.\d+/);
     expect(result.value).toMatchObject({ engineVersion: "2.1.3" });
     expect(result.hint).toContain(`npm i -D extension@${result.value.pinnedVersion}`);
     expect(spawned.length).toBe(before);

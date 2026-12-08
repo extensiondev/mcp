@@ -31,6 +31,7 @@ import {
   waitedForInstallNote,
 } from "../lib/project-install";
 import { compareVersions, outputJsonVerdict, refusedTheOutputFlag, resolvedEngineFacts } from "../lib/engine-version";
+import { engineUpgradeCommand, readProjectEngine, runEngineTooOld } from "../lib/project-engine-check";
 import { liveProjectSessions } from "../lib/session-browser";
 import { readReadyContract } from "../lib/stop-ended";
 import { channelAwareBuildWarnings } from "../lib/amo-update-url";
@@ -124,7 +125,7 @@ async function outDirEngineRefusal(projectPath: string): Promise<string | null> 
       code: "E_ENGINE_TOO_OLD",
       message: `The project's Extension.js engine reports ${version}, and extension build takes --out-dir only from ${OUT_DIR_FLOOR} on, so outDir cannot be honored. Nothing was built.`,
     },
-    hint: `Upgrade the project's engine (npm i -D extension@latest) to build into outDir, or build without outDir after extension_stop on the session that serves dist/<browser>.`,
+    hint: `Upgrade the project's engine with \`${engineUpgradeCommand(projectPath)}\` to build into outDir, or build without outDir after extension_stop on the session that serves dist/<browser>.`,
   });
 }
 
@@ -970,6 +971,7 @@ export async function handler(args: {
 
   const modulesDir = path.join(engineProjectRoot(args.projectPath), "node_modules");
   const modulesBefore = fs.existsSync(modulesDir);
+  const engineBefore = readProjectEngine(args.projectPath)?.version ?? null;
   const downloading = pinnedEngineDownload(args.projectPath);
   let leftDownloading: string | null = null;
   const spawn = {
@@ -1255,6 +1257,11 @@ export async function handler(args: {
         )
       : null;
     const stated = statedProjectRoot(args.projectPath);
+    const installedTooOld = engineBefore === null ? runEngineTooOld(args.projectPath) : null;
+
+    if (installedTooOld) {
+      warnings.push(`This build ran this server's extension@${installedTooOld.pin}, since ${args.projectPath} had no node_modules/extension when it started; the install it ran put the project's own extension@${installedTooOld.version} there, and from now on every local tool runs that one, the next extension_build included. extension_start and extension_dev need ${installedTooOld.floor} or later, so they refuse it until \`${installedTooOld.install}\` moves it.`);
+    }
 
     const answerPointsAtOutput =
       !engineSummary || zipNotes.length > (sourceZipProjectDir ? 1 : 0) || buildWarningsTruncated !== undefined || Boolean(safariIdentityMissingNote);
@@ -1440,7 +1447,7 @@ export async function handler(args: {
       },
       value: { browser, duration },
       warnings,
-      hint: `Upgrade the project's engine (npm i -D extension@latest) to build into outDir, or build without outDir after extension_stop on the session that serves dist/${browser}.`,
+      hint: `Upgrade the project's engine with \`${engineUpgradeCommand(args.projectPath)}\` to build into outDir, or build without outDir after extension_stop on the session that serves dist/${browser}.`,
     });
   }
 

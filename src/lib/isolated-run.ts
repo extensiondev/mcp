@@ -14,6 +14,7 @@ import { engineBrowserName } from "./browser-family";
 import { compareVersions, resolvedEngineFacts } from "./engine-version";
 import { envelope } from "./envelope";
 import { runExtensionCli } from "./exec";
+import { engineUpgradeCommand } from "./project-engine-check";
 import { buildBudgetMs } from "./safari-build-options";
 
 export const ISOLATED_ROOT_ENV = "EXTENSION_ISOLATED_DIR";
@@ -119,7 +120,7 @@ export async function isolatedEngineRefusal(command: string, sourceProject: stri
       code: "E_ENGINE_TOO_OLD",
       message: `The project's Extension.js engine reports ${version}, and an isolated run builds beside the project with extension build --out-dir, which the engine takes only from ${ISOLATED_OUT_DIR_FLOOR} on. Nothing was built or launched.`,
     },
-    hint: "Upgrade the project's engine (npm i -D extension@latest) and call extension_start with isolated: true again.",
+    hint: `Upgrade the project's engine with \`${engineUpgradeCommand(sourceProject)}\` and call extension_start with isolated: true again.`,
   });
 }
 
@@ -150,7 +151,7 @@ export async function buildIsolatedRun(command: string, run: IsolatedRun): Promi
             code: "E_ENGINE_TOO_OLD",
             message: `The project's Extension.js engine refused --out-dir, which extension build takes only from ${ISOLATED_OUT_DIR_FLOOR} on, so no isolated run could be built. Nothing was launched.`,
           },
-          hint: "Upgrade the project's engine (npm i -D extension@latest) and call extension_start with isolated: true again.",
+          hint: `Upgrade the project's engine with \`${engineUpgradeCommand(run.sourceProject)}\` and call extension_start with isolated: true again.`,
         }),
       };
     }

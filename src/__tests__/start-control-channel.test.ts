@@ -99,6 +99,11 @@ afterEach(() => {
   }
 });
 
+function ownEngine(project: string, version: string): void {
+  fs.mkdirSync(path.join(project, "node_modules", "extension"), { recursive: true });
+  fs.writeFileSync(path.join(project, "node_modules", "extension", "package.json"), JSON.stringify({ name: "extension", version }));
+}
+
 function writeContract(project: string, contract: Record<string, unknown>) {
   const dir = path.join(project, "dist", "extension-js", "chrome");
   fs.mkdirSync(dir, { recursive: true });
@@ -407,6 +412,8 @@ describe("extension_start opens the control channel on a production run", () => 
 
   it("refuses with the engine it needs when the engine has no control flags", async () => {
     const project = tmpProject();
+    ownEngine(project, "4.1.33");
+    fs.writeFileSync(path.join(project, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
     bootVerdict.current = { kind: "exited", exitCode: 1, signal: null };
     bootTail.current = "error: unknown option '--allow-control'\n";
 
@@ -420,6 +427,30 @@ describe("extension_start opens the control channel on a production run", () => 
     expect(result.error.message).toMatch(/--allow-control/);
     expect(result.error.message).toMatch(/4\.1\.33/);
     expect(result.hint).toMatch(/Extension\.js 4\.1\.34 or later/);
-    expect(result.hint).toMatch(/extension_dev/);
+    expect(result.error.message).toContain("extension@4.1.33 in node_modules");
+    expect(result.hint).toContain("pnpm add -D extension@latest");
+    expect(result.hint).not.toContain("npm i -D");
+    expect(result.hint).toMatch(/extension_dev, which carries the control channel on extension@4\.1\.33/);
+  });
+
+  it("1744: refuses before it spawns an engine no local run tool works on, naming its version, the pnpm upgrade and no other tool", async () => {
+    const project = tmpProject();
+    ownEngine(project, "2.0.0-rc.23");
+    fs.writeFileSync(path.join(project, "package.json"), JSON.stringify({ name: "box", packageManager: "pnpm@9.11.0" }));
+
+    for (const allowControl of [true, false]) {
+      const result = JSON.parse(await start.handler({ wait: false, projectPath: project, allowControl }));
+
+      expect(result.ok).toBe(false);
+      expect(result.error.code).toBe("E_ENGINE_TOO_OLD");
+      expect(result.error.message).toMatch(/engine is 2\.0\.0-rc\.23 \(node_modules\/extension\): extension_start and extension_dev need 4\.0\.17 or later and extension_doctor 4\.0\.11 or later/);
+      expect(result.error.message).toContain("no local run tool works on this project until it moves");
+      expect(result.error.message).toContain("this server's extension@");
+      expect(result.value.install).toMatch(/&& pnpm add -D extension@/);
+      expect(result.hint).toContain(result.value.install);
+      expect(result.hint).not.toMatch(/extension_dev|extension_doctor|npm i -D/);
+    }
+
+    expect(spawnedArgs).toHaveLength(0);
   });
 });

@@ -20,7 +20,7 @@ import {
   refusedTheOutputFlag,
 } from "../lib/engine-version";
 import { resolveEngineOverride } from "../lib/engine-override";
-import { projectEngineCheck, projectEngineValue, readProjectEngine } from "../lib/project-engine-check";
+import { DEV_ENGINE_FLOOR, engineUpgradeCommand, projectEngineCheck, projectEngineValue, readProjectEngine } from "../lib/project-engine-check";
 import { toMcpSpeak } from "../lib/act";
 import { withoutParserQuote } from "../lib/manifest-path";
 import { envelope, isEnvelope, okOrRefusal, type EnvelopeError } from "../lib/envelope";
@@ -492,7 +492,7 @@ function doctorCliFailure(projectPath: string, run: CliResult): DoctorCliFailure
     return {
       message: exited,
       engine,
-      hint: `The project's own engine is extension ${local}, older than ${OUTPUT_JSON_FLOOR.doctor}, the first that answers doctor. Upgrade it (npm i -D extension@latest), then call extension_doctor again.`,
+      hint: `The project's own engine is extension ${local}, older than ${OUTPUT_JSON_FLOOR.doctor}, the first that answers doctor, and older than ${DEV_ENGINE_FLOOR}, the first extension_start and extension_dev run. Upgrade it with \`${engineUpgradeCommand(projectPath)}\`, then call extension_doctor again.`,
     };
   }
 
