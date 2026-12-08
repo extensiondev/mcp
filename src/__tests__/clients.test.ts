@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { CLIENTS, HOSTED_NOTE, HOSTED_URL, buildRecipe, type ClientId, type Reach, type Recipe } from "../clients";
+import { CLIENTS, HOSTED_NOTE, HOSTED_URL, buildRecipe, recipeVariants, type ClientId, type Reach, type Recipe } from "../clients";
 import { SAFARI_BUILD_BUDGET_MS } from "../lib/safari-build-options";
 import { resolveServerOptions } from "../lib/tool-policy";
 
@@ -47,6 +47,26 @@ describe("buildRecipe", () => {
     for (const note of [grok.note!, grok.hosted!.note!]) {
       expect(note).toMatch(/install link and the \.cursor\/mcp\.json block are for the older Cursor app.+grok mcp list leaves it out.+does not start.+trust/);
     }
+  });
+
+  it("offers the same launch for npm, pnpm, Yarn and Bun, with the npm variant equal to the plain recipe, Yarn kept quiet, and no variants where no local server runs", () => {
+    const input = { client: "codex" as const, reach: "local" as const, project: "" };
+    const plain = buildRecipe(input);
+    const variants = recipeVariants(input)!;
+
+    expect(variants.npm).toEqual({ command: plain.command, config: plain.config, login: plain.login });
+    expect(variants.pnpm.command).toBe("codex mcp add extension-dev -- pnpm dlx @extension.dev/mcp@latest --features=local");
+    expect(variants.yarn.command).toBe("codex mcp add extension-dev -- yarn dlx -q -p @extension.dev/mcp@latest extension-mcp --features=local");
+    expect(variants.bun.login).toBe("bunx -p @extension.dev/mcp@latest extension-mcp login --project ''");
+    expect(variants.yarn.config!.text).toContain('args = ["dlx", "-q", "-p", "@extension.dev/mcp@latest", "extension-mcp", "--features=local"]');
+    expect(JSON.parse(recipeVariants({ client: "json", reach: "everything", project: "p" })!.bun.config!.text).mcpServers["extension-dev"]).toEqual({
+      command: "bunx",
+      args: ["-p", "@extension.dev/mcp@latest", "extension-mcp", "--features=local,platform", "--project", "p"],
+    });
+
+    expect(recipeVariants({ client: "chatgpt", reach: "everything", project: "" })).toBeUndefined();
+    expect(recipeVariants({ client: "android-studio", reach: "local", project: "" })).toBeUndefined();
+    expect(JSON.parse(fs.readFileSync(fileURLToPath(new URL("../../package.json", import.meta.url)), "utf8")).bin).toHaveProperty("extension-mcp");
   });
 
   it("pins the project and adds --no-ship for the no-ship reach", () => {

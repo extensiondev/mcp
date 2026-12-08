@@ -18,12 +18,48 @@
           "hosted": {
             "command": "claude mcp add --transport http extension-dev https://mcp.extension.dev/mcp",
             "login": "claude mcp login extension-dev"
+          },
+          "variants": {
+            "npm": {
+              "command": "claude mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform",
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "command": "claude mcp add extension-dev -- pnpm dlx @extension.dev/mcp@latest --features=local,platform",
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "command": "claude mcp add extension-dev -- yarn dlx -q -p @extension.dev/mcp@latest extension-mcp --features=local,platform",
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "command": "claude mcp add extension-dev -- bunx -p @extension.dev/mcp@latest extension-mcp --features=local,platform",
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
           }
         },
         "local": {
           "client": "claude-code",
           "command": "claude mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local",
-          "login": "npx -y @extension.dev/mcp@latest login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
+          "variants": {
+            "npm": {
+              "command": "claude mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local",
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "command": "claude mcp add extension-dev -- pnpm dlx @extension.dev/mcp@latest --features=local",
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "command": "claude mcp add extension-dev -- yarn dlx -q -p @extension.dev/mcp@latest extension-mcp --features=local",
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "command": "claude mcp add extension-dev -- bunx -p @extension.dev/mcp@latest extension-mcp --features=local",
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
+          }
         }
       }
     },
@@ -52,6 +88,44 @@
               "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"url\": \"https://mcp.extension.dev/mcp\"\n    }\n  }\n}"
             },
             "note": "The grok mcp add line is Grok Build's own and saves the server in ~/.grok/config.toml. Sign in to extension.dev from inside a Grok Build session; until then grok mcp doctor reports Auth required. The install link and the .cursor/mcp.json block are for the older Cursor app. Grok Build reads that file as a Cursor compatibility source only: grok mcp list leaves it out, and a copy inside a project does not start until Grok Build is told to trust the folder."
+          },
+          "variants": {
+            "npm": {
+              "command": "grok mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform",
+              "config": {
+                "language": "json",
+                "path": ".cursor/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "command": "grok mcp add extension-dev -- pnpm dlx @extension.dev/mcp@latest --features=local,platform",
+              "config": {
+                "language": "json",
+                "path": ".cursor/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"pnpm\",\n      \"args\": [\n        \"dlx\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "command": "grok mcp add extension-dev -- yarn dlx -q -p @extension.dev/mcp@latest extension-mcp --features=local,platform",
+              "config": {
+                "language": "json",
+                "path": ".cursor/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"yarn\",\n      \"args\": [\n        \"dlx\",\n        \"-q\",\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "command": "grok mcp add extension-dev -- bunx -p @extension.dev/mcp@latest extension-mcp --features=local,platform",
+              "config": {
+                "language": "json",
+                "path": ".cursor/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"bunx\",\n      \"args\": [\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
           }
         },
         "local": {
@@ -64,7 +138,45 @@
             "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
           },
           "login": "npx -y @extension.dev/mcp@latest login --project ''",
-          "note": "The grok mcp add line is Grok Build's own. It saves the server for every project in ~/.grok/config.toml, where grok mcp list shows it and no folder trust applies; add --scope project to save it in ./.grok/config.toml, which starts only in a folder Grok Build trusts. The install link and the .cursor/mcp.json block are for the older Cursor app. Grok Build reads that file as a Cursor compatibility source only: grok mcp list leaves it out, and a copy inside a project does not start until Grok Build is told to trust the folder."
+          "note": "The grok mcp add line is Grok Build's own. It saves the server for every project in ~/.grok/config.toml, where grok mcp list shows it and no folder trust applies; add --scope project to save it in ./.grok/config.toml, which starts only in a folder Grok Build trusts. The install link and the .cursor/mcp.json block are for the older Cursor app. Grok Build reads that file as a Cursor compatibility source only: grok mcp list leaves it out, and a copy inside a project does not start until Grok Build is told to trust the folder.",
+          "variants": {
+            "npm": {
+              "command": "grok mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local",
+              "config": {
+                "language": "json",
+                "path": ".cursor/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "command": "grok mcp add extension-dev -- pnpm dlx @extension.dev/mcp@latest --features=local",
+              "config": {
+                "language": "json",
+                "path": ".cursor/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"pnpm\",\n      \"args\": [\n        \"dlx\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "command": "grok mcp add extension-dev -- yarn dlx -q -p @extension.dev/mcp@latest extension-mcp --features=local",
+              "config": {
+                "language": "json",
+                "path": ".cursor/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"yarn\",\n      \"args\": [\n        \"dlx\",\n        \"-q\",\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "command": "grok mcp add extension-dev -- bunx -p @extension.dev/mcp@latest extension-mcp --features=local",
+              "config": {
+                "language": "json",
+                "path": ".cursor/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"bunx\",\n      \"args\": [\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
+          }
         }
       }
     },
@@ -89,6 +201,40 @@
               "path": "~/.copilot/mcp-config.json",
               "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.extension.dev/mcp\",\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
             }
+          },
+          "variants": {
+            "npm": {
+              "config": {
+                "language": "json",
+                "path": "~/.copilot/mcp-config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "config": {
+                "language": "json",
+                "path": "~/.copilot/mcp-config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"pnpm\",\n      \"args\": [\n        \"dlx\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "config": {
+                "language": "json",
+                "path": "~/.copilot/mcp-config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"yarn\",\n      \"args\": [\n        \"dlx\",\n        \"-q\",\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local,platform\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "config": {
+                "language": "json",
+                "path": "~/.copilot/mcp-config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"bunx\",\n      \"args\": [\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local,platform\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
           }
         },
         "local": {
@@ -99,7 +245,41 @@
             "path": "~/.copilot/mcp-config.json",
             "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp@latest login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
+          "variants": {
+            "npm": {
+              "config": {
+                "language": "json",
+                "path": "~/.copilot/mcp-config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "config": {
+                "language": "json",
+                "path": "~/.copilot/mcp-config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"pnpm\",\n      \"args\": [\n        \"dlx\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "config": {
+                "language": "json",
+                "path": "~/.copilot/mcp-config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"yarn\",\n      \"args\": [\n        \"dlx\",\n        \"-q\",\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "config": {
+                "language": "json",
+                "path": "~/.copilot/mcp-config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"stdio\",\n      \"command\": \"bunx\",\n      \"args\": [\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
+          }
         }
       }
     },
@@ -125,6 +305,44 @@
               "text": "[mcp_servers.extension-dev]\nurl = \"https://mcp.extension.dev/mcp\"\ntool_timeout_sec = 1260"
             },
             "login": "codex mcp login extension-dev"
+          },
+          "variants": {
+            "npm": {
+              "command": "codex mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform",
+              "config": {
+                "language": "toml",
+                "path": "~/.codex/config.toml",
+                "text": "[mcp_servers.extension-dev]\ncommand = \"npx\"\nargs = [\"-y\", \"@extension.dev/mcp@latest\", \"--features=local,platform\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "command": "codex mcp add extension-dev -- pnpm dlx @extension.dev/mcp@latest --features=local,platform",
+              "config": {
+                "language": "toml",
+                "path": "~/.codex/config.toml",
+                "text": "[mcp_servers.extension-dev]\ncommand = \"pnpm\"\nargs = [\"dlx\", \"@extension.dev/mcp@latest\", \"--features=local,platform\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "command": "codex mcp add extension-dev -- yarn dlx -q -p @extension.dev/mcp@latest extension-mcp --features=local,platform",
+              "config": {
+                "language": "toml",
+                "path": "~/.codex/config.toml",
+                "text": "[mcp_servers.extension-dev]\ncommand = \"yarn\"\nargs = [\"dlx\", \"-q\", \"-p\", \"@extension.dev/mcp@latest\", \"extension-mcp\", \"--features=local,platform\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "command": "codex mcp add extension-dev -- bunx -p @extension.dev/mcp@latest extension-mcp --features=local,platform",
+              "config": {
+                "language": "toml",
+                "path": "~/.codex/config.toml",
+                "text": "[mcp_servers.extension-dev]\ncommand = \"bunx\"\nargs = [\"-p\", \"@extension.dev/mcp@latest\", \"extension-mcp\", \"--features=local,platform\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
           }
         },
         "local": {
@@ -135,7 +353,45 @@
             "path": "~/.codex/config.toml",
             "text": "[mcp_servers.extension-dev]\ncommand = \"npx\"\nargs = [\"-y\", \"@extension.dev/mcp@latest\", \"--features=local\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
           },
-          "login": "npx -y @extension.dev/mcp@latest login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
+          "variants": {
+            "npm": {
+              "command": "codex mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local",
+              "config": {
+                "language": "toml",
+                "path": "~/.codex/config.toml",
+                "text": "[mcp_servers.extension-dev]\ncommand = \"npx\"\nargs = [\"-y\", \"@extension.dev/mcp@latest\", \"--features=local\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "command": "codex mcp add extension-dev -- pnpm dlx @extension.dev/mcp@latest --features=local",
+              "config": {
+                "language": "toml",
+                "path": "~/.codex/config.toml",
+                "text": "[mcp_servers.extension-dev]\ncommand = \"pnpm\"\nargs = [\"dlx\", \"@extension.dev/mcp@latest\", \"--features=local\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "command": "codex mcp add extension-dev -- yarn dlx -q -p @extension.dev/mcp@latest extension-mcp --features=local",
+              "config": {
+                "language": "toml",
+                "path": "~/.codex/config.toml",
+                "text": "[mcp_servers.extension-dev]\ncommand = \"yarn\"\nargs = [\"dlx\", \"-q\", \"-p\", \"@extension.dev/mcp@latest\", \"extension-mcp\", \"--features=local\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "command": "codex mcp add extension-dev -- bunx -p @extension.dev/mcp@latest extension-mcp --features=local",
+              "config": {
+                "language": "toml",
+                "path": "~/.codex/config.toml",
+                "text": "[mcp_servers.extension-dev]\ncommand = \"bunx\"\nargs = [\"-p\", \"@extension.dev/mcp@latest\", \"extension-mcp\", \"--features=local\"]\nstartup_timeout_sec = 60\ntool_timeout_sec = 1260"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
+          }
         }
       }
     },
@@ -158,6 +414,40 @@
               "path": "~/.gemini/config/mcp_config.json",
               "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"serverUrl\": \"https://mcp.extension.dev/mcp\",\n      \"timeoutSeconds\": 1260\n    }\n  }\n}"
             }
+          },
+          "variants": {
+            "npm": {
+              "config": {
+                "language": "json",
+                "path": "~/.gemini/config/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ],\n      \"timeoutSeconds\": 1260\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "config": {
+                "language": "json",
+                "path": "~/.gemini/config/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"pnpm\",\n      \"args\": [\n        \"dlx\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ],\n      \"timeoutSeconds\": 1260\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "config": {
+                "language": "json",
+                "path": "~/.gemini/config/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"yarn\",\n      \"args\": [\n        \"dlx\",\n        \"-q\",\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local,platform\"\n      ],\n      \"timeoutSeconds\": 1260\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "config": {
+                "language": "json",
+                "path": "~/.gemini/config/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"bunx\",\n      \"args\": [\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local,platform\"\n      ],\n      \"timeoutSeconds\": 1260\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
           }
         },
         "local": {
@@ -167,7 +457,41 @@
             "path": "~/.gemini/config/mcp_config.json",
             "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ],\n      \"timeoutSeconds\": 1260\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp@latest login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
+          "variants": {
+            "npm": {
+              "config": {
+                "language": "json",
+                "path": "~/.gemini/config/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ],\n      \"timeoutSeconds\": 1260\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "config": {
+                "language": "json",
+                "path": "~/.gemini/config/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"pnpm\",\n      \"args\": [\n        \"dlx\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ],\n      \"timeoutSeconds\": 1260\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "config": {
+                "language": "json",
+                "path": "~/.gemini/config/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"yarn\",\n      \"args\": [\n        \"dlx\",\n        \"-q\",\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local\"\n      ],\n      \"timeoutSeconds\": 1260\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "config": {
+                "language": "json",
+                "path": "~/.gemini/config/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"bunx\",\n      \"args\": [\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local\"\n      ],\n      \"timeoutSeconds\": 1260\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
+          }
         }
       }
     },
@@ -192,6 +516,40 @@
               "path": ".kiro/settings/mcp.json",
               "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"url\": \"https://mcp.extension.dev/mcp\"\n    }\n  }\n}"
             }
+          },
+          "variants": {
+            "npm": {
+              "config": {
+                "language": "json",
+                "path": ".kiro/settings/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "config": {
+                "language": "json",
+                "path": ".kiro/settings/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"pnpm\",\n      \"args\": [\n        \"dlx\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "config": {
+                "language": "json",
+                "path": ".kiro/settings/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"yarn\",\n      \"args\": [\n        \"dlx\",\n        \"-q\",\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "config": {
+                "language": "json",
+                "path": ".kiro/settings/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"bunx\",\n      \"args\": [\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
           }
         },
         "local": {
@@ -202,7 +560,41 @@
             "path": ".kiro/settings/mcp.json",
             "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp@latest login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
+          "variants": {
+            "npm": {
+              "config": {
+                "language": "json",
+                "path": ".kiro/settings/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "config": {
+                "language": "json",
+                "path": ".kiro/settings/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"pnpm\",\n      \"args\": [\n        \"dlx\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "config": {
+                "language": "json",
+                "path": ".kiro/settings/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"yarn\",\n      \"args\": [\n        \"dlx\",\n        \"-q\",\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "config": {
+                "language": "json",
+                "path": ".kiro/settings/mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"bunx\",\n      \"args\": [\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
+          }
         }
       }
     },
@@ -256,6 +648,44 @@
             },
             "login": "devin mcp login extension-dev",
             "note": "The devin mcp add line is the Devin CLI's. It saves the server for the current folder alone, in .devin/mcp_config.local.json; add -s user to save it for every project, in ~/.config/devin/mcp_config.json."
+          },
+          "variants": {
+            "npm": {
+              "command": "devin mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform",
+              "config": {
+                "language": "json",
+                "path": "~/.config/devin/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "command": "devin mcp add extension-dev -- pnpm dlx @extension.dev/mcp@latest --features=local,platform",
+              "config": {
+                "language": "json",
+                "path": "~/.config/devin/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"pnpm\",\n      \"args\": [\n        \"dlx\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "command": "devin mcp add extension-dev -- yarn dlx -q -p @extension.dev/mcp@latest extension-mcp --features=local,platform",
+              "config": {
+                "language": "json",
+                "path": "~/.config/devin/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"yarn\",\n      \"args\": [\n        \"dlx\",\n        \"-q\",\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "command": "devin mcp add extension-dev -- bunx -p @extension.dev/mcp@latest extension-mcp --features=local,platform",
+              "config": {
+                "language": "json",
+                "path": "~/.config/devin/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"bunx\",\n      \"args\": [\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
           }
         },
         "local": {
@@ -267,7 +697,45 @@
             "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
           },
           "login": "npx -y @extension.dev/mcp@latest login --project ''",
-          "note": "The devin mcp add line is the Devin CLI's. It saves the server for the current folder alone, in .devin/mcp_config.local.json; add -s user to save it for every project, in ~/.config/devin/mcp_config.json."
+          "note": "The devin mcp add line is the Devin CLI's. It saves the server for the current folder alone, in .devin/mcp_config.local.json; add -s user to save it for every project, in ~/.config/devin/mcp_config.json.",
+          "variants": {
+            "npm": {
+              "command": "devin mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local",
+              "config": {
+                "language": "json",
+                "path": "~/.config/devin/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "command": "devin mcp add extension-dev -- pnpm dlx @extension.dev/mcp@latest --features=local",
+              "config": {
+                "language": "json",
+                "path": "~/.config/devin/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"pnpm\",\n      \"args\": [\n        \"dlx\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "command": "devin mcp add extension-dev -- yarn dlx -q -p @extension.dev/mcp@latest extension-mcp --features=local",
+              "config": {
+                "language": "json",
+                "path": "~/.config/devin/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"yarn\",\n      \"args\": [\n        \"dlx\",\n        \"-q\",\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "command": "devin mcp add extension-dev -- bunx -p @extension.dev/mcp@latest extension-mcp --features=local",
+              "config": {
+                "language": "json",
+                "path": "~/.config/devin/mcp_config.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"bunx\",\n      \"args\": [\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
+          }
         }
       }
     },
@@ -291,6 +759,40 @@
               "path": ".mcp.json",
               "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.extension.dev/mcp\"\n    }\n  }\n}"
             }
+          },
+          "variants": {
+            "npm": {
+              "config": {
+                "language": "json",
+                "path": ".mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "config": {
+                "language": "json",
+                "path": ".mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"pnpm\",\n      \"args\": [\n        \"dlx\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "config": {
+                "language": "json",
+                "path": ".mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"yarn\",\n      \"args\": [\n        \"dlx\",\n        \"-q\",\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "config": {
+                "language": "json",
+                "path": ".mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"bunx\",\n      \"args\": [\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
           }
         },
         "local": {
@@ -300,7 +802,41 @@
             "path": ".mcp.json",
             "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp@latest login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
+          "variants": {
+            "npm": {
+              "config": {
+                "language": "json",
+                "path": ".mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "config": {
+                "language": "json",
+                "path": ".mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"pnpm\",\n      \"args\": [\n        \"dlx\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "config": {
+                "language": "json",
+                "path": ".mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"yarn\",\n      \"args\": [\n        \"dlx\",\n        \"-q\",\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "config": {
+                "language": "json",
+                "path": ".mcp.json",
+                "text": "{\n  \"mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"bunx\",\n      \"args\": [\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
+          }
         }
       }
     },
@@ -324,6 +860,40 @@
               "path": "~/.config/goose/config.yaml",
               "text": "extensions:\n  extension-dev:\n    name: extension-dev\n    type: streamable_http\n    uri: https://mcp.extension.dev/mcp\n    enabled: true\n    timeout: 1260"
             }
+          },
+          "variants": {
+            "npm": {
+              "config": {
+                "language": "yaml",
+                "path": "~/.config/goose/config.yaml",
+                "text": "extensions:\n  extension-dev:\n    name: extension-dev\n    type: stdio\n    cmd: npx\n    args: [\"-y\", \"@extension.dev/mcp@latest\", \"--features=local,platform\"]\n    enabled: true\n    timeout: 1260"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "config": {
+                "language": "yaml",
+                "path": "~/.config/goose/config.yaml",
+                "text": "extensions:\n  extension-dev:\n    name: extension-dev\n    type: stdio\n    cmd: pnpm\n    args: [\"dlx\", \"@extension.dev/mcp@latest\", \"--features=local,platform\"]\n    enabled: true\n    timeout: 1260"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "config": {
+                "language": "yaml",
+                "path": "~/.config/goose/config.yaml",
+                "text": "extensions:\n  extension-dev:\n    name: extension-dev\n    type: stdio\n    cmd: yarn\n    args: [\"dlx\", \"-q\", \"-p\", \"@extension.dev/mcp@latest\", \"extension-mcp\", \"--features=local,platform\"]\n    enabled: true\n    timeout: 1260"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "config": {
+                "language": "yaml",
+                "path": "~/.config/goose/config.yaml",
+                "text": "extensions:\n  extension-dev:\n    name: extension-dev\n    type: stdio\n    cmd: bunx\n    args: [\"-p\", \"@extension.dev/mcp@latest\", \"extension-mcp\", \"--features=local,platform\"]\n    enabled: true\n    timeout: 1260"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
           }
         },
         "local": {
@@ -333,7 +903,41 @@
             "path": "~/.config/goose/config.yaml",
             "text": "extensions:\n  extension-dev:\n    name: extension-dev\n    type: stdio\n    cmd: npx\n    args: [\"-y\", \"@extension.dev/mcp@latest\", \"--features=local\"]\n    enabled: true\n    timeout: 1260"
           },
-          "login": "npx -y @extension.dev/mcp@latest login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
+          "variants": {
+            "npm": {
+              "config": {
+                "language": "yaml",
+                "path": "~/.config/goose/config.yaml",
+                "text": "extensions:\n  extension-dev:\n    name: extension-dev\n    type: stdio\n    cmd: npx\n    args: [\"-y\", \"@extension.dev/mcp@latest\", \"--features=local\"]\n    enabled: true\n    timeout: 1260"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "config": {
+                "language": "yaml",
+                "path": "~/.config/goose/config.yaml",
+                "text": "extensions:\n  extension-dev:\n    name: extension-dev\n    type: stdio\n    cmd: pnpm\n    args: [\"dlx\", \"@extension.dev/mcp@latest\", \"--features=local\"]\n    enabled: true\n    timeout: 1260"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "config": {
+                "language": "yaml",
+                "path": "~/.config/goose/config.yaml",
+                "text": "extensions:\n  extension-dev:\n    name: extension-dev\n    type: stdio\n    cmd: yarn\n    args: [\"dlx\", \"-q\", \"-p\", \"@extension.dev/mcp@latest\", \"extension-mcp\", \"--features=local\"]\n    enabled: true\n    timeout: 1260"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "config": {
+                "language": "yaml",
+                "path": "~/.config/goose/config.yaml",
+                "text": "extensions:\n  extension-dev:\n    name: extension-dev\n    type: stdio\n    cmd: bunx\n    args: [\"-p\", \"@extension.dev/mcp@latest\", \"extension-mcp\", \"--features=local\"]\n    enabled: true\n    timeout: 1260"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
+          }
         }
       }
     },
@@ -357,6 +961,40 @@
               "text": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"extension-dev\": {\n        \"type\": \"remote\",\n        \"url\": \"https://mcp.extension.dev/mcp\"\n      }\n    }\n  }\n}"
             },
             "login": "opencode mcp auth extension-dev"
+          },
+          "variants": {
+            "npm": {
+              "config": {
+                "language": "json",
+                "path": "opencode.json",
+                "text": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"extension-dev\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"npx\",\n          \"-y\",\n          \"@extension.dev/mcp@latest\",\n          \"--features=local,platform\"\n        ]\n      }\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "config": {
+                "language": "json",
+                "path": "opencode.json",
+                "text": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"extension-dev\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"pnpm\",\n          \"dlx\",\n          \"@extension.dev/mcp@latest\",\n          \"--features=local,platform\"\n        ]\n      }\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "config": {
+                "language": "json",
+                "path": "opencode.json",
+                "text": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"extension-dev\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"yarn\",\n          \"dlx\",\n          \"-q\",\n          \"-p\",\n          \"@extension.dev/mcp@latest\",\n          \"extension-mcp\",\n          \"--features=local,platform\"\n        ]\n      }\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "config": {
+                "language": "json",
+                "path": "opencode.json",
+                "text": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"extension-dev\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"bunx\",\n          \"-p\",\n          \"@extension.dev/mcp@latest\",\n          \"extension-mcp\",\n          \"--features=local,platform\"\n        ]\n      }\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
           }
         },
         "local": {
@@ -366,7 +1004,41 @@
             "path": "opencode.json",
             "text": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"extension-dev\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"npx\",\n          \"-y\",\n          \"@extension.dev/mcp@latest\",\n          \"--features=local\"\n        ]\n      }\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp@latest login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
+          "variants": {
+            "npm": {
+              "config": {
+                "language": "json",
+                "path": "opencode.json",
+                "text": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"extension-dev\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"npx\",\n          \"-y\",\n          \"@extension.dev/mcp@latest\",\n          \"--features=local\"\n        ]\n      }\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "config": {
+                "language": "json",
+                "path": "opencode.json",
+                "text": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"extension-dev\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"pnpm\",\n          \"dlx\",\n          \"@extension.dev/mcp@latest\",\n          \"--features=local\"\n        ]\n      }\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "config": {
+                "language": "json",
+                "path": "opencode.json",
+                "text": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"extension-dev\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"yarn\",\n          \"dlx\",\n          \"-q\",\n          \"-p\",\n          \"@extension.dev/mcp@latest\",\n          \"extension-mcp\",\n          \"--features=local\"\n        ]\n      }\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "config": {
+                "language": "json",
+                "path": "opencode.json",
+                "text": "{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"mcp\": {\n    \"servers\": {\n      \"extension-dev\": {\n        \"type\": \"local\",\n        \"command\": [\n          \"bunx\",\n          \"-p\",\n          \"@extension.dev/mcp@latest\",\n          \"extension-mcp\",\n          \"--features=local\"\n        ]\n      }\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
+          }
         }
       }
     },
@@ -391,6 +1063,44 @@
               "path": "~/.config/amp/settings.json",
               "text": "{\n  \"amp.mcpServers\": {\n    \"extension-dev\": {\n      \"url\": \"https://mcp.extension.dev/mcp\"\n    }\n  }\n}"
             }
+          },
+          "variants": {
+            "npm": {
+              "command": "amp mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local,platform",
+              "config": {
+                "language": "json",
+                "path": "~/.config/amp/settings.json",
+                "text": "{\n  \"amp.mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "command": "amp mcp add extension-dev -- pnpm dlx @extension.dev/mcp@latest --features=local,platform",
+              "config": {
+                "language": "json",
+                "path": "~/.config/amp/settings.json",
+                "text": "{\n  \"amp.mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"pnpm\",\n      \"args\": [\n        \"dlx\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "command": "amp mcp add extension-dev -- yarn dlx -q -p @extension.dev/mcp@latest extension-mcp --features=local,platform",
+              "config": {
+                "language": "json",
+                "path": "~/.config/amp/settings.json",
+                "text": "{\n  \"amp.mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"yarn\",\n      \"args\": [\n        \"dlx\",\n        \"-q\",\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "command": "amp mcp add extension-dev -- bunx -p @extension.dev/mcp@latest extension-mcp --features=local,platform",
+              "config": {
+                "language": "json",
+                "path": "~/.config/amp/settings.json",
+                "text": "{\n  \"amp.mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"bunx\",\n      \"args\": [\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local,platform\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
           }
         },
         "local": {
@@ -401,7 +1111,45 @@
             "path": "~/.config/amp/settings.json",
             "text": "{\n  \"amp.mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
           },
-          "login": "npx -y @extension.dev/mcp@latest login --project ''"
+          "login": "npx -y @extension.dev/mcp@latest login --project ''",
+          "variants": {
+            "npm": {
+              "command": "amp mcp add extension-dev -- npx -y @extension.dev/mcp@latest --features=local",
+              "config": {
+                "language": "json",
+                "path": "~/.config/amp/settings.json",
+                "text": "{\n  \"amp.mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"npx\",\n      \"args\": [\n        \"-y\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "npx -y @extension.dev/mcp@latest login --project ''"
+            },
+            "pnpm": {
+              "command": "amp mcp add extension-dev -- pnpm dlx @extension.dev/mcp@latest --features=local",
+              "config": {
+                "language": "json",
+                "path": "~/.config/amp/settings.json",
+                "text": "{\n  \"amp.mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"pnpm\",\n      \"args\": [\n        \"dlx\",\n        \"@extension.dev/mcp@latest\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "pnpm dlx @extension.dev/mcp@latest login --project ''"
+            },
+            "yarn": {
+              "command": "amp mcp add extension-dev -- yarn dlx -q -p @extension.dev/mcp@latest extension-mcp --features=local",
+              "config": {
+                "language": "json",
+                "path": "~/.config/amp/settings.json",
+                "text": "{\n  \"amp.mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"yarn\",\n      \"args\": [\n        \"dlx\",\n        \"-q\",\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "yarn dlx -q -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            },
+            "bun": {
+              "command": "amp mcp add extension-dev -- bunx -p @extension.dev/mcp@latest extension-mcp --features=local",
+              "config": {
+                "language": "json",
+                "path": "~/.config/amp/settings.json",
+                "text": "{\n  \"amp.mcpServers\": {\n    \"extension-dev\": {\n      \"command\": \"bunx\",\n      \"args\": [\n        \"-p\",\n        \"@extension.dev/mcp@latest\",\n        \"extension-mcp\",\n        \"--features=local\"\n      ]\n    }\n  }\n}"
+              },
+              "login": "bunx -p @extension.dev/mcp@latest extension-mcp login --project ''"
+            }
+          }
         }
       }
     },

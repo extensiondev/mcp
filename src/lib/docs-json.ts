@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { CLIENTS, HOSTED_NOTE, HOSTED_URL, buildRecipe, type ClientTier, type Recipe } from "../clients/index";
+import { CLIENTS, HOSTED_NOTE, HOSTED_URL, buildRecipe, recipeVariants, type ClientTier, type Recipe } from "../clients/index";
 import { typeOf, type PropertySchema, type ToolSchemaLike } from "./docs-tools";
 import { TOOL_DOCS, type DocsTier } from "./docs-meta";
 import { TOOL_POLICY } from "./tool-policy";
@@ -97,8 +97,12 @@ export function renderToolsJson(tools: ToolSchemaLike[], version: string): Tools
 }
 
 export function renderClientsJson(version: string): ClientsDocsJson {
-  const recipe = (client: (typeof CLIENTS)[number]["id"], reach: "everything" | "local") =>
-    buildRecipe({ client, reach, project: "" });
+  const recipe = (client: (typeof CLIENTS)[number]["id"], reach: "everything" | "local") => {
+    const built = buildRecipe({ client, reach, project: "" });
+    const variants = recipeVariants({ client, reach, project: "" });
+
+    return variants ? { ...built, variants } : built;
+  };
 
   return {
     generatedFrom: "src/clients/index.ts; regenerate with pnpm docs:tools",

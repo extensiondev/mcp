@@ -65,6 +65,7 @@ export interface HostedRecipe {
 
 export interface Recipe {
   client: ClientId;
+  variants?: Record<PackageManager, RecipeVariant>;
   command?: string;
   config?: RecipeConfig;
   deeplink?: string;
@@ -73,15 +74,27 @@ export interface Recipe {
   hosted?: HostedRecipe;
 }
 
+export type PackageManager = "npm" | "pnpm" | "yarn" | "bun";
+
+export const PACKAGE_MANAGERS: readonly PackageManager[] = ["npm", "pnpm", "yarn", "bun"];
+
+export interface RecipeVariant {
+  command?: string;
+  config?: RecipeConfig;
+  login?: string;
+}
+
 export interface RecipeInput {
   client: ClientId;
   reach: Reach;
   project: string;
+  manager?: PackageManager;
 }
 
 export const SERVER_NAME = "extension-dev";
 export const PACKAGE = "@extension.dev/mcp";
 export const PACKAGE_SPEC = `${PACKAGE}@latest`;
+export const PACKAGE_BIN = "extension-mcp";
 export const HOSTED_URL = "https://mcp.extension.dev/mcp";
 export const HOSTED_NOTE =
   "The hosted server signs in through OAuth and works on extension.dev itself: it creates projects, builds and changes their stored source, runs them in a cloud browser session that you approve at each start, and moves releases. It cannot read or change files on your machine or run a browser there; the local server does, and it reaches the same platform tools. Both register under the name extension-dev, so add the local server or the hosted one to a given client, not both.";
@@ -103,6 +116,22 @@ const CURSOR_APP_NOTE =
   "The install link and the .cursor/mcp.json block are for the older Cursor app. Grok Build reads that file as a Cursor compatibility source only: grok mcp list leaves it out, and a copy inside a project does not start until Grok Build is told to trust the folder.";
 const GROK_LOCAL_NOTE = `The grok mcp add line is Grok Build's own. It saves the server for every project in ~/.grok/config.toml, where grok mcp list shows it and no folder trust applies; add --scope project to save it in ./.grok/config.toml, which starts only in a folder Grok Build trusts. ${CURSOR_APP_NOTE}`;
 const GROK_HOSTED_NOTE = `The grok mcp add line is Grok Build's own and saves the server in ~/.grok/config.toml. Sign in to extension.dev from inside a Grok Build session; until then grok mcp doctor reports Auth required. ${CURSOR_APP_NOTE}`;
+
+/* @invariant
+ * yarn dlx prints its install lines on stdout ahead of the JSON-RPC stream unless -q is passed, so the Yarn launch always carries it.
+ */
+const LAUNCHERS: Record<PackageManager, { command: string; args: string[] }> = {
+  npm: { command: "npx", args: ["-y", PACKAGE_SPEC] },
+  pnpm: { command: "pnpm", args: ["dlx", PACKAGE_SPEC] },
+  yarn: { command: "yarn", args: ["dlx", "-q", "-p", PACKAGE_SPEC, PACKAGE_BIN] },
+  bun: { command: "bunx", args: ["-p", PACKAGE_SPEC, PACKAGE_BIN] },
+};
+
+export function serverLaunch(input: Omit<RecipeInput, "client">): { command: string; args: string[] } {
+  const launcher = LAUNCHERS[input.manager ?? "npm"];
+
+  return { command: launcher.command, args: [...launcher.args, ...serverArgs(input).slice(2)] };
+}
 
 export function serverArgs(input: Omit<RecipeInput, "client">): string[] {
   const args = ["-y", PACKAGE_SPEC];
@@ -169,16 +198,18 @@ const opencodeConfig = (entry: unknown): RecipeConfig => ({
   ),
 });
 
-export function loginCommand(project: string): string {
-  return `npx -y ${PACKAGE_SPEC} login --project ${shellQuote(project)}`;
+export function loginCommand(project: string, manager: PackageManager = "npm"): string {
+  const launcher = LAUNCHERS[manager];
+
+  return [launcher.command, ...launcher.args, "login", "--project", shellQuote(project)].join(" ");
 }
 
 function localRecipe(input: RecipeInput): Recipe {
-  const args = serverArgs(input);
-  const stdio = { command: "npx", args };
-  const login = loginCommand(input.project);
+  const { command: launcher, args } = serverLaunch(input);
+  const stdio = { command: launcher, args };
+  const login = loginCommand(input.project, input.manager);
   const argLine = args.map(shellQuote).join(" ");
-  const add = (cli: string): string => [cli, SERVER_NAME, "-- npx", argLine].join(" ");
+  const add = (cli: string): string => [cli, SERVER_NAME, "--", launcher, argLine].join(" ");
 
   switch (input.client) {
     case "claude-code":
@@ -205,7 +236,7 @@ function localRecipe(input: RecipeInput): Recipe {
     case "codex": {
       const lines = [
         `[mcp_servers.${SERVER_NAME}]`,
-        `command = "npx"`,
+        `command = ${tomlString(launcher)}`,
         `args = [${args.map(tomlString).join(", ")}]`,
         `startup_timeout_sec = ${CODEX_STARTUP_TIMEOUT_SECONDS}`,
         `tool_timeout_sec = ${CODEX_TOOL_TIMEOUT_SECONDS}`,
@@ -244,14 +275,14 @@ function localRecipe(input: RecipeInput): Recipe {
     case "goose":
       return {
         client: "goose",
-        config: gooseConfig(["type: stdio", "cmd: npx", `args: [${args.map(tomlString).join(", ")}]`]),
+        config: gooseConfig(["type: stdio", `cmd: ${launcher}`, `args: [${args.map(tomlString).join(", ")}]`]),
         login,
       };
 
     case "opencode":
       return {
         client: "opencode",
-        config: opencodeConfig({ type: "local", command: ["npx", ...args] }),
+        config: opencodeConfig({ type: "local", command: [launcher, ...args] }),
         login,
       };
 
@@ -344,6 +375,20 @@ function hostedRecipes(): Record<ClientId, HostedRecipe> {
       ],
     },
   };
+}
+
+const variantOf = (recipe: Recipe): RecipeVariant => ({
+  ...(recipe.command ? { command: recipe.command } : {}),
+  ...(recipe.config ? { config: recipe.config } : {}),
+  ...(recipe.login ? { login: recipe.login } : {}),
+});
+
+export function recipeVariants(input: Omit<RecipeInput, "manager">): Record<PackageManager, RecipeVariant> | undefined {
+  if (!localRecipe(input).login) return undefined;
+
+  return Object.fromEntries(
+    PACKAGE_MANAGERS.map((manager) => [manager, variantOf(localRecipe({ ...input, manager }))]),
+  ) as Record<PackageManager, RecipeVariant>;
 }
 
 export function buildRecipe(input: RecipeInput): Recipe {
