@@ -12,6 +12,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { outcomeClock } from "../lib/outcome-clock";
 import { readyContractPath } from "../lib/session-paths";
 import { readyContract } from "./fixtures/engine-answers";
 import { HANG, onlyFakeChromeFetch, startFakeChrome, type FakeChrome, type FakeCommand } from "./fixtures/fake-chrome";
@@ -396,15 +397,16 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
     expect(loose.hint).not.toMatch(/then retry/);
   });
 
-  it("1804: answers a DevTools window that does not paint within 2s as devtools-not-painted, names the dock side and opens no blank tab", async () => {
+  const devtoolsSession = async (answerCapture: (attempt: number) => Record<string, unknown> | typeof HANG): Promise<{ dock: (side: string) => void }> => {
     let dock = "right";
+    let attempts = 0;
 
     chrome = await startFakeChrome([FRONT, PANEL, WORKER], (command) => {
       if (command.method === "Browser.getWindowForTarget") return { windowId: WINDOW_ID, bounds: { windowState: "normal" } };
       if (command.method === "DOM.getFrameOwner") return { backendNodeId: 33 };
       if (command.method === "DOM.getBoxModel") return { model: { content: [200, 30, 520, 30, 520, 270, 200, 270] } };
       if (command.method === "Runtime.evaluate" && String(command.params.expression).includes("DockController")) return { result: { type: "string", value: dock } };
-      if (command.method === "Page.captureScreenshot") return HANG;
+      if (command.method === "Page.captureScreenshot") return answerCapture(++attempts);
 
       return undefined;
     });
@@ -413,35 +415,63 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
     fs.mkdirSync(path.join(dir, "dist", "chrome"), { recursive: true });
     fs.writeFileSync(path.join(dir, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "D", devtools_page: "devtools/index.html" }));
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.spyOn(outcomeClock, "now").mockImplementation(() => Date.now());
 
-    const timed = async (args: Record<string, unknown>): Promise<{ answer: Record<string, any>; ms: number }> => {
-      const started = Date.now();
-      const settled: { text: string | null } = { text: null };
-      const call = screenshot.handler({ projectPath: dir, path: "shots/devtools.png", ...args } as Parameters<typeof screenshot.handler>[0]).then((text) => (settled.text = text));
+    return { dock: (side) => (dock = side) };
+  };
 
-      while (settled.text === null) await vi.advanceTimersByTimeAsync(10);
+  const timed = async (args: Record<string, unknown>): Promise<{ answer: Record<string, any>; ms: number }> => {
+    const started = Date.now();
+    const settled: { text: string | null } = { text: null };
+    const call = screenshot.handler({ projectPath: dir, path: "shots/devtools.png", ...args } as Parameters<typeof screenshot.handler>[0]).then((text) => (settled.text = text));
 
-      return { answer: JSON.parse(await call), ms: Date.now() - started };
-    };
+    while (settled.text === null) await vi.advanceTimersByTimeAsync(10);
+
+    return { answer: JSON.parse(await call), ms: Date.now() - started };
+  };
+
+  it("1812: tries twice inside 8s, answers devtools-capture-unanswered with value.capture, claims no window-state cause and opens no blank tab", async () => {
+    const browser = await devtoolsSession(() => HANG);
 
     try {
       const docked = await timed({ targetId: PANEL.id });
 
-      expect(docked.answer).toMatchObject({ ok: false, status: "devtools-not-painted", error: { code: "E_DEVTOOLS_NOT_PAINTED" } });
-      expect(docked.ms).toBeLessThan(3_000);
-      expect(docked.answer.error.message).toContain(`No image of ${PANEL.url}, the DevTools panel inside the DevTools window (targetId FRONT) was made. DevTools is docked to the right of the inspected tab`);
+      expect(docked.answer).toMatchObject({ ok: false, status: "devtools-capture-unanswered", error: { code: "E_DEVTOOLS_CAPTURE_UNANSWERED", retry: "safe" } });
+      expect(docked.ms).toBeGreaterThanOrEqual(7_900);
+      expect(docked.ms).toBeLessThan(9_000);
+      expect(docked.answer.value.capture).toMatchObject({ dockSide: "right", steps: [{ step: "capture", outcome: "timed-out" }, { step: "capture-again", outcome: "timed-out" }] });
+      expect(docked.answer.value.capture.totalMs).toBeLessThan(9_000);
+      expect(docked.answer.error.message).toContain(`No image of ${PANEL.url}, the DevTools panel inside the DevTools window (targetId FRONT) was made: DevTools, docked to the right of the inspected tab, did not answer the capture`);
       expect(docked.answer.hint).toContain('extension_dom_snapshot {context: "devtools"} and extension_eval {context: "devtools"} read the panel without a picture');
+      expect(docked.answer.hint).toContain("or with a longer timeout");
       expect(docked.answer.hint).not.toMatch(/undock (DevTools|it)\b|keep it in view/i);
+      expect(`${docked.answer.error.message} ${docked.answer.hint}`).not.toMatch(/on screen|paints only|behind another app/i);
+      expect(chrome!.commands.filter((c) => c.method === "Page.captureScreenshot").map((c) => c.sessionId)).toEqual(["S-FRONT", "S-FRONT"]);
 
-      dock = "undocked";
-      const window = await timed({ targetId: FRONT.id });
+      browser.dock("undocked");
+      const window = await timed({ targetId: FRONT.id, timeout: 12_000 });
 
-      expect(window.answer).toMatchObject({ ok: false, status: "devtools-not-painted" });
-      expect(window.ms).toBeLessThan(3_000);
-      expect(window.answer.error.message).toContain("DevTools is undocked into a window of its own, and Chrome did not paint that window within 2s");
+      expect(window.answer).toMatchObject({ ok: false, status: "devtools-capture-unanswered", value: { capture: { dockSide: "undocked" } } });
+      expect(window.ms).toBeGreaterThanOrEqual(11_900);
+      expect(window.answer.error.message).toContain("DevTools, undocked in a window of its own, did not answer the capture within 12s");
       expect(evaluated("chrome.tabs.create")).toEqual([]);
     } finally {
       vi.useRealTimers();
+      vi.mocked(outcomeClock.now).mockRestore();
+    }
+  });
+
+  it("1812: a capture that answers on the second try is captured and names both steps in value.capture", async () => {
+    await devtoolsSession((attempt) => (attempt === 1 ? HANG : { data: solidPng(320, 240).toString("base64") }));
+
+    try {
+      const shot = await timed({ targetId: PANEL.id });
+
+      expect(shot.answer).toMatchObject({ ok: true, status: "captured", value: { width: 320, height: 240, capture: { dockSide: "right", steps: [{ step: "capture", outcome: "timed-out" }, { step: "capture-again", outcome: "captured" }] } } });
+      expect(shot.answer.value.capture.steps[0].ms).toBeGreaterThanOrEqual(4_000);
+    } finally {
+      vi.useRealTimers();
+      vi.mocked(outcomeClock.now).mockRestore();
     }
   });
 });

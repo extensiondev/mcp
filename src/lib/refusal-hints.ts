@@ -47,7 +47,7 @@ export const REFUSAL_HINTS: Record<ErrorCode, string> = {
   E_BUILD_TIMEOUT: "The build did not finish inside this call. Call extension_build again; extension_doctor with no projectPath checks node and the CLI if it repeats.",
   E_CAPTURE_FAILED: "No image was captured. Open the page with extension_open, then call extension_screenshot again.",
   E_CAPTURE_TIMEOUT: "The capture ran out of time. Call extension_screenshot again once the page has finished loading.",
-  E_DEVTOOLS_NOT_PAINTED: 'DevTools is not on screen, so no frame was painted. Read the panel with extension_dom_snapshot or extension_eval, context "devtools", or put DevTools on screen and capture again.',
+  E_DEVTOOLS_CAPTURE_UNANSWERED: 'DevTools did not answer the capture in time. Read the panel with extension_dom_snapshot or extension_eval, context "devtools", or call extension_screenshot again or with a longer timeout.',
   E_CARRIER_IN_DIST: "Delete the paths error.message lists from the build output, then call extension_build again.",
   E_CDP: "The session's debug port did not answer. extension_doctor says whether the browser is still up; if it is, call {command} again.",
   E_CLI: "The Extension.js CLI failed before it answered. extension_doctor with the same projectPath reports the project's engine and its session.",

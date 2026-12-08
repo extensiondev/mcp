@@ -14,6 +14,7 @@ import { envelope } from "../lib/envelope";
 import { noSessionEnvelope } from "../lib/production-receipt";
 import { ambiguousSessionRefusal, resolveSessionBrowser } from "../lib/session-browser";
 import { ruleDuration } from "../lib/time-rule";
+import { outcomeClock } from "../lib/outcome-clock";
 import { isChromiumFamily, isGeckoFamily, WEBKIT_FAMILY } from "../lib/browser-family";
 import { CDP_PORT_MISSING_HINT, rdpPortMissingHint, resolveCdpPort, resolveRdpPort } from "../lib/cdp-port";
 import { listCapturableTargets, listPageTargets, matchTargetsByUrl, type PageTarget } from "../lib/cdp-targets";
@@ -46,7 +47,7 @@ import {
   webdriverSessionEndedMessage,
   webdriverSessionMissingHint,
 } from "../lib/webdriver";
-import { BEHIND_WINDOW_CAPTURED, captureCdpPage, type BehindWindow } from "../lib/capture-behind-window";
+import { BEHIND_WINDOW_CAPTURED, captureCdpPage, FIRST_CAPTURE_MS, type BehindWindow } from "../lib/capture-behind-window";
 import { hiddenTabSentence, type HiddenTab } from "../lib/capture-hidden-tab";
 import {
   askedPixels,
@@ -118,7 +119,7 @@ export const schema = {
         type: "string",
         enum: ["page", ...SURFACES],
         default: "page",
-        description: "page: the tab url picks; else that open surface (devtools: only while on screen).",
+        description: "page: the tab url picks; else that open surface (devtools: retry if unanswered).",
       },
       url: { type: "string", description: "page: tab url substring." },
       targetId: TARGET_ID_PROPERTY,
@@ -206,8 +207,9 @@ function captured(
   hiddenTab?: HiddenTab,
   capturedIn: CapturedIn | null = null,
   asked: CaptureSize | null = null,
+  measured?: { capture: DevtoolsCapture },
 ): string {
-  if (!outcome.ok) return captureFailure(outcome, url, behindWindow);
+  if (!outcome.ok) return captureFailure(outcome, url, behindWindow, measured);
 
   const png = outcome.png;
   const size = pngDimensions(png);
@@ -220,7 +222,7 @@ function captured(
       : null;
 
   const set = args.browserCapture ? captureSetOf(browser) : null;
-  if (set) return capturedForBrowser(args, set.set, context, png, url, transport, warnings, capturedIn, targetId, browser);
+  if (set) return capturedForBrowser(args, set.set, context, png, url, transport, warnings, capturedIn, targetId, browser, measured);
 
   const written = writeScreenshot(args.projectPath, browser, context, png, args.path);
   if (!written.ok) return refuse("bad-request", "E_BAD_REQUEST", written.message, written.hint);
@@ -250,6 +252,7 @@ function captured(
       inline,
       ...(inline ? {} : { tooLargeToInline: true }),
       transport,
+      ...measured,
     },
     warnings: [...warnings, sizeNote, inline ? null : tooLargeToInlineSentence(png.length)],
     hint: inline
@@ -294,6 +297,7 @@ function capturedForBrowser(
   capturedIn: CapturedIn | null,
   targetId?: string,
   sessionBrowser: string = browser,
+  measured?: { capture: DevtoolsCapture },
 ): string {
   const flat = flattenPngAlpha(png);
   if ("problem" in flat) return refuse("capture-failed", "E_CAPTURE_FAILED", `The browser answered ${flat.problem} for ${url}, which this tool cannot flatten for a browser capture.`);
@@ -328,6 +332,7 @@ function capturedForBrowser(
       ...(index.capturedIn ? { capturedIn: index.capturedIn } : {}),
       folder: capturesFolder(browser),
       transport,
+      ...measured,
     },
     warnings: notes,
     hint: `${file} (${flat.width} x ${flat.height} pixels) is the ${context} as captured in ${made || (captureSetOf(sessionBrowser)?.name ?? browserDisplayName(browser))}. ${syncCapturesDoor(browser)}`,
@@ -338,12 +343,13 @@ const storeChoiceOf = (args: Args): StoreChoice | null => (isStoreChoice(args.st
 
 const FRAME_NOT_ALONE = /top-level targets/i;
 
-function frameRefusal(url: string, why: string): string {
+function frameRefusal(url: string, why: string, value?: unknown): string {
   return refuse(
     "frame-not-capturable",
     "E_SURFACE_NOT_CAPTURABLE",
     `${url} is a frame inside another page (a DevTools panel is one), and the browser pictures only whole pages: ${why}. No image was made, and the same call will answer the same.`,
     `Pass the targetId of the page that holds the frame (for a DevTools panel, the devtoolsTargetId extension_open answered), or open ${url} in a tab of its own with extension_open {url} and capture that tab.`,
+    value,
   );
 }
 
@@ -358,24 +364,40 @@ async function captureFrame(args: Args, browser: string, context: string, port: 
   if (!target.parentId) return frameRefusal(target.url, "the browser did not say which page holds it");
 
   const shot = context === "devtools" ? await captureDevtools(port, target.parentId, {}, args, timeoutMs, target.targetId) : null;
-  if (shot?.unpainted) return devtoolsNotPainted(target.url, target.parentId, shot.unpainted);
+  if (shot?.unanswered) return devtoolsCaptureUnanswered(target.url, target.parentId, shot.capture);
 
+  const measured = shot ? { capture: shot.capture } : undefined;
   const outcome = shot ? shot.outcome : await captureCdpTarget(port, target.parentId, {}, timeoutMs, target.targetId);
-  if (!outcome.ok && !outcome.timedOut) return frameRefusal(target.url, `capturing it through the page that holds it (targetId ${target.parentId}) failed: ${outcome.message}`);
+  if (!outcome.ok && !outcome.timedOut) return frameRefusal(target.url, `capturing it through the page that holds it (targetId ${target.parentId}) failed: ${outcome.message}`, measured);
 
   const holder = context === "devtools" ? `the DevTools front end window (devtools://) that holds it, targetId ${target.parentId}` : `the page that holds it (targetId ${target.parentId})`;
 
-  return captured(args, browser, context, outcome, target.url, "cdp", [warning, `${target.url} is a frame, so this is the area it fills in ${holder}, as the person sees it there.`], target.targetId);
+  return captured(args, browser, context, outcome, target.url, "cdp", [warning, `${target.url} is a frame, so this is the area it fills in ${holder}, as the person sees it there.`], target.targetId, undefined, undefined, null, null, measured);
 }
 
-const DEVTOOLS_PAINT_PROBE_MS = 2_000;
+const DEVTOOLS_CAPTURE_BUDGET_MS = 8_000;
 const DOCK_SIDE_EXPRESSION = "import('./ui/legacy/legacy.js').then((m) => m.DockController.DockController.instance().dockSide())";
 
 const isDevtoolsFront = (target: PageTarget): boolean => target.type === "page" && target.url.startsWith("devtools://");
 
-interface Unpainted {
-  waitedMs: number;
-  dock: string | null;
+type CaptureStepName = "capture" | "capture-again";
+
+interface CaptureStep {
+  step: CaptureStepName;
+  ms: number;
+  outcome: "captured" | "timed-out" | "failed";
+}
+
+interface DevtoolsCapture {
+  dockSide: string | null;
+  steps: CaptureStep[];
+  totalMs: number;
+}
+
+interface DevtoolsShot {
+  outcome: CaptureOutcome;
+  capture: DevtoolsCapture;
+  unanswered: boolean;
 }
 
 async function dockSideOf(port: number, frontId: string): Promise<string | null> {
@@ -384,50 +406,77 @@ async function dockSideOf(port: number, frontId: string): Promise<string | null>
   return read?.ok && typeof read.value === "string" && read.value ? read.value : null;
 }
 
-/* @invariant A DEVTOOLS WINDOW GETS ONE SHORT TRY AND A NAMED ANSWER, NEVER
- * THE BLANK-TAB RESCUE (ledger 1804). The DevTools front end paints only
- * while it is on screen, docked in the inspected tab's window or undocked in
- * its own, and showing a blank tab would hide a docked DevTools with its tab.
- * The 1790 route spent the whole 15s on Page.captureScreenshot and answered a
- * bare capture-timeout. The capture now waits DEVTOOLS_PAINT_PROBE_MS unless
- * the call names a timeout, and a window that did not paint is answered as
- * devtools-not-painted with the dock side the front end reports and the
- * reads that need no paint.
+const stepOutcome = (outcome: CaptureOutcome): CaptureStep["outcome"] => (outcome.ok ? "captured" : outcome.timedOut ? "timed-out" : "failed");
+
+/* @invariant A DEVTOOLS CAPTURE IS A MEASURED LADDER INSIDE ONE BUDGET, NEVER
+ * THE BLANK-TAB RESCUE, AND EVERY ANSWER CARRIES ITS MEASUREMENTS (ledgers
+ * 1804, 1812). Showing a blank tab would hide a docked DevTools with its
+ * tab. Why DevTools sometimes leaves Page.captureScreenshot unanswered is
+ * not known: on one headed Chrome it went unanswered with Chrome frontmost
+ * and answered in about 4s behind Finder, so no window-state cause is
+ * claimed, and the 2s single try of 1804 was shorter than a capture that
+ * succeeded. The budget is DEVTOOLS_CAPTURE_BUDGET_MS unless the call names
+ * a timeout, which is spent as given: a first try bounded to
+ * FIRST_CAPTURE_MS, then, on a timeout, a second try on a fresh connection
+ * with what is left. Page.bringToFront is not a step: this package uses it
+ * to raise the browser window in front of the person's apps, and a capture
+ * never takes the person's focus. The package has no capture mode other
+ * than fromSurface: true, so there is no third step. value.capture names the
+ * dock side, each step's measured duration and outcome, and the total.
  */
-async function captureDevtools(
-  port: number,
-  frontId: string,
-  size: CaptureSize,
-  args: Args,
-  timeoutMs: number,
-  frameId?: string,
-): Promise<{ outcome: CaptureOutcome; unpainted: Unpainted | null }> {
-  const waitedMs = args.timeout === undefined ? Math.min(timeoutMs, DEVTOOLS_PAINT_PROBE_MS) : timeoutMs;
-  const [outcome, dock] = await Promise.all([captureCdpTarget(port, frontId, size, waitedMs, frameId), dockSideOf(port, frontId)]);
+async function captureDevtools(port: number, frontId: string, size: CaptureSize, args: Args, timeoutMs: number, frameId?: string): Promise<DevtoolsShot> {
+  const budgetMs = args.timeout === undefined ? Math.min(timeoutMs, DEVTOOLS_CAPTURE_BUDGET_MS) : timeoutMs;
+  const started = outcomeClock.now();
+  const dockSide = dockSideOf(port, frontId);
+  const steps: CaptureStep[] = [];
 
-  return { outcome, unpainted: !outcome.ok && outcome.timedOut ? { waitedMs, dock } : null };
+  const attempt = async (step: CaptureStepName, boundMs: number): Promise<CaptureOutcome> => {
+    const at = outcomeClock.now();
+    const outcome = await captureCdpTarget(port, frontId, size, boundMs, frameId);
+    steps.push({ step, ms: outcomeClock.now() - at, outcome: stepOutcome(outcome) });
+
+    return outcome;
+  };
+
+  let outcome = await attempt("capture", Math.min(budgetMs, FIRST_CAPTURE_MS));
+  const restMs = budgetMs - (outcomeClock.now() - started);
+  if (!outcome.ok && outcome.timedOut && restMs > 0) outcome = await attempt("capture-again", restMs);
+
+  const capture = { dockSide: await dockSide, steps, totalMs: outcomeClock.now() - started };
+
+  return { outcome, capture, unanswered: !outcome.ok && outcome.timedOut === true };
 }
 
-function dockWords(dock: string | null, waited: string): string {
-  if (dock === "undocked") return `DevTools is undocked into a window of its own, and Chrome did not paint that window within ${waited}: a window paints only while it is on screen, and one that is minimized, behind another app's window or on another macOS Space does not.`;
+function dockWords(dock: string | null): string {
+  if (dock === "undocked") return "DevTools, undocked in a window of its own,";
 
-  if (dock) return `DevTools is docked to the ${dock} of the inspected tab, so it paints only while that tab is the shown tab of a window on screen, and Chrome did not paint it within ${waited}: the tab is not the shown one, or its window is minimized, behind another app's window or on another macOS Space.`;
-
-  return `Chrome did not paint the DevTools window within ${waited}. DevTools paints only while it is on screen: docked, while the inspected tab is the shown tab of a window on screen; undocked, while its own window is on screen.`;
+  return dock ? `DevTools, docked to the ${dock} of the inspected tab,` : "DevTools, whose dock side did not answer,";
 }
 
-function devtoolsNotPainted(url: string, frontId: string, unpainted: Unpainted): string {
+function triesWords(capture: DevtoolsCapture): string {
+  const tries = capture.steps.map((s) => `${s.step === "capture" ? "a first try" : "a second try on a fresh connection"} of ${ruleDuration(s.ms, { sentence: true })}`);
+
+  return tries.join(", then ");
+}
+
+function devtoolsCaptureUnanswered(url: string, frontId: string, capture: DevtoolsCapture): string {
   const what = url.startsWith("devtools://") ? `the DevTools window (targetId ${frontId})` : `${url}, the DevTools panel inside the DevTools window (targetId ${frontId})`;
 
-  return refuse(
-    "devtools-not-painted",
-    "E_DEVTOOLS_NOT_PAINTED",
-    `No image of ${what} was made. ${dockWords(unpainted.dock, ruleDuration(unpainted.waitedMs, { sentence: true }))}`,
-    'extension_dom_snapshot {context: "devtools"} and extension_eval {context: "devtools"} read the panel without a picture. For a picture, show the inspected tab in a window on screen and call extension_screenshot again; this tool never brings a window forward and no tool docks or undocks DevTools.',
-  );
+  return envelope({
+    ok: false,
+    command: COMMAND,
+    status: "devtools-capture-unanswered",
+    error: {
+      code: "E_DEVTOOLS_CAPTURE_UNANSWERED",
+      message: `No image of ${what} was made: ${dockWords(capture.dockSide)} did not answer the capture within ${ruleDuration(capture.totalMs, { sentence: true })} (${triesWords(capture)}). Why a DevTools capture sometimes goes unanswered is not known; value.capture records each try.`,
+      retry: "safe",
+    },
+    value: { capture },
+    hint: 'extension_dom_snapshot {context: "devtools"} and extension_eval {context: "devtools"} read the panel without a picture. Calling extension_screenshot again, or with a longer timeout (spent in full on the tries), may capture it; no tool docks or undocks DevTools.',
+  });
 }
 
-function captureFailure(outcome: CaptureOutcome & { ok: false }, url: string, behindWindow?: BehindWindow): string {
+function captureFailure(outcome: CaptureOutcome & { ok: false }, url: string, behindWindow?: BehindWindow, value?: unknown): string {
   if (FRAME_NOT_ALONE.test(outcome.message)) return frameRefusal(url, "the browser refused to picture the frame on its own");
 
   const behind = behindWindow?.tried
@@ -453,6 +502,7 @@ function captureFailure(outcome: CaptureOutcome & { ok: false }, url: string, be
       : outcome.timedOut
       ? `The page did not paint within the budget.${behind}${whyNoPaint} This tool never brings a window forward; bring the page's tab forward yourself with extension_open {url, foreground: true} (it reloads the tab in place), or move the window onto the screen you are on, and retry; run the session headless (the default); or retry with a larger timeout, which is spent on the capture in full.`
       : "Confirm the session is ready (extension_wait) and the page is still open, then retry.",
+    value,
   );
 }
 
@@ -861,9 +911,9 @@ async function onChromium(args: Args, browser: string, asked: string, timeoutMs:
 
   if (isDevtoolsFront(target)) {
     const shot = await captureDevtools(resolved.port, target.targetId, args, args, timeoutMs);
-    if (shot.unpainted) return devtoolsNotPainted(target.url, target.targetId, shot.unpainted);
+    if (shot.unanswered) return devtoolsCaptureUnanswered(target.url, target.targetId, shot.capture);
 
-    return captured(args, browser, context, shot.outcome, target.url, "cdp", [warning], target.targetId, undefined, undefined, capturedIn);
+    return captured(args, browser, context, shot.outcome, target.url, "cdp", [warning], target.targetId, undefined, undefined, capturedIn, null, { capture: shot.capture });
   }
 
   const { outcome, behindWindow, hiddenTab, size } = await captureCdpPage(resolved.port, target.targetId, args, timeoutMs, session);

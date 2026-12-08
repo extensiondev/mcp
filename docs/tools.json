@@ -2503,7 +2503,7 @@
           "type": "\"page\" | \"popup\" | \"options\" | \"side-panel\" | \"devtools\" | \"newtab\" | \"history\" | \"bookmarks\"",
           "required": false,
           "default": "page",
-          "description": "page: the tab url picks; else that open surface (devtools: only while on screen)."
+          "description": "page: the tab url picks; else that open surface (devtools: retry if unanswered)."
         },
         {
           "name": "url",
