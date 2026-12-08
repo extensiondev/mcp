@@ -21,6 +21,7 @@ import {
   openNetworkStubs,
   parseStubRule,
   STUB_FAILS,
+  type InterceptionRefusal,
   type StubRequest,
   type StubRule,
   type StubSession,
@@ -114,10 +115,27 @@ function lostWarning(session: StubSession): string | null {
   return session.lost.length ? lostRequestsLine(session.lost) : null;
 }
 
-function enableWarning(session: StubSession): string | null {
-  if (session.enableErrors.length === 0) return null;
+const REFUSAL_EFFECT: Record<InterceptionRefusal["affects"], string> = {
+  extension: "it is an extension page or worker, so its requests are neither stubbed nor listed; reopen it (extension_open, or extension_reload for a background) to attach again",
+  "web-page": "it is a web page, so its requests, a content script's included, are neither stubbed nor listed; reload the tab to attach again",
+  none: "it is no tab, extension page or worker, so no request of the extension or of a web page is affected; this is said once",
+};
 
-  return `${session.enableErrors.length} target(s) refused interception (${session.enableErrors.slice(0, 3).join("; ")}); a request from one of those is neither stubbed nor listed.`;
+function refusalLine(entry: InterceptionRefusal): string {
+  const named = `${entry.type || "target"} ${entry.url || "with no url"}${entry.title && entry.title !== entry.url ? ` ("${entry.title}")` : ""}${entry.targetId ? ` (targetId ${entry.targetId})` : ""}`;
+
+  return `${named} refused interception (${entry.message}): ${REFUSAL_EFFECT[entry.affects]}`;
+}
+
+function enableWarning(session: StubSession): string | null {
+  const refusals = session.refusalsToSay();
+  const unanswered = session.unansweredToSay();
+  const lines = refusals.slice(0, 3).map(refusalLine);
+
+  if (refusals.length > 3) lines.push(`${refusals.length - 3} more target(s) refused the same way`);
+  if (unanswered.length) lines.push(`the browser refused the rule's answer for ${unanswered.length} request(s) (${unanswered.slice(0, 3).map((entry) => `${entry.url}: ${entry.message}`).join("; ")})`);
+
+  return lines.length ? `${lines.join(". ")}.` : null;
 }
 
 function rulesValue(session: StubSession | null): Record<string, unknown> {

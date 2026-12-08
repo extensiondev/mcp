@@ -44,6 +44,15 @@ export interface StubRequest {
 }
 
 
+export interface InterceptionRefusal {
+  targetId: string;
+  type: string;
+  url: string;
+  title: string;
+  message: string;
+  affects: "extension" | "web-page" | "none";
+}
+
 interface Recorded extends StubRequest {
   key: string;
   startedTs?: number;
@@ -77,13 +86,14 @@ function responseHeaders(rule: StubRule): Array<{ name: string; value: string }>
 export class StubSession {
   readonly rules: StubRule[] = [];
   readonly requests: Recorded[] = [];
-  readonly enableErrors: string[] = [];
+  private readonly unanswered: Array<{ url: string; message: string; said: boolean }> = [];
+  private readonly refusals = new Map<string, InterceptionRefusal & { said: boolean }>();
   readonly startedAt = Date.now();
   dropped = 0;
   private readonly lostRequests: LostRequest[] = [];
   private readonly usedIds = new Set<string>();
   private readonly holds = new Map<string, Set<() => void>>();
-  private readonly targets = new Map<string, { type: string; url: string }>();
+  private readonly targets = new Map<string, { targetId: string; type: string; url: string; title: string }>();
   private readonly byKey = new Map<string, Recorded>();
   private unsubscribe: (() => void) | null = null;
   private closed = false;
@@ -105,6 +115,47 @@ export class StubSession {
 
   get ids(): string[] {
     return [...this.usedIds];
+  }
+
+  /* @invariant A TARGET THAT REFUSED INTERCEPTION IS NAMED ONCE, BY TYPE, URL
+   * AND WHETHER IT CAN HIDE THE EXTENSION'S REQUESTS. Every network answer
+   * repeated "1 target(s) refused interception (other F5167515…: CDP command
+   * timed out)", with a session id for a name and no word on whether it
+   * mattered (ledger 1721). A refusal carries the target's type, url, title
+   * and targetId, and says whether it is an extension context, a web page or
+   * neither; one that hides no extension request is said on the first answer
+   * after it and never again, one that can hide them is said on every answer
+   * while its target lives. */
+  refusalsToSay(): InterceptionRefusal[] {
+    const due = [...this.refusals.values()].filter((refusal) => !refusal.said || refusal.affects !== "none");
+    for (const refusal of due) refusal.said = true;
+
+    return due.map(({ said: _said, ...refusal }) => refusal);
+  }
+
+  unansweredToSay(): Array<{ url: string; message: string }> {
+    const due = this.unanswered.filter((entry) => !entry.said);
+    for (const entry of due) entry.said = true;
+
+    return due.map(({ url, message }) => ({ url, message }));
+  }
+
+  private async refused(sessionId: string, error: unknown): Promise<void> {
+    if (this.refusals.has(sessionId)) return;
+
+    const target = this.targets.get(sessionId) ?? { targetId: "", type: "target", url: "", title: "" };
+    const entry = { ...target, message: error instanceof Error ? error.message : String(error), affects: "none" as InterceptionRefusal["affects"], said: false };
+    this.refusals.set(sessionId, entry);
+
+    if (!entry.url && entry.targetId) {
+      const read = (await this.link.sendCommand("Target.getTargetInfo", { targetId: entry.targetId }, undefined, SESSION_COMMAND_TIMEOUT_MS).catch(() => null)) as
+        | { targetInfo?: { url?: unknown; title?: unknown } }
+        | null;
+      if (typeof read?.targetInfo?.url === "string") entry.url = read.targetInfo.url;
+      if (typeof read?.targetInfo?.title === "string") entry.title = read.targetInfo.title;
+    }
+
+    entry.affects = /^chrome-extension:/i.test(entry.url) ? "extension" : /^(https?|file):/i.test(entry.url) ? "web-page" : "none";
   }
 
   private hold(rule: StubRule): Promise<boolean> {
@@ -165,7 +216,7 @@ export class StubSession {
     return patterns.map((urlPattern) => ({ urlPattern, requestStage: "Request" as const }));
   }
 
-  private async armFetch(sessionId: string, where: string): Promise<void> {
+  private async armFetch(sessionId: string): Promise<void> {
     try {
       if (this.rules.length) {
         await this.session(sessionId, "Fetch.enable", { patterns: this.fetchPatterns() });
@@ -173,21 +224,18 @@ export class StubSession {
         await this.session(sessionId, "Fetch.disable");
       }
     } catch (error) {
-      this.enableErrors.push(`${where}: ${error instanceof Error ? error.message : String(error)}`);
+      await this.refused(sessionId, error);
     }
   }
 
   private async arm(sessionId: string, waiting: boolean): Promise<void> {
-    const target = this.targets.get(sessionId);
-    const where = `${target?.type ?? "target"} ${target?.url || sessionId}`;
-
     try {
       await this.session(sessionId, "Network.enable");
     } catch (error) {
-      this.enableErrors.push(`${where}: ${error instanceof Error ? error.message : String(error)}`);
+      await this.refused(sessionId, error);
     }
 
-    await this.armFetch(sessionId, where);
+    await this.armFetch(sessionId);
 
     try {
       await this.session(sessionId, "Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
@@ -217,7 +265,7 @@ export class StubSession {
       key,
       url,
       method,
-      target: { ...target },
+      target: { type: target.type, url: target.url },
       ruleId,
       checked: this.rules.length > 0,
       at: Date.now() - this.startedAt,
@@ -246,7 +294,7 @@ export class StubSession {
       const attached = String(params.sessionId ?? "");
       if (!attached || this.targets.has(attached)) return;
 
-      this.targets.set(attached, { type: String(info.type ?? ""), url: String(info.url ?? "") });
+      this.targets.set(attached, { targetId: String(info.targetId ?? ""), type: String(info.type ?? ""), url: String(info.url ?? ""), title: String(info.title ?? "") });
       await this.arm(attached, params.waitingForDebugger === true);
 
       return;
@@ -254,6 +302,7 @@ export class StubSession {
 
     if (msg.method === "Target.detachedFromTarget") {
       this.targets.delete(String(params.sessionId ?? ""));
+      this.refusals.delete(String(params.sessionId ?? ""));
 
       return;
     }
@@ -262,7 +311,7 @@ export class StubSession {
       const info = (params.targetInfo ?? {}) as Record<string, unknown>;
 
       for (const target of this.targets.values()) {
-        if (target.url === "" && typeof info.url === "string") target.url = info.url;
+        if (target.targetId === info.targetId && typeof info.url === "string") target.url = info.url;
       }
 
       return;
@@ -355,7 +404,7 @@ export class StubSession {
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
 
-        if (!LOST_REQUEST.test(message)) this.enableErrors.push(`${url}: ${message}`);
+        if (!LOST_REQUEST.test(message)) this.unanswered.push({ url, message, said: false });
         else if (rule) this.markLost(key, url, rule);
       }
     }
@@ -407,8 +456,8 @@ export class StubSession {
   }
 
   private async rearm(): Promise<void> {
-    for (const [sessionId, target] of this.targets) {
-      await this.armFetch(sessionId, `${target.type} ${target.url || sessionId}`);
+    for (const sessionId of this.targets.keys()) {
+      await this.armFetch(sessionId);
     }
   }
 

@@ -263,14 +263,14 @@ describe("classifyRequests", () => {
     const result = classifyRequests(requests, { extensionIds: [ID], allow: ["allowed.com"] });
 
     expect(result.extensionRequests).toHaveLength(6);
-    expect(result.onMachine.map((request) => request.url)).toEqual([
+    expect(result.onMachine.map((entry) => entry.url)).toEqual([
       `chrome-extension://${ID}/model.json`,
       "ws://127.0.0.1:8081/reload",
       `blob:chrome-extension://${ID}/3f2a`,
     ]);
 
-    expect(result.allowed.map((request) => request.url)).toEqual(["https://cdn.allowed.com/weights.bin"]);
-    expect(result.outside.map((request) => request.url)).toEqual([
+    expect(result.allowed.map((entry) => entry.url)).toEqual(["https://cdn.allowed.com/weights.bin"]);
+    expect(result.outside.map((entry) => entry.url)).toEqual([
       "https://api.example.com/track",
       "https://telemetry.example.com/ping",
     ]);

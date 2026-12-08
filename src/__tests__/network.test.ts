@@ -415,6 +415,33 @@ describe("1556: a rule can slow a request, pass it through, or fail it with no r
   });
 });
 
+describe("1721: a target that refused interception is named once, with whether it hides the extension's requests", () => {
+  it("names type, url and targetId, says a browser-internal target affects nothing once, and repeats only an extension context", async () => {
+    link.sendCommand = async (method: string, params: Record<string, unknown> = {}, sessionId?: string) => {
+      link.sent.push({ method, params, ...(sessionId ? { sessionId } : {}) });
+
+      if ((method === "Network.enable" || method === "Fetch.enable") && (sessionId === "oth" || sessionId === "pop")) throw new Error(`CDP command timed out (2000ms): ${method}`);
+      if (method === "Target.getTargetInfo") return { targetInfo: { targetId: params.targetId, url: "", title: "" } };
+
+      return {};
+    };
+
+    await call({ action: "add", url: "https://api.example.com/*", status: 500 });
+    await attach("oth", "other", "");
+    await attach("pop", "page", "chrome-extension://abc/popup.html");
+
+    const first = (await call({ action: "requests" })).warnings.join(" ");
+    const second = (await call({ action: "requests" })).warnings.join(" ");
+
+    expect(first).toContain("other with no url (targetId t-oth) refused interception (CDP command timed out (2000ms): Network.enable): it is no tab, extension page or worker, so no request of the extension or of a web page is affected; this is said once");
+    expect(first).toContain("page chrome-extension://abc/popup.html (targetId t-pop) refused interception (CDP command timed out (2000ms): Network.enable): it is an extension page or worker, so its requests are neither stubbed nor listed");
+    expect(first.split("t-pop")).toHaveLength(2);
+    expect(first).not.toContain("target(s) refused interception");
+    expect(second).not.toContain("t-oth");
+    expect(second).toContain("t-pop");
+  });
+});
+
 describe("extension_network rules are session scoped", () => {
   it("clear disables Fetch on every context, drops the record, and list says none is live", async () => {
     await call({ action: "add", url: "https://api.example.com/*", status: 500 });
