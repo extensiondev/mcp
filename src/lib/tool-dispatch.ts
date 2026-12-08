@@ -17,7 +17,7 @@ import { withCallProgress } from "./call-progress";
 import { withCallWaits } from "./call-waits";
 import { clientRootsRequest } from "./client-roots";
 import { ENVELOPE_OUTPUT_SCHEMA, envelope } from "./envelope";
-import { appendWarnings } from "./envelope-warnings";
+import { appendWarningsInFence } from "./envelope-warnings";
 import { argumentFailure } from "./exec";
 import { kernelHook, registeredKernelHooks } from "./kernel-hooks";
 import { crashAnswerFields, watchCall } from "./server-crash-log";
@@ -164,16 +164,6 @@ export function listedToolEntry(tool: ListedTool): {
   return { name: tool.name, title, description: tool.description, inputSchema: tool.inputSchema, outputSchema: tool.outputSchema ?? ENVELOPE_OUTPUT_SCHEMA, annotations: { title, ...hints }, ...toolMeta(tool.name) };
 }
 
-function isFenced(text: string): boolean {
-  try {
-    const parsed = JSON.parse(text) as Record<string, unknown> | null;
-
-    return Boolean(parsed && typeof parsed === "object" && "untrustedEnd" in parsed);
-  } catch {
-    return false;
-  }
-}
-
 function movedSentence(call: RebuiltCall, served: (name: string) => boolean, schema: Record<string, unknown> | undefined): string | null {
   const renamed = TOOL_RENAMES[call.name];
 
@@ -195,7 +185,7 @@ function aliasNoted(frame: ToolFrame, call: RebuiltCall, served: (name: string) 
 
   let noted = false;
   const content = frame.content.map((part) => {
-    const text = isFenced(part.text) ? part.text : appendWarnings(part.text, [sentence]);
+    const text = appendWarningsInFence(part.text, [sentence]);
     noted = noted || text !== part.text;
 
     return { ...part, text };

@@ -49,11 +49,43 @@ export function storesActLacks(action: string, args: Args): string[] {
   return only ? namedStores(args).filter((store) => store !== only) : [];
 }
 
+const actionOf = (args: Args): string => (typeof args.action === "string" && args.action ? args.action : "submit");
+
+/* @invariant ON A SUBMIT, store NAMES THE STORE AS browsers DOES (ledger
+ * 1798). publish, review, connect and first-submission take store alone,
+ * and a submit that named one was refused "browsers is required" though the
+ * answer's link already pointed at that store. A submit that carries store
+ * and no browsers goes out with browsers set to that one store; one whose
+ * store and browsers name different stores is refused here, naming both,
+ * and nothing is sent.
+ */
+export function submitStoreArgs(command: string, args: Args): { args: Args } | { refused: string } {
+  const store = typeof args.store === "string" ? args.store.trim().toLowerCase() : "";
+
+  if ((command !== "extension_submit" && command !== SUBMIT_CHECK_TOOL) || actionOf(args) !== "submit" || !store) return { args };
+
+  const browsers = namedStores({ browsers: args.browsers });
+
+  if (!browsers.length) return { args: { ...args, browsers: [store] } };
+  if (browsers.length === 1 && browsers[0] === store) return { args };
+
+  const message = `store "${store}" and browsers ${JSON.stringify(browsers)} name different stores; pass browsers alone for several stores, or store alone for one. Nothing was sent.`;
+
+  return {
+    refused: envelope({
+      ok: false,
+      command,
+      status: "bad-request",
+      value: { action: "submit", store, browsers },
+      error: { code: "E_BAD_REQUEST", name: "SubmitInputError", message },
+      hint: message,
+    }),
+  };
+}
+
 const SHIPS = new Set<string>(SUBMIT_SHIP_ACTIONS);
 
 const READS = new Set<string>([...SUBMIT_READ_ACTIONS, ...SUBMIT_CONNECT_ACTIONS]);
-
-const actionOf = (args: Args): string => (typeof args.action === "string" && args.action ? args.action : "submit");
 
 export function submitShips(args: Args): boolean {
   if (typeof args.action === "string" && SHIPS.has(args.action)) return true;

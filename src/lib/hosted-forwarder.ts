@@ -41,6 +41,7 @@ import { WINDOW_BUILD_FIRST_STATUS, blockedRowsOf, blockedWindowStep, forgetWind
 import { chromeItemLive, listingFillable, workspaceConnectAnswer, type NextStep } from "./store-connection";
 import { forwardSubmitFacts, imagesTheLaneWants, labeledScreenshots, withProjectRoot, type ForwardFactsArgs, type WantedImage } from "./submit-facts-forward";
 import { clientProjectPathNote, clientHoldsNoFolder, storeMdSourceNote, withClientProjectPath } from "./submit-facts-local";
+import { submitStoreArgs } from "./submit-action-safety";
 import { DRY_RUN_PAGE_BLOCK, rehearsesSubmit, submitDryRunAnswer, withoutHeldDryRun } from "./submit-dry-run";
 import { withUploadFolderVerdict } from "./upload-folder";
 import { TOOL_POLICY } from "./tool-policy";
@@ -917,7 +918,10 @@ export async function forwardCall(command: string, given: Args, local: (args: Ar
   const rule = FORWARDED_TOOLS[command];
   if (!rule || forwardSession()) return local(given);
 
-  const asked = withClientProjectPath(command, given);
+  const stored = submitStoreArgs(command, withClientProjectPath(command, given));
+  if ("refused" in stored) return stored.refused;
+
+  const asked = stored.args;
   const held = await submitDryRunAnswer(command, asked, askingOnly());
   if (held) return held;
 
