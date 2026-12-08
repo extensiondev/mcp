@@ -145,6 +145,16 @@ describe("433: extension_open reloads a tab that already shows the url instead o
     expect(cdpTargets).toHaveLength(1);
   });
 
+  it("1720: reuses the tab showing chrome://version/ when the call names chrome://version without the slash", async () => {
+    cdpTargets = [{ id: "ver", type: "page", url: "chrome://version/", title: "About Version" }];
+
+    const result = JSON.parse(await open.handler({ projectPath: project(), url: "chrome://version", foreground: true }));
+
+    expect(result.value.openedNewTab).toBeUndefined();
+    expect(result.value).toMatchObject({ reused: true, target: { targetId: "ver" } });
+    expect(created).toEqual([]);
+  });
+
   it("opens a second tab only when newTab: true says so", async () => {
     cdpTargets = [{ id: "site", type: "page", url: SITE }];
 

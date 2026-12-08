@@ -221,11 +221,17 @@ async function browserRunsHeadless(
   }
 }
 
+/* @invariant chrome://version AND chrome://version/ ARE ONE DOCUMENT. A url
+ * on a scheme the URL parser does not know keeps an empty path, while Chrome
+ * reports the tab at the same address with "/", so the same-url reuse missed
+ * every chrome:// tab named without the slash and opened a second one
+ * (ledger 1720). An empty path under a host compares as "/". */
 function sameDocument(tabUrl: string, destination: string): boolean {
   const strip = (value: string) => {
     try {
       const parsed = new URL(value);
       parsed.hash = "";
+      if (parsed.host && parsed.pathname === "") parsed.pathname = "/";
 
       return parsed.href;
     } catch {
