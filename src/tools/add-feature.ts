@@ -17,6 +17,9 @@ import {
 } from "../lib/template-artifact-source";
 import { envelope } from "../lib/envelope";
 import { findProjectManifest, jsonReadFailure } from "../lib/manifest-path";
+import { bareManifestKey as bareKey, surfacePresence } from "../lib/surface-presence";
+
+import type { SurfacePresence } from "../lib/surface-presence";
 
 const COMMAND = "extension_feature_plan";
 
@@ -161,6 +164,40 @@ const manifestAdditions = (
     devtools_page: "devtools/index.html",
   },
 });
+
+function presentEnvelope(feature: string, framework: string, manifestRel: string, present: SurfacePresence): string {
+  const missing = present.files.filter((f) => !f.exists);
+  const keys = Object.keys(present.manifest).join(", ");
+  const more = feature === "content-script" ? " A second content script for other pages is a new content_scripts entry with its own matches and files, added by hand." : "";
+  const instructions = missing.length
+    ? [
+        `1. Create the file${missing.length === 1 ? "" : "s"} ${manifestRel} already names: ${missing.map((f) => f.path).join(", ")}`,
+        "2. Validate the manifest with extension_manifest_validate, then call extension_build: the build is what compiles the files just written",
+      ]
+    : [];
+
+  return envelope({
+    ok: true,
+    command: COMMAND,
+    status: missing.length ? "partly-present" : "already-present",
+    value: {
+      feature,
+      framework,
+      present,
+      manifestUpdates: {},
+      filesToCreate: missing.map((f) => ({ path: f.path, hint: `Named by ${keys} in ${manifestRel}`, exists: false })),
+      conflicts: [],
+      manifestConflicts: [],
+      manifestMerged: [],
+      manifestReadable: true,
+      instructions,
+    },
+    warnings: [],
+    hint: missing.length
+      ? `The project already declares this surface (${keys} in ${manifestRel}); only the ${missing.length} missing file${missing.length === 1 ? "" : "s"} above would be new, and the manifest stays as it is.${more}`
+      : `The project already has this surface: ${manifestRel} declares ${keys} and every file it names exists, so there is nothing to add. To change it, edit ${present.files.map((f) => f.path).join(", ")}.${more}`,
+  });
+}
 
 export async function handler(args: {
   projectPath: string;
@@ -314,8 +351,6 @@ export async function handler(args: {
     fs.existsSync(path.join(projectPath, f.path)),
   );
 
-  const bareKey = (key: string): string =>
-    key.replace(/^(chromium|chrome|firefox|gecko|safari|edge|opera|brave):/, "");
   let manifestKeys: string[] | null = null;
   let manifestUnreadable: string | undefined;
   let current: Record<string, unknown> = {};
@@ -329,6 +364,10 @@ export async function handler(args: {
   } catch (err) {
     manifestUnreadable = jsonReadFailure(err, manifestPath);
   }
+
+  const declared = manifestKeys ? surfacePresence(args.feature, current, srcDir, projectPath) : null;
+
+  if (declared) return presentEnvelope(args.feature, framework, manifestRel, declared);
 
   const merged: string[] = [];
 

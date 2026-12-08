@@ -255,15 +255,15 @@ describe("extension_feature_plan reads the manifest before saying safe", () => {
     return root;
   }
 
-  it("lists manifest keys the plan would replace, with or without a browser prefix", async () => {
+  it("reads a declared surface as present, with or without a browser prefix, and plans no replacement", async () => {
     const root = project(JSON.stringify({ background: { service_worker: "bg.js" }, "chromium:side_panel": { default_path: "a.html" } }));
     const bg = JSON.parse(await addFeature.handler({ projectPath: root, feature: "background" }));
-    expect(bg.status).toBe("planned-with-conflicts");
-    expect(bg.value.manifestConflicts).toEqual(["background"]);
-    expect(bg.hint).toBeUndefined();
-    expect(bg.warnings.join("\n")).toMatch(/already declares background/);
+    expect(bg.status).toBe("partly-present");
+    expect(bg.value.manifestUpdates).toEqual({});
+    expect(bg.value.filesToCreate.map((f: { path: string }) => f.path)).toEqual(["src/bg.js"]);
+    expect(bg.hint).toMatch(/already declares this surface \(background in src\/manifest\.json\)/);
     const side = JSON.parse(await addFeature.handler({ projectPath: root, feature: "sidebar", framework: "vanilla" }));
-    expect(side.value.manifestConflicts).toContain("chromium:side_panel");
+    expect(side.value.present.manifest).toEqual({ "chromium:side_panel": { default_path: "a.html" } });
   });
 
   it("stays safe when the manifest declares none of the plan's keys", async () => {

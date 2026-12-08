@@ -64,6 +64,56 @@ describe("list additions merge with the manifest's own values", () => {
   });
 });
 
+describe("a surface the project already has is reported, not planned again", () => {
+  const sampler = {
+    manifest_version: 3,
+    name: "x",
+    version: "1.0",
+    background: { "chromium:service_worker": "background.js", "firefox:scripts": ["background.js"] },
+    content_scripts: [{ matches: ["<all_urls>"], js: ["content/scripts.js"], css: ["content/styles.css"] }],
+    chrome_url_overrides: { newtab: "newtab/index.html" },
+    devtools_page: "devtools/index.html",
+  };
+
+  function withFiles(root: string, files: string[]): string {
+    for (const rel of files) {
+      fs.mkdirSync(path.dirname(path.join(root, "src", rel)), { recursive: true });
+      fs.writeFileSync(path.join(root, "src", rel), "");
+    }
+
+    return root;
+  }
+
+  it("answers already-present with nothing to add when the manifest and every file it names exist", async () => {
+    const root = withFiles(project(sampler), ["background.js", "content/scripts.js", "content/styles.css", "newtab/index.html", "devtools/index.html"]);
+
+    for (const feature of ["content-script", "devtools", "newtab", "background"]) {
+      const out = JSON.parse(await addFeature.handler({ projectPath: root, feature, framework: "vanilla" }));
+
+      expect(out.status, feature).toBe("already-present");
+      expect(out.value.instructions, feature).toEqual([]);
+      expect(out.value.filesToCreate, feature).toEqual([]);
+      expect(out.value.manifestUpdates, feature).toEqual({});
+      expect(out.hint, feature).toMatch(/already has this surface.*nothing to add/);
+    }
+
+    const content = JSON.parse(await addFeature.handler({ projectPath: root, feature: "content-script", framework: "vanilla" }));
+
+    expect(content.value.present.manifest.content_scripts).toHaveLength(1);
+    expect(content.value.present.files.map((f: { path: string }) => f.path)).toEqual(["src/content/scripts.js", "src/content/styles.css"]);
+  });
+
+  it("names only the missing file when the manifest declares the surface and one file is gone", async () => {
+    const root = withFiles(project(sampler), ["content/scripts.js"]);
+    const out = JSON.parse(await addFeature.handler({ projectPath: root, feature: "content-script", framework: "vanilla" }));
+
+    expect(out.status).toBe("partly-present");
+    expect(out.value.manifestUpdates).toEqual({});
+    expect(out.value.filesToCreate.map((f: { path: string }) => f.path)).toEqual(["src/content/styles.css"]);
+    expect(out.value.instructions[0]).toMatch(/^1\. Create the file src\/manifest\.json already names: src\/content\/styles\.css$/);
+  });
+});
+
 describe("the catalog is read for every surface", () => {
   it("references a devtools and an options template the catalog ships", async () => {
     const root = project({ manifest_version: 3, name: "x", version: "1.0" });
