@@ -321,7 +321,7 @@ describe("extension_auth login to every project of a workspace with projects: \"
     ["a project beside it", { workspace: "acme", projects: "*", project: "acme/alpha" }, "not both"],
     ["a string that is not the wildcard", { projects: "acme/alpha" }, '"*"'],
     ["a workspace beside a list", { workspace: "acme", projects: ["acme/alpha"] }, 'projects: "*"'],
-    ["a workspace with no projects", { workspace: "acme" }, 'projects: "*"'],
+    ["a workspace beside a project", { workspace: "acme", project: "acme/alpha" }, 'extension_auth_login {action: "login", workspace: "acme", projects: "*"}'],
   ])("refuses %s with no network call", async (_label, args, fragment) => {
     const { fn } = harness({});
     const out = await run({ action: "login", ...args });
@@ -330,6 +330,17 @@ describe("extension_auth login to every project of a workspace with projects: \"
     expect(out.status).toBe("bad-request");
     expect(out.error.message).toContain(fragment);
     expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("1787: a workspace with no projects signs in to every project of it and says so, with no second call", async () => {
+    const h = harness({});
+    const out = await run({ action: "login", workspace: "acme" });
+
+    expect(out.ok).toBe(true);
+    expect(out.status).toBe("authorization-pending");
+    expect(out.value).toMatchObject({ workspace: "acme", projects: "*" });
+    expect(out.warnings.join(" ")).toContain('workspace alone means projects: "*", so this login covers every project of acme.');
+    expect(h.to("/api/cli/device/code")[0]?.body).toEqual({ projects: "*", workspace: "acme", clientName: "extension-mcp" });
   });
 
   it("keeps a still-pending resume short and resumable with the same deviceCode", async () => {

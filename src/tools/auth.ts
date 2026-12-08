@@ -48,7 +48,7 @@ export const schema = {
       },
       workspace: {
         type: "string",
-        description: "login with projects: \"*\": the workspace.",
+        description: "login: every project of this workspace, as projects: \"*\".",
       },
       deviceCode: {
         type: "string",
@@ -148,17 +148,27 @@ export async function handler(args: {
     return listMisuse(`lifetime must be one of ${LOGIN_LIFETIMES.map((name) => `"${name}"`).join(", ")}; got ${JSON.stringify(args.lifetime)}. Leave it out for a login that lasts 7 days.`);
   }
 
-  const hasList = args.projects !== undefined && args.projects !== null;
-  const hasWorkspace = String(args.workspace ?? "").trim() !== "";
-  const wildcard = args.projects === WORKSPACE_WILDCARD;
+  const workspace = String(args.workspace ?? "").trim();
+  const hasWorkspace = workspace !== "";
+  const named = String(args.project ?? "").trim();
+  const impliedWildcard = action === "login" && hasWorkspace && (args.projects === undefined || args.projects === null) && !named;
+  const projects = impliedWildcard ? WORKSPACE_WILDCARD : args.projects;
+  const hasList = projects !== undefined && projects !== null;
+  const wildcard = projects === WORKSPACE_WILDCARD;
 
-  if (hasWorkspace && !wildcard) {
+  if (hasWorkspace && action === "login" && (Array.isArray(projects) || named)) {
     return listMisuse(
-      'workspace is a login input that goes with projects: "*" (every project of that workspace). To sign in to some of its projects, name them in projects instead.',
+      `Pass workspace or ${named ? "project" : "a projects list"}, not both. Every project of ${workspace}: extension_auth_login {action: "login", workspace: "${workspace}", projects: "*"}. Only some: extension_auth_login {action: "login", projects: ["${workspace}/<project>", ...]}.`,
     );
   }
 
-  if (typeof args.projects === "string" && !wildcard) {
+  if (hasWorkspace && !wildcard) {
+    return listMisuse(
+      'workspace is a login input that means projects: "*" (every project of that workspace). To sign in to some of its projects, name them in projects instead.',
+    );
+  }
+
+  if (typeof projects === "string" && !wildcard) {
     return listMisuse(
       `projects must be an array of '<workspace>/<project>' names, or the string "*" with workspace; got ${JSON.stringify(args.projects)}.`,
     );
@@ -175,24 +185,26 @@ export async function handler(args: {
   if (action === "logout") return clearLocalCredentials(args.project, args.api);
 
   if (action === "login" && hasList) {
-    if (String(args.project ?? "").trim()) {
+    if (named) {
       return listMisuse(
         "Pass either project (one login) or projects (one approval for several), not both.",
       );
     }
 
     if (wildcard) {
-      return loginToWorkspace({
+      const out = await loginToWorkspace({
         workspace: args.workspace,
         deviceCode: args.deviceCode,
         waitSeconds: args.waitSeconds,
         lifetime: lifetime ?? undefined,
         api: args.api,
       });
+
+      return impliedWildcard ? appendWarnings(out, [`workspace alone means projects: "*", so this login covers every project of ${workspace}.`]) : out;
     }
 
     return loginToProjects({
-      projects: args.projects,
+      projects,
       deviceCode: args.deviceCode,
       waitSeconds: args.waitSeconds,
       lifetime: lifetime ?? undefined,
@@ -201,7 +213,6 @@ export async function handler(args: {
   }
 
   if (action === "login") {
-    const named = String(args.project ?? "").trim();
     const projectPath = String(args.projectPath ?? "").trim();
     const atPath = !named && projectPath ? projectAtPath(projectPath, args.api) : null;
 

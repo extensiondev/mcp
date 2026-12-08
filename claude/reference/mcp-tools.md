@@ -66,7 +66,7 @@ Sign in to an extension.dev project (a code on the linked device page, then devi
 | `project` | string | no |  | '{workspace}/{project}', the slugs the console shows for the project. |
 | `projectPath` | string | no |  | login: the directory whose GitHub origin names the project. |
 | `projects` | array \| string | no |  | login: 1 to 20 existing projects of one workspace, at most 48 characters each, or "*" with workspace. |
-| `workspace` | string | no |  | login with projects: "*": the workspace. |
+| `workspace` | string | no |  | login: every project of this workspace, as projects: "*". |
 | `deviceCode` | string | no |  | login: resume token. |
 | `share` | boolean | no |  | login: a share sign-in, any account and no project, that only shares built dists; logout: clear it. |
 | `lifetime` | "hour" \| "day" \| "week" | no | `"week"` | login: how long it lasts. |

@@ -226,7 +226,7 @@
           "name": "workspace",
           "type": "string",
           "required": false,
-          "description": "login with projects: \"*\": the workspace."
+          "description": "login: every project of this workspace, as projects: \"*\"."
         },
         {
           "name": "deviceCode",
