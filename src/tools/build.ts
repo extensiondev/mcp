@@ -20,12 +20,17 @@ import {
   incompleteInstallHint,
   incompleteInstallMessage,
   installLeftRunningMessage,
+  installRefusalShape,
+  lockfileBytes,
+  lockfileChange,
+  lockfileSentence,
   installPidOf,
   installStillRunningMessage,
   installStoppedMessage,
   installerUnder,
   noteInstallStopped,
   pinnedEngineDownload,
+  repairPlan,
   repairedInstallNote,
   settleInstall,
   waitedForInstallNote,
@@ -33,6 +38,7 @@ import {
 import { compareVersions, outputJsonVerdict, refusedTheOutputFlag, resolvedEngineFacts } from "../lib/engine-version";
 import { engineUpgradeCommand, readProjectEngine, runEngineTooOld } from "../lib/project-engine-check";
 import { liveProjectSessions } from "../lib/session-browser";
+import { lockfileOf } from "../lib/workspace-member";
 import { readReadyContract } from "../lib/stop-ended";
 import { channelAwareBuildWarnings } from "../lib/amo-update-url";
 import { CARRIER_DIR_NAME, removeCarrier } from "../lib/carrier";
@@ -961,16 +967,22 @@ export async function handler(args: {
 
   if (install.state === "incomplete") {
     return incompleteInstallAnswer(browser, install.installRoot, install.command, install.output, start, warnings, {
+      ...installRefusalShape(install),
+      lockfile: install.lockfile,
       message: incompleteInstallMessage(install),
       hint: incompleteInstallHint(COMMAND, install),
     });
   }
 
   if (install.waitedOn) warnings.push(waitedForInstallNote(install.waitedOn, install.waitedMs));
-  if (install.repaired) warnings.push(repairedInstallNote(install.repaired));
+  if (install.repaired && !install.repaired.fresh) warnings.push(repairedInstallNote(install.repaired));
 
+  const freshInstall = install.repaired?.fresh ? install.repaired : null;
   const modulesDir = path.join(engineProjectRoot(args.projectPath), "node_modules");
   const modulesBefore = fs.existsSync(modulesDir);
+  const enginePlan = modulesBefore ? null : repairPlan(engineProjectRoot(args.projectPath));
+  const engineLockfile = (): string | null => (enginePlan && enginePlan.manager !== "deno" ? lockfileOf(enginePlan.cwd, enginePlan.manager) : null);
+  const engineLockBefore = lockfileBytes(engineLockfile());
   const engineBefore = readProjectEngine(args.projectPath)?.version ?? null;
   const downloading = pinnedEngineDownload(args.projectPath);
   let leftDownloading: string | null = null;
@@ -1063,10 +1075,14 @@ export async function handler(args: {
       browser,
       args.projectPath,
     );
-    const dependenciesInstalled = !modulesBefore && fs.existsSync(modulesDir);
-    const dependenciesNote = dependenciesInstalled
-      ? ` The engine installed the project's dependencies first (${path.dirname(modulesDir)} had no node_modules), which is most of this build's ${ruleDuration(duration, { sentence: true })}; the next build skips that.`
-      : "";
+    const engineInstalled = !modulesBefore && fs.existsSync(modulesDir);
+    const dependenciesInstalled = engineInstalled || freshInstall !== null;
+    const engineCommand = enginePlan ? `${enginePlan.manager} ${(enginePlan.args ?? ["install"]).join(" ")}` : "";
+    const dependenciesNote = freshInstall
+      ? ` ${repairedInstallNote(freshInstall)}`
+      : engineInstalled
+        ? ` The engine installed the project's dependencies first with ${engineCommand} (${path.dirname(modulesDir)} had no node_modules), which is most of this build's ${ruleDuration(duration, { sentence: true })}; the next build skips that.${lockfileSentence(lockfileChange(engineLockfile(), engineLockBefore))}`
+        : "";
     const isValidatorDeclarationLine = (line: string): boolean =>
       line.includes("no browser_specific_settings.gecko.data_collection_permissions");
     const isEngineDeclarationLine = (line: string): boolean =>
@@ -1292,7 +1308,7 @@ export async function handler(args: {
         ...(duplicates.length ? { duplicateFiles: duplicates } : {}),
         ...(addonLint.value ? { addonLint: addonLint.value } : {}),
         ...(toolchain ? { toolchain } : {}),
-        ...(dependenciesInstalled ? { dependenciesInstalled } : {}),
+        ...(dependenciesInstalled ? { dependenciesInstalled, installCommand: freshInstall ? freshInstall.command : engineCommand } : {}),
         ...(engineRefusedJsonOutput ? { engineRejectedJsonOutput: true } : {}),
         ...(entrypoints.length ? { entrypoints } : {}),
         ...(risks.length ? { reviewRisks: risks } : {}),
@@ -1500,19 +1516,19 @@ function incompleteInstallAnswer(
   output: string,
   start: number,
   warnings: string[],
-  said: { message: string; hint: string },
+  said: { message: string; hint: string; status?: string; name?: string; retry?: "safe" | "no"; lockfile?: string | null },
 ): string {
   return envelope({
     ok: false,
     command: COMMAND,
-    status: "install-incomplete",
+    status: said.status ?? "install-incomplete",
     error: {
       code: "E_BUILD_FAILED",
-      name: "InstallIncomplete",
+      name: said.name ?? "InstallIncomplete",
       message: said.message,
-      retry: "safe",
+      retry: said.retry ?? "safe",
     },
-    value: { browser, duration: Date.now() - start, installRoot: root, ...(ran ? { installCommand: ran } : {}), ...(output ? { output } : {}) },
+    value: { browser, duration: Date.now() - start, installRoot: root, ...(ran ? { installCommand: ran } : {}), ...(said.lockfile ? { lockfile: said.lockfile } : {}), ...(output ? { output } : {}) },
     warnings,
     hint: said.hint,
   });

@@ -21,7 +21,8 @@ import { sessionStateDir } from "./process-manager";
 import { liveProjectSessions } from "./session-browser";
 import { engineProjectRoot, readyContractPath } from "./session-paths";
 import { modulesMissing, startingSession } from "./session-starting";
-import { findWorkspaceMember, isWorkspaceOrRepositoryRoot, lockfileManager, pinnedManager } from "./workspace-member";
+import { shellPath } from "./shell-words";
+import { findWorkspaceMember, isWorkspaceOrRepositoryRoot, lockfileManager, lockfileOf, pinnedManager, type PackageManager } from "./workspace-member";
 import { reportProgress } from "./call-progress";
 import { ruleDuration } from "./time-rule";
 
@@ -474,13 +475,44 @@ export function incompleteInstall(projectPath: string): IncompleteInstall | null
  * first version read the lockfile of the one folder it was given and fell
  * back to npm: in a pnpm workspace member that is npm install, which fails
  * on "workspace:" or writes a package-lock.json and a nested tree into the
- * member, on every call. Yarn and Deno are named for the person to run, as
- * is a package manager that is not on the PATH this server runs with.
+ * member, on every call. Deno, and Yarn with no yarn.lock, are named for
+ * the person to run, as is a package manager that is not on the PATH this
+ * server runs with.
+ *
+ * AN INSTALL THIS SERVER RUNS NEVER REWRITES A LOCKFILE, AND A PROJECT WITH
+ * ONE IS INSTALLED BY THIS SERVER, NOT BY THE ENGINE (ledger 1758). The
+ * engine's own install is a plain install, which on 2026-12-08 rewrote a
+ * maintainer's tracked package-lock.json ("extension": "*" became "latest")
+ * while the build answered only that it installed the dependencies. So when
+ * the project has no node_modules and its manager's lockfile is there, this
+ * server installs first with the frozen form (npm ci, pnpm install
+ * --frozen-lockfile, yarn install --immutable or --frozen-lockfile on Yarn 1,
+ * bun install --frozen-lockfile) and the engine finds the tree in place. A
+ * lockfile out of step with package.json is refused with the install that
+ * updates it, never installed past; the lockfile bytes are compared before
+ * and after, and every answer names the command and any lockfile it created
+ * or changed.
  */
 export interface RepairPlan {
   cwd: string;
-  manager: string;
+  manager: PackageManager | "deno";
   args: string[] | null;
+  env?: Record<string, string>;
+  lockfile: string | null;
+}
+
+const YARN_SCRIPTS_OFF = { YARN_ENABLE_SCRIPTS: "false", npm_config_ignore_scripts: "true" };
+
+function yarnBerry(cwd: string, lockfile: string): boolean {
+  if (fs.existsSync(path.join(cwd, ".yarnrc.yml"))) return true;
+
+  try {
+    const pinned = /^yarn@(\d+)/.exec(String((JSON.parse(fs.readFileSync(path.join(cwd, "package.json"), "utf8")) as { packageManager?: unknown }).packageManager ?? "").trim());
+    if (pinned) return Number(pinned[1]) >= 2;
+  } catch {
+  }
+
+  return /^__metadata:/m.test(readText(lockfile) ?? "");
 }
 
 function installsWithDeno(root: string): boolean {
@@ -501,14 +533,54 @@ export function repairPlan(projectRoot: string): RepairPlan {
   const member = findWorkspaceMember(projectRoot);
   const manager = member?.manager ?? lockfileManager(projectRoot) ?? pinnedManager(projectRoot) ?? (installsWithDeno(projectRoot) ? "deno" : "npm");
   const cwd = member?.root ?? projectRoot;
+  const lockfile = manager === "deno" ? null : lockfileOf(cwd, manager);
 
-  if (manager === "yarn" || manager === "deno") return { cwd, manager, args: null };
-  if (manager !== "pnpm") return { cwd, manager, args: ["install", "--ignore-scripts"] };
-  if (member) return { cwd, manager, args: ["install", "--ignore-scripts", "--filter", `{${member.relativeDir}}...`] };
+  if (manager === "deno") return { cwd, manager, args: null, lockfile };
+  if (manager === "yarn") return lockfile ? { cwd, manager, args: ["install", yarnBerry(cwd, lockfile) ? "--immutable" : "--frozen-lockfile"], env: YARN_SCRIPTS_OFF, lockfile } : { cwd, manager, args: null, lockfile };
+  if (manager === "npm") return { cwd, manager, args: [lockfile ? "ci" : "install", "--ignore-scripts"], lockfile };
+
+  const frozen = lockfile ? ["--frozen-lockfile"] : [];
+
+  if (manager !== "pnpm") return { cwd, manager, args: ["install", ...frozen, "--ignore-scripts"], lockfile };
+  if (member) return { cwd, manager, args: ["install", ...frozen, "--ignore-scripts", "--filter", `{${member.relativeDir}}...`], lockfile };
 
   const ownWorkspace = fs.existsSync(path.join(projectRoot, "pnpm-workspace.yaml")) || namesWorkspaceProtocol(projectRoot);
 
-  return { cwd, manager, args: ["install", "--ignore-scripts", ...(ownWorkspace ? [] : ["--ignore-workspace"])] };
+  return { cwd, manager, args: ["install", ...frozen, "--ignore-scripts", ...(ownWorkspace ? [] : ["--ignore-workspace"])], lockfile };
+}
+
+const LOCKFILE_OUT_OF_STEP =
+  /are in sync|from lock ?file|lock file's|ERR_PNPM_OUTDATED_LOCKFILE|not up to date with|lockfile needs to be updated|YN0028|lockfile would have been modified|lockfile had changes, but lockfile is frozen/i;
+
+export function lockfileOutOfStep(output: string): boolean {
+  return LOCKFILE_OUT_OF_STEP.test(output);
+}
+
+export function lockfileBytes(file: string | null): Buffer | null {
+  return file ? readBytes(file) : null;
+}
+
+function readBytes(file: string): Buffer | null {
+  try {
+    return fs.readFileSync(file);
+  } catch {
+    return null;
+  }
+}
+
+export interface LockfileChange {
+  path: string;
+  state: "unchanged" | "created" | "changed" | "deleted";
+}
+
+export function lockfileChange(file: string | null, before: Buffer | null): LockfileChange | null {
+  if (!file) return null;
+
+  const after = readBytes(file);
+  if (!after) return before ? { path: file, state: "deleted" } : null;
+  if (!before) return { path: file, state: "created" };
+
+  return { path: file, state: before.equals(after) ? "unchanged" : "changed" };
 }
 
 export interface InstallTurnOutcome {
@@ -552,6 +624,8 @@ export interface InstallRepair {
   ranIn: string;
   command: string;
   tookMs: number;
+  fresh: boolean;
+  lockfile: LockfileChange | null;
 }
 
 export interface InstallRefusal {
@@ -560,7 +634,9 @@ export interface InstallRefusal {
   byHand: string;
   command: string | null;
   output: string;
-  reason: "failed" | "not-rerun" | "manager-missing" | "unlinked";
+  reason: "failed" | "not-rerun" | "manager-missing" | "unlinked" | "lockfile-out-of-step";
+  fresh: boolean;
+  lockfile: string | null;
 }
 
 export type SettledInstall =
@@ -585,15 +661,20 @@ export async function settleInstall(
     repaired,
   });
 
-  if (!incomplete || !outcome.turn) return clear(outcome.turn, null);
+  if (!outcome.turn) return clear(null, null);
 
   const { turn } = outcome;
   const plan = repairPlan(engineProjectRoot(projectPath));
+  const fresh = !incomplete && plan.lockfile !== null && plan.args !== null;
 
-  const refusal = (reason: InstallRefusal["reason"], command: string | null, output: string, root = incomplete.root): SettledInstall => {
+  if (!incomplete && !fresh) return clear(turn, null);
+
+  const root = incomplete?.root ?? engineProjectRoot(projectPath);
+
+  const refusal = (reason: InstallRefusal["reason"], command: string | null, output: string, at = root): SettledInstall => {
     turn.release();
 
-    return { state: "incomplete", root, installRoot: plan.cwd, byHand: `${plan.manager} install`, command, output, reason };
+    return { state: "incomplete", root: at, installRoot: plan.cwd, byHand: `${plan.manager} install`, command, output, reason, fresh, lockfile: plan.lockfile };
   };
 
   if (!plan.args) {
@@ -604,6 +685,7 @@ export async function settleInstall(
 
   const began = Date.now();
   const said = `${plan.manager} ${plan.args.join(" ")}`;
+  const lockBefore = plan.lockfile ? readBytes(plan.lockfile) : null;
   let result: Awaited<ReturnType<typeof runPackageInstall>>;
 
   reportProgress(`Installing the project's dependencies (${said})`);
@@ -613,6 +695,7 @@ export async function settleInstall(
       cwd: plan.cwd,
       timeoutMs: budgets.repairMs,
       onSpawn: (pid) => turn.join(pid, "installer"),
+      ...(plan.env ? { env: plan.env } : {}),
     });
   } catch (err) {
     turn.release();
@@ -634,7 +717,7 @@ export async function settleInstall(
   }
 
   if (result.code === 0) fs.rmSync(installStoppedPath(projectPath), { force: true });
-  if (result.code !== 0) return refusal("failed", said, result.output.trim().slice(-2000));
+  if (result.code !== 0) return refusal(plan.lockfile && lockfileOutOfStep(result.output) ? "lockfile-out-of-step" : "failed", said, result.output.trim().slice(-2000));
 
   const still = incompleteInstall(projectPath);
 
@@ -644,7 +727,14 @@ export async function settleInstall(
     return refusal("unlinked", said, result.output.trim().slice(-2000), still.root);
   }
 
-  const repaired = { root: incomplete.root, ranIn: plan.cwd, command: said, tookMs: Date.now() - began };
+  const repaired = {
+    root,
+    ranIn: plan.cwd,
+    command: said,
+    tookMs: Date.now() - began,
+    fresh,
+    lockfile: lockfileChange(plan.lockfile ?? (plan.manager === "deno" ? null : lockfileOf(plan.cwd, plan.manager)), lockBefore),
+  };
 
   if (modulesMissing(projectPath)) return clear(turn, repaired);
 
@@ -716,12 +806,38 @@ function ranWhere(root: string, ranIn: string): string {
   return ranIn === root ? "there" : `in ${ranIn}`;
 }
 
+export function lockfileSentence(change: LockfileChange | null, by = "That install"): string {
+  if (!change || change.state === "unchanged") return "";
+
+  if (change.state === "created") return ` ${by} created ${change.path}, which was not there before: commit it or delete it.`;
+  if (change.state === "deleted") return ` ${by} deleted ${change.path}: restore it before committing.`;
+
+  return ` ${by} changed ${change.path}, a tracked file: review that change before committing it.`;
+}
+
 export function repairedInstallNote(repair: InstallRepair, did = "building"): string {
-  return `node_modules under ${repair.root} was left incomplete by an install that did not finish (the extension package was there with no binary linked, or this server had stopped an engine in the middle of installing), so this call ran ${repair.command} ${ranWhere(repair.root, repair.ranIn)} first (${seconds(repair.tookMs)}) before ${did}.`;
+  if (repair.fresh) {
+    const name = repair.lockfile ? path.basename(repair.lockfile.path) : "the lockfile";
+    const kept = repair.lockfile?.state === "unchanged" ? ` ${name} is unchanged.` : lockfileSentence(repair.lockfile);
+
+    return `${repair.root} had no node_modules, so this call installed the project's dependencies with ${repair.command} ${ranWhere(repair.root, repair.ranIn)} first (${seconds(repair.tookMs)}) before ${did}, exactly as ${name} records them.${kept}`;
+  }
+
+  return `node_modules under ${repair.root} was left incomplete by an install that did not finish (the extension package was there with no binary linked, or this server had stopped an engine in the middle of installing), so this call ran ${repair.command} ${ranWhere(repair.root, repair.ranIn)} first (${seconds(repair.tookMs)}) before ${did}.${lockfileSentence(repair.lockfile)}`;
+}
+
+export function installRefusalShape(refusal: InstallRefusal): { status: string; name: string; retry: "safe" | "no" } {
+  return refusal.reason === "lockfile-out-of-step"
+    ? { status: "lockfile-out-of-step", name: "LockfileOutOfStep", retry: "no" }
+    : { status: "install-incomplete", name: "InstallIncomplete", retry: "safe" };
 }
 
 export function incompleteInstallMessage(refusal: InstallRefusal, nothing = "Nothing was built"): string {
-  const found = `${nothing}: node_modules under ${refusal.root} is incomplete (an install did not finish)`;
+  const found = refusal.fresh ? `${nothing}: ${refusal.root} has no node_modules` : `${nothing}: node_modules under ${refusal.root} is incomplete (an install did not finish)`;
+
+  if (refusal.reason === "lockfile-out-of-step" && refusal.lockfile) {
+    return `${nothing}: ${refusal.lockfile} is out of step with package.json, so ${refusal.command}, which installs only what the lockfile records, refused to install. This server did not change ${path.basename(refusal.lockfile)}.`;
+  }
 
   if (refusal.reason === "unlinked") {
     return `${nothing}: ${refusal.command} completed in ${refusal.installRoot} and still linked no extension binary under ${path.join(refusal.root, "node_modules", ".bin")}.`;
@@ -730,10 +846,18 @@ export function incompleteInstallMessage(refusal: InstallRefusal, nothing = "Not
   if (refusal.reason === "manager-missing") return `${found}, and ${refusal.byHand.split(" ")[0]}, which installs this project, is not on the PATH this server runs with.`;
   if (refusal.reason === "not-rerun") return `${found}, and this server does not rerun this project's package manager itself.`;
 
+  if (refusal.fresh) return `${found}, and ${refusal.command}, which this call ran ${ranWhere(refusal.root, refusal.installRoot)} to install them, failed.`;
+
   return `${found}, and ${refusal.command}, which this call ran ${ranWhere(refusal.root, refusal.installRoot)} to repair it, did not complete it.`;
 }
 
 export function incompleteInstallHint(command: string, refusal: InstallRefusal, then = "builds"): string {
+  if (refusal.reason === "lockfile-out-of-step" && refusal.lockfile) {
+    const name = path.basename(refusal.lockfile);
+
+    return `Run \`(cd ${shellPath(refusal.installRoot)} && ${refusal.byHand})\` to bring ${name} in step with package.json, review the ${name} change before committing it, then call ${command} again. This server installs only from the lockfile as it is and never rewrites it. This is not a compile error.`;
+  }
+
   if (refusal.reason === "unlinked") {
     return `Call ${command} again with the same arguments: it does not rerun the install, and ${then} with this server's pinned engine instead of the project's own. A package manager set not to link binaries (bin-links=false in .npmrc) leaves node_modules this way.`;
   }
@@ -786,14 +910,14 @@ export async function sessionInstallGate(command: string, projectPath: string): 
       refusal: envelope({
         ok: false,
         command,
-        status: "install-incomplete",
+        status: installRefusalShape(install).status,
         error: {
           code: "E_CLI",
-          name: "InstallIncomplete",
+          name: installRefusalShape(install).name,
           message: incompleteInstallMessage(install, "No session was started"),
-          retry: "safe",
+          retry: installRefusalShape(install).retry,
         },
-        value: { started: false, installRoot: install.installRoot, ...(install.command ? { installCommand: install.command } : {}), ...(install.output ? { output: install.output } : {}) },
+        value: { started: false, installRoot: install.installRoot, ...(install.command ? { installCommand: install.command } : {}), ...(install.lockfile ? { lockfile: install.lockfile } : {}), ...(install.output ? { output: install.output } : {}) },
         hint: incompleteInstallHint(command, install, "starts the session"),
       }),
     };

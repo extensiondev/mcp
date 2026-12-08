@@ -16,7 +16,7 @@ let cliResultOverride: { code: number; stdout: string; stderr: string } | null =
 let onCli: ((args: string[]) => void) | null = null;
 let whileCliRuns: ((args: string[]) => Promise<void>) | null = null;
 let cliWithOptions: ((args: string[], options: { leaveRunning?: (pid: number) => boolean }) => Promise<unknown>) | null = null;
-const installCalls: Array<{ command: string; args: string[]; cwd: string }> = [];
+const installCalls: Array<{ command: string; args: string[]; cwd: string; env?: Record<string, string> }> = [];
 let installResult: { code: number | null; timedOut: boolean; leftRunningPid?: number; notFound?: boolean; output: string } | null = null;
 let installLinks: ((cwd: string) => string | null) | null = null;
 let skipDist = false;
@@ -31,8 +31,8 @@ vi.mock("../lib/exec", async (importOriginal) => {
 
       return actual.spawnExtensionCli(...call);
     },
-    runPackageInstall: async (command: string, args: string[], options: { cwd: string }) => {
-      installCalls.push({ command, args, cwd: options.cwd });
+    runPackageInstall: async (command: string, args: string[], options: { cwd: string; env?: Record<string, string> }) => {
+      installCalls.push({ command, args, cwd: options.cwd, ...(options.env ? { env: options.env } : {}) });
       if (installResult) return installResult;
 
       const linked = installLinks ? installLinks(options.cwd) : path.join(options.cwd, "node_modules", ".bin");
@@ -159,8 +159,24 @@ describe("extension_build says when the engine installed the project's dependenc
 
     expect(result.ok).toBe(true);
     expect(result.value.dependenciesInstalled).toBe(true);
-    expect(result.hint).toContain(`The engine installed the project's dependencies first (${dir} had no node_modules)`);
+    expect(result.hint).toContain(`The engine installed the project's dependencies first with npm install --ignore-scripts (${dir} had no node_modules)`);
     expect(result.hint).toContain("the next build skips that");
+    expect(result.value.installCommand).toBe("npm install --ignore-scripts");
+    expect(result.hint).not.toContain("package-lock.json");
+  });
+
+  it("names the lockfile the engine's install created on a project that had none", async () => {
+    const dir = withPackageJson();
+
+    onCli = () => {
+      fs.mkdirSync(path.join(dir, "node_modules"), { recursive: true });
+      fs.writeFileSync(path.join(dir, "package-lock.json"), "{}");
+    };
+
+    const result = JSON.parse(await build.handler({ projectPath: dir }));
+
+    expect(installCalls).toEqual([]);
+    expect(result.hint).toContain(`That install created ${path.join(dir, "package-lock.json")}, which was not there before: commit it or delete it.`);
   });
 
   it("says nothing when node_modules was already there, or when none was written", async () => {
@@ -1332,7 +1348,7 @@ describe("948: a folder an install left incomplete is repaired under the record,
   });
 
   it("names the install to run when the lockfile belongs to a package manager this server does not rerun", async () => {
-    const dir = halfInstalled("yarn.lock");
+    const dir = halfInstalled("deno.lock");
 
     const result = JSON.parse(await build.handler({ projectPath: dir }));
 
@@ -1343,7 +1359,7 @@ describe("948: a folder an install left incomplete is repaired under the record,
       `Nothing was built: node_modules under ${dir} is incomplete (an install did not finish), and this server does not rerun this project's package manager itself.`,
     );
 
-    expect(result.hint).toBe(`Run yarn install in ${dir}, then call extension_build again. This is not a compile error.`);
+    expect(result.hint).toBe(`Run deno install in ${dir}, then call extension_build again. This is not a compile error.`);
   });
 
   function workspace(files: Record<string, string>): { root: string; member: string } {
@@ -1367,7 +1383,7 @@ describe("948: a folder an install left incomplete is repaired under the record,
       (): { dir: string; call: object } => {
         const { root, member } = workspace({ "pnpm-workspace.yaml": "packages:\n  - packages/*\n", "pnpm-lock.yaml": "" });
 
-        return { dir: member, call: { command: "pnpm", args: ["install", "--ignore-scripts", "--filter", "{packages/ext}..."], cwd: root } };
+        return { dir: member, call: { command: "pnpm", args: ["install", "--frozen-lockfile", "--ignore-scripts", "--filter", "{packages/ext}..."], cwd: root } };
       },
     ],
     [
@@ -1375,7 +1391,7 @@ describe("948: a folder an install left incomplete is repaired under the record,
       (): { dir: string; call: object } => {
         const { root, member } = workspace({ "package.json": JSON.stringify({ name: "root", workspaces: ["packages/*"] }), "package-lock.json": "{}" });
 
-        return { dir: member, call: { command: "npm", args: ["install", "--ignore-scripts"], cwd: root } };
+        return { dir: member, call: { command: "npm", args: ["ci", "--ignore-scripts"], cwd: root } };
       },
     ],
     [
@@ -1397,15 +1413,14 @@ describe("948: a folder an install left incomplete is repaired under the record,
     expect(result.status).toBe("built");
   });
 
-  it("runs no npm inside a yarn workspace member, and names the install to run at the workspace root", async () => {
+  it("runs no npm inside a yarn workspace member: Yarn installs it from the workspace root, frozen to yarn.lock", async () => {
     const { root, member } = workspace({ "package.json": JSON.stringify({ name: "root", workspaces: { packages: ["packages/*"] } }), "yarn.lock": "" });
+    installLinks = () => path.join(member, "node_modules", ".bin");
 
     const result = JSON.parse(await build.handler({ projectPath: member }));
 
-    expect(installCalls).toEqual([]);
-    expect(result).toMatchObject({ ok: false, status: "install-incomplete" });
-    expect(result.value.installRoot).toBe(root);
-    expect(result.hint).toBe(`Run yarn install in ${root}, then call extension_build again. This is not a compile error.`);
+    expect(installCalls).toEqual([{ command: "yarn", args: ["install", "--frozen-lockfile"], cwd: root, env: { YARN_ENABLE_SCRIPTS: "false", npm_config_ignore_scripts: "true" } }]);
+    expect(result.status).toBe("built");
   });
 
   it.skipIf(process.platform === "win32")("names the install to run by hand when the project's package manager is not on the PATH", async () => {
@@ -1526,5 +1541,106 @@ describe("948: a folder an install left incomplete is repaired under the record,
 
     expect(installCalls).toHaveLength(1);
     expect(next.status).toBe("built");
+  });
+});
+
+describe("1758: a project with a lockfile is installed from it as it is, and the answer names the command and any lockfile it touched", () => {
+  const LOCK = '{"name":"fresh","lockfileVersion":3,"packages":{"":{"devDependencies":{"extension":"*"}}}}';
+
+  function freshClone(lockfile = "package-lock.json", text = LOCK, extra: Record<string, unknown> = {}): string {
+    const dir = project({ manifest_version: 3, name: "Fresh", version: "1.0.0" });
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "fresh", ...extra, devDependencies: { extension: "latest" } }));
+    fs.writeFileSync(path.join(dir, lockfile), text);
+
+    return dir;
+  }
+
+  it("installs a fresh npm clone with npm ci before the engine runs, and says the lockfile is unchanged", async () => {
+    const dir = freshClone();
+    let installedBeforeEngine = false;
+
+    onCli = () => {
+      installedBeforeEngine = installCalls.length === 1;
+    };
+
+    const result = JSON.parse(await build.handler({ projectPath: dir }));
+
+    expect(installCalls).toEqual([{ command: "npm", args: ["ci", "--ignore-scripts"], cwd: dir }]);
+    expect(installedBeforeEngine).toBe(true);
+    expect(result.status).toBe("built");
+    expect(result.value).toMatchObject({ dependenciesInstalled: true, installCommand: "npm ci --ignore-scripts" });
+    expect(result.hint.replace(/\((?:under 1s|\d+[dhms](?: \d+[hms])?)\)/, "(T)")).toContain(
+      `${dir} had no node_modules, so this call installed the project's dependencies with npm ci --ignore-scripts there first (T) before building, exactly as package-lock.json records them. package-lock.json is unchanged.`,
+    );
+
+    expect(result.hint).not.toContain("The engine installed");
+    expect(fs.readFileSync(path.join(dir, "package-lock.json"), "utf8")).toBe(LOCK);
+    expect(fs.existsSync(installRecordPath(dir))).toBe(false);
+  });
+
+  it("refuses a lockfile out of step with package.json, names the install that updates it, and never installs past it", async () => {
+    const dir = freshClone();
+    installResult = {
+      code: 1,
+      timedOut: false,
+      output: "npm error `npm ci` can only install packages when your package.json and package-lock.json or npm-shrinkwrap.json are in sync. Please update your lock file with `npm install` before continuing.",
+    };
+
+    const result = JSON.parse(await build.handler({ projectPath: dir }));
+
+    expect(installCalls).toEqual([{ command: "npm", args: ["ci", "--ignore-scripts"], cwd: dir }]);
+    expect(cliCalls).toEqual([]);
+    expect(result).toMatchObject({ ok: false, status: "lockfile-out-of-step" });
+    expect(result.error).toMatchObject({ code: "E_BUILD_FAILED", name: "LockfileOutOfStep", retry: "no" });
+    expect(result.error.message).toBe(
+      `Nothing was built: ${path.join(dir, "package-lock.json")} is out of step with package.json, so npm ci --ignore-scripts, which installs only what the lockfile records, refused to install. This server did not change package-lock.json.`,
+    );
+
+    expect(result.hint).toBe(
+      `Run \`(cd ${dir} && npm install)\` to bring package-lock.json in step with package.json, review the package-lock.json change before committing it, then call extension_build again. This server installs only from the lockfile as it is and never rewrites it. This is not a compile error.`,
+    );
+
+    expect(result.value).toMatchObject({ installCommand: "npm ci --ignore-scripts", lockfile: path.join(dir, "package-lock.json") });
+    expect(fs.readFileSync(path.join(dir, "package-lock.json"), "utf8")).toBe(LOCK);
+  });
+
+  it("says which lockfile changed when the install wrote it", async () => {
+    const dir = freshClone();
+
+    installLinks = (cwd) => {
+      fs.writeFileSync(path.join(cwd, "package-lock.json"), LOCK.replace('"*"', '"latest"'));
+
+      return path.join(cwd, "node_modules", ".bin");
+    };
+
+    const result = JSON.parse(await build.handler({ projectPath: dir }));
+
+    expect(result.hint).toContain(`That install changed ${path.join(dir, "package-lock.json")}, a tracked file: review that change before committing it.`);
+  });
+
+  it.each([
+    ["pnpm-lock.yaml", "", {}, { command: "pnpm", args: ["install", "--frozen-lockfile", "--ignore-scripts", "--ignore-workspace"] }],
+    ["yarn.lock", "# yarn lockfile v1\n", {}, { command: "yarn", args: ["install", "--frozen-lockfile"] }],
+    ["yarn.lock", "__metadata:\n  version: 8\n", {}, { command: "yarn", args: ["install", "--immutable"] }],
+    ["yarn.lock", "", { packageManager: "yarn@4.5.0" }, { command: "yarn", args: ["install", "--immutable"] }],
+    ["bun.lock", "{}", {}, { command: "bun", args: ["install", "--frozen-lockfile", "--ignore-scripts"] }],
+  ])("installs a fresh clone holding %s with its manager's frozen install", async (lockfile, text, extra, call) => {
+    const dir = freshClone(lockfile, text, extra);
+
+    const result = JSON.parse(await build.handler({ projectPath: dir }));
+
+    expect(installCalls.map(({ command, args }) => ({ command, args }))).toEqual([call]);
+    expect(result.status).toBe("built");
+  });
+
+  it("refuses to start a session on a fresh clone whose lockfile is out of step", async () => {
+    const dir = freshClone();
+    installResult = { code: 1, timedOut: false, output: "npm error Missing: extension@4.4.4 from lock file" };
+
+    const result = JSON.parse(await dev.handler({ projectPath: dir, browser: "chrome", noBrowser: true }));
+
+    expect(cliCalls).toEqual([]);
+    expect(result).toMatchObject({ ok: false, status: "lockfile-out-of-step", value: { started: false, lockfile: path.join(dir, "package-lock.json") } });
+    expect(result.error).toMatchObject({ name: "LockfileOutOfStep", retry: "no" });
   });
 });

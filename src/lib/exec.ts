@@ -350,7 +350,7 @@ const WINDOWS_COMMAND_NOT_FOUND = /is not recognized as an internal or external 
 export function runPackageInstall(
   command: string,
   args: string[],
-  options: { cwd: string; timeoutMs: number; onSpawn?: (pid: number) => void },
+  options: { cwd: string; timeoutMs: number; onSpawn?: (pid: number) => void; env?: Record<string, string> },
 ): Promise<PackageInstallResult> {
   return new Promise((resolve) => {
     let ioDir: string;
@@ -383,7 +383,7 @@ export function runPackageInstall(
       child = crossSpawn(command, args, {
         cwd: options.cwd,
         stdio: ["ignore", fd, fd],
-        env: { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1" },
+        env: { ...process.env, ...options.env, FORCE_COLOR: "0", NO_COLOR: "1" },
         windowsHide: true,
       });
     } catch (err) {

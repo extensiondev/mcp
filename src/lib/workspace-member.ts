@@ -63,6 +63,12 @@ export function lockfileManager(dir: string): PackageManager | null {
   return LOCKFILES.find(([name]) => fs.existsSync(path.join(dir, name)))?.[1] ?? null;
 }
 
+export function lockfileOf(dir: string, manager: PackageManager): string | null {
+  const found = LOCKFILES.find(([name, owner]) => owner === manager && fs.existsSync(path.join(dir, name)));
+
+  return found ? path.join(dir, found[0]) : null;
+}
+
 export function pinnedManager(dir: string): PackageManager | null {
   const pinned = /^(npm|pnpm|yarn|bun)@/.exec(String(readJson(path.join(dir, "package.json"))?.packageManager ?? "").trim());
 
