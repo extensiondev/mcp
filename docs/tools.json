@@ -2327,7 +2327,7 @@
       "name": "extension_release_read",
       "tier": "platform",
       "group": "platform",
-      "description": "Read a project's channels, builds, stores, history, rollout and listings on extension.dev, read-only. Answers the sections include names; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.",
+      "description": "Read a project's channels, builds, stores, history, rollout and listings on extension.dev, read-only; with stores, waitSeconds waits for a review or signing change. Answers the sections include names; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.",
       "gate": "the server started with --features=local,platform, and a login",
       "samplePrompt": "Was the last Chrome submission approved?",
       "readOnly": true,
@@ -2362,7 +2362,7 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "refresh: seconds to wait for the check, 0 to 600 (omitted: 0); hosted waits at most 45 and warns."
+          "description": "stores: seconds to wait for a submission's review or signing state to change, read every 30 s (with refresh, the check too), 0 to 600 (omitted: 0); hosted waits at most 45 and warns."
         },
         {
           "name": "submissionId",

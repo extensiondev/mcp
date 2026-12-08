@@ -36,6 +36,7 @@ import { PROJECT_HEADER } from "./request-fetch";
 import { identityHeaders } from "./session-identity";
 import { readSharedPreviews } from "./share-record";
 import { readShareSignIn } from "./share-sign-in";
+import { answerOnceStoresMove } from "./store-state-wait";
 import { WINDOW_BUILD_FIRST_STATUS, blockedRowsOf, blockedWindowStep, forgetWindowAfterBuild, guidedWindowCall, guidedWindowStep, isWindowStore, rememberWindowAfterBuild, staleBuildClause, withGuidedWindow, withWindowAfterBuild, type BlockedRow, type WindowStore } from "./guided-window-step";
 import { chromeItemLive, listingFillable, workspaceConnectAnswer, type NextStep } from "./store-connection";
 import { forwardSubmitFacts, imagesTheLaneWants, labeledScreenshots, withProjectRoot, type ForwardFactsArgs, type WantedImage } from "./submit-facts-forward";
@@ -1143,7 +1144,7 @@ export function forwardable<T extends ToolModule>(module: T, deps: ForwarderDeps
 
   return {
     ...module,
-    handler: (args: Args) => forwardCall(name, args, run, deps),
+    handler: (args: Args) => (name === "extension_release_read" ? answerOnceStoresMove(args, (asked) => forwardCall(name, asked, run, deps)) : forwardCall(name, args, run, deps)),
     approvalRecord: (args: Args) => forwardedApproval(name, args, deps),
   };
 }

@@ -7,11 +7,12 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { API_BASE, waitSecondsInput } from "../lib/common-schema";
+import { STORE_STATE_POLL_MS } from "../lib/store-state-wait";
 import { hostedOnly } from "../lib/hosted-only";
 
 export const schema = {
   name: "extension_release_read",
-  description: "Read a project's channels, builds, stores, history, rollout and listings on extension.dev, read-only. Answers the sections include names; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.",
+  description: "Read a project's channels, builds, stores, history, rollout and listings on extension.dev, read-only; with stores, waitSeconds waits for a review or signing change. Answers the sections include names; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -36,7 +37,7 @@ export const schema = {
         },
         description: "stores: re-read these stores now (once per two minutes).",
       },
-      waitSeconds: waitSecondsInput("refresh: seconds to wait for the check", "0"),
+      waitSeconds: waitSecondsInput(`stores: seconds to wait for a submission's review or signing state to change, read every ${STORE_STATE_POLL_MS / 1000} s (with refresh, the check too)`, "0"),
       submissionId: {
         type: "string",
         description: "stores: one submission by id or 8-character prefix.",

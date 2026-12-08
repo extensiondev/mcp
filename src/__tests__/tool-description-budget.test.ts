@@ -65,7 +65,7 @@ const CEILINGS: Record<string, number> = {
   extension_project_create: 480,
   extension_publish: 400,
   extension_release_promote: 400,
-  extension_release_read: 290,
+  extension_release_read: 310,
   extension_reload: 300,
   extension_screenshot: 240,
   extension_shares: 310,
