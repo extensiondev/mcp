@@ -1205,7 +1205,38 @@ describe("extension_preview_web", () => {
           await handler({ projectPath: dir, build: false, distPath: dir, share: true, probe: false }),
         );
         expect(out.value.share.ok).toBe(false);
-        expect(out.warnings.join(" ")).toContain("did NOT produce a share");
+        expect(out.warnings.join(" ")).toContain("did NOT produce a share (PreviewTooLargeError; value.share.reason says why)");
+        expect(out.value.share.errorName).toBe("PreviewTooLargeError");
+        expect(out.value.share.reason).toMatch(/refused the share upload of .* as too large \(413\)\. The request measured [\d.]+ (B|KB), under the 4\.3 MB limit on one request \(Vercel request body limit\)/);
+        expect(out.value.share.reason).not.toContain("Payload too large");
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it("1763: measures a build over the request body limit and refuses it with its size, the limit and its largest files, sending nothing", async () => {
+      const dir = tmpDist(MANIFEST);
+      fs.writeFileSync(path.join(dir, "content.js"), "x".repeat(3_000_000));
+      fs.writeFileSync(path.join(dir, "font.woff2"), Buffer.alloc(1_200_000, 7));
+      for (const [name, bytes] of [["a.js", 40_000], ["b.js", 30_000], ["c.js", 20_000], ["d.js", 10_000]] as const) fs.writeFileSync(path.join(dir, name), "y".repeat(bytes));
+      process.env.EXTENSION_DEV_TOKEN = "tok_test";
+      let posts = 0;
+      global.fetch = (async (_input: any, init: any) => {
+        if (init?.method === "POST") posts += 1;
+
+        throw new Error("unrouted");
+      }) as unknown as typeof fetch;
+
+      try {
+        const out = JSON.parse(await handler({ projectPath: dir, build: false, distPath: dir, share: true, probe: false }));
+        const reason = out.value.share.reason as string;
+
+        expect(posts).toBe(0);
+        expect(out.value.share.errorName).toBe("PreviewTooLargeError");
+        expect(reason).toMatch(/is too large to share: the upload measures 4\.[5-9] MB, over the 4\.3 MB limit on one request \(Vercel request body limit\), so nothing was sent\./);
+        expect(reason).toContain("Largest files: content.js 2.9 MB, font.woff2 1.1 MB (sent base64, 1.5 MB), a.js 39.1 KB, b.js 29.3 KB, c.js 19.5 KB.");
+        expect(reason).not.toContain("d.js");
+        expect(reason).toContain('extension_shares_manage action:"create" sends a platform build through the same request');
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }

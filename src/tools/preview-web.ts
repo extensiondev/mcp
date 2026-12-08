@@ -864,9 +864,7 @@ export async function previewWebWith(args: PreviewWebArgs, local: PreviewWebLoca
 
     if (share.ok !== true) {
       previewWarnings.push(
-        `share: true was asked for and the upload did NOT produce a share: ${
-          (share as { error?: { message?: string } }).error?.message ?? "the platform refused"
-        }. There is no public link; the result below is the local preview only.`,
+        `share: true was asked for and the upload did NOT produce a share (${String(share.errorName ?? "refused")}; value.share.reason says why). There is no public link; the result below is the local preview only.`,
       );
     }
 

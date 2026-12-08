@@ -11,6 +11,7 @@ import path from "node:path";
 
 import { NO_TOKEN_MESSAGE } from "./credentials";
 import { formatBytes } from "./format-bytes";
+import { PLATFORM_REQUEST_BODY_LIMIT_BYTES, PLATFORM_REQUEST_BODY_LIMIT_SOURCE } from "./listing-body-limit";
 import { resolveToken } from "./publish";
 import { resolveApiBase, safeApiBase } from "./login-flow";
 import { bearerHeaders } from "./request-fetch";
@@ -32,7 +33,8 @@ const IGNORED_SEGMENTS = new Set([
 const TEXTUAL = /\.(json|js|mjs|cjs|ts|tsx|jsx|html|htm|css|svg|txt|md|map)$/i;
 
 const MAX_FILES = 2_000;
-const MAX_CONTENT_CHARS = 64 * 1024 * 1024;
+
+const LARGEST_NAMED = 5;
 
 export interface PreviewUploadFile {
   path: string;
@@ -130,6 +132,30 @@ export function collectDistFiles(distDir: string): DistListing {
   };
 }
 
+/* @invariant A SHARE TOO BIG FOR ONE REQUEST IS MEASURED AND REFUSED BEFORE
+ * IT IS SENT. Every file of a shared build travels inside one JSON body to
+ * /api/artifacts, and Vercel cuts a function request body at 4.5 MB, far
+ * under the route's own 64 MiB content cap, so a 6.8 MB build went out
+ * whole and came back as Vercel's raw 413 FUNCTION_PAYLOAD_TOO_LARGE page
+ * (ledger 1763). The body is serialized once, measured, and refused over
+ * the limit with its size, the limit and the five largest files; a 413
+ * that still comes back is answered as the same refusal. */
+export function previewTooLargeMessage(distDir: string, files: PreviewUploadFile[], bodyBytes: number, refusedByPlatform: boolean): string {
+  const limit = `the ${formatBytes(PLATFORM_REQUEST_BODY_LIMIT_BYTES)} limit on one request (${PLATFORM_REQUEST_BODY_LIMIT_SOURCE})`;
+  const fits = bodyBytes <= PLATFORM_REQUEST_BODY_LIMIT_BYTES;
+  const lead = refusedByPlatform
+    ? `The platform refused the share upload of ${distDir} as too large (413). The request measured ${formatBytes(bodyBytes)}${fits ? `, under ${limit} by this measure, so the platform's cap is lower than the one named here` : `, over ${limit}`}.`
+    : `${distDir} is too large to share: the upload measures ${formatBytes(bodyBytes)}, over ${limit}, so nothing was sent.`;
+  const largest = files
+    .map((file) => ({ path: file.path, bytes: Buffer.byteLength(file.content, file.encoding), sent: Buffer.byteLength(file.content, "utf8"), base64: file.encoding === "base64" }))
+    .sort((a, b) => b.sent - a.sent)
+    .slice(0, LARGEST_NAMED)
+    .map((file) => `${file.path} ${formatBytes(file.bytes)}${file.base64 ? ` (sent base64, ${formatBytes(file.sent)})` : ""}`)
+    .join(", ");
+
+  return `${lead} Every file goes in that one request, and images, fonts and wasm go base64-encoded, a third bigger. Largest files: ${largest}. Trim the build under the limit, starting with those: split or lazy-load the biggest bundles, shrink or drop large images and fonts, and build without source maps. No share route takes a bigger build today: extension_shares_manage action:"create" sends a platform build through the same request. For testers, extension_publish answers a link to a platform build: a page with a download and a run command for each browser.`;
+}
+
 export async function uploadPreview(options: {
   distDir: string;
   manifest: Record<string, unknown>;
@@ -196,27 +222,6 @@ export async function uploadPreview(options: {
     };
   }
 
-  const totalChars = files.reduce((sum, file) => sum + file.content.length, 0);
-
-  if (totalChars > MAX_CONTENT_CHARS) {
-    const encodedBytes = files.reduce(
-      (sum, file) =>
-        sum + Buffer.byteLength(file.content, file.encoding),
-      0,
-    );
-
-    return {
-      ok: false,
-      error: {
-        name: "PreviewTooLargeError",
-        message:
-          `${options.distDir} is too large to share: ${formatBytes(encodedBytes)} of files. ` +
-          `A shared preview holds about ${formatBytes(MAX_CONTENT_CHARS)} of text, and roughly ${formatBytes((MAX_CONTENT_CHARS * 3) / 4)} when the build is mostly images, fonts or wasm, which travel base64-encoded. ` +
-          "Trim the bundled assets, or build without source maps if yours are large.",
-      },
-    };
-  }
-
   const name =
     typeof options.manifest.name === "string" && options.manifest.name.trim()
       ? (options.manifest.name as string)
@@ -225,6 +230,25 @@ export async function uploadPreview(options: {
     typeof options.manifest.version === "string"
       ? (options.manifest.version as string)
       : undefined;
+
+  const body = JSON.stringify({
+    kind: "dist",
+    generation: {
+      name,
+      version,
+      browser: options.browser,
+      manifestVersion: options.manifest.manifest_version === 2 ? 2 : 3,
+      files,
+    },
+  });
+  const bodyBytes = Buffer.byteLength(body, "utf8");
+
+  if (bodyBytes > PLATFORM_REQUEST_BODY_LIMIT_BYTES) {
+    return {
+      ok: false,
+      error: { name: "PreviewTooLargeError", message: previewTooLargeMessage(options.distDir, files, bodyBytes, false) },
+    };
+  }
 
   const doFetch = options.fetchImpl ?? fetch;
   let res: Response;
@@ -238,16 +262,7 @@ export async function uploadPreview(options: {
         "x-extensiondev-origin": "mcp",
         ...identityHeaders(options.command ?? "extension_preview_web"),
       },
-      body: JSON.stringify({
-        kind: "dist",
-        generation: {
-          name,
-          version,
-          browser: options.browser,
-          manifestVersion: options.manifest.manifest_version === 2 ? 2 : 3,
-          files,
-        },
-      }),
+      body,
     });
   } catch (err: any) {
     return {
@@ -280,6 +295,13 @@ export async function uploadPreview(options: {
           name: "PreviewHeld",
           message: platformHoldMessage(data, options.api),
         },
+      };
+    }
+
+    if (res.status === 413) {
+      return {
+        ok: false,
+        error: { name: "PreviewTooLargeError", message: previewTooLargeMessage(options.distDir, files, bodyBytes, true) },
       };
     }
 
