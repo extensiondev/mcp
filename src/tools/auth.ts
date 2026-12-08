@@ -17,7 +17,7 @@ import { loginToProject, loginToProjects, loginToWorkspace } from "./login";
 import { LOGIN_LIFETIMES, readLoginLifetime } from "../lib/login-lifetime";
 import { WORKSPACE_WILDCARD } from "../lib/project-batch";
 import { readIdentity } from "./whoami";
-import { clearLocalCredentials } from "./logout";
+import { clearLocalCredentials, clearWorkspaceCredentials } from "./logout";
 import { projectAtPath } from "./auth-local";
 
 export const schema = {
@@ -48,7 +48,7 @@ export const schema = {
       },
       workspace: {
         type: "string",
-        description: "login: every project of this workspace, as projects: \"*\".",
+        description: "login: every project of this workspace, as projects: \"*\"; logout: every login of it, no other.",
       },
       deviceCode: {
         type: "string",
@@ -155,6 +155,14 @@ export async function handler(args: {
   const projects = impliedWildcard ? WORKSPACE_WILDCARD : args.projects;
   const hasList = projects !== undefined && projects !== null;
   const wildcard = projects === WORKSPACE_WILDCARD;
+
+  if (action === "logout" && args.share !== true && (hasWorkspace || hasList)) {
+    if (hasWorkspace && !named && (!hasList || wildcard)) return clearWorkspaceCredentials(workspace, args.api);
+
+    return listMisuse(
+      `logout does not take a list: it removes one login or every login of one workspace. One login: extension_auth_login {action: "logout", project: "<workspace>/<project>"}. A workspace: extension_auth_login {action: "logout", workspace: "${workspace || "<workspace>"}"}.`,
+    );
+  }
 
   if (hasWorkspace && action === "login" && (Array.isArray(projects) || named)) {
     return listMisuse(

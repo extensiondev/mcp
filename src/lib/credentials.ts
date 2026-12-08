@@ -645,7 +645,7 @@ export function writeCredentialBatch(batch: StoredCredentials[]): string | null 
   });
 }
 
-export function clearCredentials(selector?: CredentialSelector): {
+export function clearCredentials(selector?: CredentialSelector & { workspace?: string }): {
   cleared: boolean;
   path: string;
   removed: string[];
@@ -658,6 +658,7 @@ export function clearCredentials(selector?: CredentialSelector): {
   const read = inspectCredentialStore();
   const store = read.state === "ok" ? read.store : null;
   const wanted = String(selector?.project ?? "").trim();
+  const workspace = wanted ? "" : String(selector?.workspace ?? "").trim().toLowerCase();
   const describe = (err: unknown): string =>
     String((err as NodeJS.ErrnoException)?.code || (err as Error)?.message || err);
   const stillThere = (): string[] => [...new Set(listCredentials().map((entry) => entry.key))];
@@ -668,7 +669,7 @@ export function clearCredentials(selector?: CredentialSelector): {
         .map(([key]) => key)
     : [];
 
-  if (!wanted && (!store || serverKeys.length === Object.keys(store.entries).length)) {
+  if (!wanted && !workspace && (!store || serverKeys.length === Object.keys(store.entries).length)) {
     try {
       fs.unlinkSync(file);
       releaseStore(file);
@@ -700,14 +701,20 @@ export function clearCredentials(selector?: CredentialSelector): {
       path: file,
       removed: [],
       remaining: [],
-      failure: `the store at ${file} exists but ${read.reason}, so the login for ${wanted} could not be looked up in it`,
+      failure: `the store at ${file} exists but ${read.reason}, so the login${workspace ? `s of ${workspace}` : ` for ${wanted}`} could not be looked up in it`,
     };
   }
 
   if (!store) return { cleared: false, path: file, removed: [], remaining: [] };
 
   const entry = wanted ? selectEntry(store, { project: wanted, api: selector?.api }) : null;
-  const keys = entry ? [storeKey(entry)] : wanted ? [] : serverKeys;
+  const keys = entry
+    ? [storeKey(entry)]
+    : wanted
+      ? []
+      : workspace
+        ? serverKeys.filter((key) => store.entries[key]?.workspaceSlug.toLowerCase() === workspace)
+        : serverKeys;
 
   if (keys.length === 0) {
     return { cleared: false, path: file, removed: [], remaining: Object.keys(store.entries) };

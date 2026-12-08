@@ -11,6 +11,7 @@ import {
   writeCredentials,
   type StoredCredentials,
 } from "../lib/credentials";
+import { handler as auth } from "../tools/auth";
 import { clearLocalCredentials } from "../tools/logout";
 
 const FUTURE = Math.floor(Date.now() / 1000) + 3600;
@@ -197,5 +198,48 @@ describe("a logout says what was removed, and says so when nothing was", () => {
     expect(out.value.tokenGone).toBe(true);
     expect(out.hint).toContain("nothing left to revoke");
     expect(out.hint).not.toContain("access-tokens");
+  });
+});
+
+describe("1789: logout takes the workspace form login has, and touches no other workspace", () => {
+  it("removes every login of one workspace in one call, lists them, keeps the rest, and asks the platform nothing", async () => {
+    const fetch = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    writeCredentials(login("alpha"));
+    writeCredentials(login("beta"));
+    writeCredentials({ ...login("surface-sampler"), workspaceSlug: "cezaraugusto" });
+
+    for (const args of [{ workspace: "acme" }, { workspace: "acme", projects: "*" }]) {
+      const out = JSON.parse(await auth({ action: "logout", ...args }));
+
+      expect(out.ok).toBe(true);
+      expect(listCredentials().map((entry) => entry.key)).toEqual(["cezaraugusto/surface-sampler"]);
+      expect(out.value.remaining).toEqual(["cezaraugusto/surface-sampler"]);
+      expect(out.hint).toContain("untouched: cezaraugusto/surface-sampler");
+
+      if (out.status === "logged-out") {
+        expect(out.value.removed).toEqual(["acme/alpha", "acme/beta"]);
+        expect(out.hint).toContain("Removed every login of acme from this machine: acme/alpha, acme/beta.");
+        expect(out.value.revokeUrls["acme/alpha"]).toBe("https://console.extension.dev/acme/alpha/project-settings/access-tokens");
+      } else {
+        expect(out.status).toBe("nothing-to-clear");
+      }
+    }
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a list or a project beside the workspace, naming both exact calls, and removes nothing", async () => {
+    writeCredentials(login("alpha"));
+
+    for (const args of [{ projects: ["acme/alpha"] }, { workspace: "acme", project: "acme/alpha" }]) {
+      const out = JSON.parse(await auth({ action: "logout", ...args }));
+
+      expect(out.status).toBe("bad-request");
+      expect(out.error.message).toContain('extension_auth_login {action: "logout", workspace: "');
+      expect(out.error.message).toContain('extension_auth_login {action: "logout", project: "<workspace>/<project>"}');
+    }
+
+    expect(listCredentials()).toHaveLength(1);
   });
 });

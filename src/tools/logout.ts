@@ -112,3 +112,34 @@ export async function clearLocalCredentials(project?: string, api?: string): Pro
         : "No stored credentials to remove.",
   });
 }
+
+export function clearWorkspaceCredentials(workspace: string, api?: string): string {
+  const wanted = workspace.trim().toLowerCase();
+  const stored = readCredentialStore()?.entries ?? {};
+  const result = clearCredentials({ workspace: wanted, api });
+  const revokeUrls = Object.fromEntries(result.removed.map((key) => [key, stored[key] ? revokePageOf(stored[key], api) : null]));
+  const kept = result.remaining.length
+    ? ` Kept ${result.remaining.length} login${result.remaining.length === 1 ? "" : "s"} outside ${wanted}, untouched: ${result.remaining.join(", ")}.`
+    : "";
+
+  if (result.failure) {
+    return envelope({
+      ok: false,
+      command: "extension_auth",
+      status: "logout-failed",
+      error: { code: "E_CONFIG", name: "LogoutFailed", message: `Nothing was removed: ${result.failure}.` },
+      value: { cleared: false, workspace: wanted, removed: [], remaining: result.remaining, path: result.path },
+      hint: `The logins of ${wanted} are still stored on this machine. Fix what stopped the removal at ${result.path} and log out again.`,
+    });
+  }
+
+  return envelope({
+    ok: true,
+    command: "extension_auth",
+    status: result.cleared ? "logged-out" : "nothing-to-clear",
+    value: { cleared: result.cleared, workspace: wanted, removed: result.removed, remaining: result.remaining, ...(result.cleared ? { revokeUrls } : {}) },
+    hint: result.cleared
+      ? `Removed every login of ${wanted} from this machine: ${result.removed.join(", ")}.${kept} Each token stays valid server-side until it expires; value.revokeUrls names the access-tokens page that revokes each one.`
+      : `No stored login belongs to ${wanted}, so nothing was removed.${kept} extension_auth_read (action: status) lists the logins on this machine.`,
+  });
+}
