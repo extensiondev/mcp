@@ -46,6 +46,13 @@ export interface PreviewWebLocal {
   serveLocal?(distDir: string, name: string): Promise<LocalBuildStart>;
   uploadPreview: typeof uploadPreview;
   recordSharedPreview: typeof recordSharedPreview;
+  sameSharedBuild?(projectPath: string, distDir: string, browser: string): SameSharedBuild | null;
+}
+
+export interface SameSharedBuild {
+  browser: string;
+  previewUrl: string;
+  sharedAt: string;
 }
 
 const COMMAND = "extension_preview_web";
@@ -180,6 +187,35 @@ function previewLinkOptions(
   return { ok: true, options };
 }
 
+const ENGINE_OWN_BROWSERS: Record<string, string[]> = { chromium: ["chrome", "chromium"], firefox: ["firefox"] };
+
+const ENGINE_WORDS: Record<string, string> = { chromium: "Chromium", firefox: "Firefox" };
+
+/* @invariant A SHARE SAYS WHICH ENGINE IT SERVES. A brave share answered a
+ * link ending engine=chromium and nothing else said the preview was the
+ * generic Chromium emulator, not Brave (ledger 1709). share.engine names the
+ * engine, a browser that is not that engine's own gets one engineNote, and
+ * a build whose files match a live share made for another browser names
+ * that share, so one link can serve both.
+ */
+function engineFacts(browser: string, engine: string, same: SameSharedBuild | null): Record<string, unknown> {
+  const words = ENGINE_WORDS[engine] ?? engine;
+  const own = (ENGINE_OWN_BROWSERS[engine] ?? []).includes(browser);
+  const sameSaid = same
+    ? ` This build holds the same files as the ${same.browser} build shared at ${same.sharedAt} (${same.previewUrl}), so either link opens the same preview; hand out one.`
+    : "";
+
+  return {
+    engine,
+    ...(own && !same
+      ? {}
+      : {
+          engineNote: `${own ? "" : `share.previewUrl runs this ${browser} build on the ${words} emulator, the one every ${words}-family browser previews on: it shows none of ${browser}'s own interface or behavior, so a check of those needs ${browser} itself (extension_dev or extension_start).`}${sameSaid}`.trim(),
+        }),
+    ...(same ? { sameBuildAs: same } : {}),
+  };
+}
+
 function sharedPreviewUrl(previewUrl: string, artifactId: string, options: PreviewLinkOptions): string {
   const origin = previewOriginOf(previewUrl);
 
@@ -205,6 +241,7 @@ async function buildShare(
   project?: string,
 ): Promise<Record<string, unknown>> {
   const credential = resolveCredential({ ...(project ? { project } : {}) });
+  const same = local.sameSharedBuild?.(projectPath, distDir, browser) ?? null;
   const result = await local.uploadPreview({
     distDir,
     manifest,
@@ -269,6 +306,7 @@ async function buildShare(
     requested: true,
     ok: true,
     previewUrl,
+    ...engineFacts(browser, linkOptions.engine ?? "chromium", same),
     ...(themeEditor ? { themeEditorUrl: themeEditor } : {}),
     artifactId: result.data.artifactId,
     sharedAt,

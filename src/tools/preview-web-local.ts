@@ -16,9 +16,10 @@ import { realPathInside } from "../lib/manifest-path";
 import { uploadPreview } from "../lib/preview-upload";
 import { engineProjectRoot } from "../lib/session-paths";
 import { startLocalBuildServer, type LocalBuildServer } from "../lib/local-build-server";
-import { recordSharedPreview } from "../lib/share-record";
+import { readSharedPreviews, recordSharedPreview } from "../lib/share-record";
+import { treeSha256 } from "../lib/tools-extension";
 
-import type { PreviewWebLocal } from "./preview-web";
+import type { PreviewWebLocal, SameSharedBuild } from "./preview-web";
 
 const PREVIEW_APP_LOCATIONS = [
   ["apps", "web", "preview.extension.dev"],
@@ -103,6 +104,30 @@ async function serveLocalBuild(distDir: string, name: string) {
   return started;
 }
 
+function treeOf(dir: string): string | null {
+  try {
+    return fs.statSync(dir).isDirectory() ? treeSha256(dir) : null;
+  } catch {
+    return null;
+  }
+}
+
+function sameSharedBuild(projectPath: string, distDir: string, browser: string): SameSharedBuild | null {
+  const now = Date.now();
+  const earlier = readSharedPreviews(projectPath)
+    .entries.filter((entry) => entry.browser && entry.browser !== browser && entry.distDir && path.resolve(entry.distDir) !== path.resolve(distDir))
+    .filter((entry) => !entry.expiresAt || !(Date.parse(entry.expiresAt) <= now))
+    .reverse();
+  if (!earlier.length) return null;
+
+  const tree = treeOf(distDir);
+  if (!tree) return null;
+
+  const match = earlier.find((entry) => treeOf(entry.distDir as string) === tree);
+
+  return match ? { browser: match.browser as string, previewUrl: match.previewUrl, sharedAt: match.sharedAt } : null;
+}
+
 export const PREVIEW_WEB_LOCAL: PreviewWebLocal = {
   build: (projectPath, browser) => build.handler({ projectPath, browser }),
   distDirOf: (args, browser) =>
@@ -121,4 +146,5 @@ export const PREVIEW_WEB_LOCAL: PreviewWebLocal = {
   serveLocal: serveLocalBuild,
   uploadPreview,
   recordSharedPreview,
+  sameSharedBuild,
 };

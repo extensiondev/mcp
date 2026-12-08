@@ -295,6 +295,47 @@ describe("extension_preview_web", () => {
       expect(local.recordSharedPreview).toHaveBeenCalledWith("/work/widget", expect.objectContaining({ previewUrl: out.value.share.previewUrl }));
     });
 
+    it("1709: names the engine a share serves, says a brave build previews on generic Chromium, and names an earlier share of the same files", async () => {
+      const credential = { token: "claims.sig", api: "http://localhost:3100", projects: [{ workspace: "acme", project: "widget" }], expiresAt: null };
+      const share = async (browser: string, local: ReturnType<typeof linkLocal>) =>
+        JSON.parse(await withRequestCredential(credential, () => previewWebWith({ projectPath: "/work/widget", browser, share: true, probe: false }, local))).value.share;
+
+      const chrome = await share("chrome", linkLocal());
+      expect(chrome.engine).toBe("chromium");
+      expect(chrome.engineNote).toBeUndefined();
+
+      const brave = await share("brave", linkLocal());
+      expect(brave.engine).toBe("chromium");
+      expect(brave.engineNote).toMatch(/^share\.previewUrl runs this brave build on the Chromium emulator, .* it shows none of brave's own interface or behavior/);
+
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "preview-web-same-"));
+
+      try {
+        for (const name of ["chrome", "brave"]) {
+          fs.mkdirSync(path.join(root, "dist", name), { recursive: true });
+          fs.writeFileSync(path.join(root, "dist", name, "manifest.json"), JSON.stringify(MANIFEST));
+        }
+
+        fs.mkdirSync(path.join(root, ".extension.dev"));
+        const earlier = { sharedAt: "2026-12-08T10:00:00.000Z", previewUrl: "https://preview.extension.dev/?preview=gen_chrome&engine=chromium", artifactId: "gen_chrome", browser: "chrome", distDir: path.join(root, "dist", "chrome") };
+        fs.writeFileSync(path.join(root, ".extension.dev", "shared-previews.json"), JSON.stringify({ version: 1, shares: [earlier] }));
+
+        const same = PREVIEW_WEB_LOCAL.sameSharedBuild?.(root, path.join(root, "dist", "brave"), "brave");
+        expect(same).toEqual({ browser: "chrome", previewUrl: earlier.previewUrl, sharedAt: earlier.sharedAt });
+
+        fs.writeFileSync(path.join(root, "dist", "brave", "extra.js"), "1");
+        expect(PREVIEW_WEB_LOCAL.sameSharedBuild?.(root, path.join(root, "dist", "brave"), "brave")).toBeNull();
+
+        const local = { ...linkLocal(), sameSharedBuild: vi.fn(() => same ?? null) };
+        const twin = await share("brave", local);
+        expect(local.sameSharedBuild).toHaveBeenCalledWith("/work/widget", "/work/widget/dist/firefox", "brave");
+        expect(twin.sameBuildAs).toEqual(same);
+        expect(twin.engineNote).toContain(`holds the same files as the chrome build shared at ${earlier.sharedAt} (${earlier.previewUrl}), so either link opens the same preview`);
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    });
+
     it("answers a theme editor link beside the preview link only when the shared build carries a theme", async () => {
       const themed = linkLocal();
       themed.readManifest.mockImplementation(() => ({ ...MANIFEST, theme: { colors: { frame: [0, 0, 0] } } }));
