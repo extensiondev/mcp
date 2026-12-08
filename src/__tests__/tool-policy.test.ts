@@ -585,6 +585,30 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     expect(unknown.body.error.message).not.toContain("delete-channel");
   });
 
+  it("1799: lists no browser extension_start cannot run, keeps them on dev and build, and still answers a caller that sends one with the extension_dev step", async () => {
+    const client = await connected(ALL);
+    const { tools: listed } = await client.listTools();
+    const browserOf = (name: string) => (listed.find((tool) => tool.name === name)!.inputSchema.properties as Record<string, { enum: string[] }>).browser.enum;
+
+    expect(browserOf("extension_start")).not.toContain("safari");
+    expect(browserOf("extension_start")).not.toContain("webkit-based");
+    expect(browserOf("extension_start")).toEqual(expect.arrayContaining(["chrome", "firefox", "edge", "chromium-based", "gecko-based"]));
+
+    for (const name of ["extension_dev", "extension_build"]) expect(browserOf(name)).toEqual(expect.arrayContaining(["safari", "webkit-based"]));
+
+    for (const args of [{ browser: "safari" }, { browser: "webkit-based" }, { browser: "safari", isolated: true }]) {
+      const sent = await call(client, "extension_start", { projectPath: process.cwd(), ...args });
+
+      expect(sent.body, JSON.stringify(args)).toMatchObject({ status: "unsupported-browser", error: { code: "E_UNSUPPORTED_BROWSER" } });
+      expect(sent.body.hint).toContain('extension_dev with browser: "safari"');
+    }
+
+    const unknown = await call(client, "extension_start", { projectPath: process.cwd(), browser: "netscape" });
+
+    expect(unknown.body).toMatchObject({ status: "invalid-arguments", error: { code: "E_INPUT_VALIDATION" } });
+    expect(unknown.body.error.message).not.toContain("safari");
+  });
+
   const spiedDispatch = (answer: string) => {
     const ran = vi.fn(async () => answer);
     const parents = new Set(["extension_auth", "extension_storage", "extension_element", "extension_browsers", "extension_approvals", "extension_workspace", "extension_submit"]);

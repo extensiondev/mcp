@@ -455,6 +455,18 @@ describe("extension_build drives the Safari web-extension conversion", () => {
     );
   });
 
+  it("1799: names extension_dev as the Safari run step, and only on a Safari target", async () => {
+    const dir = project();
+    distFor(dir, "safari");
+    distFor(dir, "chrome");
+
+    const safari = await run({ projectPath: dir, browser: "safari" });
+    const chrome = await run({ projectPath: dir, browser: "chrome" });
+
+    expect(safari.hint).toContain('To run it in Safari, call extension_dev with browser "safari"; extension_start does not run Safari.');
+    expect(chrome.hint).not.toContain("Safari");
+  });
+
   it("says nothing about Safari when the target is not Safari", async () => {
     const dir = project();
     distFor(dir, "chrome");

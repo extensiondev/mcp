@@ -8,7 +8,7 @@
 
 import { BUILDS_ACT_TOOL, movedActHint } from "./builds-split";
 import { oneItemPerCall } from "./bulk-delete";
-import { PROJECT_PATH } from "./common-schema";
+import { PROJECT_PATH, START_UNLISTED_BROWSERS } from "./common-schema";
 import { envelope } from "./envelope";
 import { SUBMIT_ACTIONS } from "../tools/submit";
 
@@ -398,14 +398,20 @@ export function acceptedSchema(name: string, schema: Record<string, unknown>): R
  * planned around an act that could never run. The enum no longer carries it
  * and the action's description says where a channel is deleted; a caller
  * that still sends it passes validation, so it gets the lane's console page,
- * and no refusal lists it among the values to pass.
+ * and no refusal lists it among the values to pass. extension_start listed
+ * safari and webkit-based the same way, which its start and preview verbs
+ * refuse on every call (ledger 1799); a caller that still sends one gets the
+ * refusal naming extension_dev as the Safari run.
  */
-const UNLISTED_ACTIONS: Record<string, readonly string[]> = {
-  extension_builds_act: ["delete-channel"],
+const UNLISTED_VALUES: Record<string, Record<string, readonly string[]>> = {
+  extension_builds_act: { action: ["delete-channel"] },
+  extension_start: { browser: START_UNLISTED_BROWSERS },
 };
 
-export function answersUnlistedAction(name: string, action: unknown): boolean {
-  return typeof action === "string" && (UNLISTED_ACTIONS[name] ?? []).includes(action);
+export function answersUnlistedValue(name: string, key: string, args: Record<string, unknown>): boolean {
+  const value = args[key];
+
+  return typeof value === "string" && (UNLISTED_VALUES[name]?.[key] ?? []).includes(value);
 }
 
 /* @invariant AN ANSWER NAMES ONLY TOOLS ITS READER SERVES. The hosted lane

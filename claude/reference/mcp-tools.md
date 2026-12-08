@@ -616,7 +616,7 @@ Run the PRODUCTION build in a browser, as users get it; no hot reload or extensi
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Folder with manifest.json or package.json. |
-| `browser` | "chrome" \| "chromium" \| "edge" \| "brave" \| "opera" \| "vivaldi" \| "yandex" \| "firefox" \| "waterfox" \| "librewolf" \| "zen" \| "floorp" \| "safari" \| "chromium-based" \| "gecko-based" \| "firefox-based" \| "webkit-based" | no | `"chrome"` | Target browser; *-based pairs with chromiumBinary or geckoBinary. |
+| `browser` | "chrome" \| "chromium" \| "edge" \| "brave" \| "opera" \| "vivaldi" \| "yandex" \| "firefox" \| "waterfox" \| "librewolf" \| "zen" \| "floorp" \| "chromium-based" \| "gecko-based" \| "firefox-based" | no | `"chrome"` | Target browser; *-based pairs with chromiumBinary or geckoBinary. |
 | `build` | boolean | no | `true` | false: launch the existing dist. |
 | `polyfill` | boolean | no | `false` | Cross-browser polyfill. |
 | `port` | number | no |  | Engine --port; unused here. |

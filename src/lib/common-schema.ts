@@ -95,3 +95,10 @@ export const LAUNCH_BROWSER = {
   default: "chrome",
   description: "Target browser; *-based pairs with chromiumBinary or geckoBinary.",
 } as const;
+
+export const START_UNLISTED_BROWSERS: readonly string[] = ["safari", "webkit-based"];
+
+export const START_BROWSER = {
+  ...LAUNCH_BROWSER,
+  enum: LAUNCHABLE_BROWSERS.filter((name) => !START_UNLISTED_BROWSERS.includes(name)),
+} as const;

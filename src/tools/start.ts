@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { LAUNCH_BROWSER, PROJECT_PATH } from "../lib/common-schema";
+import { PROJECT_PATH, START_BROWSER } from "../lib/common-schema";
 import { pollBootVerdict,
   bootFailureHint,
   noDisplayStep,
@@ -62,7 +62,7 @@ export const schema = {
     type: "object" as const,
     properties: {
       projectPath: PROJECT_PATH,
-      browser: LAUNCH_BROWSER,
+      browser: START_BROWSER,
       build: {
         type: "boolean",
         default: true,

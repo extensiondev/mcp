@@ -2725,7 +2725,7 @@
         },
         {
           "name": "browser",
-          "type": "\"chrome\" | \"chromium\" | \"edge\" | \"brave\" | \"opera\" | \"vivaldi\" | \"yandex\" | \"firefox\" | \"waterfox\" | \"librewolf\" | \"zen\" | \"floorp\" | \"safari\" | \"chromium-based\" | \"gecko-based\" | \"firefox-based\" | \"webkit-based\"",
+          "type": "\"chrome\" | \"chromium\" | \"edge\" | \"brave\" | \"opera\" | \"vivaldi\" | \"yandex\" | \"firefox\" | \"waterfox\" | \"librewolf\" | \"zen\" | \"floorp\" | \"chromium-based\" | \"gecko-based\" | \"firefox-based\"",
           "required": false,
           "default": "chrome",
           "description": "Target browser; *-based pairs with chromiumBinary or geckoBinary."
