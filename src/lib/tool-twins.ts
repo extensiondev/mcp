@@ -204,7 +204,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     title: "Read a store submission",
     annotations: reads(),
     description: "Read a project's store state. Answers preflight, status or a dry run, as action picks; extension_approvals_request asks approvals; extension_submit runs them.",
-    params: { action: { description: "preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed." }, browsers: { description: "The stores to read." }, projectPath: PROJECT_PATH },
+    params: { action: { description: "preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed." }, browsers: { description: "The stores to read; without it, Chrome alone, and no other store is in the answer." }, projectPath: PROJECT_PATH },
   },
   {
     name: "extension_builds_read",

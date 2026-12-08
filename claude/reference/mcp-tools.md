@@ -688,7 +688,7 @@ Read a project's store state. Answers preflight, status or a dry run, as action 
 | --- | --- | --- | --- | --- |
 | `action` | "preflight" \| "status" \| "dry-run" | no | `"preflight"` | preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed. |
 | `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
-| `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | The stores to read. |
+| `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | The stores to read; without it, Chrome alone, and no other store is in the answer. |
 | `buildSha` | string | no |  | Commit sha of a completed platform build (extension_builds_read). |
 | `version` | string | no |  | Label; default the built manifest's version. |
 | `projectPath` | string | no |  | Folder with manifest.json or package.json. |

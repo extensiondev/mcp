@@ -3070,7 +3070,7 @@
           "name": "browsers",
           "type": "array of \"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
           "required": false,
-          "description": "The stores to read."
+          "description": "The stores to read; without it, Chrome alone, and no other store is in the answer."
         },
         {
           "name": "buildSha",

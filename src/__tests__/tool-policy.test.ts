@@ -454,6 +454,12 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     expect(refused.body).toMatchObject({ command: "extension_browsers_read", status: "action-not-here", value: { useTool: "extension_browsers_install" } });
   });
 
+  it("1802: lists extension_submission_read saying a call without browsers reads Chrome alone", async () => {
+    const listed = (await (await connected(ALL)).listTools()).tools.find((tool) => tool.name === "extension_submission_read")!;
+
+    expect((listed.inputSchema.properties as Record<string, { description?: string }>).browsers?.description).toBe("The stores to read; without it, Chrome alone, and no other store is in the answer.");
+  });
+
   it("answers the old name, unlisted, with a warning that names its twins, and 1106: a renamed tool's old name with one naming the new tool", async () => {
     const client = await connected(ALL);
     const renamed = await call(client, "extension_add_feature", { projectPath: process.cwd(), feature: "options page" });
