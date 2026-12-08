@@ -117,7 +117,7 @@ describe("a store status read under an expired login names the expiry instead of
     });
 
     expect(res.ok).toBe(false);
-    expect((res as { message: string }).message).toContain(`The stored login for acme/widget expired at ${EXPIRED_LOCAL} (9 h 29 min ago), so this server sent no token and the platform read the call as missing-token. Run ${LOGIN_CALL} to refresh it.`);
+    expect((res as { message: string }).message).toContain(`The stored login for acme/widget expired at ${EXPIRED_LOCAL} (9h ago), so this server sent no token and the platform read the call as missing-token. Run ${LOGIN_CALL} to refresh it.`);
     expect((res as { message: string }).message).not.toContain("This project is private");
     expect(fetched).toHaveLength(1);
   });

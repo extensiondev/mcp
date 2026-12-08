@@ -187,7 +187,7 @@ describe("a Safari call that finds the background unloaded wakes it once before 
     expect(parsed.ok).toBe(false);
     expect(parsed.error.code).toBe("E_CONTROL_UNAVAILABLE");
     expect(parsed.error.message).toContain("Safari unloads an idle background page about 30 s after its last event, and it comes back on the next extension event, not on its own");
-    expect(parsed.error.message).toContain("its executor detached at 2026-10-22T22:05:15.448Z");
+    expect(parsed.error.message).toMatch(/its executor detached at ([A-Z][a-z]{2} \d+(, \d{4})?, )?\d{1,2}:\d{2} (AM|PM) \S+\)/);
     expect(parsed.error.message).toContain("sent the automation window to https://example.test/");
     expect(parsed.error.message).toContain("had not attached again 400 ms later");
     expect(parsed.error.message).toContain("woke: false");

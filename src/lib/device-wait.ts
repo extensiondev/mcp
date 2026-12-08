@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { optionalKernelHook, type CallerLane, type ReaderClock } from "./kernel-hooks";
+import { ruleClock, ruleDuration, ruleMoment } from "./time-rule";
 
 export const DEVICE_WAIT_MAX_SECONDS = 900;
 
@@ -87,32 +88,22 @@ export function waitValue(wait: DeviceWait, expiresAt: string | null): Record<st
   };
 }
 
-const two = (n: number): string => String(n).padStart(2, "0");
-
 export function localClock(iso: string): string {
   const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return iso;
 
-  const east = -at.getTimezoneOffset();
-  const abs = Math.abs(east);
-  const offset = `${east < 0 ? "-" : "+"}${two(Math.floor(abs / 60))}${abs % 60 ? `:${two(abs % 60)}` : ""}`;
-
-  return `${two(at.getHours())}:${two(at.getMinutes())} ${offset}`;
+  return Number.isNaN(at.getTime()) ? iso : ruleClock(at);
 }
-
-const localDay = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 
 export function localMoment(iso: string, now: Date = new Date()): string {
   const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return iso;
 
-  const day = localDay(at);
-
-  return day === localDay(now) ? localClock(iso) : `${day} ${localClock(iso)}`;
+  return Number.isNaN(at.getTime()) ? iso : ruleMoment(at, now);
 }
 
 const ISO_STAMP = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z\b/g;
 const UTC_CLOCK = /\b(?:(\d{4}-\d{2}-\d{2}) )?([01]\d|2[0-3]):([0-5]\d) (?:UTC\b|\+00(?![\d:]))/g;
+const RULE_UTC = /\b(?:(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})(?:, (\d{4}))?, )?(1[0-2]|[1-9]):([0-5]\d)[ \u202f](AM|PM) UTC\b/g;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const HALF_DAY_MS = 12 * 60 * 60 * 1000;
 const SENTENCE_KEYS = new Set(["hint", "message", "say", "sayToPerson", "note", "sentence", "summary", "reason", "nextStep", "warnings"]);
 
@@ -123,8 +114,19 @@ function nearestUtcClock(hours: number, minutes: number, now: Date): string {
   return new Date(at + shift * 2 * HALF_DAY_MS).toISOString();
 }
 
+function ruleUtcStamp(month: string | undefined, day: string | undefined, year: string | undefined, hour: string, minutes: string, half: string, now: Date): string {
+  const hours = (Number(hour) % 12) + (half === "PM" ? 12 : 0);
+
+  if (!month) return nearestUtcClock(hours, Number(minutes), now);
+
+  return new Date(Date.UTC(year ? Number(year) : now.getUTCFullYear(), MONTHS.indexOf(month), Number(day), hours, Number(minutes))).toISOString();
+}
+
 function localSentence(sentence: string, now: Date): string {
   return sentence
+    .replace(RULE_UTC, (_moment, month: string | undefined, day: string | undefined, year: string | undefined, hour: string, minutes: string, half: string) =>
+      localMoment(ruleUtcStamp(month, day, year, hour, minutes, half, now), now),
+    )
     .replace(ISO_STAMP, (stamp) => localMoment(stamp, now))
     .replace(UTC_CLOCK, (_clock, day: string | undefined, hours: string, minutes: string) =>
       localMoment(day ? `${day}T${hours}:${minutes}:00.000Z` : nearestUtcClock(Number(hours), Number(minutes), now), now),
@@ -133,7 +135,8 @@ function localSentence(sentence: string, now: Date): string {
 
 /* @invariant A SENTENCE NAMES A MOMENT IN THE READER'S OWN CLOCK. The hosted
  * lane runs in UTC and cannot know the person's zone, so its sentences carry
- * ISO stamps, "HH:MM UTC" and its own clock, "HH:MM +00" (ledger 1359). This machine rewrites each such
+ * ISO stamps, "HH:MM UTC", its own clock, "HH:MM +00", and the time rule's
+ * "8:36 AM UTC" and "Dec 3, 9:00 AM UTC" (ledger 1359). This machine rewrites each such
  * moment in a sentence field (hint, message, say, sayToPerson, note,
  * warnings and the like) to its local time with the offset. Every other
  * field, value.expiresAt and log lines among them, stays as sent for code.
@@ -154,18 +157,10 @@ export function readerClock(): ReaderClock {
   return optionalKernelHook("readerClock")?.() === "relative" ? "relative" : "local";
 }
 
-function lifeWords(seconds: number): string {
-  if (seconds < 60) return `${seconds} s`;
-
-  const minutes = Math.round(seconds / 60);
-
-  return `${minutes} minute${minutes === 1 ? "" : "s"}`;
-}
-
 function resumeWait(tool: string, expiresAt: string | null, extra: string, life: boolean): string {
   const left = secondsLeft(expiresAt);
   const bound = left === null ? DEVICE_WAIT_SUGGESTED_SECONDS : Math.min(DEVICE_WAIT_SUGGESTED_SECONDS, left);
-  const lives = left === null || !life ? "" : readerClock() === "relative" ? ` (the code lives ${lifeWords(left)} more, ${left} s)` : ` (the code lives until ${localClock(expiresAt as string)}, ${left} s from now)`;
+  const lives = left === null || !life ? "" : readerClock() === "relative" ? ` (the code lives ${ruleDuration(left * 1000, { sentence: true })} more)` : ` (the code lives until ${localClock(expiresAt as string)}, in ${ruleDuration(left * 1000, { sentence: true })})`;
 
   return `Show the link, then call ${tool} again with this deviceCode${extra} and waitSeconds: ${bound}, and repeat that call while it answers pending, until the owner approves and it answers the result${lives}; ${SHORT_WAIT_REASON}.`;
 }
@@ -176,7 +171,7 @@ export function resumeWaitSentence(tool: string, expiresAt: string | null, extra
 
 export function codeDeadlineSentence(tool: string, expiresAt: string, extra = ""): string {
   if (readerClock() === "relative") {
-    return `The code expires ${lifeWords(secondsLeft(expiresAt) ?? DEVICE_CODE_LIFE_SECONDS)} from now and the approval dies with it. ${resumeWait(tool, expiresAt, extra, false)}`;
+    return `The code expires in ${ruleDuration((secondsLeft(expiresAt) ?? DEVICE_CODE_LIFE_SECONDS) * 1000, { sentence: true })} and the approval dies with it. ${resumeWait(tool, expiresAt, extra, false)}`;
   }
 
   return `The code expires at ${localClock(expiresAt)} and the approval dies with it. ${resumeWait(tool, expiresAt, extra, true)}`;
@@ -194,18 +189,18 @@ export function waitRanOutSentence(args: {
   const relative = readerClock() === "relative";
 
   if (left === null) {
-    return `Waited ${waited} s and the owner has not approved yet. The code lives ${DEVICE_CODE_LIFE_SECONDS / 60} minutes from the first call; ${again}: ${DEVICE_WAIT_SUGGESTED_SECONDS} to keep waiting, repeating while it answers pending, or 0 to read once.`;
+    return `Waited ${ruleDuration(waited * 1000, { sentence: true })} and the owner has not approved yet. The code lives ${ruleDuration(DEVICE_CODE_LIFE_SECONDS * 1000, { sentence: true })} from the first call; ${again}: ${DEVICE_WAIT_SUGGESTED_SECONDS} to keep waiting, repeating while it answers pending, or 0 to read once.`;
   }
 
   if (left === 0) {
     const life = relative ? "the code's life" : `the code's life (until ${localClock(args.expiresAt as string)})`;
 
-    return `Waited ${waited} s and the owner has not approved; ${life} is over, so the next read answers expired. A new code is needed: call ${args.tool} again without deviceCode.`;
+    return `Waited ${ruleDuration(waited * 1000, { sentence: true })} and the owner has not approved; ${life} is over, so the next read answers expired. A new code is needed: call ${args.tool} again without deviceCode.`;
   }
 
   const until = relative ? "" : ` (until ${localClock(args.expiresAt as string)})`;
 
-  return `Waited ${waited} s and the owner has not approved yet. The code is still live for ${left} s${until}; ${again}: ${Math.min(DEVICE_WAIT_SUGGESTED_SECONDS, left)} to keep waiting, repeating while it answers pending, or 0 to read once.`;
+  return `Waited ${ruleDuration(waited * 1000, { sentence: true })} and the owner has not approved yet. The code is still live for ${ruleDuration(left * 1000, { sentence: true })}${until}; ${again}: ${Math.min(DEVICE_WAIT_SUGGESTED_SECONDS, left)} to keep waiting, repeating while it answers pending, or 0 to read once.`;
 }
 
 export function expiredSentence(tool: string, said: string, extra = ""): string {

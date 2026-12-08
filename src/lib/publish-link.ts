@@ -9,6 +9,7 @@
 import { consoleProjectUrl } from "./console-urls";
 import { GRANT_QUERY, REGISTRY_TOKEN_QUERY } from "./package-address";
 import { shellPath, shellUrl, unshellUrl } from "./shell-words";
+import { ruleDeadline } from "./time-rule";
 
 import type { ProjectRef } from "./registry";
 
@@ -55,16 +56,7 @@ export function expiryOf(value: unknown): {
 }
 
 export function spokenDate(iso: string): string {
-  const at = new Date(iso);
-  const day = new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  }).format(at);
-  const time = `${String(at.getUTCHours()).padStart(2, "0")}:${String(at.getUTCMinutes()).padStart(2, "0")}`;
-
-  return `${day} at ${time} UTC`;
+  return ruleDeadline(new Date(iso));
 }
 
 function text(value: unknown): string {

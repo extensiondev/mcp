@@ -146,7 +146,7 @@ describe("478: the approve step names the call that spends the approval, with it
       const out = JSON.parse(withApproveStep(required, ""));
 
       expect(out.value.expiresAt).toBe("2026-12-01T11:36:09.000Z");
-      expect(out.value.sayToPerson).toMatch(/before (2026-12-01 )?08:36 -03\./);
+      expect(out.value.sayToPerson).toMatch(/before (Dec 1, )?8:36 AM GMT-3\./);
       expect(out.value.sayToPerson).not.toContain("T11:36");
     } finally {
       if (zone === undefined) delete process.env.TZ;

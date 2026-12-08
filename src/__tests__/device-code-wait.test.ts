@@ -155,7 +155,7 @@ describe("extension_project_create waits inside the call (ledger 292)", () => {
     expect(out.value.expiresInSeconds).toBeGreaterThan(800);
     expect(out.value.expiresInSeconds).toBeLessThanOrEqual(900);
     expect(out.value.expiresAt).toMatch(/^\d{4}-/);
-    expect(out.hint).toMatch(/^Waited \d+ s and the owner has not approved yet/);
+    expect(out.hint).toMatch(/^Waited (under 1s|\d+s|\d+m( \d+s)?) and the owner has not approved yet/);
     expect(out.hint).toContain("call extension_project_create again with this deviceCode and the same arguments and waitSeconds");
   });
 
@@ -246,7 +246,7 @@ describe("extension_auth login waits inside the call (ledger 292)", () => {
     expect(out.value.waitedSeconds).toBeGreaterThanOrEqual(50);
     expect(out.value.expiresInSeconds).toBeGreaterThan(800);
     expect(out.value.expiresInSeconds).toBeLessThan(900);
-    expect(out.hint).toMatch(/^Waited \d+ s and the owner has not approved yet/);
+    expect(out.hint).toMatch(/^Waited (under 1s|\d+s|\d+m( \d+s)?) and the owner has not approved yet/);
   });
 
   it.each([
@@ -293,7 +293,7 @@ describe("extension_auth login waits inside the call (ledger 292)", () => {
       vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-11-30T12:04:00Z") });
       const out = await login({});
 
-      expect(out.hint).toContain("the code lives until 09:19 -03");
+      expect(out.hint).toContain("the code lives until 9:19 AM GMT-3, in 15m");
       expect(out.hint).not.toContain("UTC");
     } finally {
       if (zone === undefined) delete process.env.TZ;
@@ -320,12 +320,12 @@ describe("extension_auth login waits inside the call (ledger 292)", () => {
       registerKernelHooks({ readerClock: () => "relative" });
       const relative = sentences();
 
-      expect(local.join(" ")).toContain("The code expires at 09:19 -03");
-      expect(local.join(" ")).toContain("the code lives until 09:19 -03");
-      expect(relative[0]).toContain("The code expires 15 minutes from now and the approval dies with it.");
+      expect(local.join(" ")).toContain("The code expires at 9:19 AM GMT-3");
+      expect(local.join(" ")).toContain("the code lives until 9:19 AM GMT-3, in 15m");
+      expect(relative[0]).toContain("The code expires in 15m and the approval dies with it.");
       expect(relative[0]).toContain("waitSeconds: 60");
-      expect(relative[1]).toContain("(the code lives 15 minutes more, 900 s)");
-      expect(relative[2]).toContain("The code is still live for 900 s;");
+      expect(relative[1]).toContain("(the code lives 15m more)");
+      expect(relative[2]).toContain("The code is still live for 15m;");
       expect(relative[3]).toContain("the code's life is over");
       expect(relative.join(" ")).not.toMatch(/\d{2}:\d{2}|UTC|[+-]\d{2}\b/);
     } finally {
@@ -344,15 +344,15 @@ describe("extension_auth login waits inside the call (ledger 292)", () => {
       const lane = {
         hint: "Approve at https://x/device/approve/apr_1 before 2026-12-01T11:36:09.000Z.",
         error: { message: "The login for acme/widget expired at 2026-11-30T02:12:40.000Z (8 h 31 min ago)." },
-        warnings: ["The code expires at 11:50 UTC and the approval dies with it.", "The login ends 2026-12-03 09:00 +00."],
+        warnings: ["The code expires at 11:50 UTC and the approval dies with it.", "The login ends 2026-12-03 09:00 +00.", "The code lives until 11:52 AM UTC, in 9m.", "The login ends Dec 3, 9:00 AM UTC.", "The share works until Jan 2, 2027, 12:05 AM UTC."],
         value: { expiresAt: "2026-12-01T11:36:09.000Z", logs: "2026-12-01T10:00:00Z built ok", nextStep: { kind: "approve", say: "Approve before 2026-12-01T11:36:09.000Z." } },
       };
       const out = localizedStamps(lane, now);
 
-      expect(out.hint).toBe("Approve at https://x/device/approve/apr_1 before 08:36 -03.");
-      expect(out.error.message).toBe("The login for acme/widget expired at 2026-11-29 23:12 -03 (8 h 31 min ago).");
-      expect(out.warnings).toEqual(["The code expires at 08:50 -03 and the approval dies with it.", "The login ends 2026-12-03 06:00 -03."]);
-      expect(out.value).toMatchObject({ expiresAt: "2026-12-01T11:36:09.000Z", logs: "2026-12-01T10:00:00Z built ok", nextStep: { say: "Approve before 08:36 -03." } });
+      expect(out.hint).toBe("Approve at https://x/device/approve/apr_1 before 8:36 AM GMT-3.");
+      expect(out.error.message).toBe("The login for acme/widget expired at Nov 29, 11:12 PM GMT-3 (8 h 31 min ago).");
+      expect(out.warnings).toEqual(["The code expires at 8:50 AM GMT-3 and the approval dies with it.", "The login ends Dec 3, 6:00 AM GMT-3.", "The code lives until 8:52 AM GMT-3, in 9m.", "The login ends Dec 3, 6:00 AM GMT-3.", "The share works until Jan 1, 2027, 9:05 PM GMT-3."]);
+      expect(out.value).toMatchObject({ expiresAt: "2026-12-01T11:36:09.000Z", logs: "2026-12-01T10:00:00Z built ok", nextStep: { say: "Approve before 8:36 AM GMT-3." } });
     } finally {
       if (zone === undefined) delete process.env.TZ;
       else process.env.TZ = zone;

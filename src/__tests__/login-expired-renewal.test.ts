@@ -93,7 +93,7 @@ function expectRenewal(out: { ok: boolean; status: string; error: { code: string
   expect(out.status).toBe("not-signed-in");
   expect(out.error.code).toBe("E_AUTH_EXPIRED");
   expect(out.error.name).toBe("LoginExpired");
-  expect(out.error.message).toContain(`The login for acme/widget expired at ${EXPIRED_LOCAL} (2 h 0 min ago)`);
+  expect(out.error.message).toContain(`The login for acme/widget expired at ${EXPIRED_LOCAL} (2h ago)`);
   expect(out.error.message).not.toContain(EXPIRED_ISO);
   expect(out.error.message).not.toContain("No stored login");
   expect(out.value.login.project).toBe("acme/widget");

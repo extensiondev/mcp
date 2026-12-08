@@ -6,6 +6,8 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { ruleDuration } from "./time-rule";
+
 export const CREATE_STUCK_AFTER_SECONDS = 6 * 60;
 
 export interface CreatingAge {
@@ -60,12 +62,7 @@ export function creatingAgeAt(data: Record<string, unknown>, now: number, firstS
 }
 
 export function creatingForWords(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  const rest = seconds % 60;
-
-  if (minutes === 0) return `${rest} s`;
-
-  return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`;
+  return ruleDuration(seconds * 1000, { sentence: true });
 }
 
 export const CREATE_CEILING_SENTENCE = `A 'creating' answer carries when the platform started this create (startedAt) and how long it has been at it (creatingForSeconds); past ${CREATE_STUCK_AFTER_SECONDS / 60} minutes this tool answers create-stuck instead.`;

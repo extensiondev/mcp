@@ -13,6 +13,7 @@ import { mcpOrigins } from "./origins";
 import { withoutRedirects } from "./platform-fetch";
 import { isRow, text } from "./row";
 import { nextStep, storeLabel } from "./store-connection";
+import { ruleDeadline } from "./time-rule";
 
 type Args = Record<string, unknown>;
 
@@ -99,7 +100,7 @@ function connectedWho(account: StoreAccountView): string {
 function shownTime(raw: string): string {
   const at = Date.parse(raw);
 
-  return Number.isFinite(at) ? new Date(at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : raw;
+  return Number.isFinite(at) ? ruleDeadline(new Date(at)) : raw;
 }
 
 export function replacing(args: Args): boolean {

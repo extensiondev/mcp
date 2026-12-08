@@ -21,6 +21,7 @@ import {
   webdriverSessionEnded,
 } from "./webdriver";
 import { cutAt } from "./linear-text";
+import { ruleIsRelative, ruleMoment, ruleRelative } from "./time-rule";
 
 import type { ReadyContract } from "./types";
 
@@ -200,12 +201,6 @@ export async function wakeSafariBackground(
   };
 }
 
-function secondsSince(iso: string): number | null {
-  const at = Date.parse(iso);
-
-  return Number.isFinite(at) ? Math.max(0, Math.round((Date.now() - at) / 1000)) : null;
-}
-
 export function safariBackgroundUnavailableMessage(
   contract: ReadyContract | null,
   wake: SafariWakeOutcome,
@@ -217,8 +212,10 @@ export function safariBackgroundUnavailableMessage(
   if (!everAttached(contract)) return `No executor connected: the extension's background has not attached yet in this session. ${tried}`;
 
   const detachedAt = typeof contract?.executorDetachedAt === "string" ? contract.executorDetachedAt : null;
-  const ago = detachedAt ? secondsSince(detachedAt) : null;
-  const when = detachedAt ? ` (its executor detached at ${detachedAt}${ago !== null ? `, ${ago} s ago` : ""})` : "";
+  const at = detachedAt ? new Date(detachedAt) : null;
+  const known = at && !Number.isNaN(at.getTime()) ? at : null;
+  const ago = known && ruleIsRelative(known) ? `, ${ruleRelative(known, new Date(), { sentence: true })}` : "";
+  const when = known ? ` (its executor detached at ${ruleMoment(known)}${ago})` : detachedAt ? ` (its executor detached at ${detachedAt})` : "";
 
   return `No executor connected: the extension's background page is unloaded${when}. ${SAFARI_BACKGROUND_UNLOAD}. ${tried}`;
 }

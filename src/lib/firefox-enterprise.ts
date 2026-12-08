@@ -14,6 +14,7 @@ import { sourceManifestFiles, sourceManifestLabel } from "./project-manifest-res
 import { engineProjectRoot } from "./session-paths";
 import { isRow, text } from "./row";
 import { dropTrailing } from "./linear-text";
+import { ruleCalendarDate } from "./time-rule";
 
 type Row = Record<string, unknown>;
 
@@ -153,7 +154,7 @@ export function firefoxAgreementOf(dryRun: unknown): AgreementRead | null {
 function day(iso: string): string {
   const ms = Date.parse(iso);
 
-  return Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : iso;
+  return Number.isFinite(ms) ? ruleCalendarDate(new Date(ms)) : iso;
 }
 
 export function firefoxAgreementCheck(read: AgreementRead | null, now = Date.now()): Row | null {

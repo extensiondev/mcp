@@ -15,7 +15,7 @@ import {
   underWaitDeadline,
   waitBound,
 } from "./outcome-clock";
-import { spokenDate } from "./publish-link";
+import { ruleDate } from "./time-rule";
 import { trackFields } from "./track-url";
 
 export { TRANSIENT_READ_STATUSES, WAIT_SECONDS_DEFAULT, WAIT_SECONDS_MAX, missesSentence, outcomeClock, underWaitDeadline, waitBound };
@@ -280,7 +280,7 @@ function joined(names: string[]): string {
 }
 
 function shortDate(iso: string): string {
-  return spokenDate(iso).replace(/,? \d{4} at .*$/, "");
+  return ruleDate(new Date(iso));
 }
 
 const KIND_PLURALS: Record<LinkKind, string> = {

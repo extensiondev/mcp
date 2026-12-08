@@ -154,7 +154,7 @@ describe("a create the platform keeps reporting as creating", () => {
     expect(stuck.ok).toBe(false);
     expect(stuck.status).toBe("create-stuck");
     expect(stuck.error.code).toBe("E_CREATE_STUCK");
-    expect(stuck.error.message).toContain("7 min");
+    expect(stuck.error.message).toContain("for 7m (since");
     expect(stuck.error.message).toContain("may already exist");
     expect(stuck.value).toMatchObject({
       project: "acme/widget",

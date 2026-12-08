@@ -250,7 +250,7 @@ describe("links name every URL an act made or touched", () => {
       { kind: "share", url: "https://acme.extension.dev/widget/builds/abc?share=k3x9q", audience: "anyone with the link", expiresAt: "2026-10-27T10:00:00.000Z", made: true },
     ]);
 
-    expect(madeSentence(links)).toBe("Made: the tester link (expires October 27) and the submission page.");
+    expect(madeSentence(links)).toBe("Made: the tester link (expires Oct 27) and the submission page.");
     expect(madeSentence(linksOf([{ kind: "track", url: "https://console.test/x" }]))).toBe("Made: no new links.");
     expect(madeSentence(linksOf([{ kind: "submission", url: "https://console.test/a", made: true }, { kind: "submission", url: "https://console.test/b", made: true }]))).toBe("Made: 2 submission pages.");
   });
