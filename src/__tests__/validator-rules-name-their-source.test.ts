@@ -84,6 +84,19 @@ describe("95a, 95c, 95d: rules the engine folds are not refusals", () => {
     expect(out.value.warnings.join("\n")).toMatch(/ships without a sidebar/);
   });
 
+  it("1703: a History or Bookmarks override that is the only page warns the Firefox build has no UI, prefixed or not", async () => {
+    for (const key of ["chromium:chrome_url_overrides", "chrome_url_overrides"]) {
+      const dir = project({ ...BASE, background: { service_worker: "sw.js" }, [key]: { history: "history.html" } }, { "src/sw.js": "", "src/history.html": "" });
+      const out = await validate(dir, ["firefox"]);
+      expect(out.value.warnings.join("\n"), key).toMatch(/chrome_url_overrides\.history is Chromium-only \(Firefox overrides only newtab\) and is this manifest's only page, so the firefox build installs with no UI/);
+    }
+
+    const withAction = project({ ...BASE, action: { default_popup: "popup.html" }, chrome_url_overrides: { bookmarks: "bookmarks.html" } }, { "src/popup.html": "", "src/bookmarks.html": "" });
+    const text = (await validate(withAction, ["firefox"])).value.warnings.join("\n");
+    expect(text).not.toMatch(/installs with no UI/);
+    expect(text).toMatch(/chrome_url_overrides\.bookmarks is Chromium-only .* Move it under "chromium:chrome_url_overrides"/);
+  });
+
   it("does not refuse a Chrome build over a firefox:browser_action asymmetry", async () => {
     const dir = project({ ...BASE, "firefox:browser_action": { default_popup: "popup.html" } }, { "src/popup.html": "" });
     const out = await validate(dir, ["chrome"]);

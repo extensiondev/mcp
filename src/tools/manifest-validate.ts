@@ -42,6 +42,17 @@ const CHROMIUM_ONLY_KEYS = [
   "cross_origin_opener_policy",
 ];
 
+function geckoHasUserSurface(view: Record<string, unknown>): boolean {
+  const overrides = view.chrome_url_overrides as Record<string, unknown> | undefined;
+  const scripts = view.content_scripts;
+
+  return Boolean(
+    view.action || view.browser_action || view.page_action || view.sidebar_action ||
+    view.options_ui || view.options_page || view.devtools_page || view.omnibox ||
+    overrides?.newtab || (Array.isArray(scripts) && scripts.length > 0),
+  );
+}
+
 const CHROME_DESKTOP_ONLY_KEYS = [
   "file_browser_handlers",
   "file_system_provider_capabilities",
@@ -926,6 +937,23 @@ export async function handler(args: {
         } else {
           result.warnings.push(
             `${browser}: chromium:side_panel is declared and no firefox:sidebar_action, so the ${browser} build ships without a sidebar. Firefox uses sidebar_action.`,
+          );
+        }
+      }
+
+      const chromiumOverrides = (chromiumManifest.chrome_url_overrides ?? {}) as Record<string, unknown>;
+      const chromiumOnlyPages = ["history", "bookmarks"].filter((page) => typeof chromiumOverrides[page] === "string");
+
+      if (chromiumOnlyPages.length) {
+        const pages = chromiumOnlyPages.map((page) => `chrome_url_overrides.${page}`).join(" and ");
+
+        if (!geckoHasUserSurface(effective)) {
+          result.warnings.push(
+            `${browser}: ${pages} is Chromium-only (Firefox overrides only newtab) and is this manifest's only page, so the ${browser} build installs with no UI and does nothing there. Give Firefox a surface of its own (firefox:browser_action, firefox:sidebar_action or a newtab override), or pass browsers: ["chrome", "edge"] if the extension is Chromium-only.`,
+          );
+        } else if (effective.chrome_url_overrides) {
+          result.warnings.push(
+            `${browser}: ${pages} is Chromium-only (Firefox overrides only newtab), so the ${browser} build ignores it. Move it under "chromium:chrome_url_overrides".`,
           );
         }
       }
