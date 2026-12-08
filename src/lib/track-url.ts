@@ -15,6 +15,7 @@ import {
 
 import { consoleBase } from "./console-urls";
 import { resolveCredential } from "./credential-source";
+import { MEMBER_PROJECT } from "./credentials";
 import { isEnvelope, type Envelope, reframed } from "./envelope";
 import { PLATFORM_HOLD_STATUS } from "./platform-hold";
 import { resolveProjectIdentity } from "./project-identity";
@@ -113,6 +114,7 @@ export interface TrackStep {
 export interface TrackPlan {
   track: TrackStep;
   also?: TrackStep[];
+  url?: string;
 }
 
 export interface TrackCall {
@@ -347,7 +349,12 @@ export const TRACK_ACTS: Record<string, (call: TrackCall) => TrackPlan | null> =
   extension_auth: (call) => {
     const action = text(call.args.action) || "status";
 
-    if (action === "logout") return call.value.tokenGone === true ? null : { track: { page: "access-tokens" } };
+    if (action === "logout") {
+      const revokeUrl = text(call.value.revokeUrl);
+
+      return call.value.tokenGone === true ? null : { track: { page: "access-tokens" }, ...(revokeUrl ? { url: revokeUrl } : {}) };
+    }
+
     if (call.status === "logged-out") return { track: { page: "console" } };
 
     if (Array.isArray(call.args.projects) && call.args.projects.length) {
@@ -366,10 +373,15 @@ export const TRACK_ACTS: Record<string, (call: TrackCall) => TrackPlan | null> =
   },
 };
 
+/* @invariant A WILDCARD IS NEVER A PROJECT ON A PAGE (ledger 1722).
+ * `<workspace>/*` names a member login for every project of the workspace,
+ * and no console page lives under `*`, so a ref read from `*` keeps only its
+ * workspace.
+ */
 function splitPair(value: string): { workspace: string; project: string } | null {
   const [workspace, project, ...rest] = value.split("/");
 
-  return workspace && project && !rest.length ? { workspace, project } : null;
+  return workspace && project && project !== MEMBER_PROJECT && !rest.length ? { workspace, project } : null;
 }
 
 function refOf(call: TrackCall): TrackTarget {
@@ -383,6 +395,12 @@ function refOf(call: TrackCall): TrackTarget {
 }
 
 function namedRefOf(call: TrackCall): TrackTarget {
+  const ref = anyRefOf(call);
+
+  return ref.project === MEMBER_PROJECT ? { workspace: ref.workspace } : ref;
+}
+
+function anyRefOf(call: TrackCall): TrackTarget {
   const v = call.value;
   const a = call.args;
   const [pair] = [text(v.project), text(a.project)].map(splitPair).filter(Boolean) as Array<{ workspace: string; project: string }>;
@@ -439,7 +457,7 @@ function trackPages(command: string, call: TrackCall, projectOnly: boolean): { f
   const ref = refOf(call);
   if (projectOnly && !ref.project) return null;
 
-  const primary = urlOf(plan.track, ref, api);
+  const primary = plan.url || urlOf(plan.track, ref, api);
   const also = (plan.also ?? []).map((step) => ({ url: urlOf(step, ref, api), said: saidPage(step) }));
   const approvalPage = APPROVAL_STATUSES.has(call.status) ? approvalPageOf(call.value) : "";
 

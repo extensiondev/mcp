@@ -87,6 +87,23 @@ describe("a logout says what was removed, and says so when nothing was", () => {
     expect(out.value.revokeUrls["acme/two"]).toMatch(/acme\/two/);
   });
 
+  it("never answers a revoke link with * as the project for a member login", async () => {
+    writeCredentials({ ...login("*"), kind: "member", projectSlugs: ["alpha", "beta"] });
+    writeCredentials(login("solo"));
+    const all = await logout();
+
+    expect(all.value.revokeUrls["acme/*"]).toBe("https://console.extension.dev/acme/alpha/project-settings/access-tokens");
+    expect(JSON.stringify(all.value.revokeUrls)).not.toContain("*/");
+
+    writeCredentials({ ...login("*"), kind: "member", projectSlugs: ["alpha", "beta"] });
+    writeCredentials(login("solo"));
+    const one = await logout("acme/*");
+
+    expect(one.value.removed).toEqual(["acme/*"]);
+    expect(one.value.revokeUrl).toBe("https://console.extension.dev/acme/alpha/project-settings/access-tokens");
+    expect(one.hint).toContain("ends it for all of them");
+  });
+
   it("does not say removed when the last login's file could not be deleted", async () => {
     writeCredentials(login("solo"));
     vi.spyOn(fs, "unlinkSync").mockImplementation(denied("EPERM"));

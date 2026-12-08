@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { MEMBER_PROJECT, clearCredentials, isMemberLogin, memberLabel, memberProjects, readCredentials, type StoredCredentials } from "../lib/credentials";
+import { MEMBER_PROJECT, clearCredentials, isMemberLogin, memberLabel, memberProjects, readCredentialStore, readCredentials, type StoredCredentials } from "../lib/credentials";
 import { envelope } from "../lib/envelope";
 import { resolveApiBase, safeApiBase } from "../lib/login-flow";
 import { consoleProjectUrl } from "../lib/registry";
@@ -27,31 +27,40 @@ async function tokenGone(creds: StoredCredentials | null, api?: string): Promise
   return answer.kind === "refused";
 }
 
+/* @invariant A REVOKE LINK NEVER CARRIES `*` AS A PROJECT (ledger 1722).
+ * A member login is stored under `<workspace>/*`, and no console page lives
+ * at that address. The token is listed on the access-tokens page of every
+ * project it reads, and revoking it there revokes it under all of them, so
+ * the link names the first project it read; with no project on record there
+ * is no link and the hint says where to go.
+ */
+function revokePageOf(entry: StoredCredentials, api?: string): string | null {
+  const workspace = entry.workspaceSlug;
+  const project = isMemberLogin(entry) || entry.projectSlug === MEMBER_PROJECT ? (memberProjects(entry)[0] ?? "") : entry.projectSlug;
+
+  return workspace && project ? consoleProjectUrl({ workspace, project }, ACCESS_TOKENS_PAGE, api) : null;
+}
+
 export async function clearLocalCredentials(project?: string, api?: string): Promise<string> {
   const wanted = String(project ?? "").trim();
   const creds = wanted ? readCredentials({ project: wanted, api }) : null;
   const gone = await tokenGone(creds, api);
-  const revokeUrl =
-    !gone && creds?.workspaceSlug && creds?.projectSlug
-      ? consoleProjectUrl(
-          { workspace: creds.workspaceSlug, project: creds.projectSlug },
-          ACCESS_TOKENS_PAGE,
-          api,
-        )
-      : null;
-
-  const revokeUrlFor = (key: string): string | null => {
-    const [workspaceSlug, projectSlug] = (key.split(" ").pop() ?? "").split("/");
-
-    return workspaceSlug && projectSlug
-      ? consoleProjectUrl({ workspace: workspaceSlug, project: projectSlug }, ACCESS_TOKENS_PAGE, api)
-      : null;
-  };
+  const stored = readCredentialStore()?.entries ?? {};
+  const revokeUrl = !gone && creds ? revokePageOf(creds, api) : null;
+  const revokeUrlFor = (key: string): string | null => (stored[key] ? revokePageOf(stored[key], api) : null);
+  const memberNote =
+    creds && isMemberLogin(creds) && revokeUrl
+      ? " A member login is one token listed under every project it reads, so revoking it there ends it for all of them."
+      : "";
+  const pageToRevoke =
+    creds && isMemberLogin(creds)
+      ? `revoke it from the access-tokens page of any project in ${creds.workspaceSlug} (Project settings, Access tokens), which ends it for every project`
+      : "revoke it from the project's access-tokens page if needed";
 
   const others = (count: number): string => `${count} other login${count === 1 ? " stays" : "s stay"}`;
   const serverSide = gone
     ? "The server no longer accepts this token (it expired or was revoked, or its project or workspace was deleted), so there is nothing left to revoke."
-    : `The token stays valid server-side until it expires; ${revokeUrl ? `revoke it now at ${revokeUrl} (takes about a minute to propagate)` : "revoke it from the project's access-tokens page if needed"}.`;
+    : `The token stays valid server-side until it expires; ${revokeUrl ? `revoke it now at ${revokeUrl} (takes about a minute to propagate)` : pageToRevoke}.${memberNote}`;
 
   const result = clearCredentials({ ...(wanted ? { project: wanted } : {}), api });
   const scope = wanted

@@ -236,6 +236,13 @@ describe("every platform act answers the console page that tracks it", () => {
     expect(tracked.hint.split(revokeUrl)).toHaveLength(2);
     expect(dead.value.trackUrl).toBeUndefined();
     expect(dead.hint).not.toContain("access-tokens");
+
+    const memberRevoke = `${CONSOLE}/acme/alpha/project-settings/access-tokens`;
+    const member = envelope({ ok: true, command: "extension_auth", status: "logged-out", value: { cleared: true, removed: ["acme/*"], remaining: [], revokeUrl: memberRevoke }, hint: `Removed the login. Revoke it now at ${memberRevoke}.` });
+    const unlinked = envelope({ ok: true, command: "extension_auth", status: "logged-out", value: { cleared: true, removed: ["acme/*"], remaining: [], revokeUrl: null }, hint: "Removed the login." });
+
+    expect(JSON.parse(attachTrack("extension_auth", { action: "logout", project: "acme/*", api: WORLD_API }, member)).value.trackUrl).toBe(memberRevoke);
+    expect(JSON.parse(attachTrack("extension_auth", { action: "logout", project: "acme/*", api: WORLD_API }, unlinked)).value.trackUrl).toBe(`${CONSOLE}/acme`);
   });
 
   it("names each store's submission page for what it is on a submit to two stores, and the build page only for a build", () => {
