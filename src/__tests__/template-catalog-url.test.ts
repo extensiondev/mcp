@@ -23,7 +23,10 @@ const ROWS = [
 
 vi.mock("../lib/templates-cache", () => ({
   listTemplates: async () => ROWS,
-  listTemplatesWithSource: async () => ({ templates: ROWS, source: "live" }),
+  listTemplatesWithSource: async (filters?: { surface?: string; query?: string }) => ({
+    templates: filters?.query ? [] : ROWS.filter((row) => !filters?.surface || row.surfaces.includes(filters.surface)),
+    source: "live",
+  }),
 }));
 
 beforeEach(() => {
@@ -103,6 +106,21 @@ describe("extension_templates_read list emission", () => {
       const only = JSON.parse(await searchTemplates({ surface: "background", surfaceMatch: "only" }));
       expect(only.value.templates.map((t: { slug: string }) => t.slug)).toEqual(["pages"]);
       expect(only.value.count).toBe(1);
+    } finally {
+      ROWS.splice(1);
+    }
+  });
+
+  it("1701: a History or Bookmarks override ask with no match answers the newtab templates as nearest", async () => {
+    ROWS.push({ ...ROWS[0]!, slug: "new-tab-react", surfaces: ["newtab"] });
+
+    try {
+      const frame = JSON.parse(await searchTemplates({ query: "history page override bookmarks page override", framework: "" }));
+
+      expect(frame.value.count).toBe(0);
+      expect(frame.value.nearest.map((t: { slug: string }) => t.slug)).toEqual(["new-tab-react"]);
+      expect(frame.hint).toContain("The nearest is new-tab-react");
+      expect(frame.hint).toContain("chromium: prefix");
     } finally {
       ROWS.splice(1);
     }

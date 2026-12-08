@@ -13,6 +13,7 @@ import { envelope } from "../lib/envelope";
 import { mcpOrigins } from "../lib/origins";
 
 const THEME_ASK = /\bthemes?\b/i;
+const OVERRIDE_PAGE_ASK = /\b(history|bookmarks?)\b/i;
 
 function noMatchHint(query: string): string {
   const theme = THEME_ASK.test(query)
@@ -20,6 +21,17 @@ function noMatchHint(query: string): string {
     : "";
 
   return `${theme}No template matches "${query}". Call extension_templates_read without query for the whole catalog.`;
+}
+
+async function nearestOverrideTemplates(framework: string | undefined): Promise<Array<{ slug: string; description: string; frameworkLabel: string; surfaces: string[] }>> {
+  const sameFramework = (await listTemplatesWithSource({ surface: "newtab", framework })).templates;
+  const rows = sameFramework.length > 0 || framework === undefined ? sameFramework : (await listTemplatesWithSource({ surface: "newtab" })).templates;
+
+  return rows.slice(0, 5).map((t) => ({ slug: t.slug, description: t.description, frameworkLabel: t.uiFramework || "vanilla", surfaces: t.surfaces }));
+}
+
+function overrideHint(query: string, nearest: Array<{ slug: string }>): string {
+  return `No template matches "${query}". The nearest is ${nearest[0]!.slug} (value.nearest): a newtab template, and the History and Bookmarks overrides use the same manifest key. Create from it, then rename chrome_url_overrides.newtab to history or bookmarks under the chromium: prefix, since only Chromium browsers override those two pages.`;
 }
 
 export async function searchTemplates(args: {
@@ -38,6 +50,8 @@ export async function searchTemplates(args: {
     args.surface && args.surfaceMatch === "only"
       ? read.templates.filter((t) => t.surfaces.length === 1 && t.surfaces[0] === args.surface)
       : read.templates;
+  const query = String(args.query ?? "").trim();
+  const overrideAsk = templates.length === 0 && OVERRIDE_PAGE_ASK.test(query) ? await nearestOverrideTemplates(args.framework) : null;
   const include = Array.isArray(args.include) ? args.include : [];
   const withUrls = include.includes("urls");
   const withDetails = include.includes("details");
@@ -76,9 +90,10 @@ export async function searchTemplates(args: {
       source,
       templates: page,
       ...(cut ? { nextOffset } : {}),
+      ...(overrideAsk?.length ? { nearest: overrideAsk } : {}),
     },
     warnings: note ? [note] : [],
-    ...(results.length === 0 && String(args.query ?? "").trim() ? { hint: noMatchHint(String(args.query).trim()) } : {}),
+    ...(results.length === 0 && query ? { hint: overrideAsk?.length ? overrideHint(query, overrideAsk) : noMatchHint(query) } : {}),
     ...(cut
       ? {
           truncated: true,
