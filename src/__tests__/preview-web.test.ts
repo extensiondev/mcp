@@ -296,6 +296,24 @@ describe("extension_preview_web", () => {
       expect(local.recordSharedPreview).toHaveBeenCalledWith("/work/widget", expect.objectContaining({ previewUrl: out.value.share.previewUrl }));
     });
 
+    it("1735: answers a share made inside an extension.dev checkout with no localhost link and no path on this machine", async () => {
+      const local = linkLocal();
+      const out = JSON.parse(
+        await withRequestCredential(
+          { token: "claims.sig", api: "https://www.extension.dev", projects: [{ workspace: "acme", project: "widget" }], expiresAt: null },
+          () => previewWebWith({ projectPath: "/work/widget", share: true, probe: false }, local),
+        ),
+      );
+      const text = JSON.stringify(out);
+
+      expect(out.ok).toBe(true);
+      expect(out.value).not.toHaveProperty("deepLink");
+      expect(out.value).not.toHaveProperty("distDir");
+      expect(text).not.toContain("localhost");
+      expect(text).not.toContain("/work/widget");
+      expect(out.value.share.record.path).toBe(".extension.dev/shared-previews.json");
+    });
+
     it("opens a share on the extension's one page and names none when it has several", () => {
       expect(soleLinkSurface(["popup", "background-worker"])).toBe("popup");
       expect(soleLinkSurface(["popup", "options"])).toBeUndefined();
@@ -1430,7 +1448,8 @@ describe("extension_preview_web", () => {
         );
         const recordPath = path.join(dir, ".extension.dev", "shared-previews.json");
         expect(first.value.share.record.recorded).toBe(true);
-        expect(first.value.share.record.path).toBe(recordPath);
+        expect(first.value.share.record.path).toBe(".extension.dev/shared-previews.json");
+        expect(first.value).not.toHaveProperty("distDir");
         expect(first.value.share.record.entries).toBe(1);
         expect(first.value.share).not.toHaveProperty("note");
 
@@ -1558,6 +1577,7 @@ describe("extension_preview_web", () => {
         expect(out.value.share.record.recorded).toBe(true);
         expect(String(out.value.share.record.preserved)).toMatch(/unreadable\.json$/);
         expect(fs.readFileSync(out.value.share.record.preserved, "utf8")).toBe("not json");
+        out.value.share.record.path = path.join(dir, out.value.share.record.path);
         const written = JSON.parse(
           fs.readFileSync(out.value.share.record.path, "utf8"),
         );

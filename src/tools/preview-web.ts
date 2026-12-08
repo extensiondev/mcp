@@ -338,7 +338,7 @@ async function buildShare(
     ...(verdict.browserLoadable === true ? {} : { ...(zipCheck ? { browserCheck: zipCheck } : {}), ...(pageRead ? { pageCheck: pageRead } : {}) }),
     record: {
       recorded: record.recorded,
-      path: record.path,
+      path: onLocalApi() ? record.path : path.relative(projectPath, record.path),
       ...(record.entries !== undefined ? { entries: record.entries } : {}),
       ...(record.gitignored ? { gitignored: record.gitignored } : {}),
       ...(record.preserved ? { preserved: record.preserved } : {}),
@@ -364,8 +364,9 @@ function sharedAnswer(
   const shared = result.share as { previewUrl?: string; expiresAt?: string; browserLoadable?: unknown; heldFromPublic?: unknown; zipUrl?: unknown };
   const linkChecked =
     shared.browserLoadable === true && shared.heldFromPublic !== true && typeof shared.zipUrl === "string";
+  const localSaid = localLane && onLocalApi() ? ` This server talks to the local API base ${resolveApiBase(undefined)}, so deepLink and distDir name this machine.` : "";
   const laneNote = localLane
-    ? ` The local ${SURFACE.label} dev lane at ${localLane.hostBase} did not answer, which is expected outside the extension.dev monorepo; hostReachable and previewLoadable describe that lane only, not the share.`
+    ? `${localSaid} The local ${SURFACE.label} dev lane at ${localLane.hostBase} did not answer, which is expected outside the extension.dev monorepo; hostReachable and previewLoadable describe that lane only, not the share.`
     : "";
   const linkNote =
     shared.heldFromPublic === true
@@ -377,7 +378,8 @@ function sharedAnswer(
           : `The share uploaded, but whether its link renders was not checked (no probe verdict).${laneNote}`;
   const until = shared.expiresAt ? ` until ${shared.expiresAt}` : "";
   const lead = `${shared.previewUrl}: anyone with this link opens the build in the emulator with no install or sign-in, and can download it as a zip${until}. extension_shares_manage revokes it early and extension_shares_read finds it again.`;
-  const { share, ...rest } = result;
+  const { share, ...kept } = result;
+  const rest = onLocalApi() ? kept : Object.fromEntries(Object.entries(kept).filter(([key]) => key !== "distDir"));
   const value = {
     previewUrl: shared.previewUrl,
     ...(shared.expiresAt ? { expiresAt: shared.expiresAt } : {}),
@@ -508,6 +510,22 @@ async function servedLocally(
     hint: `Open localLink in a browser on this machine. ${SURFACE.label} reads this build from a server on 127.0.0.1 that answers only that page; nothing is uploaded. The link opens once and goes dead after ${minutes(LOCAL_BUILD_LIMITS.keyMs)} minutes unused, and the server stops ${minutes(LOCAL_BUILD_LIMITS.idleMs)} minutes after the page stops reading or ${minutes(LOCAL_BUILD_LIMITS.lifeMs)} minutes after it started. For a fresh link call again; for a link anyone can open pass share:true.${leftOutNote(server.leftOut)}`,
     warnings,
   });
+}
+
+/* @invariant A SHARE ANSWER CARRIES NO ADDRESS ON THIS MACHINE. A share from
+ * a project that sat inside an extension.dev checkout answered a deepLink on
+ * localhost:3110 built from the dist's absolute path beside the public link
+ * (ledger 1735). With share:true and no hostUrl the local preview lane is
+ * used only when the server itself talks to a local API base, and the hint
+ * says so; the answer names the record by its path inside the project and
+ * leaves distDir out.
+ */
+function onLocalApi(): boolean {
+  try {
+    return LOCAL_HOSTS.has(new URL(resolveApiBase(undefined)).hostname);
+  } catch {
+    return false;
+  }
 }
 
 function usesShareSignIn(args: PreviewWebArgs): boolean {
@@ -652,7 +670,8 @@ export async function handler(args: PreviewWebArgs): Promise<string> {
 export async function previewWebWith(args: PreviewWebArgs, local: PreviewWebLocal): Promise<string> {
   const browser = args.browser ?? "chrome";
   const checkout = local.devCheckout(args.projectPath, SURFACE.label);
-  const host = args.hostUrl ? safeHostBase(args.hostUrl) : checkout ? { ok: true as const, base: SURFACE.defaultOrigin } : null;
+  const devLane = checkout && (!args.share || onLocalApi());
+  const host = args.hostUrl ? safeHostBase(args.hostUrl) : devLane ? { ok: true as const, base: SURFACE.defaultOrigin } : null;
 
   const shouldBuild = args.distPath ? false : args.build !== false;
 
