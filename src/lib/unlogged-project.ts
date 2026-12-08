@@ -12,7 +12,7 @@ import { devicePageOn, plainUserCode } from "./device-flow";
 import { localClock } from "./device-wait";
 import { heldBatchForRef } from "./held-batches";
 import { resolveApiBase } from "./login-flow";
-import { pathIdentity } from "./path-project";
+import { pathIdentity, serverLogins } from "./path-project";
 import { pendingCreate } from "./pending-creates";
 import { LISTING_STORES, type ListingStore } from "./store-md-declarations";
 import { linesNotFound } from "./store-md-fields";
@@ -30,6 +30,17 @@ function loginStep(ref: string): string {
   return `extension_auth_login (action: login, project: '${ref}')`;
 }
 
+function fullRef(ref: string, api?: string): string {
+  if (!ref || ref.includes("/")) return ref;
+
+  const logins = serverLogins(api);
+  const workspaces = [...new Set([...logins.live, ...logins.expired].map((login) => login.split("/")[0]).filter(Boolean))];
+
+  return workspaces.length === 1 ? `${workspaces[0]}/${ref}` : ref;
+}
+
+const CREATE_STORES_LOGIN = "it stores the project's login on this machine too (login defaults to true), so extension_auth_login is needed only when its answer names it";
+
 /* @invariant A PATH THAT NAMES A PROJECT WITH NO LOGIN IS NOT AMBIGUOUS. On
  * 2026-10-30 a preflight on a directory whose project was still being
  * created answered project-mismatch and offered the logins of two other
@@ -37,27 +48,32 @@ function loginStep(ref: string): string {
  * from this machine's own records: a create waiting for the owner's approval
  * (its code and deadline), a create whose grant is held (resume it with its
  * deviceCode), a project this machine created (sign in to it), or neither
- * (create it, then sign in). No other project's login is ever offered.
+ * (create it, which stores its login). No other project's login is ever
+ * offered. A directory with no GitHub origin names only its project slug,
+ * so when every stored login on the server is in one workspace the steps
+ * name '<workspace>/<project>', the form both tools take (ledger 1708).
  */
-export function nextStepForUnloggedProject(ref: string, projectPath: string, api?: string): UnloggedProjectStep {
+export function nextStepForUnloggedProject(named: string, projectPath: string, api?: string): UnloggedProjectStep {
   const apiBase = resolveApiBase(api);
+  const ref = fullRef(named, api);
   const pending = pendingCreate(apiBase, ref);
 
   const approveAt = pending ? devicePageOn(apiBase, pending.verificationUriComplete || pending.verificationUri) : null;
   const userCode = pending ? plainUserCode(pending.userCode) : null;
   const expiresAt = pending && Number.isFinite(Date.parse(pending.expiresAt)) ? new Date(pending.expiresAt).toISOString() : null;
+  const project = ref === named ? {} : { project: ref };
 
   if (approveAt && userCode && expiresAt) {
     return {
-      hint: `A create of ${ref} is waiting for approval on this machine: approve it at ${approveAt} (code ${userCode}; it expires at ${localClock(expiresAt)}), then call extension_project_create again with the deviceCode its first call answered and the same arguments. Once it answers created, sign in with ${loginStep(ref)} and call this again.`,
-      value: { pendingCreate: { project: ref, userCode, verificationUri: approveAt, expiresAt } },
+      hint: `A create of ${ref} is waiting for approval on this machine: approve it at ${approveAt} (code ${userCode}; it expires at ${localClock(expiresAt)}), then call extension_project_create again with the deviceCode its first call answered and the same arguments. Once it answers created, ${CREATE_STORES_LOGIN} (${loginStep(ref)}); then call this again.`,
+      value: { ...project, pendingCreate: { project: ref, userCode, verificationUri: approveAt, expiresAt } },
     };
   }
 
   if (pending) {
     return {
-      hint: `A create of ${ref} is waiting for approval on this machine: call extension_project_create again with the deviceCode its first call answered and the same arguments, and approve on the page that answer names. Once it answers created, sign in with ${loginStep(ref)} and call this again.`,
-      value: { pendingCreate: { project: ref } },
+      hint: `A create of ${ref} is waiting for approval on this machine: call extension_project_create again with the deviceCode its first call answered and the same arguments, and approve on the page that answer names. Once it answers created, ${CREATE_STORES_LOGIN} (${loginStep(ref)}); then call this again.`,
+      value: { ...project, pendingCreate: { project: ref } },
     };
   }
 
@@ -67,15 +83,15 @@ export function nextStepForUnloggedProject(ref: string, projectPath: string, api
     const until = new Date(held.grantExpiresAt * 1000).toISOString();
 
     return {
-      hint: `extension_project_create for ${ref} holds a provisioning grant on this machine until ${until}: call it again with the same deviceCode and arguments to read the outcome (created, still creating, or refused), then sign in with ${loginStep(ref)} and call this again.`,
-      value: { createGrantHeldUntil: until },
+      hint: `extension_project_create for ${ref} holds a provisioning grant on this machine until ${until}: call it again with the same deviceCode and arguments to read the outcome (created, still creating, or refused); ${CREATE_STORES_LOGIN} (${loginStep(ref)}). Then call this again.`,
+      value: { ...project, createGrantHeldUntil: until },
     };
   }
 
   if (createdOnServer(apiBase, ref)) {
     return {
       hint: `${ref} exists on this server (this machine created it) and only its login is missing: sign in with ${loginStep(ref)}, then call this again.`,
-      value: { createdHere: true },
+      value: { ...project, createdHere: true },
     };
   }
 
@@ -83,8 +99,8 @@ export function nextStepForUnloggedProject(ref: string, projectPath: string, api
   const repoSaid = owner && repo ? `, repo: '${owner}/${repo}'` : "";
 
   return {
-    hint: `If ${ref} does not exist on extension.dev yet, create it first with extension_project_create (project: '${ref}'${repoSaid}), then sign in with ${loginStep(ref)}; if it already exists, only the login is missing and ${loginStep(ref)} alone is the step. Then call this again.`,
-    value: {},
+    hint: `If ${ref} does not exist on extension.dev yet, create it with extension_project_create (project: '${ref}'${repoSaid}): ${CREATE_STORES_LOGIN}. If it already exists, only the login is missing and ${loginStep(ref)} is the step. Then call this again.`,
+    value: project,
   };
 }
 

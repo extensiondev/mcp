@@ -109,6 +109,32 @@ describe("ledger 287: a directory whose project has no login is not ambiguous", 
     expect(sent).toEqual([]);
   });
 
+  it("1708: names '<workspace>/<project>' for a folder with no origin when the stored logins share one workspace, and says the create stores the login", async () => {
+    signedIn("word-count");
+    const dir = path.join(tmp, "surface-sampler");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "surface-sampler" }));
+
+    const out = await call("extension_submit", preflightArgs(dir));
+
+    expect(out.status).toBe("no-login-for-project");
+    expect(out.value.project).toBe("cezaraugusto/surface-sampler");
+    expect(out.hint).toContain("extension_project_create (project: 'cezaraugusto/surface-sampler')");
+    expect(out.hint).toContain("stores the project's login on this machine too");
+    expect(out.hint).toContain("extension_auth_login (action: login, project: 'cezaraugusto/surface-sampler') is the step");
+    expect(out.hint).not.toContain("project: 'surface-sampler'");
+
+    const file = credentialsPath();
+    const store = JSON.parse(fs.readFileSync(file, "utf8"));
+    store.entries[credentialKey("acme", "leon", API)] = { ...entry("leon"), workspaceSlug: "acme" };
+    fs.writeFileSync(file, JSON.stringify(store));
+
+    const two = await call("extension_submit", preflightArgs(dir));
+
+    expect(two.value.project).toBeUndefined();
+    expect(two.hint).toContain("extension_project_create (project: 'surface-sampler')");
+  });
+
   it("names a create waiting for approval on this machine, with its code and deadline", async () => {
     signedIn("leon");
     const expiresAt = new Date(Date.now() + 600_000).toISOString();
