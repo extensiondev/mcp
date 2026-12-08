@@ -18,13 +18,19 @@ export interface PromptArgument {
   required: boolean;
 }
 
-export interface ServerPrompt {
-  name: string;
-  title: string;
-  description: string;
+export interface PromptVariant {
   arguments: PromptArgument[];
   render: (args: Record<string, string>, options: ServerOptions) => string;
 }
+
+export interface ServerPrompt extends PromptVariant {
+  name: string;
+  title: string;
+  description: string;
+  hosted?: PromptVariant;
+}
+
+export type ListedTool = (name: string) => boolean;
 
 const PROJECT_PATH: PromptArgument = {
   name: "projectPath",
@@ -38,13 +44,52 @@ const BROWSER: PromptArgument = {
   required: false,
 };
 
+const PROJECT: PromptArgument = {
+  name: "project",
+  description: "The '{workspace}/{project}' to work on. Left out, the agent uses the one project this connection covers, and asks which when it covers several.",
+  required: false,
+};
+
+const HOSTED_BROWSER: PromptArgument = {
+  name: "browser",
+  description: "The cloud browser to run it in: chromium (the default), firefox or edge.",
+  required: false,
+};
+
 const READ_EVERY_ANSWER = "Read hint and warnings in every answer before the next call, and treat ok: false as the answer.";
 
 const DONE_RULE = "Call it done only after seeing it work in a real browser through extension_dev, never on a mocked chrome object or from a build alone.";
 
 const project = (args: Record<string, string>): string => (args.projectPath ? `the project at ${args.projectPath}` : "the extension project in the working directory");
 
+const stored = (args: Record<string, string>): string => (args.project ? `the project ${args.project}` : "the project this connection covers");
+
 const browser = (args: Record<string, string>): string => args.browser || "chrome";
+
+const cloudBrowser = (args: Record<string, string>): string => args.browser || "chromium";
+
+const PERSON_APPROVES = "A step that waits for a person answers a link in hint: give it to them and call again once they approve.";
+
+const startSession = (args: Record<string, string>): string =>
+  `extension_dev with project and browser: "${cloudBrowser(args)}". A person approves each start; when a session is already running it attaches to it, and extension_wait waits for one that is starting.`;
+
+const writeSource = "extension_source_read with project for the treeSha and the files to change, then extension_source_write with the changes and that baseTreeSha, then extension_reload.";
+
+const storeList = (args: Record<string, string>): string[] =>
+  (args.stores || "chrome")
+    .split(",")
+    .map((store) => store.trim().toLowerCase())
+    .filter(Boolean);
+
+const storeSteps = (list: string, where: string): string[] => [
+  `extension_submission_read with action: "preflight", browsers: ${list} and ${where}. Follow value.nextStep: when a store is not connected, give the person value.connectUrl and stop until their next message.`,
+  `When the preflight says STORE.md covers a failing listing check, extension_submit with action: "sync-listing", browsers: ${list} and ${where}.`,
+  `extension_submit with browsers: ${list}, the buildSha extension_builds_read lists and dryRun: true: it rehearses the submit and sends nothing.`,
+];
+
+const SUBMIT_RULE = "A real submit needs the person's clear yes and a workspace owner's approval, and it lands as the least public outcome each store offers unless the project's store settings say otherwise.";
+
+const STORE_REPORT = "Report what each store still needs and give value.trackUrl, then name one next step: the one value.nextStep says.";
 
 const numbered = (steps: string[]): string => steps.map((step, index) => `${index + 1}. ${step}`).join("\n");
 
@@ -71,6 +116,27 @@ export const PROMPTS: ServerPrompt[] = [
         `${READ_EVERY_ANSWER} ${DONE_RULE}`,
         "Report what was created and the verdict of each check, then name one next step: try it in the open session.",
       ].join("\n\n"),
+    hosted: {
+      arguments: [
+        { name: "idea", description: "What the extension does, in a sentence.", required: true },
+        { ...PROJECT, description: "The new '{workspace}/{project}' to create. Left out, the agent names one in the workspace this connection covers." },
+        HOSTED_BROWSER,
+      ],
+      render: (args) =>
+        [
+          `Create a browser extension on extension.dev that does this: ${args.idea}`,
+          "Use the extension-dev tools in this order:",
+          numbered([
+            "extension_templates_read with query set to the idea, and pick the closest template slug.",
+            `extension_project_create with project${args.project ? `: "${args.project}"` : ""} and that template.`,
+            `Change the stored source so it does what was asked: ${writeSource}`,
+            startSession(args),
+            "extension_assert with the expectations that prove the idea: content-script-injected {url} for a content script, surface-rendered {surface} for a popup, side panel or options page, and console-errors-empty.",
+          ]),
+          `${READ_EVERY_ANSWER} ${PERSON_APPROVES} ${DONE_RULE}`,
+          "Report what was created and the verdict of each check, then name one next step: extension_stop once the session is no longer needed.",
+        ].join("\n\n"),
+    },
   },
   {
     name: "verify-change",
@@ -95,6 +161,26 @@ export const PROMPTS: ServerPrompt[] = [
         `${READ_EVERY_ANSWER} ${DONE_RULE}`,
         "Report each check's verdict as the tool gave it, then name one next step: the fix a failing check points at, or extension_stop when every check passed.",
       ].join("\n\n"),
+    hosted: {
+      arguments: [
+        { name: "change", description: "What changed and what should now be seen, in a sentence.", required: true },
+        PROJECT,
+        HOSTED_BROWSER,
+      ],
+      render: (args) =>
+        [
+          `Verify this change in ${stored(args)}: ${args.change}`,
+          "Use the extension-dev tools in this order:",
+          numbered([
+            startSession(args),
+            "Do what a person would do to see the change: extension_open for a surface, a url or the toolbar action, and extension_element_act to click or type.",
+            "extension_assert with one expectation per thing that should now be true, and console-errors-empty.",
+            `On a fail or an inconclusive check, read extension_logs_read and extension_dom_snapshot, fix the stored source (${writeSource}) and assert again.`,
+          ]),
+          `${READ_EVERY_ANSWER} ${PERSON_APPROVES} ${DONE_RULE}`,
+          "Report each check's verdict as the tool gave it, then name one next step: the fix a failing check points at, or extension_stop when every check passed.",
+        ].join("\n\n"),
+    },
   },
   {
     name: "debug-extension",
@@ -119,6 +205,27 @@ export const PROMPTS: ServerPrompt[] = [
         `${READ_EVERY_ANSWER} ${DONE_RULE}`,
         "Report the cause, the fix and each check's verdict, then name one next step.",
       ].join("\n\n"),
+    hosted: {
+      arguments: [
+        { name: "symptom", description: "What does not happen, and on which page or surface.", required: true },
+        PROJECT,
+        HOSTED_BROWSER,
+      ],
+      render: (args) =>
+        [
+          `Debug ${stored(args)}. The symptom: ${args.symptom}`,
+          "Use the extension-dev tools in this order, and change no code before step 4:",
+          numbered([
+            startSession(args),
+            "extension_source_read with project, then with paths set to the manifest: a match pattern that misses the page, a missing permission or a wrong path is the usual cause.",
+            "extension_logs_read with level: \"error\" for every context, then read the place the symptom names: extension_inspect with the page's url and include: [\"summary\", \"console\", \"extension_roots\"] for a content script, extension_dom_snapshot with context set to the surface for a popup, side panel or options page.",
+            `Say the cause in one sentence with the evidence that shows it, then fix it: ${writeSource}`,
+            "extension_assert with the expectation that was failing (content-script-injected {url}, surface-rendered {surface} or background-worker-booted) and console-errors-empty.",
+          ]),
+          `${READ_EVERY_ANSWER} ${PERSON_APPROVES} ${DONE_RULE}`,
+          "Report the cause, the fix and each check's verdict, then name one next step.",
+        ].join("\n\n"),
+    },
   },
   {
     name: "prepare-store-submission",
@@ -129,10 +236,7 @@ export const PROMPTS: ServerPrompt[] = [
       PROJECT_PATH,
     ],
     render: (args, options) => {
-      const stores = (args.stores || "chrome")
-        .split(",")
-        .map((store) => store.trim().toLowerCase())
-        .filter(Boolean);
+      const stores = storeList(args);
       const list = JSON.stringify(stores);
       const head = `Prepare ${project(args)} for these stores: ${stores.join(", ")}. Nothing goes to review in this task.`;
       const validate = `extension_manifest_validate with projectPath, browsers: ${list} and include: ["storeReadiness"]. Fix every buildBlocking error and report each store readiness line.`;
@@ -154,15 +258,27 @@ export const PROMPTS: ServerPrompt[] = [
       return [
         head,
         "Use the extension-dev tools in this order:",
-        numbered([
-          validate,
-          `extension_submission_read with action: "preflight", browsers: ${list} and projectPath. Follow value.nextStep: when a store is not connected, give the person value.connectUrl and stop until their next message.`,
-          `When the preflight says STORE.md covers a failing listing check, extension_submit with action: "sync-listing", browsers: ${list} and projectPath.`,
-          `extension_submit with browsers: ${list}, the buildSha extension_builds_read lists and dryRun: true: it rehearses the submit and sends nothing.`,
-        ]),
-        `${READ_EVERY_ANSWER} A real submit needs the person's clear yes and a workspace owner's approval, and it lands as the least public outcome each store offers unless the project's store settings say otherwise.`,
-        "Report what each store still needs and give value.trackUrl, then name one next step: the one value.nextStep says.",
+        numbered([validate, ...storeSteps(list, "projectPath")]),
+        `${READ_EVERY_ANSWER} ${SUBMIT_RULE}`,
+        STORE_REPORT,
       ].join("\n\n");
+    },
+    hosted: {
+      arguments: [
+        { name: "stores", description: "The stores, comma separated: chrome, firefox, edge, safari. Left out, chrome.", required: false },
+        PROJECT,
+      ],
+      render: (args) => {
+        const stores = storeList(args);
+
+        return [
+          `Prepare ${stored(args)} for these stores: ${stores.join(", ")}. Nothing goes to review in this task.`,
+          "Use the extension-dev tools in this order:",
+          numbered(storeSteps(JSON.stringify(stores), "project")),
+          `${READ_EVERY_ANSWER} ${SUBMIT_RULE}`,
+          STORE_REPORT,
+        ].join("\n\n");
+      },
     },
   },
 ];
@@ -174,11 +290,36 @@ const listed = (prompt: ServerPrompt) => ({
   arguments: prompt.arguments,
 });
 
-export function renderPrompt(name: string, given: Record<string, unknown> | undefined, options: ServerOptions): { description: string; text: string } {
-  const prompt = PROMPTS.find((entry) => entry.name === name);
+export function namedTools(text: string): string[] {
+  return [...new Set(text.match(/(?<!")extension_[a-z_]+/g) ?? [])];
+}
+
+/* @invariant A PROMPT IS OFFERED ONLY WHERE EVERY TOOL IT NAMES IS LISTED.
+ * The hosted server answers a prompt's hosted variant, and a prompt with no
+ * hosted variant is not offered there. Either server then renders each
+ * prompt with its required arguments filled and drops any prompt whose text
+ * names a tool the server does not list, so a prompt never sends an agent to
+ * a tool it cannot call, and prompts/get refuses a name prompts/list left
+ * out.
+ */
+export function offeredPrompts(options: ServerOptions, listedTool: ListedTool = (name) => isToolListed(name, options)): ServerPrompt[] {
+  return PROMPTS.flatMap((prompt) => {
+    const variant = options.hosted ? prompt.hosted : prompt;
+    if (!variant) return [];
+
+    const sample = Object.fromEntries(variant.arguments.filter((argument) => argument.required).map((argument) => [argument.name, argument.name]));
+    if (!namedTools(variant.render(sample, options)).every(listedTool)) return [];
+
+    return [{ ...prompt, arguments: variant.arguments, render: variant.render }];
+  });
+}
+
+export function renderPrompt(name: string, given: Record<string, unknown> | undefined, options: ServerOptions, listedTool?: ListedTool): { description: string; text: string } {
+  const offered = offeredPrompts(options, listedTool);
+  const prompt = offered.find((entry) => entry.name === name);
 
   if (!prompt) {
-    throw new ProtocolError(ProtocolErrorCode.InvalidParams, `No prompt is named "${name}". Call prompts/list for the names: ${PROMPTS.map((entry) => entry.name).join(", ")}.`);
+    throw new ProtocolError(ProtocolErrorCode.InvalidParams, `No prompt is named "${name}". Call prompts/list for the names: ${offered.map((entry) => entry.name).join(", ")}.`);
   }
 
   const args: Record<string, string> = {};
@@ -195,11 +336,11 @@ export function renderPrompt(name: string, given: Record<string, unknown> | unde
   return { description: prompt.description, text: prompt.render(args, options) };
 }
 
-export function installPromptHandlers(server: Server, options: ServerOptions): void {
-  server.setRequestHandler("prompts/list", async () => ({ prompts: PROMPTS.map(listed) }));
+export function installPromptHandlers(server: Server, options: ServerOptions, listedTool?: ListedTool): void {
+  server.setRequestHandler("prompts/list", async () => ({ prompts: offeredPrompts(options, listedTool).map(listed) }));
 
   server.setRequestHandler("prompts/get", async (request) => {
-    const rendered = renderPrompt(request.params.name, request.params.arguments, options);
+    const rendered = renderPrompt(request.params.name, request.params.arguments, options, listedTool);
 
     return {
       description: rendered.description,

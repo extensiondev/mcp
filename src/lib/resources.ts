@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/server";
 
+import { renderStoreMdFieldsDoc } from "./docs-store-md-fields";
 import { installSkillHandlers, servedSkills, SKILL_MIME_TYPE } from "./skills";
 
 import { name as PACKAGE_NAME, version } from "../../package.json";
@@ -26,6 +27,7 @@ export interface ServerResource {
   mimeType: "text/markdown";
   file: string;
   section?: string;
+  hosted?: () => string;
 }
 
 export const RESOURCES: ServerResource[] = [
@@ -44,6 +46,7 @@ export const RESOURCES: ServerResource[] = [
     description: "The fields a project's STORE.md may carry and the store listing field each one fills.",
     mimeType: "text/markdown",
     file: "claude/reference/store-md-fields.md",
+    hosted: () => `${renderStoreMdFieldsDoc()}\n`,
   },
   {
     uri: "extension-dev://reference/security",
@@ -167,5 +170,30 @@ export function installResourceHandlers(server: Server): void {
     const text = catalog?.files.get(uri);
 
     return { contents: [text === undefined ? readResource(uri, catalog?.listed.map((entry) => entry.uri)) : { uri, mimeType: SKILL_MIME_TYPE, text }] };
+  });
+}
+
+const HOSTED_RESOURCES = RESOURCES.filter((entry) => entry.hosted);
+
+/* @invariant THE HOSTED SERVER SERVES ONLY THE DOCUMENTS THAT HOLD THERE, FROM
+ * CODE. It has no package folder to read, so a document it serves is one the
+ * code renders, the same bytes the package file carries. The tool reference
+ * names tools it does not list, the security notes and the changelog speak
+ * of this machine and this install, and the skill teaches the local tools,
+ * so none of those is listed there.
+ */
+export function installHostedResourceHandlers(server: Server): void {
+  server.setRequestHandler("resources/list", async () => ({
+    resources: HOSTED_RESOURCES.map(({ uri, name, title, description, mimeType }) => ({ uri, name, title, description, mimeType })),
+  }));
+
+  server.setRequestHandler("resources/read", async (request) => {
+    const resource = HOSTED_RESOURCES.find((entry) => entry.uri === request.params.uri);
+
+    if (!resource?.hosted) {
+      throw new ProtocolError(ProtocolErrorCode.InvalidParams, `No resource has the URI ${request.params.uri}. Call resources/list for the URIs: ${HOSTED_RESOURCES.map((entry) => entry.uri).join(", ")}.`);
+    }
+
+    return { contents: [{ uri: resource.uri, mimeType: resource.mimeType, text: resource.hosted() }] };
   });
 }

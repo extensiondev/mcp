@@ -189,6 +189,8 @@ Every template builds for Chrome, Edge and Firefox, and the same project ships t
 
 `https://mcp.extension.dev/mcp` serves the platform over Streamable HTTP: a client connects with the URL alone and signs in at www.extension.dev through OAuth. It creates a project from a template, reads and writes its source and builds it, runs it in a real browser session in the cloud, follows builds and releases, and publishes, submits to the stores and shares build links, each of those three approved by a person. The [hosted tool list](https://docs.extension.dev/tools/mcp#hosted-server) is generated from what the server has switched on, and every hosted answer's `value.reach` says the same. Work on the files on your machine stays on the stdio server, which reaches the hosted tools too. Both register under the name `extension-dev`, so add the local server or the hosted one to a given client, not both. ChatGPT and Android Studio, which start no local server, connect this way only.
 
+The hosted server lists the same four [prompts](#prompts-and-resources), with steps for a project stored on extension.dev: each takes `project` in place of `projectPath`, and a prompt is listed only when the server serves every tool it names. Of the documents it serves `extension-dev://reference/store-md` alone, and no skill.
+
 ```bash
 claude mcp add --transport http extension-dev https://mcp.extension.dev/mcp
 ```

@@ -14,6 +14,8 @@ export { REFUSAL_MESSAGES } from "./lib/refusal-hints";
 export { requestCredential, uncoveredRef, withRequestCredential, type RequestCredential, type ScopedProject } from "./lib/credential-scope";
 export { installRequestFetch } from "./lib/request-fetch";
 export type { ServerOptions, ToolAnnotations } from "./lib/tool-policy";
+export { installPromptHandlers, namedTools, offeredPrompts, renderPrompt, type ListedTool } from "./lib/prompts";
+export { installHostedResourceHandlers } from "./lib/resources";
 export { platformFirefoxChannel } from "./lib/amo-platform-channel";
 export { CHANNEL_ALREADY_SERVES_BUILD, alreadyServedAnswer } from "./lib/already-served";
 export { actionFingerprint, approvalGateEnabled, evaluateApproval, platformRequiresApproval, requestApprovalAfterRefusal } from "./lib/approval-gate";

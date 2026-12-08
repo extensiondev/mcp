@@ -1,9 +1,13 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { Client as SdkClient, InMemoryTransport } from "@modelcontextprotocol/client";
+import { Server } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
 
 import { createServer, SERVER_INSTRUCTIONS, serverInstructions, tools } from "../index";
+import { namedTools, offeredPrompts, renderPrompt } from "../lib/prompts";
+import { installHostedResourceHandlers } from "../lib/resources";
 import { DEFAULT_SERVER_OPTIONS, isToolListed, type ServerOptions } from "../lib/tool-policy";
 import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-client";
 
@@ -372,5 +376,60 @@ describe.each(ERAS)("the server offers a $era client prompts to start from and i
     expect(expected["extension-dev://reference/security"][1]).toContain("Approvals stay human");
     await expect(client.readResource({ uri: "extension-dev://reference/nothing" })).rejects.toThrow(/No resource has the URI extension-dev:\/\/reference\/nothing\. Call resources\/list for the URIs: /);
     await expect(client.readResource({ uri: "file:///etc/hosts" })).rejects.toThrow(/No resource has the URI/);
+  });
+});
+
+describe("the hosted server offers a prompt only where every tool it names is listed, and serves only the documents that hold there", () => {
+  const HOSTED = { features: ["platform", "local", "extras", "hosted"] as ServerOptions["features"], noShip: false, hosted: true };
+  const LOCAL_ONLY = ["extension_create", "extension_manifest_validate", "extension_doctor", "extension_build_local"];
+  const every = (name: string) => !LOCAL_ONLY.includes(name) && name.startsWith("extension_");
+  const ARGS: Record<string, Record<string, string>> = {
+    "create-extension": { idea: "highlights external links", project: "acme/lamp", browser: "firefox" },
+    "verify-change": { change: "the popup now shows a counter", project: "acme/lamp" },
+    "debug-extension": { symptom: "the content script does nothing on example.com" },
+    "prepare-store-submission": { stores: "chrome, edge", project: "acme/lamp" },
+  };
+
+  it("answers each prompt's hosted steps, on a stored project, with no folder, no local tool and the person's approval named", () => {
+    expect(offeredPrompts(HOSTED, every).map((prompt) => prompt.name)).toEqual(Object.keys(ARGS));
+
+    for (const [name, args] of Object.entries(ARGS)) {
+      const prompt = offeredPrompts(HOSTED, every).find((entry) => entry.name === name)!;
+      const text = renderPrompt(name, args, HOSTED, every).text;
+
+      expect(prompt.arguments.map((argument) => argument.name), name).not.toContain("projectPath");
+      expect(text, name).not.toMatch(/projectPath|working directory|on your machine/);
+      expect(namedTools(text).filter((tool) => !every(tool)), name).toEqual([]);
+      expect(text, name).toMatch(/\n1\. .*\n2\. /);
+      expect(text, name).toMatch(/name one next step/);
+      for (const value of Object.values(args)) expect(text, name).toContain(name === "prepare-store-submission" && value === args.stores ? '["chrome","edge"]' : value);
+    }
+
+    expect(renderPrompt("verify-change", ARGS["verify-change"], HOSTED, every).text).toContain('browser: "chromium"');
+  });
+
+  it("drops a prompt that names a tool the server does not list and refuses it by name with the names it does offer", () => {
+    const noBrowser = (name: string) => every(name) && !["extension_dev", "extension_assert"].includes(name);
+
+    expect(offeredPrompts(HOSTED, noBrowser).map((prompt) => prompt.name)).toEqual(["prepare-store-submission"]);
+    expect(() => renderPrompt("verify-change", ARGS["verify-change"], HOSTED, noBrowser)).toThrow(/No prompt is named "verify-change"\. Call prompts\/list for the names: prepare-store-submission\./);
+    expect(offeredPrompts({ features: ["platform"], noShip: false }).map((prompt) => prompt.name)).toEqual([]);
+  });
+
+  it("lists and reads only the STORE.md fields document, the bytes the package file carries", async () => {
+    const server = new Server({ name: "hosted-probe", version: "0.0.0" }, { capabilities: { resources: {} } });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new SdkClient({ name: "hosted-probe", version: "0.0.0" });
+
+    installHostedResourceHandlers(server);
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+
+    expect((await client.listResources()).resources.map((resource) => resource.uri)).toEqual(["extension-dev://reference/store-md"]);
+    expect((await client.readResource({ uri: "extension-dev://reference/store-md" })).contents).toEqual([
+      { uri: "extension-dev://reference/store-md", mimeType: "text/markdown", text: fs.readFileSync(fileURLToPath(new URL("../../claude/reference/store-md-fields.md", import.meta.url)), "utf8") },
+    ]);
+
+    await expect(client.readResource({ uri: "extension-dev://reference/security" })).rejects.toThrow(/No resource has the URI extension-dev:\/\/reference\/security\. Call resources\/list for the URIs: extension-dev:\/\/reference\/store-md\./);
   });
 });
