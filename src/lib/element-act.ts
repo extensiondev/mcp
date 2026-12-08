@@ -10,7 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { CDPClient } from "./cdp";
 import { navigatedSince, pageStateOf, type ElementHandle, type PageState, type StaleReason } from "./element-handle";
-import { INPUT_ACTIONS, isInputAction, sendInput, type InputOutcome, type InputRequest } from "./element-input";
+import { INPUT_ACTIONS, isInputAction, sendInput, type HeldButton, type InputOutcome, type InputRequest, type MouseButton } from "./element-input";
 import { unresolved, type ElementSummary, type NotEditableReason, type PageRead, type Point } from "./element-types";
 
 export type { ElementSummary, NotEditableReason, Point } from "./element-types";
@@ -30,7 +30,7 @@ export type ClipboardSign = "wrote" | "copy-control";
 const CLIPBOARD_WRITES = "__extensionDevClipboardWrites";
 
 export type ElementOutcome =
-  | { kind: "acted"; action: "click" | "fill"; element: ElementSummary; input: "mouse" | "dom"; note?: string; scrolled?: Point; clipboard?: ClipboardSign }
+  | { kind: "acted"; action: "click" | "fill"; element: ElementSummary; input: "mouse" | "dom"; note?: string; scrolled?: Point; clipboard?: ClipboardSign; hidden?: boolean }
   | { kind: "text"; element: ElementSummary; text: string; truncated: boolean; state?: PageState }
   | { kind: "visible"; element: ElementSummary; polls: number; elapsedMs: number; state?: PageState }
   | { kind: "stale"; reason: StaleReason; now: PageState; matches?: number }
@@ -44,7 +44,10 @@ export type ElementOutcome =
 
 const SUMMARY_SOURCE = `function summary(el) {
   var rect = el.getBoundingClientRect();
-  var text = (el.value !== undefined && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) ? String(el.value) : (el.innerText || el.textContent || "")).replace(/\\s+/g, " ").trim();
+  var inputType = el.tagName === "INPUT" ? String(el.type || "text").toLowerCase() : "";
+  var holdsValue = el.tagName === "TEXTAREA" || el.tagName === "SELECT" || (el.tagName === "INPUT" && !/^(button|submit|reset|checkbox|radio|file|hidden|image)$/.test(inputType));
+  var labeled = el.tagName === "INPUT" && /^(button|submit|reset)$/.test(inputType);
+  var text = (labeled ? String(el.value || "") : holdsValue || el.tagName === "INPUT" ? "" : (el.innerText || el.textContent || "")).replace(/\\s+/g, " ").trim();
   var style = window.getComputedStyle(el);
   var visible = rect.width > 0 && rect.height > 0 && style.visibility !== "hidden" && style.display !== "none" && (typeof el.checkVisibility !== "function" || el.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
   var field = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable === true;
@@ -58,6 +61,8 @@ const SUMMARY_SOURCE = `function summary(el) {
     visible: visible,
     rect: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }
   };
+  if (holdsValue && typeof el.value === "string") out.value = inputType === "password" ? (el.value ? "(hidden)" : "") : el.value.slice(0, 200);
+  if (inputType === "checkbox" || inputType === "radio") out.checked = el.checked === true;
   if (el.id) out.id = el.id;
   if (el.getAttribute("name")) out.name = el.getAttribute("name");
   if (el.tagName === "INPUT" || el.tagName === "BUTTON") out.type = String(el.type || "").toLowerCase();
@@ -120,6 +125,7 @@ export function pointScript(selector: string, watchClipboard = false): string {
   var moved = { x: Math.round(start.x - rect.x), y: Math.round(start.y - rect.y) };
   var extra = moved.x || moved.y ? { scrolled: moved } : {};
   ${watchClipboard ? CLIPBOARD_WATCH : ""}
+  if (document.visibilityState === "hidden") extra.hidden = true;
   if (!element.visible) return Object.assign({ matches: 1, element: element }, extra);
   var x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
   var top = document.elementFromPoint(x, y);
@@ -141,7 +147,7 @@ export function focusScript(selector: string): string {
 }
 
 export function domClickScript(selector: string): string {
-  return script(selector, "el.click(); return { matches: 1, element: found.element, clicked: true };");
+  return script(selector, "el.click(); return { matches: 1, element: summary(el), clicked: true };");
 }
 
 export function fillScript(selector: string, value: string): string {
@@ -188,6 +194,8 @@ type EvaluateResponse = {
   result?: { value?: unknown };
   exceptionDetails?: { text?: string; exception?: { description?: string } };
 };
+
+const heldButtons = new Map<string, MouseButton>();
 
 export class PageSession {
   private readonly cdp = new CDPClient();
@@ -239,23 +247,55 @@ export class PageSession {
     await this.cdp.sendCommand(method, params, this.sessionId, this.commandTimeoutMs);
   }
 
-  async mouseClick(point: { x: number; y: number }): Promise<void> {
+  post(method: string, params: Record<string, unknown>): void {
+    this.cdp.sendCommand(method, params, this.sessionId, this.commandTimeoutMs).catch(() => undefined);
+  }
+
+  async hidden(): Promise<boolean> {
+    try {
+      const response = (await this.cdp.sendCommand(
+        "Runtime.evaluate",
+        { expression: "document.visibilityState", returnByValue: true },
+        this.sessionId,
+        this.commandTimeoutMs,
+      )) as EvaluateResponse | undefined;
+
+      return response?.result?.value === "hidden";
+    } catch {
+      return false;
+    }
+  }
+
+  get held(): HeldButton {
+    const key = `${this.port}/${this.targetId}`;
+
+    return {
+      get: () => heldButtons.get(key),
+      set: (button) => (button ? heldButtons.set(key, button) : heldButtons.delete(key)),
+    };
+  }
+
+  async mouseClick(point: { x: number; y: number }, hidden = false): Promise<void> {
     const at = { x: Math.round(point.x), y: Math.round(point.y) };
 
-    await this.cdp.sendCommand("Input.dispatchMouseEvent", { type: "mouseMoved", ...at }, this.sessionId, this.commandTimeoutMs);
+    if (hidden) this.post("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
+    else await this.cdp.sendCommand("Input.dispatchMouseEvent", { type: "mouseMoved", ...at }, this.sessionId, this.commandTimeoutMs);
+
     await this.cdp.sendCommand(
       "Input.dispatchMouseEvent",
-      { type: "mousePressed", button: "left", clickCount: 1, ...at },
+      { type: "mousePressed", button: "left", buttons: 1, clickCount: 1, ...at },
       this.sessionId,
       this.commandTimeoutMs,
     );
 
     await this.cdp.sendCommand(
       "Input.dispatchMouseEvent",
-      { type: "mouseReleased", button: "left", clickCount: 1, ...at },
+      { type: "mouseReleased", button: "left", buttons: 0, clickCount: 1, ...at },
       this.sessionId,
       this.commandTimeoutMs,
     );
+
+    this.held.set(undefined);
   }
 
   close(): void {
@@ -314,9 +354,20 @@ async function clickOnce(page: PageSession, selector: string): Promise<ElementOu
   const scrolled = located.scrolled ? { scrolled: located.scrolled } : {};
 
   if (located.point && !located.covered) {
-    await page.mouseClick(located.point);
+    await page.mouseClick(located.point, located.hidden === true);
 
-    return { kind: "acted", action: "click", element: located.element, input: "mouse", ...scrolled, ...(await clipboardSign(page, located.copyLike)) };
+    const after = await page.read(locateScript(selector));
+    const element = "element" in after && after.matches === 1 ? after.element : located.element;
+
+    return {
+      kind: "acted",
+      action: "click",
+      element,
+      input: "mouse",
+      ...scrolled,
+      ...(located.hidden ? { hidden: true } : {}),
+      ...(await clipboardSign(page, located.copyLike)),
+    };
   }
 
   const clicked = await page.read(domClickScript(selector));
@@ -356,7 +407,7 @@ async function textOnce(page: PageSession, selector: string): Promise<ElementOut
 }
 
 async function actOnce(page: PageSession, request: ElementRequest): Promise<ElementOutcome> {
-  if (isInputAction(request.action)) return sendInput(page, { ...request, action: request.action }, { point: pointScript, focus: focusScript });
+  if (isInputAction(request.action)) return sendInput(page, { ...request, action: request.action }, { point: pointScript, focus: focusScript, locate: locateScript }, page.held);
   if (request.action === "wait") return waitVisible(page, request);
   if (request.action === "click") return clickOnce(page, request.selector ?? "");
   if (request.action === "fill") return fillOnce(page, request);

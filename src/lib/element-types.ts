@@ -13,6 +13,8 @@ export interface ElementSummary {
   type?: string;
   role?: string;
   text: string;
+  value?: string;
+  checked?: boolean;
   disabled: boolean;
   readOnly: boolean;
   editable: boolean;
@@ -44,6 +46,7 @@ export type PageRead =
       focused?: boolean;
       scrolled?: Point;
       copyLike?: boolean;
+      hidden?: boolean;
     };
 
 export type ReadFailure =

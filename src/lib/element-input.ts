@@ -20,10 +20,24 @@ export const MODIFIERS = ["Alt", "Control", "Meta", "Shift"] as const;
 
 export type Modifier = (typeof MODIFIERS)[number];
 
+export const HIDDEN_PAGE_WARNING =
+  'The page reports document.visibilityState "hidden" (its window is covered or minimized, or another tab is shown), and Chrome holds pointer moves for a hidden page until the next press or release, or about 5 s, so this call did not wait for them; a hover read at once may still show the old state. extension_open {foreground: true} on this page raises its window.';
+
+export const HIDDEN_SCROLL_HINT =
+  'Show the page with extension_open {foreground: true} on it, then scroll again. Keys do not scroll a hidden page either. To move the box without raising the window, a session started with allowEval: true can run extension_eval with element.scrollBy({top: 200}); that fires scroll events but no wheel event.';
+
+export const UNACKED_INPUT_HINT =
+  "The browser took the input but the page never acknowledged it, which is what a page that stopped drawing does (a covered or minimized window, a paused tab); the debug port itself answered. Show the page with extension_open {foreground: true} on it and act again.";
+
+export const hiddenScrollMessage = (where: string): string =>
+  `The page in ${where} reports document.visibilityState "hidden" (its window is covered or minimized, or another tab is shown), and Chrome does not deliver wheel events to a hidden page, so no scroll was sent.`;
+
 export const POINTS_MAX = 100;
 export const TEXT_MAX = 1_000;
 
 const MODIFIER_BITS: Record<Modifier, number> = { Alt: 1, Control: 2, Meta: 4, Shift: 8 };
+
+const BUTTON_BITS: Record<MouseButton, number> = { left: 1, right: 2, middle: 4 };
 
 export interface InputRequest {
   action: InputAction;
@@ -56,17 +70,27 @@ export type InputOutcome =
       element?: ElementSummary;
       focused?: boolean;
       covered?: boolean;
+      hidden?: boolean;
     }
-  | { kind: "no-box"; element: ElementSummary };
+  | { kind: "no-box"; element: ElementSummary }
+  | { kind: "hidden-page"; action: "scroll"; at: Point; element?: ElementSummary };
+
+export interface HeldButton {
+  get(): MouseButton | undefined;
+  set(button: MouseButton | undefined): void;
+}
 
 export interface InputPage {
   read(expression: string): Promise<PageRead>;
   send(method: string, params: Record<string, unknown>): Promise<void>;
+  post?(method: string, params: Record<string, unknown>): void;
+  hidden?(): Promise<boolean>;
 }
 
 export interface InputScripts {
   point(selector: string): string;
   focus(selector: string): string;
+  locate?(selector: string): string;
 }
 
 interface KeyDescriptor {
@@ -181,10 +205,10 @@ export function inputRequestRefusal(request: InputRequest): string | null {
   }
 }
 
-type Located = { at: Point; element?: ElementSummary; covered?: boolean } | ReadFailure | { kind: "no-box"; element: ElementSummary };
+type Located = { at: Point; element?: ElementSummary; covered?: boolean; hidden: boolean } | ReadFailure | { kind: "no-box"; element: ElementSummary };
 
 async function locatePoint(page: InputPage, request: InputRequest, scripts: InputScripts): Promise<Located> {
-  if (!request.selector) return { at: roundPoint({ x: request.x ?? 0, y: request.y ?? 0 }) };
+  if (!request.selector) return { at: roundPoint({ x: request.x ?? 0, y: request.y ?? 0 }), hidden: (await page.hidden?.()) === true };
 
   const read = await page.read(scripts.point(request.selector));
   const failed = unresolved(read);
@@ -192,7 +216,15 @@ async function locatePoint(page: InputPage, request: InputRequest, scripts: Inpu
   if (!("element" in read)) return { kind: "no-match" };
   if (!read.point) return { kind: "no-box", element: read.element };
 
-  return { at: roundPoint(read.point), element: read.element, covered: read.covered === true };
+  return { at: roundPoint(read.point), element: read.element, covered: read.covered === true, hidden: read.hidden === true };
+}
+
+async function settled(page: InputPage, selector: string | undefined, scripts: InputScripts, before: ElementSummary | undefined): Promise<ElementSummary | undefined> {
+  if (!selector || !scripts.locate || !before) return before;
+
+  const read = await page.read(scripts.locate(selector));
+
+  return "element" in read && read.matches === 1 ? read.element : before;
 }
 
 async function keyEvents(page: InputPage, descriptor: KeyDescriptor, modifiers: number): Promise<number> {
@@ -215,7 +247,17 @@ async function keyEvents(page: InputPage, descriptor: KeyDescriptor, modifiers: 
   return 2;
 }
 
-export async function sendInput(page: InputPage, request: InputRequest, scripts: InputScripts): Promise<InputOutcome | ReadFailure> {
+/* @invariant A HELD BUTTON RIDES EVERY POINTER EVENT UNTIL ITS RELEASE, AND A
+ * HIDDEN PAGE NEVER COSTS AN ACK WAIT. Moves between a press and a release
+ * carry the button and its buttons mask, or Chrome ends the implicit pointer
+ * capture and a drag never moves (ledger 1690). On a page whose
+ * document.visibilityState is "hidden", Chrome withholds the mouseMoved ack
+ * for about 5 s and never acks a wheel, so moves go out without waiting and a
+ * scroll is refused before anything is sent (ledgers 1691 and 1696).
+ */
+const unheld: HeldButton = { get: () => undefined, set: () => undefined };
+
+export async function sendInput(page: InputPage, request: InputRequest, scripts: InputScripts, held: HeldButton = unheld): Promise<InputOutcome | ReadFailure> {
   const modifierNames = (request.modifiers ?? []) as Modifier[];
   const modifiers = modifierMask(modifierNames);
   const base = { kind: "input" as const, trusted: true as const, modifiers: modifierNames };
@@ -238,7 +280,7 @@ export async function sendInput(page: InputPage, request: InputRequest, scripts:
       const descriptor = keyDescriptor(request.key ?? "")!;
       const events = await keyEvents(page, descriptor, modifiers);
 
-      return { ...base, action: "key", input: "keyboard", events, key: descriptor.key, element, focused };
+      return { ...base, action: "key", input: "keyboard", events, key: descriptor.key, element: await settled(page, request.selector, scripts, element), focused };
     }
 
     const characters = [...(request.text ?? "")];
@@ -248,22 +290,32 @@ export async function sendInput(page: InputPage, request: InputRequest, scripts:
       events += await keyEvents(page, keyDescriptor(character)!, modifiers);
     }
 
-    return { ...base, action: "type", input: "keyboard", events, characters: characters.length, element, focused };
+    return { ...base, action: "type", input: "keyboard", events, characters: characters.length, element: await settled(page, request.selector, scripts, element), focused };
   }
 
   const located = await locatePoint(page, request, scripts);
   if ("kind" in located) return located;
 
-  const { at, element, covered } = located;
+  const { at, element, covered, hidden } = located;
+  const shown = hidden ? { hidden: true } : {};
+
+  if (request.action === "scroll" && hidden) return { kind: "hidden-page", action: "scroll", at, element };
+
+  const holding = held.get();
+
+  const moved = async (point: Point): Promise<void> => {
+    const params = { type: "mouseMoved", x: point.x, y: point.y, modifiers, ...(holding ? { button: holding, buttons: BUTTON_BITS[holding] } : {}) };
+
+    if (hidden && page.post) page.post("Input.dispatchMouseEvent", params);
+    else await page.send("Input.dispatchMouseEvent", params);
+  };
 
   if (request.action === "move") {
     const path = [...(request.selector ? [at] : []), ...(request.points ?? []).map(roundPoint)];
 
-    for (const point of path) {
-      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y, modifiers });
-    }
+    for (const point of path) await moved(point);
 
-    return { ...base, action: "move", input: "mouse", events: path.length, path, element, covered };
+    return { ...base, action: "move", input: "mouse", events: path.length, path, element, covered, ...shown };
   }
 
   if (request.action === "scroll") {
@@ -278,15 +330,17 @@ export async function sendInput(page: InputPage, request: InputRequest, scripts:
   const press = { button, clickCount: 1, x: at.x, y: at.y, modifiers };
 
   if (request.action === "press") {
-    await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at.x, y: at.y, modifiers });
-    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...press });
+    await moved(at);
+    await page.send("Input.dispatchMouseEvent", { type: "mousePressed", ...press, buttons: (holding ? BUTTON_BITS[holding] : 0) | BUTTON_BITS[button] });
+    held.set(button);
 
-    return { ...base, action: "press", input: "mouse", events: 2, at, button, element, covered };
+    return { ...base, action: "press", input: "mouse", events: 2, at, button, element, covered, ...shown };
   }
 
-  await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...press });
+  await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...press, buttons: 0 });
+  held.set(undefined);
 
-  return { ...base, action: "release", input: "mouse", events: 1, at, button, element, covered };
+  return { ...base, action: "release", input: "mouse", events: 1, at, button, element, covered, ...shown };
 }
 
 export function isInputAction(action: string): action is InputAction {

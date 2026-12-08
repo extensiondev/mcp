@@ -20,7 +20,7 @@ import {
   type ElementOutcome,
   type Point,
 } from "../lib/element-act";
-import { inputRequestRefusal, isInputAction, MODIFIERS, MOUSE_BUTTONS, type InputOutcome } from "../lib/element-input";
+import { HIDDEN_PAGE_WARNING, HIDDEN_SCROLL_HINT, hiddenScrollMessage, inputRequestRefusal, isInputAction, MODIFIERS, MOUSE_BUTTONS, UNACKED_INPUT_HINT, type InputOutcome } from "../lib/element-input";
 import { mintHandle, readHandle, type ElementHandle } from "../lib/element-handle";
 import { envelope, type EnvelopeInit } from "../lib/envelope";
 import { EXTENSION_PAGE_CONTEXTS } from "../lib/extension-surfaces";
@@ -143,6 +143,7 @@ function sentAnswer(args: ElementArgs, picked: Picked, outcome: Extract<InputOut
     warnings: [
       ...picked.warnings,
       outcome.covered ? "Another element covers the center of the one the selector names, so the input landed on whatever covers it (an overlay, a modal), the way a person's would." : null,
+      outcome.hidden ? HIDDEN_PAGE_WARNING : null,
       outcome.focused === false ? "The element did not take focus (document.activeElement stayed elsewhere after focus()), so the keys went to whatever has focus in the page." : null,
     ],
     hint: `${sentSentence(outcome, picked.where)} ${TRUSTED_NOTE} ${NEXT_READ}`,
@@ -211,13 +212,21 @@ function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, hand
         warnings,
         hint: 'Wait for it with action: "wait", pick an element that renders, or pass x and y for a point of the viewport.',
       });
+    case "hidden-page":
+      return refuse({
+        status: "page-hidden",
+        error: { code: "E_PAGE_HIDDEN", name: "PageHidden", message: hiddenScrollMessage(picked.where) },
+        value: { ...base, at: outcome.at, ...(outcome.element ? { element: outcome.element } : {}) },
+        warnings,
+        hint: HIDDEN_SCROLL_HINT,
+      });
     case "acted":
       return envelope({
         ok: true,
         command: schema.name,
         status: "acted",
         value: { ...base, element: outcome.element, input: outcome.input },
-        warnings: [...warnings, outcome.note ? `The click reached the element, but ${outcome.note}` : null],
+        warnings: [...warnings, outcome.note ? `The click reached the element, but ${outcome.note}` : null, outcome.hidden ? HIDDEN_PAGE_WARNING : null],
         hint:
           outcome.action === "click"
             ? `${outcome.input === "mouse" ? "A mouse press and release were sent at the element's center in" : "A DOM click was sent to the element in"} ${picked.where}; it carries a user gesture.${scrolledClause(outcome.scrolled)} ${outcome.clipboard ? clipboardClause(outcome.clipboard, picked.target.targetId) : NEXT_READ}`
@@ -321,7 +330,7 @@ function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, hand
         },
         value: base,
         warnings,
-        hint: "The session's debug port refused the call or the target went away. extension_doctor names which; a session that ended needs extension_dev again.",
+        hint: outcome.timedOut && /Input\.dispatch/.test(outcome.message) ? UNACKED_INPUT_HINT : "The session's debug port refused the call or the target went away. extension_doctor names which; a session that ended needs extension_dev again.",
       });
   }
 }

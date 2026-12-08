@@ -92,6 +92,7 @@ export type ErrorCode =
   | "E_NO_LOGIN_FOR_PROJECT"
   | "E_NO_TARGET"
   | "E_NOT_ATTACHED"
+  | "E_PAGE_HIDDEN"
   | "E_PAGE_NOT_SCRIPTABLE"
   | "E_PAGE_PAUSED"
   | "E_PARSE"
@@ -213,6 +214,7 @@ export const ERROR_CODES: ErrorCode[] = [
   "E_NO_LOGIN_FOR_PROJECT",
   "E_NO_TARGET",
   "E_NOT_ATTACHED",
+  "E_PAGE_HIDDEN",
   "E_PAGE_NOT_SCRIPTABLE",
   "E_PAGE_PAUSED",
   "E_PARSE",

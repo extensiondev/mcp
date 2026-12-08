@@ -99,6 +99,7 @@ export const REFUSAL_HINTS: Record<ErrorCode, string> = {
   E_NO_SURFACE_DOCUMENT: "The manifest declares no page for this surface. Declare it and rebuild, or pass a surface the manifest has.",
   E_NO_TARGET: "Nothing is open to act on. Open the page or surface with extension_open; extension_dom_snapshot with listTargets: true lists what is open.",
   E_NO_THEME: "Add a `theme` object with colors, tints, images or properties to the manifest.",
+  E_PAGE_HIDDEN: "Show the page with extension_open and foreground: true, then act again.",
   E_PAGE_NOT_SCRIPTABLE: 'Pass context: "page" to read the tab over the debugger protocol, or pick a tab an extension may script.',
   E_PAGE_PAUSED: "A debugger paused the page. Ask the person to press Resume in that DevTools or close it, then call {command} again.",
   E_PARSE: "The file or answer error.message names is not valid JSON. Fix it, then call {command} again.",

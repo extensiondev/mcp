@@ -33,7 +33,7 @@ vi.mock("../lib/cdp-port", async (importOriginal) => {
 });
 
 type Target = { id: string; type: string; url: string; title: string };
-type ScriptKind = "locate" | "point" | "dom-click" | "fill" | "text" | "focus";
+type ScriptKind = "locate" | "point" | "dom-click" | "fill" | "text" | "focus" | "visibility";
 let cdpTargets: Target[] = [];
 const evaluations: Array<{ kind: ScriptKind; expression: string; sessionId?: string }> = [];
 const mouse: Array<Record<string, unknown>> = [];
@@ -41,8 +41,10 @@ let pageAnswer: (kind: ScriptKind, polls: number) => unknown = () => ({ matches:
 let attached = 0;
 let disconnected = 0;
 let page: { loaderId: string; entryId: number; url: string } | null = null;
+let withheldMoveAcks: Array<() => void> | null = null;
 
 function scriptKind(expression: string): ScriptKind {
+  if (expression === "document.visibilityState") return "visibility";
   if (expression.includes("scrollIntoView")) return "point";
   if (expression.includes("el.click()")) return "dom-click";
   if (expression.includes('new Event("input"')) return "fill";
@@ -78,6 +80,9 @@ vi.mock("../lib/cdp", () => {
       }
 
       if (method === "Input.dispatchMouseEvent") mouse.push({ ...params, sessionId });
+
+      const held = withheldMoveAcks;
+      if (held && method === "Input.dispatchMouseEvent" && params.type === "mouseMoved") return new Promise((resolve) => held.push(() => resolve({})));
 
       if (page && method === "Page.getFrameTree") {
         return { frameTree: { frame: { id: "F1", loaderId: page.loaderId, url: page.url, domainAndRegistry: "", securityOrigin: "chrome-extension://x", mimeType: "text/html", adFrameStatus: { adFrameType: "none" }, secureContextType: "Secure", crossOriginIsolatedContextType: "NotIsolated", gatedAPIFeatures: [] } } };
@@ -150,6 +155,8 @@ afterEach(() => {
   attached = 0;
   disconnected = 0;
   page = null;
+  for (const ack of withheldMoveAcks ?? []) ack();
+  withheldMoveAcks = null;
 
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -195,7 +202,7 @@ describe("extension_element click", () => {
     expect(result.ok).toBe(true);
     expect(result.status).toBe("acted");
     expect(result.value).toMatchObject({ action: "click", selector: "#save", input: "mouse", element: { tag: "button", id: "save" }, target: { targetId: "pop" } });
-    expect(evaluations.map((e) => e.kind)).toEqual(["point", "locate"]);
+    expect(evaluations.map((e) => e.kind)).toEqual(["point", "locate", "locate"]);
     expect(evaluations[0].sessionId).toBe("session-pop");
     expect(mouse.map((m) => m.type)).toEqual(["mouseMoved", "mousePressed", "mouseReleased"]);
     expect(mouse[1]).toMatchObject({ x: 50, y: 35, button: "left", clickCount: 1, sessionId: "session-pop" });
@@ -640,5 +647,112 @@ describe("extension_element tells a stale handle from a wrong selector", () => {
     expect(wrong.status).toBe("no-match");
     expect(wrong.error.code).toBe("E_ELEMENT_NOT_FOUND");
     expect(mouse).toEqual([]);
+  });
+});
+
+describe("1689, 1690, 1691 and 1696: act answers the field's value, holds the button, and never waits on a hidden page", () => {
+  const typed = (expression: string, el: Record<string, unknown>) => {
+    const context = vm.createContext({ document: { querySelectorAll: () => [el] } });
+    context.window = context;
+    context.window.getComputedStyle = () => ({ visibility: "visible", display: "block" });
+
+    return vm.runInContext(expression, context).element;
+  };
+
+  const input = (type: string, extra: Record<string, unknown>) => ({
+    tagName: "INPUT",
+    type,
+    id: "",
+    innerText: "",
+    getAttribute: () => null,
+    getBoundingClientRect: () => ({ x: 0, y: 0, width: 40, height: 20 }),
+    ...extra,
+  });
+
+  it("1689: the element summary carries an input's value, a masked password and a checkbox's checked, and type answers the value after the keys", async () => {
+    expect(typed(locateScript("#note"), input("text", { value: "Hello from Claude" }))).toMatchObject({ tag: "input", text: "", value: "Hello from Claude" });
+    expect(typed(locateScript("#pw"), input("password", { value: "s3cret" }))).toMatchObject({ value: "(hidden)" });
+    expect(typed(locateScript("#ok"), input("checkbox", { value: "on", checked: true }))).toMatchObject({ checked: true });
+    expect(typed(locateScript("#ok"), input("checkbox", { value: "on", checked: true })).value).toBeUndefined();
+
+    const p = project(MV3);
+    cdpTargets = [popupOpen(p.id)];
+    pageAnswer = (kind) =>
+      kind === "focus" ? { matches: 1, element: { ...field, value: "" }, focused: true } : { matches: 1, element: { ...field, value: "Hello from Claude" } };
+
+    const result = JSON.parse(await element.handler({ projectPath: p.dir, context: "popup", action: "type", selector: "#name", text: "Hello from Claude" }));
+
+    expect(result.status).toBe("sent");
+    expect(result.value.element.value).toBe("Hello from Claude");
+    expect(evaluations.map((e) => e.kind)).toEqual(["focus", "locate"]);
+  });
+
+  it("1690: moves between a press and a release carry the held button, so pointer-capture drags move", async () => {
+    const p = project(MV3);
+    cdpTargets = [popupOpen(p.id)];
+    pageAnswer = () => ({ matches: 1, element: button, point: { x: 40, y: 156 }, covered: false });
+
+    await element.handler({ projectPath: p.dir, context: "popup", action: "press", selector: "#save" });
+    await element.handler({ projectPath: p.dir, context: "popup", action: "move", points: [{ x: 120, y: 156 }, { x: 220, y: 156 }] });
+    await element.handler({ projectPath: p.dir, context: "popup", action: "release", x: 220, y: 156 });
+    await element.handler({ projectPath: p.dir, context: "popup", action: "move", points: [{ x: 230, y: 156 }] });
+
+    expect(mouse.map((m) => [m.type, m.x, m.button ?? null, m.buttons ?? null])).toEqual([
+      ["mouseMoved", 40, null, null],
+      ["mousePressed", 40, "left", 1],
+      ["mouseMoved", 120, "left", 1],
+      ["mouseMoved", 220, "left", 1],
+      ["mouseReleased", 220, "left", 0],
+      ["mouseMoved", 230, null, null],
+    ]);
+  });
+
+  it("1691: a scroll on a hidden page is refused at once with the two routes, and no wheel event waits on the port", async () => {
+    const p = project(MV3);
+    cdpTargets = [popupOpen(p.id)];
+    pageAnswer = (kind) => (kind === "visibility" ? "hidden" : { matches: 1, element: button, point: { x: 50, y: 35 }, covered: false, hidden: true });
+
+    for (const target of [{ selector: "#history" }, { x: 50, y: 35 }]) {
+      const result = JSON.parse(await element.handler({ projectPath: p.dir, context: "popup", action: "scroll", deltaY: 200, ...target }));
+
+      expect(result).toMatchObject({ ok: false, status: "page-hidden", error: { code: "E_PAGE_HIDDEN" } });
+      expect(result.error.message).toContain('document.visibilityState "hidden"');
+      expect(result.hint).toContain("foreground: true");
+      expect(result.hint).toContain("scrollBy");
+      expect(result.hint).not.toContain("debug port");
+    }
+
+    expect(mouse).toEqual([]);
+  });
+
+  it("1696: on a hidden page click, move and press do not wait on Chrome's withheld move ack, and say why once", async () => {
+    const p = project(MV3);
+    cdpTargets = [popupOpen(p.id)];
+    withheldMoveAcks = [];
+    pageAnswer = (kind) => (kind === "visibility" ? "hidden" : { matches: 1, element: button, point: { x: 50, y: 35 }, covered: false, hidden: true });
+
+    const quick = async (args: Record<string, unknown>) => {
+      const answer = element.handler({ projectPath: p.dir, context: "popup", ...args } as Parameters<typeof element.handler>[0]);
+      const settled = await Promise.race([answer, new Promise<string>((resolve) => setTimeout(() => resolve("waited"), 500))]);
+
+      expect(settled, JSON.stringify(args)).not.toBe("waited");
+
+      return JSON.parse(settled);
+    };
+
+    const clicked = await quick({ action: "click", selector: "#save" });
+    const moved = await quick({ action: "move", points: [{ x: 60, y: 40 }, { x: 70, y: 40 }, { x: 80, y: 40 }] });
+    const pressed = await quick({ action: "press", selector: "#save" });
+    await quick({ action: "release", x: 80, y: 40 });
+
+    expect(clicked).toMatchObject({ ok: true, status: "acted", value: { input: "mouse" } });
+    expect(moved).toMatchObject({ ok: true, status: "sent", value: { events: 3, hidden: true } });
+    expect(pressed).toMatchObject({ ok: true, status: "sent", value: { hidden: true } });
+
+    for (const answer of [clicked, moved, pressed]) {
+      expect(answer.warnings.filter((w: string) => w.includes('visibilityState "hidden"'))).toHaveLength(1);
+    }
+
+    expect(mouse.filter((m) => m.type === "mouseMoved")).toHaveLength(5);
   });
 });
