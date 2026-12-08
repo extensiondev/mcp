@@ -18,6 +18,7 @@ import { listBridgeTabs } from "../lib/bridge-tab-list";
 import { parseFrameObject } from "../lib/frame-json";
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
 import { resolveExtensionId, surfaceDocument } from "./open";
+import { withSplitWorkerWarning } from "../lib/split-worker";
 import { readExecutorStamp, watchExecutorReattach } from "../lib/executor-stamp";
 import { readyContractPath } from "../lib/session-paths";
 import { COPY_IS_FIXED_LINE } from "../lib/start-answer";
@@ -68,14 +69,15 @@ export async function handler(args: ReloadArgs): Promise<string> {
   const ambiguous = ambiguousSessionRefusal(schema.name, args.projectPath, args.browser);
   if (ambiguous) return ambiguous;
 
-  const raw = await reloadOnce(args);
+  const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+  const reloaded = await reloadOnce(args, browser);
+  const raw = (args.context ?? "background") === "background" ? await withSplitWorkerWarning(reloaded, args.projectPath, browser) : reloaded;
   const ask = observeAsked(args.observe);
   if (!ask.on) return raw;
 
   const frame = parseFrameObject(raw);
   if (!frame || frame.ok !== true) return raw;
 
-  const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
   const background = (args.context ?? "background") === "background";
 
   await observeAfterAct(
@@ -110,8 +112,7 @@ async function namePickedTab(raw: string, args: ReloadArgs, browser: string): Pr
   return actFrameJson(frame);
 }
 
-async function reloadOnce(args: ReloadArgs): Promise<string> {
-  const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+async function reloadOnce(args: ReloadArgs, browser: string): Promise<string> {
   const before = readExecutorStamp(args.projectPath, browser);
   const raw = await runActVerb(
     ["reload", args.projectPath, ...commonFlags({ ...args, browser })],

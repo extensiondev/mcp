@@ -13,6 +13,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { reloadFrame, stampExecutorAttached, stampExecutorDetached } from "./fixtures/engine-answers";
+import { startFakeChrome } from "./fixtures/fake-chrome";
 import { writeModernContract } from "./fixtures/ready-contract";
 
 import type * as ActModule from "../lib/act";
@@ -282,6 +283,35 @@ describe("a background reload waits for the contract to show the executor back",
     expect(out.warnings[0]).toContain("stamped the executor detached at 2026-10-07T12:00:02.000Z, but it had not attached again");
     expect(out.warnings[0]).toContain("extension_assert answers inconclusive");
     expect(act.calls[0].cli).toContain("--timeout");
+  });
+
+  it("1697: warns that a background reload proves nothing while two service workers share the background url", async () => {
+    const id = "abcdefghijklmnopabcdefghijklmnop";
+    const worker = `chrome-extension://${id}/background/service_worker.js`;
+    const chrome = await startFakeChrome([{ id: "SW1", type: "service_worker", url: worker }, { id: "SW2", type: "service_worker", url: worker }], () => undefined);
+
+    try {
+      const chromeContract = writeModernContract(projectPath, "chrome", { runtime: "attached", executorAttachedAt: ATTACHED_AT, ts: ATTACHED_AT, cdpPort: chrome.port, extensionId: id });
+
+      act.onCall = () => {
+        setTimeout(() => stampExecutorDetached(chromeContract), 10);
+        setTimeout(() => stampExecutorAttached(chromeContract), 40);
+      };
+
+      const split = parsed(await reload.handler({ projectPath }));
+
+      expect(split.ok).toBe(true);
+      expect(split.warnings.join(" ")).toContain(`2 at ${worker}`);
+      expect(split.warnings.join(" ")).toContain("No SW");
+
+      chrome.targets.pop();
+
+      const single = parsed(await reload.handler({ projectPath }));
+
+      expect(single.warnings.join(" ")).not.toContain("No SW");
+    } finally {
+      await chrome.close();
+    }
   });
 
   it("says the reload was not observed when ready.json never changes", async () => {

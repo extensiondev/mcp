@@ -79,6 +79,7 @@ import { answeredExtensionId, loadedExtensionIds, sessionGuestIdentity } from ".
 import { clickGeckoToolbarButton, declaredToolbarButton } from "../lib/gecko-toolbar-click";
 import { activePageAccess, CLICK_AND_OBSERVE, CLICKED_POPUP_HINT, openPopupWindow, POPUP_CLOSES, REAL_POPUP_CLOSES, SIMULATED_CLICK, simulateToolbarClick } from "../lib/chromium-toolbar-click";
 import { geckoSidebarPanel, sidebarOpenedAnswer } from "../lib/gecko-sidebar";
+import { withSplitWorkerWarning } from "../lib/split-worker";
 import { clickToolbarWithUserInput, declaresSidebarAction, noteReplayWithoutGesture } from "../lib/gecko-action-gesture";
 import { IDLE_ACTION_REFUSAL, readPanelBehavior } from "../lib/side-panel-click";
 import {
@@ -1790,7 +1791,8 @@ export async function handler(args: OpenArgs): Promise<string> {
 
   if (args.close === true) return closeOpenedTab(args);
 
-  const raw = await withActiveTabNote(await openOnce(args), args);
+  const opened = await withActiveTabNote(await openOnce(args), args);
+  const raw = args.surface === "command" ? await withSplitWorkerWarning(opened, args.projectPath, resolveSessionBrowser(args.projectPath, args.browser).browser) : opened;
 
   return observeAsked(args.observe).on ? observeOpened(raw, args, resolveSessionBrowser(args.projectPath, args.browser).browser) : raw;
 }

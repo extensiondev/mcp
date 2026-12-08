@@ -192,6 +192,23 @@ describe("background-worker-booted", () => {
     expect(frame.value.passed).toBe(true);
   });
 
+  it("1697: fails when two live service workers share the background url, the state where chrome.* throws No SW", async () => {
+    writeManifest({ background: { service_worker: "sw.js" } });
+    liveSession();
+    live.targets = [
+      { id: "sw-old", type: "service_worker", url: `chrome-extension://${GUEST_ID}/sw.js` },
+      { id: "sw-new", type: "service_worker", url: `chrome-extension://${GUEST_ID}/sw.js` },
+    ];
+
+    const { frame, check } = await assertOnce({ assert: "background-worker-booted" });
+
+    expect(check.outcome).toBe("fail");
+    expect(frame.value.passed).toBe(false);
+    expect(check.detail).toContain("No SW");
+    expect(check.detail).toContain("extension_stop");
+    expect(check.evidence.splitWorkers).toEqual([{ url: `chrome-extension://${GUEST_ID}/sw.js`, count: 2 }]);
+  });
+
   it("does not pass an MV3 service worker on an open offscreen document or a dedicated worker", async () => {
     writeManifest({ manifest_version: 3, background: { service_worker: "sw.js" } });
     liveSession();

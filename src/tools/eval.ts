@@ -128,6 +128,7 @@ import { readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
 import { cutAt } from "../lib/linear-text";
 import { contextWords, hostAccess, hostAccessCause, HOST_ACCESS_REFUSED } from "../lib/active-tab-grant";
 import { lastWarnings } from "../lib/local-state";
+import { withSplitWorkerWarning } from "../lib/split-worker";
 import { readReadyContract } from "../lib/stop-ended";
 
 import type { RdpPortRead } from "../lib/rdp-port-notes";
@@ -1738,8 +1739,10 @@ function safariPageRoute(projectPath: string, browser: string): SafariPageRoute 
 type EvalArgs = ActArgs & { expression: string; until?: EvalUntil; targetId?: string; observe?: boolean | string };
 
 export async function handler(args: EvalArgs): Promise<string> {
-  const raw = await evaluateAndObserve(args);
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+  const evaluated = await evaluateAndObserve(args);
+  const inBackground = !args.targetId && (args.context ?? resolveDefaultEvalContext(args.projectPath, browser)) === "background";
+  const raw = inBackground ? await withSplitWorkerWarning(evaluated, args.projectPath, browser) : evaluated;
 
   return withoutRepeatedWarnings(withActivationNote(raw, args, browser), args.projectPath, browser);
 }

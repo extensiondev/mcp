@@ -89,6 +89,7 @@ import { dropTrailing } from "../lib/linear-text";
 import { canonicalSurfaceName } from "../lib/surface-names";
 import { evaluateOnExtensionPage } from "../lib/cdp-extension-page";
 import { tabsWorker } from "../lib/tab-switch-worker";
+import { SPLIT_WORKER_STEP, splitWorkerSentence, splitWorkers } from "../lib/split-worker";
 
 const COMMAND = "extension_assert";
 
@@ -757,6 +758,17 @@ async function assertBackgroundWorker(
 
   if (workers.length > 0) {
     if (injected) return injectedVerdict();
+
+    const split = splitWorkers(workers, guest.guestIds);
+
+    if (split.length > 0) {
+      return failCheck(
+        id,
+        null,
+        `${splitWorkerSentence(split)} ${SPLIT_WORKER_STEP}`,
+        { targets: workers.map((worker) => ({ type: worker.type, url: worker.url })), splitWorkers: split },
+      );
+    }
 
     return passCheck(
       id,

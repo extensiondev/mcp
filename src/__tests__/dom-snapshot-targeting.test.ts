@@ -4,6 +4,9 @@ import nodePath from "node:path";
 
 import { describe, it, expect, afterEach, vi } from "vitest";
 
+import { startFakeChrome } from "./fixtures/fake-chrome";
+import { writeModernContract } from "./fixtures/ready-contract";
+
 import type * as ActModule from "../lib/act";
 import type * as OpenModule from "../tools/open";
 
@@ -297,6 +300,34 @@ describe("open command validates against the manifest", () => {
 
     expect(calls).toHaveLength(1);
     expect(calls[0]).toContain("--name");
+  });
+
+  it("1697: a command replay and a background eval warn when two service workers share the background url", async () => {
+    const dir = projectWithCommands({ "highlight-headings": { suggested_key: {} } });
+    const id = "abcdefghijklmnopabcdefghijklmnop";
+    const worker = `chrome-extension://${id}/background/service_worker.js`;
+    const chrome = await startFakeChrome([{ id: "SW1", type: "service_worker", url: worker }, { id: "SW2", type: "service_worker", url: worker }], () => undefined);
+
+    try {
+      writeModernContract(dir, "chrome", { cdpPort: chrome.port, extensionId: id });
+      engineAnswers.push(
+        () => JSON.stringify({ ok: true, command: "extension_open", status: "ok", value: { triggered: "command", listeners: 1 } }),
+        () => JSON.stringify({ ok: false, command: "extension_eval", status: "error", error: { code: "E_EVAL", message: "Error: No SW" } }),
+      );
+
+      const replay = JSON.parse(await openTool.handler({ projectPath: dir, browser: "chrome", surface: "command", name: "highlight-headings" }));
+
+      expect(replay.ok).toBe(true);
+      expect(replay.warnings.join(" ")).toContain(`2 at ${worker}`);
+
+      const evaluated = JSON.parse(await evalTool.handler({ projectPath: dir, browser: "chrome", context: "background", expression: "chrome.tabs.query({})" }));
+
+      expect(evaluated.ok).toBe(false);
+      expect(evaluated.warnings.join(" ")).toContain("No SW");
+      expect(evaluated.hint).toContain("extension_stop");
+    } finally {
+      await chrome.close();
+    }
   });
 
   it("says so when the manifest declares no commands at all", async () => {
