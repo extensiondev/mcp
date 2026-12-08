@@ -14,6 +14,8 @@ import { screenshotRefusal, type ListingImage } from "./store-listing-media";
 import { LISTING_STORES, LISTING_TEXT_LIMITS, type ListingStore } from "./store-md-declarations";
 import { fallbackConnectUrl, workspaceStoreAccountsUrl } from "./store-connection";
 import { localListingOf } from "./store-listing-local";
+import { STORE_SETTINGS_STORES, isStoreSettingsStore, readStoreSettingsChange } from "./store-settings";
+import { ONE_STORE_ACTS, SUBMIT_READ_TOOL, namedStores, plainSetting, storesActLacks } from "./submit-action-safety";
 import { factOf } from "./submit-facts";
 import { clientProjectPathNote, noClientStoreMdNote, readSubmitFacts, type SubmitFactsArgs } from "./submit-facts-local";
 
@@ -174,13 +176,95 @@ async function listingPreview(args: Args): Promise<string> {
   });
 }
 
-function heldAct(command: string, action: string): string {
+const NOT_SENT_KEYS = new Set(["dryRun", "approvalId", "api", "waitSeconds", "projectPath"]);
+
+/* @invariant A HELD DRY RUN RUNS THE INPUT CHECKS THIS PROCESS OWNS BEFORE IT
+ * HOLDS, AND SAYS WHAT IT DID NOT CHECK (ledger 1797). On 2026-12-08 twenty
+ * rehearsals answered dry-run-held, among them a release for Chrome, a
+ * rollout for Safari, a mint-signing for Edge and a configure-store with no
+ * storeSettings, each with a hint inviting an owner's approval of an act
+ * that would then fail. A held act is now refused when it names a store the
+ * act does not have (ONE_STORE_ACTS, the table the answer's console link
+ * reads) and when configure-store's store or storeSettings fail
+ * readStoreSettingsChange, the reader the real write runs. A refusal invites
+ * no approval. An act that passes says under value.checked what was read
+ * here and under value.notChecked what only extension.dev can answer (the
+ * store switched on, a key, a submission, a bundle id), names the read that
+ * answers it, and a plain settings write is not said to need an approval.
+ * Nothing is asked of extension.dev or a store.
+ */
+const NOT_CHECKED: Readonly<Record<string, readonly string[]>> = {
+  publish: ["the store turned on and connected for this project", "a draft waiting to go to review"],
+  review: ["the store turned on and connected for this project", "a draft waiting to go to review"],
+  cancel: ["the store turned on and connected for this project", "a submission in review to withdraw"],
+  rollout: ["Chrome turned on and connected for this project", "deployPercentage against the current rollout"],
+  release: ["Safari turned on and connected for this project", "an approved version waiting for its manual release"],
+  "mint-signing": ["Safari turned on and connected for this project", "a bundle id saved on the project"],
+  "configure-store": ["the settings saved now", "whether the saved mode makes this change ask an owner's approval"],
+  "first-submission": ["the store turned on and connected for this project", "the first listing's rows"],
+};
+
+interface HeldCheck {
+  checked: string[];
+  stores: string[];
+  plain: boolean;
+  warnings: string[];
+}
+
+function heldPreflight(action: string, args: Args): { refused: string } | HeldCheck {
+  const only = ONE_STORE_ACTS[action];
+  const named = namedStores(args);
+
+  if (only) {
+    const lacks = storesActLacks(action, args);
+
+    if (lacks.length) return { refused: `${action} ${only.does}, so it takes store "${only.store}" only and ${lacks.join(", ")} has no such act; got ${JSON.stringify(named)}. Call it with store: "${only.store}".` };
+
+    return { checked: [`${action} takes store ${only.store}`], stores: [only.store], plain: false, warnings: [] };
+  }
+
+  if (action !== "configure-store") return { checked: [], stores: named.length ? named : ["chrome"], plain: false, warnings: [] };
+
+  const store = text(args.store).toLowerCase();
+
+  if (!isStoreSettingsStore(store)) return { refused: store ? `store must be one of ${STORE_SETTINGS_STORES.join(", ")}; got "${text(args.store)}".` : `configure-store needs store: one of ${STORE_SETTINGS_STORES.join(", ")}.` };
+
+  const read = readStoreSettingsChange(store, args.storeSettings);
+
+  if ("credential" in read) return { refused: `storeSettings names ${read.credential.map((key) => `"${key}"`).join(", ")}, a store credential; configure-store takes none, and the person saves a credential in the console store settings.` };
+  if ("problem" in read) return { refused: read.problem };
+
+  return { checked: [`configure-store takes store ${store}`, "storeSettings names settings this store takes, with values it accepts"], stores: [store], plain: plainSetting(args), warnings: read.warnings ?? [] };
+}
+
+function heldAct(command: string, action: string, args: Args): string {
+  const check = heldPreflight(action, args);
+
+  if ("refused" in check) {
+    return envelope({
+      ok: false,
+      command,
+      status: "bad-request",
+      value: { action, dryRun: true, written: false },
+      error: { code: "E_BAD_REQUEST", name: "SubmitInputError", message: `${check.refused} ${NOTHING_SENT}` },
+      hint: "Fix what the message names and rehearse again. The real call is refused the same way, so no approval is asked for it.",
+    });
+  }
+
+  const notChecked = [...(NOT_CHECKED[action] ?? [])];
+  const wouldSend = Object.fromEntries(Object.entries(args).filter(([key, value]) => !NOT_SENT_KEYS.has(key) && value !== undefined));
+  const read = `${SUBMIT_READ_TOOL} {action: "preflight", browsers: ${JSON.stringify(check.stores)}}`;
+  const runs = check.plain
+    ? `This settings change is a plain write under your own token, so ${COMMAND} with dryRun omitted makes it and no approval is asked.`
+    : `Once that read is clear, extension_approvals_request {act: "${COMMAND}", args} with the same arguments asks a workspace owner's approval of it, and ${COMMAND} with dryRun omitted runs it.`;
+
   return envelope({
     ok: true,
     command,
     status: "dry-run-held",
-    value: { action, dryRun: true, written: false },
-    hint: `${NOTHING_SENT} ${action} with dryRun: true runs nothing. extension_approvals_request {act: "extension_submit", args} with the same arguments asks a workspace owner's approval of it, and extension_submit with dryRun omitted runs it.`,
+    value: { action, dryRun: true, written: false, checked: check.checked, notChecked, wouldSend: { action, ...wouldSend } },
+    ...(check.warnings.length ? { warnings: check.warnings } : {}),
+    hint: `${NOTHING_SENT} ${action} with dryRun: true runs nothing. ${check.checked.length ? `Checked here: ${check.checked.join("; ")}.` : "Its arguments name nothing this process can check."} Not checked, since only extension.dev reads it: ${notChecked.join("; ")}. ${read} answers the store's readiness and sends nothing, so this rehearsal is not a pass. ${runs}`,
   });
 }
 
@@ -194,7 +278,6 @@ function heldAct(command: string, action: string): string {
  */
 const RELEASE_DEFAULT_ACTIONS: Readonly<Record<string, string>> = { extension_release_promote: "promote", extension_publish: "publish" };
 const LOCAL_RELEASE_ACTIONS = new Set(["sync-captures"]);
-const NOT_SENT_KEYS = new Set(["dryRun", "approvalId", "api", "waitSeconds", "projectPath"]);
 const NOTHING_RELEASED = "Dry run: nothing was written or sent to extension.dev, and no approval was asked.";
 
 export function heldRelease(command: string, args: Args): string | null {
@@ -243,12 +326,6 @@ const WORKSPACE_CONNECT_STATUS = "workspace-connect-in-console";
 
 export function rehearsesSubmit(command: string, args: Args): boolean {
   return (command === COMMAND || command === CHECK_COMMAND) && args.dryRun === true;
-}
-
-function namedStores(args: Args): string[] {
-  const browsers = Array.isArray(args.browsers) ? args.browsers : [];
-
-  return [...new Set([text(args.store), ...browsers.map((entry) => text(entry))].map((store) => store.toLowerCase()).filter(Boolean))];
 }
 
 function projectRefOf(args: Args): { workspace: string; project: string } | null {
@@ -309,8 +386,8 @@ export async function submitDryRunAnswer(command: string, args: Args, asking = f
   const action = text(args.action) || "submit";
 
   if (action === "connect") return heldConnect(command, args);
-  if (action === "first-submission") return asking || command === CHECK_COMMAND ? heldAct(command, action) : null;
+  if (action === "first-submission") return asking || command === CHECK_COMMAND ? heldAct(command, action, args) : null;
   if (!HELD.has(action)) return null;
 
-  return action === LISTING_ACT ? listingPreview(args) : heldAct(command, action);
+  return action === LISTING_ACT ? listingPreview(args) : heldAct(command, action, args);
 }

@@ -19,6 +19,7 @@ import { MEMBER_PROJECT } from "./credentials";
 import { isEnvelope, type Envelope, reframed } from "./envelope";
 import { PLATFORM_HOLD_STATUS } from "./platform-hold";
 import { resolveProjectIdentity } from "./project-identity";
+import { ONE_STORE_ACTS, storesActLacks } from "./submit-action-safety";
 
 type Row = Record<string, unknown>;
 
@@ -184,12 +185,16 @@ function submitPlan(call: TrackCall): TrackPlan {
     return { track: { page: "submission", target: { store: text(call.args.store) || "chrome", submissionId: text(call.args.submissionId) } } };
   }
 
-  if (action === "rollout") return { track: { page: "store", target: { store: "chrome" } } };
+  const only = ONE_STORE_ACTS[action]?.store;
+
+  if (only && storesActLacks(action, call.args).length) return { track: { page: "submissions" } };
+
+  if (action === "rollout") return { track: { page: "store", target: { store: only } } };
 
   if (action === "release") {
     const submissionId = text(call.value.submissionId) || text(call.args.submissionId);
 
-    return { track: { page: submissionId ? "submission" : "store", target: { store: "safari", submissionId } } };
+    return { track: { page: submissionId ? "submission" : "store", target: { store: only, submissionId } } };
   }
 
   if (action === "configure-store" || action === "mint-signing") return { track: { page: "store-settings" } };

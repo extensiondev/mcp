@@ -1186,10 +1186,64 @@ describe("the forwarder", () => {
     expect(out.hint).not.toContain("may still refuse a value or ask");
 
     for (const action of ["publish", "cancel", "rollout", "release", "configure-store", "mint-signing"]) {
-      expect(JSON.parse(await forwardCall("extension_submit", { action, project: "acme/web", dryRun: true }, async () => "local", FORWARDING))).toMatchObject({ status: "dry-run-held", value: { action, written: false } });
+      const settings = action === "configure-store" ? { store: "chrome", storeSettings: { enabled: true } } : {};
+
+      expect(JSON.parse(await forwardCall("extension_submit", { action, project: "acme/web", dryRun: true, ...settings }, async () => "local", FORWARDING))).toMatchObject({ status: "dry-run-held", value: { action, written: false } });
     }
 
     expect(seen).toHaveLength(0);
+  });
+
+  it("1797: a held dry run refuses a store the act does not have and a configure-store with no settings, and says what it did not check", async () => {
+    const { seen } = stubLane([]);
+    const dispatch = createToolDispatcher({ tools, options: { features: ["local", "platform"], noShip: false }, openApprovals: false });
+    const ask = async (args: Record<string, unknown>) => JSON.parse((await dispatch({ name: "extension_submit", arguments: { project: "acme/web", dryRun: true, ...args } })).content[0]!.text);
+
+    writeCredentials({ version: 1, token: "disk-token", workspaceSlug: "acme", projectSlug: "web", expiresAt: 4102444800, api: WWW });
+
+    for (const [action, store, right] of [["release", "chrome", "safari"], ["release", "firefox", "safari"], ["rollout", "firefox", "chrome"], ["rollout", "safari", "chrome"], ["mint-signing", "chrome", "safari"], ["mint-signing", "firefox", "safari"], ["mint-signing", "edge", "safari"]] as const) {
+      const refused = await ask({ action, store });
+
+      expect(refused, `${action} ${store}`).toMatchObject({ ok: false, status: "bad-request", value: { action, dryRun: true, written: false }, error: { code: "E_BAD_REQUEST", name: "SubmitInputError" } });
+      expect(refused.error.message, `${action} ${store}`).toContain(`it takes store "${right}" only and ${store} has no such act; got ["${store}"]. Call it with store: "${right}".`);
+      expect(refused.value.trackUrl, `${action} ${store}`).not.toContain(`/submissions/${right}`);
+      expect(`${refused.hint} ${refused.error.message}`, `${action} ${store}`).not.toContain("extension_approvals_request");
+    }
+
+    const bare = await ask({ action: "configure-store", store: "safari" });
+    const storeless = await ask({ action: "configure-store", storeSettings: { enabled: true } });
+    const unknown = await ask({ action: "configure-store", store: "chrome", storeSettings: { nope: 1 } });
+
+    expect(bare).toMatchObject({ ok: false, status: "bad-request" });
+    expect(bare.error.message).toContain('storeSettings must name at least one of enabled, submissionMode');
+    expect(bare.hint).not.toContain("extension_approvals_request");
+    expect(storeless.error.message).toContain("configure-store needs store: one of chrome, firefox, edge, safari.");
+    expect(unknown.error.message).toContain('storeSettings has "nope", which is not a store setting');
+
+    const rollout = await ask({ action: "rollout", store: "chrome", deployPercentage: 25 });
+
+    expect(rollout).toMatchObject({
+      ok: true,
+      status: "dry-run-held",
+      value: { action: "rollout", dryRun: true, written: false, checked: ["rollout takes store chrome"], notChecked: ["Chrome turned on and connected for this project", "deployPercentage against the current rollout"], wouldSend: { action: "rollout", store: "chrome", deployPercentage: 25 } },
+    });
+
+    expect(rollout.value.trackUrl).toContain("/submissions/chrome");
+    expect(rollout.hint).toContain('extension_submission_read {action: "preflight", browsers: ["chrome"]} answers the store\'s readiness and sends nothing, so this rehearsal is not a pass.');
+
+    const safari = await ask({ action: "publish", store: "safari" });
+
+    expect(safari.value.notChecked).toEqual(["the store turned on and connected for this project", "a draft waiting to go to review"]);
+    expect(safari.hint).toContain('browsers: ["safari"]');
+
+    const plain = await ask({ action: "configure-store", store: "firefox", storeSettings: { sourceArchive: "repository" } });
+    const mode = await ask({ action: "configure-store", store: "chrome", storeSettings: { submissionMode: "public" } });
+
+    expect(plain).toMatchObject({ ok: true, status: "dry-run-held", value: { checked: ["configure-store takes store firefox", "storeSettings names settings this store takes, with values it accepts"] } });
+    expect(plain.hint).toContain("This settings change is a plain write under your own token");
+    expect(plain.hint).not.toContain("extension_approvals_request");
+    expect(mode.hint).toContain("extension_approvals_request");
+    expect(seen.filter((hit) => !hit.url.endsWith("/exchange"))).toHaveLength(0);
   });
 
   it("1779: a promote or publish dry run sends nothing and answers what the real call would send, and dryRun false reaches the lane as no argument", async () => {

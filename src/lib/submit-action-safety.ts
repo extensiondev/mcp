@@ -23,6 +23,32 @@ export const SUBMIT_SETTING_ACTIONS = ["configure-store"] as const;
 
 export const SUBMIT_CONNECT_ACTIONS = ["connect", "first-submission"] as const;
 
+/* @invariant AN ACT ONLY ONE STORE HAS NAMES THAT STORE IN ONE TABLE
+ * (ledger 1797). release puts an approved App Store version on sale, rollout
+ * raises Chrome's staged rollout and mint-signing registers a Safari bundle
+ * id; no other store has them. The console page an answer links and the
+ * dry-run preflight both read the store from here, so a call that names
+ * another store is refused with the right one, and its link is never
+ * switched to a store the call did not name.
+ */
+export const ONE_STORE_ACTS: Readonly<Record<string, { store: "chrome" | "safari"; does: string }>> = Object.freeze({
+  release: { store: "safari", does: "puts an approved App Store version on sale" },
+  rollout: { store: "chrome", does: "raises Chrome's staged rollout" },
+  "mint-signing": { store: "safari", does: "registers the Safari bundle id and mints its certificates and profiles" },
+});
+
+export function namedStores(args: Args): string[] {
+  const browsers = Array.isArray(args.browsers) ? args.browsers : [];
+
+  return [...new Set([args.store, ...browsers].map((store) => (typeof store === "string" ? store.trim().toLowerCase() : "")).filter(Boolean))];
+}
+
+export function storesActLacks(action: string, args: Args): string[] {
+  const only = ONE_STORE_ACTS[action]?.store;
+
+  return only ? namedStores(args).filter((store) => store !== only) : [];
+}
+
 const SHIPS = new Set<string>(SUBMIT_SHIP_ACTIONS);
 
 const READS = new Set<string>([...SUBMIT_READ_ACTIONS, ...SUBMIT_CONNECT_ACTIONS]);
@@ -74,7 +100,7 @@ export function plainListingAsk(store: string): string {
  * the platform keeps a change of it on the approve page, and only the saved
  * value says whether this write is a change.
  */
-function plainSetting(args: Args): boolean {
+export function plainSetting(args: Args): boolean {
   const settings = args.storeSettings && typeof args.storeSettings === "object" ? (args.storeSettings as Args) : {};
   const write = { store: String(args.store ?? ""), submissionMode: String(settings.submissionMode ?? ""), releaseChannel: String(settings.releaseChannel ?? "") };
 
