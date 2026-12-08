@@ -26,7 +26,7 @@ import { LISTING_STORES, parseStoreMdListing, type ListingStore } from "../lib/s
 import { manifestRequestsOf } from "../lib/store-md-justifications";
 import { fileSha256, storeMdLeftoversAcross } from "../lib/store-md-leftovers";
 import { CONTENT_SCRIPT_SENTENCE, UNSAFE_EVAL_PHRASE, WASM_GRANT, WASM_POLICY, WASM_POLICY_BLOCK, WASM_POLICY_KEY, WASM_WARNING_PREFIX, needsWasmGrant, wasmEvidence, wasmPolicyOf, wasmSignIn, type WasmSeen } from "../lib/wasm-policy";
-import { ADMIN_INSTALL_ONLY_KEY, DATA_COLLECTION_CONFIRM, ENTERPRISE_CHANNEL_SENTENCE, adminInstallOnlyOf, adminInstallOnlyTypeIssue, dataCollectionDeclared } from "../lib/firefox-enterprise";
+import { ADMIN_INSTALL_ONLY_KEY, ENTERPRISE_CHANNEL_SENTENCE, adminInstallOnlyOf, adminInstallOnlyTypeIssue, dataCollectionLines } from "../lib/firefox-enterprise";
 
 const COMMAND = "extension_manifest_validate";
 
@@ -938,23 +938,9 @@ export async function handler(args: {
       const dataCollection = (bss?.gecko as Record<string, unknown> | undefined)
         ?.data_collection_permissions;
 
-      /* @invariant
-       * Measured with addons-linter 10.15.0 (2026-11-18): a static theme with
-       * no data_collection_permissions draws nothing, and the same manifest
-       * with a background script draws MISSING_DATA_COLLECTION_PERMISSIONS.
-       */
-      const staticTheme = Boolean(effective.theme) && typeof effective.theme === "object";
-
-      if (!staticTheme && (!dataCollection || typeof dataCollection !== "object")) {
-        storeReadiness.push(
-          'Firefox: no browser_specific_settings.gecko.data_collection_permissions. Firefox Add-ons requires it for new add-ons and the Firefox build warns on every run. What the extension collects is the owner\'s declaration to Mozilla, so ask the person and write the block under firefox:browser_specific_settings.gecko.data_collection_permissions with the categories they state (https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/). Do not add it on their behalf, and do not propose a value for it either. This rule is about the declaration alone.',
-        );
+      for (const line of dataCollectionLines(effective)) {
+        if (!storeReadiness.includes(line)) storeReadiness.push(line);
       }
-
-      const declared = dataCollectionDeclared(effective);
-      const declaredLine = declared ? `Firefox: ${declared} ${DATA_COLLECTION_CONFIRM}` : "";
-
-      if (declaredLine && !storeReadiness.includes(declaredLine)) storeReadiness.push(declaredLine);
 
       if (typeof geckoId !== "string" || !geckoId) {
         const proposed = proposedGeckoId(manifest, effective, manifestPath);

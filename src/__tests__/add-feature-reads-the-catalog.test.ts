@@ -9,7 +9,7 @@ import snapshot from "../lib/templates-meta.snapshot.json";
 
 import type * as TemplatesCacheModule from "../lib/templates-cache";
 
-type Row = { slug: string; surfaces?: string[]; uiFramework?: string; keyFiles?: string[]; files?: string[] };
+type Row = { slug: string; surfaces?: string[]; uiFramework?: string; keyFiles?: string[]; files?: string[]; repositoryUrl?: string };
 const rows = (snapshot as { templates: Row[] }).templates;
 const catalog = vi.hoisted(() => ({ unreadable: false }));
 
@@ -76,6 +76,7 @@ describe("the catalog is read for every surface", () => {
       const row = rows.find((t) => t.slug === out.value.referenceTemplate.slug);
 
       expect(row?.surfaces, feature).toContain(feature);
+      expect(out.value.referenceTemplate.repositoryUrl, feature).toBe(row?.repositoryUrl);
       expect(out.value.instructions.join("\n")).toMatch(/Reference template source/);
       expect(out.value.instructions.join("\n")).not.toMatch(/No catalog template ships this surface yet/);
     }

@@ -3267,6 +3267,12 @@
           "description": "list: surface; for a popup use query:'action'."
         },
         {
+          "name": "surfaceMatch",
+          "type": "\"any\" | \"only\"",
+          "required": false,
+          "description": "list: 'only' keeps templates whose sole surface is surface, e.g. background-only."
+        },
+        {
           "name": "framework",
           "type": "\"react\" | \"vue\" | \"svelte\" | \"preact\" | \"\"",
           "required": false,

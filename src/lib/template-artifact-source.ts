@@ -36,7 +36,7 @@ export function pinnedTemplateCommit(): string {
 }
 
 function rawBaseForCommit(commit: string): string {
-  return `https://raw.githubusercontent.com/extension-js/examples/${commit}`;
+  return `https://raw.githubusercontent.com/extension-js/templates/${commit}`;
 }
 
 function catalogDocumentUrl(pointerUrl: string, catalogPath: string): string {
@@ -186,7 +186,7 @@ export function stripTemplatePathPrefix(
   return relativePath;
 }
 
-const TREE_API_BASE = "https://api.github.com/repos/extension-js/examples/git/trees";
+const TREE_API_BASE = "https://api.github.com/repos/extension-js/templates/git/trees";
 
 const treeMemo = new Map<string, Promise<string[] | null>>();
 

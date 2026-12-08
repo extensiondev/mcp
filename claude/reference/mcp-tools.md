@@ -730,6 +730,7 @@ Browse the template catalog or read a template's files. Answers slugs with surfa
 | `files` | array of string | no |  | source: paths to read; omit for the listing. |
 | `query` | string | no |  | list: keywords or a natural phrase. |
 | `surface` | "content" \| "sidebar" \| "newtab" \| "background" | no |  | list: surface; for a popup use query:'action'. |
+| `surfaceMatch` | "any" \| "only" | no |  | list: 'only' keeps templates whose sole surface is surface, e.g. background-only. |
 | `framework` | "react" \| "vue" \| "svelte" \| "preact" \| "" | no |  | list: UI framework; empty string is vanilla. |
 | `tags` | array of string | no |  | list: tags, e.g. ['ai']. |
 | `featured` | boolean | no |  | list: featured only. |

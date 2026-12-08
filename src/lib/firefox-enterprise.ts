@@ -61,6 +61,29 @@ export function dataCollectionDeclared(manifest: Row): string | null {
   return `browser_specific_settings.gecko.data_collection_permissions is ${said}${said === TEMPLATE_DATA_COLLECTION ? ", the value the Extension.js templates write, so a template may have written it and nobody certified it" : ""}. It tells Firefox Add-ons ${claim}.`;
 }
 
+export const DATA_COLLECTION_MISSING_LINE =
+  'Firefox: no browser_specific_settings.gecko.data_collection_permissions. Firefox Add-ons requires it for new add-ons and the Firefox build warns on every run. What the extension collects is the owner\'s declaration to Mozilla, so ask the person and write the block under firefox:browser_specific_settings.gecko.data_collection_permissions with the categories they state (https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/). Do not add it on their behalf, and do not propose a value for it either. This rule is about the declaration alone.';
+
+/* @invariant ONE READER FOR THE FIREFOX DATA COLLECTION LINES. The
+ * validator's storeReadiness and the preflight's local half answer the same
+ * missing or declared data_collection_permissions line from the Firefox view
+ * of the manifest (ledger 1687). Measured with addons-linter 10.15.0
+ * (2026-11-18): a static theme with no data_collection_permissions draws
+ * nothing, and the same manifest with a background script draws
+ * MISSING_DATA_COLLECTION_PERMISSIONS.
+ */
+export function dataCollectionLines(manifest: Row): string[] {
+  const bss = isRow(manifest.browser_specific_settings) ? manifest.browser_specific_settings : null;
+  const value = bss && isRow(bss.gecko) ? bss.gecko.data_collection_permissions : undefined;
+  const staticTheme = isRow(manifest.theme);
+  const declared = dataCollectionDeclared(manifest);
+
+  return [
+    ...(!staticTheme && !isRow(value) ? [DATA_COLLECTION_MISSING_LINE] : []),
+    ...(declared ? [`Firefox: ${declared} ${DATA_COLLECTION_CONFIRM}`] : []),
+  ];
+}
+
 function readJson(file: string): Row | null {
   try {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8"));

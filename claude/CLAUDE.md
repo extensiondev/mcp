@@ -11,11 +11,11 @@ You are working on a browser extension project built with the [extension.dev](ht
 
 ## Template catalog
 
-The extension.dev platform ships 50+ templates in the [examples](https://github.com/extension-js/examples) repo. The canonical registry is `templates-meta.json` published as a GitHub release asset and committed to the repo.
+The extension.dev platform ships 50+ templates in the [templates](https://github.com/extension-js/templates) repo. The canonical registry is `templates-meta.json` published as a GitHub release asset and committed to the repo.
 
 **How templates work:**
 
-- `npx extension@latest create my-ext --template=<slug>` fetches from `https://github.com/extension-js/examples/tree/main/examples/<slug>`
+- `npx extension@latest create my-ext --template=<slug>` fetches from `https://github.com/extension-js/templates/tree/main/examples/<slug>`
 - Template names are directory names under `examples/` in the repo
 - Each template has auto-detected metadata (framework, surfaces, permissions) + optional curated metadata in `template.meta.json`
 
@@ -47,7 +47,7 @@ curl -sL "https://registry.extension.land$(curl -sL https://registry.extension.l
 **Pre-built distributions** are available for every template:
 
 ```
-https://github.com/extension-js/examples/releases/download/nightly/<slug>.<browser>.zip
+https://github.com/extension-js/templates/releases/download/nightly/<slug>.<browser>.zip
 ```
 
 ## Project structure
@@ -195,7 +195,7 @@ facts and the engine's own conventions.
 **Learning from examples:** When building a feature you haven't done before, read the source of a relevant template from the examples repo. The source for any template is at:
 
 ```
-https://github.com/extension-js/examples/tree/main/examples/<slug>/src
+https://github.com/extension-js/templates/tree/main/examples/<slug>/src
 ```
 
 ## When debugging

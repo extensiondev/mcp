@@ -401,7 +401,7 @@ describe("extension_create defaultsApplied", () => {
     expect(process.env.EXTENSION_CREATE_TEMPLATE_REF).toBe(theirs);
     expect(result.value.sourceCommit).toBe(theirs);
     expect(result.warnings).toContainEqual(
-      expect.stringContaining(`The scaffold came from extension-js/examples at ${theirs} while extension_templates_read describes ${PINNED_COMMIT}`),
+      expect.stringContaining(`The scaffold came from extension-js/templates at ${theirs} while extension_templates_read describes ${PINNED_COMMIT}`),
     );
   });
 

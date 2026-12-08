@@ -1,11 +1,11 @@
 # How the pieces connect
 
-This document explains how the three Claude integration layers (the template, the Claude Code rules, and the MCP tools) connect through the [examples](https://github.com/extension-js/examples) repo.
+This document explains how the three Claude integration layers (the template, the Claude Code rules, and the MCP tools) connect through the [templates](https://github.com/extension-js/templates) repo.
 
-## The examples repo is the backbone
+## The templates repo is the backbone
 
 ```
-examples repo (GitHub)
+templates repo (GitHub)
          │
          ├── examples/<slug>/           50+ extension templates
          │     ├── src/manifest.json    Source of truth per template
@@ -27,7 +27,7 @@ examples repo (GitHub)
 ### Layer 1: ai-claude template
 
 **Location:** `examples/ai-claude/`
-**Role in ecosystem:** An example in the examples repo, discoverable like any other template.
+**Role in ecosystem:** An example in the templates repo, discoverable like any other template.
 
 ```
 User: "Build me a Claude chatbot extension"
@@ -36,7 +36,7 @@ User: "Build me a Claude chatbot extension"
 npx extension create my-bot --template=ai-claude
   │
   ▼
-Resolves → https://github.com/extension-js/examples/tree/main/examples/ai-claude
+Resolves → https://github.com/extension-js/templates/tree/main/examples/ai-claude
   │
   ▼
 go-git-it clones → copies to ./my-bot/ → installs deps → done
@@ -64,14 +64,14 @@ Claude Code reads it at conversation start
   ▼
 Claude now knows:
   ├── Template catalog exists at templates-meta.json
-  ├── Template URL pattern: https://github.com/extension-js/examples/tree/main/examples/<slug>
+  ├── Template URL pattern: https://github.com/extension-js/templates/tree/main/examples/<slug>
   ├── How to recommend templates by surface/framework
   ├── manifest.json cross-browser format
   ├── extension.dev commands and gotchas
   └── How to read example source to learn patterns
 ```
 
-**How it integrates with the examples repo:**
+**How it integrates with the templates repo:**
 
 - References `templates-meta.json` as the source of truth for template discovery
 - Documents the GitHub URL resolution pattern that `extension create` uses
@@ -82,7 +82,7 @@ Claude now knows:
 ### Layer 3: MCP tools
 
 **Location:** `claude/reference/mcp-tools.md` (generated reference, read on demand)
-**Role in ecosystem:** Programmatic bridge between Claude and the extension.dev platform, sourced from the examples repo.
+**Role in ecosystem:** Programmatic bridge between Claude and the extension.dev platform, sourced from the templates repo.
 
 ```
 Claude (via MCP) calls extension_templates_read({ surface: "sidebar", tags: ["ai"] })
@@ -109,11 +109,11 @@ Claude calls extension_create({ projectName: "my-bot", template: "ai-claude" })
 MCP server calls extensionCreate() → same go-git-it flow as CLI
 ```
 
-**How it integrates with the examples repo:**
+**How it integrates with the templates repo:**
 
 - `extension_templates_read` (`list`) → reads `templates-meta.json` release asset
-- `extension_templates_read` (`source`) → reads raw files from the examples repo
-- `extension_create` → clones from the examples repo (same as CLI)
+- `extension_templates_read` (`source`) → reads raw files from the templates repo
+- `extension_create` → clones from the templates repo (same as CLI)
 - `extension_feature_plan` → sources codegen patterns from example templates
 - `extension_manifest_validate` → cross-references against known-good manifests in the catalog
 
@@ -121,7 +121,7 @@ MCP server calls extensionCreate() → same go-git-it flow as CLI
 
 ```
 ┌──────────────────────────────────────────────────────────┐
-│                    examples repo                          │
+│                    templates repo                          │
 │                                                          │
 │  examples/<slug>/     ──── generate-templates-meta.mjs   │
 │       │                         │                        │
@@ -150,7 +150,7 @@ MCP server calls extensionCreate() → same go-git-it flow as CLI
 
 1. **Single source of truth.** `templates-meta.json` is generated from the actual examples. No manual sync needed. Add a template to `examples/`, run `pnpm run generate`, and all three layers pick it up.
 
-2. **The examples repo is the knowledge base.** The MCP server doesn't hard-code extension patterns, it reads them from examples. This means new patterns (like `ai-claude`) are immediately available to Claude without updating the MCP server.
+2. **The templates repo is the knowledge base.** The MCP server doesn't hard-code extension patterns, it reads them from the templates repo. This means new patterns (like `ai-claude`) are immediately available to Claude without updating the MCP server.
 
 3. **Graceful degradation.** Users who don't use MCP still benefit from CLAUDE.md. Users who don't use Claude Code still benefit from the template. Each layer works independently.
 

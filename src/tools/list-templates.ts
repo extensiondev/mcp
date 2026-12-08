@@ -24,6 +24,7 @@ function noMatchHint(query: string): string {
 
 export async function searchTemplates(args: {
   surface?: string;
+  surfaceMatch?: string;
   framework?: string;
   tags?: string[];
   featured?: boolean;
@@ -31,7 +32,12 @@ export async function searchTemplates(args: {
   include?: string[];
   offset?: number;
 }): Promise<string> {
-  const { templates, source, note } = await listTemplatesWithSource(args);
+  const read = await listTemplatesWithSource(args);
+  const { source, note } = read;
+  const templates =
+    args.surface && args.surfaceMatch === "only"
+      ? read.templates.filter((t) => t.surfaces.length === 1 && t.surfaces[0] === args.surface)
+      : read.templates;
   const include = Array.isArray(args.include) ? args.include : [];
   const withUrls = include.includes("urls");
   const withDetails = include.includes("details");

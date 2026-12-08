@@ -16,7 +16,7 @@ const ROWS = [
       featured: true,
       useCases: ["Injecting a React widget into a page", "A panel over a site the person does not own"],
       repositoryUrl:
-        "https://github.com/extension-js/examples/tree/abc/examples/content-react",
+        "https://github.com/extension-js/templates/tree/abc/examples/content-react",
       downloads: { chrome: "https://example.com/content-react-chrome.zip" },
     },
 ];
@@ -60,7 +60,7 @@ describe("extension_templates_read list emission", () => {
     const frame = JSON.parse(await searchTemplates({ include: ["urls"] }));
     expect(frame.ok).toBe(true);
     const t = frame.value.templates[0];
-    expect(t.repositoryUrl).toContain("github.com/extension-js/examples");
+    expect(t.repositoryUrl).toContain("github.com/extension-js/templates");
     expect(t.downloads).toEqual({
       chrome: "https://example.com/content-react-chrome.zip",
     });
@@ -94,6 +94,18 @@ describe("extension_templates_read list emission", () => {
     expect(refused.error.code).toBe("E_INPUT_VALIDATION");
     expect(refused.error.hint).toContain('"details"');
     expect(refused.value.issues[0].path).toMatch(/^include/);
+  });
+
+  it("1686: surfaceMatch only keeps the templates whose sole surface is the one asked for", async () => {
+    ROWS.push({ ...ROWS[0]!, slug: "pages", surfaces: ["background"] }, { ...ROWS[0]!, slug: "newtab", surfaces: ["newtab", "background"] });
+
+    try {
+      const only = JSON.parse(await searchTemplates({ surface: "background", surfaceMatch: "only" }));
+      expect(only.value.templates.map((t: { slug: string }) => t.slug)).toEqual(["pages"]);
+      expect(only.value.count).toBe(1);
+    } finally {
+      ROWS.splice(1);
+    }
   });
 
   it("1143: a list longer than the answer cap pages with nextOffset and the next call reads the rest", async () => {

@@ -383,7 +383,7 @@ export async function handler(args: {
   const sourceCommit = scaffoldSourceCommit(result) ?? requestedRef;
   const corpusWarning =
     sourceCommit !== catalogCommit
-      ? `The scaffold came from extension-js/examples at ${sourceCommit} while extension_templates_read describes ${catalogCommit}, so what was read there can differ from what was written here. Unset ${TEMPLATE_REF_ENV} to scaffold from the catalog's commit.`
+      ? `The scaffold came from extension-js/templates at ${sourceCommit} while extension_templates_read describes ${catalogCommit}, so what was read there can differ from what was written here. Unset ${TEMPLATE_REF_ENV} to scaffold from the catalog's commit.`
       : undefined;
   const refusal = engineRefusal();
   const overrideEnv = resolveEngineOverride()?.env ?? "EXTENSION_MCP_ENGINE_DIR";

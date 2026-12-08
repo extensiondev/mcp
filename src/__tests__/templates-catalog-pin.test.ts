@@ -30,7 +30,7 @@ const pointerAt = (commit: string): Served => ({
 
 const documentAt = (commit: string, templates: Served[]): Served => ({
   schema: "templates-catalog/v1",
-  source: { repo: "extension-js/examples", commit },
+  source: { repo: "extension-js/templates", commit },
   generatedAt: "2026-10-20T12:55:07.279Z",
   workspace: "extension-dev",
   templates,
@@ -89,7 +89,7 @@ afterEach(() => {
 
 describe("492: a template's file tree is read once at the pin", () => {
   const treeUrl = (commit: string, slug: string) =>
-    `https://api.github.com/repos/extension-js/examples/git/trees/${commit}:examples/${slug}?recursive=1`;
+    `https://api.github.com/repos/extension-js/templates/git/trees/${commit}:examples/${slug}?recursive=1`;
 
   it("lists the blobs of the pinned tree sorted, serves the second call from the memo and the next process from disk", async () => {
     const { PINNED_COMMIT, templateFileTree } = await load();
@@ -163,7 +163,7 @@ describe("the registry catalog behind extension_templates_read", () => {
         OTHER_COMMIT,
         [{ ...ROW, slug: "from-the-moved-pointer" }],
       ),
-      [`https://raw.githubusercontent.com/extension-js/examples/${PINNED_COMMIT}/templates-meta.json`]:
+      [`https://raw.githubusercontent.com/extension-js/templates/${PINNED_COMMIT}/templates-meta.json`]:
         { version: "2", templates: [{ ...ROW, slug: "from-raw-github" }] },
     });
 
@@ -176,7 +176,7 @@ describe("the registry catalog behind extension_templates_read", () => {
 
     expect(await resolvedTemplateCommit()).toBe(PINNED_COMMIT);
     expect(await templateFileUrls("action", "examples/action/src/manifest.json")).toEqual([
-      `https://raw.githubusercontent.com/extension-js/examples/${PINNED_COMMIT}/examples/action/src/manifest.json`,
+      `https://raw.githubusercontent.com/extension-js/templates/${PINNED_COMMIT}/examples/action/src/manifest.json`,
     ]);
   });
 
@@ -230,7 +230,7 @@ describe("the registry catalog behind extension_templates_read", () => {
         OTHER_COMMIT,
         [ROW],
       ),
-      [`https://raw.githubusercontent.com/extension-js/examples/${PINNED_COMMIT}/templates-meta.json`]: 503,
+      [`https://raw.githubusercontent.com/extension-js/templates/${PINNED_COMMIT}/templates-meta.json`]: 503,
     });
 
     const read = await fetchTemplatesMetaWithSource();

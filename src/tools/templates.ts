@@ -45,6 +45,11 @@ export const schema = {
         description:
           "list: surface; for a popup use query:'action'.",
       },
+      surfaceMatch: {
+        type: "string",
+        enum: ["any", "only"],
+        description: "list: 'only' keeps templates whose sole surface is surface, e.g. background-only.",
+      },
       framework: {
         type: "string",
         enum: ["react", "vue", "svelte", "preact", ""],
@@ -80,6 +85,7 @@ export async function handler(args: {
   query?: string;
   include?: string[];
   surface?: string;
+  surfaceMatch?: string;
   framework?: string;
   tags?: string[];
   featured?: boolean;
@@ -104,6 +110,7 @@ export async function handler(args: {
 
   return searchTemplates({
     surface: args.surface,
+    surfaceMatch: args.surfaceMatch,
     framework: args.framework,
     tags: args.tags,
     featured: args.featured,

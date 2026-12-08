@@ -20,7 +20,7 @@ import { findProjectManifest, jsonReadFailure } from "../lib/manifest-path";
 
 const COMMAND = "extension_feature_plan";
 
-const EXAMPLES_TREE_BASE = `https://github.com/extension-js/examples/tree/${PINNED_COMMIT}/examples`;
+const EXAMPLES_TREE_BASE = `https://github.com/extension-js/templates/tree/${PINNED_COMMIT}/examples`;
 
 export const schema = {
   name: "extension_feature_plan",

@@ -202,6 +202,24 @@ describe("ledger 287: a directory whose project has no login is not ambiguous", 
     expect(sent).toEqual([]);
   });
 
+  it("1687: with no browsers named, reads Chrome, Firefox and Edge, and Firefox answers the data collection line the validator does", async () => {
+    signedIn("leon");
+    const dir = extensionDir("big-clock", "big-clock", "# Big clock\n\n## Listing\n\n- Name: Big clock\n- Summary: A big clock.\n");
+    fs.mkdirSync(path.join(dir, "src"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "src", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Big clock", version: "1.0.0", chrome_url_overrides: { newtab: "newtab/index.html" } }));
+
+    const { browsers: _named, ...unnamed } = preflightArgs(dir);
+    const out = await call("extension_submit", unnamed);
+
+    expect(Object.keys(out.value.local)).toEqual(["chrome", "firefox", "edge"]);
+    expect(Object.keys(out.value.stores)).toEqual(["chrome", "firefox", "edge"]);
+    expect(out.value.local.firefox.manifest).toEqual([expect.stringMatching(/^Firefox: no browser_specific_settings\.gecko\.data_collection_permissions\./)]);
+    expect(out.value.local.chrome.manifest).toBeUndefined();
+
+    const one = await call("extension_submit", { ...preflightArgs(dir), browsers: ["chrome"] });
+    expect(Object.keys(one.value.local)).toEqual(["chrome"]);
+  });
+
   it("1543: names a justification that claims no permissions, the template's single purpose and the template's icon in the local half", async () => {
     signedIn("leon");
     const storeMd = [

@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { createdOnServer } from "./created-projects";
+import { dataCollectionLines, firefoxManifestOf } from "./firefox-enterprise";
 import { devicePageOn, plainUserCode } from "./device-flow";
 import { localClock } from "./device-wait";
 import { heldBatchForRef } from "./held-batches";
@@ -87,8 +88,10 @@ export function nextStepForUnloggedProject(ref: string, projectPath: string, api
   };
 }
 
+const PREFLIGHT_DEFAULT_STORES = ["chrome", "firefox", "edge"];
+
 function askedStores(args: Args): ListingStore[] {
-  const named = Array.isArray(args.browsers) && args.browsers.length ? args.browsers : [text(args.store) || "chrome"];
+  const named = Array.isArray(args.browsers) && args.browsers.length ? args.browsers : text(args.store) ? [text(args.store)] : PREFLIGHT_DEFAULT_STORES;
   const stores = named.map((entry) => text(entry).toLowerCase()).filter((entry): entry is ListingStore => (LISTING_STORES as readonly string[]).includes(entry));
 
   return [...new Set(stores)];
@@ -96,10 +99,14 @@ function askedStores(args: Args): ListingStore[] {
 
 function localStoreRead(projectPath: string, store: ListingStore): Args {
   const local = readLocalListing(projectPath, store);
+  const firefox = store === "firefox" ? firefoxManifestOf(projectPath) : null;
+  const manifest = firefox ? dataCollectionLines(firefox.manifest) : [];
+  const withManifest = manifest.length ? { manifest } : {};
 
-  if ("problem" in local) return { storeMd: { missing: local.problem } };
+  if ("problem" in local) return { storeMd: { missing: local.problem }, ...withManifest };
 
   return {
+    ...withManifest,
     storeMd: {
       file: local.file,
       found: Object.keys(local.patch.listing),
@@ -114,6 +121,9 @@ function localStoreRead(projectPath: string, store: ListingStore): Args {
 /* @invariant THE LOCAL HALF OF A PREFLIGHT NEEDS NO LOGIN. STORE.md lines and
  * the built icon are read from projectPath and answered beside the refusal,
  * and every store's readiness reads unknown until the project has a login.
+ * With no browsers or store named it reads Chrome, Firefox and Edge, the
+ * stores extension_manifest_validate's storeReadiness reads by default, and
+ * Firefox also answers its data_collection_permissions line (ledger 1687).
  */
 export function localPreflightHalf(name: string, args: Args, projectPath: string): Args {
   if (name !== "extension_submit" || text(args.action) !== "preflight") return {};
