@@ -19,6 +19,7 @@ import { handler as auth } from "../tools/auth";
 import * as buildsTool from "../tools/builds";
 import * as publishTool from "../tools/publish";
 import * as promoteTool from "../tools/release-promote";
+import * as releaseReadTool from "../tools/release-status";
 import * as submitTool from "../tools/submit";
 import { forwardable } from "../lib/hosted-forwarder";
 
@@ -257,6 +258,16 @@ describe("a token-scoped tool under an expired login names the expiry and starts
     expect(out.error.message).toContain(`the stored login for acme/widget expired at ${EXPIRED_LOCAL}`);
     expect(out.error.message).toContain('extension_auth_login {action: "login", project: "acme/gadget"}');
     expect(out.error.message).not.toContain("extension_auth_read (action: status)");
+    expect(seen.urls).toEqual([]);
+  });
+
+  it("1778: a release read named by workspace and project slug names both in its login step", async () => {
+    if (process.platform === "win32") return;
+
+    const out = JSON.parse(await forwardable(releaseReadTool).handler({ workspace: "acme", project: "gadget" }));
+
+    expect(out.error.code).toBe("E_AUTH_REQUIRED");
+    expect(out.hint).toContain('extension_auth_login (action: login, project: "acme/gadget")');
     expect(seen.urls).toEqual([]);
   });
 

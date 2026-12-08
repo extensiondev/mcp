@@ -372,4 +372,14 @@ describe("extension_builds download saves the platform's package through www", (
     expect(noBuild.status).toBe("bad-request");
     expect(platform.calls).toEqual([]);
   });
+
+  it("1778: asks for the login before the buildId it takes a login to list", async () => {
+    process.env.XDG_CONFIG_HOME = path.join(tmp, "no-login");
+
+    const out = JSON.parse(await builds({ action: "download", browser: "chrome", project: "acme/word-count", api: API }));
+    expect(out.status).not.toBe("bad-request");
+    expect(out.error.code).toBe("E_AUTH_REQUIRED");
+    expect(out.error.hint ?? out.hint).toContain('project: "acme/word-count"');
+    expect(platform.calls).toEqual([]);
+  });
 });

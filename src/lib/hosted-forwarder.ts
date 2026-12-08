@@ -945,7 +945,9 @@ export async function forwardCall(command: string, given: Args, local: (args: Ar
 async function signedOutRefusal(command: string, args: Args, login: StoredLogin, api: string | undefined): Promise<string> {
   if (login.expired) return expiredLoginRefusal({ command, expired: login.expired, api, extra: { ...(text(args.action) ? { action: text(args.action) } : {}), hosted: true } });
 
-  const project = text(args.project);
+  const named = text(args.project);
+  const workspace = text(args.workspace);
+  const project = named && workspace && !named.includes("/") ? `${workspace}/${named}` : named;
 
   return composedRefusal({
     ok: false,

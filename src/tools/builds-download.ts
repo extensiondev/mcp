@@ -9,6 +9,7 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 
+import { resolveCredential } from "../lib/credential-source";
 import { envelope } from "../lib/envelope";
 import { projectApiBytes } from "../lib/project-api-bytes";
 import { projectApiGet, projectApiReadFailure, type ProjectApi } from "../lib/project-api";
@@ -152,6 +153,11 @@ export async function download(args: DownloadArgs, local: DownloadLocal): Promis
   const value: Record<string, unknown> = { action: DOWNLOAD_ACTION, ...(buildId ? { buildId } : {}), ...(browser ? { browser } : {}) };
 
   if (!buildId) {
+    if (!resolveCredential({ project: args.project, api: args.api }).token) {
+      const opened = await openFor(args, DOWNLOAD_ACTION, value);
+      if ("refused" in opened) return opened.refused;
+    }
+
     return badRequest(DOWNLOAD_ACTION, "BuildsInputError", `action:"${DOWNLOAD_ACTION}" needs a buildId. Run action:"list" for the recent builds and pass one of their buildId values.`, value);
   }
 

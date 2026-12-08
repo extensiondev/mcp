@@ -14,7 +14,7 @@ import { requestCredential } from "./credential-scope";
 import { resolveCredential, type CredentialRef } from "./credential-source";
 import { envelope, type ErrorCode } from "./envelope";
 import { resolveApiBase, safeApiBase } from "./login-flow";
-import { loginMoveSentence, moveLogin, noStoredLoginHint, rememberLoginProjectId, type ExpiredLogin } from "./credentials";
+import { loginMoveSentence, loginStep, moveLogin, noStoredLoginHint, rememberLoginProjectId, type ExpiredLogin } from "./credentials";
 import { deferWarning } from "./deferred-warnings";
 import { expiredLoginDetail, expiredLoginPage, loginExpiredRefusal, startLoginRenewal, type DeviceRenewal } from "./login-expired";
 import {
@@ -60,6 +60,7 @@ export type ProjectApiOpen =
       ok: false;
       reason: "no-login" | "login-expired" | "other-project" | "bad-api" | "refused" | "unreachable" | "held";
       message: string;
+      project?: string;
       body?: unknown;
       expired?: ExpiredLogin;
       renewal?: DeviceRenewal | null;
@@ -253,6 +254,7 @@ export async function openProjectApi(args: {
     return {
       ok: false,
       reason: "no-login",
+      ...(args.project ? { project: args.project } : {}),
       message: args.project
         ? noStoredLoginHint(args.project)
         : credential.note ?? "No login for this server. Run extension_auth_login (action: login), or set EXTENSION_DEV_TOKEN.",
@@ -481,6 +483,7 @@ export function projectApiOpenFailure(
     status: auth ? "auth-required" : "unavailable",
     value: options.value ?? {},
     error: { code, name: `${options.name}AuthError`, message: open.message },
+    ...(open.reason === "no-login" && open.project ? { hint: loginStep(open.project) } : {}),
   });
 }
 
