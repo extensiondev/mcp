@@ -69,7 +69,7 @@ import {
   listBridgeTabs,
   TAB_ID_HINT,
 } from "../lib/bridge-tabs";
-import { openSidePanelWithSyntheticGesture } from "../lib/cdp-extension-page";
+import { evaluateOnExtensionPage, openSidePanelWithSyntheticGesture } from "../lib/cdp-extension-page";
 import { extensionPageKind, pageLoadedAtMs } from "../lib/extension-page-kind";
 import { openDevToolsPanel } from "../lib/cdp-devtools";
 import { listPageTargets, matchTargetsByUrl } from "../lib/cdp-targets";
@@ -983,6 +983,41 @@ function isPopupWindowAnswer(frame: Record<string, any> | null | undefined): boo
   return frame?.ok === true && frame.value?.pageKind === "popup-window";
 }
 
+/* @invariant THE HISTORY AND BOOKMARKS OVERRIDES OPEN WHERE A PERSON OPENS
+ * THEM. chrome://history and chrome://bookmarks are opened themselves and the
+ * tab's document url says whether Chrome serves this extension's override
+ * there; rendering the document by its own url is the fallback only when the
+ * browser page cannot be opened (ledger 1702).
+ */
+async function openOverriddenBrowserPage(
+  projectPath: string,
+  browser: string,
+  surface: string,
+  documentUrl: string,
+  tabOptions: SurfaceTabOptions,
+): Promise<string | null> {
+  const pageUrl = `chrome://${surface}/`;
+  const parsed = parseFrameObject(await navigateToUrl(projectPath, browser, pageUrl, undefined, { newTab: tabOptions.newTab === true }));
+  const targetId = parsed?.value?.target?.targetId;
+  if (parsed?.ok !== true || typeof targetId !== "string") return null;
+
+  const resolved = await resolveCdpPort(projectPath, browser);
+  const read = resolved ? await evaluateOnExtensionPage(resolved.port, targetId, "location.href", 3_000) : null;
+  const shown = read?.ok && typeof read.value === "string" ? read.value : null;
+  const served = shown === null ? null : cutAt(cutAt(shown, "#"), "?") === documentUrl;
+  const reach = `Pass targetId: "${targetId}" to extension_eval, extension_dom_snapshot or extension_screenshot to read this tab.`;
+
+  patchValue(parsed, { override: { surface, page: pageUrl, served, ...(shown ? { document: shown } : {}), expected: documentUrl } });
+  parsed.hint =
+    served === true
+      ? `Opened ${pageUrl} as a person does, and Chrome serves this extension's ${surface} override there: the tab's document is ${shown}. ${reach}`
+      : served === false
+        ? `Opened ${pageUrl}, and Chrome does NOT serve this extension's ${surface} override there: the tab's document is ${shown}, not ${documentUrl}. Another extension may override the page, or the built manifest for ${browser} lacks chrome_url_overrides.${surface}. ${reach}`
+        : `Opened ${pageUrl}, but the tab's document url could not be read, so whether Chrome serves this extension's ${surface} override there is unknown. ${reach}`;
+
+  return actFrameJson(parsed);
+}
+
 async function openSurfaceAsTab(
   projectPath: string,
   browser: string,
@@ -1046,6 +1081,11 @@ async function openSurfaceAsTab(
 
     url = `${base}${doc}`;
     extensionId = base.replace(/^.*:\/\//, "").replace(/\/$/, "");
+  }
+
+  if (isChromiumFamily(browser) && (surface === "history" || surface === "bookmarks")) {
+    const served = await openOverriddenBrowserPage(projectPath, browser, surface, url, tabOptions);
+    if (served) return served;
   }
 
   const avoidUrls = isChromiumFamily(browser)

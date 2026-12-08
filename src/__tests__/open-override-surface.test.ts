@@ -46,6 +46,7 @@ const navigations: string[] = [];
 let attachedId = "";
 let cdpTargets: Array<{ id: string; type: string; url: string; title?: string }> =
   [];
+let documentOf: (url: string) => string | null = () => null;
 vi.mock("../lib/cdp", () => {
   class CDPClient {
     static async discoverTargets() {
@@ -77,6 +78,12 @@ vi.mock("../lib/cdp", () => {
         cdpTargets = [...cdpTargets, { id: "created", type: "page", url }];
 
         return { targetId: "created" };
+      }
+
+      if (method === "Runtime.evaluate") {
+        const shown = documentOf(cdpTargets.find((t) => t.id === attachedId)?.url ?? "");
+
+        return shown === null ? {} : { result: { type: "string", value: shown } };
       }
 
       return {};
@@ -116,6 +123,7 @@ afterEach(() => {
   cliCalls.length = 0;
   navigations.length = 0;
   cdpTargets = [];
+  documentOf = () => null;
 
   for (const dir of tmpDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -155,28 +163,31 @@ describe("extension_open resolves override pages itself: the engine's open verb 
     expect(result.hint).toContain("extension_eval with context: 'newtab'");
   });
 
-  it("does the same for history and bookmarks", async () => {
+  it("1702: opens chrome://history and chrome://bookmarks themselves and answers whether the override is served there", async () => {
     const p = project({
       manifest_version: 3,
       name: "F",
       chrome_url_overrides: { history: "history.html", bookmarks: "marks.html" },
     });
     cdpTargets = [{ id: "blank", type: "page", url: "about:blank" }];
+    documentOf = (url) => (url === "chrome://history/" ? `chrome-extension://${p.id}/history.html` : url);
 
     const history = JSON.parse(
       await open.handler({ projectPath: p.dir, surface: "history" }),
     );
     const bookmarks = JSON.parse(
-      await open.handler({ projectPath: p.dir, surface: "bookmarks" }),
+      await open.handler({ projectPath: p.dir, surface: "bookmarks", newTab: true }),
     );
 
     expect(cliCalls).toEqual([]);
+    expect(navigations).toEqual(["chrome://history/", "chrome://bookmarks/"]);
     expect(history.ok).toBe(true);
+    expect(history.value.override).toEqual({ surface: "history", page: "chrome://history/", served: true, document: `chrome-extension://${p.id}/history.html`, expected: `chrome-extension://${p.id}/history.html` });
+    expect(history.hint).toContain("Chrome serves this extension's history override there");
+    expect(history.hint).not.toMatch(/was not read/);
     expect(bookmarks.ok).toBe(true);
-    expect(navigations).toEqual([
-      `chrome-extension://${p.id}/history.html`,
-      `chrome-extension://${p.id}/marks.html`,
-    ]);
+    expect(bookmarks.value.override.served).toBe(false);
+    expect(bookmarks.hint).toContain("does NOT serve this extension's bookmarks override");
   });
 
   it("says the manifest declares no such override instead of forwarding the surface", async () => {
