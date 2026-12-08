@@ -599,7 +599,7 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     const read = await spied("extension_auth_read", { projectPath: "/x" });
     const inner = await spied("extension_storage_read", { projectPath: process.cwd(), key: "a" });
 
-    expect(login.error.message).toBe("Invalid arguments for extension_auth_login: bogusField: unknown argument (known: action, project, projectPath, projects, workspace, deviceCode, lifetime, waitSeconds, api)");
+    expect(login.error.message).toBe("Invalid arguments for extension_auth_login: bogusField: unknown argument (known: action, project, projectPath, projects, workspace, deviceCode, share, lifetime, waitSeconds, api)");
     expect(read.error.message).toBe("Invalid arguments for extension_auth_read: projectPath: unknown argument (known: action, project, api)");
     expect(inner).toMatchObject({ command: "extension_storage_read", error: { message: "extension_storage_read refused the key.", hint: "Nothing ran. Change the argument error.message names and call extension_storage_read again." } });
     expect(JSON.stringify([login, read, inner])).not.toMatch(/\b(extension_auth|extension_storage)\b/);

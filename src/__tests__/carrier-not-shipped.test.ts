@@ -136,7 +136,7 @@ describe("the carrier never reaches a build", () => {
     expect(fs.existsSync(carrierDir(dir))).toBe(false);
     expect(fs.existsSync(path.join(dir, "extensions"))).toBe(false);
     expect((result.warnings ?? []).join(" ")).toMatch(
-      /Removed the Extension\.dev live-preview carrier/,
+      /Removed the extension\.dev live-preview carrier/,
     );
   });
 

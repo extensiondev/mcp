@@ -46,7 +46,7 @@ const quoted = (actions: readonly string[]): string => actions.map((action) => `
 
 export const SUBMIT_READ_TOOL = "extension_submission_read";
 
-export const SUBMIT_WRITE_SAFETY = `An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client that shows the link holds the call and runs it once approved; submit with dryRun true rehearses; ${SUBMIT_READ_TOOL} answers ${quoted(SUBMIT_READ_ACTIONS)}.`;
+export const SUBMIT_WRITE_SAFETY = `An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved; submit with dryRun true rehearses; ${SUBMIT_READ_TOOL} answers ${quoted(SUBMIT_READ_ACTIONS)}.`;
 
 export const SUBMIT_ACTION_SAFETY = `${quoted(SUBMIT_READ_ACTIONS)} and submit with dryRun true are read-only; submit with dryRun:false and no approvalId executes nothing until an owner approves that exact act on its approval page, as does the first call of any store act.`;
 

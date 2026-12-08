@@ -53,7 +53,7 @@ describe("extension_submit says per action which calls only read (ledger 360)", 
     expect(described).toContain("extension_submission_read answers 'preflight', 'status'");
     expect(schema.inputSchema.properties.dryRun).not.toHaveProperty("default");
     expect(schema.inputSchema.properties.dryRun.description).toMatch(/^Omitted: submit dry runs, other actions run\. true sends nothing/);
-    expect(described).toContain("An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client that shows the link holds the call and runs it once approved");
+    expect(described).toContain("An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved");
     expect(TOOL_POLICY.extension_submit.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, openWorldHint: true });
   });
 });

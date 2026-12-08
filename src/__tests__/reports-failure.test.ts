@@ -13,6 +13,7 @@ import {
   errorContract,
   writeEngineDist,
 } from "./fixtures/engine-answers";
+import { CDPClient } from "../lib/cdp";
 import { specialFolderEntrypoints, specialFolderSettings } from "../lib/special-folder-entries";
 
 import type * as ExecModule from "../lib/exec";
@@ -779,12 +780,14 @@ describe("wait distinguishes compiled from usable", () => {
   }, 15_000);
 
   it("reports ready once the executor has attached", async () => {
+    const targets = vi.spyOn(CDPClient, "discoverTargets").mockRejectedValue(new TypeError("fetch failed"));
     const project = tmpProject();
     writeReady(project, "chrome", {
       status: "ready",
       pid: process.pid,
       browser: "chrome",
       runtime: "attached",
+      cdpPort: 9222,
       executorAttachedAt: "2026-07-20T12:00:00.000Z",
     });
 
@@ -797,6 +800,8 @@ describe("wait distinguishes compiled from usable", () => {
     );
 
     expect(result.status).toBe("ready");
+
+    targets.mockRestore();
   }, 15_000);
 });
 
@@ -1114,11 +1119,13 @@ describe("wave-2 swarm lies stay fixed", () => {
   });
 
   it("wait surfaces runtime errors instead of a bare ready over a crashed worker (E21)", async () => {
+    const targets = vi.spyOn(CDPClient, "discoverTargets").mockRejectedValue(new TypeError("fetch failed"));
     const project = tmpProject();
     writeReady(project, "chrome", {
       status: "ready",
       pid: process.pid,
       runtime: "attached",
+      cdpPort: 9222,
       browser: "chrome",
     });
 
@@ -1139,6 +1146,8 @@ describe("wave-2 swarm lies stay fixed", () => {
     expect(result.status).toBe("ready");
     expect(result.value.runtimeErrors).toHaveLength(1);
     expect(result.value.runtimeErrors[0]).toContain("boom");
+
+    targets.mockRestore();
     expect(result.warnings.join(" ")).toContain("throwing at runtime");
   });
 

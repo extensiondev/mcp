@@ -34,7 +34,8 @@ vi.mock("../lib/exec", async (importOriginal) => ({
   pinnedCliVersion: () => "",
 }));
 
-vi.mock("../lib/engine-version", () => ({
+vi.mock("../lib/engine-version", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   refusedTheOutputFlag: () => false,
   outputFlagRefusalMessage: async () => "unused",
 }));
