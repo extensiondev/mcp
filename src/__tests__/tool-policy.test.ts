@@ -572,6 +572,7 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     }
 
     expect((await spied("extension_auth_read", { action: 42 })).error.hint).toBe('Pass action as a string, one of "status".');
+    expect((await spied("extension_submission_read", { action: 42 })).hint).toContain("The store's own state for the newest version is extension_submission_read");
     expect(ran).not.toHaveBeenCalled();
     expect((await spied("extension_storage_write", { projectPath, action: "set", key: "k", value: "v" })).status).toBe("ran");
     expect(ran).toHaveBeenCalledTimes(1);

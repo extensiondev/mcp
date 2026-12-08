@@ -375,7 +375,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
     const actsAs = TOOL_POLICY[name]?.actsAs;
 
     if (actsAs) {
-      const refusal = actsAsRefusal(name, tool.schema.inputSchema, aliasedArgs, actsAs.refuse);
+      const refusal = actsAsRefusal(name, tool.schema.inputSchema, aliasedArgs, actsAs.refuse, tool.invalidArgumentsHint ?? toolMap.get(actsAs.tool)?.invalidArgumentsHint);
 
       if (refusal) return refused(refusal);
 
