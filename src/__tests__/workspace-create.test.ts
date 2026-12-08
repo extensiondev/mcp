@@ -242,6 +242,7 @@ describe("extension_workspace_create", () => {
     expect(out.value.ownerUsername).toBe("octocat");
     expect(out.value.nextSteps[0]).toContain("projectPath");
     expect(out.hint).toContain("ownership follows the account that approved the code");
+    expect(out.hint).toContain("The workspace's address new-org is fixed and cannot be changed later.");
 
     const create = calls.find((c) => c.url.endsWith("/api/cli/workspaces/create"));
     expect((create?.init?.headers as Record<string, string>).authorization).toBe(

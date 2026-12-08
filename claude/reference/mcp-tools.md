@@ -780,7 +780,7 @@ Wait for a session to be ready, or for the next rebuild. Needed only after wait:
 
 ## extension_workspace_configure
 
-Change a project's settings, visibility or build environment. configure-project sets displayName; rename-slug moves the slug, old URLs redirect. A public visibility or liveChannel and rename-slug wait on extension_approvals_request. extension_workspace_read reads.
+Change a project's settings, visibility or build environment. configure-project sets displayName; rename-slug renames a project, old URLs redirect; workspace slugs are fixed. Public visibility or liveChannel and rename-slug need approval. extension_workspace_read reads.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |

@@ -3479,7 +3479,7 @@
       "name": "extension_workspace_configure",
       "tier": "platform",
       "group": "platform",
-      "description": "Change a project's settings, visibility or build environment. configure-project sets displayName; rename-slug moves the slug, old URLs redirect. A public visibility or liveChannel and rename-slug wait on extension_approvals_request. extension_workspace_read reads.",
+      "description": "Change a project's settings, visibility or build environment. configure-project sets displayName; rename-slug renames a project, old URLs redirect; workspace slugs are fixed. Public visibility or liveChannel and rename-slug need approval. extension_workspace_read reads.",
       "gate": "the server started with --features=local,platform, and a login of any project in the workspace; settings and set-visibility need that project's own login; a public visibility needs a workspace owner's approval, and so does a slug rename",
       "samplePrompt": "Make the newtab project public",
       "readOnly": false,

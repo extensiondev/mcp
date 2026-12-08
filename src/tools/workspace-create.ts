@@ -668,6 +668,6 @@ async function sendCreate(ctx: CreateContext, kept: boolean, keepGrant: () => vo
         `extension_project_create (project: '${finalSlug}/<project>', repo: '<owner>/<repo>')`,
       ],
     },
-    hint: `Workspace ${finalSlug} exists${owner ? `, owned by ${owner}` : ""}.${data.replayed === true ? " The platform read this back from its record of the earlier create request with this grant; nothing was created twice." : ""} The provisioning grant stays valid until it expires and is no longer kept on this machine; the only other file this tool leaves is its install id (install.json). If ${owner || "the approver"} is not who you meant to own it, stop here: ownership follows the account that approved the code. Next: extension_project_create with project '${finalSlug}/<project>'.`,
+    hint: `Workspace ${finalSlug} exists${owner ? `, owned by ${owner}` : ""}.${data.replayed === true ? " The platform read this back from its record of the earlier create request with this grant; nothing was created twice." : ""} The provisioning grant stays valid until it expires and is no longer kept on this machine; the only other file this tool leaves is its install id (install.json). If ${owner || "the approver"} is not who you meant to own it, stop here: ownership follows the account that approved the code. The workspace's address ${finalSlug} is fixed and cannot be changed later. Next: extension_project_create with project '${finalSlug}/<project>'.`,
   });
 }
