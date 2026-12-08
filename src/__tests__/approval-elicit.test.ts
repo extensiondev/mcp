@@ -327,23 +327,24 @@ describe.each(ERAS)("an approval address that carries a query, on a %s client th
   });
 });
 
+async function sentRaw(capabilities: Record<string, unknown>, params: Record<string, unknown>, clientInfo = { name: "raw", version: "0" }): Promise<any> {
+  const handler = createMcpHandler(() => createServer(OPTIONS, { openApprovals: true }));
+  const meta = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": clientInfo, "io.modelcontextprotocol/clientCapabilities": capabilities };
+  const response = await handler.fetch(
+    new Request("http://mcp.test/mcp", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2026-07-28", "mcp-method": "tools/call", "mcp-name": String(params.name) },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { ...params, _meta: meta } }),
+    }),
+  );
+
+  return JSON.parse((await response.text()).replace(/^[^{]*/, "")).result;
+}
+
 describe("what a 2026-07-28 client echoes back", () => {
   it("finishes nothing when the handle is not one this server gave for the same call", async () => {
     ownerDecides("pending");
-    const handler = createMcpHandler(() => createServer(OPTIONS, { openApprovals: true }));
-    const meta = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": { name: "raw", version: "0" }, "io.modelcontextprotocol/clientCapabilities": { elicitation: { url: {} } } };
-
-    const send = async (params: Record<string, unknown>) => {
-      const response = await handler.fetch(
-        new Request("http://mcp.test/mcp", {
-          method: "POST",
-          headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2026-07-28", "mcp-method": "tools/call", "mcp-name": PROMOTE.name },
-          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { ...params, _meta: meta } }),
-        }),
-      );
-
-      return JSON.parse((await response.text()).replace(/^[^{]*/, "")).result;
-    };
+    const send = (params: Record<string, unknown>) => sentRaw({ elicitation: { url: {} } }, params);
 
     const first = await send(PROMOTE);
 
@@ -355,6 +356,36 @@ describe("what a 2026-07-28 client echoes back", () => {
 
     expect([forged.resultType, JSON.parse(textOf(forged)).status]).toEqual(["complete", "approval-required"]);
     expect([moved.resultType, JSON.parse(textOf(moved)).status]).toEqual(["complete", "approval-required"]);
+    expect(promotes()).toEqual([]);
+  });
+});
+
+describe("1737: the handshake of a 2026-07-28 client decides how an approval is handed over", () => {
+  it.each([
+    { shape: "an empty elicitation object, which the revision reads as form mode only", capabilities: { elicitation: {} } },
+    { shape: "form mode only", capabilities: { elicitation: { form: {} } } },
+  ])("answers a client that declares $shape the approval-required envelope with the page, the approvalId and the call to make", async ({ capabilities }) => {
+    ownerDecides("approved");
+
+    const out = await sentRaw(capabilities, PROMOTE);
+    const answer = JSON.parse(textOf(out));
+
+    expect(out.resultType).toBe("complete");
+    expect(out.inputRequests).toBeUndefined();
+    expect(answer).toMatchObject({ ok: false, status: "approval-required", value: { approvalId: "apr_world", approvalUrl: APPROVAL_URL, runWhenApproved: { tool: PROMOTE.name, arguments: { approvalId: "apr_world" } } } });
+    expect(promotes()).toEqual([]);
+  });
+
+  it("hands Codex 0.174.0, which declares form and URL mode, a URL question its rmcp parses, an elicitationId included", async () => {
+    ownerDecides("approved");
+
+    const out = await sentRaw({ elicitation: { form: {}, url: {} } }, PROMOTE, { name: "codex-mcp-client", version: "0.174.0" });
+    const params = out.inputRequests?.approval?.params;
+
+    expect(out.resultType).toBe("input_required");
+    expect(params).toMatchObject({ mode: "url", url: APPROVAL_URL, message: expect.any(String) });
+    expect(typeof params.elicitationId).toBe("string");
+    expect(params.elicitationId.length > 0).toBe(true);
     expect(promotes()).toEqual([]);
   });
 });

@@ -36,7 +36,7 @@ export type ApprovalClient =
 
 export interface ApprovalInputRequired {
   resultType: "input_required";
-  inputRequests: Record<string, { method: "elicitation/create"; params: { mode: "url"; url: string; message: string } }>;
+  inputRequests: Record<string, { method: "elicitation/create"; params: { mode: "url"; url: string; message: string; elicitationId: string } }>;
   requestState: string;
 }
 
@@ -285,10 +285,17 @@ async function answeredUnderSignal(input: HandedCall): Promise<ToolFrame | Appro
   const offer = offerOf(first.content[0]?.text ?? "");
   if (!offer) return first;
 
+  /* @invariant A 2026-07-28 URL QUESTION STILL NAMES AN elicitationId.
+   * Ledger 1737: the revision dropped the field, yet Codex 0.174.0 (rmcp 3.6.0)
+   * declares URL elicitation and still refuses an embedded URL question
+   * without it, failing the call with "-32600: unsupported MCP input request"
+   * so the model saw neither the page nor the envelope. Clients on the
+   * revision ignore a field they do not read.
+   */
   if (client.kind === "round-trip") {
     return {
       resultType: "input_required",
-      inputRequests: { [APPROVAL_INPUT]: { method: "elicitation/create", params: { mode: "url", url: offer.url, message: offer.message } } },
+      inputRequests: { [APPROVAL_INPUT]: { method: "elicitation/create", params: { mode: "url", url: offer.url, message: offer.message, elicitationId: crypto.randomUUID() } } },
       requestState: hold({ name: call.name, args: JSON.stringify(args), approvalId: offer.approvalId, frame: first, askedAt: outcomeClock.now() }),
     };
   }
