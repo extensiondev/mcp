@@ -290,7 +290,7 @@ describe("extension_screenshot of a hidden tab shows it for the capture instead 
     expect(evaluated("chrome.tabs.query")).toHaveLength(0);
   }, 20_000);
 
-  it("1586: says a toolbar popup window cannot be laid out at store size and names the tab copy", async () => {
+  it("1586 and 1711: says a toolbar popup window keeps its size, names store as the way to a store frame, and asks for the page under it", async () => {
     const popup = { id: "POPUP2", type: "page", url: `chrome-extension://${EXTENSION_ID}/action/index.html` };
 
     chrome = await startFakeChrome([popup, WORKER], (command) => {
@@ -306,13 +306,19 @@ describe("extension_screenshot of a hidden tab shows it for the capture instead 
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(readyContract("dev", "chrome", { extensionId: EXTENSION_ID, cdpPort: chrome.port, distPath: path.join(dir, "dist", "chrome") })));
 
-    const result = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: popup.id, store: "chrome" }));
+    const result = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: popup.id, width: 1280, height: 800 }));
 
     expect(result.error.code).toBe("E_CAPTURE_FAILED");
     expect(result.error.message).toContain("toolbar popup window, which the browser will not resize");
     expect(result.error.message).not.toContain("-32000");
-    expect(result.hint).toContain('extension_open {surface: "popup", asTab: true}');
+    expect(result.hint).toContain("or with store and url naming the page it acts on, which draws the popup over that page");
     expect(result.hint).not.toContain("Confirm the session is ready");
+
+    const stored = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: popup.id, store: "chrome" }));
+
+    expect(stored.error.code).toBe("E_NO_TARGET");
+    expect(stored.error.message).toContain("The toolbar popup is open, but no web page is open for it to be drawn over");
+    expect(stored.hint).toContain('extension_open {surface: "popup", toolbarClick: true}');
   }, 20_000);
 });
 

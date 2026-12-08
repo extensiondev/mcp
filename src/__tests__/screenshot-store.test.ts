@@ -5,10 +5,12 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { collectAnswerImages } from "../lib/answer-images";
+import { decodeRgb, encodeRgb } from "../lib/png-flat";
 import { readyContractPath } from "../lib/session-paths";
 import { captureRecipe } from "../lib/store-capture";
 import { readyContract, safariDevContract } from "./fixtures/engine-answers";
-import { onlyFakeChromeFetch, startFakeChrome, type FakeChrome } from "./fixtures/fake-chrome";
+import { onlyFakeChromeFetch, startFakeChrome, type FakeChrome, type FakeCommand } from "./fixtures/fake-chrome";
 import { solidPng } from "./fixtures/png";
 
 import type net from "node:net";
@@ -316,5 +318,126 @@ describe("extension_screenshot on Safari sizes the window over WebDriver and mea
     expect(popup.ok).toBe(false);
     expect(popup.error.code).toBe("E_SURFACE_NOT_CAPTURABLE");
     expect(popup.error.message).toContain("Safari's WebDriver reaches only web pages in its automation window, so it cannot capture the popup");
+  });
+});
+
+const EXTENSION_ID = "gilebldjbffpkjnbciipghplepdmpjde";
+const POPUP = { id: "POPUP1", type: "page", url: `chrome-extension://${EXTENSION_ID}/action/index.html` };
+const WHITE = [255, 255, 255];
+const DARK = [24, 24, 24];
+const GREEN = [20, 160, 90];
+
+function boxPng(width: number, height: number, bg: number[], box?: { width: number; height: number; color: number[] }): Buffer {
+  const rgb = Buffer.alloc(width * height * 3);
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) rgb.set(box && x < box.width && y < box.height ? box.color : bg, (y * width + x) * 3);
+  }
+
+  return encodeRgb(width, height, rgb);
+}
+
+function pixelAt(file: string, x: number, y: number): number[] {
+  const image = decodeRgb(fs.readFileSync(file))!;
+  const at = (y * image.width + x) * 3;
+
+  return [image.rgb[at]!, image.rgb[at + 1]!, image.rgb[at + 2]!];
+}
+
+async function popupSession(kind: "popup-window" | "tab"): Promise<void> {
+  let metrics: { width: number; height: number; deviceScaleFactor: number } | null = null;
+
+  chrome = await startFakeChrome([PAGE, POPUP], (command: FakeCommand) => {
+    const popup = command.sessionId === `S-${POPUP.id}`;
+
+    if (command.method === "Emulation.setDeviceMetricsOverride") {
+      if (popup && kind === "popup-window") return { cdpError: "Target does not support metrics override" };
+
+      metrics = command.params as typeof metrics;
+    }
+
+    if (command.method === "Emulation.clearDeviceMetricsOverride") metrics = null;
+    if (command.method === "Page.getLayoutMetrics") return { cssLayoutViewport: { clientWidth: 640, clientHeight: 480 } };
+
+    if (command.method === "Runtime.evaluate") {
+      const expression = String(command.params.expression);
+
+      if (expression.includes("getViews({ type: \"popup\" })")) return { result: { type: "string", value: popup ? kind : "unknown" } };
+      if (expression === "devicePixelRatio") return { result: { type: "number", value: 2 } };
+
+      return { result: { type: "string", value: "visible" } };
+    }
+
+    if (command.method === "Page.captureScreenshot") {
+      const scale = metrics?.deviceScaleFactor || 1;
+      const png = popup
+        ? kind === "popup-window"
+          ? boxPng(500, 260, GREEN)
+          : boxPng((metrics?.width ?? 640) * scale, (metrics?.height ?? 480) * scale, DARK, { width: 250 * scale, height: 130 * scale, color: GREEN })
+        : boxPng((metrics?.width ?? 640) * scale, (metrics?.height ?? 480) * scale, WHITE);
+
+      return { data: png.toString("base64") };
+    }
+
+    return undefined;
+  });
+
+  vi.stubGlobal("fetch", onlyFakeChromeFetch(() => chrome!.port));
+  const manifest = JSON.stringify({ manifest_version: 3, name: "Word Count", version: "1.0.0", action: { default_popup: "action/index.html" } });
+  fs.mkdirSync(path.join(dir, "dist", "chrome"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "dist", "chrome", "manifest.json"), manifest);
+  fs.writeFileSync(path.join(dir, "src", "manifest.json"), manifest);
+  const file = readyContractPath(dir, "chrome");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(readyContract("dev", "chrome", { extensionId: EXTENSION_ID, cdpPort: chrome.port, distPath: path.join(dir, "dist", "chrome") })));
+}
+
+describe("1711: extension_screenshot store on a popup-only extension makes the frame a listing needs", () => {
+  it("draws the real toolbar popup over the page it acts on at each store's size, attaches the pictures inline, and says what it drew", async () => {
+    await popupSession("popup-window");
+
+    const { result, images } = await collectAnswerImages(() => screenshot.handler({ projectPath: dir, browser: "chrome", context: "popup", url: "rebeccat", store: "all" }));
+    const out = JSON.parse(result);
+
+    expect(out.ok).toBe(true);
+    expect(out.value.url).toBe(PAGE.url);
+    expect(out.value.inline).toBe(true);
+    expect(images).toHaveLength(2);
+    expect(out.value.files.map((f: { clears: boolean }) => f.clears)).toEqual([true, true, true, true]);
+
+    const chromeFile = out.value.files[0].path;
+
+    expect(pngSize(chromeFile)).toEqual({ width: 1280, height: 800 });
+    expect(pixelAt(chromeFile, 1280 - 8 - 1 - 125, 8 + 1 + 65)).toEqual(GREEN);
+    expect(pixelAt(chromeFile, 1280 - 8 - 1 - 250 - 1, 8 + 1 + 65)).toEqual([189, 189, 189]);
+    expect(pixelAt(chromeFile, 640, 400)).toEqual(WHITE);
+
+    const safariFile = out.value.files[3].path;
+
+    expect(pngSize(safariFile)).toEqual({ width: 2880, height: 1800 });
+    expect(pixelAt(safariFile, 2880 - 16 - 2 - 499, 16 + 2 + 259)).toEqual(GREEN);
+    expect(pixelAt(safariFile, 2880 - 16 - 2 - 501, 16 + 2 + 130)).not.toEqual(GREEN);
+    expect(out.warnings.join("\n")).toContain(`The real toolbar popup (250x130 CSS px) is drawn over ${PAGE.url} at its top right`);
+  });
+
+  it("draws the open popup over a page capture that names store, which used to leave the popup out", async () => {
+    await popupSession("popup-window");
+
+    const out = await run({ projectPath: dir, browser: "chrome", url: "rebeccat", store: "chrome" });
+
+    expect(out.ok).toBe(true);
+    expect(out.value.files[0].clears).toBe(true);
+    expect(pixelAt(out.value.path, 1280 - 8 - 1 - 125, 8 + 1 + 65)).toEqual(GREEN);
+  });
+
+  it("does not report a popup tab copy filling a twentieth of the frame as clearing the row, and names the route that does", async () => {
+    await popupSession("tab");
+
+    const out = await run({ projectPath: dir, browser: "chrome", targetId: POPUP.id, store: "chrome" });
+
+    expect(out.ok).toBe(true);
+    expect(out.value.files[0]).toMatchObject({ store: "chrome", clears: false, fill: 0.032 });
+    expect(out.hint).toContain("does not clear the screenshot row of the Chrome Web Store: the extension fills 3.2% of the frame (a 250x130 box in 1280x800)");
+    expect(out.warnings.join("\n")).toContain('call extension_screenshot {context: "popup", url: "<that page>", store}');
   });
 });

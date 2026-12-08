@@ -190,7 +190,7 @@ function toRgb(chunks: Chunks, pixels: Buffer): Buffer {
   return rgb;
 }
 
-function encodeRgb(width: number, height: number, rgb: Buffer): Buffer {
+export function encodeRgb(width: number, height: number, rgb: Buffer): Buffer {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);

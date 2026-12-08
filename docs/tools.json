@@ -2515,7 +2515,7 @@
           "name": "store",
           "type": "\"chrome\" | \"firefox\" | \"edge\" | \"safari\" | \"all\"",
           "required": false,
-          "description": "Store listing size, for extension_submit sync-listing."
+          "description": "Store listing size, for extension_submit sync-listing; an open toolbar popup is drawn over the url page."
         },
         {
           "name": "browserCapture",

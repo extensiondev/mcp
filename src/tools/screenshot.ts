@@ -60,6 +60,8 @@ import { flattenPngAlpha, pngHeader } from "../lib/png-flat";
 import { attachAnswerImage, tooLargeToInlineSentence } from "../lib/answer-images";
 import { provideSurfaceCapture } from "../lib/surface-capture";
 import { clearsStoreRow, STORE_SCREENSHOT_SPECS, storeSizeSentence } from "../lib/store-screenshot-sizes";
+import { composePopupFrame, frameFill, MIN_STORE_FILL, type FrameFill } from "../lib/store-popup-frame";
+import { formatBytes } from "../lib/format-bytes";
 import {
   browserPageStoreRefusal,
   capturePlan,
@@ -125,7 +127,7 @@ export const schema = {
         type: "string",
         enum: [...STORE_CHOICES],
         description:
-          "Store listing size, for extension_submit sync-listing.",
+          "Store listing size, for extension_submit sync-listing; an open toolbar popup is drawn over the url page.",
       },
       browserCapture: {
         type: "boolean",
@@ -165,6 +167,12 @@ interface StoreFile {
   height: number;
   clears: boolean;
   reason?: string;
+  fill?: number;
+}
+
+interface StoreShotOptions {
+  measureFill: boolean;
+  popupDocument: boolean;
 }
 
 function refuse(status: string, code: string, message: string, hint?: string, value?: unknown): string {
@@ -368,10 +376,10 @@ function captureFailure(outcome: CaptureOutcome & { ok: false }, url: string, be
     outcome.timedOut ? "capture-timeout" : "capture-failed",
     outcome.timedOut ? "E_CAPTURE_TIMEOUT" : "E_CAPTURE_FAILED",
     /metrics override/i.test(outcome.message)
-      ? `${url} is open in a toolbar popup window, which the browser will not resize, so no store-size image was made.`
+      ? `${url} is open in a toolbar popup window, which the browser will not resize, so no image at the asked size was made.`
       : `The browser did not hand back an image of ${url}: ${outcome.message}`,
     /metrics override/i.test(outcome.message)
-      ? `A toolbar popup window keeps its own size, so it cannot be laid out at a store's screenshot size. Capture it without store for the popup as it is, or render it in a tab of its own with extension_open {surface: "popup", asTab: true} (that copy has no activeTab grant from a click) and capture that tab with store.`
+      ? `A toolbar popup window keeps its own size, so width, height and deviceScaleFactor cannot be applied to it. Capture it without them for the popup as it is, or with store and url naming the page it acts on, which draws the popup over that page at the store's size.`
       : outcome.tiled
       ? `Open the page fresh in a tab of its own with extension_open {url: "${url}", newTab: true}, which lays it out at the asked size, and capture that tab.`
       : outcome.timedOut && behindWindow?.tried && !behindWindow.shown && behindWindow.popupWindow
@@ -386,7 +394,18 @@ const storeName = (store: ListingStore): string => STORE_SCREENSHOT_SPECS[store]
 const pixels = (file: StoreFile): string => `${file.path} (${file.width} x ${file.height} pixels)`;
 
 const notClearing = (file: StoreFile): string =>
-  `${file.path} does not clear the screenshot row of ${storeName(file.store)}: ${file.reason}. ${storeSizeSentence(file.store).replace(/\.$/, "")}`;
+  file.fill !== undefined
+    ? `${file.path} does not clear the screenshot row of ${storeName(file.store)}: ${file.reason}`
+    : `${file.path} does not clear the screenshot row of ${storeName(file.store)}: ${file.reason}. ${storeSizeSentence(file.store).replace(/\.$/, "")}`;
+
+const POPUP_STORE_ROUTE =
+  'For a popup, open the real popup on the page it acts on (extension_open {url, foreground: true}, then extension_open {surface: "popup", toolbarClick: true}) and call extension_screenshot {context: "popup", url: "<that page>", store}: the popup is drawn over the page at the store\'s size.';
+
+function underFilled(fill: FrameFill, frame: { width: number; height: number }): string {
+  const share = Math.round(fill.fraction * 1000) / 10;
+
+  return `the extension fills ${share}% of the frame (a ${fill.box.width}x${fill.box.height} box in ${frame.width}x${frame.height}), under the tenth a listing screenshot needs to show it`;
+}
 
 function storeFilesSentence(files: StoreFile[]): string {
   if (files.length === 1) {
@@ -424,11 +443,13 @@ async function capturedForStores(
   transport: string,
   warnings: Array<string | null> = [],
   targetId?: string,
+  options: StoreShotOptions = { measureFill: false, popupDocument: false },
 ): Promise<string> {
   const choice = args.store as StoreChoice;
   const plan = capturePlan(choice, family);
   const files: StoreFile[] = [];
   const notes: Array<string | null> = [...warnings];
+  let inline = true;
 
   for (const shot of plan.shots) {
     const outcome = await shoot(shot.preset);
@@ -447,15 +468,25 @@ async function capturedForStores(
     }
 
     const alpha = pngHeader(flat.png)?.alpha !== "none";
+    const fill = options.measureFill ? frameFill(flat.png) : null;
+    const thin = fill && fill.fraction < MIN_STORE_FILL ? { clears: false, reason: underFilled(fill, flat), fill: Math.round(fill.fraction * 1000) / 1000 } : null;
+
+    if (!attachAnswerImage(flat.png)) {
+      inline = false;
+      notes.push(`The ${shot.stores.join(", ")} picture is ${formatBytes(flat.png.length)}, over the 2.75 MB ceiling for an image carried in the answer, so only its path is answered; open it with your image reader to look at it.`);
+    }
 
     for (const store of shot.stores) {
       const file = choice === "all" || !args.path ? nextStoreScreenshotPath(args.projectPath, store) : null;
       const written = file ? writeStoreFile(file, flat.png) : writeScreenshot(args.projectPath, browser, context, flat.png, args.path);
       if (!written.ok) return refuse("bad-request", "E_BAD_REQUEST", written.message, written.hint);
 
-      files.push({ store, path: written.file, width: flat.width, height: flat.height, ...clearsStoreRow(store, flat.width, flat.height, alpha) });
+      const row = clearsStoreRow(store, flat.width, flat.height, alpha);
+      files.push({ store, path: written.file, width: flat.width, height: flat.height, ...(thin && row.clears ? thin : row) });
     }
   }
+
+  if (files.some((file) => file.fill !== undefined)) notes.push(options.popupDocument ? POPUP_STORE_ROUTE : "Capture a view where the extension fills the frame, or a page it acts on, for the listing.");
 
   if (plan.skipped.length) {
     notes.push(`Only the safari file was written: Safari's WebDriver captures its own window at the display's pixel ratio, so ${plan.skipped.join(", ")} were skipped; capture chrome and edge on a Chromium dev session and firefox on a Firefox one.`);
@@ -483,6 +514,7 @@ async function capturedForStores(
       store: choice,
       ...(single ? { path: single.path, width: single.width, height: single.height } : {}),
       files,
+      inline,
       transport,
     },
     warnings: notes,
@@ -585,6 +617,93 @@ async function cutPageNote(port: number, target: PageTarget, args: Args): Promis
   return whole ? `${cut} Pass targetId "${target.targetId}" and height: ${full} to capture all of it.` : `${cut} extension_dom_snapshot reads the rest.`;
 }
 
+interface PopupOverPage {
+  popup: PageTarget;
+  page: PageTarget;
+}
+
+async function toolbarPopupOpen(port: number, projectPath: string, browser: string): Promise<PageTarget | null> {
+  const document = surfaceDocument(projectPath, browser, "popup");
+  if (!document) return null;
+
+  const extensionId = await resolveExtensionId(projectPath, browser);
+  if (!extensionId) return null;
+
+  const read = await readExtensionPageTargets(port, `chrome-extension://${extensionId}/${document}`);
+  if ("unreadable" in read) return null;
+
+  for (const candidate of read.targets) if ((await extensionPageKind(port, candidate.targetId, candidate.url)) === "popup-window") return candidate;
+
+  return null;
+}
+
+async function pageUnderPopup(port: number, args: Args): Promise<PageTarget | string> {
+  const pages = (await listPageTargets(port).catch(() => [] as PageTarget[])).filter((t) => !isExtensionUrl(t.url));
+  const matches = storeTargets(args, args.url ? matchTargetsByUrl(pages, args.url) : pages, (t) => t.url);
+  if (typeof matches === "string") return matches;
+
+  if (!matches.length) {
+    return refuse(
+      "no-target",
+      "E_NO_TARGET",
+      `The toolbar popup is open, but ${args.url ? `no open tab matches ${args.url}` : "no web page is open"} for it to be drawn over, so no store frame was made; a toolbar popup window cannot be laid out at a store's size on its own.`,
+      'Open the page the popup acts on with extension_open {url, foreground: true}, open the popup over it with extension_open {surface: "popup", toolbarClick: true}, and retry with url naming that page.',
+    );
+  }
+
+  const shown = new Set<string>();
+
+  if (matches.length > 1) {
+    for (const page of matches) {
+      const read = await evaluateOnExtensionPage(port, page.targetId, "document.visibilityState", 1_500).catch(() => null);
+      if (read?.ok && read.value === "visible") shown.add(page.targetId);
+    }
+  }
+
+  const chosen = chooseTarget(matches, args.url ?? "the page under the popup (pass url to name it)", pageRef, "chromium", { prefer: (t) => shown.has(t.targetId) });
+
+  return typeof chosen === "string" ? chosen : chosen.target;
+}
+
+async function popupOverPage(port: number, args: Args, browser: string, target: PageTarget): Promise<PopupOverPage | string | null> {
+  if (isExtensionUrl(target.url)) {
+    if ((await extensionPageKind(port, target.targetId, target.url)) !== "popup-window") return null;
+
+    const page = await pageUnderPopup(port, args);
+
+    return typeof page === "string" ? page : { popup: target, page };
+  }
+
+  const popup = await toolbarPopupOpen(port, args.projectPath, browser);
+
+  return popup ? { popup, page: target } : null;
+}
+
+async function capturedPopupFrame(args: Args, browser: string, context: string, port: number, over: PopupOverPage, timeoutMs: number, warning: string | null): Promise<string> {
+  const session = { projectPath: args.projectPath, browser };
+  const popupShot = await captureCdpPage(port, over.popup.targetId, {}, timeoutMs, session);
+  if (!popupShot.outcome.ok) return captureFailure(popupShot.outcome, over.popup.url, popupShot.behindWindow);
+
+  const popupPng = popupShot.outcome.png;
+  const ratioRead = await evaluateOnExtensionPage(port, over.popup.targetId, "devicePixelRatio", 1_500).catch(() => null);
+  const popupRatio = ratioRead?.ok && typeof ratioRead.value === "number" && ratioRead.value > 0 ? ratioRead.value : 1;
+  const size = pngDimensions(popupPng);
+  const css = size ? `${Math.round(size.width / popupRatio)}x${Math.round(size.height / popupRatio)} CSS px` : "as it is open";
+
+  const shoot: Shooter = async (preset) => {
+    const page = (await captureCdpPage(port, over.page.targetId, preset, timeoutMs, session)).outcome;
+    if (!page.ok) return page;
+
+    const frame = composePopupFrame(page.png, popupPng, popupRatio, preset.deviceScaleFactor ?? 1);
+
+    return frame ? { ok: true, png: frame.png } : { ok: false, message: `the popup's or the page's image could not be read to draw the popup over ${over.page.url}` };
+  };
+
+  const note = `The real toolbar popup (${css}) is drawn over ${over.page.url} at its top right, where the toolbar opens it, inside a 1 px gray edge; the page was laid out at the store's size and the popup kept its own size, shrunk only to fit.`;
+
+  return capturedForStores(args, browser, context, "chromium", shoot, over.page.url, "cdp", [warning, note], over.page.targetId);
+}
+
 async function onChromium(args: Args, browser: string, context: string, timeoutMs: number): Promise<string> {
   const resolved = await resolveCdpPort(args.projectPath, browser, { waitMs: Math.min(timeoutMs, 5_000), graceMs: 1_000, timeoutMs });
 
@@ -655,9 +774,15 @@ async function onChromium(args: Args, browser: string, context: string, timeoutM
   const copyNote = context === "popup" && !args.targetId && (await extensionPageKind(resolved.port, target.targetId, target.url)) === "tab" ? POPUP_TAB_COPY : null;
 
   if (storeChoiceOf(args)) {
-    const shoot: Shooter = async (size) => (await captureCdpPage(resolved.port, target.targetId, size, timeoutMs, session)).outcome;
+    const over = await popupOverPage(resolved.port, args, browser, target);
+    if (typeof over === "string") return over;
+    if (over) return capturedPopupFrame(args, browser, context, resolved.port, over, timeoutMs, warning);
 
-    return capturedForStores(args, browser, context, "chromium", shoot, target.url, "cdp", [warning, copyNote], target.targetId);
+    const shoot: Shooter = async (size) => (await captureCdpPage(resolved.port, target.targetId, size, timeoutMs, session)).outcome;
+    const popupDocument = surfaceDocument(args.projectPath, browser, "popup");
+    const options = { measureFill: isExtensionUrl(target.url), popupDocument: context === "popup" || Boolean(popupDocument && target.url.split(/[?#]/)[0]!.endsWith(`/${popupDocument}`)) };
+
+    return capturedForStores(args, browser, context, "chromium", shoot, target.url, "cdp", [warning, copyNote], target.targetId, options);
   }
 
   const set = args.browserCapture ? captureSetOf(browser) : null;
@@ -824,7 +949,7 @@ export async function handler(args: Args): Promise<string> {
   }
 
   if (args.browserCapture) {
-    if (choice !== undefined) return refuse("bad-request", "E_BAD_REQUEST", "store and browserCapture are two different files: store writes a listing screenshot at the store's size under store/screenshots/<store>/, browserCapture writes a capture of the extension running in this browser under captures/<browser>/; pass one of them.");
+    if (choice !== undefined) return refuse("bad-request", "E_BAD_REQUEST", "store and browserCapture are two different files: store writes a listing screenshot at the store's size under store/screenshots/<store>/, browserCapture writes a capture of the extension running in this browser under captures/<browser>/; pass one of them.", `For a store screenshot that shows the popup, call extension_screenshot {context: "popup", url: "<the page it acts on>", store} while the real popup is open: it is drawn over the page at the store's size.`);
     if (args.path) return refuse("bad-request", "E_BAD_REQUEST", "browserCapture names the file itself, captures/<browser>/<context>-NN.png, numbered per context; omit path with it.");
   }
 

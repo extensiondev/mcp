@@ -452,8 +452,8 @@ describe("extension_screenshot store captures at the store's preset as a 24-bit 
     expect(out.value.path).toBe(path.join(dir, "store", "screenshots", "chrome", "01.png"));
     expect(pngSize(out.value.path)).toEqual({ width: 1280, height: 800 });
     expect(fs.readFileSync(out.value.path)[25]).toBe(2);
-    expect(out.value.files).toEqual([{ store: "chrome", path: out.value.path, width: 1280, height: 800, clears: true }]);
-    expect(out.hint).toContain("clears the screenshot row of the Chrome Web Store");
+    expect(out.value.files).toEqual([{ store: "chrome", path: out.value.path, width: 1280, height: 800, clears: false, fill: 0, reason: expect.stringContaining("the extension fills 0% of the frame") }]);
+    expect(out.warnings.join("\n")).toContain('call extension_screenshot {context: "popup", url: "<that page>", store}');
     expect(out.hint).toContain('extension_submit action:"sync-listing" browsers:["chrome"] picks the files up from store/screenshots/chrome/');
   });
 

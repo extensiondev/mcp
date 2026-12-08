@@ -568,7 +568,7 @@ Take a .png of one surface, page or targetId in a live session, opening a closed
 | `width` | number | no |  | Viewport width (CSS px). |
 | `height` | number | no |  | Viewport height (CSS px). |
 | `deviceScaleFactor` | number | no |  | Pixel ratio, 0.5 to 4. |
-| `store` | "chrome" \| "firefox" \| "edge" \| "safari" \| "all" | no |  | Store listing size, for extension_submit sync-listing. |
+| `store` | "chrome" \| "firefox" \| "edge" \| "safari" \| "all" | no |  | Store listing size, for extension_submit sync-listing; an open toolbar popup is drawn over the url page. |
 | `browserCapture` | boolean | no |  | Capture for extension_publish sync-captures. |
 | `path` | string | no |  | A .png or folder/ under projectPath or an MCP root. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
