@@ -83,6 +83,7 @@ import { ruleDuration } from "../lib/time-rule";
 const COMMAND = "extension_build";
 const DEV_SESSION_OWNS_THE_DIST = "E_DEV_SESSION_DIST_SHARED" as const;
 export const OUT_DIR_FLOOR = "4.1.36";
+const SIDE_OUT_DIR = "build";
 
 const OUT_DIR_REFUSED = /unknown option '--out-dir'|--out-dir/i;
 
@@ -157,6 +158,9 @@ function realFolder(folder: string): string {
  * the folder it writes is, holds or sits inside a served one, whichever
  * browser the session runs. A session whose contract names no folder, or
  * belongs to another process, counts as serving dist/<browser> as well.
+ * A build without outDir that would be refused goes to build/<browser>
+ * instead and says so, unless that folder is served too or the engine
+ * predates --out-dir, so run then build costs no refused call (ledger 1871).
  */
 function sessionsServing(projectPath: string, output: string): Array<{ browser: string; pid: number }> {
   const target = realFolder(output);
@@ -171,10 +175,22 @@ function sessionsServing(projectPath: string, output: string): Array<{ browser: 
   });
 }
 
-function devSessionOwnsOutputRefusal(serving: Array<{ browser: string; pid: number }>, output: string, browser: string, start: number, warnings: string[]): string {
+function liveSessionsWho(serving: Array<{ pid: number }>): string {
+  const pids = serving.map((session) => session.pid);
+
+  return pids.length === 1 ? `A live dev session (pid ${pids[0]})` : `Live dev sessions (pids ${pids.join(", ")})`;
+}
+
+function sideBuildNote(serving: Array<{ pid: number }>, output: string, browser: string, zip: boolean): string {
+  return `${liveSessionsWho(serving)} ${serving.length === 1 ? "serves" : "serve"} ${output}, so this build went to ${SIDE_OUT_DIR}/${browser}${zip ? ` and its zip to ${SIDE_OUT_DIR}/` : ""} instead (as outDir "${SIDE_OUT_DIR}"), leaving the session untouched.`;
+}
+
+function devSessionOwnsOutputRefusal(serving: Array<{ browser: string; pid: number }>, output: string, call: { projectPath: string; browser?: string }, start: number, warnings: string[], oldEngine: boolean): string {
+  const browser = call.browser ?? "chrome";
   const pids = serving.map((session) => session.pid);
   const browsers = [...new Set(serving.map((session) => session.browser))];
-  const who = pids.length === 1 ? `A live dev session (pid ${pids[0]})` : `Live dev sessions (pids ${pids.join(", ")})`;
+  const who = liveSessionsWho(serving);
+  const stop = `extension_stop ${JSON.stringify({ projectPath: call.projectPath, browser: browsers[0] })}, then extension_build ${JSON.stringify(call)}`;
 
   return envelope({
     ok: false,
@@ -186,7 +202,9 @@ function devSessionOwnsOutputRefusal(serving: Array<{ browser: string; pid: numb
     },
     value: { browser, duration: Date.now() - start, livePids: pids, outputPath: output },
     warnings,
-    hint: `Pass ${output.startsWith("build/") ? "another outDir" : `outDir (for example "build", which writes build/${browser} and the zip beside it, and leaves ${output} to the session)`} to build next to the session, or call extension_stop with this projectPath and browser "${browsers[0]}" first.`,
+    hint: oldEngine
+      ? `Call ${stop}; or upgrade the engine with \`${engineUpgradeCommand(call.projectPath)}\` and this call builds into ${SIDE_OUT_DIR}/${browser} beside the session on its own.`
+      : `Pass an outDir the session does not serve to build next to it, or call ${stop}.`,
   });
 }
 
@@ -904,7 +922,7 @@ export async function handler(args: {
   const safariRefusal = safariBuildRefusal(COMMAND, browser, args, start);
   if (safariRefusal) return safariRefusal;
 
-  const outDir = resolveBuildOutDir(args.projectPath, args.outDir);
+  let outDir = resolveBuildOutDir(args.projectPath, args.outDir);
 
   if (outDir) {
     const invalid = outDirRefusal(args.projectPath, String(args.outDir));
@@ -917,19 +935,26 @@ export async function handler(args: {
   const liveSameBrowser = liveProjectSessions(args.projectPath).filter((session) => session.browser === browser);
   const outputPath = path.join(outDir ?? path.join(engineProjectRoot(args.projectPath), "dist"), engineBrowserName(browser));
   const serving = sessionsServing(args.projectPath, outputPath);
+  const served = path.relative(engineProjectRoot(args.projectPath), outputPath).split(path.sep).join("/");
+  const sideDir = outDir ? null : resolveBuildOutDir(args.projectPath, SIDE_OUT_DIR);
+  const sideFree = serving.length > 0 && sideDir !== null && sessionsServing(args.projectPath, path.join(sideDir, engineBrowserName(browser))).length === 0;
+  const engineTooOld = sideFree ? (await outDirEngineRefusal(args.projectPath)) !== null : false;
 
-  if (serving.length > 0) {
+  if (serving.length > 0 && (!sideFree || engineTooOld)) {
     const checked = args.skipValidation ? null : await validationPreflight(args.projectPath, browser);
 
-    return devSessionOwnsOutputRefusal(serving, path.relative(engineProjectRoot(args.projectPath), outputPath).split(path.sep).join("/"), browser, start, checked?.state === "ran" ? checked.preflight.warnings : []);
+    return devSessionOwnsOutputRefusal(serving, served, args, start, checked?.state === "ran" ? checked.preflight.warnings : [], engineTooOld);
   }
+
+  const sideNote = serving.length > 0 && sideDir ? sideBuildNote(serving, served, browser, args.zip === true) : null;
+  if (sideNote) outDir = sideDir;
 
   const signingTeam = safariBuildTeam(args.projectPath, browser, args.developmentTeam);
   const teamRefusal = await teamUnknownToXcodeRefusal(COMMAND, browser, signingTeam.team, start);
   if (teamRefusal) return teamRefusal;
 
   const carrierCleanup = removeCarrier(args.projectPath);
-  const carrierNotes: string[] = [];
+  const carrierNotes: string[] = sideNote ? [sideNote] : [];
 
   if (carrierCleanup.removed) {
     carrierNotes.push(

@@ -16,6 +16,7 @@ import type * as ExecModule from "../lib/exec";
 
 let failTheBuild = false;
 let devSessionOwnsTheDist = false;
+let engineVersion: string | null = null;
 vi.mock("../lib/exec", async (importOriginal) => {
   const actual = await importOriginal<typeof ExecModule>();
 
@@ -23,6 +24,9 @@ vi.mock("../lib/exec", async (importOriginal) => {
     ...actual,
     runExtensionCli: async (args: string[]) => {
       const browser = browserFromCliArgs(args);
+
+      if (engineVersion && args[0] === "capabilities") return { code: 1, stdout: "", stderr: "unknown command" };
+      if (engineVersion && args[0] === "--version") return { code: 0, stdout: `${engineVersion}\n`, stderr: "" };
 
       if (failTheBuild) return { code: 1, stdout: "", stderr: "compile failed" };
 
@@ -59,9 +63,16 @@ function project(): string {
   return dir;
 }
 
+function oldEngine(dir: string): void {
+  engineVersion = "4.1.0";
+  fs.mkdirSync(path.join(dir, "node_modules", ".bin"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "node_modules", ".bin", "extension"), "", { mode: 0o755 });
+}
+
 afterEach(() => {
   failTheBuild = false;
   devSessionOwnsTheDist = false;
+  engineVersion = null;
 
   for (const dir of tmpDirs.splice(0)) {
     removeSession(dir, "chrome", process.pid);
@@ -70,25 +81,27 @@ afterEach(() => {
 });
 
 describe("402: a build over a registered dev session's dist is refused before the engine runs, never written and warned about after", () => {
-  it("refuses with the session's pid and names outDir and extension_stop", async () => {
+  it("1871: refuses on an engine without --out-dir and names the stop and the same build, arguments filled in", async () => {
     const dir = project();
+    oldEngine(dir);
     registerSession({ projectPath: dir, browser: "chrome", pid: process.pid, command: "dev" });
 
-    const result = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }));
+    const result = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome", zip: true }));
 
     expect(result.ok).toBe(false);
     expect(result.status).toBe("build-refused");
     expect(result.error.code).toBe("E_DEV_SESSION_DIST_SHARED");
     expect(result.value.livePids).toEqual([process.pid]);
-    expect(result.hint).toContain("outDir");
-    expect(result.hint).toContain("extension_stop");
+    expect(result.hint).toContain(`Call extension_stop ${JSON.stringify({ projectPath: dir, browser: "chrome" })}, then extension_build ${JSON.stringify({ projectPath: dir, browser: "chrome", zip: true })}; or upgrade the engine`);
     expect(JSON.stringify(result)).not.toContain("wrote over");
     expect(fs.existsSync(path.join(dir, "dist", "chrome", "manifest.json"))).toBe(false);
+    expect(fs.existsSync(path.join(dir, "build"))).toBe(false);
   });
 
   it("1589: still answers the STORE.md store readiness lines the validator found, so a refused Chrome build says what an Edge build says", async () => {
     const dir = project();
     fs.writeFileSync(path.join(dir, "STORE.md"), "# Store metadata\n\n## Chrome Web Store\n\n### Single purpose\n\nAdds a toolbar popup to the browser.\n");
+    oldEngine(dir);
     registerSession({ projectPath: dir, browser: "chrome", pid: process.pid, command: "dev" });
 
     const result = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }));

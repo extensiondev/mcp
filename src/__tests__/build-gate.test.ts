@@ -527,24 +527,44 @@ describe("402: extension_build never writes over a live dev session's dist", () 
     );
   }
 
-  it("refuses before the engine runs when a live session serves dist/<browser>, and names outDir", async () => {
+  it("1871: builds a zip into build/<browser> beside a session serving dist/<browser>, one call, and says where and why", async () => {
     const dir = project({ manifest_version: 3, name: "F", version: "1.0.0" });
     writeReadyContract(dir, "chrome", process.pid);
+    const built = path.join(dir, "build", "chrome");
+    skipDist = true;
 
-    const result = JSON.parse(await build.handler({ projectPath: dir }));
+    onCli = () => {
+      fs.mkdirSync(built, { recursive: true });
+      fs.writeFileSync(path.join(built, "manifest.json"), fs.readFileSync(path.join(dir, "src", "manifest.json")));
+    };
 
-    expect(result.ok).toBe(false);
-    expect(result.status).toBe("build-refused");
-    expect(result.error.code).toBe("E_DEV_SESSION_DIST_SHARED");
-    expect(result.error.message).toContain(`pid ${process.pid}`);
-    expect(result.error.message).toContain("dist/chrome");
-    expect(result.error.message).toContain("nothing was built");
-    expect(result.value.livePids).toEqual([process.pid]);
-    expect(result.hint).toContain("outDir");
-    expect(result.hint).toContain("build/chrome");
-    expect(result.hint).toContain("extension_stop");
-    expect(cliCalls).toHaveLength(0);
+    cliResultOverride = {
+      code: 0,
+      stdout: `${JSON.stringify({ schema: 1, ok: true, command: "build", status: "built", value: { projectPath: dir, browsers: ["chrome"], mode: "production", summaries: [buildSummary("chrome", { output_path: built })] }, error: null, warnings: [] })}\n`,
+      stderr: "",
+    };
+
+    const result = JSON.parse(await build.handler({ projectPath: dir, zip: true }));
+
+    expect(result).toMatchObject({ ok: true, status: "built" });
+    expect(result.value.outputPath).toBe(built);
+    expect(cliCalls).toHaveLength(1);
+    expect(cliCalls[0][cliCalls[0].indexOf("--out-dir") + 1]).toBe(path.join(dir, "build"));
+    expect(result.warnings).toContain(`A live dev session (pid ${process.pid}) serves dist/chrome, so this build went to build/chrome and its zip to build/ instead (as outDir "build"), leaving the session untouched.`);
     expect(fs.existsSync(path.join(dir, "dist", "chrome", "manifest.json"))).toBe(false);
+  });
+
+  it("1871: refuses when build/<browser> is served too, naming the stop and the same build with this call's arguments", async () => {
+    const dir = project({ manifest_version: 3, name: "F", version: "1.0.0" });
+    writeReadyContract(dir, "chrome", process.pid);
+    writeReadyContract(dir, "firefox", process.pid, "build/chrome");
+
+    const result = JSON.parse(await build.handler({ projectPath: dir, zip: true }));
+
+    expect(result).toMatchObject({ ok: false, status: "build-refused", error: { code: "E_DEV_SESSION_DIST_SHARED" } });
+    expect(result.error.message).toContain("dist/chrome");
+    expect(result.hint).toBe(`Pass an outDir the session does not serve to build next to it, or call extension_stop ${JSON.stringify({ projectPath: dir, browser: "chrome" })}, then extension_build ${JSON.stringify({ projectPath: dir, zip: true })}.`);
+    expect(cliCalls).toHaveLength(0);
   });
 
   it("builds beside the session with outDir, passes --out-dir and reads <outDir>/<browser>", async () => {
@@ -587,7 +607,7 @@ describe("402: extension_build never writes over a live dev session's dist", () 
   it.each([
     ["chrome", "dev-out/chrome", undefined, true],
     ["chrome", "dev-out/chrome", "dev-out", false],
-    ["firefox", "dist/chrome", undefined, false],
+    ["firefox", "dist/chrome", "dist", false],
     ["chrome", "build/chrome/nested", "build", false],
   ])("reads the folder a %s session serves (%s) before a build with outDir %s: builds %s", async (browser, served, outDir, builds) => {
     const dir = project({ manifest_version: 3, name: "F", version: "1.0.0" });
