@@ -441,3 +441,50 @@ describe("1711: extension_screenshot store on a popup-only extension makes the f
     expect(out.warnings.join("\n")).toContain('call extension_screenshot {context: "popup", url: "<that page>", store}');
   });
 });
+
+describe("1819: a DevTools panel at DevTools zoom 110 percent is clipped in DIPs and pictured whole", () => {
+  const FRONT = { id: "FRONT", type: "page", url: "devtools://devtools/bundled/devtools_app.html" };
+  const PANEL = { id: "PANEL", type: "iframe", url: `chrome-extension://${EXTENSION_ID}/panel/index.html`, parentId: "FRONT" };
+
+  async function zoomedDevtools(zoom: number | undefined): Promise<Record<string, any>> {
+    await chrome?.close();
+    chrome = await startFakeChrome([FRONT, PANEL], (command) => {
+      const [w, h] = [640 / 1.1, (552 - 27 * 1.1) / 1.1];
+      if (command.method === "Runtime.evaluate" && command.params.expression === "devicePixelRatio") return { result: { type: "number", value: 2.2 } };
+      if (command.method === "Page.getLayoutMetrics") return { cssVisualViewport: zoom === undefined ? { clientWidth: w } : { clientWidth: w, zoom } };
+      if (command.method === "DOM.getFrameOwner") return { backendNodeId: 33 };
+      if (command.method === "DOM.getBoxModel") return { model: { content: [0, 27, w, 27, w, 27 + h, 0, 27 + h] } };
+      if (command.method !== "Page.captureScreenshot") return undefined;
+
+      const clip = command.params.clip as { width: number; height: number };
+
+      return { data: solidPng(Math.round(clip.width * 2), Math.round(clip.height * 2)).toString("base64") };
+    });
+
+    vi.stubGlobal("fetch", onlyFakeChromeFetch(() => chrome!.port));
+    fs.mkdirSync(path.join(dir, "dist", "chrome"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "D", devtools_page: "devtools/index.html" }));
+    const file = readyContractPath(dir, "chrome");
+
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(readyContract("dev", "chrome", { extensionId: EXTENSION_ID, cdpPort: chrome.port, distPath: path.join(dir, "dist", "chrome") })));
+
+    return run({ projectPath: dir, targetId: PANEL.id, path: "shots/panel.png" });
+  }
+
+  it("asks the box times the zoom, expects devicePixelRatio over the zoom, and never offers a retry for a crop", async () => {
+    const whole = await zoomedDevtools(1.1);
+    const sent = chrome!.commands.find((c) => c.method === "Page.captureScreenshot")!.params.clip as Record<string, number>;
+
+    expect([sent.x, sent.y, sent.width, sent.height].map((n) => Math.round(n * 100) / 100)).toEqual([0, 29.7, 640, 522.3]);
+    expect(whole).toMatchObject({ ok: true, status: "captured", value: { width: 1280, height: 1045 } });
+    expect(whole.value.capture.clip).toEqual({ x: 0, y: 29.7, width: 640, height: 522.3, scale: 2, zoom: 1.1, image: { width: 1280, height: 1045 } });
+    expect(whole.warnings.join(" ")).not.toContain("shows only part of the panel");
+
+    const cropped = await zoomedDevtools(undefined);
+
+    expect(cropped.value.capture.clip).toEqual({ x: 0, y: 27, width: 581.82, height: 474.82, scale: 2.2, image: { width: 1164, height: 950 }, partial: true });
+    expect(cropped.warnings[0]).toContain("Calling again returns the same picture: if DevTools is zoomed, reset it to 100 percent (Cmd or Ctrl and 0 inside DevTools) and capture again, or pass targetId FRONT to picture the whole DevTools window.");
+    expect(cropped.warnings.join(" ")).not.toMatch(/again may picture/);
+  });
+});

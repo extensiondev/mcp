@@ -59,12 +59,20 @@ async function frameClip(cdp: CDPClient, sessionId: string, frameId: string, tim
 export interface HolderRead {
   values: unknown[];
   scale: number | null;
+  zoom: number | null;
   clip: Clip | null;
+}
+
+async function pageZoomOf(cdp: CDPClient, sessionId: string, timeoutMs: number): Promise<number | null> {
+  const metrics = (await cdp.sendCommand("Page.getLayoutMetrics", {}, sessionId, timeoutMs)) as { cssVisualViewport?: { zoom?: unknown } } | undefined;
+  const zoom = metrics?.cssVisualViewport?.zoom;
+
+  return typeof zoom === "number" && Number.isFinite(zoom) && zoom > 0 ? zoom : null;
 }
 
 export async function readHolder(port: number, targetId: string, read: { expressions: string[]; frameId?: string; boundMs: number }): Promise<HolderRead> {
   const cdp = new CDPClient();
-  const held: HolderRead = { values: read.expressions.map(() => null), scale: null, clip: null };
+  const held: HolderRead = { values: read.expressions.map(() => null), scale: null, zoom: null, clip: null };
   const deadline = outcomeClock.now() + read.boundMs;
   const left = (): number => deadline - outcomeClock.now();
 
@@ -84,6 +92,7 @@ export async function readHolder(port: number, targetId: string, read: { express
 
     const ratio = await evaluate("devicePixelRatio");
     held.scale = typeof ratio === "number" && ratio > 0 ? ratio : null;
+    held.zoom = read.frameId && left() > 0 ? await pageZoomOf(cdp, sessionId, left()).catch(() => null) : null;
     held.clip = read.frameId && left() > 0 ? await frameClip(cdp, sessionId, read.frameId, left()).catch(() => null) : null;
 
     for (const [index, expression] of read.expressions.entries()) held.values[index] = await evaluate(expression);

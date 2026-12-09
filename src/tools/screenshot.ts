@@ -373,7 +373,7 @@ async function captureFrame(args: Args, browser: string, context: string, port: 
   if (!outcome.ok && !outcome.timedOut) return frameRefusal(target.url, `capturing it through the page that holds it (targetId ${target.parentId}) failed: ${outcome.message}`, measured);
 
   const holder = context === "devtools" ? `the DevTools front end window (devtools://) that holds it, targetId ${target.parentId}` : `the page that holds it (targetId ${target.parentId})`;
-  const partial = shot?.capture.clip?.partial ? partialClipSentence(shot.capture.clip) : null;
+  const partial = shot?.capture.clip?.partial ? partialClipSentence(shot.capture.clip, target.parentId) : null;
 
   return captured(args, browser, context, outcome, target.url, "cdp", [partial, warning, `${target.url} is a frame, so this is the area it fills in ${holder}, as the person sees it there.`], target.targetId, undefined, undefined, null, null, measured);
 }
@@ -398,6 +398,7 @@ interface CaptureClip {
   height: number;
   scale: number;
   image: { width: number; height: number };
+  zoom?: number;
   partial?: true;
 }
 
@@ -420,21 +421,41 @@ const stepOutcome = (outcome: CaptureOutcome): CaptureStep["outcome"] => (outcom
 const HOLDER_READ_MS = 1_000;
 const DEVTOOLS_FIRST_CAPTURE_MS = 1_500;
 
-function clipAgainstImage(clip: Clip, scale: number | null, png: Buffer): CaptureClip | null {
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+function inDips(box: Clip, zoom: number): Clip {
+  return { x: box.x * zoom, y: box.y * zoom, width: box.width * zoom, height: box.height * zoom, scale: 1 };
+}
+
+function clipAgainstImage(clip: Clip, scale: number | null, png: Buffer, zoom: number | null): CaptureClip | null {
   const image = pngDimensions(png);
   if (!image) return null;
 
   const by = scale ?? image.width / clip.width;
   const partial = Math.abs(image.width - clip.width * by) > 1 || Math.abs(image.height - clip.height * by) > 1;
-  const round = (n: number): number => Math.round(n * 100) / 100;
 
-  return { x: round(clip.x), y: round(clip.y), width: round(clip.width), height: round(clip.height), scale: round(by), image, ...(partial ? { partial: true as const } : {}) };
+  return {
+    x: round2(clip.x),
+    y: round2(clip.y),
+    width: round2(clip.width),
+    height: round2(clip.height),
+    scale: round2(by),
+    image,
+    ...(zoom ? { zoom: round2(zoom) } : {}),
+    ...(partial ? { partial: true as const } : {}),
+  };
 }
 
-function partialClipSentence(clip: CaptureClip): string {
+function partialClipSentence(clip: CaptureClip, frontId: string): string {
   const asked = `${Math.round(clip.width * clip.scale)} x ${Math.round(clip.height * clip.scale)}`;
+  const box = clip.zoom
+    ? `${clip.width} x ${clip.height} at x ${clip.x}, y ${clip.y}, scale ${clip.scale}, DevTools zoom ${Math.round(clip.zoom * 100)} percent`
+    : `${clip.width} x ${clip.height} CSS pixels at x ${clip.x}, y ${clip.y}, scale ${clip.scale}`;
+  const fix = clip.zoom
+    ? "The crop is the same on every call, so calling again returns the same picture: reset DevTools zoom to 100 percent (Cmd or Ctrl and 0 inside DevTools) and capture again"
+    : "Calling again returns the same picture: if DevTools is zoomed, reset it to 100 percent (Cmd or Ctrl and 0 inside DevTools) and capture again";
 
-  return `This picture is ${clip.image.width} x ${clip.image.height} pixels, but the panel's box (${clip.width} x ${clip.height} CSS pixels at x ${clip.x}, y ${clip.y}, scale ${clip.scale}) asks ${asked}, so it shows only part of the panel, possibly shifted: a heading or list missing from it is missing from the picture, not from the panel. value.capture.clip records both sizes; calling extension_screenshot again may picture the whole panel.`;
+  return `This picture is ${clip.image.width} x ${clip.image.height} pixels, but the panel's box (${box}) asks ${asked}, so it shows only part of the panel, possibly shifted: a heading or list missing from it is missing from the picture, not from the panel. value.capture.clip records both sizes. ${fix}, or pass targetId ${frontId} to picture the whole DevTools window.`;
 }
 
 /* @invariant A DEVTOOLS CAPTURE IS A MEASURED LADDER INSIDE ONE BUDGET, NEVER
@@ -463,6 +484,13 @@ function partialClipSentence(clip: CaptureClip): string {
  * value.capture.clip names the rectangle asked and the image size got, and
  * an image that is not the rectangle at the scale read is answered with a
  * warning that the picture is partial, never as a plain capture.
+ * The box DOM.getBoxModel answers is in the front end's CSS pixels, and
+ * Page.captureScreenshot's clip is in device independent pixels, so the box
+ * is multiplied by cssVisualViewport.zoom from Page.getLayoutMetrics (the
+ * DevTools zoom, CSS to DIP) and the image is expected at devicePixelRatio
+ * over that zoom (ledger 1819: at zoom 110 percent the unconverted box
+ * cropped the panel on every call). A partial picture is deterministic, so
+ * its warning never offers a retry.
  */
 async function captureDevtools(port: number, frontId: string, size: CaptureSize, args: Args, timeoutMs: number, frameId?: string): Promise<DevtoolsShot> {
   const budgetMs = args.timeout === undefined ? Math.min(timeoutMs, DEVTOOLS_CAPTURE_BUDGET_MS) : timeoutMs;
@@ -471,7 +499,9 @@ async function captureDevtools(port: number, frontId: string, size: CaptureSize,
   const readMs = outcomeClock.now() - started;
   const dockSide = typeof held.values[0] === "string" && held.values[0] ? held.values[0] : null;
   const steps: CaptureStep[] = [];
-  let area: string | Clip | undefined = held.clip ?? frameId;
+  const zoom = held.zoom !== null && Math.abs(held.zoom - 1) > 0.001 ? held.zoom : null;
+  const boxed = held.clip && zoom ? inDips(held.clip, zoom) : held.clip;
+  let area: string | Clip | undefined = boxed ?? frameId;
 
   const attempt = async (step: CaptureStepName, boundMs: number): Promise<CaptureOutcome> => {
     const at = outcomeClock.now();
@@ -487,7 +517,8 @@ async function captureDevtools(port: number, frontId: string, size: CaptureSize,
   const restMs = budgetMs - (outcomeClock.now() - started);
   if (!outcome.ok && outcome.timedOut && restMs > 0) outcome = await attempt("capture-again", restMs);
 
-  const clip = outcome.ok && outcome.clip ? clipAgainstImage(outcome.clip, held.scale, outcome.png) : null;
+  const scale = zoom && held.scale !== null && outcome.ok && outcome.clip === boxed ? held.scale / zoom : held.scale;
+  const clip = outcome.ok && outcome.clip ? clipAgainstImage(outcome.clip, scale, outcome.png, zoom) : null;
   const capture = { dockSide, readMs, steps, totalMs: outcomeClock.now() - started, ...(clip ? { clip } : {}) };
 
   return { outcome, capture, unanswered: !outcome.ok && outcome.timedOut === true };
