@@ -140,7 +140,7 @@ Any other MCP client takes the same `.mcp.json` block.
 | <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/preact.svg" width="24" height="24" alt=""> | **Preact** (6 templates) | "Build a Preact new tab page with a router and test it in Firefox" |
 | <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/vue.svg" width="24" height="24" alt=""> | **Vue** (6 templates) | "Make a Vue popup that saves notes to chrome.storage" |
 | <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/svelte.svg" width="24" height="24" alt=""> | **Svelte** (6 templates) | "Scaffold a Svelte content script that highlights links" |
-| <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/typescript.svg" width="24" height="24" alt=""> | **TypeScript** (11 templates) | "Start a TypeScript DevTools panel that stores data in SQLite" |
+| <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/typescript.svg" width="24" height="24" alt=""> | **TypeScript** (12 templates) | "Start a TypeScript DevTools panel that stores data in SQLite" |
 | <img src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/logos/javascript.svg" width="24" height="24" alt=""> | **JavaScript** (26 templates) | "Add a popup to my plain JavaScript extension and ship it to Edge" |
 
 Every template builds for Chrome, Edge and Firefox, and the same project ships to Safari through the [App Store lane](https://docs.extension.dev/tools/mcp/safari).
