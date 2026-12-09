@@ -47,7 +47,7 @@ import {
   webdriverSessionEndedMessage,
   webdriverSessionMissingHint,
 } from "../lib/webdriver";
-import { BEHIND_WINDOW_CAPTURED, captureCdpPage, FIRST_CAPTURE_MS, type BehindWindow } from "../lib/capture-behind-window";
+import { BEHIND_WINDOW_CAPTURED, captureCdpPage, type BehindWindow } from "../lib/capture-behind-window";
 import { hiddenTabSentence, type HiddenTab } from "../lib/capture-hidden-tab";
 import {
   askedPixels,
@@ -403,6 +403,7 @@ interface CaptureClip {
 
 interface DevtoolsCapture {
   dockSide: string | null;
+  readMs: number;
   steps: CaptureStep[];
   totalMs: number;
   clip?: CaptureClip;
@@ -414,15 +415,10 @@ interface DevtoolsShot {
   unanswered: boolean;
 }
 
-async function dockSideOf(port: number, frontId: string): Promise<string | null> {
-  const read = await evaluateOnExtensionPage(port, frontId, DOCK_SIDE_EXPRESSION, 1_000).catch(() => null);
-
-  return read?.ok && typeof read.value === "string" && read.value ? read.value : null;
-}
-
 const stepOutcome = (outcome: CaptureOutcome): CaptureStep["outcome"] => (outcome.ok ? "captured" : outcome.timedOut ? "timed-out" : "failed");
 
 const HOLDER_READ_MS = 1_000;
+const DEVTOOLS_FIRST_CAPTURE_MS = 1_500;
 
 function clipAgainstImage(clip: Clip, scale: number | null, png: Buffer): CaptureClip | null {
   const image = pngDimensions(png);
@@ -449,11 +445,16 @@ function partialClipSentence(clip: CaptureClip): string {
  * and answered in about 4s behind Finder, so no window-state cause is
  * claimed, and the 2s single try of 1804 was shorter than a capture that
  * succeeded. The budget is DEVTOOLS_CAPTURE_BUDGET_MS unless the call names
- * a timeout, which is spent as given: a first try bounded to
- * FIRST_CAPTURE_MS, then, on a timeout, a second try on a fresh connection
- * with what is left. Page.bringToFront is not a step: this package uses it
- * to raise the browser window in front of the person's apps, and a capture
- * never takes the person's focus. The package has no capture mode other
+ * a timeout, which is spent as given: first the holder read, then a first try
+ * bounded to DEVTOOLS_FIRST_CAPTURE_MS, then, on a timeout, a second try on a
+ * fresh connection with what is left. The holder read (scale, the panel's
+ * box, the dock side) runs on its own connection, bounded to HOLDER_READ_MS,
+ * and ends before the first try starts: no read runs beside a capture, and
+ * none carries a user gesture (ledger 1816). value.capture.readMs is its
+ * duration, apart from the steps. Page.bringToFront is not a step: this
+ * package uses it to raise the browser window in front of the person's apps,
+ * and a capture never takes the person's focus; no command on this path
+ * activates a target, creates one or moves a window. The package has no capture mode other
  * than fromSurface: true, so there is no third step. value.capture names the
  * dock side, each step's measured duration and outcome, and the total.
  * A panel's rectangle is read once, before the tries, on its own connection,
@@ -466,8 +467,9 @@ function partialClipSentence(clip: CaptureClip): string {
 async function captureDevtools(port: number, frontId: string, size: CaptureSize, args: Args, timeoutMs: number, frameId?: string): Promise<DevtoolsShot> {
   const budgetMs = args.timeout === undefined ? Math.min(timeoutMs, DEVTOOLS_CAPTURE_BUDGET_MS) : timeoutMs;
   const started = outcomeClock.now();
-  const dockSide = dockSideOf(port, frontId);
-  const held = await readHolder(port, frontId, { expressions: [], frameId, boundMs: Math.min(budgetMs, HOLDER_READ_MS) });
+  const held = await readHolder(port, frontId, { expressions: [DOCK_SIDE_EXPRESSION], frameId, boundMs: Math.min(budgetMs, HOLDER_READ_MS) });
+  const readMs = outcomeClock.now() - started;
+  const dockSide = typeof held.values[0] === "string" && held.values[0] ? held.values[0] : null;
   const steps: CaptureStep[] = [];
   let area: string | Clip | undefined = held.clip ?? frameId;
 
@@ -480,13 +482,13 @@ async function captureDevtools(port: number, frontId: string, size: CaptureSize,
     return outcome;
   };
 
-  const firstMs = Math.max(0, Math.min(FIRST_CAPTURE_MS, budgetMs - (outcomeClock.now() - started)));
+  const firstMs = Math.max(0, Math.min(DEVTOOLS_FIRST_CAPTURE_MS, budgetMs - readMs));
   let outcome = await attempt("capture", firstMs);
   const restMs = budgetMs - (outcomeClock.now() - started);
   if (!outcome.ok && outcome.timedOut && restMs > 0) outcome = await attempt("capture-again", restMs);
 
   const clip = outcome.ok && outcome.clip ? clipAgainstImage(outcome.clip, held.scale, outcome.png) : null;
-  const capture = { dockSide: await dockSide, steps, totalMs: outcomeClock.now() - started, ...(clip ? { clip } : {}) };
+  const capture = { dockSide, readMs, steps, totalMs: outcomeClock.now() - started, ...(clip ? { clip } : {}) };
 
   return { outcome, capture, unanswered: !outcome.ok && outcome.timedOut === true };
 }

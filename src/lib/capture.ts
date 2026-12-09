@@ -13,6 +13,7 @@ import path from "node:path";
 import { CDPClient } from "./cdp";
 import { clientRoots } from "./client-roots";
 import { RdpSession } from "./rdp";
+import { outcomeClock } from "./outcome-clock";
 import { browserArtifactsDir } from "./session-paths";
 import { dropTrailing } from "./linear-text";
 import { repeatsAtWidth } from "./png-flat";
@@ -63,25 +64,29 @@ export interface HolderRead {
 
 export async function readHolder(port: number, targetId: string, read: { expressions: string[]; frameId?: string; boundMs: number }): Promise<HolderRead> {
   const cdp = new CDPClient();
-  const held: HolderRead = { values: [], scale: null, clip: null };
+  const held: HolderRead = { values: read.expressions.map(() => null), scale: null, clip: null };
+  const deadline = outcomeClock.now() + read.boundMs;
+  const left = (): number => deadline - outcomeClock.now();
 
   try {
     await cdp.connect(await CDPClient.discoverBrowserWsUrl(port));
     const sessionId = await cdp.attachToTarget(targetId);
 
     const evaluate = async (expression: string): Promise<unknown> => {
-      const answer = (await cdp.sendCommand("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, sessionId, read.boundMs).catch(() => undefined)) as
+      if (left() <= 0) return null;
+
+      const answer = (await cdp.sendCommand("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, sessionId, left()).catch(() => undefined)) as
         | { result?: { value?: unknown } }
         | undefined;
 
       return answer?.result?.value ?? null;
     };
 
-    for (const expression of read.expressions) held.values.push(await evaluate(expression));
-
     const ratio = await evaluate("devicePixelRatio");
     held.scale = typeof ratio === "number" && ratio > 0 ? ratio : null;
-    held.clip = read.frameId ? await frameClip(cdp, sessionId, read.frameId, read.boundMs).catch(() => null) : null;
+    held.clip = read.frameId && left() > 0 ? await frameClip(cdp, sessionId, read.frameId, left()).catch(() => null) : null;
+
+    for (const [index, expression] of read.expressions.entries()) held.values[index] = await evaluate(expression);
   } catch {
     return held;
   } finally {

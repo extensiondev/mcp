@@ -478,13 +478,39 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
       const shot = await timed({ targetId: PANEL.id });
 
       expect(shot.answer).toMatchObject({ ok: true, status: "captured", value: { width: 320, height: 240, capture: { dockSide: "right", steps: [{ step: "capture", outcome: "timed-out" }, { step: "capture-again", outcome: "captured" }] } } });
-      expect(shot.answer.value.capture.steps[0].ms).toBeGreaterThanOrEqual(4_000);
+      expect(shot.answer.value.capture.steps[0].ms).toBeGreaterThanOrEqual(1_500);
+      expect(shot.answer.value.capture.steps[0].ms).toBeLessThan(2_000);
       expect(shot.answer.value.capture.clip).toEqual({ x: 200, y: 30, width: 320, height: 240, scale: 1, image: { width: 320, height: 240 } });
       expect(shot.answer.warnings.join(" ")).not.toContain("shows only part of the panel");
     } finally {
       vi.useRealTimers();
       vi.mocked(outcomeClock.now).mockRestore();
     }
+  });
+
+  it("1816: reads the dock side and the box before the first try, never beside it, and moves no window", async () => {
+    let dockReadUntil = 0;
+
+    const slowDockRead = (command: FakeCommand): FakeAnswer | Promise<FakeAnswer> => {
+      if (command.method !== "Runtime.evaluate" || !String(command.params.expression).includes("DockController")) return undefined;
+
+      dockReadUntil = Date.now() + 300;
+
+      return new Promise((resolve) => setTimeout(() => resolve({ result: { type: "string", value: "right" } }), 300));
+    };
+
+    await devtoolsSession(() => (Date.now() < dockReadUntil ? HANG : { data: solidPng(320, 240).toString("base64") }), slowDockRead);
+    const shot = await timed({ targetId: PANEL.id });
+
+    expect(shot.answer).toMatchObject({ ok: true, status: "captured", value: { capture: { dockSide: "right", steps: [{ step: "capture", outcome: "captured" }] } } });
+    expect(shot.answer.value.capture.readMs).toBeGreaterThanOrEqual(300);
+    expect(shot.answer.value.capture.totalMs).toBeLessThan(1_000);
+    expect(evaluated("DockController").map((c) => c.params.userGesture)).toEqual([undefined]);
+
+    const sent = chrome!.commands.map((c) => c.method);
+
+    expect(sent.indexOf("Page.captureScreenshot")).toBeGreaterThan(sent.indexOf("DOM.getBoxModel"));
+    expect(sent.filter((m) => /^(Target\.activateTarget|Target\.createTarget|Page\.bringToFront|Browser\.setWindowBounds|Emulation\.setFocusEmulationEnabled)$/.test(m))).toEqual([]);
   });
 
   it("1815: both steps clip the box read once, and a picture that is not that box is answered with a partial warning", async () => {
