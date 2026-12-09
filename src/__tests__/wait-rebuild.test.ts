@@ -284,6 +284,34 @@ describe("extension_wait for: rebuild", () => {
     expect(result.value.elapsedMs).toBeLessThan(4000);
   });
 
+  it.each([
+    { since: true, offset: 3, outcome: "reloaded" },
+    { since: false, offset: 3, outcome: "reloaded" },
+    { since: true, offset: 0, outcome: "reloaded" },
+    { since: false, offset: 0, outcome: "reloaded" },
+    { since: true, offset: -1, outcome: "not-stamped" },
+    { since: false, offset: -1, outcome: "not-stamped" },
+  ])("reads a reload stamped $offset ms from a compile that landed before the call the same with since: $since (ledger 1911)", async ({ since, offset, outcome }) => {
+    const source = path.join(dir, "src", "sidebar", "SidebarApp.ts");
+    fs.mkdirSync(path.dirname(source), { recursive: true });
+    fs.writeFileSync(source, "export {};\n");
+    fs.utimesSync(source, new Date(Date.now() - 6000), new Date(Date.now() - 6000));
+    const listing = await debugPortListing(["chrome-extension://abcdefghijklmnop/sidebar/index.html"]);
+    const compiledAt = later(-4800);
+    const reloadedAt = new Date(Date.parse(compiledAt) + offset).toISOString();
+    stamp("chrome", attachedDevContract("chrome", { compiledAt, ts: reloadedAt, reloadedAt, reloadKind: "page", reloadLabel: sidebar, cdpPort: listing.cdpPort }));
+
+    const result = JSON.parse(await handler({ projectPath: dir, browser: "chrome", for: "rebuild", ...(since ? { since: later(-9000) } : {}), timeoutMs: 6000 }));
+    listing.close();
+
+    expect(result.status).toBe("rebuilt");
+    expect(result.value.compiledAt).toBe(compiledAt);
+    expect(result.value.reload.outcome).toBe(outcome);
+    expect(result.value.reload.reloadedAt).toBe(outcome === "reloaded" ? reloadedAt : undefined);
+    expect(result.value.reload.waitedMs).toBeLessThan(500);
+    if (outcome === "reloaded") expect(result.value.reload.note).toMatch(reached);
+  });
+
   it("with no since, keeps waiting when the newest source edit follows the last compile", async () => {
     const source = path.join(dir, "src", "action", "scripts.js");
     fs.mkdirSync(path.dirname(source), { recursive: true });

@@ -90,10 +90,14 @@ interface ReloadReading {
   note: string;
 }
 
-function stampedReload(contract: ReadyContract | null, compiledAt: string, reloadFloor: number, waitedMs: number): ReloadReading | null {
+/* @invariant A RELOAD STAMP COUNTS FOR THE COMPILE IT FOLLOWS (ledger 1911).
+ * A stamp at or after compiledAt counts, landed before the call or during it,
+ * with since or without: since only picks the compile and never exceeds it.
+ * The stamp seen at call time is refused only for a compile that landed later,
+ * so a reload stamped for an older compile is never claimed. */
+function stampedReload(contract: ReadyContract | null, compiledAt: string, staleReloadMs: number, waitedMs: number): ReloadReading | null {
   const reloadedMs = stampMs(contract?.reloadedAt);
-  const floor = Math.max(reloadFloor, stampMs(compiledAt) ?? Number.NEGATIVE_INFINITY);
-  if (!contract || reloadedMs === null || reloadedMs <= floor) return null;
+  if (!contract || reloadedMs === null || reloadedMs < (stampMs(compiledAt) ?? Number.NEGATIVE_INFINITY) || reloadedMs <= staleReloadMs) return null;
 
   const kind = typeof contract.reloadKind === "string" ? contract.reloadKind : "full";
   const label = typeof contract.reloadLabel === "string" ? contract.reloadLabel : undefined;
@@ -114,7 +118,7 @@ async function watchReload(
   compiledAt: string,
   compileWriteTs: unknown,
   graceMs: number,
-  reloadFloor: number,
+  staleReloadMs: number,
   stampsReloads: boolean,
 ): Promise<ReloadReading> {
   const started = Date.now();
@@ -126,7 +130,7 @@ async function watchReload(
     const waitedMs = Date.now() - started;
     const tsMs = stampMs(contract?.ts);
 
-    const reloaded = contract?.compiledAt === compiledAt ? stampedReload(contract, compiledAt, reloadFloor, waitedMs) : null;
+    const reloaded = contract?.compiledAt === compiledAt ? stampedReload(contract, compiledAt, staleReloadMs, waitedMs) : null;
     if (reloaded) return reloaded;
 
     if (contract?.runtime === "detached") detachedAt = contract.executorDetachedAt ?? detachedAt;
@@ -296,7 +300,6 @@ export async function waitForRebuild(
   const baseline = sinceValid ? (since as string) : sourceEditedAt ?? previousCompiledAt;
   const compiledFloor = sourceEditMs ?? stampMs(baseline) ?? Number.NEGATIVE_INFINITY;
   const errorFloor = sinceValid ? (stampMs(since) as number) : sourceEditMs ?? start;
-  const reloadFloor = sourceEditMs ?? Math.max(sinceValid ? (stampMs(since) as number) : Number.NEGATIVE_INFINITY, stampMs(atCall.reloadedAt) ?? Number.NEGATIVE_INFINITY);
   const stampsReloads = typeof atCall.reloadedAt === "string";
   let last: ReadyContract = atCall;
 
@@ -333,11 +336,12 @@ export async function waitForRebuild(
         const compiledAt = contract.compiledAt as string;
         const remaining = budgetMs - (Date.now() - start);
         const landedBeforeCall = compiledAt === previousCompiledAt;
+        const staleReloadMs = landedBeforeCall ? Number.NEGATIVE_INFINITY : stampMs(atCall.reloadedAt) ?? Number.NEGATIVE_INFINITY;
         const engineGrace = WEBKIT_FAMILY.has(browser) ? WEBKIT_RELOAD_GRACE_MS : RELOAD_GRACE_MS;
         const graceCap = landedBeforeCall ? engineGrace - Math.max(0, start - (compiledMs as number)) : stampsReloads ? remaining : engineGrace;
         const grace = Math.max(0, Math.min(remaining, graceCap));
         const unreached = await reloadOverDebugPort(projectPath, browser, contract, remaining);
-        const watched = unreached ?? await watchReload(projectPath, browser, compiledAt, contract.ts, grace, reloadFloor, stampsReloads);
+        const watched = unreached ?? await watchReload(projectPath, browser, compiledAt, contract.ts, grace, staleReloadMs, stampsReloads);
         const reload: ReloadReading =
           stampsReloads && watched.outcome === "not-stamped"
             ? { ...watched, note: `ready.json stamped no reload within ${ruleDuration(Date.now() - (compiledMs as number), { sentence: true })} of this compile. A popup, options or side panel page shows the edit on its next open; a background or content-script edit is live only once a reload is stamped (extension_doctor shows if the executor is connected).` }
