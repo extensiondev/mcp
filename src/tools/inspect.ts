@@ -300,8 +300,7 @@ async function inspect(args: InspectArgs): Promise<string> {
             return {
               htmlLength: document.documentElement.outerHTML.length,
               scriptCount: document.querySelectorAll('script').length,
-              styleCount: document.querySelectorAll('style').length,
-              linkCount: document.querySelectorAll('link').length,
+              styleCount: document.querySelectorAll('style,link[rel="stylesheet"]').length,
               extensionRootCount: roots.length,
               bodyChildCount: document.body ? document.body.children.length : 0
             };

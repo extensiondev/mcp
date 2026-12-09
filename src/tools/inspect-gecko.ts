@@ -74,8 +74,7 @@ function buildBridgeInspectExpression(opts: {
         out.summary = {
           htmlLength: document.documentElement.outerHTML.length,
           scriptCount: document.querySelectorAll('script').length,
-          styleCount: document.querySelectorAll('style').length,
-          linkCount: document.querySelectorAll('link').length,
+          styleCount: document.querySelectorAll('style,link[rel="stylesheet"]').length,
           extensionRootCount: roots.length,
           bodyChildCount: document.body ? document.body.children.length : 0
         };
@@ -510,7 +509,7 @@ export async function inspectViaBridge(
 
   let value = parsed?.ok === true ? (engineRead ? fromEngineInspect(parsed.value) : (parsed.value ?? {})) : null;
   let transport = byTargetId ? "rdp" : "bridge";
-  if (value !== null && engineRead) notes.push(`This ${browser} session was started without allowEval: true, so this read went through the engine's own inspect, which answers url, title, summary and html; its summary counts stylesheet links in styleCount and has no linkCount.`);
+  if (value !== null && engineRead) notes.push(`This ${browser} session was started without allowEval: true, so this read went through the engine's own inspect, which answers url, title, summary and html.`);
 
   if (value === null && engineRead && !surface && (mv2Build || probedOverRdp || lacksScriptingOnMv2(args.projectPath, browser, parsed))) {
     const mv2 = mv2Build || !probedOverRdp;

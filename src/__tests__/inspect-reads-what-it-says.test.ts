@@ -1,3 +1,5 @@
+import { runInNewContext } from "node:vm";
+
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
@@ -14,6 +16,7 @@ const cdp = vi.hoisted(() => ({
   html: "<html></html>",
   closedRoots: [] as Array<{ host: string; type: string; html: string; truncated?: boolean }>,
   closedRootsCap: 0,
+  evaluated: [] as string[],
 }));
 
 vi.mock("../lib/cdp", async (importOriginal) => {
@@ -43,7 +46,9 @@ vi.mock("../lib/cdp", async (importOriginal) => {
         const landed = cdp.landOn ?? url;
         cdp.targets = cdp.targets.map((t) => (t.id === "web" ? { ...t, url: landed, title: "Landed" } : t));
       }
-      async evaluate() {
+      async evaluate(_sessionId: string, expression: string) {
+        cdp.evaluated.push(expression);
+
         return {};
       }
       async getPageMeta() {
@@ -87,6 +92,21 @@ const { HTML_DEFAULT_MAX_BYTES } = await import("../lib/html-cap");
 const { normalizeDomSnapshot } = await import("../lib/cdp");
 const { CDPConnection } = await import("../lib/cdp-connection");
 const scripts = await import("../lib/cdp-page-scripts");
+const { protocolSnapshotExpression } = await import("../tools/dom-snapshot");
+
+const STYLED_PAGE = [{ tag: "link", rel: "stylesheet" }, { tag: "link", rel: "icon" }, { tag: "script" }];
+
+function runOnStyledPage(expression: string): Record<string, any> {
+  const matches = (el: { tag: string; rel?: string }, part: string) => {
+    const m = part.trim().match(/^([a-z]+)(?:\[rel="?([a-z]+)"?\])?$/);
+
+    return m !== null && m[1] === el.tag && (!m[2] || m[2] === el.rel);
+  };
+
+  const document = { title: "", documentElement: { outerHTML: "<html></html>" }, body: { children: [] }, querySelectorAll: (sel: string) => STYLED_PAGE.filter((el) => sel.split(",").some((part) => matches(el, part))) };
+
+  return runInNewContext(expression, { document, window: { frames: [] }, location: { href: "x" } });
+}
 
 beforeEach(() => {
   cdp.order = [];
@@ -98,6 +118,7 @@ beforeEach(() => {
   cdp.html = "<html></html>";
   cdp.closedRoots = [];
   cdp.closedRootsCap = 0;
+  cdp.evaluated = [];
 });
 
 describe("the envelope names the document that was read", () => {
@@ -296,5 +317,15 @@ describe("every cap is said", () => {
     expect(scripts.domSnapshotScript(500)).toMatch(/totalElements: document\.getElementsByTagName\('\*'\)\.length/);
     expect(scripts.EXTENSION_ROOT_META_SCRIPT).toMatch(/rootCount: allRoots\.length/);
     expect(scripts.EXTENSION_ROOT_META_SCRIPT).toMatch(/truncated: allRoots\.length > roots\.length/);
+  });
+
+  it("counts style tags and stylesheet links as styleCount in the inspect summary, its meta and the snapshot (ledger 1869)", async () => {
+    await handler({ projectPath: "/p", browser: "chrome", include: ["summary"] });
+    const summary = runOnStyledPage(cdp.evaluated.find((e) => e.includes("styleCount")) ?? "null");
+
+    expect(summary).toMatchObject({ scriptCount: 1, styleCount: 1 });
+    expect(summary).not.toHaveProperty("linkCount");
+    expect(runOnStyledPage(scripts.PAGE_META_SCRIPT).styleCount).toBe(1);
+    expect(runOnStyledPage(protocolSnapshotExpression(false, 0)).summary.styleCount).toBe(1);
   });
 });

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { runInNewContext } from "node:vm";
 
 import { describe, it, expect, afterEach, vi } from "vitest";
 
@@ -87,7 +88,7 @@ vi.mock("../lib/rdp", async (importOriginal) => {
       rdpReads.push({ actor: tab?.actor, expression: options.expression });
       if (!tab) return { ok: false, name: "TargetNotFound", message: "no open tab matches" };
 
-      return { ok: true, value: { meta: { url: tab.url, title: tab.title, readyState: "complete" }, summary: { linkCount: 1 }, ...(options.expression.includes("document.title") ? { probes: [] } : {}) }, tab };
+      return { ok: true, value: { meta: { url: tab.url, title: tab.title, readyState: "complete" }, summary: { styleCount: 1 }, ...(options.expression.includes("document.title") ? { probes: [] } : {}) }, tab };
     },
   };
 });
@@ -269,7 +270,10 @@ describe("extension_inspect on Firefox without allowEval reads through the engin
     expect(rdpReads.map((r) => r.actor)).toEqual(["tab17", "tab3"]);
     expect([page.value.transport, live.value.transport]).toEqual(["rdp", "rdp"]);
     expect(page.value.meta).toEqual({ url: "https://example.org/", title: "Example Domain", readyState: "complete" });
-    expect(page.value.summary).toEqual({ linkCount: 1 });
+    expect(page.value.summary).toEqual({ styleCount: 1 });
+    const styled = [{ tag: "link", rel: "stylesheet" }, { tag: "link", rel: "icon" }];
+    const document = { documentElement: { outerHTML: "" }, querySelectorAll: (sel: string) => styled.filter((el) => sel.includes(`${el.tag}[rel="${el.rel}"]`)) };
+    expect(runInNewContext(rdpReads[0].expression, { document, location: { href: "x" } }).summary).toEqual({ htmlLength: 0, scriptCount: 0, styleCount: 1, extensionRootCount: 0, bodyChildCount: 0 });
     expect(live.value.target).toEqual({ url: "https://example.com/", title: "Example Domain" });
     expect(page.warnings).toContain("Because this firefox build is MV2, which has no scripting API, https://example.org was read over the debugger protocol, in the page's own world (not the content-script world).");
     expect(JSON.stringify([page, live])).not.toContain("engine's own inspect");
