@@ -323,6 +323,12 @@ describe("1865: extension_screenshot opens a full url no tab shows in a new back
     const result = JSON.parse(await screenshot.handler({ projectPath: project("chrome"), browser: "chrome", url: "example.com" }));
 
     expect([result.error.code, result.value?.opened, navigated]).toEqual(["E_NO_TARGET", undefined, []]);
+    expect(result.hint).toBe("It is matched as part of an open tab's url; a full address with its scheme (https://...) is opened and captured by this same call. extension_dom_snapshot with listTargets: true lists the open pages to pick from.");
+
+    openTabs = [tab(3, "https://example.org/", { selected: true })];
+    const gecko = JSON.parse(await screenshot.handler({ projectPath: project("firefox"), browser: "firefox", url: "iana" }));
+
+    expect([gecko.error.code, gecko.hint]).toEqual(["E_NO_TARGET", expect.stringContaining("extension_dom_snapshot with listTabs: true lists the open tabs to pick from.")]);
   });
 });
 

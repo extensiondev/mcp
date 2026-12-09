@@ -1138,7 +1138,12 @@ function chooseTarget<T>(
   const pick = pickTarget(matches, ref, options.rank);
 
   if (pick.kind === "none") {
-    return refuse("no-target", "E_NO_TARGET", `No open page matches ${wanted}, so there is nothing to capture.`, "Open it first with extension_open (url: this address), then retry. extension_dom_snapshot with listTargets: true lists what is open.");
+    const lists = family === "gecko" ? "listTabs: true lists the open tabs" : "listTargets: true lists the open pages";
+    const hint = /^[a-z][a-z\d+.-]*:|\s/i.test(wanted)
+      ? "Open it first with extension_open (url: this address), then retry. extension_dom_snapshot with listTargets: true lists what is open."
+      : `It is matched as part of an open tab's url; a full address with its scheme (https://...) is opened and captured by this same call. extension_dom_snapshot with ${lists} to pick from.`;
+
+    return refuse("no-target", "E_NO_TARGET", `No open page matches ${wanted}, so there is nothing to capture.`, hint);
   }
 
   if (pick.kind === "one") return { target: pick.target, warning: identicalPickWarning(ref(pick.target), pick.others.map(ref), family) };
