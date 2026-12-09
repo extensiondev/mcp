@@ -254,7 +254,7 @@ describe("extension_open grantPermissions on Firefox grants a declared optional 
   };
   const OPTIONAL = { permissions: ["bookmarks", HOSTILE], origins: [SITE] };
 
-  async function session(extra: { customProfile?: boolean } | null, optional = OPTIONAL, storeTellsExtension = true, browser = "firefox") {
+  async function session(extra: { customProfile?: boolean; headless?: boolean } | null, optional = OPTIONAL, storeTellsExtension = true, browser = "firefox") {
     const fake = await firefoxParent(optional, storeTellsExtension);
     rdpPort = fake.port;
     const dir = project(MV3);
@@ -318,14 +318,17 @@ describe("extension_open grantPermissions on Firefox grants a declared optional 
     expect(fake.evaluations).toEqual([]);
   });
 
-  it("refuses on Chromium as Firefox only, and names the person's click as the route there", async () => {
+  it("1867: refuses on Chromium as Firefox only, and names the person's click where the session can show one", async () => {
     const { fake, call } = await session({}, OPTIONAL, true, "chrome");
 
     const result = await call({ grantPermissions: { permissions: ["bookmarks"] } });
 
     expect(result).toMatchObject({ ok: false, status: "unsupported-browser", error: { code: "E_UNSUPPORTED_BROWSER" } });
     expect(result.error.message).toContain("grantPermissions is Firefox only");
-    expect(result.hint).toContain("a person clicks the extension's own button");
+    expect(result.hint).toContain("a person clicks the extension's own button and answers the browser's prompt in a headed session (extension_dev {headless: false, replace: true})");
+    expect(result.hint).not.toContain("the session's window");
+    const headed = await session({ headless: false }, OPTIONAL, true, "chrome");
+    expect((await headed.call({ grantPermissions: { permissions: ["bookmarks"] } })).hint).toContain("answers the browser's prompt in the session's window.");
     expect(fake.evaluations).toEqual([]);
     expect(calls).toEqual([]);
   });

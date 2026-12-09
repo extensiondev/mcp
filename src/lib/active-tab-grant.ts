@@ -213,6 +213,14 @@ export function unownedSession(projectPath: string, browser: string): "outside" 
  */
 const TOOLBAR_KEYS = ["action", "browser_action", "page_action"];
 
+export function personWindow(projectPath: string, browser: string): string {
+  const session = findSessionInfo(projectPath, browser);
+  const headless = typeof session?.headless === "boolean" ? session.headless : envIsHeadless(process.env);
+  const launcher = session?.command === "start" || session?.command === "preview" ? "extension_start" : "extension_dev";
+
+  return headless ? `in a headed session (${launcher} {headless: false, replace: true})` : "in the session's window";
+}
+
 export function popupPermissionLimit(projectPath: string, browser: string): string | null {
   if (!isGeckoFamily(browser)) return null;
 
@@ -222,11 +230,7 @@ export function popupPermissionLimit(projectPath: string, browser: string): stri
   const askable = ["optional_permissions", "optional_host_permissions", ...(manifest.manifest_version === 3 ? ["host_permissions"] : [])];
   if (!askable.some((key) => Array.isArray(manifest[key]) && manifest[key].length > 0)) return null;
 
-  const session = findSessionInfo(projectPath, browser);
-  const headless = typeof session?.headless === "boolean" ? session.headless : envIsHeadless(process.env);
-  const launcher = session?.command === "start" || session?.command === "preview" ? "extension_start" : "extension_dev";
-  const where = headless ? `in a headed session (${launcher} {headless: false, replace: true})` : "in the session's window";
-
+  const where = personWindow(projectPath, browser);
   const grant = unownedSession(projectPath, browser) === null ? " To test the granted state without that click, call extension_open with grantPermissions, which runs no handler." : "";
 
   return `On Firefox no tool clicks in the popup with user input, and a script click's permissions.request is refused ("may only be called from a user input handler"), so a person clicks it ${where}.${grant}`;

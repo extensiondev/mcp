@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { unownedSession } from "./active-tab-grant";
+import { personWindow, unownedSession } from "./active-tab-grant";
 import { isGeckoFamily } from "./browser-family";
 import { rdpPortMissingReason, resolveRdpPort } from "./cdp-port";
 import { envelope, type ErrorCode } from "./envelope";
@@ -122,10 +122,11 @@ export async function changeGeckoPermissions(
   const name = INPUT[change];
   const done = change === "grant" ? "granted" : "revoked";
   const nothing = `Nothing was ${done}.`;
-  const person = "a person clicks the extension's own button and answers the browser's prompt in the session's window";
+  const clicks = "a person clicks the extension's own button and answers the browser's prompt";
+  const person = `${clicks} ${personWindow(projectPath, browser)}`;
 
   if (!isGeckoFamily(browser)) {
-    return refused(tool, "unsupported-browser", "E_UNSUPPORTED_BROWSER", "FirefoxOnly", `${name} is Firefox only: it calls Firefox's own permission store over its debugger protocol, and ${browser} has no such route here. ${nothing}`, `On ${browser} this server neither grants an optional permission nor answers the browser's permission prompt: ${person}.`);
+    return refused(tool, "unsupported-browser", "E_UNSUPPORTED_BROWSER", "FirefoxOnly", `${name} is Firefox only: it calls Firefox's own permission store over its debugger protocol, and ${browser} has no such route here. ${nothing}`, `On ${browser} this server neither grants an optional permission nor answers the browser's permission prompt. Instead, ${person}.`);
   }
 
   const asked: PermissionSet = { permissions: strings((input as PermissionSet | null)?.permissions), origins: strings((input as PermissionSet | null)?.origins) };
@@ -137,7 +138,7 @@ export async function changeGeckoPermissions(
   const unowned = unownedSession(projectPath, browser);
 
   if (unowned === "outside") {
-    return refused(tool, "permission-change-refused", "E_NO_SESSION", "SessionNotOwned", `${name} runs only in a session extension_dev or extension_start launched. This browser was started outside this server, so the change would be made as the person in a browser this server does not own. ${nothing}`, `Call extension_dev to launch a session this server owns, then call ${tool} with ${name} again; in the browser as it is, ${person}.`);
+    return refused(tool, "permission-change-refused", "E_NO_SESSION", "SessionNotOwned", `${name} runs only in a session extension_dev or extension_start launched. This browser was started outside this server, so the change would be made as the person in a browser this server does not own. ${nothing}`, `Call extension_dev to launch a session this server owns, then call ${tool} with ${name} again; in the browser as it is, ${clicks} in its window.`);
   }
 
   if (unowned === "profile-named") {
