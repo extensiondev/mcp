@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
@@ -16,6 +17,8 @@ import { handler } from "../tools/wait";
 import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 import { readyContractPath } from "../lib/session-paths";
 import { attachedDevContract, errorContract } from "./fixtures/engine-answers";
+
+import type { AddressInfo } from "node:net";
 
 const EARLIER = "2026-10-05T12:00:00.000Z";
 
@@ -41,6 +44,15 @@ function later(ms: number): string {
 
 function millisecondAfter(iso: string): string {
   return new Date(Date.parse(iso) + 1).toISOString();
+}
+
+async function debugPortListing(urls: string[]): Promise<{ cdpPort: number; close: () => void }> {
+  const server = http.createServer((_req, res) => res.end(JSON.stringify(urls.map((url, id) => ({ id: String(id), type: "page", url, title: url })))));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  fs.mkdirSync(path.join(dir, "dist", "chrome"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, side_panel: { default_path: "sidebar/index.html" } }));
+
+  return { cdpPort: (server.address() as AddressInfo).port, close: () => server.close() };
 }
 
 describe("1058: a ready contract that cannot be parsed is named by place, never quoted", () => {
@@ -81,13 +93,19 @@ describe("extension_wait for: rebuild", () => {
     },
   );
 
+  const reached = /, after this compile, so the change reached the browser\.$/;
+  const sidebar = "sidebar page (src/sidebar/SidebarApp.ts)";
+
   it.each([
-    { browser: "chrome", kind: "content", label: "content script content/scripts.js" },
-    { browser: "firefox", kind: "page", label: "options page" },
-    { browser: "safari", kind: "safari-resync", label: "Safari app re-sync" },
-    { browser: "chrome", kind: "background", label: "background" },
-  ])("waits past the compile for the $kind reload the engine stamps on $browser", async ({ browser, kind, label }) => {
-    const before = { reloadedAt: EARLIER, reloadKind: "full", reloadLabel: "earlier" };
+    { browser: "chrome", kind: "content", label: "content script content/scripts.js", note: reached },
+    { browser: "firefox", kind: "page", label: "options page", note: /, so the build is live for that page: an open copy was refreshed, and a closed one shows the edit on its next open\.$/ },
+    { browser: "safari", kind: "safari-resync", label: "Safari app re-sync", note: reached },
+    { browser: "chrome", kind: "background", label: "background", note: reached },
+    { browser: "chrome", kind: "page", label: sidebar, open: ["https://example.com/"], note: /, but no sidebar page is open, so it shows the edit on its next open \(extension_open with surface: "side-panel"\)\.$/ },
+    { browser: "chrome", kind: "page", label: sidebar, open: ["https://example.com/", "chrome-extension://abcdefghijklmnop/sidebar/index.html"], note: reached },
+  ])("waits past the compile for the $kind reload the engine stamps on $browser ($label)", async ({ browser, kind, label, note, open }) => {
+    const listing = open ? await debugPortListing(open) : null;
+    const before = { reloadedAt: EARLIER, reloadKind: "full", reloadLabel: "earlier", ...(listing ? { cdpPort: listing.cdpPort } : {}) };
     stamp(browser, attachedDevContract(browser, { compiledAt: EARLIER, ts: EARLIER, ...before }));
     const waiting = handler({ projectPath: dir, browser, for: "rebuild", timeoutMs: 6000 });
 
@@ -96,13 +114,15 @@ describe("extension_wait for: rebuild", () => {
     stamp(browser, attachedDevContract(browser, { compiledAt, ts: compiledAt, ...before }));
     await new Promise((resolve) => setTimeout(resolve, 600));
     const reloadedAt = later(0);
-    stamp(browser, attachedDevContract(browser, { compiledAt, ts: reloadedAt, reloadedAt, reloadKind: kind, reloadLabel: label }));
+    stamp(browser, attachedDevContract(browser, { ...before, compiledAt, ts: reloadedAt, reloadedAt, reloadKind: kind, reloadLabel: label }));
 
     const result = JSON.parse(await waiting);
+    listing?.close();
 
     expect(result.status).toBe("rebuilt");
     expect(result.value.compiledAt).toBe(compiledAt);
     expect(result.value.reload).toMatchObject({ outcome: "reloaded", reloadedAt, reloadKind: kind, reloadLabel: label });
+    expect(result.value.reload.note).toMatch(note);
     expect(result.hint).not.toMatch(/leaves no stamp/);
   });
 

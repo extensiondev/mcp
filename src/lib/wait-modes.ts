@@ -11,9 +11,11 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { isChromiumFamily, WEBKIT_FAMILY } from "./browser-family";
+import { CDPClient } from "./cdp";
 import { envelope } from "./envelope";
 import { evalReachable } from "./eval-reach";
 import { executorAttached, RECOVERY_WATCH_MS, reloadUnattachedWorker } from "./executor-recovery";
+import { readBuiltManifest } from "./project-manifest";
 import { readyContractPath } from "./session-paths";
 import { SOURCE_SKIPPED_FOLDERS } from "./source-archive-words";
 import { ruleDuration } from "./time-rule";
@@ -40,6 +42,14 @@ const SOURCE_SCAN_ENTRY_CAP = 4_000;
 const SOURCE_SCAN_DEPTH = 8;
 const RELOAD_GRACE_MS = 5_000;
 const WEBKIT_RELOAD_GRACE_MS = 15_000;
+const PAGE_TARGET_READ_MS = 500;
+const at = (m: unknown, ...keys: string[]): unknown => keys.reduce((v, k) => (v && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined), m);
+const PAGE_SURFACES: Record<string, [string, (m: unknown) => unknown]> = {
+  "sidebar page": ["side-panel", (m) => at(m, "side_panel", "default_path") ?? at(m, "sidebar_action", "default_panel")],
+  "popup page": ["popup", (m) => at(m, "action", "default_popup") ?? at(m, "browser_action", "default_popup") ?? at(m, "page_action", "default_popup")],
+  "options page": ["options", (m) => at(m, "options_ui", "page") ?? at(m, "options_page")],
+  "new tab page": ["newtab", (m) => at(m, "chrome_url_overrides", "newtab")],
+};
 
 export function contractErrorList(
   contract: Pick<ReadyContract, "errors" | "message">,
@@ -177,6 +187,36 @@ async function reloadOverDebugPort(
   };
 }
 
+async function pageOpenOnDebugPort(port: unknown, document: string): Promise<boolean | null> {
+  if (typeof port !== "number") return null;
+
+  const targets = await Promise.race([CDPClient.discoverTargets(port).catch(() => null), sleep(PAGE_TARGET_READ_MS, null)]);
+  if (!targets) return null;
+
+  return targets.some((t) => {
+    try {
+      const url = new URL(String(t.url ?? ""));
+
+      return url.protocol === "chrome-extension:" && url.pathname === `/${document}`;
+    } catch {
+      return false;
+    }
+  });
+}
+
+async function pageReloadNote(projectPath: string, browser: string, contract: ReadyContract, reload: ReloadReading): Promise<string> {
+  const stamped = `ready.json stamped a page reload${reload.reloadLabel ? ` (${reload.reloadLabel})` : ""} at ${reload.reloadedAt}, after this compile`;
+  const context = String(reload.reloadLabel ?? "").replace(/ \(.*$/, "");
+  const row = PAGE_SURFACES[context] as (typeof PAGE_SURFACES)[string] | undefined;
+  const ref = row && isChromiumFamily(browser) ? row[1](readBuiltManifest(projectPath, browser)?.manifest) : null;
+  const open = typeof ref === "string" && ref ? await pageOpenOnDebugPort(contract.cdpPort, ref.replace(/^\.?\//, "")) : null;
+
+  if (open) return reload.note;
+  if (open === false) return `${stamped}, but no ${context} is open, so it shows the edit on its next open (extension_open with surface: "${row?.[0]}").`;
+
+  return `${stamped}, so the build is live for that page: an open copy was refreshed, and a closed one shows the edit on its next open.`;
+}
+
 function newestSourceEditMs(projectPath: string): number | null {
   const skipped = new Set(SOURCE_SKIPPED_FOLDERS);
   const pending: Array<{ dir: string; depth: number }> = [{ dir: projectPath, depth: 0 }];
@@ -223,7 +263,11 @@ function newestSourceEditMs(projectPath: string): number | null {
  * ready.json names no changed files, and the engine stamps a page reload only
  * when a connected background acknowledges it, yet a popup or options page
  * loads its files fresh on the next open. The not-stamped note names both
- * cases; previousCompiledAt is left out when the compile predates the call. */
+ * cases; previousCompiledAt is left out when the compile predates the call.
+ * A stamped page reload only asks the background to acknowledge: livereload
+ * refreshes an open page, so the note says "reached the browser" only when a
+ * debug-port target shows the page's document, and names the next open
+ * otherwise. */
 export async function waitForRebuild(
   command: string,
   projectPath: string,
@@ -297,7 +341,9 @@ export async function waitForRebuild(
         const reload: ReloadReading =
           stampsReloads && watched.outcome === "not-stamped"
             ? { ...watched, note: `ready.json stamped no reload within ${ruleDuration(Date.now() - (compiledMs as number), { sentence: true })} of this compile. A popup, options or side panel page shows the edit on its next open; a background or content-script edit is live only once a reload is stamped (extension_doctor shows if the executor is connected).` }
-            : watched;
+            : watched.outcome === "reloaded" && watched.reloadKind === "page"
+              ? { ...watched, note: await pageReloadNote(projectPath, browser, contract, watched) }
+              : watched;
 
         return envelope({
           ok: true,
