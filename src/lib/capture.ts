@@ -27,8 +27,8 @@ export interface CaptureSize {
 export type Clip = { x: number; y: number; width: number; height: number; scale: 1 };
 
 export type CaptureOutcome =
-  | { ok: true; png: Buffer; clip?: Clip }
-  | { ok: false; message: string; timedOut?: boolean; tiled?: boolean; clip?: Clip };
+  | { ok: true; png: Buffer }
+  | { ok: false; message: string; timedOut?: boolean; tiled?: boolean };
 
 const TWO_FRAMES = "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))";
 
@@ -122,10 +122,10 @@ export function cdpErrorWords(message: string): string {
   return message;
 }
 
-async function shoot(cdp: CDPClient, sessionId: string, timeoutMs: number, clip?: Clip): Promise<string | null> {
+async function shoot(cdp: CDPClient, sessionId: string, timeoutMs: number): Promise<string | null> {
   const shot = (await cdp.sendCommand(
     "Page.captureScreenshot",
-    { format: "png", fromSurface: true, captureBeyondViewport: false, ...(clip ? { clip } : {}) },
+    { format: "png", fromSurface: true, captureBeyondViewport: false },
     sessionId,
     timeoutMs,
   )) as { data?: unknown } | undefined;
@@ -209,11 +209,8 @@ export async function captureCdpTarget(
   targetId: string,
   size: CaptureSize,
   timeoutMs: number,
-  area?: string | Clip,
 ): Promise<CaptureOutcome> {
   const cdp = new CDPClient();
-  const frameId = typeof area === "string" ? area : undefined;
-  let clip = typeof area === "object" ? area : undefined;
   let sessionId = "";
   let override: Record<string, unknown> | null = null;
   let answered = false;
@@ -241,14 +238,7 @@ export async function captureCdpTarget(
       await nextFrames(cdp, sessionId);
     }
 
-    if (frameId) {
-      const box = await frameClip(cdp, sessionId, frameId, timeoutMs);
-      if (box === null) return { ok: false, message: `the page that holds frame ${frameId} did not say where that frame sits, so there is no area to picture` };
-
-      clip = box;
-    }
-
-    let data = await shoot(cdp, sessionId, timeoutMs, clip);
+    let data = await shoot(cdp, sessionId, timeoutMs);
 
     answered = true;
 
@@ -267,11 +257,11 @@ export async function captureCdpTarget(
       }
     }
 
-    return { ok: true, png: Buffer.from(data, "base64"), ...(clip ? { clip } : {}) };
+    return { ok: true, png: Buffer.from(data, "base64") };
   } catch (error) {
     const message = cdpErrorWords(errorText(error));
 
-    return { ok: false, message, ...(/timed out/i.test(message) ? { timedOut: true } : {}), ...(clip ? { clip } : {}) };
+    return { ok: false, message, ...(/timed out/i.test(message) ? { timedOut: true } : {}) };
   } finally {
     if (override) {
       if (!answered) await cdp.sendCommand("Emulation.setDeviceMetricsOverride", override, sessionId, 2_000).catch(() => {});

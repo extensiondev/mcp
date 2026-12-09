@@ -368,7 +368,7 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
     vi.restoreAllMocks();
   });
 
-  it("1823, 1824: cuts a panel with no pair out of a whole capture of its DevTools window with no clip, keeps the clip for a frame in a page listTargets names, and refuses a frame with no holder without retry advice", async () => {
+  it("1823, 1824: cuts a panel with no pair out of a whole capture of its DevTools window with no clip, cuts a frame in a page listTargets names out of a whole capture of that page too, and refuses a frame with no holder without retry advice", async () => {
     const EMBED = { id: "EMBED", type: "iframe", url: "https://www.youtube.com/embed/jobim", parentId: PAGE.id };
 
     chrome = await startFakeChrome([FRONT, PANEL, LOOSE, PAGE, EMBED, WORKER], (command) => {
@@ -392,8 +392,8 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
     const embed = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: listed.value.targets.find((t: { url: string }) => t.url === EMBED.url).targetId, path: "shots/embed.png" }));
 
     expect(panel).toMatchObject({ ok: true, value: { url: PANEL.url, width: 320, height: 240, capture: { windowTargetId: FRONT.id, clip: { x: 200, y: 30, width: 320, height: 240, whole: { width: 640, height: 480 }, at: { x: 200, y: 30 } } } } });
-    expect(embed).toMatchObject({ ok: true, value: { url: EMBED.url, width: 320, height: 240 } });
-    expect(chrome.commands.filter((c) => c.method === "Page.captureScreenshot").map((c) => [c.sessionId, c.params.clip])).toEqual([["S-FRONT", undefined], ["S-PAGE1", { x: 200, y: 30, width: 320, height: 240, scale: 1 }]]);
+    expect(embed).toMatchObject({ ok: true, value: { url: EMBED.url, width: 320, height: 240, capture: { pageTargetId: PAGE.id, clip: { x: 200, y: 30, at: { x: 200, y: 30 } } } } });
+    expect(chrome.commands.filter((c) => c.method === "Page.captureScreenshot").map((c) => [c.sessionId, c.params.clip])).toEqual([["S-FRONT", undefined], ["S-PAGE1", undefined]]);
 
     const window = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: FRONT.id, path: "shots/devtools.png" }));
 

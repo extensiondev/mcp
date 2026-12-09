@@ -60,6 +60,7 @@ import {
   type CaptureOutcome,
   type CaptureSize,
   type Clip,
+  type CssViewport,
   type HolderRead,
 } from "../lib/capture";
 import { cropRgb, decodeRgb, encodeRgb, flattenPngAlpha, oneColor, oneColorRgb, pngHeader } from "../lib/png-flat";
@@ -210,7 +211,7 @@ function captured(
   hiddenTab?: HiddenTab,
   capturedIn: CapturedIn | null = null,
   asked: CaptureSize | null = null,
-  measured?: { capture: DevtoolsCapture },
+  measured?: { capture: DevtoolsCapture | PageFrameCapture },
 ): string {
   if (!outcome.ok) return captureFailure(outcome, url, behindWindow, measured);
 
@@ -300,7 +301,7 @@ function capturedForBrowser(
   capturedIn: CapturedIn | null,
   targetId?: string,
   sessionBrowser: string = browser,
-  measured?: { capture: DevtoolsCapture },
+  measured?: { capture: DevtoolsCapture | PageFrameCapture },
 ): string {
   const flat = flattenPngAlpha(png);
   if ("problem" in flat) return refuse("capture-failed", "E_CAPTURE_FAILED", `The browser answered ${flat.problem} for ${url}, which this tool cannot flatten for a browser capture.`);
@@ -363,24 +364,32 @@ function frameRefusal(url: string, why: string, value?: unknown): string {
  * captured whole and the frame cut out locally by captureDevtools, whether
  * or not the frame is this project's panel (ledger 1823: no clip is sent to
  * a DevTools front end); any other holder named by the frame's parentId is
- * captured clipped to the frame's box. With no holder, or at a store size,
- * the answer is a named refusal with no retry advice. */
+ * captured whole and cut by capturePageFrame (ledger 1826). With no holder,
+ * or at a store size, the answer is a named refusal with no retry advice. */
 async function captureFrame(args: Args, browser: string, context: string, port: number, target: PageTarget, warning: string | null, timeoutMs: number, inFront: boolean): Promise<string> {
   if (storeChoiceOf(args)) return frameRefusal(target.url, "a frame cannot be laid out at a store's screenshot size");
   if (!target.parentId) return frameRefusal(target.url, "the browser did not say which page holds it");
 
-  const shot = inFront ? await captureDevtools(port, target.parentId, {}, args, timeoutMs, target.targetId) : null;
-  if (shot?.unanswered) return devtoolsCaptureUnanswered(target.url, target.parentId, shot.capture);
+  const shot = inFront ? await captureDevtools(port, target.parentId, {}, args, timeoutMs, target.targetId) : await capturePageFrame(port, target.url, target.targetId, target.parentId, timeoutMs);
+  if ("refusal" in shot) return shot.refusal;
+  if ("unanswered" in shot && shot.unanswered) return devtoolsCaptureUnanswered(target.url, target.parentId, shot.capture);
 
-  const measured = shot ? { capture: shot.capture } : undefined;
-  const outcome = shot ? shot.outcome : await captureCdpTarget(port, target.parentId, {}, timeoutMs, target.targetId);
+  const measured = { capture: shot.capture };
+  const outcome = shot.outcome;
   if (!outcome.ok && !outcome.timedOut) return frameRefusal(target.url, `capturing it through the page that holds it (targetId ${target.parentId}) failed: ${outcome.message}`, measured);
 
-  const partial = shot?.capture.clip?.partial ? partialClipSentence(shot.capture.clip, target.parentId) : null;
-  const whole = shot?.whole ? `${shot.whole}, so this picture is the whole DevTools window (targetId ${target.parentId}), not the panel alone.` : null;
-  const frame = shot ? null : `${target.url} is a frame, so this is the area it fills in the page that holds it (targetId ${target.parentId}), as the person sees it there.`;
+  if (!("dockSide" in shot.capture)) {
+    const partial = shot.capture.clip?.partial ? partialFrameSentence(shot.capture.clip, target.parentId) : null;
+    const frame = `${target.url} is a frame, so this is the area it fills in the page that holds it (targetId ${target.parentId}), as the person sees it there.`;
 
-  return captured(args, browser, context, outcome, target.url, "cdp", [...(shot ? retriedSentences(shot.capture) : []), partial, whole, warning, frame], target.targetId, undefined, undefined, null, null, measured);
+    return captured(args, browser, context, outcome, target.url, "cdp", [partial, warning, frame], target.targetId, undefined, undefined, null, null, measured);
+  }
+
+  const devtools = shot.capture;
+  const partial = devtools.clip?.partial ? partialClipSentence(devtools.clip, target.parentId) : null;
+  const whole = "whole" in shot && shot.whole ? `${shot.whole}, so this picture is the whole DevTools window (targetId ${target.parentId}), not the panel alone.` : null;
+
+  return captured(args, browser, context, outcome, target.url, "cdp", [...retriedSentences(devtools), partial, whole, warning], target.targetId, undefined, undefined, null, null, measured);
 }
 
 const DEVTOOLS_CAPTURE_BUDGET_MS = 8_000;
@@ -441,20 +450,23 @@ function inDips(box: Clip, zoom: number): Clip {
 
 const EDGE_SLACK = 0.01;
 
-type PanelCut = { png: Buffer; clip: CaptureClip; blank: boolean } | { why: string };
+type PanelCut = { png: Buffer; clip: CaptureClip; blank: boolean } | { why: string; view?: CssViewport };
 
-function cutPanel(png: Buffer, box: Clip, held: HolderRead, zoom: number | null): PanelCut {
+const PANEL_WORDS = { holder: "The DevTools window", part: "panel" };
+const PAGE_FRAME_WORDS = { holder: "the page that holds it", part: "frame" };
+
+function cutPanel(png: Buffer, box: Clip, held: HolderRead, zoom: number | null, words = PANEL_WORDS): PanelCut {
   const image = decodeRgb(png);
-  if (!image) return { why: "The DevTools window answered a picture this tool cannot decode to cut the panel out" };
+  if (!image) return { why: `${words.holder} answered a picture this tool cannot decode to cut the ${words.part} out` };
 
   const toDips = zoom ?? 1;
   const scale = held.viewport ? image.width / (held.viewport.width * toDips) : held.scale !== null ? held.scale / toDips : null;
-  if (!scale) return { why: "The DevTools window did not say its size, so the panel's box could not be scaled to its picture" };
+  if (!scale) return { why: `${words.holder} did not say its size, so the ${words.part}'s box could not be scaled to its picture` };
 
   const dips = inDips(box, toDips);
   const edges = [Math.floor(dips.x * scale + EDGE_SLACK), Math.floor(dips.y * scale + EDGE_SLACK), Math.ceil((dips.x + dips.width) * scale - EDGE_SLACK), Math.ceil((dips.y + dips.height) * scale - EDGE_SLACK)];
   const [left, top, right, bottom] = edges.map((n, i) => Math.min(Math.max(n, 0), i % 2 ? image.height : image.width)) as [number, number, number, number];
-  if (right <= left || bottom <= top) return { why: "The panel's box lies outside the DevTools window's picture" };
+  if (right <= left || bottom <= top) return { why: `The ${words.part}'s box lies outside the picture of ${words.holder}`, view: { width: image.width / scale / toDips, height: image.height / scale / toDips } };
 
   const partial = edges[0]! < -1 || edges[1]! < -1 || edges[2]! > image.width + 1 || edges[3]! > image.height + 1;
   const rgb = cropRgb(image, { x: left, y: top, width: right - left, height: bottom - top });
@@ -491,6 +503,92 @@ function retriedSentences(capture: DevtoolsCapture): Array<string | null> {
 
 function partialClipSentence(clip: CaptureClip, frontId: string): string {
   return `The panel's box (${clip.width} x ${clip.height} at x ${clip.x}, y ${clip.y} in device independent pixels, ${clip.scale} pixels each) reaches past the DevTools window's ${clip.whole.width} x ${clip.whole.height} pixel picture, so the cut was clamped to ${clip.image.width} x ${clip.image.height} and shows only the part of the panel inside the window: a heading or list missing from it is missing from the picture, not from the panel. value.capture.clip records both sizes. Call extension_screenshot again if the window was being resized, or pass targetId ${frontId} to picture the whole DevTools window.`;
+}
+
+interface PageFrameCapture {
+  pageTargetId: string;
+  readMs: number;
+  steps: CaptureStep[];
+  totalMs: number;
+  clip?: CaptureClip;
+  box?: Rect;
+  viewport?: CssViewport;
+}
+
+type Rect = { x: number; y: number; width: number; height: number };
+
+const INNER_SIZE_EXPRESSION = "[innerWidth, innerHeight]";
+
+function innerSizeOf(value: unknown): CssViewport | null {
+  if (!Array.isArray(value) || value.length !== 2) return null;
+
+  const [width, height] = value as unknown[];
+
+  return typeof width === "number" && typeof height === "number" && width > 0 && height > 0 ? { width, height } : null;
+}
+
+function centeringScroll(box: Rect, view: CssViewport): { x: number; y: number } {
+  return { x: Math.round(box.x + box.width / 2 - view.width / 2), y: Math.round(box.y + box.height / 2 - view.height / 2) };
+}
+
+function scrollAdvice(pageId: string, box: Rect, view: CssViewport): string {
+  const by = centeringScroll(box, view);
+
+  return `extension_eval {targetId: "${pageId}", expression: "scrollBy(${by.x}, ${by.y})"} (a session started with allowEval: true) scrolls the page so the frame's center meets the viewport's, or extension_element_act {action: "scroll", targetId: "${pageId}", x: ${Math.round(view.width / 2)}, y: ${Math.round(view.height / 2)}, deltaX: ${by.x}, deltaY: ${by.y}} sends that scroll as a trusted wheel; then call extension_screenshot again. This tool never scrolls the page itself`;
+}
+
+function partialFrameSentence(clip: CaptureClip, pageId: string): string {
+  const view = { width: Math.round(clip.whole.width / clip.scale), height: Math.round(clip.whole.height / clip.scale) };
+
+  return `The frame's box (${clip.width} x ${clip.height} at x ${clip.x}, y ${clip.y} in CSS pixels of the viewport of the page that holds it, ${clip.scale} pixels each) reaches past that page's ${view.width} x ${view.height} viewport, so the cut was clamped to ${clip.image.width} x ${clip.image.height} pixels and shows only the part of the frame in view: content missing from it may be missing from the picture, not from the frame. value.capture.clip records both sizes. ${scrollAdvice(pageId, clip, view)}.`;
+}
+
+function frameOutOfView(url: string, pageId: string, box: Clip, view: CssViewport, capture: PageFrameCapture): string {
+  return refuse(
+    "frame-out-of-view",
+    "E_SURFACE_NOT_CAPTURABLE",
+    `${url} is a frame whose box (${round2(box.width)} x ${round2(box.height)} at x ${round2(box.x)}, y ${round2(box.y)} in CSS pixels) lies wholly outside the ${round2(view.width)} x ${round2(view.height)} viewport of the page that holds it (targetId ${pageId}). A picture of that page shows only its viewport, so no image was made rather than one of an area the frame does not fill there.`,
+    `Scroll the frame into view: ${scrollAdvice(pageId, box, view)}.`,
+    { capture: { ...capture, box: { x: round2(box.x), y: round2(box.y), width: round2(box.width), height: round2(box.height) }, viewport: { width: round2(view.width), height: round2(view.height) } } },
+  );
+}
+
+/* @invariant A FRAME IN AN ORDINARY PAGE IS CUT OUT OF A WHOLE CAPTURE OF
+ * THAT PAGE'S VIEWPORT, NEVER CLIPPED BY THE BROWSER (ledger 1826). The
+ * frame owner's DOM.getBoxModel content quad is in CSS pixels of the page's
+ * viewport, scroll already applied (inspector_highlight.cc FrameQuadToViewport),
+ * while a Page.captureScreenshot clip is a document offset: the renderer
+ * translates by minus the clip's position plus the scroll offset
+ * (dev_tools_emulator.cc ApplyViewportOverride), so the box sent as a clip
+ * pictured the area scrollY above the frame, and a frame below the fold came
+ * back as a blank picture marked captured. No clip is sent; the page is
+ * captured as shown, which is also viewport-relative, and the box is cut out
+ * at the picture's pixels per CSS pixel: its width over innerWidth, read
+ * before the capture on its own connection, as both include the scrollbars;
+ * else over cssVisualViewport.clientWidth; else devicePixelRatio. A box
+ * partly outside the viewport is clamped and answered with
+ * value.capture.clip.partial and a warning; a box wholly outside it is
+ * refused as frame-out-of-view with the scroll that centers it, since this
+ * tool never scrolls a page. value.capture names the holding page, the cut,
+ * the step and the total. The box of a frame inside a scrolled frame is the
+ * same viewport rectangle, not clipped by the middle frame (to be checked
+ * headed). */
+async function capturePageFrame(port: number, url: string, frameId: string, pageId: string, timeoutMs: number): Promise<{ outcome: CaptureOutcome; capture: PageFrameCapture } | { refusal: string }> {
+  const started = outcomeClock.now();
+  const held = await readHolder(port, pageId, { expressions: [INNER_SIZE_EXPRESSION], frameId, boundMs: Math.min(timeoutMs, HOLDER_READ_MS) });
+  const readMs = outcomeClock.now() - started;
+  const box = held.clip;
+  if (!box) return { refusal: frameRefusal(url, `the page that holds it (targetId ${pageId}) did not say where the frame sits, so there is no area to picture`) };
+
+  const at = outcomeClock.now();
+  const outcome = await captureCdpTarget(port, pageId, {}, Math.max(timeoutMs - readMs, 1));
+  const steps: CaptureStep[] = [{ step: "capture", ms: outcomeClock.now() - at, outcome: stepOutcome(outcome) }];
+  const cut = outcome.ok ? cutPanel(outcome.png, box, { ...held, zoom: null, viewport: innerSizeOf(held.values[0]) ?? held.viewport }, null, PAGE_FRAME_WORDS) : null;
+  const capture: PageFrameCapture = { pageTargetId: pageId, readMs, steps, totalMs: outcomeClock.now() - started, ...(cut && "png" in cut ? { clip: cut.clip } : {}) };
+
+  if (cut && "why" in cut) return { refusal: cut.view ? frameOutOfView(url, pageId, box, cut.view, capture) : frameRefusal(url, cut.why, { capture }) };
+
+  return { outcome: cut && "png" in cut ? { ok: true, png: cut.png } : outcome, capture };
 }
 
 /* @invariant A DEVTOOLS CAPTURE IS A MEASURED LADDER INSIDE ONE BUDGET, NEVER

@@ -13,6 +13,7 @@ import vm from "node:vm";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { decodeRgb, encodeRgb } from "../lib/png-flat";
 import { readyContractPath } from "../lib/session-paths";
 import { rememberForeground } from "../lib/tab-foreground";
 import { readyContract } from "./fixtures/engine-answers";
@@ -394,5 +395,79 @@ describe("1648: extension_screenshot with context popup and no targetId says whe
     expect(result.value.renderedAs).toBe("tab");
     expect(warnings).toContain("This popup was rendered as a tab");
     expect(warnings).not.toContain(copy);
+  });
+});
+
+describe("1826: a frame in an ordinary page is cut out of a whole capture of that page's viewport, never clipped", () => {
+  const FRAME = { id: "FRAME", type: "iframe", url: "https://example.org/", parentId: PAGE.id };
+  const [GOLD, BLUE, WHITE, DARK] = [[250, 200, 0], [0, 120, 255], [255, 255, 255], [24, 24, 24]];
+  const VIEW = { width: 600, height: 400 };
+
+  function pixelAt(file: string, x: number, y: number): number[] {
+    const image = decodeRgb(fs.readFileSync(file))!;
+
+    return [...image.rgb.subarray((y * image.width + x) * 3, (y * image.width + x) * 3 + 3)];
+  }
+
+  function paint(box: number[], left: number, top: number, width: number, height: number): Buffer {
+    const rgb = Buffer.alloc(width * 2 * height * 2 * 3);
+    const [bx, by, bw, bh] = box as [number, number, number, number];
+
+    for (let i = 0; i < (rgb.length / 3); i++) {
+      const [x, y] = [left + (i % (width * 2)) / 2, top + Math.floor(i / (width * 2)) / 2];
+      const inFrame = x >= bx && y >= by && x < bx + bw && y < by + bh;
+      rgb.set(x < 0 || y < 0 || x >= VIEW.width || y >= VIEW.height ? DARK : !inFrame ? WHITE : x < bx + 1 || y < by + 1 ? GOLD : BLUE, i * 3);
+    }
+
+    return encodeRgb(width * 2, height * 2, rgb);
+  }
+
+  async function frameIn(box: number[], scrollY: number): Promise<{ shot: Record<string, any>; clips: unknown[] }> {
+    chrome = await startFakeChrome([PAGE, FRAME], (command) => {
+      const [x, y, w, h] = box as [number, number, number, number];
+      if (command.method === "Runtime.evaluate") return { result: { type: "object", value: command.params.expression === "devicePixelRatio" ? 2 : [VIEW.width, VIEW.height] } };
+      if (command.method === "DOM.getFrameOwner") return { backendNodeId: 33 };
+      if (command.method === "DOM.getBoxModel") return { model: { content: [x, y, x + w, y, x + w, y + h, x, y + h] } };
+      if (command.method !== "Page.captureScreenshot") return undefined;
+
+      const clip = command.params.clip as { x: number; y: number; width: number; height: number } | undefined;
+
+      return { data: (clip ? paint(box, clip.x, clip.y - scrollY, clip.width, clip.height) : paint(box, 0, 0, VIEW.width, VIEW.height)).toString("base64") };
+    });
+
+    vi.stubGlobal("fetch", onlyFakeChromeFetch(() => chrome!.port));
+    const file = readyContractPath(dir, "chrome");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(readyContract("dev", "chrome", { cdpPort: chrome.port, distPath: path.join(dir, "dist", "chrome") })));
+    const shot = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: FRAME.id, path: "shots/frame.png" }));
+
+    return { shot, clips: chrome.commands.filter((c) => c.method === "Page.captureScreenshot").map((c) => c.params.clip) };
+  }
+
+  it("cuts the frame in view on a scrolled page at its viewport box, row for row, and names the cut in value.capture", async () => {
+    const { shot, clips } = await frameIn([150, 100, 200, 150], 520);
+
+    expect([pixelAt(shot.value.path, 0, 0), pixelAt(shot.value.path, 2, 1), pixelAt(shot.value.path, 1, 2), pixelAt(shot.value.path, 2, 2), pixelAt(shot.value.path, 399, 299)]).toEqual([GOLD, GOLD, GOLD, BLUE, BLUE]);
+    expect(clips).toEqual([undefined]);
+    expect(shot).toMatchObject({ ok: true, status: "captured", value: { width: 400, height: 300, capture: { pageTargetId: PAGE.id, steps: [{ step: "capture", outcome: "captured" }] } } });
+    expect(shot.value.capture.clip).toEqual({ x: 150, y: 100, width: 200, height: 150, scale: 2, whole: { width: 1200, height: 800 }, at: { x: 300, y: 200 }, image: { width: 400, height: 300 } });
+    expect(shot.warnings.join(" ")).not.toMatch(/reaches past|clamped/);
+  });
+
+  it("clamps a frame partly below the viewport, marks it partial and names the scroll that centers it", async () => {
+    const { shot } = await frameIn([150, 330, 200, 150], 0);
+
+    expect(shot).toMatchObject({ ok: true, status: "captured", value: { width: 400, height: 140, capture: { clip: { at: { x: 300, y: 660 }, image: { width: 400, height: 140 }, partial: true } } } });
+    expect(shot.warnings.join(" ")).toContain("reaches past that page's 600 x 400 viewport, so the cut was clamped to 400 x 140 pixels");
+    expect(shot.warnings.join(" ")).toContain(`extension_eval {targetId: "${PAGE.id}", expression: "scrollBy(-50, 205)"}`);
+  });
+
+  it("refuses a frame wholly below the fold instead of answering a blank picture as captured", async () => {
+    const { shot } = await frameIn([150, 520, 200, 150], 0);
+
+    expect(shot).toMatchObject({ ok: false, status: "frame-out-of-view", error: { code: "E_SURFACE_NOT_CAPTURABLE" }, value: { capture: { pageTargetId: PAGE.id, box: { x: 150, y: 520, width: 200, height: 150 }, viewport: VIEW } } });
+    expect(shot.error.message).toContain("lies wholly outside the 600 x 400 viewport of the page that holds it (targetId PAGE1)");
+    expect(shot.hint).toContain('scrollBy(-50, 395)"}');
+    expect(shot.hint).toContain("This tool never scrolls the page itself");
   });
 });
