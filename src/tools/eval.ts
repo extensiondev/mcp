@@ -65,7 +65,8 @@ import {
   rdpPortMissingHint,
   CDP_PORT_MISSING_HINT,
 } from "../lib/cdp-port";
-import { rdpEvaluateInTab, rdpListTabs, type RdpTab } from "../lib/rdp";
+import { rdpEvaluateInTab, rdpListTabs, type RdpSettled, type RdpTab } from "../lib/rdp";
+import { evaluateInToolbarPopup, geckoSurfaceCopies, geckoTabCopiesNow, type GeckoSurfaceCopies } from "../lib/gecko-surface-copies";
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
 import { matchPatternCovers } from "../lib/match-patterns";
 import {
@@ -1075,16 +1076,26 @@ async function evaluateInGeckoTab(
     return rdpFailed(browser, resolved.port, err);
   }
 
+  return protocolAnswer(
+    outcome,
+    outcome.ok
+      ? [
+          `Evaluated in the tab showing ${outcome.tab.url || "an unknown url"}${outcome.tab.title ? ` ("${outcome.tab.title}")` : ""}.`,
+          seen && seen.matched > 1 ? manyTabsWarning(seen) : null,
+        ]
+      : [],
+    missing,
+  );
+}
+
+function protocolAnswer(outcome: RdpSettled, warnings: Array<string | null>, missing: string): string {
   if (outcome.ok) {
     return envelope({
       ok: true,
       command: schema.name,
       status: "evaluated",
       value: outcome.value === undefined ? null : outcome.value,
-      warnings: [
-        `Evaluated in the tab showing ${outcome.tab.url || "an unknown url"}${outcome.tab.title ? ` ("${outcome.tab.title}")` : ""}.`,
-        seen && seen.matched > 1 ? manyTabsWarning(seen) : null,
-      ],
+      warnings,
     });
   }
 
@@ -1899,8 +1910,12 @@ async function evaluateOnce(
   args: ActArgs & { expression: string; targetId?: string },
 ): Promise<string> {
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
-  const read = await readOpeningIfClosed(async () => withResultField(await evaluateRouted(args, browser), browser), surfaceOpening(schema.name, { ...args, browser }));
-  const raw = await viewClosedUnderEval(read, args, browser);
+  const ran: RanIn = { copies: await surfaceCopiesOf(args, browser), popupUrl: null };
+  const read = await readOpeningIfClosed(
+    async () => withResultField((await evaluateInOpenToolbarPopup(args, ran)) ?? (await evaluateRouted(args, browser)), browser),
+    surfaceOpening(schema.name, { ...args, browser }),
+  );
+  const raw = withDocumentRanIn(await viewClosedUnderEval(read, args, browser, ran), ran);
   const named = nameThrowingContext(raw, args.context ?? resolveDefaultEvalContext(args.projectPath, browser), browser);
 
   return safariContextRefusal(schema.name, named, browser, args.context, safariPageRoute(args.projectPath, browser)) ?? asEvaluated(named);
@@ -1925,7 +1940,25 @@ function openViewsExpression(context: string, document: string): string {
   return `${api}.getViews().filter((view) => { try { return view.location.pathname === ${JSON.stringify(`/${document.replace(/^\//, "")}`)}; } catch (error) { return false; } }).length`;
 }
 
-async function viewClosedUnderEval(raw: string, args: ActArgs & { expression: string; targetId?: string }, browser: string): Promise<string> {
+function closedUnderEval(what: string, evidence: string, ranIn?: Record<string, string>): string {
+  return envelope({
+    ok: true,
+    command: schema.name,
+    status: "evaluated",
+    value: { result: null, closed: true, ...(ranIn ? { ranIn } : {}) },
+    hint: `The ${what} closed while the expression ran (its console actor went away and ${evidence}), so no result came back: value.result is unknown, not the expression's value. Nothing is wrong with the session; no wait or restart is needed.`,
+  });
+}
+
+/* @invariant THE CLOSE IS READ FOR THE VIEW THE EXPRESSION RAN IN (ledger
+ * 1848). With a tab copy of the surface document open, the eval can run in
+ * the copy while the toolbar popup stays open, so a popup count of one says
+ * nothing about it. When the tab list read before the eval held copies, a
+ * copy gone from the list after the actor vanished is the close. An eval
+ * that ran in a tab copy because no popup was open is never answered closed
+ * by the popup count, which was zero before it ran.
+ */
+async function viewClosedUnderEval(raw: string, args: ActArgs & { expression: string; targetId?: string }, browser: string, ran: RanIn): Promise<string> {
   const context = args.context;
   if (!context || args.targetId || args.url || !isGeckoFamily(browser) || !EXTENSION_PAGE_CONTEXTS.includes(context)) return raw;
 
@@ -1935,18 +1968,102 @@ async function viewClosedUnderEval(raw: string, args: ActArgs & { expression: st
   const document = surfaceDocument(args.projectPath, browser, context);
   if (!document) return raw;
 
+  const view = context.replace("-", " ");
+  const copies = ran.copies;
+
+  if (copies && ran.popupUrl === null) {
+    const left = await geckoTabCopiesNow(copies);
+    const what = context === "popup" ? "tab copy of the popup document" : `tab showing the ${view} document`;
+    const url: Record<string, string> = copies.tabs.length === 1 ? { url: String(copies.tabs[0].url ?? "") } : {};
+
+    if (left !== null && left < copies.tabs.length) return closedUnderEval(what, "that tab is gone from the tab list", { kind: "tab", ...url });
+    if (context === "popup" && copies.popupViews === 0) return raw;
+  }
+
   const views = parseFrameObject(await engineEvalRun({ ...args, url: undefined, tab: undefined }, browser, "background")(openViewsExpression(context, document)));
   if (views?.ok !== true || views.value !== 0) return raw;
 
-  const view = context.replace("-", " ");
+  return closedUnderEval(view, `the extension's background counts no ${view} open`, ran.popupUrl ? { kind: "popup", url: ran.popupUrl } : undefined);
+}
 
-  return envelope({
-    ok: true,
-    command: schema.name,
-    status: "evaluated",
-    value: { result: null, closed: true },
-    hint: `The ${view} closed while the expression ran (its console actor went away and the extension's background counts no ${view} open), so no result came back: value.result is unknown, not the expression's value. Nothing is wrong with the session; no wait or restart is needed.`,
-  });
+type RanIn = { copies: GeckoSurfaceCopies | null; popupUrl: string | null };
+
+async function surfaceCopiesOf(args: ActArgs & { targetId?: string }, browser: string): Promise<GeckoSurfaceCopies | null> {
+  const context = args.context;
+  if (!context || args.targetId || args.url || !isGeckoFamily(browser) || !EXTENSION_PAGE_CONTEXTS.includes(context)) return null;
+
+  const document = surfaceDocument(args.projectPath, browser, context);
+
+  return document ? geckoSurfaceCopies(args.projectPath, browser, context, document) : null;
+}
+
+async function evaluateInOpenToolbarPopup(args: ActArgs & { expression: string }, ran: RanIn): Promise<string | null> {
+  const copies = ran.copies;
+  if (!copies || copies.context !== "popup" || !copies.popupViews || !isOneExpression(args.expression)) return null;
+
+  const routed = await evaluateInToolbarPopup(copies, protocolExpression(args.expression), args.timeout ?? 10_000);
+
+  if ("thrown" in routed) {
+    ran.popupUrl = routed.url;
+
+    return envelope({
+      ok: false,
+      command: schema.name,
+      status: "rdp-failed",
+      error: {
+        code: "E_RDP",
+        name: "RdpFailed",
+        message: `The Firefox debugger stopped answering while evaluating in the toolbar popup: ${routed.thrown}`,
+        retry: "after-read",
+      },
+      hint: "The expression may have run in part; read the popup's state before repeating it. extension_doctor says whether the browser is still up.",
+    });
+  }
+
+  if (!routed.outcome.ok && (routed.outcome.name === "TargetNotFound" || routed.outcome.name === "Unsupported")) return null;
+
+  ran.popupUrl = routed.url;
+
+  return protocolAnswer(routed.outcome, [], "No toolbar popup is open.");
+}
+
+function tabCopies(count: number, capital = false): string {
+  return count === 1 ? `${capital ? "A" : "a"} tab copy` : `${count} tab copies`;
+}
+
+function withDocumentRanIn(raw: string, ran: RanIn): string {
+  const copies = ran.copies;
+  if (!copies) return raw;
+
+  const frame = parseFrameObject(raw);
+  if (!frame || frame.value?.closed === true || (frame.ok !== true && frame.error?.code !== "E_EVAL")) return raw;
+
+  const count = copies.tabs.length;
+  const one = count === 1 ? String(copies.tabs[0].url ?? "") : null;
+
+  const named = (ranIn: Record<string, string>) => {
+    if (frame.ok === true && frame.value && typeof frame.value === "object") frame.value.ranIn = ranIn;
+  };
+
+  if (copies.context !== "popup") {
+    if (count < 2) return raw;
+
+    addWarning(frame, `${count} tabs show ${copies.document}; the engine evaluated in one of them and does not say which.`);
+  } else if (ran.popupUrl !== null) {
+    named({ kind: "popup", url: ran.popupUrl });
+    addWarning(frame, `${tabCopies(count, true)} of the popup document ${count === 1 ? "is" : "are"} also open; context: "popup" ran in the toolbar popup.`);
+  } else if (copies.popupViews === 0) {
+    named({ kind: "tab", ...(one ? { url: one } : {}) });
+    addWarning(frame, `No toolbar popup is open, so this ran in ${count === 1 ? "the tab copy" : `one of ${count} tab copies`} of the popup document; window.close() there closes that tab.`);
+  } else {
+    const shown = copies.popupViews
+      ? `The toolbar popup and ${tabCopies(count)} show ${copies.document}`
+      : `${tabCopies(count, true)} of ${copies.document} ${count === 1 ? "is" : "are"} open and the toolbar popup could not be counted`;
+
+    addWarning(frame, `${shown}; the engine evaluated in one of these documents and does not say which. Close the tab copy to evaluate in the toolbar popup.`);
+  }
+
+  return actFrameJson(frame);
 }
 
 /* @invariant ONE EVALUATION ANSWERS ONE SUCCESS STATUS, "evaluated",

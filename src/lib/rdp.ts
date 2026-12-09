@@ -609,6 +609,8 @@ export async function rdpEvaluateInAddon(
     select: (addons: RdpAddon[]) => RdpAddon | null | undefined;
     expression: string;
     timeoutMs?: number;
+    pick?: (frames: Array<Record<string, unknown>>, tabs: RdpTab[]) => string | undefined;
+    frameWaitMs?: number;
   },
 ): Promise<RdpSettled> {
   const timeoutMs = options.timeoutMs ?? 10_000;
@@ -619,8 +621,12 @@ export async function rdpEvaluateInAddon(
 
     if (!addon?.actor) return { ok: false, name: "TargetNotFound", message: "the browser lists no running add-on by that id" };
 
+    const pick = options.pick;
+    const tabs = pick ? (((await session.request("root", { type: "listTabs" }, timeoutMs)).tabs as RdpTab[]) ?? []) : [];
+
     return evaluateInWatchedFrame(session, String(addon.actor), {
-      pick: addonDocumentConsoleActor,
+      pick: pick ? (frames) => pick(frames, tabs) : addonDocumentConsoleActor,
+      frameWaitMs: options.frameWaitMs,
       expression: options.expression,
       timeoutMs,
       noWatcher: "this Firefox build exposes no watcher actor for an add-on",
@@ -642,6 +648,7 @@ async function evaluateInWatchedFrame(
   descriptorActor: string,
   options: {
     pick: (frames: Array<Record<string, unknown>>) => string | undefined;
+    frameWaitMs?: number;
     expression: string;
     timeoutMs: number;
     noWatcher: string;
@@ -674,7 +681,7 @@ async function evaluateInWatchedFrame(
       timeoutMs,
     );
 
-    const frameDeadline = Date.now() + Math.min(timeoutMs, RDP_FRAME_WAIT_MS);
+    const frameDeadline = Date.now() + Math.min(timeoutMs, options.frameWaitMs ?? RDP_FRAME_WAIT_MS);
     let consoleActor = options.pick(frames);
 
     while (!consoleActor && Date.now() < frameDeadline) {

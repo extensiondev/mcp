@@ -54,6 +54,7 @@ vi.mock("../lib/rdp", async (importOriginal) => {
 
   return {
     ...actual,
+    rdpListTabs: async () => openTabs,
     rdpEvaluateInTab: async (
       port: number,
       options: { select: (tabs: RdpTab[]) => RdpTab | null | undefined; expression: string },

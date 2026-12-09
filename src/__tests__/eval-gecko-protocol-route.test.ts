@@ -49,12 +49,30 @@ const rdpCalls: RdpCall[] = [];
 let openTabs: RdpTab[] = [];
 let rdpAnswer: (picked: RdpTab) => unknown = () => ({ ok: true, value: "over-protocol" });
 let listRefused = false;
+let popupViews: number | null = null;
+let addonFrames: Array<Record<string, unknown>> = [];
+let addonAnswer: (consoleActor: string) => unknown = () => ({ ok: true, value: "in-addon-frame" });
+const addonCalls: Array<{ expression: string; consoleActor: string | undefined }> = [];
 
 vi.mock("../lib/rdp", async (importOriginal) => {
   const actual = await importOriginal<typeof RdpModule>();
 
   return {
     ...actual,
+    rdpEvaluateInParentProcess: async () =>
+      popupViews === null
+        ? { ok: false, name: "Unsupported", message: "no parent process" }
+        : { ok: true, value: { outcome: "counted", count: popupViews } },
+    rdpEvaluateInAddon: async (
+      _port: number,
+      options: { expression: string; pick?: (frames: Array<Record<string, unknown>>, tabs: RdpTab[]) => string | undefined },
+    ) => {
+      const consoleActor = options.pick?.(addonFrames, openTabs);
+      addonCalls.push({ expression: options.expression, consoleActor });
+      if (!consoleActor) return { ok: false, name: "TargetNotFound", message: "no frame" };
+
+      return addonAnswer(consoleActor);
+    },
     rdpListTabs: async () => {
       if (listRefused) throw new Error("connect ECONNREFUSED 127.0.0.1:9222");
 
@@ -138,6 +156,10 @@ afterEach(() => {
   rdpPort = 9222;
   rdpAnswer = () => ({ ok: true, value: "over-protocol" });
   listRefused = false;
+  popupViews = null;
+  addonFrames = [];
+  addonAnswer = () => ({ ok: true, value: "in-addon-frame" });
+  addonCalls.length = 0;
   respond = () => value(1);
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
@@ -783,6 +805,101 @@ describe("1846: a Firefox view that closes under its own eval", () => {
 
     calls.length = 0;
     expect(JSON.parse(await closing("watcher16", 0)).error.code).toBe("E_CONTROL_UNAVAILABLE");
+    expect(calls.map((call) => contextOf(call.cli))).toEqual(["popup"]);
+  });
+});
+
+describe("1849 and 1848: a Firefox toolbar popup open beside a tab copy of its document", () => {
+  const POPUP_URL = `${BASE}action/index.html`;
+  const tabCopy = { actor: "tab1", url: POPUP_URL, title: "Popup", browsingContextID: 11 } as RdpTab;
+  const frames = [
+    { url: POPUP_URL, consoleActor: "consoleActor37", browsingContextID: 11 },
+    { url: POPUP_URL, consoleActor: "consoleActor52", browsingContextID: 40 },
+  ];
+  const actorGone = (actor: string) =>
+    envelope({
+      ok: false,
+      command: "extension_eval",
+      status: "failed",
+      error: { code: "E_CONTROL_UNAVAILABLE", name: "Unavailable", message: `No such actor for ID: server1.conn5.watcher16.process2//${actor}`, engine: "firefox" },
+    });
+  const run = (expression: string) =>
+    evalTool.handler({ projectPath: project(MV3), browser: "firefox", context: "popup", expression }).then((raw) => JSON.parse(raw));
+
+  it("evaluates in the toolbar popup, not the tab copy, and names the document it ran in", async () => {
+    openTabs = [tabCopy];
+    popupViews = 1;
+    addonFrames = frames;
+    addonAnswer = (consoleActor) => ({ ok: true, value: { ranInActor: consoleActor } });
+
+    const result = await run("browser.extension.getViews({ type: 'popup' }).includes(window)");
+
+    expect(result.ok).toBe(true);
+    expect(result.value.result).toEqual({ ranInActor: "consoleActor52" });
+    expect(result.value.ranIn).toEqual({ kind: "popup", url: POPUP_URL });
+    expect(result.warnings.join(" ")).toContain('A tab copy of the popup document is also open; context: "popup" ran in the toolbar popup.');
+    expect(calls).toHaveLength(0);
+  });
+
+  it("names the tab copy when no toolbar popup is open, and says so", async () => {
+    openTabs = [tabCopy];
+    popupViews = 0;
+    respond = () => value({ isTabView: true });
+
+    const result = await run("1");
+
+    expect(result.value.ranIn).toEqual({ kind: "tab", url: POPUP_URL });
+    expect(result.warnings.join(" ")).toContain("No toolbar popup is open, so this ran in the tab copy of the popup document");
+    expect(addonCalls).toHaveLength(0);
+  });
+
+  it("answers that the tab copy closed when its window.close() ran there while the toolbar popup stays counted", async () => {
+    openTabs = [tabCopy];
+    popupViews = 1;
+    addonFrames = [{ ...frames[0] }, { ...frames[1], browsingContextID: 11 }];
+
+    respond = (call) => {
+      if (contextOf(call.cli) === "background") return value(1);
+
+      openTabs = [];
+
+      return actorGone("consoleActor37");
+    };
+
+    const result = await run("window.close()");
+
+    expect(result.ok).toBe(true);
+    expect(result.value).toEqual({ result: null, closed: true, ranIn: { kind: "tab", url: POPUP_URL } });
+    expect(result.hint).toContain("The tab copy of the popup document closed while the expression ran");
+    expect(JSON.stringify(result)).not.toMatch(/extension_wait|extension_doctor|E_CONTROL_UNAVAILABLE/);
+  });
+
+  it("answers that the toolbar popup closed when window.close() ran there and the tab copy stays open", async () => {
+    openTabs = [tabCopy];
+    popupViews = 1;
+    addonFrames = frames;
+
+    addonAnswer = () => {
+      throw new Error("RDP actor error: noSuchActor (No such actor for ID: server1.conn5.watcher16.process2//consoleActor52)");
+    };
+
+    respond = () => value(0);
+
+    const result = await run("window.close()");
+
+    expect(result.value).toEqual({ result: null, closed: true, ranIn: { kind: "popup", url: POPUP_URL } });
+    expect(result.hint).toContain("The popup closed while the expression ran");
+    expect(calls.map((call) => contextOf(call.cli))).toEqual(["background"]);
+  });
+
+  it("keeps the engine's refusal while the tab copy is still listed, and never reads the popup count for a tab copy", async () => {
+    openTabs = [tabCopy];
+    popupViews = 0;
+    respond = () => actorGone("consoleActor37");
+
+    const result = await run("window.close()");
+
+    expect(result.error.code).toBe("E_CONTROL_UNAVAILABLE");
     expect(calls.map((call) => contextOf(call.cli))).toEqual(["popup"]);
   });
 });

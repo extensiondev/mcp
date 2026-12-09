@@ -109,7 +109,7 @@ export async function replayToolbarClick(
 export const POPUP_VIEW_WAIT_MS = 1_000;
 const POPUP_VIEW_POLL_MS = 100;
 
-function popupViewCountExpression(identity: GeckoAddonIdentity): string {
+function popupViewCountExpression(identity: GeckoAddonIdentity, waitMs: number): string {
   return `(async () => {
   const policy = ${addonPolicyExpression(identity)};
   const extension = policy && policy.extension;
@@ -119,7 +119,7 @@ function popupViewCountExpression(identity: GeckoAddonIdentity): string {
   const { setTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
   const count = () => [...views].filter((view) => view && view.viewType === "popup" && !view.unloaded).length;
   let seen = count();
-  for (let waited = 0; seen === 0 && waited < ${POPUP_VIEW_WAIT_MS}; waited += ${POPUP_VIEW_POLL_MS}) {
+  for (let waited = 0; seen === 0 && waited < ${waitMs}; waited += ${POPUP_VIEW_POLL_MS}) {
     await new Promise((resolve) => setTimeout(resolve, ${POPUP_VIEW_POLL_MS}));
     seen = count();
   }
@@ -150,9 +150,17 @@ export async function geckoPopupViewCount(
   const identity = await geckoAddonIdentity(projectPath, browser, timeout);
   if (!identity) return { unread: ADDON_UNNAMED };
 
+  return geckoPopupViewsAt(resolved.port, identity);
+}
+
+export async function geckoPopupViewsAt(
+  port: number,
+  identity: GeckoAddonIdentity,
+  waitMs = POPUP_VIEW_WAIT_MS,
+): Promise<{ count: number } | { unread: string }> {
   try {
-    const outcome = await rdpEvaluateInParentProcess(resolved.port, {
-      expression: popupViewCountExpression(identity),
+    const outcome = await rdpEvaluateInParentProcess(port, {
+      expression: popupViewCountExpression(identity, waitMs),
       timeoutMs: 5_000,
     });
 
@@ -164,7 +172,7 @@ export async function geckoPopupViewCount(
 
     return { unread: POPUP_COUNT_REASONS[String(value.outcome)] ?? `the browser answered ${JSON.stringify(outcome.value)}` };
   } catch (err) {
-    return { unread: `the debugger port ${resolved.port} did not answer (${err instanceof Error ? err.message : String(err)})` };
+    return { unread: `the debugger port ${port} did not answer (${err instanceof Error ? err.message : String(err)})` };
   }
 }
 
