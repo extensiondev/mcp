@@ -749,3 +749,40 @@ describe("the refusals that stay refusals read true", () => {
     expect(result.error.code).toBe("E_CONTROL_UNAVAILABLE");
   });
 });
+
+describe("1846: a Firefox view that closes under its own eval", () => {
+  const actorGone = (actor: string) =>
+    envelope({
+      ok: false,
+      command: "extension_eval",
+      status: "failed",
+      error: { code: "E_CONTROL_UNAVAILABLE", name: "Unavailable", message: `No such actor for ID: server1.conn9.watcher16.process2//${actor}`, engine: "firefox" },
+    });
+
+  const closing = (actor: string, popups: number) => {
+    respond = (call) => (contextOf(call.cli) === "background" ? value(popups) : actorGone(actor));
+
+    return evalTool.handler({ projectPath: project(MV3), browser: "firefox", context: "popup", expression: "window.close()" });
+  };
+
+  it("answers that the popup closed when its console actor is gone and the background counts no popup", async () => {
+    const result = JSON.parse(await closing("consoleActor37", 0));
+
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe("evaluated");
+    expect(result.value.closed).toBe(true);
+    expect(result.value.result).toBeNull();
+    expect(result.hint).toContain("The popup closed while the expression ran");
+    expect(JSON.stringify(result)).not.toMatch(/extension_wait|extension_doctor|E_CONTROL_UNAVAILABLE/);
+    expect(calls.map((call) => contextOf(call.cli))).toEqual(["popup", "background"]);
+    expect(calls[1].expression).toContain('getViews({ type: "popup" })');
+  });
+
+  it("keeps E_CONTROL_UNAVAILABLE while the popup is still counted, or when another actor is the one gone", async () => {
+    expect(JSON.parse(await closing("consoleActor37", 1)).error.code).toBe("E_CONTROL_UNAVAILABLE");
+
+    calls.length = 0;
+    expect(JSON.parse(await closing("watcher16", 0)).error.code).toBe("E_CONTROL_UNAVAILABLE");
+    expect(calls.map((call) => contextOf(call.cli))).toEqual(["popup"]);
+  });
+});

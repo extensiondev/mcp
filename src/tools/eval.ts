@@ -1899,10 +1899,54 @@ async function evaluateOnce(
   args: ActArgs & { expression: string; targetId?: string },
 ): Promise<string> {
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
-  const raw = await readOpeningIfClosed(async () => withResultField(await evaluateRouted(args, browser), browser), surfaceOpening(schema.name, { ...args, browser }));
+  const read = await readOpeningIfClosed(async () => withResultField(await evaluateRouted(args, browser), browser), surfaceOpening(schema.name, { ...args, browser }));
+  const raw = await viewClosedUnderEval(read, args, browser);
   const named = nameThrowingContext(raw, args.context ?? resolveDefaultEvalContext(args.projectPath, browser), browser);
 
   return safariContextRefusal(schema.name, named, browser, args.context, safariPageRoute(args.projectPath, browser)) ?? asEvaluated(named);
+}
+
+/* @invariant A VIEW THAT CLOSES UNDER ITS OWN EVAL IS NOT A DOWN CONTROL
+ * CHANNEL. On Firefox, a popup that ran window.close() took its console
+ * actor with it, and the engine's "No such actor for ID: ...consoleActor37"
+ * came back as E_CONTROL_UNAVAILABLE with a hint to wait and run the doctor,
+ * while the channel was up the whole time (ledger 1846). When the actor gone
+ * is the evaluated view's own console or target actor and the extension's
+ * background, asked once, counts no such view open, the eval answers that the
+ * view closed and no result came back. Any other missing actor, a failed
+ * count or a view still counted keeps the engine's answer.
+ */
+const OWN_ACTOR_GONE = /\bNo such actor for ID: ?\S*?\b(?:consoleActor|windowGlobalTarget|frameTarget|browsingContextTarget)\d+\b/;
+
+function openViewsExpression(context: string, document: string): string {
+  const api = "(globalThis.browser || globalThis.chrome).extension";
+  if (context === "popup") return `${api}.getViews({ type: "popup" }).length`;
+
+  return `${api}.getViews().filter((view) => { try { return view.location.pathname === ${JSON.stringify(`/${document.replace(/^\//, "")}`)}; } catch (error) { return false; } }).length`;
+}
+
+async function viewClosedUnderEval(raw: string, args: ActArgs & { expression: string; targetId?: string }, browser: string): Promise<string> {
+  const context = args.context;
+  if (!context || args.targetId || args.url || !isGeckoFamily(browser) || !EXTENSION_PAGE_CONTEXTS.includes(context)) return raw;
+
+  const frame = parseFrameObject(raw);
+  if (frame?.ok !== false || !OWN_ACTOR_GONE.test(String(frame.error?.message ?? ""))) return raw;
+
+  const document = surfaceDocument(args.projectPath, browser, context);
+  if (!document) return raw;
+
+  const views = parseFrameObject(await engineEvalRun({ ...args, url: undefined, tab: undefined }, browser, "background")(openViewsExpression(context, document)));
+  if (views?.ok !== true || views.value !== 0) return raw;
+
+  const view = context.replace("-", " ");
+
+  return envelope({
+    ok: true,
+    command: schema.name,
+    status: "evaluated",
+    value: { result: null, closed: true },
+    hint: `The ${view} closed while the expression ran (its console actor went away and the extension's background counts no ${view} open), so no result came back: value.result is unknown, not the expression's value. Nothing is wrong with the session; no wait or restart is needed.`,
+  });
 }
 
 /* @invariant ONE EVALUATION ANSWERS ONE SUCCESS STATUS, "evaluated",
