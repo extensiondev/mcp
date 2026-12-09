@@ -363,6 +363,17 @@ describe("1555: extension_network_read records every request with no rule live",
     expect(frame.hint).toContain("extension_dev on chrome, chromium or edge");
     expect((await call({ action: "list" })).hint).toContain("extension_network_stub {action");
   });
+
+  it("1878: no description says Firefox is refused while list and clear answer there", async () => {
+    const { TOOL_TWINS } = await import("../lib/tool-twins");
+    const { schema } = await import("../tools/network");
+    const described = (name: string) => TOOL_TWINS.find((twin) => twin.name === name)!.description;
+
+    expect((await call({ action: "clear", browser: "firefox" })).ok).toBe(true);
+    expect(schema.description).toContain("Firefox: list, clear only.");
+    expect(described("extension_network_read")).toContain("Firefox: list only.");
+    expect(described("extension_network_stub")).toContain("add: Chromium only.");
+  });
 });
 
 describe("1556: a rule can slow a request, pass it through, or fail it with no response", () => {

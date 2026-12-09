@@ -72,7 +72,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Read network requests",
     annotations: reads(),
-    description: "Read a Chromium session's requests (status, type, timing) or its stub rules. Answers the requests seen; extension_network_stub adds rules. Firefox is refused.",
+    description: "Read a Chromium session's requests (status, type, timing) or its stub rules. Answers the requests seen; extension_network_stub adds rules. Firefox: list only.",
     params: { action: { description: "list: the rules; requests: the requests seen." }, url: { description: "requests: only URLs containing this." } },
   },
   {
@@ -83,7 +83,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Stub or fail network requests",
     annotations: writes({ destructiveHint: true }),
-    description: "Stub, delay or fail requests in a Chromium session, or clear the rules. Answers the rules in force; extension_network_read lists requests. Firefox is refused.",
+    description: "Stub, delay or fail requests in a Chromium session, or clear the rules. Answers the rules in force; extension_network_read lists requests. add: Chromium only.",
     params: { action: { description: "add: install a rule; clear: one rule by ruleId, or all with confirm." } },
   },
   {

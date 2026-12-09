@@ -32,7 +32,7 @@ import { ambiguousSessionRefusal, resolveSessionBrowser } from "../lib/session-b
 export const schema = {
   name: "extension_network",
   description:
-    "Stub, slow or fail network requests in a Chromium session, list or clear the rules, or read the requests seen. Answers the rules and requests with status and timing. Rules last until extension_stop. Firefox is refused.",
+    "Stub, slow or fail requests in a Chromium session, list or clear the rules, or read the requests seen. Answers the rules and requests with status and timing. Rules last until extension_stop. Firefox: list, clear only.",
   inputSchema: {
     type: "object" as const,
     properties: {

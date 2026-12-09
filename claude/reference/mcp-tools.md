@@ -383,7 +383,7 @@ Validate manifest.json against each browser: per-browser errors, permissions the
 
 ## extension_network_read
 
-Read a Chromium session's requests (status, type, timing) or its stub rules. Answers the requests seen; extension_network_stub adds rules. Firefox is refused.
+Read a Chromium session's requests (status, type, timing) or its stub rules. Answers the requests seen; extension_network_stub adds rules. Firefox: list only.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -395,7 +395,7 @@ Read a Chromium session's requests (status, type, timing) or its stub rules. Ans
 
 ## extension_network_stub
 
-Stub, delay or fail requests in a Chromium session, or clear the rules. Answers the rules in force; extension_network_read lists requests. Firefox is refused.
+Stub, delay or fail requests in a Chromium session, or clear the rules. Answers the rules in force; extension_network_read lists requests. add: Chromium only.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
