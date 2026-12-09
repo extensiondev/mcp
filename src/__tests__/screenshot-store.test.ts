@@ -344,7 +344,7 @@ function pixelAt(file: string, x: number, y: number): number[] {
   return [image.rgb[at]!, image.rgb[at + 1]!, image.rgb[at + 2]!];
 }
 
-async function popupSession(kind: "popup-window" | "tab"): Promise<void> {
+async function popupSession(kind: "popup-window" | "tab", box = { width: 250, height: 130 }): Promise<void> {
   let metrics: { width: number; height: number; deviceScaleFactor: number } | null = null;
 
   chrome = await startFakeChrome([PAGE, POPUP], (command: FakeCommand) => {
@@ -373,7 +373,7 @@ async function popupSession(kind: "popup-window" | "tab"): Promise<void> {
       const png = popup
         ? kind === "popup-window"
           ? boxPng(500, 260, GREEN)
-          : boxPng((metrics?.width ?? 640) * scale, (metrics?.height ?? 480) * scale, DARK, { width: 250 * scale, height: 130 * scale, color: GREEN })
+          : boxPng((metrics?.width ?? 640) * scale, (metrics?.height ?? 480) * scale, DARK, { width: box.width * scale, height: box.height * scale, color: GREEN })
         : boxPng((metrics?.width ?? 640) * scale, (metrics?.height ?? 480) * scale, WHITE);
 
       return { data: png.toString("base64") };
@@ -430,15 +430,26 @@ describe("1711: extension_screenshot store on a popup-only extension makes the f
     expect(pixelAt(out.value.path, 1280 - 8 - 1 - 125, 8 + 1 + 65)).toEqual(GREEN);
   });
 
-  it("does not report a popup tab copy filling a twentieth of the frame as clearing the row, and names the route that does", async () => {
+  it("1863: writes no file for a frame the extension fills under a tenth of, keeps a person's file, and names each size and the route", async () => {
     await popupSession("tab");
+    fs.mkdirSync(path.join(dir, "store", "screenshots", "chrome"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "store", "screenshots", "chrome", "01.png"), "mine");
 
-    const out = await run({ projectPath: dir, browser: "chrome", targetId: POPUP.id, store: "chrome" });
+    const { result, images } = await collectAnswerImages(() => screenshot.handler({ projectPath: dir, browser: "chrome", targetId: POPUP.id, store: "all" }));
+    const out = JSON.parse(result);
 
-    expect(out.ok).toBe(true);
-    expect(out.value.files[0]).toMatchObject({ store: "chrome", clears: false, fill: 0.032 });
-    expect(out.hint).toContain("does not clear the screenshot row of the Chrome Web Store: the extension fills 3.2% of the frame (a 250x130 box in 1280x800)");
-    expect(out.warnings.join("\n")).toContain('call extension_screenshot {context: "popup", url: "<that page>", store}');
+    expect(out).toMatchObject({ ok: false, status: "not-written", error: { code: "E_SURFACE_NOT_CAPTURABLE", message: expect.stringContaining("Nothing was written for the Chrome Web Store, Edge Add-ons and Firefox Add-ons (1280 x 800 pixels): the extension fills 3.2% of the frame (a 250x130 box in 1280x800)") }, value: { files: [] }, hint: expect.stringContaining('call extension_screenshot {context: "popup", url: "<that page>", store}') });
+    expect(out.value.notWritten.map((s: { store: string; fill: number }) => [s.store, s.fill])).toEqual([["chrome", 0.032], ["edge", 0.032], ["firefox", 0.032], ["safari", 0.025]]);
+    expect([images.length, fs.readdirSync(path.join(dir, "store", "screenshots")), fs.readFileSync(path.join(dir, "store", "screenshots", "chrome", "01.png"), "utf8")]).toEqual([2, ["chrome"], "mine"]);
+  });
+
+  it("1863: writes only the sizes that clear the fill check and names the one it did not write", async () => {
+    await popupSession("tab", { width: 360, height: 300 });
+
+    const out = await run({ projectPath: dir, browser: "chrome", targetId: POPUP.id, store: "all" });
+
+    expect(out).toMatchObject({ ok: true, value: { notWritten: [{ store: "safari", clears: false, fill: 0.083 }] }, hint: expect.stringContaining("Nothing was written for the App Store (2880 x 1800 pixels): the extension fills 8.3% of the frame") });
+    expect([out.value.files.map((f: { store: string; clears: boolean }) => [f.store, f.clears]), fs.readdirSync(path.join(dir, "store", "screenshots"))]).toEqual([[["chrome", true], ["edge", true], ["firefox", true]], ["chrome", "edge", "firefox"]]);
   });
 });
 

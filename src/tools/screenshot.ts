@@ -80,6 +80,7 @@ import {
   otherEngineNotes,
   PRESET_SENTENCE,
   STORE_CHOICES,
+  STORE_SCREENSHOTS_DIR,
   storeScreenshotsFolder,
   type CaptureFamily,
   type StoreChoice,
@@ -899,12 +900,37 @@ const storeName = (store: ListingStore): string => STORE_SCREENSHOT_SPECS[store]
 const pixels = (file: StoreFile): string => `${file.path} (${file.width} x ${file.height} pixels)`;
 
 const notClearing = (file: StoreFile): string =>
-  file.fill !== undefined
-    ? `${file.path} does not clear the screenshot row of ${storeName(file.store)}: ${file.reason}`
-    : `${file.path} does not clear the screenshot row of ${storeName(file.store)}: ${file.reason}. ${storeSizeSentence(file.store).replace(/\.$/, "")}`;
+  `${file.path} does not clear the screenshot row of ${storeName(file.store)}: ${file.reason}. ${storeSizeSentence(file.store).replace(/\.$/, "")}`;
 
 const POPUP_STORE_ROUTE =
   'For a popup, open the real popup on the page it acts on (extension_open {url, foreground: true}, then extension_open {surface: "popup", toolbarClick: true}) and call extension_screenshot {context: "popup", url: "<that page>", store}: the popup is drawn over the page at the store\'s size.';
+
+const SIDE_PANEL_STORE_ROUTE =
+  'A side panel is captured as a whole tab at the store\'s size, and this tool cannot draw it docked beside a page; for the listing, open a page the extension acts on (extension_open {url}) and call extension_screenshot {url: "<that page>", store}.';
+
+const thinStoreRoute = (context: string, popupDocument: boolean): string =>
+  popupDocument ? POPUP_STORE_ROUTE : context === "side-panel" ? SIDE_PANEL_STORE_ROUTE : "Capture a view where the extension fills the frame, or a page it acts on, for the listing.";
+
+type UnwrittenSize = Omit<StoreFile, "path">;
+
+function notWrittenSentence(sizes: UnwrittenSize[]): string {
+  const groups = new Map<string, UnwrittenSize[]>();
+
+  for (const size of sizes) {
+    const key = `${size.width}x${size.height} ${size.reason}`;
+
+    groups.set(key, [...(groups.get(key) ?? []), size]);
+  }
+
+  return [...groups.values()]
+    .map((group) => {
+      const names = group.map((size) => storeName(size.store));
+      const named = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+
+      return `Nothing was written for ${named} (${group[0]!.width} x ${group[0]!.height} pixels): ${group[0]!.reason}.`;
+    })
+    .join(" ");
+}
 
 function underFilled(fill: FrameFill, frame: { width: number; height: number }): string {
   const share = Math.round(fill.fraction * 1000) / 10;
@@ -938,6 +964,15 @@ function storeFilesSentence(files: StoreFile[]): string {
  * Safari answered, rather than filed silently as a listing screenshot the
  * store would refuse (the Rebeccat walk made its 2880x1800 files by hand).
  */
+/* @invariant A STORE SIZE UNDER MIN_STORE_FILL WRITES NO FILE (ledger
+ * 1863). sync-listing sends every .png under store/screenshots/<store>/ on
+ * its own, and a side panel laid out as a 1280x800 tab filled 3.9% of the
+ * frame yet was filed there as 01.png for four stores. Such a size is named
+ * in value.notWritten with its reason, its picture stays inline in the
+ * answer, and a call that writes no size answers ok:false with the one route
+ * that makes a picture a listing can use. Files already there are never
+ * touched.
+ */
 async function capturedForStores(
   args: Args,
   browser: string,
@@ -953,6 +988,7 @@ async function capturedForStores(
   const choice = args.store as StoreChoice;
   const plan = capturePlan(choice, family);
   const files: StoreFile[] = [];
+  const notWritten: UnwrittenSize[] = [];
   const notes: Array<string | null> = [...warnings];
   let inline = true;
 
@@ -978,20 +1014,38 @@ async function capturedForStores(
 
     if (!attachAnswerImage(flat.png)) {
       inline = false;
-      notes.push(`The ${shot.stores.join(", ")} picture is ${formatBytes(flat.png.length)}, over the 2.75 MB ceiling for an image carried in the answer, so only its path is answered; open it with your image reader to look at it.`);
+      notes.push(`The ${shot.stores.join(", ")} picture is ${formatBytes(flat.png.length)}, over the 2.75 MB ceiling for an image carried in the answer, ${thin ? "and it was not written" : "so only its path is answered; open it with your image reader to look at it"}.`);
     }
 
     for (const store of shot.stores) {
+      if (thin) {
+        notWritten.push({ store, width: flat.width, height: flat.height, ...thin });
+        continue;
+      }
+
       const file = choice === "all" || !args.path ? nextStoreScreenshotPath(args.projectPath, store) : null;
       const written = file ? writeStoreFile(file, flat.png) : writeScreenshot(args.projectPath, browser, context, flat.png, args.path);
       if (!written.ok) return refuse("bad-request", "E_BAD_REQUEST", written.message, written.hint);
 
-      const row = clearsStoreRow(store, flat.width, flat.height, alpha);
-      files.push({ store, path: written.file, width: flat.width, height: flat.height, ...(thin && row.clears ? thin : row) });
+      files.push({ store, path: written.file, width: flat.width, height: flat.height, ...clearsStoreRow(store, flat.width, flat.height, alpha) });
     }
   }
 
-  if (files.some((file) => file.fill !== undefined)) notes.push(options.popupDocument ? POPUP_STORE_ROUTE : "Capture a view where the extension fills the frame, or a page it acts on, for the listing.");
+  const route = notWritten.length ? thinStoreRoute(context, options.popupDocument) : null;
+
+  if (!files.length && route) {
+    return envelope({
+      ok: false,
+      command: COMMAND,
+      status: "not-written",
+      error: { code: "E_SURFACE_NOT_CAPTURABLE", message: `${notWrittenSentence(notWritten)} A picture that does not clear its store's screenshot row is not left under ${STORE_SCREENSHOTS_DIR}/, where sync-listing picks pictures up on its own.` },
+      value: { browser, context, url, ...(targetId ? { targetId } : {}), store: choice, files, notWritten, inline, transport },
+      warnings: notes,
+      hint: inline ? `${route} The picture is attached to this answer to look at.` : route,
+    });
+  }
+
+  if (route) notes.push(route);
 
   if (plan.skipped.length) {
     notes.push(`Only the safari file was written: Safari's WebDriver captures its own window at the display's pixel ratio, so ${plan.skipped.join(", ")} were skipped; capture chrome and edge on a Chromium dev session and firefox on a Firefox one.`);
@@ -1005,7 +1059,7 @@ async function capturedForStores(
     choice === "all"
       ? `One call per view; extension_submit action:"sync-listing" browsers:[${stores.map((store) => `"${store}"`).join(", ")}] picks each store's files up from store/screenshots/<store>/.`
       : `One call per view; extension_submit action:"sync-listing" browsers:["${choice}"] picks the files up from ${storeScreenshotsFolder(choice)}/.`;
-  const hint = `${storeFilesSentence(files)} ${door}`;
+  const hint = `${storeFilesSentence(files)}${notWritten.length ? ` ${notWrittenSentence(notWritten)}` : ""} ${door}`;
 
   return envelope({
     ok: true,
@@ -1019,6 +1073,7 @@ async function capturedForStores(
       store: choice,
       ...(single ? { path: single.path, width: single.width, height: single.height } : {}),
       files,
+      ...(notWritten.length ? { notWritten } : {}),
       inline,
       transport,
     },

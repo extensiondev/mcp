@@ -441,19 +441,18 @@ describe("extension_screenshot on Safari captures web pages over WebDriver only"
 });
 
 describe("extension_screenshot store captures at the store's preset as a 24-bit PNG under store/screenshots", () => {
-  it("renders the popup at 1280x800 at 1x, flattens the alpha channel, files it as store/screenshots/chrome/01.png and names the sync-listing pickup", async () => {
-    const { dir, chrome } = await chromeSession((extensionId) => [{ id: "P1", type: "page", url: `chrome-extension://${extensionId}/action/index.html` }]);
+  it("renders a page at 1280x800 at 1x, flattens the alpha channel, files it as store/screenshots/chrome/01.png and names the sync-listing pickup", async () => {
+    const { dir, chrome } = await chromeSession(() => [{ id: "W1", type: "page", url: "https://example.com/" }]);
     chrome.alpha = true;
 
-    const out = await run({ projectPath: dir, browser: "chrome", context: "popup", store: "chrome" });
+    const out = await run({ projectPath: dir, browser: "chrome", url: "example.com", store: "chrome" });
 
     expect(out.ok).toBe(true);
     expect(chrome.overrides[0]).toMatchObject({ width: 1280, height: 800, deviceScaleFactor: 1 });
     expect(out.value.path).toBe(path.join(dir, "store", "screenshots", "chrome", "01.png"));
     expect(pngSize(out.value.path)).toEqual({ width: 1280, height: 800 });
     expect(fs.readFileSync(out.value.path)[25]).toBe(2);
-    expect(out.value.files).toEqual([{ store: "chrome", path: out.value.path, width: 1280, height: 800, clears: false, fill: 0, reason: expect.stringContaining("the extension fills 0% of the frame") }]);
-    expect(out.warnings.join("\n")).toContain('call extension_screenshot {context: "popup", url: "<that page>", store}');
+    expect(out.value.files).toEqual([{ store: "chrome", path: out.value.path, width: 1280, height: 800, clears: true }]);
     expect(out.hint).toContain('extension_submit action:"sync-listing" browsers:["chrome"] picks the files up from store/screenshots/chrome/');
   });
 
