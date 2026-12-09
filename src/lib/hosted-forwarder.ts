@@ -257,7 +257,7 @@ async function buildFirstAnswer(call: LaneCall, args: Args, shown: Args, remembe
   const first = staleBuildClause(row?.packageBuild);
   if (!first) return null;
 
-  const step = guidedWindowStep(store, { project, first });
+  const step = guidedWindowStep(store, { project, first, visibility: value.visibility });
   const kept = Object.fromEntries(Object.entries(value).filter(([key]) => !["opened", "openedNote", "openPages", "nextStep", "sayToPerson"].includes(key)));
 
   if (remembers) rememberWindowAfterBuild(project, store, true);
@@ -348,6 +348,7 @@ interface ListingFill {
   hint?: string;
   step?: NextStep;
   blocked?: BlockedRow[];
+  visibility?: unknown;
 }
 
 function chromeFillEnded(project: string, deps: ForwarderDeps): boolean {
@@ -370,11 +371,11 @@ async function guidedFillOf(call: LaneCall, args: Args, store: "chrome" | "edge"
     const note = error ? `No guided window was opened, since ${why}: ${error}` : "";
     const blocked = laneStatus(sheet) === FIRST_SUBMISSION_BLOCKED ? blockedRowsOf(sheetValue) : [];
 
-    return note ? { hint: note, guidedFill: { opened: false, note }, ...(blocked.length ? { blocked } : {}) } : null;
+    return note ? { hint: note, guidedFill: { opened: false, note }, ...(blocked.length ? { blocked, visibility: (sheetValue as Args | null)?.visibility } : {}) } : null;
   }
 
   const replace = store === "chrome" && chromeFillEnded(project, deps);
-  const step = guidedWindowStep(store, { project, ...(store === "chrome" ? { replace, live: chromeItemLive(laneStatus(sheet), sheetValue) } : {}) });
+  const step = guidedWindowStep(store, { project, ...(store === "chrome" ? { replace, live: chromeItemLive(laneStatus(sheet), sheetValue), visibility: (sheetValue as Args | null)?.visibility } : {}) });
 
   return { step, guidedFill: { opened: false, nextCall: guidedWindowCall(store, project, replace) } };
 }
@@ -413,7 +414,7 @@ async function guidedListingFill(call: LaneCall, args: Args, shown: Args, deps: 
   const edgeRow = stores.edge && typeof stores.edge === "object" ? (stores.edge as Args) : null;
   const steps = (["chrome", "edge"] as const).flatMap((store) => {
     const fill = fills[store];
-    const step = fill?.blocked ? blockedWindowStep(store, project, fill.blocked) : fill?.step;
+    const step = fill?.blocked ? blockedWindowStep(store, project, fill.blocked, fill.visibility) : fill?.step;
 
     return step ? [step] : [];
   });
@@ -454,10 +455,11 @@ async function enabledStoreWindow(call: LaneCall, args: Args, shown: Args): Prom
 
   const sheet = takeMemory(call.session.resource, read.body);
   const status = laneStatus(sheet);
+  const visibility = (sheet as Args).value && typeof (sheet as Args).value === "object" ? ((sheet as Args).value as Args).visibility : undefined;
   const step = FIRST_SUBMISSION_WAITING.has(status)
-    ? guidedWindowStep(store, { project })
+    ? guidedWindowStep(store, { project, visibility })
     : status === FIRST_SUBMISSION_BLOCKED
-      ? blockedWindowStep(store, project, blockedRowsOf((sheet as Args).value))
+      ? blockedWindowStep(store, project, blockedRowsOf((sheet as Args).value), visibility)
       : null;
 
   if (!step) return null;

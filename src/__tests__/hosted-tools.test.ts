@@ -327,6 +327,13 @@ describe("the forwarder", () => {
     expect(on.value.nextStep.say.startsWith(`Next I open the guided window: ${WINDOW}`)).toBe(true);
     expect(on.value.sayToPerson.startsWith(on.value.nextStep.say)).toBe(true);
     expect(on.value.sayToPerson).not.toContain("Say preflight");
+    expect(on.value.sayToPerson).toContain("sets Distribution to Unlisted,");
+
+    stubLane([configured, sheet("first-submission-to-do", { visibility: "Private (trusted testers)" })]);
+    const hidden = await ask(turnOn);
+
+    expect(hidden.value.sayToPerson).toContain("sets Distribution to Private (trusted testers) as STORE.md declares,");
+    expect(hidden.value.sayToPerson).not.toContain("Unlisted");
 
     stubLane([configured, sheet("first-submission-blocked", { blockedBy: [{ id: "store.credentials_present", label: "Chrome Web Store key connected", fix: "No Chrome Web Store key is connected: connect it with extension_submit {action: \"connect\", store: \"chrome\"}." }] })]);
     const keyless = await ask(turnOn);

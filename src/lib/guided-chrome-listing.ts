@@ -11,7 +11,7 @@ import path from "node:path";
 
 import { CDPConnection } from "./cdp-connection";
 import { chromeLocalesOf } from "./chrome-listing-languages";
-import { chromePlan, type ChromePlan, type FetchBytes } from "./chrome-listing-plan";
+import { CHROME_PRIVATE_LABEL, chromePlan, type ChromePlan, type ChromeVisibilityPick, type FetchBytes } from "./chrome-listing-plan";
 import { clientProjectDir } from "./client-roots";
 import { DASHBOARD_HOME, DASHBOARD_PAGE, itemUrl, newRun, panelSource, panelTick, submitRow, type ChromeRun, type ItemSave } from "./chrome-panel";
 import { envelope } from "./envelope";
@@ -256,10 +256,10 @@ export function signInLine(account: string): string {
   return account ? `Sign in as ${account}, the Google account that holds the Chrome Web Store item, in this window.` : "Sign in to the Chrome Web Store developer dashboard in this window.";
 }
 
-export function chromeListingSay(args: { label: string; itemId: string; slug: string; live?: boolean; account?: string; locales?: string[] }): string {
+export function chromeListingSay(args: { label: string; itemId: string; slug: string; live?: boolean; account?: string; locales?: string[]; visibility?: ChromeVisibilityPick }): string {
   const start = args.itemId ? `item ${args.itemId}` : "the dashboard home";
   const make = args.itemId ? "" : "presses \"New item\" once, attaches the platform's verified package after checking its SHA-256 and saves the new item on the project; it ";
-  const distribution = args.live ? "and leaves Distribution as Chrome serves it" : "and Distribution (Unlisted, the least public option)";
+  const distribution = args.live ? "and leaves Distribution as Chrome serves it" : args.visibility === "private" ? `and Distribution (${CHROME_PRIVATE_LABEL}, as STORE.md declares)` : "and Distribution (Unlisted, the least public option)";
 
   return `The ${args.label} window opened on the Chrome Web Store developer dashboard (${start}) for ${args.slug}${args.live ? ", an item Chrome already serves" : ""}. ${signInLine(args.account ?? "")} The extension.dev tools panel then opens on the dashboard with its one button; the next step is to press ${args.itemId ? '"Fill the Chrome listing"' : '"Create and fill the Chrome listing"'} in the panel, and the panel ${make}fills Store listing and Privacy from the listing on extension.dev ${distribution}, pressing only "Save draft" on each tab.${languagesSaid(args.locales ?? [])} It ends with a checklist: certifications are yours, and Submit for review is one approval-gated extension_submit publish call afterwards, through the Chrome Web Store API. ${GUIDED_WINDOW_STAYS}`;
 }
@@ -386,7 +386,7 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
     return envelope({ ok: true, command, status, value: { ...kept, opened: true, guidedBrowser: { opened: true, browser: opened.choice.browser, note } }, hint: [note, text(parsed.hint)].filter(Boolean).join(" ") });
   }
 
-  const say = chromeListingSay({ label: opened.label, itemId: plan.item?.itemId ?? "", slug, live: plan.live, account: plan.account, locales: plan.locales.map((row) => row.locale) });
+  const say = chromeListingSay({ label: opened.label, itemId: plan.item?.itemId ?? "", slug, live: plan.live, account: plan.account, locales: plan.locales.map((row) => row.locale), visibility: plan.visibility });
 
   return envelope({
     ok: true,

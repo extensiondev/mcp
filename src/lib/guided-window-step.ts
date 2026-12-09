@@ -6,6 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { CHROME_PRIVATE_LABEL, declaredPrivate } from "./chrome-listing-plan";
 import { isEnvelope, reframed } from "./envelope";
 import { dropTrailing } from "./linear-text";
 import { isRow, text } from "./row";
@@ -45,6 +46,7 @@ export interface WindowStepOptions {
   first?: string;
   live?: boolean;
   replace?: boolean;
+  visibility?: unknown;
 }
 
 function listed(items: string[]): string {
@@ -73,7 +75,9 @@ export function storeOnCall(store: WindowStore): string {
  * a build of the current source) in the same sentence, in order.
  */
 export function guidedWindowSay(store: WindowStore, opts: WindowStepOptions = {}): string {
-  const words = { ...WINDOW_WORDS[store], ...(opts.live && store === "chrome" ? LIVE_ITEM_WORDS : {}) };
+  const declared = store === "chrome" && !opts.live && declaredPrivate(opts.visibility);
+  const base = WINDOW_WORDS[store];
+  const words = { ...base, ...(declared ? { does: base.does.replace("sets Distribution to Unlisted", `sets Distribution to ${CHROME_PRIVATE_LABEL} as STORE.md declares`) } : {}), ...(opts.live && store === "chrome" ? LIVE_ITEM_WORDS : {}) };
   const call = guidedWindowCall(store, opts.project, opts.replace);
   const opens = `${call} opens the guided ${words.name} window, which ${words.does}, so nothing is copied or pasted by hand`;
   const lead = opts.first ? `${opts.first}, then ${opens}.` : `Next I open the guided window: ${opens}.`;
@@ -288,13 +292,13 @@ export function blockedRowsOf(value: unknown): BlockedRow[] {
  * check found red is said as the platform said it, followed by the window.
  * Each act keeps its own approval: nothing here merges two of them.
  */
-export function blockedWindowStep(store: WindowStore, project: string, rows: BlockedRow[]): NextStep | null {
+export function blockedWindowStep(store: WindowStore, project: string, rows: BlockedRow[], visibility?: unknown): NextStep | null {
   const row = rows[0];
   if (!row) return null;
 
-  if (row.id === "store.enabled") return guidedWindowStep(store, { project, first: storeOffClause(store) });
+  if (row.id === "store.enabled") return guidedWindowStep(store, { project, visibility, first: storeOffClause(store) });
 
-  const say = `${dropTrailing(row.fix, ".", { whitespace: true })}. Once that is done, ${guidedWindowSay(store, { project }).replace(/^Next I open the guided window: /, "")}`;
+  const say = `${dropTrailing(row.fix, ".", { whitespace: true })}. Once that is done, ${guidedWindowSay(store, { project, visibility }).replace(/^Next I open the guided window: /, "")}`;
 
   return nextStep("configure", say);
 }

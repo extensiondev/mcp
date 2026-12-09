@@ -22,7 +22,7 @@ import { chromePlan, type ChromePlan } from "../lib/chrome-listing-plan";
 import { answerPanel, DASHBOARD_HOME, mergeProgress, newRun, PAGE_HOST_GLOBAL, panelSource, panelTick, submitRow } from "../lib/chrome-panel";
 import { type LaunchPlan } from "../lib/guided-connect";
 import { GUIDED_WINDOW_CLOSE, GUIDED_WINDOW_STAYS } from "../lib/guided-window-end";
-import { chromeTick, guideChromeListing, liveRun, signInLine, watchChromeListing, type ChromeDriver, type ChromeListingDeps } from "../lib/guided-chrome-listing";
+import { chromeListingSay, chromeTick, guideChromeListing, liveRun, signInLine, watchChromeListing, type ChromeDriver, type ChromeListingDeps } from "../lib/guided-chrome-listing";
 import { treeSha256 } from "../lib/tools-extension";
 import { png, runtime, served, sha, sheet, ZIP, sheetAnswer } from "./fixtures/chrome-listing-sheet";
 
@@ -277,6 +277,8 @@ describe("the guided Chrome first listing answer", () => {
     expect(out.value.sayToPerson).toContain("presses \"New item\" once");
     expect(out.value.sayToPerson).toContain("Submit for review is one approval-gated extension_submit publish call afterwards");
     expect(out.value.sayToPerson).toContain(GUIDED_WINDOW_STAYS);
+    expect(out.value.sayToPerson).toContain("and Distribution (Unlisted, the least public option)");
+    expect(chromeListingSay({ label: "Chromium", itemId: "", slug: "a/b", visibility: "private" })).toContain("and Distribution (Private (trusted testers), as STORE.md declares)");
     expect(out.hint).toContain("it presses nothing on the page");
 
     const running = liveRun("extensiondev/extension-dev-tools")!;

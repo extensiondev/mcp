@@ -81,6 +81,12 @@ export function itemOf(dashboardUrl: unknown): { publisherId: string; itemId: st
   return match?.[1] && match[2] ? { publisherId: match[1], itemId: match[2].toLowerCase() } : null;
 }
 
+export const CHROME_PRIVATE_LABEL = "Private (trusted testers)";
+
+export function declaredPrivate(raw: unknown): boolean {
+  return typeof raw === "string" && visibilityPick(raw).pick === "private";
+}
+
 export function visibilityPick(raw: string): { pick: ChromeVisibilityPick; note: string } {
   if (/^private\b/i.test(raw)) return { pick: "private", note: "" };
   if (/^public\b/i.test(raw)) return { pick: "unlisted", note: "STORE.md asks for Public, but a first draft is set Unlisted, the least public option; switch it on Distribution when you choose to list it." };
