@@ -333,22 +333,40 @@ async function readTabByTargetId(
 
 const NO_HOST_ACCESS = "the extension holds no host permission or activeTab grant for that tab";
 
+const NO_GRANT_PORT_HINT = "Call extension_dev again with allowEval: true and replace: true (it stops this session first), or confirm this session with extension_wait so its contract publishes the debugger port.";
+
 /* @invariant A SESSION WITHOUT allowEval READS A PAGE THROUGH THE ENGINE'S
  * OWN inspect VERB, NEVER ITS eval (ledger 1855). On Firefox this tool sent
  * its read as an engine eval, which the engine refuses without the grant,
  * while the engine's inspect, which extension_dom_snapshot uses, answers url,
  * title, summary and html without it. Probes, dom_snapshot, extension_roots
  * and deepDom have no such verb: without the grant they are refused here
- * with E_EVAL_DISABLED before the engine is asked, except that a targetId
- * read over the debugger protocol keeps all but deepDom.
+ * with E_EVAL_DISABLED before the engine is asked, except that a read over
+ * the debugger protocol, by targetId or of a web page, keeps all but deepDom.
  */
-function evalOnlySections(args: { targetId?: string; probe?: string[]; deepDom?: boolean }, include: Set<string>): string[] {
-  const viaEval = args.targetId ? [] : [...(args.probe?.length ? ["probe"] : []), ...["dom_snapshot", "extension_roots"].filter((s) => include.has(s))];
-
-  return [...viaEval, ...(args.deepDom ? ["deepDom"] : [])];
+function pageScriptSections(args: { probe?: string[] }, include: Set<string>): string[] {
+  return [...(args.probe?.length ? ["probe"] : []), ...["dom_snapshot", "extension_roots"].filter((s) => include.has(s))];
 }
 
-function inspectNeedsEval(browser: string, sections: string[], byTargetId: boolean): string {
+function evalOnlySections(args: { probe?: string[]; deepDom?: boolean }, include: Set<string>, overRdp: boolean): string[] {
+  return [...(overRdp ? [] : pageScriptSections(args, include)), ...(args.deepDom ? ["deepDom"] : [])];
+}
+
+/* @invariant A FIREFOX WEB PAGE OR THE SELECTED TAB IS PROBED OVER THE
+ * DEBUGGER PROTOCOL WHEN THE SESSION LACKS allowEval (ledger 1859). The
+ * targetId route already reads probe, dom_snapshot and extension_roots
+ * there with the same fixed expression, the selectors entering only as one
+ * JSON literal, so refusing a url or no-url call only cost the agent a
+ * listTargets round trip. The tab is picked as ledger 1857 picks it; a
+ * declared surface, a moz-extension url and deepDom stay refused.
+ */
+function webPageOverRdp(args: { url?: string; targetId?: string; projectPath: string }, browser: string): boolean {
+  if (args.targetId || !isGeckoFamily(browser)) return false;
+
+  return !args.url || (!EXTENSION_ORIGIN.test(args.url) && !surfaceForExtensionUrl(args.projectPath, browser, args.url));
+}
+
+function inspectNeedsEval(browser: string, sections: string[], route: "targetId" | "page" | "surface"): string {
   return envelope({
     ok: false,
     command: TOOL,
@@ -359,9 +377,11 @@ function inspectNeedsEval(browser: string, sections: string[], byTargetId: boole
       message: `Nothing was inspected: ${sections.length > 1 ? `${sections.slice(0, -1).join(", ")} and ${sections[sections.length - 1]} are` : `${sections[0]} is`} read on ${browser} by running code in the page, and this session was started without allowEval: true, so no session token exists.`,
     },
     hint: `Call extension_dev again with allowEval: true and replace: true (it stops this session first), then extension_inspect again. Without it, ${
-      byTargetId
+      route === "targetId"
         ? "the same call without deepDom reads this targetId over the debugger protocol"
-        : "extension_inspect still answers summary, meta, html and console, and with a targetId from extension_dom_snapshot listTargets: true it reads probe, dom_snapshot and extension_roots over the debugger protocol"
+        : route === "page"
+          ? "the same call without deepDom reads this page over the debugger protocol"
+          : "extension_inspect still answers summary, meta, html and console here, and reads probe, dom_snapshot and extension_roots on a web page or a targetId over the debugger protocol"
     }.`,
   });
 }
@@ -392,8 +412,9 @@ export async function inspectViaBridge(
 ): Promise<string> {
   const notes: string[] = [];
   const canEval = evalReachable(args.projectPath, browser);
-  const evalOnly = canEval ? [] : evalOnlySections(args, include);
-  if (evalOnly.length) return inspectNeedsEval(browser, evalOnly, Boolean(args.targetId));
+  const overRdp = !canEval && (Boolean(args.targetId) || webPageOverRdp(args, browser));
+  const evalOnly = canEval ? [] : evalOnlySections(args, include, overRdp);
+  if (evalOnly.length) return inspectNeedsEval(browser, evalOnly, args.targetId ? "targetId" : overRdp ? "page" : "surface");
 
   const surface = args.url
     ? surfaceForExtensionUrl(args.projectPath, browser, args.url)
@@ -461,8 +482,9 @@ export async function inspectViaBridge(
 
   const engineRead = !byTargetId && !canEval;
   const mv2Build = engineRead && !surface && isGeckoFamily(browser) && geckoManifestVersion(args.projectPath, browser) === 2;
+  const probedOverRdp = engineRead && overRdp && pageScriptSections(args, include).length > 0;
   const wantHtml = include.has("html");
-  let raw = byTargetId ? JSON.stringify({ ok: true, value: byTargetId.value }) : mv2Build ? "null" : await runActVerb(
+  let raw = byTargetId ? JSON.stringify({ ok: true, value: byTargetId.value }) : mv2Build || probedOverRdp ? "null" : await runActVerb(
     [
       ...(engineRead ? ["inspect"] : ["eval", expression]),
       args.projectPath,
@@ -490,8 +512,9 @@ export async function inspectViaBridge(
   let transport = byTargetId ? "rdp" : "bridge";
   if (value !== null && engineRead) notes.push(`This ${browser} session was started without allowEval: true, so this read went through the engine's own inspect, which answers url, title, summary and html; its summary counts stylesheet links in styleCount and has no linkCount.`);
 
-  if (value === null && engineRead && !surface && (mv2Build || lacksScriptingOnMv2(args.projectPath, browser, parsed))) {
-    const read = await readGeckoTabWithoutScripting(args, browser, expression, TOOL, mv2NoScriptingReason(browser), MV2_NO_PORT_HINT);
+  if (value === null && engineRead && !surface && (mv2Build || probedOverRdp || lacksScriptingOnMv2(args.projectPath, browser, parsed))) {
+    const mv2 = mv2Build || !probedOverRdp;
+    const read = await readGeckoTabWithoutScripting(args, browser, expression, TOOL, mv2 ? mv2NoScriptingReason(browser) : `this ${browser} session was started without allowEval: true`, mv2 ? MV2_NO_PORT_HINT : NO_GRANT_PORT_HINT);
     if ("error" in read) return read.error;
 
     value = read.value && typeof read.value === "object" ? read.value : {};

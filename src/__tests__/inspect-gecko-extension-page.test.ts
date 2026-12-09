@@ -285,21 +285,47 @@ describe("extension_inspect on Firefox without allowEval reads through the engin
     expect(JSON.stringify(refused)).not.toMatch(/context|background/);
   });
 
-  it("refuses probe, dom_snapshot, extension_roots and deepDom with E_EVAL_DISABLED before asking the engine", async () => {
-    const dir = project(MANIFEST);
+  it("probes a web page and the selected tab over the debugger protocol, and keeps the eval route with the grant (ledger 1859)", async () => {
+    const dir = project({ ...MANIFEST, manifest_version: 3 });
+    const mv2 = project(MANIFEST);
+    rdpPort = 6000;
+    listed.push({ url: "https://example.org/", title: "Example Domain", id: 17 });
 
-    const refused = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", url: "example.org", probe: ["#x"], include: ["dom_snapshot"] })));
+    const page = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", url: "https://example.org", probe: ["#x"], include: ["meta"] })));
+    const live = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", include: ["dom_snapshot", "extension_roots"] })));
+    const old = JSON.parse(await withoutEval(mv2, () => inspect.handler({ projectPath: mv2, browser: "firefox", url: "https://example.org", probe: ["#x"] })));
 
     expect(calls).toEqual([]);
-    expect(refused.ok).toBe(false);
-    expect(refused.error.code).toBe("E_EVAL_DISABLED");
-    expect(refused.error.message).toBe("Nothing was inspected: probe and dom_snapshot are read on firefox by running code in the page, and this session was started without allowEval: true, so no session token exists.");
-    expect(refused.hint).toContain("Call extension_dev again with allowEval: true and replace: true");
-    expect(refused.hint).toContain("extension_inspect still answers summary, meta, html and console");
+    expect(navigations).toEqual([]);
+    expect([page.error?.code, live.error?.code, old.error?.code]).toEqual([undefined, undefined, undefined]);
+    expect([page.ok, live.ok, old.ok, page.value.transport, live.value.transport]).toEqual([true, true, true, "rdp", "rdp"]);
+    expect(rdpReads.map((r) => r.actor)).toEqual(["tab17", "tab3", "tab17"]);
+    expect(rdpReads[0].expression).toContain('const selectors = ["#x"];');
+    expect(page.value.meta).toEqual({ url: "https://example.org/", title: "Example Domain", readyState: "complete" });
+    expect(page.warnings).toEqual(["Because this firefox session was started without allowEval: true, https://example.org was read over the debugger protocol, in the page's own world (not the content-script world)."]);
+    expect(live.warnings).toEqual(["Because this firefox session was started without allowEval: true, the active tab was read over the debugger protocol, in the page's own world (not the content-script world)."]);
+    expect(old.warnings).toEqual(["Because this firefox build is MV2, which has no scripting API, https://example.org was read over the debugger protocol, in the page's own world (not the content-script world)."]);
 
-    const deep = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", targetId: "server1.conn0.child2/tab1", deepDom: true })));
-    expect(deep.error.code).toBe("E_EVAL_DISABLED");
-    expect(deep.hint).toContain("the same call without deepDom reads this targetId over the debugger protocol");
+    const granted = JSON.parse(await inspect.handler({ projectPath: dir, browser: "firefox", url: "https://example.org", probe: ["#x"], include: ["meta"] }));
+    expect([granted.value.transport, calls.map((c) => c[0]), rdpReads.length]).toEqual(["bridge", ["eval"], 3]);
+  });
+
+  it("still refuses deepDom, and probes on an extension surface, with E_EVAL_DISABLED before asking the engine", async () => {
+    const dir = project(MANIFEST);
+    rdpPort = 6000;
+
+    const deep = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", url: "example.org", probe: ["#x"], deepDom: true })));
+    const surface = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", url: "chrome_url_overrides/newtab.html", probe: ["#x"], include: ["dom_snapshot"] })));
+    const byTarget = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", targetId: "server1.conn0.child2/tab1", deepDom: true })));
+
+    expect([calls, rdpReads]).toEqual([[], []]);
+    expect([deep.error.code, surface.error.code, byTarget.error.code]).toEqual(["E_EVAL_DISABLED", "E_EVAL_DISABLED", "E_EVAL_DISABLED"]);
+    expect(deep.error.message).toBe("Nothing was inspected: deepDom is read on firefox by running code in the page, and this session was started without allowEval: true, so no session token exists.");
+    expect(deep.hint).toContain("Call extension_dev again with allowEval: true and replace: true");
+    expect(deep.hint).toContain("the same call without deepDom reads this page over the debugger protocol");
+    expect(surface.error.message).toContain("probe and dom_snapshot are read on firefox by running code in the page");
+    expect(surface.hint).toContain("extension_inspect still answers summary, meta, html and console here, and reads probe, dom_snapshot and extension_roots on a web page or a targetId over the debugger protocol");
+    expect(byTarget.hint).toContain("the same call without deepDom reads this targetId over the debugger protocol");
   });
 });
 
