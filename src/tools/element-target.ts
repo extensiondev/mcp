@@ -41,7 +41,7 @@ export interface TargetArgs {
 
 const pageRef = (t: { targetId: string; url: string }): TargetRef => ({ targetId: t.targetId, url: t.url });
 
-export type Picked = { target: TargetRef; where: string; warnings: Array<string | null>; context?: string };
+export type Picked = { target: TargetRef; where: string; warnings: Array<string | null>; context?: string; pairSentence?: string };
 
 async function pickByTargetId(port: number, args: TargetArgs, browser: string, targetId: string): Promise<Picked | string> {
   let live: Array<TargetRef & { type: string }>;
@@ -59,7 +59,7 @@ async function pickByTargetId(port: number, args: TargetArgs, browser: string, t
   const pair = found.type === "iframe" ? await panelPairOf(port, targetId, () => devtoolsPageUrlOf(args.projectPath, browser)) : null;
 
   return pair
-    ? { target, where: `the devtools panel (${target.url}, targetId ${targetId})`, warnings: [pair.note], context: "devtools" }
+    ? { target, where: `the devtools panel (${target.url}, targetId ${targetId})`, warnings: [pair.note], context: "devtools", pairSentence: pair.sentence }
     : { target, where: `${target.url} (targetId ${targetId})`, warnings: [] };
 }
 
@@ -191,6 +191,7 @@ async function pickDevtoolsPanel(port: number, args: TargetArgs, browser: string
     where: `the devtools panel (${target.url}, targetId ${target.targetId})`,
     warnings: [read.note],
     context: "devtools",
+    ...(read.pairSentence ? { pairSentence: read.pairSentence } : {}),
   };
 }
 

@@ -346,7 +346,8 @@ describe("open command validates against the manifest", () => {
 
 describe("1771: context devtools is the extension's DevTools panel in every tool", () => {
   const id = "abcdefghijklmnopabcdefghijklmnop";
-  const note = `context: "devtools" is the extension's DevTools panel (chrome-extension://${id}/panel/index.html, targetId panel); the extension's devtools page that registers it (chrome-extension://${id}/devtools/index.html) is targetId reg: pass that targetId to read it.`;
+  const note = "DevTools panel targetId panel; devtools page targetId reg.";
+  const sentence = `context: "devtools" is the extension's DevTools panel (chrome-extension://${id}/panel/index.html, targetId panel); the extension's devtools page that registers it (chrome-extension://${id}/devtools/index.html) is targetId reg: pass that targetId to read it.`;
 
   async function withRealChrome(run: (dir: string, chrome: Awaited<ReturnType<typeof startFakeChrome>>) => Promise<void>): Promise<void> {
     const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "mcp-devtools-context-"));
@@ -359,6 +360,7 @@ describe("1771: context devtools is the extension's DevTools panel in every tool
       { id: "web", type: "page", url: "https://example.com/" },
     ];
     const chrome = await startFakeChrome(targets, (command) => {
+      if (command.method === "Runtime.evaluate" && command.params.expression === "missing()") return { result: { type: "object" }, exceptionDetails: { text: "Uncaught", exception: { description: "ReferenceError: missing is not defined" } } };
       if (command.method === "Runtime.evaluate") return { result: { type: "object", value: String(command.params.expression).includes("var snap") ? { context: "page", readIn: command.sessionId } : { readIn: command.sessionId } } };
       if (command.method === "DOM.getFrameOwner") return { backendNodeId: 7 };
       if (command.method === "DOM.getBoxModel") return { model: { content: [0, 0, 320, 0, 320, 240, 0, 240] } };
@@ -389,6 +391,12 @@ describe("1771: context devtools is the extension's DevTools panel in every tool
 
       expect(evaluated).toMatchObject({ ok: true, value: { result: { readIn: "S-panel" } } });
       expect(evaluated.warnings).toContain(note);
+      expect(evaluated.warnings.join(" ")).not.toContain("devtools page that registers it");
+
+      const threw = JSON.parse(await evalTool.handler({ projectPath: dir, browser: "chrome", context: "devtools", expression: "missing()" }));
+
+      expect(threw).toMatchObject({ ok: false, status: "eval-failed" });
+      expect(threw.warnings).toEqual([sentence]);
 
       chrome.targets.splice(2, 1);
       const closed = JSON.parse(await domSnapshot.handler({ projectPath: dir, browser: "chrome", context: "devtools" }));
@@ -415,7 +423,8 @@ describe("1771: context devtools is the extension's DevTools panel in every tool
 
       expect([snapshot.value.context, byTarget.value.context, shot.value.context, page.value.context]).toEqual(["devtools", "devtools", "devtools", "page"]);
       for (const read of [snapshot, byTarget, evaluated, shot]) expect(read.warnings).toContain(note);
-      expect(shot.warnings.join(" ")).toContain("the DevTools front end window (devtools://) that holds it, targetId front");
+      expect(shot.warnings).toEqual([note]);
+      expect(shot.value.capture.windowTargetId).toBe("front");
       expect(page.warnings.join(" ")).not.toContain("DevTools panel");
     }));
 });

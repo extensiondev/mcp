@@ -199,7 +199,7 @@ describe("1768: context devtools reads an open DevTools panel's console", () => 
     expect(out.value.devtoolsPanels).toHaveLength(1);
     expect(out.value.devtoolsPanels[0].targetId).toBe("panel");
     expect(out.value.devtoolsPanels[0].lines.map((l: { text: string }) => l.text)).toEqual(["[devtools-panel] loaded", "[devtools-panel] filter: chrome"]);
-    expect(out.warnings).toContain('context: "devtools" is the extension\'s DevTools panel (chrome-extension://extid/panel/index.html, targetId panel); the extension\'s devtools page that registers it (chrome-extension://extid/devtools/index.html) is targetId dtpage: pass that targetId to read it.');
+    expect(out.warnings).toContain("DevTools panel targetId panel; devtools page targetId dtpage.");
 
     const matched = await read({ context: ["devtools"], match: "filter" });
 

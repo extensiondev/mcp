@@ -260,7 +260,7 @@ function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, hand
           message: `No element matches ${JSON.stringify(args.selector)} in ${picked.where}, so nothing was done.`,
         },
         value: { ...base, matches: 0 },
-        warnings,
+        warnings: picked.pairSentence ? [picked.pairSentence] : warnings,
         hint: `extension_dom_snapshot (include: ["html"]) on the same context shows the markup to pick a selector from; if the element renders late, call extension_element_read with action: "wait" first.`,
       });
     case "ambiguous":
@@ -305,7 +305,7 @@ function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, hand
                 : `${JSON.stringify(args.selector)} matched ${outcome.matches} elements in ${picked.where} for the whole ${ruleDuration(outcome.elapsedMs, { sentence: true })} (${outcome.polls} polls); wait needs exactly one.`,
         },
         value: { ...base, matches: outcome.matches, ...(outcome.element ? { element: outcome.element } : {}), polls: outcome.polls, elapsedMs: outcome.elapsedMs, budgetMs: waitBudget(args.timeout) },
-        warnings,
+        warnings: picked.pairSentence && outcome.matches === 0 ? [picked.pairSentence] : warnings,
         hint: `Call extension_element_read with action: "wait" again to keep waiting (timeout up to ${WAIT_MAX_MS} ms), or read the page with extension_dom_snapshot to see what rendered instead. Never sleep in a shell to wait.`,
       });
     case "bad-selector":

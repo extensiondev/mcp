@@ -543,8 +543,14 @@ describe("extension_element picks its target the way extension_eval and extensio
       if ("url" in route) continue;
 
       expect(result.value.context).toBe("devtools");
-      expect(result.warnings).toContain(`context: "devtools" is the extension's DevTools panel (${panel.url}, targetId panel); the extension's devtools page that registers it (chrome-extension://${p.id}/devtools/index.html) is targetId reg: pass that targetId to read it.`);
+      expect(result.warnings).toContain("DevTools panel targetId panel; devtools page targetId reg.");
     }
+
+    pageAnswer = () => ({ matches: 0 });
+    const missed = JSON.parse(await element.handler({ projectPath: p.dir, action: "click", selector: "#gone", browser: "chrome", context: "devtools" }));
+
+    expect(missed.error.code).toBe("E_ELEMENT_NOT_FOUND");
+    expect(missed.warnings).toEqual([`context: "devtools" is the extension's DevTools panel (${panel.url}, targetId panel); the extension's devtools page that registers it (chrome-extension://${p.id}/devtools/index.html) is targetId reg: pass that targetId to read it.`]);
 
     cdpTargets = [frontend, registrar];
     const closed = JSON.parse(await element.handler({ projectPath: p.dir, action: "click", selector: "#save", context: "devtools", browser: "chrome" }));

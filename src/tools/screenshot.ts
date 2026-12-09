@@ -372,10 +372,10 @@ async function captureFrame(args: Args, browser: string, context: string, port: 
   const outcome = shot ? shot.outcome : await captureCdpTarget(port, target.parentId, {}, timeoutMs, target.targetId);
   if (!outcome.ok && !outcome.timedOut) return frameRefusal(target.url, `capturing it through the page that holds it (targetId ${target.parentId}) failed: ${outcome.message}`, measured);
 
-  const holder = context === "devtools" ? `the DevTools front end window (devtools://) that holds it, targetId ${target.parentId}` : `the page that holds it (targetId ${target.parentId})`;
   const partial = shot?.capture.clip?.partial ? partialClipSentence(shot.capture.clip, target.parentId) : null;
+  const frame = shot ? null : `${target.url} is a frame, so this is the area it fills in the page that holds it (targetId ${target.parentId}), as the person sees it there.`;
 
-  return captured(args, browser, context, outcome, target.url, "cdp", [partial, warning, `${target.url} is a frame, so this is the area it fills in ${holder}, as the person sees it there.`], target.targetId, undefined, undefined, null, null, measured);
+  return captured(args, browser, context, outcome, target.url, "cdp", [partial, warning, frame], target.targetId, undefined, undefined, null, null, measured);
 }
 
 const DEVTOOLS_CAPTURE_BUDGET_MS = 8_000;
@@ -407,6 +407,7 @@ interface DevtoolsCapture {
   readMs: number;
   steps: CaptureStep[];
   totalMs: number;
+  windowTargetId?: string;
   clip?: CaptureClip;
 }
 
@@ -519,7 +520,7 @@ async function captureDevtools(port: number, frontId: string, size: CaptureSize,
 
   const scale = zoom && held.scale !== null && outcome.ok && outcome.clip === boxed ? held.scale / zoom : held.scale;
   const clip = outcome.ok && outcome.clip ? clipAgainstImage(outcome.clip, scale, outcome.png, zoom) : null;
-  const capture = { dockSide, readMs, steps, totalMs: outcomeClock.now() - started, ...(clip ? { clip } : {}) };
+  const capture = { dockSide, readMs, steps, totalMs: outcomeClock.now() - started, ...(frameId ? { windowTargetId: frontId } : {}), ...(clip ? { clip } : {}) };
 
   return { outcome, capture, unanswered: !outcome.ok && outcome.timedOut === true };
 }

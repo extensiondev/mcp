@@ -478,7 +478,7 @@ async function evaluateOnChromiumExtensionPage(
         name: outcome.thrown ? "EvalError" : "CdpError",
         message: outcome.message,
       },
-      warnings,
+      warnings: outcome.thrown && surfaceRead && "pairSentence" in surfaceRead && surfaceRead.pairSentence ? [surfaceRead.pairSentence] : warnings,
       hint: outcome.thrown
         ? `The expression threw inside ${target.url}. It ran over CDP in the page's main world with extension APIs available; a promise is awaited, so an async expression can be returned directly.`
         : "The session's debug port refused the call or the target went away. extension_doctor names which; a session that ended needs extension_dev again.",

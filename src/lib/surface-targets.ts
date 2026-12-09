@@ -39,7 +39,7 @@ export function openedSurfaceTarget(projectPath: string, browser: string, surfac
 }
 
 export type SurfaceTargetsRead =
-  | { targets: PageTarget[]; wanted: string[]; note: string | null; noTargetHint?: string }
+  | { targets: PageTarget[]; wanted: string[]; note: string | null; noTargetHint?: string; pairSentence?: string }
   | { unreadable: string; wanted: string[] };
 
 const BROWSER_ERROR_PAGE = /^(chrome|edge)-error:\/\//;
@@ -64,7 +64,7 @@ function pickNote(surface: string, targets: PageTarget[], openedLast: boolean): 
   return `${targets.length} open tabs show the ${surface} (${targets.map((t) => `${t.targetId} at ${t.url}`).join(", ")}); this used targetId ${targets[0]!.targetId}, ${why}. Pass targetId to pick another.`;
 }
 
-export type DevtoolsPair = { panel: PageTarget; devtoolsPage: PageTarget | null; devtoolsPageUrl: string; note: string };
+export type DevtoolsPair = { panel: PageTarget; devtoolsPage: PageTarget | null; devtoolsPageUrl: string; note: string; sentence: string };
 
 const extensionIdOf = (url: string): string => /^chrome-extension:\/\/([^/]+)\//.exec(url)?.[1] ?? "";
 
@@ -74,14 +74,23 @@ function devtoolsPageWords(devtoolsPageUrl: string, devtoolsPage: PageTarget | n
     : `the extension's devtools page that registers it (${devtoolsPageUrl}) is not open`;
 }
 
-/* @invariant ONE SENTENCE NAMES THE DEVTOOLS PAIR IN EVERY TOOL (ledger
+/* @invariant ONE NOTE NAMES THE DEVTOOLS PAIR IN EVERY TOOL (ledger
  * 1791). eval, dom_snapshot and element named the devtools page, logs_read
  * named none and screenshot named the DevTools front end, so each tool
  * pointed at a different "other" document. Every answer about a DevTools
- * panel carries this note: the panel's targetId and the targetId of the
- * extension's devtools page (devtools_page), never the devtools:// window. */
+ * panel names the panel's targetId and the targetId of the extension's
+ * devtools page (devtools_page), never the devtools:// window. A healthy
+ * answer carries the short note (at most about 120 characters, ledger 1820:
+ * the full sentence on every call cost about 700 characters for nothing);
+ * the full sentence stays on refusals, on answers that may have read the
+ * wrong document (an expression that threw, several panels open) and in
+ * extension_open's answer. */
 export function devtoolsPairNote(panel: PageTarget, devtoolsPageUrl: string, devtoolsPage: PageTarget | null): string {
   return `context: "devtools" is the extension's DevTools panel (${panel.url}, targetId ${panel.targetId}); ${devtoolsPageWords(devtoolsPageUrl, devtoolsPage)}.`;
+}
+
+export function devtoolsPairShort(panel: PageTarget, devtoolsPage: PageTarget | null): string {
+  return `DevTools panel targetId ${panel.targetId}; devtools page ${devtoolsPage ? `targetId ${devtoolsPage.targetId}` : "not open"}.`;
 }
 
 export function devtoolsPairOf(raw: Parameters<typeof devtoolsTargets>[0], devtoolsPageUrl: string, panelTargetId?: string): DevtoolsPair | null {
@@ -89,7 +98,7 @@ export function devtoolsPairOf(raw: Parameters<typeof devtoolsTargets>[0], devto
   const panel = panelTargetId === undefined ? read.panels[0] : read.panels.find((t) => t.targetId === panelTargetId);
   if (!panel) return null;
 
-  return { panel, devtoolsPage: read.devtoolsPage, devtoolsPageUrl, note: devtoolsPairNote(panel, devtoolsPageUrl, read.devtoolsPage) };
+  return { panel, devtoolsPage: read.devtoolsPage, devtoolsPageUrl, note: devtoolsPairShort(panel, read.devtoolsPage), sentence: devtoolsPairNote(panel, devtoolsPageUrl, read.devtoolsPage) };
 }
 
 export async function panelPairOf(port: number, targetId: string, devtoolsPageUrl: () => Promise<string | null>): Promise<DevtoolsPair | null> {
@@ -137,7 +146,9 @@ async function readDevtoolsTargets(port: number, devtoolsPageUrl: string): Promi
 
   const more = panels.length > 1 ? ` ${panels.length} panels of this extension are open (${panels.map((t) => t.targetId).join(", ")}); this used the first. Pass targetId to pick another.` : "";
 
-  return { targets: panels, wanted, note: `${devtoolsPairNote(first, devtoolsPageUrl, devtoolsPage)}${more}` };
+  const pairSentence = `${devtoolsPairNote(first, devtoolsPageUrl, devtoolsPage)}${more}`;
+
+  return { targets: panels, wanted, note: more ? pairSentence : devtoolsPairShort(first, devtoolsPage), pairSentence };
 }
 
 /* @invariant A SURFACE IS FOUND UNDER EVERY URL ITS OPEN TAB CARRIES. An
