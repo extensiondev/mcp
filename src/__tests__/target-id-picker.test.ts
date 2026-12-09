@@ -19,6 +19,7 @@ import { writeEvalToken } from "./fixtures/ready-contract";
 import type * as ActModule from "../lib/act";
 import type * as CaptureModule from "../lib/capture";
 import type * as CdpPortModule from "../lib/cdp-port";
+import type * as OpenModule from "../tools/open";
 import type * as RdpModule from "../lib/rdp";
 import type { RdpTab } from "../lib/rdp";
 
@@ -129,6 +130,22 @@ vi.mock("../lib/capture", async (importOriginal) => {
   };
 });
 
+const navigated: Array<Record<string, unknown>> = [];
+vi.mock("../tools/open", async (importOriginal) => {
+  const actual = await importOriginal<typeof OpenModule>();
+
+  return {
+    ...actual,
+    navigateToUrl: async (_projectPath: string, browser: string, url: string, timeout: unknown, options: Record<string, unknown>) => {
+      navigated.push({ browser, url, timeout, ...options });
+      if (browser === "firefox") openTabs = [...openTabs, { actor: "tab9", browserId: 9, browsingContextID: 90, url, title: "tab 9" }];
+      else cdpTargets = [...cdpTargets, { id: "NEW", type: "page", url, title: "NEW" }];
+
+      return envelope({ ok: true, command: "extension_open", status: "navigated", value: { navigated: url, openedNewTab: true, target: { targetId: "NEW", url } } });
+    },
+  };
+});
+
 const screenshot = await import("../tools/screenshot");
 const domSnapshot = await import("../tools/dom-snapshot");
 const inspect = await import("../tools/inspect");
@@ -165,7 +182,7 @@ const tab = (browserId: number, url = PAGE, extra: Partial<RdpTab> = {}): RdpTab
 afterEach(() => {
   cdpTargets = [];
   openTabs = [];
-  for (const list of [engineCalls, attached, navigations, evaluations, rdpPicked, rdpCaptures]) list.length = 0;
+  for (const list of [engineCalls, attached, navigations, evaluations, rdpPicked, rdpCaptures, navigated]) list.length = 0;
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -281,6 +298,31 @@ describe("1856: extension_screenshot context page with no url takes the one web 
     expect(result.ok).toBe(true);
     expect(result.value.targetId).toBe("EXT");
     expect(result.warnings.join("\n")).not.toContain("left out");
+  });
+});
+
+describe("1865: extension_screenshot opens a full url no tab shows in a new background tab", () => {
+  it("opens it the way extension_open {url, newTab: true} does, captures that tab and says so, on Chromium and Firefox", async () => {
+    cdpTargets = [page("MINE", "https://example.org/")];
+    const chromium = JSON.parse(await screenshot.handler({ projectPath: project("chrome"), browser: "chrome", context: "page", url: "https://example.com/" }));
+
+    expect(chromium).toMatchObject({ ok: true, value: { opened: true, targetId: "NEW", url: "https://example.com/" } });
+    expect(chromium.warnings.join("\n")).toContain("opened it in a new background tab (targetId NEW) the way extension_open {url, newTab: true} does before capturing; value.opened says so, and the tab stays open.");
+    expect([[...new Set(attached)], navigations]).toEqual([["NEW"], []]);
+
+    openTabs = [tab(3, "https://example.org/", { selected: true })];
+    const gecko = JSON.parse(await screenshot.handler({ projectPath: project("firefox"), browser: "firefox", url: "https://example.com/" }));
+
+    expect(gecko).toMatchObject({ ok: true, value: { opened: true, targetId: "9" } });
+    expect(rdpCaptures).toEqual([90]);
+    expect(navigated).toEqual(["chrome", "firefox"].map((browser) => ({ browser, url: "https://example.com/", timeout: undefined, newTab: true })));
+  });
+
+  it("still refuses a url substring no tab shows, and opens nothing", async () => {
+    cdpTargets = [page("MINE", "https://example.org/")];
+    const result = JSON.parse(await screenshot.handler({ projectPath: project("chrome"), browser: "chrome", url: "example.com" }));
+
+    expect([result.error.code, result.value?.opened, navigated]).toEqual(["E_NO_TARGET", undefined, []]);
   });
 });
 

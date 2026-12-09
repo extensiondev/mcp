@@ -101,10 +101,12 @@ import {
 } from "../lib/browser-captures";
 import { capturedInChromium, capturedInGecko, capturedInWebKit } from "../lib/captured-in";
 import { POPUP_TAB_COPY, readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
+import { actFrameJson, addWarning, patchValue } from "../lib/act";
+import { parseFrameObject } from "../lib/frame-json";
 import { mcpOrigins } from "../lib/origins";
 import { readBuiltManifest } from "../lib/project-manifest";
 import { NO_FRAME_CAPTURE, newTabNoteFor, projectIsTheme } from "../lib/theme-session";
-import { devtoolsPageUrlOf, resolveExtensionId, surfaceDocument, SURFACE_MANIFEST_KEYS } from "./open";
+import { devtoolsPageUrlOf, navigateToUrl, resolveExtensionId, surfaceDocument, SURFACE_MANIFEST_KEYS } from "./open";
 
 import type { ListingStore } from "../lib/store-md-declarations";
 
@@ -115,7 +117,7 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 export const schema = {
   name: COMMAND,
   description:
-    "Take a .png of one surface, page or targetId in a live session, opening a closed surface first (opened: true). Answers the picture inline (to 2.75 MB), its path and pixel size; extension_dom_snapshot reads it as text. Safari: pages only.",
+    "Take a .png of one surface, page or targetId in a live session, opening a closed surface or url (opened: true). Answers the picture inline (to 2.75 MB), its path, pixel size; extension_dom_snapshot reads it as text. Safari: pages only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -906,7 +908,7 @@ const POPUP_STORE_ROUTE =
   'For a popup, open the real popup on the page it acts on (extension_open {url, foreground: true}, then extension_open {surface: "popup", toolbarClick: true}) and call extension_screenshot {context: "popup", url: "<that page>", store}: the popup is drawn over the page at the store\'s size.';
 
 const SIDE_PANEL_STORE_ROUTE =
-  'A side panel is captured as a whole tab at the store\'s size, and this tool cannot draw it docked beside a page; for the listing, open a page the extension acts on (extension_open {url}) and call extension_screenshot {url: "<that page>", store}.';
+  'A side panel is captured as a whole tab at the store\'s size, and this tool cannot draw it docked beside a page; for the listing, call extension_screenshot {url: "<full url of a page the extension acts on>", store}, which opens that page in a new tab when no tab shows it.';
 
 const thinStoreRoute = (context: string, popupDocument: boolean): string =>
   popupDocument ? POPUP_STORE_ROUTE : context === "side-panel" ? SIDE_PANEL_STORE_ROUTE : "Capture a view where the extension fills the frame, or a page it acts on, for the listing.";
@@ -1531,6 +1533,44 @@ async function onWebKit(args: Args, browser: string, context: string, timeoutMs:
   }
 }
 
+const FULL_WEB_URL = /^https?:\/\/[^\s*]+$/i;
+
+/* @invariant A PAGE CAPTURE OF A FULL URL NO TAB SHOWS OPENS IT IN A NEW
+ * BACKGROUND TAB, NEVER IN A TAB THAT IS OPEN (ledger 1865). context "page"
+ * with url https://... refused E_NO_TARGET and named extension_open {url}
+ * as the next call, two calls where extension_inspect makes one. Only a
+ * full http(s) url is opened, through the helper extension_open {url,
+ * newTab: true} uses and within its wait; a substring still refuses. No tab
+ * that is open is navigated or reused, the answer says opened: true with
+ * the new tab's targetId, and the tab stays open. Store captures take the
+ * same route: the new tab is an ordinary tab laid out at the store's size.
+ */
+async function capturedOpeningUrl(args: Args, browser: string, context: string, read: (args: Args) => Promise<string>): Promise<string> {
+  const first = await read(args);
+  if (context !== "page" || args.targetId || !args.url || !FULL_WEB_URL.test(args.url)) return first;
+
+  const refused = parseFrameObject(first);
+  if (refused?.ok !== false || refused.error?.code !== "E_NO_TARGET") return first;
+
+  const open = parseFrameObject(await navigateToUrl(args.projectPath, browser, args.url, args.timeout, { newTab: true }));
+
+  if (open?.ok !== true) {
+    addWarning(refused, `No open tab showed ${args.url}, and opening it in a new tab failed: ${String(open?.error?.message ?? "extension_open answered no frame")}`);
+
+    return actFrameJson(refused);
+  }
+
+  const openedId: unknown = open.value?.target?.targetId;
+  const targetId = isChromiumFamily(browser) && typeof openedId === "string" ? openedId : undefined;
+  const frame = parseFrameObject(await read(targetId ? { ...args, targetId } : args));
+  if (!frame) return first;
+
+  patchValue(frame, { opened: true });
+  addWarning(frame, `No open tab showed ${args.url}, so this call opened it in a new background tab${targetId ? ` (targetId ${targetId})` : ""} the way extension_open {url, newTab: true} does before capturing; value.opened says so, and the tab stays open.`);
+
+  return actFrameJson(frame);
+}
+
 export async function handler(args: Args): Promise<string> {
   const ambiguous = ambiguousSessionRefusal(COMMAND, args.projectPath, args.browser);
   if (ambiguous) return ambiguous;
@@ -1590,8 +1630,8 @@ export async function handler(args: Args): Promise<string> {
   const opening = surfaceOpening(COMMAND, { ...args, browser, context }, (surface, family) => isGeckoFamily(family) && surface !== "side-panel");
 
   if (WEBKIT_FAMILY.has(browser)) return onWebKit(args, browser, context, timeoutMs);
-  if (isGeckoFamily(browser)) return readOpeningIfClosed(() => onGecko(args, browser, context, timeoutMs), opening);
-  if (isChromiumFamily(browser)) return readOpeningIfClosed(() => onChromium(args, browser, context, timeoutMs), opening);
+  if (isGeckoFamily(browser)) return readOpeningIfClosed(() => capturedOpeningUrl(args, browser, context, (a) => onGecko(a, browser, context, timeoutMs)), opening);
+  if (isChromiumFamily(browser)) return readOpeningIfClosed(() => capturedOpeningUrl(args, browser, context, (a) => onChromium(a, browser, context, timeoutMs)), opening);
 
   return refuse("unsupported-browser", "E_UNSUPPORTED_BROWSER", `${browser} is neither a Chromium, a Gecko nor a WebKit browser, so this tool has no protocol to ask it for pixels.`);
 }

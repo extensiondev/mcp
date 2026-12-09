@@ -2489,7 +2489,7 @@
       "name": "extension_screenshot",
       "tier": "see",
       "group": "local",
-      "description": "Take a .png of one surface, page or targetId in a live session, opening a closed surface first (opened: true). Answers the picture inline (to 2.75 MB), its path and pixel size; extension_dom_snapshot reads it as text. Safari: pages only.",
+      "description": "Take a .png of one surface, page or targetId in a live session, opening a closed surface or url (opened: true). Answers the picture inline (to 2.75 MB), its path, pixel size; extension_dom_snapshot reads it as text. Safari: pages only.",
       "gate": "a live dev or start session",
       "samplePrompt": "Open the popup and take a screenshot of it for the store listing",
       "readOnly": false,
