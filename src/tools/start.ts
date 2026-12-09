@@ -293,6 +293,7 @@ export async function handler(
     headless: visibility.headless,
     idleMinutes,
     allowControl,
+    allowEval,
   });
   const idleWarning = armSessionIdle({ projectPath: args.projectPath, browser, pid, idleMinutes });
   child.on("exit", () => {
@@ -484,6 +485,7 @@ export async function handler(
       headless: visibility.headless,
       idleMinutes,
       allowControl,
+      allowEval,
     });
   }
 

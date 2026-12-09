@@ -347,7 +347,7 @@ async function navigateToUrlViaWebDriver(
       command: schema.name,
       status: "navigated",
       value: { browser, url: await client.currentUrl().catch(() => url) },
-      hint: `The Safari automation window now shows this page. Content scripts that match it ran on load; read their DOM with ${evalReachable(projectPath, browser) ? "extension_eval or " : ""}extension_assert.`,
+      hint: `The Safari automation window now shows this page. Content scripts that match it ran on load; read their DOM with extension_eval or extension_assert.`,
     });
   } catch (error) {
     return envelope({

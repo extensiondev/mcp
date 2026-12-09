@@ -150,6 +150,7 @@ describe("extension_start opens the control channel on a production run", () => 
     expect(spawnedArgs[0][0]).toBe("preview");
     expect(spawnedArgs[0]).toContain("--allow-control");
     expect(spawnedArgs[0]).toContain("--allow-eval");
+    expect(findSessionInfo(project, "chrome")?.allowEval).toBe(true);
   });
 
   it("reports the control port and stops saying the control verbs cannot attach", async () => {
