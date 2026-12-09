@@ -1308,6 +1308,7 @@ describe("the forwarder", () => {
     const chrome = await ask({ action: "listing-visibility", store: "chrome", hidden: true });
     expect(chrome).toMatchObject({ ok: false, status: "bad-request", value: { action: "listing-visibility", written: false }, error: { code: "E_BAD_REQUEST", name: "SubmitInputError" } });
     expect(chrome.hint).toMatch(/^Call it with store: "firefox"\./);
+    expect(chrome.hint).toContain("A Chrome item's visibility is set on the item in the Chrome Web Store dashboard.");
     expect(chrome.error.message).toBe('listing-visibility hides or shows a Firefox add-on\'s public listing, so it takes store "firefox" only and chrome has no such act; got ["chrome"]. Nothing was sent and no approval was asked for.');
     expect((await ask({ action: "rollout", store: "safari", deployPercentage: 25 })).hint).toMatch(/^Call it with store: "chrome"\./);
     expect(lane()).toHaveLength(3);

@@ -31,11 +31,15 @@ export const SUBMIT_CONNECT_ACTIONS = ["connect", "first-submission"] as const;
  * another store is refused with the right one, and its link is never
  * switched to a store the call did not name.
  */
-export const ONE_STORE_ACTS: Readonly<Record<string, { store: "chrome" | "safari" | "firefox"; does: string }>> = Object.freeze({
+export const ONE_STORE_ACTS: Readonly<Record<string, { store: "chrome" | "safari" | "firefox"; does: string; elsewhere?: Readonly<Record<string, string>> }>> = Object.freeze({
   release: { store: "safari", does: "puts an approved App Store version on sale" },
   rollout: { store: "chrome", does: "raises Chrome's staged rollout" },
   "mint-signing": { store: "safari", does: "registers the Safari bundle id and mints its certificates and profiles" },
-  "listing-visibility": { store: "firefox", does: "hides or shows a Firefox add-on's public listing" },
+  "listing-visibility": {
+    store: "firefox",
+    does: "hides or shows a Firefox add-on's public listing",
+    elsewhere: { chrome: "A Chrome item's visibility is set on the item in the Chrome Web Store dashboard." },
+  },
 });
 
 export function namedStores(args: Args): string[] {
@@ -57,7 +61,7 @@ export function wrongStore(action: string, args: Args): { said: string; fix: str
   const lacks = only ? storesActLacks(action, args) : [];
   if (!only || !lacks.length) return null;
 
-  return { said: `${action} ${only.does}, so it takes store "${only.store}" only and ${lacks.join(", ")} has no such act; got ${JSON.stringify(namedStores(args))}.`, fix: `Call it with store: "${only.store}".` };
+  return { said: `${action} ${only.does}, so it takes store "${only.store}" only and ${lacks.join(", ")} has no such act; got ${JSON.stringify(namedStores(args))}.`, fix: [`Call it with store: "${only.store}".`, ...lacks.map((store) => only.elsewhere?.[store] ?? "").filter(Boolean)].join(" ") };
 }
 
 /* @invariant A STORE THE ACT DOES NOT HAVE IS REFUSED HERE BEFORE ANYTHING IS

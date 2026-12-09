@@ -69,7 +69,7 @@ describe("extension_submit says per action which calls only read (ledger 360)", 
     expect(ships({ action: "listing-visibility", store: "firefox" })).toBe(false);
     expect(submitAsks({ action: "listing-visibility", hidden: true })).toBe(true);
     expect(submitAsks({ action: "listing-visibility" })).toBe(false);
-    expect(ONE_STORE_ACTS["listing-visibility"]).toEqual({ store: "firefox", does: "hides or shows a Firefox add-on's public listing" });
+    expect(ONE_STORE_ACTS["listing-visibility"]).toMatchObject({ store: "firefox", does: "hides or shows a Firefox add-on's public listing" });
     expect(Object.keys((read.inputSchema as { properties: object }).properties)).not.toContain("hidden");
     expect(JSON.stringify(read.inputSchema)).not.toContain("listing-visibility");
   });
