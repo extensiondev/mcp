@@ -280,6 +280,7 @@ describe("the guided Chrome first listing answer", () => {
     expect(out.value.sayToPerson).toContain("and Distribution (Unlisted, the least public option)");
     expect(chromeListingSay({ label: "Chromium", itemId: "", slug: "a/b", visibility: "private" })).toContain("and Distribution (Private (trusted testers), as STORE.md declares)");
     expect(out.hint).toContain("it presses nothing on the page");
+    expect(JSON.stringify(out).split("presses \\\"New item\\\" once")).toHaveLength(2);
 
     const running = liveRun("extensiondev/extension-dev-tools")!;
 

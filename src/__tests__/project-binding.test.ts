@@ -1699,6 +1699,7 @@ describe("the guided store connect opens the MCP's own browser with extension.de
         expect(out.hint).toContain(`extension_approvals_request {act: "extension_submit", args: {action: "first-submission", store: "edge", project: "${WORKSPACE}/rebeccat"}}`);
         expect(out.hint).toContain(`without waiting for their word, call extension_submit {action: "first-submission", store: "edge", project: "${WORKSPACE}/rebeccat", waitSeconds: 300}`);
         expect(out.hint).not.toContain("When they say");
+        expect(JSON.stringify(out).split("reaches only this project's first Edge listing")).toHaveLength(2);
       });
 
       it("opens the plain guided page and writes no launch file when the platform gives no handoff", async () => {

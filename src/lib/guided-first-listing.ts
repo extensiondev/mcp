@@ -167,18 +167,18 @@ export async function guideFirstListing(result: string, args: Args, runtime: Gui
       landedOn: consolePage,
       ...(apple ? { appStoreConnectPage: start.url } : { partnerCenterPage: start.url }),
       sayToPerson: say,
-      nextStep: nextStep("dashboard", say, consolePage),
+      nextStep: nextStep("dashboard", "Say value.sayToPerson to the person; the press on the panel is theirs.", consolePage),
     },
     hint: [
       `${launchWord(opened.launched)} ${opened.choice.why} Profile: ${opened.profileDir}.`,
       opened.extension.source === "bundled" ? opened.extension.note : "",
       ...(apple
-        ? [`Tell the person: "${say}" Never press Create or Publish for them.`, privacyApprovalSentence(value.privacyApproval), safariNext(slug, start.productId)]
+        ? [`Tell the person value.sayToPerson. Never press Create or Publish for them.`, privacyApprovalSentence(value.privacyApproval), safariNext(slug, start.productId)]
         : unspent
           ? [unspentSentence(unspent),
-            `Tell the person: "${say}" Then, without waiting for their word, call ${firstSubmissionWait("edge", slug)}: it waits while the platform reads Partner Center and answers done with the store's own word once the product is in review; while it answers waiting, call it again.`]
+            `Tell the person value.sayToPerson. Then, without waiting for their word, call ${firstSubmissionWait("edge", slug)}: it waits while the platform reads Partner Center and answers done with the store's own word once the product is in review; while it answers waiting, call it again.`]
           : [`Now call extension_approvals_request {act: "extension_submit", args: {action: "first-submission", store: "edge", project: "${slug}"}}, which asks the owner's approval of the Publish press and answers its approvalUrl; never approve it yourself and never press Publish for the person.`,
-      `Tell the person: "${say}" and give them the approvalUrl. Then, without waiting for their word, call ${firstSubmissionWait("edge", slug)}: it waits while the platform reads Partner Center and answers done with the store's own word once the product is in review; while it answers waiting, call it again.`]),
+      `Tell the person value.sayToPerson and give them the approvalUrl. Then, without waiting for their word, call ${firstSubmissionWait("edge", slug)}: it waits while the platform reads Partner Center and answers done with the store's own word once the product is in review; while it answers waiting, call it again.`]),
     ].filter(Boolean).join(" "),
   });
 }

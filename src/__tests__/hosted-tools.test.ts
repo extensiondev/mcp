@@ -247,6 +247,7 @@ describe("the forwarder", () => {
     const blocked = JSON.parse(await forwardCall("extension_submit", { action: "sync-listing", browsers: ["chrome", "firefox"], projectPath: project }, async () => "local", { ...FORWARDING, platform: "darwin", guideFirstListing }));
 
     expect(blocked.value.notSynced[0].guidedFill).toEqual({ opened: false, note: `No guided window was opened, since the chrome first listing is not ready yet: ${NOT_READY}` });
+    expect(blocked.hint).toBe("No guided window was opened; guidedFill.note says why. Not synced to chrome: one field.");
 
     const OFF = "Chrome Web Store is turned off for this project: turn it on with extension_submit {action: \"configure-store\", store: \"chrome\", storeSettings: {enabled: true}}.";
 
@@ -324,8 +325,10 @@ describe("the forwarder", () => {
     const on = await ask(turnOn);
 
     expect(lane()[1]!.body.args).toMatchObject({ action: "first-submission", store: "chrome", project: "acme/web", waitSeconds: 0 });
-    expect(on.value.nextStep.say.startsWith(`Next I open the guided window: ${WINDOW}`)).toBe(true);
-    expect(on.value.sayToPerson.startsWith(on.value.nextStep.say)).toBe(true);
+    expect(on.value.sayToPerson.startsWith(`Next I open the guided window: ${WINDOW}`)).toBe(true);
+    expect(on.value.nextStep).toEqual({ kind: "dashboard", say: "Say value.sayToPerson to the person, then make the calls it names, in its order.", url: null });
+    expect(on.hint).toBe("Say value.sayToPerson, then follow value.nextStep. Saved.");
+    expect(JSON.stringify(on).split("which creates the item")).toHaveLength(2);
     expect(on.value.sayToPerson).not.toContain("Say preflight");
     expect(on.value.sayToPerson).toContain("sets Distribution to Unlisted,");
 
@@ -339,7 +342,7 @@ describe("the forwarder", () => {
     const keyless = await ask(turnOn);
 
     expect(keyless.value.nextStep.kind).toBe("configure");
-    expect(keyless.value.nextStep.say.indexOf(WINDOW)).toBeGreaterThan(keyless.value.nextStep.say.indexOf('action: "connect"'));
+    expect(keyless.value.sayToPerson.indexOf(WINDOW)).toBeGreaterThan(keyless.value.sayToPerson.indexOf('action: "connect"'));
 
     stubLane([configured, sheet("first-submission-done")]);
     expect((await ask(turnOn)).value.nextStep.kind).toBe("preflight");

@@ -206,6 +206,8 @@ async function guidedProjectConnect(command: string, args: Args, shown: Args, de
 
 const GUIDED_LISTING_STATUS = "first-listing-guided";
 
+const SAY_THEN_CALLS = "Say value.sayToPerson to the person, then make the calls it names, in its order.";
+
 const FIRST_SUBMISSION_BLOCKED = "first-submission-blocked";
 
 const FIRST_SUBMISSION_WAITING = new Set(["first-submission-to-do", "first-submission-waiting"]);
@@ -426,9 +428,9 @@ async function guidedListingFill(call: LaneCall, args: Args, shown: Args, deps: 
       ...value,
       ...(fills.chrome ? { notSynced: gaps.map((gap) => (text(gap?.store) === "chrome" ? { ...gap, guidedFill: fills.chrome!.guidedFill } : gap)) } : {}),
       ...(fills.edge && edgeRow ? { stores: { ...stores, edge: { ...edgeRow, guidedFill: fills.edge.guidedFill } } } : {}),
-      ...(steps[0] ? { nextStep: { ...steps[0], say: "Say value.sayToPerson to the person, then make the calls it names, in its order." }, sayToPerson: [say, text(value.sayToPerson)].filter(Boolean).join(" ") } : {}),
+      ...(steps[0] ? { nextStep: { ...steps[0], say: SAY_THEN_CALLS }, sayToPerson: [say, text(value.sayToPerson)].filter(Boolean).join(" ") } : {}),
     },
-    hint: [steps.length ? "No window was opened. Follow value.nextStep." : "", text(fills.chrome?.hint), text(fills.edge?.hint), text(shown.hint)].filter(Boolean).join(" "),
+    hint: [steps.length ? "No window was opened. Follow value.nextStep." : fills.chrome?.hint || fills.edge?.hint ? "No guided window was opened; guidedFill.note says why." : "", text(shown.hint)].filter(Boolean).join(" "),
   };
 }
 
@@ -466,7 +468,7 @@ async function enabledStoreWindow(call: LaneCall, args: Args, shown: Args): Prom
 
   const said = text(value.sayToPerson).replace(/\s*Say preflight and I read the store's readiness now\./, "");
 
-  return { ...shown, value: { ...value, sayToPerson: [step.say, said].filter(Boolean).join(" "), nextStep: step }, hint: [`Say value.sayToPerson, then follow value.nextStep: ${step.say}`, text(shown.hint)].filter(Boolean).join(" ") };
+  return { ...shown, value: { ...value, sayToPerson: [step.say, said].filter(Boolean).join(" "), nextStep: { ...step, say: SAY_THEN_CALLS } }, hint: ["Say value.sayToPerson, then follow value.nextStep.", text(shown.hint)].filter(Boolean).join(" ") };
 }
 
 /* @invariant AN ASK-ONLY CALL REACHES THE LANE UNDER THE ASK-ONLY TOOL'S NAME,

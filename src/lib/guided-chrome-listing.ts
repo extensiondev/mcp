@@ -399,13 +399,13 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
       landedOn: start,
       progress: progressOf(run),
       sayToPerson: say,
-      nextStep: nextStep("dashboard", say, start),
+      nextStep: nextStep("dashboard", "Say value.sayToPerson to the person; the press on the panel is theirs.", start),
     },
     hint: [
       restarted,
       `${launchWord(opened.launched)} ${opened.choice.why} Profile: ${opened.profileDir}.`,
       plan.notes.length ? `Left out: ${plan.notes.join("; ")}.` : "",
-      `Tell the person: "${say}" Call extension_submit {action: "first-submission", store: "chrome", project: "${slug}"} again to read the run's progress and checklist; a new item is saved on the project by itself, as its Edge product is. The MCP only places the panel and answers it; it presses nothing on the page.`,
+      `Tell the person value.sayToPerson. Call extension_submit {action: "first-submission", store: "chrome", project: "${slug}"} again to read the run's progress and checklist; a new item is saved on the project by itself, as its Edge product is. The MCP only places the panel and answers it; it presses nothing on the page.`,
     ].filter(Boolean).join(" "),
   });
 }
