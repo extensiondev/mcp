@@ -142,7 +142,7 @@ export async function changeGeckoPermissions(
   }
 
   if (unowned === "profile-named") {
-    return refused(tool, "permission-change-refused", "E_NO_SESSION", "ProfileNotOwned", `${name} runs only on the profile this server makes for a session. This session was launched with a profile the caller named, which may be the person's own, so the change would be made as them there. ${nothing}`, `Relaunch with replace: true and no profile, then call ${tool} with ${name} again; on this profile, ${person}.`);
+    return refused(tool, "permission-change-refused", "E_SESSION_NOT_OWNED", "ProfileNotOwned", `${name} runs only on the profile this server makes for a session. This session was launched with a profile the caller named, which may be the person's own, so the change would be made as them there. ${nothing}`, `Relaunch with replace: true and no profile, then call ${tool} with ${name} again; on this profile, ${person}.`);
   }
 
   const manifest = readBuiltManifest(projectPath, browser)?.manifest;

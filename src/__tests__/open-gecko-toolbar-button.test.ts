@@ -306,14 +306,14 @@ describe("extension_open grantPermissions on Firefox grants a declared optional 
   });
 
   it.each([
-    ["a browser this server did not launch", null, "SessionNotOwned", "started outside this server"],
-    ["a profile the caller named", { customProfile: true }, "ProfileNotOwned", "launched with a profile the caller named"],
-  ])("refuses in %s, with nothing evaluated", async (_where, extra, name, words) => {
+    ["a browser this server did not launch", null, "SessionNotOwned", "E_NO_SESSION", "started outside this server"],
+    ["a profile the caller named", { customProfile: true }, "ProfileNotOwned", "E_SESSION_NOT_OWNED", "launched with a profile the caller named"],
+  ])("refuses in %s, with nothing evaluated", async (_where, extra, name, code, words) => {
     const { fake, call } = await session(extra);
 
     const result = await call({ grantPermissions: { permissions: ["bookmarks"] } });
 
-    expect(result).toMatchObject({ ok: false, status: "permission-change-refused", error: { code: "E_NO_SESSION", name } });
+    expect(result).toMatchObject({ ok: false, status: "permission-change-refused", error: { code, name } });
     expect(result.error.message).toContain(words);
     expect(fake.evaluations).toEqual([]);
   });
