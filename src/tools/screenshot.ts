@@ -65,7 +65,7 @@ import {
   type HolderRead,
 } from "../lib/capture";
 import { cropRgb, decodeRgb, encodeRgb, flattenPngAlpha, oneColor, oneColorRgb, pngHeader } from "../lib/png-flat";
-import { attachAnswerImage, tooLargeToInlineSentence } from "../lib/answer-images";
+import { attachAnswerImage, keepAnswerImagesOnRefusal, tooLargeToInlineSentence } from "../lib/answer-images";
 import { provideSurfaceCapture } from "../lib/surface-capture";
 import { clearsStoreRow, STORE_SCREENSHOT_SPECS, storeSizeSentence } from "../lib/store-screenshot-sizes";
 import { composePopupFrame, frameFill, MIN_STORE_FILL, type FrameFill } from "../lib/store-popup-frame";
@@ -1034,6 +1034,10 @@ async function capturedForStores(
   const route = notWritten.length ? thinStoreRoute(context, options.popupDocument) : null;
 
   if (!files.length && route) {
+    const look = `the same call without store writes this view at its own size under dist/extension-js/${browser}/screenshots/ to look at.`;
+
+    if (inline) keepAnswerImagesOnRefusal();
+
     return envelope({
       ok: false,
       command: COMMAND,
@@ -1041,7 +1045,7 @@ async function capturedForStores(
       error: { code: "E_SURFACE_NOT_CAPTURABLE", message: `${notWrittenSentence(notWritten)} A picture that does not clear its store's screenshot row is not left under ${STORE_SCREENSHOTS_DIR}/, where sync-listing picks pictures up on its own.` },
       value: { browser, context, url, ...(targetId ? { targetId } : {}), store: choice, files, notWritten, inline, transport },
       warnings: notes,
-      hint: inline ? `${route} The picture is attached to this answer to look at.` : route,
+      hint: inline ? `${route} The picture is attached to this answer where the client shows images on a refusal, and ${look}` : `${route} Nothing is attached; ${look}`,
     });
   }
 

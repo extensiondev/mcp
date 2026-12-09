@@ -124,10 +124,17 @@ export function frameText(frame: ToolFrame): string {
   return frame.content[0]?.text ?? "";
 }
 
+/* @invariant A REFUSAL CARRIES AN IMAGE ONLY WHEN ITS BUILDER SAID THE
+ * IMAGE IS THE EVIDENCE (ledger 1864). An image a call attached before it
+ * failed belongs to no answer and is dropped. A store screenshot that wrote
+ * no file answers ok:false with its picture as the only copy, and that
+ * picture was dropped here while the hint said it was attached; its builder
+ * calls keepAnswerImagesOnRefusal, and the image goes out beside the text.
+ */
 export async function framedWithImages(run: () => Promise<ToolFrame>): Promise<ToolFrame> {
-  const { result, images } = await collectAnswerImages(run);
+  const { result, images, onRefusal } = await collectAnswerImages(run);
 
-  return images.length && result.isError !== true ? { ...result, images } : result;
+  return images.length && (result.isError !== true || onRefusal) ? { ...result, images } : result;
 }
 
 export function withImages(frame: ToolFrame, from: ToolFrame): ToolFrame {

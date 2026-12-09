@@ -9,6 +9,7 @@ import { collectAnswerImages } from "../lib/answer-images";
 import { decodeRgb, encodeRgb } from "../lib/png-flat";
 import { readyContractPath } from "../lib/session-paths";
 import { captureRecipe } from "../lib/store-capture";
+import { framedWithImages, toolResultFrame, wireFrame } from "../lib/tool-frames";
 import { readyContract, safariDevContract } from "./fixtures/engine-answers";
 import { onlyFakeChromeFetch, startFakeChrome, type FakeChrome, type FakeCommand } from "./fixtures/fake-chrome";
 import { solidPng } from "./fixtures/png";
@@ -430,17 +431,17 @@ describe("1711: extension_screenshot store on a popup-only extension makes the f
     expect(pixelAt(out.value.path, 1280 - 8 - 1 - 125, 8 + 1 + 65)).toEqual(GREEN);
   });
 
-  it("1863: writes no file for a frame the extension fills under a tenth of, keeps a person's file, and names each size and the route", async () => {
+  it("1863, 1864: writes no file for a frame the extension fills under a tenth of, keeps a person's file, and names each size and the route", async () => {
     await popupSession("tab");
     fs.mkdirSync(path.join(dir, "store", "screenshots", "chrome"), { recursive: true });
     fs.writeFileSync(path.join(dir, "store", "screenshots", "chrome", "01.png"), "mine");
 
-    const { result, images } = await collectAnswerImages(() => screenshot.handler({ projectPath: dir, browser: "chrome", targetId: POPUP.id, store: "all" }));
-    const out = JSON.parse(result);
+    const frame = wireFrame(await framedWithImages(async () => toolResultFrame(await screenshot.handler({ projectPath: dir, browser: "chrome", targetId: POPUP.id, store: "all" }))));
+    const out = JSON.parse(frame.content[0]!.text);
 
     expect(out).toMatchObject({ ok: false, status: "not-written", error: { code: "E_SURFACE_NOT_CAPTURABLE", message: expect.stringContaining("Nothing was written for the Chrome Web Store, Edge Add-ons and Firefox Add-ons (1280 x 800 pixels): the extension fills 3.2% of the frame (a 250x130 box in 1280x800)") }, value: { files: [] }, hint: expect.stringContaining('call extension_screenshot {context: "popup", url: "<that page>", store}') });
     expect(out.value.notWritten.map((s: { store: string; fill: number }) => [s.store, s.fill])).toEqual([["chrome", 0.032], ["edge", 0.032], ["firefox", 0.032], ["safari", 0.025]]);
-    expect([images.length, fs.readdirSync(path.join(dir, "store", "screenshots")), fs.readFileSync(path.join(dir, "store", "screenshots", "chrome", "01.png"), "utf8")]).toEqual([2, ["chrome"], "mine"]);
+    expect([frame.isError, frame.content.map((block) => block.type), fs.readdirSync(path.join(dir, "store", "screenshots")), fs.readFileSync(path.join(dir, "store", "screenshots", "chrome", "01.png"), "utf8")]).toEqual([true, ["text", "image", "image"], ["chrome"], "mine"]);
   });
 
   it("1863: writes only the sizes that clear the fill check and names the one it did not write", async () => {

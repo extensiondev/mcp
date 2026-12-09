@@ -14,12 +14,12 @@ export type ImageBlock = { type: "image"; mimeType: "image/png"; data: string };
 
 const MAX_INLINE_IMAGE_BYTES = Math.round(2.75 * 1024 * 1024);
 
-const shelf = new AsyncLocalStorage<ImageBlock[]>();
+const shelf = new AsyncLocalStorage<{ images: ImageBlock[]; onRefusal: boolean }>();
 
 export function attachAnswerImage(png: Buffer): boolean {
   if (png.length > MAX_INLINE_IMAGE_BYTES) return false;
 
-  shelf.getStore()?.push({ type: "image", mimeType: "image/png", data: png.toString("base64") });
+  shelf.getStore()?.images.push({ type: "image", mimeType: "image/png", data: png.toString("base64") });
 
   return true;
 }
@@ -28,9 +28,15 @@ export function tooLargeToInlineSentence(bytes: number): string {
   return `The picture is ${formatBytes(bytes)}, over the 2.75 MB ceiling for an image carried in the answer, so only its path is answered; a smaller width, height or deviceScaleFactor brings it under.`;
 }
 
-export async function collectAnswerImages<T>(run: () => Promise<T>): Promise<{ result: T; images: ImageBlock[] }> {
-  const images: ImageBlock[] = [];
-  const result = await shelf.run(images, run);
+export function keepAnswerImagesOnRefusal(): void {
+  const store = shelf.getStore();
 
-  return { result, images };
+  if (store) store.onRefusal = true;
+}
+
+export async function collectAnswerImages<T>(run: () => Promise<T>): Promise<{ result: T; images: ImageBlock[]; onRefusal: boolean }> {
+  const store = { images: [] as ImageBlock[], onRefusal: false };
+  const result = await shelf.run(store, run);
+
+  return { result, images: store.images, onRefusal: store.onRefusal };
 }
