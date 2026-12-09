@@ -47,6 +47,14 @@ async function pageOfTab(port: number, request: CloseRequest, tab: number, pages
   return refuse("bad-request", "E_BAD_REQUEST", `Tab ${tab} shows ${url}, which ${matches.length ? `${matches.length} open pages show` : "no page target shows"}, so its targetId cannot be told apart. Nothing was closed.`, "Pass targetId instead (extension_dom_snapshot listTargets: true lists them).");
 }
 
+/* @invariant A DEVTOOLS WINDOW THIS SERVER OPENED CLOSES BY ITS
+ * devtoolsTargetId (ledger 1834). surface: "devtools" never recorded the
+ * front end it opened, so close refused it as the person's and only a
+ * session restart closed DevTools. open records the front end Target.openDevTools
+ * made, never one already open before the call, and Target.closeTarget on
+ * that devtools:// page closes DevTools; it is not a tab, so the last-tab rule
+ * does not apply to it.
+ */
 /* @invariant A TAB IS CLOSED ONLY WHEN THIS SERVER OPENED IT OR IT IS A COPY
  * OF A SURFACE THAT IS NEVER A TAB. A popup copy an earlier screenshot left
  * in a tab fooled observe and doctor, and no tool could close it (ledger
@@ -110,7 +118,7 @@ export async function closeTab(request: CloseRequest): Promise<string> {
     );
   }
 
-  const tabs = await tabCount(port);
+  const tabs = page.url.startsWith("devtools://") ? null : await tabCount(port);
 
   if (tabs === 1) {
     return refuse("close-refused", "E_CLOSE_REFUSED", `${named} is the browser's last tab: closing it closes the window, and on Windows and Linux the browser with it, which ends this session. Nothing was closed.`, "Open another tab first (extension_open with url), then close this one.");

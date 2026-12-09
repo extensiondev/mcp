@@ -2576,6 +2576,8 @@ async function openDevToolsSurface(
     reloadInspected: args.reload === true,
   });
 
+  if (outcome.devtoolsTargetId && !outcome.frontendWasOpen) openedTabTargets.add(outcome.devtoolsTargetId);
+
   if (!outcome.opened) {
     if (outcome.stage === "open" || outcome.stage === "frontend") {
       return envelope({

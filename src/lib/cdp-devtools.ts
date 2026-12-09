@@ -24,6 +24,7 @@ export type DevToolsPanelOutcome =
       panelFrameCandidates?: number;
       panels: string[];
       reloadedInspected: boolean;
+      frontendWasOpen?: boolean;
     }
   | {
       opened: false;
@@ -33,6 +34,7 @@ export type DevToolsPanelOutcome =
       panels?: string[];
       registryUnreadable?: string;
       devtoolsPageLoaded?: boolean;
+      frontendWasOpen?: boolean;
     };
 
 type RawTarget = { id: string; type: string; url: string; title: string; parentId?: string };
@@ -161,6 +163,7 @@ export async function openDevToolsPanel(
     }
 
     reached = "frontend";
+    const wasOpen = before.has(devtoolsTargetId) ? { frontendWasOpen: true } : {};
     const sessionId = await cdp.attachToTarget(devtoolsTargetId);
 
     if (options.reloadInspected) {
@@ -258,6 +261,7 @@ export async function openDevToolsPanel(
         opened: false,
         stage: "panel",
         devtoolsTargetId,
+        ...wasOpen,
         panels,
         devtoolsPageLoaded,
         ...(!registryAnswered && registryError ? { registryUnreadable: registryError } : {}),
@@ -281,6 +285,7 @@ export async function openDevToolsPanel(
         opened: false,
         stage: "show",
         devtoolsTargetId,
+        ...wasOpen,
         panels,
         reason: `showPanel(${panelId}) ${shown?.exceptionDetails ? `threw: ${shown.exceptionDetails.exception?.description ?? shown.exceptionDetails.text ?? "unknown"}` : "did not answer"}`,
       };
@@ -317,6 +322,7 @@ export async function openDevToolsPanel(
     return {
       opened: true,
       devtoolsTargetId,
+      ...wasOpen,
       panelId,
       panelTitle: panelTitleFromId(panelId, options.extensionId),
       panelTarget,

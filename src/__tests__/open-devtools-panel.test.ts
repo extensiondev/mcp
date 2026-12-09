@@ -228,6 +228,22 @@ describe("extension_open surface devtools opens the real DevTools and shows the 
     expect(result.hint).toContain("devtoolsTargetId dt is the DevTools front end window (devtools://), not the extension's, and only extension_screenshot takes it; devtoolsPageTargetId dtpage is the extension's devtools page (devtools/index.html); panel.targetId panel is the panel.");
   }, 15_000);
 
+  it("1834: closes the DevTools window it opened by devtoolsTargetId, never one open before the call", async () => {
+    const p = project();
+    open.openedTabTargets.clear();
+    const front = { id: "dt", type: "page", url: "devtools://devtools/bundled/devtools_app.html?targetType=tab", title: "DevTools" };
+    cdpTargets = [{ id: "web", type: "page", url: "https://example.com/", title: "Example" }, front];
+    await open.handler({ projectPath: p.dir, surface: "devtools" });
+    const theirs = JSON.parse(await open.handler({ projectPath: p.dir, close: true, targetId: "dt" }));
+    cdpTargets = [{ id: "web", type: "page", url: "https://example.com/", title: "Example" }];
+    const opened = JSON.parse(await open.handler({ projectPath: p.dir, surface: "devtools" }));
+    const closed = JSON.parse(await open.handler({ projectPath: p.dir, close: true, targetId: opened.value.devtoolsTargetId }));
+
+    expect(theirs).toMatchObject({ ok: false, error: { code: "E_CLOSE_REFUSED" } });
+    expect(closed).toMatchObject({ ok: true, status: "closed", value: { closed: { targetId: "dt" }, openedBy: "this-server" } });
+    expect(otherCommands.filter((c) => c.method === "Target.closeTarget")).toHaveLength(1);
+  }, 15_000);
+
   it("picks the panel by title and the inspected tab by url", async () => {
     const p = project();
     cdpTargets = [
