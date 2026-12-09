@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { handler as openSurface, navigateToUrl } from "../tools/open";
+import { handler as openSurface, navigateToUrl, TITLE_REREAD_MS } from "../tools/open";
 import { actFrameJson, addWarning, patchValue } from "./act";
 import { clickRoute, declaresActiveTab, earlierGrantWords, type HostAccess } from "./active-tab-grant";
 import { isChromiumFamily, WEBKIT_FAMILY } from "./browser-family";
@@ -202,7 +202,37 @@ function popupRendering(request: OpenRequest, answer: Record<string, any>, acces
 const UNCONFIRMED_DOCUMENT = /could not confirm a document/;
 const GENERIC_ACTIVE_TAB = /^This extension declares activeTab, which the browser grants only when/;
 
-export async function readOpeningIfClosed(read: () => Promise<string>, request: OpenRequest | null): Promise<string> {
+export type StillLoading = (frame: Record<string, any>) => boolean;
+
+/* @invariant A PAGE THIS CALL OPENED IS NOT ANSWERED HALF LOADED WITH NO
+ * WORD (ledger 1913). extension_inspect opened a url and answered its read
+ * with meta.readyState "loading". A read after this call's own open that
+ * the caller sees as loading waits TITLE_REREAD_MS once and reads again, as
+ * extension_open does for the title (ledger 1858); still loading, it answers
+ * that read and says so. A page that was already open is never waited on.
+ */
+async function readAfterOpen(read: () => Promise<string>, loading?: StillLoading): Promise<string> {
+  const isLoading = (raw: string) => {
+    const frame = parseFrameObject(raw);
+
+    return frame?.ok === true && loading?.(frame) === true ? frame : null;
+  };
+
+  const first = await read();
+  if (!isLoading(first)) return first;
+
+  await new Promise((resolve) => setTimeout(resolve, TITLE_REREAD_MS));
+
+  const second = await read();
+  const frame = isLoading(second);
+  if (!frame) return second;
+
+  addWarning(frame, `The page this call opened was still loading when read, after one wait of ${TITLE_REREAD_MS} ms, so this answer may be partial; the page is open now, and the same call again reads it once loaded.`);
+
+  return actFrameJson(frame);
+}
+
+export async function readOpeningIfClosed(read: () => Promise<string>, request: OpenRequest | null, loading?: StillLoading): Promise<string> {
   const first = await read();
   if (!request) return first;
 
@@ -212,7 +242,7 @@ export async function readOpeningIfClosed(read: () => Promise<string>, request: 
   const open = await openClosedSurface(request);
   if (!open.opened) return openFailedRefusal(request, refused, open.answer);
 
-  const second = await read();
+  const second = await readAfterOpen(read, loading);
   const frame = parseFrameObject(second);
   if (!frame) return second;
 
@@ -269,7 +299,7 @@ export interface UrlOpening {
  * answers opened: true with a warning that the tab stays open. A failed open
  * keeps the refusal and says why.
  */
-export async function readOpeningUrl(request: UrlOpening | null, read: () => Promise<string>, noTabShows: (frame: Record<string, any>) => boolean): Promise<string> {
+export async function readOpeningUrl(request: UrlOpening | null, read: () => Promise<string>, noTabShows: (frame: Record<string, any>) => boolean, loading?: StillLoading): Promise<string> {
   const first = await read();
   if (!request) return first;
 
@@ -284,7 +314,7 @@ export async function readOpeningUrl(request: UrlOpening | null, read: () => Pro
     return actFrameJson(refused);
   }
 
-  const frame = parseFrameObject(await read());
+  const frame = parseFrameObject(await readAfterOpen(read, loading));
   if (!frame) return first;
 
   const openedId: unknown = open.value?.target?.targetId;

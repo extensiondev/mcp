@@ -68,7 +68,8 @@ export async function handler(args: InspectArgs): Promise<string> {
   const read = () => inspect({ ...args, url }, page);
   const surfaceRequest: OpenRequest | null = surface ? { command: schema.name, projectPath: args.projectPath, browser, surface, ...(readsCopy(surface, browser) ? { asTab: true } : {}) } : null;
   const urlRequest: UrlOpening | null = url && !page && OPENABLE_URL.test(url) && (isChromiumFamily(browser) || isGeckoFamily(browser)) ? { projectPath: args.projectPath, browser, url, before: "inspecting it" } : null;
-  const answer = await readOpeningIfClosed(() => readOpeningUrl(urlRequest, read, (frame) => frame.error?.code === "E_NO_MATCHING_TARGET"), surfaceRequest);
+  const loading = (frame: Record<string, any>) => frame.value?.meta?.readyState === "loading";
+  const answer = await readOpeningIfClosed(() => readOpeningUrl(urlRequest, read, (frame) => frame.error?.code === "E_NO_MATCHING_TARGET", loading), surfaceRequest, loading);
 
   return withSnapshotCap(withHtmlCap(answer, maxBytes, READ_LESS), maxBytes);
 }

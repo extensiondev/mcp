@@ -195,7 +195,7 @@ async function landedTarget(
   }
 }
 
-const TITLE_REREAD_MS = 500;
+export const TITLE_REREAD_MS = 500;
 const TITLE_SCRIPT = "({ title: document.title, readyState: document.readyState })";
 
 async function readTitle(

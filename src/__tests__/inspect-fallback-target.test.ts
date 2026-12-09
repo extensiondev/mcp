@@ -11,6 +11,8 @@ import type * as OpenModule from "../tools/open";
 const cdp = vi.hoisted(() => ({
   navigated: [] as Array<{ sessionId: string; url: string }>,
   opened: [] as Array<{ surface?: string; url?: string; newTab?: boolean; asTab?: boolean }>,
+  readyStates: [] as string[],
+  metaReads: 0,
   targets: [
     {
       id: "ext",
@@ -42,7 +44,9 @@ vi.mock("../lib/cdp", () => ({
       return {};
     }
     async getPageMeta() {
-      return {};
+      cdp.metaReads += 1;
+
+      return { readyState: cdp.readyStates.shift() ?? "complete" };
     }
     getConsoleSummary() {
       return {};
@@ -98,14 +102,15 @@ vi.mock("../lib/cdp-port", () => ({
 
 const WELCOME = { id: "welcome", type: "page", url: "chrome-extension://companion/pages/welcome.html", title: "Welcome" };
 
-async function inspectWith(targets: typeof cdp.targets, args: { projectPath?: string; url: string }) {
+async function inspectWith(targets: typeof cdp.targets, args: { projectPath?: string; url: string; include?: string[] }) {
   cdp.navigated.length = 0;
   cdp.opened.length = 0;
+  cdp.metaReads = 0;
   const prev = cdp.targets;
   cdp.targets = targets;
 
   try {
-    return JSON.parse(await handler({ projectPath: args.projectPath ?? "/p", browser: "chrome", url: args.url, include: [] }));
+    return JSON.parse(await handler({ projectPath: args.projectPath ?? "/p", browser: "chrome", url: args.url, include: args.include ?? [] }));
   } finally {
     cdp.targets = prev;
   }
@@ -169,5 +174,57 @@ describe("extension_inspect names a target's id targetId on every path (ledger 1
     expect(read.value.target).toEqual({ targetId: "web", url: "https://site.test/", title: "site" });
     expect(read.value.targets.map((t: object) => Object.keys(t))).toEqual([["targetId", "url", "title"], ["targetId", "url", "title"]]);
     expect(refused.value.targets.map((t: object) => Object.keys(t))).toEqual([["targetId", "url"], ["targetId", "url"]]);
+  });
+});
+
+describe("extension_inspect reads a page it just opened once it has loaded (ledger 1913)", () => {
+  const STILL_LOADING = "The page this call opened was still loading when read, after one wait of 500 ms, so this answer may be partial; the page is open now, and the same call again reads it once loaded.";
+
+  async function opening(readyStates: string[], url = "https://nomatch.example/") {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    cdp.readyStates = [...readyStates];
+
+    try {
+      const answer = inspectWith([WELCOME, cdp.targets[1]], { url, include: ["meta"] });
+      await vi.advanceTimersByTimeAsync(500);
+      const out = await answer;
+
+      return { out, waits: timers.mock.calls.map(([, ms]) => Number(ms ?? 0)), reads: cdp.metaReads };
+    } finally {
+      timers.mockRestore();
+      vi.useRealTimers();
+      cdp.readyStates = [];
+    }
+  }
+
+  it("re-reads a just-opened page read as loading once, after one bounded wait, and answers the loaded read", async () => {
+    const { out, waits, reads } = await opening(["loading", "complete"]);
+
+    expect(out.value.opened).toBe(true);
+    expect(out.value.meta.readyState).toBe("complete");
+    expect(out.warnings).not.toContain(STILL_LOADING);
+    expect(waits).toEqual([500]);
+    expect(reads).toBe(2);
+  });
+
+  it("answers what it read with one warning when the page is still loading after the wait", async () => {
+    const { out, waits, reads } = await opening(["loading", "loading"]);
+
+    expect(out.ok).toBe(true);
+    expect(out.value.meta.readyState).toBe("loading");
+    expect(out.warnings).toContain(STILL_LOADING);
+    expect(waits).toEqual([500]);
+    expect(reads).toBe(2);
+  });
+
+  it("never waits on a page that was already open, even one still loading", async () => {
+    const { out, waits, reads } = await opening(["loading"], "site.test");
+
+    expect(out.value.opened).toBeUndefined();
+    expect(out.value.meta.readyState).toBe("loading");
+    expect(out.warnings ?? []).not.toContain(STILL_LOADING);
+    expect(waits).toEqual([]);
+    expect(reads).toBe(1);
   });
 });
