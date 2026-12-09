@@ -64,22 +64,23 @@ export async function readTabView(
   }
 }
 
-export function tabViewSentence(fields: TabViewFields): string | null {
+export function tabViewSentence(fields: TabViewFields, evalReach = true): string | null {
   const parts: string[] = [];
+  const stillReads = evalReach ? "extension_eval still runs in it." : "extension_dom_snapshot and extension_inspect still read it.";
 
   if (fields.tab?.active === undefined && fields.tab?.visibilityState === "hidden") {
-    parts.push("The page reports \"hidden\": its tab is not the one its window shows, or its window is covered or minimized, so IntersectionObserver callbacks, requestAnimationFrame and timers wait until it is shown; extension_eval still runs in it.");
+    parts.push(`The page reports "hidden": its tab is not the one its window shows, or its window is covered or minimized, so IntersectionObserver callbacks, requestAnimationFrame and timers wait until it is shown; ${stillReads}`);
   } else if (fields.tab) {
     parts.push(
       fields.tab.active
         ? "The tab is the one its window shows, as read when this call landed; if its window is later covered by another app's window, the page may report \"hidden\" to the next call."
-        : `The tab is hidden (${fields.tab.visibilityState ?? "not the active tab"}), so IntersectionObserver callbacks, requestAnimationFrame and timers wait until it is shown; extension_eval still runs in it.`,
+        : `The tab is hidden (${fields.tab.visibilityState ?? "not the active tab"}), so IntersectionObserver callbacks, requestAnimationFrame and timers wait until it is shown; ${stillReads}`,
     );
   }
 
   if (fields.viewport) {
     parts.push(
-      `The viewport is ${fields.viewport.width}x${fields.viewport.height}: an element below it is not observed (IntersectionObserver, lazy loading) until it is scrolled into view, with extension_eval element.scrollIntoView() or window.scrollTo.`,
+      `The viewport is ${fields.viewport.width}x${fields.viewport.height}: an element below it is not observed (IntersectionObserver, lazy loading) until it is scrolled into view${evalReach ? ", with extension_eval element.scrollIntoView() or window.scrollTo" : ""}.`,
     );
   }
 

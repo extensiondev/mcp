@@ -1,6 +1,11 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
 import { describe, expect, it, vi } from "vitest";
 
 import { navigateToUrlViaBridge } from "../lib/bridge-tabs";
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 import { actFailure, actFrame, tabRows } from "./fixtures/engine-answers";
 
 import type * as ActModule from "../lib/act";
@@ -189,6 +194,34 @@ describe("navigateToUrlViaBridge asks the engine's navigate verb first", () => {
     expect(parsed.value.tab).toEqual({ tabId: 7, url: "https://a.test/", title: "A", active: false });
     expect(parsed.value).not.toHaveProperty("viewport");
     expect(parsed.hint).toContain("The tab is hidden (not the active tab)");
+  });
+
+  it("1854: names the readers that work on a hidden tab, not extension_eval, when the session was started without allowEval", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-bridge-nav-1854-"));
+
+    const hiddenHint = async (allowEval: boolean): Promise<string> => {
+      registerSession({ pid: process.pid, browser: "firefox", projectPath: dir, command: "dev", allowEval });
+      reset(
+        { ok: true, command: "navigate", status: "ok", value: { tabId: 7, url: "https://a.test/", created: true } },
+        actFrame("inspect", tabRows([{ id: 1, url: "https://front.test/", title: "Front", active: true }, { id: 7, url: "https://a.test/", title: "A", active: false }])),
+      );
+
+      try {
+        return JSON.parse(await navigateToUrlViaBridge(dir, "firefox", "https://a.test/")).hint;
+      } finally {
+        removeSession(dir, "firefox", process.pid);
+        removeSessionMarker(dir, "firefox", process.pid);
+      }
+    };
+
+    try {
+      const refused = await hiddenHint(false);
+      expect(refused).not.toContain("extension_eval");
+      expect(refused).toMatch(/The tab is hidden \(not the active tab\), so IntersectionObserver callbacks, requestAnimationFrame and timers wait until it is shown; extension_dom_snapshot and extension_inspect still read it\.$/);
+      expect(await hiddenHint(true)).toMatch(/content-script-injected\. The tab is hidden \(not the active tab\), so IntersectionObserver callbacks, requestAnimationFrame and timers wait until it is shown; extension_eval still runs in it\.$/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("answers the tab's active flag and viewport from the fallback eval when the engine's tab carries them", async () => {

@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { readyContract } from "./fixtures/engine-answers";
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 
 import type * as ActModule from "../lib/act";
 import type * as CdpPortModule from "../lib/cdp-port";
@@ -112,6 +113,29 @@ describe("extension_open with a url says whether the tab is shown, how big the v
     expect(result.hint).toContain("The tab is hidden (hidden)");
     expect(result.hint).toContain("The viewport is 1280x769");
     expect(result.hint).toContain("not observed (IntersectionObserver, lazy loading) until it is scrolled into view");
+  });
+
+  it("1854: drops the extension_eval clauses from the hidden and viewport sentences on a session started without allowEval", async () => {
+    vi.stubEnv("EXTENSION_HEADLESS", "1");
+
+    const hintFor = async (allowEval: boolean): Promise<string> => {
+      const dir = project();
+      cdpTargets = [{ id: "panel", type: "page", url: "chrome-extension://abc/pages/devpanel.html" }];
+      viewAnswer = () => ({ visibilityState: "hidden", width: 1280, height: 769 });
+      registerSession({ pid: process.pid, browser: "chrome", projectPath: dir, command: "dev", allowEval });
+
+      try {
+        return JSON.parse(await open.handler({ projectPath: dir, url: "https://example.com/" })).hint;
+      } finally {
+        removeSession(dir, "chrome", process.pid);
+        removeSessionMarker(dir, "chrome", process.pid);
+      }
+    };
+
+    const refused = await hintFor(false);
+    expect(refused).not.toContain("extension_eval");
+    expect(refused).toContain("timers wait until it is shown; extension_dom_snapshot and extension_inspect still read it. The viewport is 1280x769: an element below it is not observed (IntersectionObserver, lazy loading) until it is scrolled into view.");
+    expect(await hintFor(true)).toContain("timers wait until it is shown; extension_eval still runs in it. The viewport is 1280x769: an element below it is not observed (IntersectionObserver, lazy loading) until it is scrolled into view, with extension_eval element.scrollIntoView() or window.scrollTo.");
   });
 
   it("answers an active tab in a headed session as shown, and headless false", async () => {

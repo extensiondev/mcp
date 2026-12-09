@@ -147,7 +147,8 @@ export async function navigateToUrlViaBridge(
     }
 
     const shows = `${landed.tab.url}${landed.tab.title ? ` ("${landed.tab.title}")` : ""}`;
-    const hiddenNote = tabViewSentence({ tab: tabViewFields(landed.tab).tab });
+    const canEval = evalReachable(projectPath, browser);
+    const hiddenNote = tabViewSentence({ tab: tabViewFields(landed.tab).tab }, canEval);
 
     return envelope({
       ok: true,
@@ -163,7 +164,7 @@ export async function navigateToUrlViaBridge(
       },
       hint: landed.redirected
         ? `The tab landed on ${shows}, not on ${url}: the extension (a declarativeNetRequest redirect rule or a webRequest listener) or the server redirected it there, and that page is what loaded. Read it with extension_inspect (url) or extension_dom_snapshot; content scripts that match the final url run on load.`
-        : `The tab reports ${shows}. Whether the page loaded or shows the browser's error page is in that title; read it with extension_inspect (url) to be sure. Content scripts that match it run on load; read them with ${evalReachable(projectPath, browser) ? "extension_eval (context: 'content', url) or " : ""}extension_assert content-script-injected.${hiddenNote && !landed.tab.active ? ` ${hiddenNote}` : ""}`,
+        : `The tab reports ${shows}. Whether the page loaded or shows the browser's error page is in that title; read it with extension_inspect (url) to be sure. Content scripts that match it run on load; read them with ${canEval ? "extension_eval (context: 'content', url) or " : ""}extension_assert content-script-injected.${hiddenNote && !landed.tab.active ? ` ${hiddenNote}` : ""}`,
     });
   }
 
@@ -259,6 +260,8 @@ async function navigateToUrlViaBackgroundEval(
     });
   }
 
+  const canEval = evalReachable(projectPath, browser);
+
   return envelope({
     ok: true,
     command: tool,
@@ -268,8 +271,8 @@ async function navigateToUrlViaBackgroundEval(
       tab: { tabId: settled.tabId, url: settled.url, title: settled.title, ...view.tab },
       ...(view.viewport ? { viewport: view.viewport } : {}),
     },
-    hint: `Inspect it with extension_dom_snapshot${evalReachable(projectPath, browser) ? " or extension_eval" : ""} using url or this numeric tab id (context: 'page'/'content').${
-      tabViewSentence(view) ? ` ${tabViewSentence(view)}` : ""
+    hint: `Inspect it with extension_dom_snapshot${canEval ? " or extension_eval" : ""} using url or this numeric tab id (context: 'page'/'content').${
+      tabViewSentence(view, canEval) ? ` ${tabViewSentence(view, canEval)}` : ""
     }`,
   });
 }

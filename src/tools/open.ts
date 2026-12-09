@@ -748,7 +748,8 @@ export async function navigateToUrl(
 
     const read = await readTabView(cdp, settled.id);
     const view = createdInBackground && read.tab && read.tab.active === undefined ? { ...read, tab: { active: false, ...read.tab } } : read;
-    const viewSentence = tabViewSentence(view);
+    const canEval = evalReachable(projectPath, browser);
+    const viewSentence = tabViewSentence(view, canEval);
 
     return envelope({
       ok: true,
@@ -778,7 +779,7 @@ export async function navigateToUrl(
       hint:
         `${foreground ? `${foregroundSentence(foreground, headless)} ` : "" 
         }Inspect it with extension_dom_snapshot or extension_inspect using url (context: 'page'), they resolve the tab themselves. ` +
-        `Pass \`target.targetId\` as \`targetId\` to extension_screenshot, extension_dom_snapshot${evalReachable(projectPath, browser) ? ", extension_inspect or extension_eval" : " or extension_inspect"} to pick this exact tab, which matters when another tab shows the same url. ` +
+        `Pass \`target.targetId\` as \`targetId\` to extension_screenshot, extension_dom_snapshot${canEval ? ", extension_inspect or extension_eval" : " or extension_inspect"} to pick this exact tab, which matters when another tab shows the same url. ` +
         `It is a CDP target id, NOT a chrome.tabs id: do not pass it as \`tab\`. If you need a numeric tab id, call extension_dom_snapshot with listTabs: true.${ 
         viewSentence ? ` ${viewSentence}` : ""}`,
       warnings: [

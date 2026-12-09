@@ -14,6 +14,7 @@ import { parseFrameObject } from "./frame-json";
 import { scriptLiteral } from "./script-literal";
 import { confirmWindowRaised, foregroundSentence, foregroundUnsupported, sessionBrowserPid, type Foreground } from "./tab-foreground";
 import { tabViewFields, tabViewSentence } from "./tab-view";
+import { evalReachable } from "./eval-reach";
 import { tabsWorker } from "./tab-switch-worker";
 
 const GECKO_API = "(globalThis.browser || globalThis.chrome)";
@@ -92,7 +93,7 @@ export async function withNavigatedTabForward(
   const sentence = foregroundSentence(foreground, session.headless);
 
   if (foreground.activated && value.tab && typeof value.tab === "object") {
-    const stale = tabViewSentence({ tab: tabViewFields(value.tab).tab });
+    const stale = tabViewSentence({ tab: tabViewFields(value.tab).tab }, evalReachable(session.projectPath, session.browser));
     if (stale && typeof frame.hint === "string") frame.hint = frame.hint.replace(` ${stale}`, "");
 
     patchValue(frame, { tab: { ...(value.tab as Record<string, unknown>), active: true } });
