@@ -150,8 +150,16 @@ const PACKAGE_ROUTE =
 const VERIFY_IN_BROWSER =
   "extension_dev shows a change working in a real browser; a mocked chrome object or a build alone does not show that it works.";
 
+/* @invariant A CLIENT WITH NO SKILL CATALOG IS TOLD WHERE THE SKILL IS.
+ * The skill was named only as something to load when the client lists it,
+ * so Codex, which listed none, ran a whole walk without it and said the
+ * skill was not in its catalog (ledger 1902). The head names the resource
+ * that serves it, to read before the first extension task.
+ */
+const SKILL_RESOURCE_URI = "skill://browser-extension/SKILL.md";
+
 const instructionsHead = (themeListed: boolean, platformListed: boolean): string[] => [
-  "extension-dev runs, inspects, drives, builds and publishes browser extensions (Chrome, Edge, Firefox, Safari) through Extension.js and extension.dev. When a browser-extension skill is listed, load it first: it holds the rules these tools assume.",
+  `extension-dev runs, inspects, drives, builds and publishes browser extensions (Chrome, Edge, Firefox, Safari) through Extension.js and extension.dev. When a browser-extension skill is listed, load it first; when none is, read the resource ${SKILL_RESOURCE_URI} before the first extension task: it holds the rules these tools assume.`,
   `These tools cover creating, scaffolding, editing, checking, running, watching, inspecting, driving, testing, debugging and building a browser extension, however small: extension_create starts a new extension from a template, plain JavaScript too; extension_manifest_validate checks a manifest for each browser and the permissions the code calls${themeListed ? THEME_ROUTE : ""}; extension_build builds and answers the store review risks; extension_dev runs the dev session and answers once it is ready; extension_logs_read, extension_open, extension_dom_snapshot, extension_inspect and extension_eval (allowEval: true on extension_dev) follow, read and drive it; extension_stop ends it.`,
   ...(platformListed ? [] : [PACKAGE_ROUTE]),
   "extension_dev opens the extension in a browser for the person to try (headless: false shows a window); an answer that reports headless: true means no browser is on their screen.",

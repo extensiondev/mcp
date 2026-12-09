@@ -113,12 +113,17 @@ describe("the instructions say what the tools do", () => {
     expect(sentence.indexOf("extension_create")).toBeLessThan(sentence.indexOf("extension_dev runs the dev session"));
   });
 
-  it("917: names the skill only as something to load when the client lists it, inside the same budgets", () => {
+  it("917 and 1902: loads a listed skill first and names the skill resource for a client that lists none, inside the same budgets", async () => {
     for (const text of [LOCAL_TEXT, serverInstructions({ features: ["local", "platform"], noShip: false })]) {
-      expect(text.split("\n")[0]).toMatch(/ When a browser-extension skill is listed, load it first: it holds the rules these tools assume\.$/);
+      expect(text.split("\n")[0]).toMatch(/ When a browser-extension skill is listed, load it first; when none is, read the resource skill:\/\/browser-extension\/SKILL\.md before the first extension task: it holds the rules these tools assume\.$/);
       expect(text).not.toMatch(/install (the|a) (browser-extension )?skill/i);
     }
 
+    const { client } = await connected(ERAS[0].era);
+    const skill = (await client.listResources()).resources.find((resource) => resource.uri.startsWith("skill://"));
+
+    expect(skill?.uri).toBe("skill://browser-extension/SKILL.md");
+    expect(((await client.readResource({ uri: skill!.uri })).contents[0] as { text: string }).text).toMatch(/^---\nname: browser-extension\n/);
     expect(LOCAL_TEXT.length).toBeLessThanOrEqual(3_150);
   });
 
