@@ -25,9 +25,17 @@ vi.mock("../lib/cdp-port", async (importOriginal) => {
   return { ...actual, resolveCdpPort: async () => ({ port: 9222, source: "contract" as const }) };
 });
 
+const slept: number[] = [];
+vi.mock("node:timers/promises", () => ({
+  setTimeout: async (ms: number) => {
+    slept.push(ms);
+  },
+}));
+
 let cdpTargets: Array<{ id: string; type: string; url: string; title?: string }> = [];
 let evaluated: string[] = [];
 let viewAnswer: () => unknown = () => null;
+let titleAnswers: Array<{ title: string; readyState: string }> = [];
 vi.mock("../lib/cdp", () => {
   class CDPClient {
     static async discoverTargets() {
@@ -48,7 +56,7 @@ vi.mock("../lib/cdp", () => {
     async evaluate(_sessionId: string, expression: string) {
       evaluated.push(expression);
 
-      return viewAnswer();
+      return expression.includes("document.title") ? titleAnswers.shift() : viewAnswer();
     }
     async sendCommand(method: string, params?: Record<string, unknown>) {
       if (method === "Target.createTarget") {
@@ -92,6 +100,8 @@ afterEach(() => {
   cdpTargets = [];
   evaluated = [];
   viewAnswer = () => null;
+  titleAnswers = [];
+  slept.length = 0;
   vi.unstubAllEnvs();
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
@@ -184,5 +194,65 @@ describe("extension_open with a url says whether the tab is shown, how big the v
     expect(result.value).not.toHaveProperty("viewport");
     expect(result.value.headless).toBe(true);
     expect(result.hint).not.toContain("viewport is");
+  });
+});
+
+describe("1858: extension_open with a url answers the document's title, not the empty title of a page still loading", () => {
+  const titleReads = () => evaluated.filter((e) => e.includes("document.title")).length;
+
+  it("reads once more after a short wait when the page is still loading with no title, and answers the title", async () => {
+    vi.stubEnv("EXTENSION_HEADLESS", "0");
+    cdpTargets = [{ id: "reused", type: "page", url: "about:blank" }];
+    titleAnswers = [{ title: "", readyState: "loading" }, { title: "Example Domain", readyState: "interactive" }];
+
+    const result = JSON.parse(await open.handler({ projectPath: project(), url: "https://example.org/" }));
+
+    expect(result.value.target.title).toBe("Example Domain");
+    expect(titleReads()).toBe(2);
+    expect(slept.filter((ms) => ms !== 400)).toEqual([500]);
+    expect(result.warnings ?? []).toEqual([]);
+  });
+
+  it("answers an empty title at once for a loaded page that has none, and says so only when the page was still loading", async () => {
+    vi.stubEnv("EXTENSION_HEADLESS", "0");
+    cdpTargets = [{ id: "reused", type: "page", url: "about:blank" }];
+    titleAnswers = [{ title: "", readyState: "complete" }];
+
+    const loaded = JSON.parse(await open.handler({ projectPath: project(), url: "https://example.org/" }));
+
+    expect(loaded.value.target.title).toBe("");
+    expect(titleReads()).toBe(1);
+    expect(slept.filter((ms) => ms !== 400)).toEqual([]);
+    expect(loaded.warnings ?? []).toEqual([]);
+
+    evaluated = [];
+    slept.length = 0;
+    cdpTargets = [{ id: "reused", type: "page", url: "about:blank" }];
+    titleAnswers = [{ title: "", readyState: "loading" }, { title: "", readyState: "loading" }];
+
+    const loading = JSON.parse(await open.handler({ projectPath: project(), url: "https://example.org/" }));
+
+    expect(loading.value.target.title).toBe("");
+    expect(titleReads()).toBe(2);
+    expect(slept.filter((ms) => ms !== 400)).toEqual([500]);
+    expect(loading.warnings).toContain("The page was still loading when this call answered, so target.title is empty; extension_dom_snapshot or extension_inspect reads the title once it has loaded.");
+  });
+
+  it("takes the title from the target list read after landing and costs no page read when it is there", async () => {
+    vi.stubEnv("EXTENSION_HEADLESS", "0");
+    cdpTargets = [{ id: "reused", type: "page", url: "about:blank" }];
+    const discover = (await import("../lib/cdp")).CDPClient.discoverTargets;
+    vi.spyOn((await import("../lib/cdp")).CDPClient, "discoverTargets").mockImplementation(async () => {
+      const rows = await discover(9222);
+
+      return slept.includes(400) ? rows.map((t) => (t.id === "reused" ? { ...t, title: "Example Domain" } : t)) : rows;
+    });
+
+    const result = JSON.parse(await open.handler({ projectPath: project(), url: "https://example.org/" }));
+
+    expect(result.value.target.title).toBe("Example Domain");
+    expect(titleReads()).toBe(0);
+    expect(slept.filter((ms) => ms !== 400)).toEqual([]);
+    vi.restoreAllMocks();
   });
 });

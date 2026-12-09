@@ -176,10 +176,10 @@ async function pollForTarget(
   }
 }
 
-async function landedOnErrorPage(
+async function landedTarget(
   port: number,
   targetId: string,
-): Promise<{ url: string; title?: string } | null | "unreadable"> {
+): Promise<{ url: string; title?: string } | "unreadable"> {
   await sleep(400);
 
   try {
@@ -188,16 +188,54 @@ async function landedOnErrorPage(
     );
     if (!target) return "unreadable";
 
-    const url = String(target?.url ?? "");
-
-    if (/^(chrome|edge)-error:\/\//.test(url)) {
-      return { url, title: typeof target?.title === "string" ? target.title : undefined };
-    }
+    return { url: String(target.url ?? ""), title: typeof target.title === "string" ? target.title : undefined };
   } catch {
     return "unreadable";
   }
+}
 
-  return null;
+const TITLE_REREAD_MS = 500;
+const TITLE_SCRIPT = "({ title: document.title, readyState: document.readyState })";
+
+async function readTitle(
+  cdp: Pick<CDPClient, "attachToTarget" | "evaluate">,
+  targetId: string,
+): Promise<{ title?: string; readyState?: string }> {
+  try {
+    const read = (await cdp.evaluate(await cdp.attachToTarget(targetId), TITLE_SCRIPT)) as Record<string, unknown> | null;
+
+    return {
+      title: typeof read?.title === "string" ? read.title : undefined,
+      readyState: typeof read?.readyState === "string" ? read.readyState : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+/* @invariant A URL OPEN ANSWERS THE DOCUMENT'S TITLE, NOT THE TITLE OF A
+ * PAGE STILL LOADING (ledger 1858). The target list is read the moment it
+ * shows the url, before the document has parsed its <title>, so a headed
+ * open answered title "" with no warning. The list read that already
+ * follows the landing supplies the title; only when that is still empty is
+ * the page asked for document.title and readyState, and only a page still
+ * loading is read once more after TITLE_REREAD_MS. A loaded page with no
+ * title answers "" at once; one still loading after that read says so. */
+async function landedTitle(
+  cdp: Pick<CDPClient, "attachToTarget" | "evaluate">,
+  targetId: string,
+  listed: string | undefined,
+): Promise<{ title?: string; stillLoading: boolean }> {
+  if (listed) return { title: listed, stillLoading: false };
+
+  const first = await readTitle(cdp, targetId);
+  if (first.title || (first.readyState && first.readyState !== "loading")) return { title: first.title ?? listed, stillLoading: false };
+
+  await sleep(TITLE_REREAD_MS);
+
+  const second = await readTitle(cdp, targetId);
+
+  return { title: second.title || first.title || listed || (second.title ?? first.title ?? listed), stillLoading: !second.title && second.readyState === "loading" };
 }
 
 async function browserRunsHeadless(
@@ -635,12 +673,12 @@ export async function navigateToUrl(
     }
 
     const settled = polled;
-    const blockedRead = settled
-      ? await landedOnErrorPage(resolved.port, settled.id)
+    const landed = settled
+      ? await landedTarget(resolved.port, settled.id)
       : null;
-    const blocked = blockedRead === "unreadable" ? null : blockedRead;
+    const blocked = landed && landed !== "unreadable" && /^(chrome|edge)-error:\/\//.test(landed.url) ? landed : null;
     const unreadableNote =
-      blockedRead === "unreadable"
+      landed === "unreadable"
         ? "The landed page could not be re-read after it settled, so whether the browser swapped it for its own error page was not checked."
         : null;
 
@@ -746,6 +784,7 @@ export async function navigateToUrl(
 
     if (foreground?.activated) rememberForeground(settled.id);
 
+    const titled = await landedTitle(cdp, settled.id, landed && landed !== "unreadable" && landed.url === settled.url && landed.title ? landed.title : settled.title);
     const read = await readTabView(cdp, settled.id);
     const view = createdInBackground && read.tab && read.tab.active === undefined ? { ...read, tab: { active: false, ...read.tab } } : read;
     const canEval = evalReachable(projectPath, browser);
@@ -769,7 +808,7 @@ export async function navigateToUrl(
           : {}),
         target: {
           targetId: settled.id,
-          title: settled.title,
+          title: titled.title,
           url: settled.url,
         },
         ...view,
@@ -785,6 +824,7 @@ export async function navigateToUrl(
       warnings: [
         sameUrl ? startedOverWarning(`Tab ${settled.id}`, url) : null,
         unreadableNote,
+        titled.stillLoading ? "The page was still loading when this call answered, so target.title is empty; extension_dom_snapshot or extension_inspect reads the title once it has loaded." : null,
         foreground && !foreground.activated ? foregroundSentence(foreground, headless) : null,
         newTabNoteFor(projectPath, browser, url, settled.url),
       ],
