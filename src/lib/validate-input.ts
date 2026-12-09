@@ -7,7 +7,8 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { statSync } from "node:fs";
-import { resolve as resolveFolder } from "node:path";
+import { homedir } from "node:os";
+import { join as joinPath, resolve as resolveFolder } from "node:path";
 
 import { composedRefusal } from "./composed-refusal";
 import { oneHint } from "./refusal-hints";
@@ -103,6 +104,86 @@ export function expectation(schema: PropertySchema): string {
   if (allowed.includes("array") && schema.items) parts.push(`each item ${expectation(schema.items)}`);
 
   return parts.join(", ");
+}
+
+/* @invariant A PATH ARGUMENT THAT STARTS WITH "~" IS READ AS THE HOME
+ * FOLDER OF THE PERSON RUNNING THIS SERVER, AS EVERY SHELL READS IT, BEFORE
+ * ANY TOOL RESOLVES IT. The arguments named below are folders or files on
+ * this machine; normalizeArgAliases expands a leading "~" or "~/" (and
+ * "~\\" on Windows) with the home folder, nested ones included, and
+ * validateToolInput refuses "~name/...", another account's home, which this
+ * server does not look up. A tilde anywhere else is part of a name. Every
+ * other string (a url, a build id, a path inside a repository or template)
+ * is left alone, and validate-input.test.ts fails when a tool schema gains
+ * a path argument this list does not name. Before ledger 1908 the path
+ * reached path.resolve as written: under a client that starts the server
+ * in / the scaffold failed on mkdir '/~', and anywhere else it made a
+ * folder literally named "~" in the server's working directory.
+ */
+export const PATH_ARGUMENTS = new Set([
+  "chromiumBinary",
+  "distPath",
+  "extensions",
+  "geckoBinary",
+  "manifestPath",
+  "outDir",
+  "outputPath",
+  "parentDir",
+  "path",
+  "profile",
+  "projectPath",
+  "screenshots",
+  "to",
+]);
+
+const SEPARATOR = process.platform === "win32" ? "[\\\\/]" : "/";
+const OWN_HOME = new RegExp(`^~(?=$|${SEPARATOR})`);
+const OTHER_HOME = new RegExp(`^~(?!$|${SEPARATOR})`);
+
+type PathVisit = (at: string, text: string) => string;
+
+function pathsIn(value: unknown, at: string, visit: PathVisit): unknown {
+  if (Array.isArray(value)) return value.map((item, i) => (typeof item === "string" ? visit(`${at}[${i}]`, item) : item));
+
+  return typeof value === "string" ? visit(at, value) : value;
+}
+
+function eachPath(value: unknown, schema: PropertySchema | undefined, at: string, visit: PathVisit): unknown {
+  if (Array.isArray(value)) return value.map((item, i) => eachPath(item, schema?.items, `${at}[${i}]`, visit));
+  if (!value || typeof value !== "object") return value;
+
+  const props = schema?.properties;
+  const out: Record<string, unknown> = { ...(value as Record<string, unknown>) };
+
+  for (const [key, item] of Object.entries(out)) {
+    if (item === undefined || (props && !props[key])) continue;
+
+    const where = at ? `${at}.${key}` : key;
+
+    out[key] = PATH_ARGUMENTS.has(key) ? pathsIn(item, where, visit) : eachPath(item, props?.[key], where, visit);
+  }
+
+  return out;
+}
+
+const homeExpanded: PathVisit = (_at, text) => (OWN_HOME.test(text) ? joinPath(homedir(), text.slice(1)) : text);
+
+function otherHomeIssues(schema: ObjectSchema, args: Record<string, unknown>): InputIssue[] {
+  const issues: InputIssue[] = [];
+
+  eachPath(args, schema, "", (at, text) => {
+    if (OTHER_HOME.test(text)) {
+      issues.push({
+        path: at,
+        message: `${JSON.stringify(text)} starts with another account's home folder, which this server does not look up`,
+        fix: `Pass ${at} as an absolute path (./${text} for a folder named that way).`,
+      });
+    }
+
+    return text;
+  });
+
+  return issues;
 }
 
 function checkValue(
@@ -365,7 +446,7 @@ export function normalizeArgAliases(
     if (out[key] !== undefined) out[key] = canonicalEnumValue(out[key], prop);
   }
 
-  return out;
+  return eachPath(out, schema, "", homeExpanded) as Record<string, unknown>;
 }
 
 export function validateToolInput(
@@ -408,7 +489,7 @@ export function validateToolInput(
     checkStringBounds(key, key, value, issues);
   }
 
-  return issues;
+  return [...issues, ...otherHomeIssues(schema, args)];
 }
 
 export function describeToolArgs(inputSchema: Record<string, unknown>): {

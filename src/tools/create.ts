@@ -253,6 +253,7 @@ export async function handler(args: {
     }
   };
 
+  const readFromRoot = !path.isAbsolute(args.parentDir ?? args.projectName) && path.parse(process.cwd()).root === process.cwd();
   const requestedRef = process.env[TEMPLATE_REF_ENV] || pinnedTemplateCommit();
   const attempt = () =>
     withCatalogPin(() =>
@@ -291,6 +292,7 @@ export async function handler(args: {
             duration: Date.now() - start,
             log: logTail(),
           },
+          ...(readFromRoot ? { hint: `${path.resolve(projectInput)} was read from this server's working directory ${process.cwd()}; pass parentDir as an absolute path, then call extension_create again.` } : {}),
         });
 
   let result: Awaited<ReturnType<typeof extensionCreate>>;

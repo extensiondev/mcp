@@ -470,6 +470,44 @@ describe("extension_create defaultsApplied", () => {
     expect(vi.mocked(extensionCreate).mock.calls[0][0]).toBe("../probe");
   });
 
+  it("1908: a ~/ parentDir lands under the home folder, and a scaffold refused under the server's / working directory says what it resolved to", async () => {
+    const { extensionCreate } = await import("extension-create");
+    const { createToolDispatcher } = await import("../lib/tool-dispatch");
+    const home = tmpDir();
+    const saved = { home: process.env.HOME, profile: process.env.USERPROFILE };
+    const dispatch = createToolDispatcher({ tools: [create as never], options: { features: ["local"], noShip: true } });
+    scaffoldTarget = path.join(home, "walk", "probe");
+    vi.mocked(extensionCreate).mockClear();
+    process.env.HOME = home;
+    process.env.USERPROFILE = home;
+
+    try {
+      const out = JSON.parse((await dispatch({ name: "extension_create", arguments: { parentDir: "~/walk", projectName: "probe", install: false } })).content[0]?.text ?? "{}");
+
+      expect(vi.mocked(extensionCreate).mock.calls[0][0]).toBe(scaffoldTarget);
+      expect(out.value.projectPath).toBe(scaffoldTarget);
+      expect(out.value.defaultsApplied.parentDir).toBe(`${path.join(home, "walk")} (explicit)`);
+    } finally {
+      for (const [key, value] of [["HOME", saved.home], ["USERPROFILE", saved.profile]] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+
+    const root = path.parse(process.cwd()).root;
+    const cwd = vi.spyOn(process, "cwd").mockReturnValue(root);
+    vi.mocked(extensionCreate).mockRejectedValueOnce(new Error(`ENOENT: no such file or directory, mkdir '${root}probe'`));
+
+    try {
+      const failed = JSON.parse(await create.handler({ projectName: "probe", install: false }));
+
+      expect(failed.error.code).toBe("E_SCAFFOLD_FAILED");
+      expect(failed.hint).toBe(`${root}probe was read from this server's working directory ${root}; pass parentDir as an absolute path, then call extension_create again.`);
+    } finally {
+      cwd.mockRestore();
+    }
+  });
+
   it("916: a create answer says each fact once and stays under 2,500 characters before its warnings on a scaffold with scripts, a STORE.md and no install", async () => {
     setServerOptions({ features: ["local", "platform"], noShip: false });
     withScripts = true;

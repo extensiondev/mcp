@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, it, expect } from "vitest";
 
 import { tools } from "../index";
 import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
@@ -10,6 +10,7 @@ import {
   ANNOTATION_KEYWORDS,
   CONTENT_ARGUMENT_LIMIT,
   ENFORCED_KEYWORDS,
+  PATH_ARGUMENTS,
   ENFORCED_TYPES,
   STRING_ARGUMENT_LIMIT,
   validateToolInput,
@@ -338,6 +339,84 @@ describe("normalizeArgAliases", () => {
 
     expect(normalizeArgAliases(download, { to: "keep", outDir: "ignore" }).to).toBe("keep");
     expect(normalizeArgAliases(buildTool.schema.inputSchema, { outDir: "build" })).toEqual({ outDir: "build" });
+  });
+});
+
+describe("1908: a leading ~ in a path argument is the home folder of the person running the server", () => {
+  const saved = { home: process.env.HOME, profile: process.env.USERPROFILE };
+  let home = "";
+  const schemaOf = (name: string) => tools.find((tool) => tool.schema.name === name)!.schema.inputSchema;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-1908-home-"));
+    process.env.HOME = home;
+    process.env.USERPROFILE = home;
+  });
+
+  afterEach(() => {
+    for (const [key, value] of [["HOME", saved.home], ["USERPROFILE", saved.profile]] as const) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  it("expands ~ and ~/ on every tool's path arguments, nested and listed ones included, and leaves other strings alone", () => {
+    expect(normalizeArgAliases(createSchema.inputSchema, { parentDir: "~/tmp/walk", projectName: "x" })).toEqual({ parentDir: path.join(home, "tmp", "walk"), projectName: "x" });
+    expect(normalizeArgAliases(buildTool.schema.inputSchema, { projectPath: "~", outDir: "~/out" })).toEqual({ projectPath: home, outDir: path.join(home, "out") });
+    expect(normalizeArgAliases(devSchema.inputSchema, { path: "~/p", profile: "~/prof", extensions: ["~/a", "/abs"], startingUrl: "~/x" })).toEqual({ projectPath: path.join(home, "p"), profile: path.join(home, "prof"), extensions: [path.join(home, "a"), "/abs"], startingUrl: "~/x" });
+    expect(normalizeArgAliases(submitSchema.inputSchema, { screenshots: ["~/shot.png"] }).screenshots).toEqual([path.join(home, "shot.png")]);
+    expect(normalizeArgAliases(projectCreateSchema.inputSchema, { projects: [{ project: "w/p", projectPath: "~/p" }], rootDirectory: "~/r" })).toEqual({ projects: [{ project: "w/p", projectPath: path.join(home, "p") }], rootDirectory: "~/r" });
+    expect(normalizeArgAliases(schemaOf("extension_builds_download"), { dest: "~/dl" }).to).toBe(path.join(home, "dl"));
+
+    for (const kept of ["/tmp/a/~/b", "a~/b", "./~/b", "/tmp/x~"]) {
+      expect(normalizeArgAliases(createSchema.inputSchema, { parentDir: kept, projectName: "x" }).parentDir, kept).toBe(kept);
+    }
+  });
+
+  it("refuses ~name/, another account's home, by name and with the absolute path to pass", () => {
+    expect(validateToolInput(devSchema.inputSchema, { projectPath: "~bob/x", extensions: ["/a", "~bob"] })).toEqual([
+      { path: "projectPath", message: '"~bob/x" starts with another account\'s home folder, which this server does not look up', fix: "Pass projectPath as an absolute path (./~bob/x for a folder named that way)." },
+      expect.objectContaining({ path: "extensions[1]" }),
+    ]);
+
+    expect(validateToolInput(createSchema.inputSchema, { projectName: "~bob", parentDir: "/tmp/~bob" })).toEqual([]);
+    expect(validateToolInput(projectCreateSchema.inputSchema, { projects: [{ project: "w/p", projectPath: "~bob/p" }] }).map((issue) => issue.path)).toContain("projects[0].projectPath");
+  });
+
+  it("answers a missing ~/ project with the home folder it was read as, through the dispatcher", async () => {
+    const dispatch = createToolDispatcher({ tools: [buildTool] as unknown as ToolModule[], options: { features: ["local"], noShip: true } });
+    const out = JSON.parse((await dispatch({ name: "extension_build", arguments: { projectPath: "~/gone" } })).content[0]?.text ?? "{}");
+
+    expect(out.value.issues[0].message).toContain(`no folder at ${path.join(home, "gone")};`);
+    expect(fs.existsSync(path.resolve("~"))).toBe(false);
+  });
+
+  it("names every argument a tool schema takes as a folder or file on this machine", () => {
+    const elsewhere = new Set(["browser", "files", "outputDirectory", "projectName", "rootDirectory", "sourceArchive", "url", "workspaceRoot", "zipFilename"]);
+    const unnamed: string[] = [];
+    const seen = new Set<string>();
+
+    const walk = (at: string, key: string, node: unknown): void => {
+      if (!node || typeof node !== "object") return;
+
+      const schema = node as { type?: string | string[]; description?: string; properties?: Record<string, unknown>; items?: { type?: string } };
+      const types = [schema.type ?? [], schema.items?.type ?? []].flat();
+
+      if (types.includes("string") && (/path|dir|folder|file|binary|profile|root|^to$|extensions|screenshots/i.test(key) || /\b(path|paths|folder|directory|file|binary)\b/i.test(schema.description ?? ""))) {
+        seen.add(key);
+        if (!PATH_ARGUMENTS.has(key) && !elsewhere.has(key)) unnamed.push(`${at}.${key}`);
+      }
+
+      for (const [name, nested] of Object.entries(schema.properties ?? {})) walk(at, name, nested);
+      walk(at, key, schema.items);
+    };
+
+    for (const tool of tools) walk(tool.schema.name, "", tool.schema.inputSchema);
+
+    expect(unnamed).toEqual([]);
+    expect([...PATH_ARGUMENTS].filter((key) => !seen.has(key))).toEqual([]);
   });
 });
 
