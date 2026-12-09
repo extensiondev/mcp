@@ -2000,6 +2000,7 @@ async function surfaceCopiesOf(args: ActArgs & { targetId?: string }, browser: s
 async function evaluateInOpenToolbarPopup(args: ActArgs & { expression: string }, ran: RanIn): Promise<string | null> {
   const copies = ran.copies;
   if (!copies || copies.context !== "popup" || !copies.popupViews || !isOneExpression(args.expression)) return null;
+  if (!evalTokenPresent(args.projectPath, resolveSessionBrowser(args.projectPath, args.browser).browser)) return null;
 
   const routed = await evaluateInToolbarPopup(copies, protocolExpression(args.expression), args.timeout ?? 10_000);
 

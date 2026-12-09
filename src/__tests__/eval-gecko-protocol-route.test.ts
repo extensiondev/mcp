@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 
 import { envelope } from "../lib/envelope";
 import { actVerbAnswer, evalRefusal } from "./fixtures/engine-answers";
@@ -53,6 +53,17 @@ let popupViews: number | null = null;
 let addonFrames: Array<Record<string, unknown>> = [];
 let addonAnswer: (consoleActor: string) => unknown = () => ({ ok: true, value: "in-addon-frame" });
 const addonCalls: Array<{ expression: string; consoleActor: string | undefined }> = [];
+
+let evalToken: boolean | null = null;
+
+vi.mock("../lib/session-paths", async (importOriginal) => {
+  const original = await importOriginal<{ evalTokenPresent: (projectPath: string, browser: string) => boolean }>();
+
+  return {
+    ...original,
+    evalTokenPresent: (projectPath: string, browser: string) => evalToken ?? original.evalTokenPresent(projectPath, browser),
+  };
+});
 
 vi.mock("../lib/rdp", async (importOriginal) => {
   const actual = await importOriginal<typeof RdpModule>();
@@ -825,6 +836,33 @@ describe("1849 and 1848: a Firefox toolbar popup open beside a tab copy of its d
     });
   const run = (expression: string) =>
     evalTool.handler({ projectPath: project(MV3), browser: "firefox", context: "popup", expression }).then((raw) => JSON.parse(raw));
+
+  beforeEach(() => {
+    evalToken = true;
+  });
+
+  afterEach(() => {
+    evalToken = null;
+  });
+
+  it("evaluates nothing in the toolbar popup over the debugger for a session with no eval token", async () => {
+    evalToken = false;
+    openTabs = [tabCopy];
+    popupViews = 1;
+    addonFrames = frames;
+    let evaluated = 0;
+
+    addonAnswer = () => {
+      evaluated += 1;
+
+      return { ok: true, value: 1 };
+    };
+
+    const result = await run("1");
+
+    expect(evaluated).toBe(0);
+    expect(result.value?.ranIn?.kind).not.toBe("popup");
+  });
 
   it("evaluates in the toolbar popup, not the tab copy, and names the document it ran in", async () => {
     openTabs = [tabCopy];
