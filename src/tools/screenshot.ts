@@ -380,12 +380,18 @@ async function captureFrame(args: Args, browser: string, context: string, port: 
   if (!outcome.ok && !outcome.timedOut) return frameRefusal(target.url, `capturing it through the page that holds it (targetId ${target.parentId}) failed: ${outcome.message}`, measured);
 
   if (!("dockSide" in shot.capture)) {
-    const partial = shot.capture.clip?.partial ? partialFrameSentence(shot.capture.clip, target.parentId, "hidden" in shot && shot.hidden === true) : null;
+    const page = "page" in shot ? shot.page : { hidden: false, scroll: null, firstBlank: false };
+    const partial = shot.capture.clip?.partial ? partialFrameSentence(shot.capture.clip, target.parentId, page.hidden, page.scroll) : null;
     const frame = `${target.url} is a frame, so this is the area it fills in the page that holds it (targetId ${target.parentId}), as the person sees it there.`;
-    const again = shot.capture.steps.length > 1 ? `, and so was a second capture ${ruleDuration(FRAME_PAINT_PAUSE_MS, { sentence: true })} after the first` : "";
+    const pause = ruleDuration(FRAME_PAINT_PAUSE_MS, { sentence: true });
+    const again = shot.capture.steps.length > 1 && page.firstBlank ? `, and so was a second capture ${pause} after the first` : "";
     const blank = shot.capture.blankSuspected ? `Every pixel of this picture is one color${again}: a frame that just came into view may not have painted yet, or the frame may truly be one color. Call extension_screenshot again, or read the frame with extension_inspect {targetId: "${target.targetId}"}.` : null;
+    const [before, after] = [shot.capture.box, shot.capture.boxAfter];
+    const moved = before && after
+      ? `The frame's box moved while the capture ran (x ${before.x}, y ${before.y}, ${before.width} x ${before.height} before, x ${after.x}, y ${after.y}, ${after.width} x ${after.height} after${shot.capture.steps.length > 1 ? `, read again after a second capture ${pause} after the first` : ""}): the page was still moving, as a scroll that is still settling does, so this picture is cut at the box as last read and may be shifted. Call extension_screenshot again to cut the frame once the page is still.`
+      : null;
 
-    return captured(args, browser, context, outcome, target.url, "cdp", [blank, partial, warning, frame], target.targetId, undefined, undefined, null, null, measured);
+    return captured(args, browser, context, outcome, target.url, "cdp", [blank, moved, partial, warning, frame], target.targetId, undefined, undefined, null, null, measured);
   }
 
   const devtools = shot.capture;
@@ -515,12 +521,16 @@ interface PageFrameCapture {
   clip?: CaptureClip;
   blankSuspected?: true;
   box?: Rect;
+  boxAfter?: Rect;
   viewport?: CssViewport;
+  scroll?: PageScroll;
 }
 
 type Rect = { x: number; y: number; width: number; height: number };
+type PageScroll = { x: number; y: number; maxX: number; maxY: number };
 
-const INNER_SIZE_EXPRESSION = "[innerWidth, innerHeight, document.visibilityState]";
+const PAGE_VIEW_EXPRESSION =
+  "((e) => [innerWidth, innerHeight, document.visibilityState, scrollX, scrollY, e ? e.scrollWidth - e.clientWidth : null, e ? e.scrollHeight - e.clientHeight : null])(document.scrollingElement)";
 
 function innerSizeOf(value: unknown): CssViewport | null {
   if (!Array.isArray(value) || value.length < 2) return null;
@@ -534,32 +544,58 @@ function centeringScroll(box: Rect, view: CssViewport): { x: number; y: number }
   return { x: Math.round(box.x + box.width / 2 - view.width / 2), y: Math.round(box.y + box.height / 2 - view.height / 2) };
 }
 
+function scrollOf(value: unknown): PageScroll | null {
+  if (!Array.isArray(value)) return null;
+
+  const [x, y, maxX, maxY] = value.slice(3, 7) as unknown[];
+  const read = [x, y, maxX, maxY].every((n) => typeof n === "number" && Number.isFinite(n));
+
+  return read ? { x: x as number, y: y as number, maxX: Math.max(maxX as number, 0), maxY: Math.max(maxY as number, 0) } : null;
+}
+
+const within = (want: number, at: number, max: number): number => (want > 0 ? Math.min(want, Math.max(Math.floor(max - at), 0)) : Math.max(want, -Math.floor(Math.max(at, 0))));
+
+const clampedScroll = (by: { x: number; y: number }, scroll: PageScroll): { x: number; y: number } => ({ x: within(by.x, scroll.x, scroll.maxX), y: within(by.y, scroll.y, scroll.maxY) });
+
+const shifted = (a: Rect, b: Rect, scale: number): boolean => [a.x - b.x, a.y - b.y, a.width - b.width, a.height - b.height].some((d) => Math.abs(d) * scale > 0.5);
+
+const rect2 = (box: Rect): Rect => ({ x: round2(box.x), y: round2(box.y), width: round2(box.width), height: round2(box.height) });
+
 const pageHiddenIn = (value: unknown): boolean => Array.isArray(value) && value[2] === "hidden";
 
 const outOfView = (box: Rect, view: CssViewport): boolean => box.x >= view.width || box.y >= view.height || box.x + box.width <= 0 || box.y + box.height <= 0;
 
-function scrollAdvice(pageId: string, box: Rect, view: CssViewport, hidden: boolean): string {
-  const by = centeringScroll(box, view);
-  const scroll = `extension_eval {targetId: "${pageId}", expression: "scrollBy(${by.x}, ${by.y})"} (a session started with allowEval: true) scrolls the page so the frame's center meets the viewport's`;
+function scrollAdvice(pageId: string, box: Rect, view: CssViewport, hidden: boolean, page: PageScroll | null = null): string {
+  const centered = centeringScroll(box, view);
+  const by = page ? clampedScroll(centered, page) : centered;
+  const there = { ...box, x: box.x - by.x, y: box.y - by.y };
+
+  if (page && outOfView(there, view)) {
+    return `the page can scroll only to scrollX ${page.maxX}, scrollY ${page.maxY} (it is at ${round2(page.x)}, ${round2(page.y)}), and even its end leaves the frame outside its viewport, so no scroll of the page brings the frame into view: the frame may sit inside an element that scrolls on its own. Scroll that element, for example by calling scrollIntoView() on the frame's element with extension_eval {targetId: "${pageId}"} (a session started with allowEval: true), then call extension_screenshot again. This tool never scrolls the page itself`;
+  }
+
+  const whole = there.x >= 0 && there.y >= 0 && there.x + there.width <= view.width && there.y + there.height <= view.height;
+  const effect = by.x === centered.x && by.y === centered.y ? "so the frame's center meets the viewport's" : `as far as it can go toward the frame (it cannot scroll far enough to center it), which brings ${whole ? "the whole frame" : "part of the frame"} into view`;
+  const scroll = `extension_eval {targetId: "${pageId}", expression: "scrollBy(${by.x}, ${by.y})"} (a session started with allowEval: true) scrolls the page ${effect}`;
 
   if (hidden) return `${scroll}; no wheel scroll is offered, since the page reports document.visibilityState "hidden" and the browser does not deliver wheel events to a hidden page. Then call extension_screenshot again. This tool never scrolls the page itself`;
 
   return `${scroll}, or extension_element_act {action: "scroll", targetId: "${pageId}", x: ${Math.round(view.width / 2)}, y: ${Math.round(view.height / 2)}, deltaX: ${by.x}, deltaY: ${by.y}} sends that scroll as a trusted wheel; then call extension_screenshot again. This tool never scrolls the page itself`;
 }
 
-function partialFrameSentence(clip: CaptureClip, pageId: string, hidden: boolean): string {
+function partialFrameSentence(clip: CaptureClip, pageId: string, hidden: boolean, page: PageScroll | null): string {
   const view = { width: Math.round(clip.whole.width / clip.scale), height: Math.round(clip.whole.height / clip.scale) };
 
-  return `The frame's box (${clip.width} x ${clip.height} at x ${clip.x}, y ${clip.y} in CSS pixels of the viewport of the page that holds it, ${clip.scale} pixels each) reaches past that page's ${view.width} x ${view.height} viewport, so the cut was clamped to ${clip.image.width} x ${clip.image.height} pixels and shows only the part of the frame in view: content missing from it may be missing from the picture, not from the frame. value.capture.clip records both sizes. ${scrollAdvice(pageId, clip, view, hidden)}.`;
+  return `The frame's box (${clip.width} x ${clip.height} at x ${clip.x}, y ${clip.y} in CSS pixels of the viewport of the page that holds it, ${clip.scale} pixels each) reaches past that page's ${view.width} x ${view.height} viewport, so the cut was clamped to ${clip.image.width} x ${clip.image.height} pixels and shows only the part of the frame in view: content missing from it may be missing from the picture, not from the frame. value.capture.clip records both sizes. ${scrollAdvice(pageId, clip, view, hidden, page)}.`;
 }
 
-function frameOutOfView(url: string, pageId: string, box: Clip, view: CssViewport, capture: PageFrameCapture, hidden: boolean): string {
+function frameOutOfView(url: string, pageId: string, box: Clip, view: CssViewport, capture: PageFrameCapture, hidden: boolean, page: PageScroll | null): string {
   return refuse(
     "frame-out-of-view",
     "E_SURFACE_NOT_CAPTURABLE",
     `${url} is a frame whose box (${round2(box.width)} x ${round2(box.height)} at x ${round2(box.x)}, y ${round2(box.y)} in CSS pixels) lies wholly outside the ${round2(view.width)} x ${round2(view.height)} viewport of the page that holds it (targetId ${pageId}). A picture of that page shows only its viewport, so no image was made rather than one of an area the frame does not fill there.`,
-    `Scroll the frame into view: ${scrollAdvice(pageId, box, view, hidden)}.`,
-    { capture: { ...capture, box: { x: round2(box.x), y: round2(box.y), width: round2(box.width), height: round2(box.height) }, viewport: { width: round2(view.width), height: round2(view.height) } } },
+    `Scroll the frame into view: ${scrollAdvice(pageId, box, view, hidden, page)}.`,
+    { capture: { ...capture, box: rect2(box), viewport: { width: round2(view.width), height: round2(view.height) }, ...(page ? { scroll: page } : {}) } },
   );
 }
 
@@ -603,47 +639,100 @@ function frameOutOfView(url: string, pageId: string, box: Clip, view: CssViewpor
  * second capture, sets value.capture.blankSuspected and a first warning.
  * value.capture names the holding page, the cut, each step and the total. The box of a frame inside a scrolled frame is the
  * same viewport rectangle, not clipped by the middle frame (to be checked
- * headed). */
-async function capturePageFrame(port: number, url: string, frameId: string, pageId: string, timeoutMs: number): Promise<{ outcome: CaptureOutcome; capture: PageFrameCapture; hidden: boolean } | { refusal: string }> {
+ * headed).
+ * The scroll a hint names never passes the page's end (ledger 1838: a hinted
+ * wheel of deltaY 1124 on a page that could scroll 934.5 further overshot,
+ * and the capture right after it came back about 8 device pixels off with no
+ * flag). The same single evaluate reads scrollX, scrollY and, off
+ * document.scrollingElement, scrollWidth - clientWidth and scrollHeight -
+ * clientHeight: the page's scroll range, measured against the viewport
+ * without its scrollbars as the browser measures it (innerWidth and
+ * innerHeight include them). The centering delta is clamped into that range
+ * in whole pixels that stop short of either end; a clamped hint says it brings the whole
+ * frame, or part of it, into view, not that it centers it, and when even the
+ * page's end leaves the frame wholly outside the viewport no page scroll is
+ * offered, only scrolling the element that holds the frame. The hidden-page
+ * rule of 1831 holds for every form. A cut is answered as a plain capture only
+ * when the frame's box read again after the picture (readHolder with no
+ * expression, the read captureDevtools uses for boxAfter, measured elsewhere
+ * at 2 to 10 ms) is within half a device pixel of the box it was cut at:
+ * that read is the one cost a healthy capture pays, and it adds no warning.
+ * A one-color cut or a moved box share the one extra capture a call may make:
+ * after FRAME_PAINT_PAUSE_MS, if the timeout leaves more than that, the page
+ * is captured again, cut at the latest box and its box read once more. A box
+ * that still moved is answered cut at the box as last read, with
+ * value.capture.box, value.capture.boxAfter and a warning that the page was
+ * still moving, never as a plain capture; a read that does not answer flags
+ * nothing, as in captureDevtools. Whether the box read sees an elastic
+ * overscroll on macOS is to be checked headed: in 1838 scrollY held still
+ * through the bounce, so the clamp is the fix for that case. */
+async function capturePageFrame(
+  port: number,
+  url: string,
+  frameId: string,
+  pageId: string,
+  timeoutMs: number,
+): Promise<{ outcome: CaptureOutcome; capture: PageFrameCapture; page: { hidden: boolean; scroll: PageScroll | null; firstBlank: boolean } } | { refusal: string }> {
   const started = outcomeClock.now();
-  const held = await readHolder(port, pageId, { expressions: [INNER_SIZE_EXPRESSION], frameId, boundMs: Math.min(timeoutMs, HOLDER_READ_MS) });
+  const held = await readHolder(port, pageId, { expressions: [PAGE_VIEW_EXPRESSION], frameId, boundMs: Math.min(timeoutMs, HOLDER_READ_MS) });
   const readMs = outcomeClock.now() - started;
-  const box = held.clip;
-  if (!box) return { refusal: frameRefusal(url, `the page that holds it (targetId ${pageId}) did not say where the frame sits, so there is no area to picture`) };
+  const first = held.clip;
+  if (!first) return { refusal: frameRefusal(url, `the page that holds it (targetId ${pageId}) did not say where the frame sits, so there is no area to picture`) };
 
   const hidden = pageHiddenIn(held.values[0]);
+  const scroll = scrollOf(held.values[0]);
   const viewport = innerSizeOf(held.values[0]) ?? held.viewport;
   const steps: CaptureStep[] = [];
-  if (viewport && outOfView(box, viewport)) return { refusal: frameOutOfView(url, pageId, box, viewport, { pageTargetId: pageId, readMs, steps, totalMs: readMs }, hidden) };
+  if (viewport && outOfView(first, viewport)) return { refusal: frameOutOfView(url, pageId, first, viewport, { pageTargetId: pageId, readMs, steps, totalMs: readMs }, hidden, scroll) };
 
   const left = (): number => timeoutMs - (outcomeClock.now() - started);
+  const cutAt = (outcome: CaptureOutcome, box: Clip): PanelCut | null => (outcome.ok ? cutPanel(outcome.png, box, { ...held, zoom: null, viewport }, null, PAGE_FRAME_WORDS) : null);
+  const reread = async (): Promise<Clip | null> => (left() > 0 ? (await readHolder(port, pageId, { expressions: [], frameId, boundMs: Math.min(HOLDER_READ_MS, left()) })).clip : null);
 
-  const shoot = async (step: CaptureStepName): Promise<{ outcome: CaptureOutcome; cut: PanelCut | null }> => {
+  const shoot = async (step: CaptureStepName, box: Clip): Promise<{ outcome: CaptureOutcome; cut: PanelCut | null }> => {
     const at = outcomeClock.now();
     const outcome = await captureCdpTarget(port, pageId, {}, Math.max(left(), 1));
     steps.push({ step, ms: outcomeClock.now() - at, outcome: stepOutcome(outcome) });
 
-    return { outcome, cut: outcome.ok ? cutPanel(outcome.png, box, { ...held, zoom: null, viewport }, null, PAGE_FRAME_WORDS) : null };
+    return { outcome, cut: cutAt(outcome, box) };
   };
 
-  let { outcome, cut } = await shoot("capture");
+  let { outcome, cut } = await shoot("capture", first);
+  const firstBlank = cut !== null && "png" in cut && cut.blank;
+  const pixels = cut && "png" in cut ? cut.clip.scale : (held.scale ?? 1);
+  const moved = (after: Clip | null, before: Clip): after is Clip => after !== null && shifted(after, before, pixels);
+  let before = first;
+  let after = cut && "png" in cut ? await reread() : null;
 
-  if (cut && "png" in cut && cut.blank && left() > FRAME_PAINT_PAUSE_MS) {
+  if (cut && "png" in cut && (firstBlank || moved(after, before)) && left() > FRAME_PAINT_PAUSE_MS) {
     await outcomeClock.sleep(FRAME_PAINT_PAUSE_MS);
-    const again = await shoot("capture-again");
-    if (again.cut && "png" in again.cut) ({ outcome, cut } = again);
+    const at = moved(after, before) ? after : before;
+    const again = await shoot("capture-again", at);
+    if (again.cut && "png" in again.cut) ({ outcome, cut, before, after } = { ...again, before: at, after: await reread() });
   }
 
+  const still = moved(after, before) ? after : null;
+  const recut = still ? cutAt(outcome, still) : null;
+  if (recut && "png" in recut) cut = recut;
+
   const blank = cut && "png" in cut && cut.blank;
-  const capture: PageFrameCapture = { pageTargetId: pageId, readMs, steps, totalMs: outcomeClock.now() - started, ...(cut && "png" in cut ? { clip: cut.clip } : {}), ...(blank ? { blankSuspected: true as const } : {}) };
+  const capture: PageFrameCapture = {
+    pageTargetId: pageId,
+    readMs,
+    steps,
+    totalMs: outcomeClock.now() - started,
+    ...(cut && "png" in cut ? { clip: cut.clip } : {}),
+    ...(blank ? { blankSuspected: true as const } : {}),
+    ...(still ? { box: rect2(before), boxAfter: rect2(still) } : {}),
+  };
 
   if (cut && "why" in cut) {
     const measured = { ...capture, steps: cut.view ? steps.map((s) => ({ ...s, outcome: "out-of-view" as const })) : steps };
 
-    return { refusal: cut.view ? frameOutOfView(url, pageId, box, cut.view, measured, hidden) : frameRefusal(url, cut.why, { capture: measured }) };
+    return { refusal: cut.view ? frameOutOfView(url, pageId, first, cut.view, measured, hidden, scroll) : frameRefusal(url, cut.why, { capture: measured }) };
   }
 
-  return { outcome: cut && "png" in cut ? { ok: true, png: cut.png } : outcome, capture, hidden };
+  return { outcome: cut && "png" in cut ? { ok: true, png: cut.png } : outcome, capture, page: { hidden, scroll, firstBlank } };
 }
 
 /* @invariant A DEVTOOLS CAPTURE IS A MEASURED LADDER INSIDE ONE BUDGET, NEVER

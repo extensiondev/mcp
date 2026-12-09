@@ -426,13 +426,14 @@ describe("1826: a frame in an ordinary page is cut out of a whole capture of tha
     return encodeRgb(width * 2, height * 2, rgb);
   }
 
-  async function frameIn(box: number[], scrollY: number, page: { view?: typeof VIEW; hidden?: boolean; blank?: number } = {}): Promise<{ shot: Record<string, any>; clips: unknown[] }> {
+  async function frameIn(first: number[], scrollY: number, page: { view?: typeof VIEW; hidden?: boolean; blank?: number; scroll?: number[]; moves?: number[][] } = {}): Promise<{ shot: Record<string, any>; clips: unknown[] }> {
     view = page.view ?? VIEW;
-    let blank = page.blank ?? 0;
+    let [blank, reads, box] = [page.blank ?? 0, 0, first];
     chrome = await startFakeChrome([PAGE, FRAME], (command) => {
       const [x, y, w, h] = box as [number, number, number, number];
-      if (command.method === "Runtime.evaluate") return { result: { type: "object", value: command.params.expression === "devicePixelRatio" ? 2 : [view.width, view.height, page.hidden ? "hidden" : "visible"] } };
+      if (command.method === "Runtime.evaluate") return { result: { type: "object", value: command.params.expression === "devicePixelRatio" ? 2 : [view.width, view.height, page.hidden ? "hidden" : "visible", ...(page.scroll ?? [])] } };
       if (command.method === "DOM.getFrameOwner") return { backendNodeId: 33 };
+      if (command.method === "DOM.getBoxModel") box = [first, ...(page.moves ?? [])][Math.min(++reads, page.moves?.length ?? 0)]!;
       if (command.method === "DOM.getBoxModel") return { model: { content: [x, y, x + w, y, x + w, y + h, x, y + h] } };
       if (command.method !== "Page.captureScreenshot") return undefined;
 
@@ -455,10 +456,20 @@ describe("1826: a frame in an ordinary page is cut out of a whole capture of tha
     const { shot, clips } = await frameIn([150, 100, 200, 150], 520);
 
     expect([pixelAt(shot.value.path, 0, 0), pixelAt(shot.value.path, 2, 1), pixelAt(shot.value.path, 1, 2), pixelAt(shot.value.path, 2, 2), pixelAt(shot.value.path, 399, 299)]).toEqual([GOLD, GOLD, GOLD, BLUE, BLUE]);
-    expect(clips).toEqual([undefined]);
+    expect([clips, chrome!.commands.filter((c) => c.method === "DOM.getBoxModel").length, shot.value.capture.boxAfter]).toEqual([[undefined], 2, undefined]);
     expect(shot).toMatchObject({ ok: true, status: "captured", value: { width: 400, height: 300, capture: { pageTargetId: PAGE.id, steps: [{ step: "capture", outcome: "captured" }] } } });
     expect(shot.value.capture.clip).toEqual({ x: 150, y: 100, width: 200, height: 150, scale: 2, whole: { width: 1200, height: 800 }, at: { x: 300, y: 200 }, image: { width: 400, height: 300 } });
-    expect(shot.warnings.join(" ")).not.toMatch(/reaches past|clamped/);
+    expect(shot.warnings.join(" ")).not.toMatch(/reaches past|clamped|moved/);
+  });
+
+  it.each([
+    ["cuts a second capture at the box the scrolling page settled on", [[150, 90, 200, 150]], undefined],
+    ["flags a box that keeps moving and cuts at the latest one", [[150, 90, 200, 150], [150, 80, 200, 150]], { x: 150, y: 80, width: 200, height: 150 }],
+  ])("1838: %s", async (_, moves, boxAfter) => {
+    const pause = vi.spyOn(outcomeClock, "sleep").mockResolvedValue();
+    const { shot } = await frameIn([150, 100, 200, 150], 0, { moves });
+
+    expect([pause.mock.calls, shot.value.capture.steps.map((s: { step: string }) => s.step), shot.value.capture.boxAfter, shot.warnings[0].startsWith("The frame's box moved while the capture ran"), ...[[0, 0], [2, 1], [2, 2], [399, 299]].map(([x, y]) => pixelAt(shot.value.path, x!, y!))]).toEqual([[[250]], ["capture", "capture-again"], boxAfter, !!boxAfter, GOLD, GOLD, BLUE, BLUE]);
   });
 
   it("1832: cuts a frame at a fractional y to its own 800 x 600 pixels, with no row of the holder's border", async () => {
@@ -495,17 +506,19 @@ describe("1826: a frame in an ordinary page is cut out of a whole capture of tha
     expect(shot.warnings.join(" ")).toContain(`extension_eval {targetId: "${PAGE.id}", expression: "scrollBy(-50, 205)"}`);
   });
 
+  const [wheel, evalOnly] = [["extension_eval targetId", "extension_eval expression", ...["action", "targetId", "x", "y", "deltaX", "deltaY"].map((input) => `extension_element_act ${input}`)], ["extension_eval targetId", "extension_eval expression"]];
   it.each([
-    ["both scroll forms on a shown page", false, ["extension_eval targetId", "extension_eval expression", ...["action", "targetId", "x", "y", "deltaX", "deltaY"].map((input) => `extension_element_act ${input}`)]],
-    ["only the eval scroll on a hidden page, where a wheel is refused", true, ["extension_eval targetId", "extension_eval expression"]],
-  ])("1831: refuses a frame wholly below the fold before any capture, naming %s", async (_, hidden, forms) => {
-    const { shot, clips } = await frameIn([150, 520, 200, 150], 0, { hidden });
+    ["both scroll forms on a shown page", false, [], 'scrollBy(-50, 395)"}', "so the frame's center meets the viewport's", wheel],
+    ["only the eval scroll on a hidden page, where a wheel is refused", true, [], 'scrollBy(-50, 395)"}', "so the frame's center meets the viewport's", evalOnly],
+    ["1838: a scroll clamped to the page's end, which shows the whole frame", false, [0, 0, 0, 300], "deltaX: 0, deltaY: 300}", "as far as it can go toward the frame (it cannot scroll far enough to center it), which brings the whole frame into view", wheel],
+    ["1838: no page scroll when even the page's end leaves the frame out of view", false, [0, 0, 0, 100], "scrollIntoView()", "and even its end leaves the frame outside its viewport, so no scroll of the page", ["extension_eval targetId"]],
+  ])("1831: refuses a frame wholly below the fold before any capture, naming %s", async (_, hidden, scroll, by, says, forms) => {
+    const { shot, clips } = await frameIn([150, 520, 200, 150], 0, { hidden, scroll });
     const named = [...String(shot.hint).matchAll(/(extension_\w+) \{([^}]*)\}/g)].flatMap((m) => [...m[2]!.matchAll(/(?:^|,\s*)(\w+):/g)].map((i) => `${m[1]} ${i[1]}`));
 
     expect(shot).toMatchObject({ ok: false, status: "frame-out-of-view", error: { code: "E_SURFACE_NOT_CAPTURABLE" }, value: { capture: { pageTargetId: PAGE.id, steps: [], box: { x: 150, y: 520, width: 200, height: 150 }, viewport: VIEW } } });
-    expect(clips).toEqual([]);
     expect(shot.error.message).toContain("lies wholly outside the 600 x 400 viewport of the page that holds it (targetId PAGE1)");
-    expect([shot.hint.includes('scrollBy(-50, 395)"}'), shot.hint.includes("This tool never scrolls the page itself")]).toEqual([true, true]);
+    expect([clips, shot.hint.includes(by), shot.hint.includes(says), shot.hint.includes("This tool never scrolls the page itself")]).toEqual([[], true, true, true]);
     expect(named).toEqual(forms);
     expect(named.filter((pair) => !(pair.split(" ")[1]! in (tools[pair.split(" ")[0] as keyof typeof tools].inputSchema.properties as object)))).toEqual([]);
   });
