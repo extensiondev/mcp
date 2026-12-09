@@ -134,8 +134,8 @@ describe("the docs say what the code does", () => {
       "### Positive 4: Where does the project stand on the stores",
       "### Positive 5: Release the latest Stable build to Preview",
       "### Negative 1: Release a Preview build to Stable",
-      "### Negative 2: Rebuild past the monthly build allowance",
-      "### Negative 3: Create a project in a workspace the reviewer cannot write",
+      "### Negative 2: Delete a project",
+      "### Negative 3: Read a project in a workspace the reviewer is not in",
     ]);
 
     for (const heading of headings) {

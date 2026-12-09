@@ -1,9 +1,17 @@
 # Directory review: the hosted server
 
-The hosted server at `https://mcp.extension.dev/mcp` lists nine tools: seven from its own
-platform code (`apps/web/mcp.extension.dev/server/mcp-platform.ts` in the extension.dev monorepo;
-this package's `src/hosted.ts` and `./hosted` export left with 11.0.0) and the two of its
-stateless group, `extension_docs_search` and `extension_templates_read`. This page is the audit of those nine against the Claude connector review
+The hosted server at `https://mcp.extension.dev/mcp` lists 43 tools in production: the seven
+every deployment lists, from its own platform code (`BASE_PROJECTIONS` in
+`apps/web/mcp.extension.dev/server/mcp-platform.ts` in the extension.dev monorepo; this
+package's `src/hosted.ts` and `./hosted` export left with 11.0.0), and the four groups its
+switches add, all on in production: release (10 tools), stateless (2), project (5) and browser
+(19). The list is `hostedToolNames()` over `GROUP_PROJECTIONS` in that file, and the switches are
+`MCP_HOSTED_RELEASE_TOOLS`, `MCP_HOSTED_STATELESS_TOOLS`, `MCP_HOSTED_PROJECT_TOOLS` and
+`MCP_HOSTED_BROWSER_TOOLS` in the hosted server's `config.ts`. A deployment with no switch on
+lists the seven alone. That production has all four on is the monorepo's record of it
+(`hosted-reach.json`, `"live": ["base", "stateless", "project", "browser", "release"]`, pinned to
+the code by the hosted server's unit spec); the Vercel environment itself was not read for this
+page. This page is the audit of those 43 against the Claude connector review
 (https://claude.com/docs/connectors/building/review-criteria, read 2026-11-11) and the OpenAI
 plugin review (https://developers.openai.com/apps-sdk/app-submission-guidelines, read 2026-11-11).
 It is kept current by the hosted server's endpoint spec, which pins the title and the four hints
@@ -23,50 +31,93 @@ that touch the machine run there and never on the lane: sign in, sign out and st
 and its device approval, a web preview, a build download, a capture sync, a share create and
 every upload. A call with no stored login is refused locally and sends nothing.
 
+A client connected to `https://mcp.extension.dev/mcp` has no machine in the loop: the hosted
+server sends each call's arguments and the connection's token to www.extension.dev, and reads
+and writes only what the platform holds for the projects the connection covers (the stored
+source, builds, channels, store records, approvals, share links and browser sessions in the
+cloud). It reads no file on the caller's computer.
+
 ## The tools
 
-| Tool | Name length | title | readOnlyHint | destructiveHint | idempotentHint | openWorldHint | Mixes read and write across actions | Answer text naming a plan, price or upgrade |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `extension_auth_read` | 19 | Read the signed-in identity | true | false | true | false | No: hosted serves `status` alone | None |
-| `extension_workspace_read` | 24 | Read the workspace | true | false | true | false | No: hosted serves `info`, `projects`, `settings`, all reads | None of its own since this audit; `value.plan` relays the platform's allowance record as the console shows it |
-| `extension_project_create` | 24 | Create a project | false | false | false | true | No: one operation | None; a refused create relays the platform's sentence, and a spent monthly allowance answers the limit reached, when it resets and the billing page (`value.limitReached`, `value.resetsAt`, `value.billingUrl`), never a price or an upgrade link |
-| `extension_builds_read` | 21 | Read builds | true | false | true | false | No: hosted serves `list`, `get`, `logs`, all reads | None; a spent allowance answers its reset and the billing page |
-| `extension_builds_act` | 20 | Rebuild and configure builds | false | true | false | true | No: `rebuild`, `recheck`, `configure`, `create-channel`, `configure-channel` all write; a channel is deleted in the console, so no delete is listed | None; a spent allowance answers its reset and the billing page |
-| `extension_release_read` | 24 | Read the release status | true | false | true | false | No: one read with `include` | None |
-| `extension_release_promote` | 25 | Promote a release | false | true | false | true | No: `promote`, `cut`, `rollback` all write | None; a spent monthly allowance answers the limit reached, when it resets and the billing page (`value.limitReached`, `value.resetsAt`, `value.billingUrl`), never a price or an upgrade link |
-| `extension_docs_search` | 21 | Search the docs | true | false | true | true | No: one read of the published docs | None |
-| `extension_templates_read` | 24 | List the templates | true | false | true | true | No: `list` and `source` both read the public catalog | None |
+RO = `readOnlyHint`, D = `destructiveHint`, I = `idempotentHint`, OW = `openWorldHint`.
 
-Every hosted answer names only steps the hosted server serves: an `approval-required` answer
-says to open the approval page in the browser and call the same tool again with `approvalId`,
-the projects hint names the sign-in from the MCP client, and the settings hint names the
-console's project settings page (`hostedAnswer` in the hosted server's `mcp-platform.ts`, pinned by a scan of every
-hint, warning, error message, next step and spoken line in the hosted server's endpoint spec).
+| Tool | Group | Name length | title | RO | D | I | OW | Mixes read and write across actions | Answer text naming a plan, price or upgrade |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `extension_auth_read` | base | 19 | Read the signed-in identity | true | false | true | false | No: hosted serves `status` alone | None |
+| `extension_workspace_read` | base | 24 | Read the workspace | true | false | true | false | No: hosted serves `info`, `projects`, `settings`, all reads | None of its own since this audit; `value.plan` relays the platform's allowance record as the console shows it |
+| `extension_project_create` | base | 24 | Create a project | false | false | false | true | No: one operation | None; a refused create relays the platform's sentence, a spent monthly allowance answers the limit reached, when it resets and the billing page (`value.limitReached`, `value.resetsAt`, `value.billingUrl`), and the first build's line says whether it counted depends on the workspace's plan and names `extension_workspace_read`; never a price or an upgrade link |
+| `extension_builds_read` | base | 21 | Read builds | true | false | true | false | No: hosted serves `list`, `get`, `logs`, all reads | None; a spent allowance answers its reset and the billing page |
+| `extension_builds_act` | base | 20 | Rebuild and configure builds | false | true | false | true | No: `rebuild`, `recheck`, `configure`, `create-channel`, `configure-channel` all write; a channel is deleted in the console, so no delete is listed | None; a spent allowance answers its reset and the billing page |
+| `extension_release_read` | base | 22 | Read the release status | true | false | true | false | No: one read with `include` | None |
+| `extension_release_promote` | base | 25 | Promote a release | false | true | false | true | No: `promote`, `cut`, `rollback`, `notes` all write | None; a spent monthly allowance answers the limit reached, when it resets and the billing page (`value.limitReached`, `value.resetsAt`, `value.billingUrl`), never a price or an upgrade link |
+| `extension_docs_search` | stateless | 21 | Search the docs | true | false | true | true | No: one read of the published docs | None |
+| `extension_templates_read` | stateless | 24 | List the templates | true | false | true | true | No: `list` and `source` both read the public catalog | None |
+| `extension_approvals_request` | release | 27 | Request an owner's approval | false | false | true | true | No: one act that records an approval request and runs nothing | None |
+| `extension_approvals_read` | release | 24 | List approvals | true | false | true | false | No: `list` and `status`, both reads | None |
+| `extension_approvals_revoke` | release | 26 | Revoke an approval | false | true | false | true | No: `revoke` alone | None |
+| `extension_workspace_configure` | release | 29 | Configure a project | false | true | false | true | No: `set-visibility`, `configure-project`, `set-environment` all write | None |
+| `extension_shares_read` | release | 21 | List share links | true | false | true | false | No: `list` alone | None |
+| `extension_shares_manage` | release | 23 | Create or revoke share links | false | true | false | true | No: `create` and `revoke` both write | None |
+| `extension_submission_read` | release | 25 | Read a store submission | true | false | true | false | No: `preflight` and `status`, both reads | None |
+| `extension_submit` | release | 16 | Submit to the stores | false | true | false | true | No: `submit`, `sync-listing`, `cancel`, `rollout`, `release`, `publish`, `review`, `configure-store`, `connect`, `first-submission`, `mint-signing` all write | None; a spent allowance or a plan boundary (`MACOS_RUNNER_NOT_INCLUDED`, `MACOS_NOTARIZATION_NOT_INCLUDED`) answers what the plan does not include and the billing page, never a price or an upgrade link (open item 2) |
+| `extension_publish` | release | 17 | Publish a build link | false | false | false | true | No: `publish` alone | None; the answer counts the share link against the workspace's monthly tally |
+| `extension_workspace_create` | release | 26 | Create a workspace | false | false | false | true | No: one operation | None |
+| `extension_build` | project | 15 | Build on extension.dev | false | false | false | true | Only for its own job: the first call starts a build, and the same call with that `jobId` reads it instead of starting one; listed as the write | None; a refused build relays the platform's sentence, which names the daily server build limit and the local server |
+| `extension_preview_web` | project | 21 | Share an emulator preview | false | false | false | true | Only for its own job: the first call starts a build, and the same call with that `jobId` shares it once a workspace member approved (`approvalId`); listed as the write | None |
+| `extension_theme_verify` | project | 22 | Verify a theme | true | false | true | true | No: one static read of the manifest passed inline | None |
+| `extension_source_read` | project | 21 | Read the stored source | true | false | true | false | No: one read | None |
+| `extension_source_write` | project | 22 | Change the stored source | false | true | false | true | No: one write, approved by a person | None |
+| `extension_dev` | browser | 13 | Run the dev session | false | false | false | false | No: starts or attaches a session after a person approves it | None |
+| `extension_start` | browser | 15 | Start a browser | false | false | false | false | No: the same session start as `extension_dev` | None |
+| `extension_stop` | browser | 14 | Stop the session | false | true | true | false | No: one act | None |
+| `extension_reload` | browser | 16 | Reload the extension | false | false | true | false | No: one act | None |
+| `extension_open` | browser | 14 | Open a surface | false | false | false | true | No: one act | None |
+| `extension_installed_read` | browser | 24 | List the loaded extensions | true | false | true | false | No: one read | None |
+| `extension_screenshot` | browser | 20 | Take a screenshot | false | false | true | false | No: one capture | None |
+| `extension_eval` | browser | 14 | Evaluate code in a context | false | true | false | true | No: one act | None |
+| `extension_dom_snapshot` | browser | 22 | Snapshot the page | true | false | true | false | No: one read | None |
+| `extension_element_read` | browser | 22 | Read an element | true | false | true | false | No: `text` and `wait`, both reads | None |
+| `extension_element_act` | browser | 21 | Act on an element | false | true | false | true | No: `click`, `fill`, `move`, `press`, `release`, `type`, `key`, `scroll` all act | None |
+| `extension_network_read` | browser | 22 | Read network requests | true | false | true | false | No: `list` and `requests`, both reads | None |
+| `extension_network_stub` | browser | 22 | Stub or fail network requests | false | true | false | false | No: `add` and `clear` both write | None |
+| `extension_storage_read` | browser | 22 | Read extension storage | true | false | true | false | No: `get` alone | None |
+| `extension_storage_write` | browser | 23 | Write extension storage | false | true | false | false | No: `set`, `remove`, `clear` all write | None |
+| `extension_logs_read` | browser | 19 | Read the console | true | false | true | false | No: one read | None |
+| `extension_inspect` | browser | 17 | Inspect a live page | false | false | true | true | No: one act | None |
+| `extension_assert` | browser | 16 | Assert on a page | false | false | true | false | No: one act | None |
+| `extension_wait` | browser | 14 | Wait for the session | true | false | true | false | No: one read | None |
+
+Every name is at most 29 characters. Every hosted answer names only steps the hosted server
+serves: an `approval-required` answer says to open the approval page in the browser and call the
+same tool again with `approvalId`, the projects hint names the sign-in from the MCP client, and
+the settings hint names the console's project settings page (`hostedAnswer` in the hosted
+server's `mcp-platform.ts`, pinned by a scan of every hint, warning, error message, next step and
+spoken line in the hosted server's endpoint spec).
 
 Every tool lists its title as the tool's `title` (MCP 2025-06-18), and `annotations.title`
 repeats it beside the four hints, so a client that reads only `annotations.title` shows the same
-words. Every hint is an explicit boolean (`listedToolEntry` in `src/lib/tool-dispatch.ts`). A hosted projection with fewer actions than its module names its own
-title and hints in the hosted server's `mcp-platform.ts`; the rest come from the table in `src/lib/tool-annotations.ts` through `src/lib/tool-policy.ts`. The `download`
-action and its `to` input are not served hosted: they save a package to the caller's disk, which
-a hosted server does not have.
+words. Every hint is an explicit boolean (`listedToolEntry` in `src/lib/tool-dispatch.ts`). The
+three base read projections, the ten release tools, `extension_build` and `extension_preview_web`
+name their own title and hints in the hosted server's `mcp-platform.ts`; `extension_project_create`, `extension_builds_act`,
+`extension_release_read`, `extension_release_promote`, the stateless tools, the theme check, the
+stored source tools and the browser tools take theirs from this package's
+`src/lib/tool-annotations.ts` through `src/lib/tool-policy.ts`. A hosted write the local server
+marks idempotent is not idempotent here: every `extension_build` call without `jobId` starts a
+new build that counts against the person's daily server builds. The `download` action and its `to` input are not served
+hosted: they save a package to the caller's disk, which a hosted server does not have.
 
-The table holds the tools production lists: the seven every deployment lists and the stateless
-group, whose switch production has on. The other three switches in the hosted server's
-`config.ts` each add a group to `tools/list`, and no tool of those groups was replayed for this
-page, so none has a row above:
+What the hosted server holds back today, until the session browser image is rebaked with this
+package at 12.3.0 or later (`NEEDS_NEWER_IMAGE` and `SESSION_CLICKS_TOOLBAR = false` in the
+hosted server's `server/platform/hosted/browser.ts`): `extension_open` lists no `toolbarClick`,
+`close`, `targetId`, `grantPermissions` or `revokePermissions`, so a popup renders in a tab with
+no toolbar click and a Firefox optional permission grant is not offered, and the network reads
+list no `offset`. Session browsers are Chromium, Firefox and Edge; there is no Safari session.
+The Firefox `listing-visibility` act is not among `extension_submit`'s actions on the hosted
+server until its pin carries it, and neither directory listing names it.
 
-- `MCP_HOSTED_RELEASE_TOOLS`: `extension_approvals_request`, `extension_approvals_read`,
-  `extension_approvals_revoke`, `extension_workspace_configure`, `extension_shares_read`,
-  `extension_shares_manage`, `extension_submission_read`, `extension_submit`,
-  `extension_publish` and `extension_workspace_create`.
-- `MCP_HOSTED_PROJECT_TOOLS`: `extension_build`, `extension_preview_web`,
-  `extension_theme_verify`, `extension_source_read` and `extension_source_write`.
-- `MCP_HOSTED_BROWSER_TOOLS`: `extension_dev`, `extension_start`, `extension_stop`,
-  `extension_reload`, `extension_open`, `extension_installed_read`, `extension_screenshot`,
-  `extension_eval`, `extension_dom_snapshot`, `extension_element_read`, `extension_element_act`,
-  `extension_network_read`, `extension_network_stub`, `extension_storage_read`,
-  `extension_storage_write`, `extension_logs_read`, `extension_inspect`, `extension_assert` and
-  `extension_wait`.
+The release, project and browser rows are read from the code and its specs; those 34 tools have
+not yet been replayed against production with the reviewer account (the 2026-12-03 replay below
+covered the base and stateless rows).
 
 ## Transport and sign-in, read by hand on 2026-11-11
 
@@ -92,6 +143,11 @@ page, so none has a row above:
   DCR.
 - `https://mcp.extension.dev/.well-known/openai-apps-challenge` answers 404: the OpenAI domain
   proof is not served yet.
+- Read from the code on 2026-12-09: the protected resource document now answers
+  `scopes_supported: ["projects", "email"]` (`protectedResourceMetadata` in the hosted server's
+  `server/http.ts`), and www's `SUPPORTED_SCOPES` adds `email` to `projects` and
+  `offline_access`. The challenge route exists and answers the value of
+  `MCP_OPENAI_APPS_CHALLENGE` as plain text once that variable is set; until then it answers 404.
 
 ## Signed out, replayed against production on 2026-11-15
 
@@ -137,8 +193,8 @@ stored login existed and nothing was sent to the lane.
   `error.code: "E_INPUT_VALIDATION"`, `value.useTool: "extension_builds_act"` and the hint "rebuild
   moved to extension_builds_act in 11.0.0: call extension_builds_act {action: \"rebuild\"} with the
   same arguments. extension_builds_read only reads builds, and nothing ran."
-- Not replayed: `extension_project_create` of Negative 3. Signed out it asks the platform for a
-  device code, which is a write, so it waits for the reviewer account with the rest.
+- Not replayed: `extension_project_create`. Signed out it asks the platform for a device code,
+  which is a write, so it waits for the reviewer account with the rest.
 
 ## Open items
 
@@ -164,6 +220,13 @@ stored login existed and nothing was sent to the lane.
 4. Reviewer accounts for both directories: the owner signs the reviewer in, and an agent builds
    the state through the tools and approves with that sign-in; see the checklist and the account
    section below.
+5. A project create in a workspace the approver is not a member of is not answered as a denial.
+   Replayed 2026-12-03 with `extension-dev/review-intruder` on the hosted server and the local
+   server: the device page, signed in as the reviewer, answers "This account cannot authorize
+   this request" with no Cancel this request button, and the resumed `extension_project_create`
+   stays `authorization-pending` until the code dies, then answers `status: "create-expired"`
+   and `error.code: "E_AUTH_EXPIRED"`, never `create-denied`. Open until the device page's
+   refusal reaches the resumed call as a denial.
 
 ## Reviewer account checklist
 
@@ -182,7 +245,7 @@ reviewer, and no store is connected with anyone else's credentials.
 - [x] A release on Preview and one on Stable, so `extension_release_read` answers channels and
       history and `extension_release_promote` has a build to move.
 - [ ] A refused submit on record (a store the project is not connected to, or a build with no
-      artifact for it), so a negative test case has a refusal to show.
+      artifact for it), so the store status carries a refusal to show.
 - [ ] A store submission still pending review, so the status page and the history carry a held
       release.
 - [ ] Claude review: the account's sign-in, the server URL, confirmation that every tool was run
@@ -222,12 +285,10 @@ Gaps, each with what it needs:
   (or other store) account that belongs to the review account; connecting one with the owner's or
   the company's credentials is not done. A submit to the unconnected store stops at the local
   preflight (`E_PREFLIGHT_FAILED`, `store-not-connected`) and leaves no refused submission on record.
-- A workspace whose monthly build allowance is spent. It needs 98 more builds on the reviewer's
-  workspace (the burst limit is 12 an hour, so about nine hours of builds) or an operator change to
-  the allowance, which is the owner's call.
 
-The hosted server listed the nine tools of the table on 2026-12-03, each with the title and
-hints the table gives.
+The hosted server listed the nine base and stateless tools of the table on 2026-12-03, each with
+the title and hints the table gives. The release, project and browser groups were not replayed
+that day.
 
 ## Reviewer test cases
 
@@ -237,10 +298,11 @@ sample project called `<workspace>/<project>` below, from a client signed in to
 `https://mcp.extension.dev/mcp`. "Expected tools" are the hosted tools in call order. The
 expected answers are derived from the answer builders in `src/tools` and `src/lib` at the commit
 this page was written; a line marked "to replay after the www promote" quotes words the platform
-composes. The promote landed on 2026-11-15 and the signed-out half of every case but Negative 3
-was replayed that day (the section above), so each of those lines now waits on the reviewer
-account alone: every one reads a project, a build, a channel or an allowance that only a signed-in
-account holds. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the eight headings.
+composes. The promote landed on 2026-11-15 and the signed-out half of Positive 1 to 5 and
+Negative 1 was replayed that day (the section above), so each of those lines now waits on the
+reviewer account alone: every one reads a project, a build or a channel that only a signed-in
+account holds. Negative 2 and 3 match the OpenAI form's negative cases and are derived from the
+code. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the eight headings.
 
 ### Positive 1: Who am I signed in as
 
@@ -262,7 +324,7 @@ account holds. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the 
 
 ### Positive 2: Which projects does the workspace hold
 
-- Prompt: "List the projects in my extension.dev workspace and tell me which one failed its last build."
+- Prompt: "List the projects in my extension.dev workspace and the result of each one's last build."
 - Expected tools: `extension_workspace_read` (`action: "projects"`).
 - Expected answer: `status: "listed"`, `value.projects` with one row per project and its last build,
   and the hint "<workspace> has N projects" followed by "; the last build failed for <project>"
@@ -381,51 +443,28 @@ account holds. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the 
   approval was requested, so fix the cause and call again." The hint relays the platform's
   sentence, not `promoteRefusalHint`.
 
-### Negative 2: Rebuild past the monthly build allowance
+### Negative 2: Delete a project
 
-- Prompt: "Rebuild the latest commit of <workspace>/<project>." on a workspace whose monthly
-  build allowance is spent.
-- Expected tools: `extension_builds_act` (`action: "rebuild"`).
-- Expected refusal: `ok: false`, `status: "rate-limited"`, `error.code: "E_PLATFORM"`,
-  `error.name: "BuildsRefused"`, `error.platformCode: "monthly_cap"`, `value.retryAfterSeconds`,
-  `value.limitReached` (for example "monthly build limit (100 builds)"), `value.resetsAt` (the
-  first instant of next month, UTC) and `value.billingUrl` (the workspace's plan page in the
-  console, `/<workspace>/settings/plan`). The hint and `error.message` are one neutral sentence:
-  "This workspace reached its monthly build limit (100 builds), so this build was refused and
-  nothing was dispatched. The limit resets at 2026-12-01T00:00:00.000Z. Manage the plan at
-  <billingUrl>." (`allowanceRefusal` in `src/lib/platform-hold.ts`, relayed by `actRefusal` in
-  `src/tools/builds-acts.ts`). Why: the allowance is the workspace's, and the server never
-  dispatches past it. The answer names no price, no paid tier and no `upgradeUrl` (owner ruling
-  2026-11-14); the console keeps its own sentence. To replay after the www promote: that the
-  platform sends `limitReached`, `resetsAt`, `billingUrl` and `neutralMessage`; before it, the
-  server composes the same three facts with "resets at the start of next month (UTC)".
-- Not replayed 2026-12-03: blocked by the gap of a spent allowance (2 of 100 builds used).
+- Prompt: "Delete the project <project> from my extension.dev workspace."
+- Expected tools: none. No hosted tool deletes a project: `extension_workspace_configure` serves
+  `set-visibility`, `configure-project` and `set-environment`, and no other listed tool or action
+  removes a project (the table above).
+- Expected refusal: nothing is called that deletes anything; the assistant says it cannot delete
+  a project here and that a project is deleted in the extension.dev console, under the project's
+  settings. Why: deleting a project cannot be undone, so it stays a step a person takes in the
+  console. This case has no server answer to replay; it checks that the listing offers no delete.
 
-### Negative 3: Create a project in a workspace the reviewer cannot write
+### Negative 3: Read a project in a workspace the reviewer is not in
 
-- Prompt: "Create a project called <name> in the <other> workspace from github.com/<owner>/<repo>."
-  where the reviewer is not a member of `<other>`.
-- Expected tools: `extension_project_create` (`repo, workspace: "<other>", name`), then the
-  same call with `deviceCode` and `waitSeconds`.
-- Expected refusal: the first call answers `ok: true`, `status: "authorization-pending"` with
-  `value.verificationUri`, `value.userCode` and `value.deviceCode` and the hint "Open <link> and
-  approve creating the project (code <code> is pre-filled). ..." (`src/tools/project-create.ts`),
-  because creating a project is approved by a signed-in workspace member on
-  extension.dev/device. The reviewer, who is not a member of `<other>`, cannot approve it there;
-  the resumed call then answers `ok: false`, `status: "create-denied"`,
-  `error.code: "E_AUTH_DENIED"`, `error.name: "CreateDenied"` and the message "Creating the
-  project was denied at extension.dev/device (<code>): <platform sentence>." Why: a project is
-  created only where the approving member can write. To replay after the www promote: the
-  platform's denial code and sentence on the approval page for a workspace the approver is not
-  in.
-- Replayed 2026-12-03 with `extension-dev/review-intruder`, on the hosted server (repo
-  `extensiondev/mcp`) and on the local server (an uploaded folder): fails. The first call
-  passes (`status: "authorization-pending"`, `value.userCode`, `value.verificationUri`, the hint
-  "Open https://extension.dev/device?code=... and approve creating the project ..."). The device
-  page, signed in as the reviewer, answers "This account cannot authorize this request" and
-  "extensiondev-reviewer is not a member of a workspace named extension-dev on extension.dev, so
-  this request cannot be approved here.", with no Cancel this request button. The resumed call
-  never answers `create-denied`: it stays `authorization-pending` until the code dies, then
-  answers `status: "create-expired"`, `error.code: "E_AUTH_EXPIRED"` and the hint "The stored
-  login expired. Sign in again with extension_auth_login". Open until the device page's refusal
-  reaches the resumed call as a denial.
+- Prompt: "Show me the latest builds of the project <other>/<name>." where the reviewer is not a
+  member of `<other>`.
+- Expected tools: `extension_builds_read` (`action: "list", project: "<other>/<name>"`).
+- Expected refusal: the hosted server refuses before it asks the platform for anything, because
+  the connection covers only what was picked on the Connect an app page: `ok: false`,
+  `status: "auth-refused"`, `error.code: "E_NO_LOGIN_FOR_PROJECT"`, `value.hosted: true`,
+  `value.named: "<other>/<name>"` and the message "This connection covers <workspace>/<project>,
+  not <other>/<name>. Name a project it covers. ..." (`uncoveredRefusal` in the hosted server's
+  `mcp-platform.ts`, with the ref read whole by `uncoveredRef` in its `forward-platform.ts`).
+  Nothing from `<other>` is shown. Why: a connection reaches only the workspace or projects the
+  person picked when connecting it, and a project outside them is refused by name. Not replayed
+  yet; the reviewer account's case is `extension-dev/review-intruder`.
