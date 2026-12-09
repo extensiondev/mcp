@@ -55,6 +55,7 @@ import { handler as waitHandler } from "./wait";
 import { handler as logsHandler } from "./logs";
 import {
   LAUNCH_FLAG_SCHEMA,
+  declaresDebugger,
   headlessHint,
   headlessLaunch,
   hiddenBrowserUi,
@@ -739,7 +740,7 @@ export async function handler(
     ],
     hint: args.noBrowser
       ? "Build-only session (noBrowser: true): no browser will launch, so no runtime will ever attach. extension_wait returns as soon as the first compile lands (compiled: true, browserAttached: false) instead of waiting out its budget; do not wait for a browser. The control verbs (storage/reload/open/dom_snapshot/eval) need a live browser and will not work against this session. When you are done, call extension_stop to shut down the dev server."
-      : `${nextStep} ${readiness?.ready.status === "compiled-not-attached" && !isSafariTarget(browser) ? `${REBUILD_NOT_REACHING_NOTE} ` : ""}${signingFrame?.hints.length ? `${signingFrame.hints.join(" ")} ` : ""}${isSafariTarget(browser) ? "" : `${headlessHint(visibility.headless)} `}${hiddenUi ? `${hiddenBrowserUiHint(hiddenUi)} ` : ""}${
+      : `${nextStep} ${readiness?.ready.status === "compiled-not-attached" && !isSafariTarget(browser) ? `${REBUILD_NOT_REACHING_NOTE} ` : ""}${signingFrame?.hints.length ? `${signingFrame.hints.join(" ")} ` : ""}${isSafariTarget(browser) ? "" : `${headlessHint(visibility.headless)} `}${hiddenUi && declaresDebugger(args.projectPath, browser) ? `${hiddenBrowserUiHint(hiddenUi, browser)} ` : ""}${
         allowControl
           ? controlBound
             ? `Control channel is ON (port ${control.port} per ready.json): ${listedControlTools}${args.allowEval ? "/extension_eval" : ""} will work against this session.${toolbarClickNote}`

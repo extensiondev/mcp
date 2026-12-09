@@ -274,10 +274,18 @@ describe("a person can ask to see the browser (headless input)", () => {
       },
     ]);
 
-    expect(out.hint).toContain("--silent-debugger-extension-api");
-    expect(out.hint).toContain("excludeBrowserFlags");
+    expect(out.hint).not.toContain("--silent-debugger-extension-api");
     expect(sessionIsHeadless(projectPath, "chrome")).toBe(false);
     expect(sessionIsHeadless()).toBe(true);
+    removeSession(projectPath, "chrome");
+  }, 15_000);
+
+  it("a headed Chromium answer names the hidden debugger bar only when the manifest declares debugger", async () => {
+    const projectPath = tmp("mcp-headless-dev-");
+    fs.writeFileSync(path.join(projectPath, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "d", version: "1", optional_permissions: ["debugger"] }));
+    const out = JSON.parse(await dev.handler({ projectPath, headless: false, wait: false }));
+
+    expect(out.hint).toContain('which hides the chrome.debugger.attach bar; to show it, add the flag to browser.chrome.excludeBrowserFlags in extension.config.js');
     removeSession(projectPath, "chrome");
   }, 15_000);
 

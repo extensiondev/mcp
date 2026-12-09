@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { isChromiumFamily, isGeckoFamily } from "./browser-family";
+import { readBuiltManifest, strings } from "./project-manifest";
 
 export const LAUNCH_FLAG_SCHEMA = {
   profile: {
@@ -103,12 +104,18 @@ export function hiddenBrowserUi(headless: boolean, browser: string): HiddenBrows
   ];
 }
 
-export function hiddenBrowserUiHint(hidden: HiddenBrowserUi[]): string {
+/* @invariant The engine passes --silent-debugger-extension-api to every headed Chromium launch, and the bar it hides comes
+ * only from an extension holding chrome.debugger.attach, never from this server's own debug port, so the hint names it
+ * only when the manifest declares debugger; an unread manifest leaves it out (ledgers 536, 1906). */
+export function declaresDebugger(projectPath: string, browser: string): boolean {
+  const manifest = readBuiltManifest(projectPath, browser)?.manifest;
+
+  return Boolean(manifest) && [...strings(manifest?.permissions), ...strings(manifest?.optional_permissions)].includes("debugger");
+}
+
+export function hiddenBrowserUiHint(hidden: HiddenBrowserUi[], browser: string): string {
   return hidden
-    .map(
-      (ui) =>
-        `The engine launches this headed browser with ${ui.flag}, which hides ${ui.hides}, so an extension that depends on that bar cannot be exercised or read here; to show it, ${ui.showAgain}.`,
-    )
+    .map((ui) => `The browser runs with ${ui.flag}, which hides the chrome.debugger.attach bar; to show it, add the flag to browser.${browser}.excludeBrowserFlags in extension.config.js and call extension_dev again with replace: true.`)
     .join(" ");
 }
 
