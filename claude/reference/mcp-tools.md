@@ -416,7 +416,7 @@ Stub, delay or fail requests in a Chromium session, or clear the rules. Answers 
 
 ## extension_open
 
-Open what a user opens in a running session: a surface, a url, a toolbar click, or a replayed menu item or shortcut (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. extension_reload reloads, extension_wait waits, extension_stop ends.
+Open what a user opens in a running session: a surface, a url, a toolbar click, or a replayed menu item or shortcut (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url reuses a blank or new tab page, else a background tab; answers target.targetId for extension_screenshot. extension_reload reloads, extension_wait waits, extension_stop ends.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |

@@ -572,6 +572,7 @@ export async function navigateToUrl(
     let navigatedTargetId: string | undefined;
     let previousUrl: string | undefined;
     let openedNewTab = false;
+    let createdInBackground = false;
     const reused = Boolean(sameUrl) || reloadedPopupWindow || Boolean(reusable && !isBlankTab(String(reusable.url ?? "")));
     const replaced = !sameUrl && !reloadedPopupWindow && reusable && !isBlankTab(String(reusable.url ?? "")) ? String(reusable.url) : null;
 
@@ -584,6 +585,11 @@ export async function navigateToUrl(
     } else {
       const created = (await cdp
         .sendCommand("Target.createTarget", { url, background: !options.foreground })
+        .then((answer) => {
+          createdInBackground = !options.foreground;
+
+          return answer;
+        })
         .catch(() => cdp.sendCommand("Target.createTarget", { url }))) as
         | { targetId?: string }
         | undefined;
@@ -730,7 +736,8 @@ export async function navigateToUrl(
 
     if (foreground?.activated) rememberForeground(settled.id);
 
-    const view = await readTabView(cdp, settled.id);
+    const read = await readTabView(cdp, settled.id);
+    const view = createdInBackground && read.tab && read.tab.active === undefined ? { ...read, tab: { active: false, ...read.tab } } : read;
     const viewSentence = tabViewSentence(view);
 
     return envelope({
@@ -1410,7 +1417,7 @@ async function confirmSurfaceTarget(
 export const schema = {
   name: "extension_open",
   description:
-    "Open what a user opens in a running session: a surface, a url, a toolbar click, or a replayed menu item or shortcut (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url opens in a background tab and answers target.targetId for extension_screenshot and readers. extension_reload reloads, extension_wait waits, extension_stop ends.",
+    "Open what a user opens in a running session: a surface, a url, a toolbar click, or a replayed menu item or shortcut (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url reuses a blank or new tab page, else a background tab; answers target.targetId for extension_screenshot. extension_reload reloads, extension_wait waits, extension_stop ends.",
   inputSchema: {
     type: "object" as const,
     properties: {

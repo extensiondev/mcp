@@ -130,6 +130,20 @@ describe("extension_open with a url says whether the tab is shown, how big the v
     expect(result.hint).not.toContain("The tab is hidden");
   });
 
+  it("1835: leaves active out for a new tab page navigated in place that reports hidden, and says why it may be hidden", async () => {
+    vi.stubEnv("EXTENSION_HEADLESS", "0");
+    vi.stubEnv("EXTENSION_BROWSER_FLAGS", "");
+    cdpTargets = [{ id: "ntp", type: "page", url: "chrome://newtab/" }];
+    viewAnswer = () => ({ visibilityState: "hidden", width: 1440, height: 900 });
+
+    const result = JSON.parse(await open.handler({ projectPath: project(), url: "https://example.com/" }));
+
+    expect(result.value.target.targetId).toBe("ntp");
+    expect(result.value.tab).toEqual({ visibilityState: "hidden" });
+    expect(result.hint).toContain("The page reports \"hidden\": its tab is not the one its window shows, or its window is covered or minimized");
+    expect(result.hint).not.toContain("The tab is hidden");
+  });
+
   it("omits tab and viewport rather than guess when the page cannot be read, and still answers the navigation", async () => {
     vi.stubEnv("EXTENSION_HEADLESS", "1");
     cdpTargets = [{ id: "reused", type: "page", url: "about:blank" }];

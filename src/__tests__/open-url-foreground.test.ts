@@ -250,7 +250,7 @@ describe("extension_open foreground: true brings a page the person must act on f
 
     expect(described.default).toBe(false);
     expect(described.description).toContain("must act on");
-    expect(open.schema.description).toContain("opens in a background tab");
+    expect(open.schema.description).toContain("A url reuses a blank or new tab page, else a background tab");
   });
 });
 

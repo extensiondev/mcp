@@ -12,7 +12,7 @@ export const TAB_VIEW_SCRIPT =
   "({ visibilityState: document.visibilityState, width: window.innerWidth, height: window.innerHeight })";
 
 export interface TabViewFields {
-  tab?: { active: boolean; visibilityState?: string };
+  tab?: { active?: boolean; visibilityState?: string };
   viewport?: { width: number; height: number };
 }
 
@@ -20,6 +20,12 @@ function sized(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
 
+/* @invariant tab.active IS WHAT THE BROWSER SAYS, NEVER READ OFF
+ * VISIBILITY (ledger 1835). A new tab page navigated in place in a covered
+ * window answered active: false because the page reported "hidden", while
+ * chrome.tabs called it the active tab. A visible page is its window's
+ * active tab; a hidden one may be a background tab or a covered window, so
+ * active is left out unless the browser or the call itself settled it. */
 export function tabViewFields(raw: unknown): TabViewFields {
   if (!raw || typeof raw !== "object") return {};
 
@@ -29,13 +35,13 @@ export function tabViewFields(raw: unknown): TabViewFields {
   const active =
     typeof read.active === "boolean"
       ? read.active
-      : visibilityState !== undefined
-        ? visibilityState === "visible"
+      : visibilityState === "visible"
+        ? true
         : undefined;
   const fields: TabViewFields = {};
 
-  if (active !== undefined) {
-    fields.tab = { active, ...(visibilityState !== undefined ? { visibilityState } : {}) };
+  if (active !== undefined || visibilityState !== undefined) {
+    fields.tab = { ...(active !== undefined ? { active } : {}), ...(visibilityState !== undefined ? { visibilityState } : {}) };
   }
 
   if (sized(read.width) && sized(read.height)) {
@@ -61,7 +67,9 @@ export async function readTabView(
 export function tabViewSentence(fields: TabViewFields): string | null {
   const parts: string[] = [];
 
-  if (fields.tab) {
+  if (fields.tab?.active === undefined && fields.tab?.visibilityState === "hidden") {
+    parts.push("The page reports \"hidden\": its tab is not the one its window shows, or its window is covered or minimized, so IntersectionObserver callbacks, requestAnimationFrame and timers wait until it is shown; extension_eval still runs in it.");
+  } else if (fields.tab) {
     parts.push(
       fields.tab.active
         ? "The tab is the one its window shows, as read when this call landed; if its window is later covered by another app's window, the page may report \"hidden\" to the next call."
