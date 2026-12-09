@@ -359,14 +359,17 @@ function frameRefusal(url: string, why: string, value?: unknown): string {
 /* @invariant A FRAME IS CAPTURED THROUGH THE PAGE THAT HOLDS IT (ledger
  * 1699). Page.captureScreenshot runs only on top-level targets, so a
  * DevTools panel's iframe target answered a raw CDP error with a "retry"
- * hint that could never work. The holder named by the frame's parentId is
- * captured clipped to the frame's box; with no holder, or at a store size,
+ * hint that could never work. A holder that is a DevTools front end is
+ * captured whole and the frame cut out locally by captureDevtools, whether
+ * or not the frame is this project's panel (ledger 1823: no clip is sent to
+ * a DevTools front end); any other holder named by the frame's parentId is
+ * captured clipped to the frame's box. With no holder, or at a store size,
  * the answer is a named refusal with no retry advice. */
-async function captureFrame(args: Args, browser: string, context: string, port: number, target: PageTarget, warning: string | null, timeoutMs: number): Promise<string> {
+async function captureFrame(args: Args, browser: string, context: string, port: number, target: PageTarget, warning: string | null, timeoutMs: number, inFront: boolean): Promise<string> {
   if (storeChoiceOf(args)) return frameRefusal(target.url, "a frame cannot be laid out at a store's screenshot size");
   if (!target.parentId) return frameRefusal(target.url, "the browser did not say which page holds it");
 
-  const shot = context === "devtools" ? await captureDevtools(port, target.parentId, {}, args, timeoutMs, target.targetId) : null;
+  const shot = inFront ? await captureDevtools(port, target.parentId, {}, args, timeoutMs, target.targetId) : null;
   if (shot?.unanswered) return devtoolsCaptureUnanswered(target.url, target.parentId, shot.capture);
 
   const measured = shot ? { capture: shot.capture } : undefined;
@@ -974,6 +977,7 @@ async function onChromium(args: Args, browser: string, asked: string, timeoutMs:
   }
 
   let chosen: Chosen<PageTarget> | string;
+  let heldByFront = false;
 
   if (args.targetId) {
     let all: PageTarget[];
@@ -990,6 +994,8 @@ async function onChromium(args: Args, browser: string, asked: string, timeoutMs:
     const kept = storeTargets(args, [found], (t) => t.url);
     const pair = found.type === "iframe" ? await panelPairOf(resolved.port, found.targetId, () => devtoolsPageUrlOf(args.projectPath, browser)) : null;
     if (pair) context = "devtools";
+
+    heldByFront = found.type === "iframe" && all.some((t) => t.targetId === found.parentId && isDevtoolsFront(t));
 
     chosen = typeof kept === "string" ? kept : { target: found, warning: pair?.note ?? null };
   } else if (context === "page" && !isExtensionUrl(args.url)) {
@@ -1028,7 +1034,7 @@ async function onChromium(args: Args, browser: string, asked: string, timeoutMs:
   if (typeof chosen === "string") return chosen;
 
   const { target, warning } = chosen;
-  if (target.type === "iframe") return captureFrame(args, browser, context, resolved.port, target, warning, timeoutMs);
+  if (target.type === "iframe") return captureFrame(args, browser, context, resolved.port, target, warning, timeoutMs, context === "devtools" || heldByFront);
 
   const session = { projectPath: args.projectPath, browser };
   const copyNote = context === "popup" && !args.targetId && (await extensionPageKind(resolved.port, target.targetId, target.url)) === "tab" ? POPUP_TAB_COPY : null;

@@ -368,27 +368,29 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
     vi.restoreAllMocks();
   });
 
-  it("clips the window to the panel's box, captures the window by its own targetId, and refuses a frame with no holder without retry advice", async () => {
-    chrome = await startFakeChrome([FRONT, PANEL, LOOSE, WORKER], (command) => {
+  it("1823: cuts a panel with no pair out of a whole capture of its DevTools window with no clip, keeps the clip for a frame in a page, and refuses a frame with no holder without retry advice", async () => {
+    const EMBED = { id: "EMBED", type: "iframe", url: "https://www.youtube.com/embed/jobim", parentId: PAGE.id };
+
+    chrome = await startFakeChrome([FRONT, PANEL, LOOSE, PAGE, EMBED, WORKER], (command) => {
       if (command.method === "DOM.getFrameOwner") return { backendNodeId: 33 };
       if (command.method === "DOM.getBoxModel") return { model: { content: [200, 30, 520, 30, 520, 270, 200, 270] } };
+      if (command.method === "Page.getLayoutMetrics") return { cssVisualViewport: { clientWidth: 640, clientHeight: 480 } };
       if (command.method !== "Page.captureScreenshot") return undefined;
-      if (command.sessionId !== "S-FRONT") return { cdpError: "Command can only be executed on top-level targets" };
+      if (command.sessionId !== "S-FRONT" && command.sessionId !== "S-PAGE1") return { cdpError: "Command can only be executed on top-level targets" };
 
       const clip = command.params.clip as { width: number; height: number } | undefined;
 
-      return { data: solidPng(clip?.width ?? 640, clip?.height ?? 480).toString("base64") };
+      return { data: noisePng(clip?.width ?? 640, clip?.height ?? 480).toString("base64") };
     });
 
     session(chrome.port);
 
     const panel = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: PANEL.id, path: "shots/panel.png" }));
+    const embed = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: EMBED.id, path: "shots/embed.png" }));
 
-    expect(panel.ok).toBe(true);
-    expect(panel.value).toMatchObject({ url: PANEL.url, width: 320, height: 240 });
-    expect(chrome.commands.filter((c) => c.method === "Page.captureScreenshot").map((c) => [c.sessionId, c.params.clip])).toEqual([
-      ["S-FRONT", { x: 200, y: 30, width: 320, height: 240, scale: 1 }],
-    ]);
+    expect(panel).toMatchObject({ ok: true, value: { url: PANEL.url, width: 320, height: 240, capture: { windowTargetId: FRONT.id, clip: { x: 200, y: 30, width: 320, height: 240, whole: { width: 640, height: 480 }, at: { x: 200, y: 30 } } } } });
+    expect(embed).toMatchObject({ ok: true, value: { url: EMBED.url, width: 320, height: 240 } });
+    expect(chrome.commands.filter((c) => c.method === "Page.captureScreenshot").map((c) => [c.sessionId, c.params.clip])).toEqual([["S-FRONT", undefined], ["S-PAGE1", { x: 200, y: 30, width: 320, height: 240, scale: 1 }]]);
 
     const window = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: FRONT.id, path: "shots/devtools.png" }));
 
@@ -396,10 +398,7 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
 
     const loose = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: LOOSE.id, path: "shots/loose.png" }));
 
-    expect(loose.ok).toBe(false);
-    expect(loose.error.code).toBe("E_SURFACE_NOT_CAPTURABLE");
-    expect(loose.error.message).not.toContain("-32000");
-    expect(loose.hint).not.toMatch(/then retry/);
+    expect([loose.ok, loose.error.code, loose.error.message.includes("-32000"), /then retry/.test(loose.hint)]).toEqual([false, "E_SURFACE_NOT_CAPTURABLE", false, false]);
   });
 
   const devtoolsSession = async (
