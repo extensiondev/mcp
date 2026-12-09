@@ -6,13 +6,19 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import fs from "node:fs";
+import path from "node:path";
+
 import { handler as openSurface, navigateToUrl } from "../tools/open";
 import { actFrameJson, addWarning, patchValue } from "./act";
 import { clickRoute, declaresActiveTab, earlierGrantWords, type HostAccess } from "./active-tab-grant";
 import { isChromiumFamily, WEBKIT_FAMILY } from "./browser-family";
 import { activePageAccess, CLICK_AND_OBSERVE } from "./chromium-toolbar-click";
 import { envelope } from "./envelope";
+import { surfaceForExtensionUrl } from "./extension-surfaces";
 import { parseFrameObject } from "./frame-json";
+import { cutAt } from "./linear-text";
+import { isSourceManifest, readBuiltManifest } from "./project-manifest";
 import { resolveSessionBrowser } from "./session-browser";
 import { OVERRIDE_SURFACES } from "./surface-targets";
 
@@ -288,4 +294,61 @@ export async function readOpeningUrl(request: UrlOpening | null, read: () => Pro
   addWarning(frame, `No open tab showed ${request.url}, so this call opened it in a new background tab${targetId} the way extension_open {url, newTab: true} does before ${request.before}; value.opened says so, and the tab stays open.`);
 
   return actFrameJson(frame);
+}
+
+export const OPENABLE_URL = /^(https?|file|chrome-extension|moz-extension):\/\/[^\s*]+$/i;
+
+export interface ExtensionPage {
+  document: string;
+  surface?: string;
+}
+
+/* @invariant A URL WITHOUT A SCHEME THAT NAMES A PAGE OF THE BUILD IS THAT
+ * PAGE, NEVER A WEB ADDRESS (ledger 1907). extension_inspect {url:
+ * "action/index.html"} with the popup closed sent the bare path to an
+ * unrelated open tab as an address and the browser refused it. A path the
+ * manifest declares as a surface answers that surface; any other html file
+ * in the built output answers its path.
+ */
+export function extensionPageAt(projectPath: string, browser: string, url: string): ExtensionPage | null {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return null;
+
+  const declared = surfaceForExtensionUrl(projectPath, browser, url);
+  if (declared) return { document: declared.document, surface: declared.context };
+
+  const bare = cutAt(url.replace(/^\.?\//, ""), "?#");
+  if (!/\.html?$/i.test(bare) || bare.split("/").includes("..")) return null;
+
+  const built = readBuiltManifest(projectPath, browser);
+  if (!built || isSourceManifest(built.file, projectPath)) return null;
+
+  return fs.existsSync(path.join(path.dirname(built.file), bare)) ? { document: bare } : null;
+}
+
+const LIST_OPEN = "extension_dom_snapshot {listTargets: true}";
+
+/* @invariant A URL NO OPEN TAB SHOWS IS NEVER LOADED INTO A TAB THAT IS
+ * OPEN (ledger 1907). The refusal says what the url was taken for: a closed
+ * surface (opened by the caller's surface route), a full address (opened in
+ * a new background tab by readOpeningUrl, whose warning says how that went),
+ * a page of the extension whose id is unknown, or none of these.
+ */
+export function unshownUrlRefusal(command: string, url: string, page: ExtensionPage | null, value: Record<string, unknown>): string {
+  const refuse = (code: string, message: string, hint: string) =>
+    envelope({ ok: false, command, status: "no-matching-target", error: { code, name: code === "E_TARGET_NOT_FOUND" ? "TargetNotFound" : "NoMatchingTarget", message }, value: { ...value, requestedUrl: url }, hint });
+  const surface = page?.surface?.replace("-", " ");
+
+  if (page?.surface && OPENABLE_SURFACES.includes(page.surface)) {
+    return refuse("E_TARGET_NOT_FOUND", `${page.document} is the extension's ${surface} document, and the ${surface} is not open.`, `extension_dom_snapshot context: "${page.surface}" opens and reads it.`);
+  }
+
+  if (page) {
+    return refuse("E_NO_MATCHING_TARGET", `${page.document} is a page of this extension, and no open tab shows it; the extension's id is not known yet, so it was not opened by path.`, page.surface ? `extension_dom_snapshot context: "${page.surface}" reads it.` : `Pass its full url, chrome-extension://<id>/${page.document}, which opens in a new background tab; ${LIST_OPEN} lists the open pages with their urls.`);
+  }
+
+  if (OPENABLE_URL.test(url)) {
+    return refuse("E_NO_MATCHING_TARGET", `No open tab shows ${url}.`, `This call opens a full url no tab shows in a new background tab before reading it, and the warnings say what that open answered. Check the url, or call ${LIST_OPEN} for the open tabs.`);
+  }
+
+  return refuse("E_NO_MATCHING_TARGET", `No open tab's url contains ${url}, and it is neither a full address nor a page of this extension, so nothing was opened or inspected.`, `Pass part of an open tab's url (${LIST_OPEN} lists them), a full address with its scheme such as https://, which opens in a new background tab, or a page of the extension by its path in the build, such as the manifest's popup document.`);
 }

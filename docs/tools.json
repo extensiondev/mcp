@@ -1386,7 +1386,7 @@
       "name": "extension_inspect",
       "tier": "see",
       "group": "local",
-      "description": "Inspect a web page or targetId in a running session, navigating a tab to url first if given. Answers html, dom, console and CSS selector counts, closed shadow roots too; extension_dom_snapshot reads an extension surface, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Firefox: agent bridge; deepDom, and surface probe or dom_snapshot, need allowEval.",
+      "description": "Inspect a web page or targetId in a running session, opening url in a new tab if none shows it. Answers html, dom, console and CSS selector counts, closed shadow roots; extension_dom_snapshot reads an extension surface, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Firefox: agent bridge; deepDom, and surface probe or dom_snapshot, need allowEval.",
       "gate": "a live dev or start session",
       "samplePrompt": "Read the DOM the content script injected on the cart page, shadow roots included",
       "readOnly": false,
@@ -1405,7 +1405,7 @@
           "name": "url",
           "type": "string",
           "required": false,
-          "description": "Navigate here first, or the url substring to pick."
+          "description": "A tab's url part, a full url or an extension page."
         },
         {
           "name": "targetId",

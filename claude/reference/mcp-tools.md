@@ -327,12 +327,12 @@ Plan the surface before adding an options page, a popup, a side panel, a content
 
 ## extension_inspect
 
-Inspect a web page or targetId in a running session, navigating a tab to url first if given. Answers html, dom, console and CSS selector counts, closed shadow roots too; extension_dom_snapshot reads an extension surface, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Firefox: agent bridge; deepDom, and surface probe or dom_snapshot, need allowEval.
+Inspect a web page or targetId in a running session, opening url in a new tab if none shows it. Answers html, dom, console and CSS selector counts, closed shadow roots; extension_dom_snapshot reads an extension surface, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Firefox: agent bridge; deepDom, and surface probe or dom_snapshot, need allowEval.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of an extension_dev, extension_start or hand-run CLI session. |
-| `url` | string | no |  | Navigate here first, or the url substring to pick. |
+| `url` | string | no |  | A tab's url part, a full url or an extension page. |
 | `targetId` | string | no |  | Page targetId (extension_open, listTargets); wins over url. |
 | `probe` | array of string | no |  | CSS selectors to count and sample. |
 | `include` | array of "html" \| "summary" \| "meta" \| "dom_snapshot" \| "console" \| "extension_roots" | no | `["summary","meta","console"]` | Sections to answer. |

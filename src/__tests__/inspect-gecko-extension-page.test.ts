@@ -57,8 +57,9 @@ const listed: Array<{ url: string; title: string; id: number }> = [];
 const navigations: string[] = [];
 vi.mock("../lib/bridge-tabs", () => ({
   listBridgeTabs: async () => ({ tabs: listed }),
-  navigateToUrlViaBridge: async (_p: string, _b: string, url: string) => {
-    navigations.push(url);
+  navigateToUrlViaBridge: async (_p: string, _b: string, url: string, _t?: number, _tool?: string, target: { newTab?: boolean; background?: boolean } = {}) => {
+    navigations.push(target.newTab ? `${url} new background:${target.background}` : url);
+    if (target.newTab) listed.push({ url, title: "New", id: 99 });
 
     return envelope({ ok: true, command: "extension_inspect", status: "navigated", value: {} });
   },
@@ -226,6 +227,20 @@ describe("extension_inspect on Gecko reads a page inside the extension through i
     expect(calls[0]).toContain("--url");
   });
 
+  it("opens a web url no tab shows in a new background tab and refuses a bare string, navigating no open tab (ledger 1907)", async () => {
+    const dir = project(MANIFEST);
+    listed.push({ url: "https://example.com/", title: "Example", id: 1 });
+
+    const opened = JSON.parse(await inspect.handler({ projectPath: dir, browser: "firefox", url: "https://new.test/", include: ["summary"] }));
+    const bare = JSON.parse(await inspect.handler({ projectPath: dir, browser: "firefox", url: "nothing-like-this", include: ["summary"] }));
+
+    expect(navigations).toEqual(["https://new.test/ new background:true"]);
+    expect([opened.ok, opened.value.opened]).toEqual([true, true]);
+    expect(opened.warnings.join("\n")).toMatch(/No open tab showed https:\/\/new\.test\/, so this call opened it in a new background tab the way/);
+    expect([bare.ok, bare.error.code, bare.hint]).toEqual([false, "E_NO_MATCHING_TARGET", expect.stringMatching(/^Pass part of an open tab's url/)]);
+    expect(calls).toHaveLength(1);
+  });
+
 describe("extension_inspect on Firefox without allowEval reads through the engine's inspect (ledger 1855)", () => {
   const withoutEval = async <T>(dir: string, read: () => Promise<T>): Promise<T> => {
     registerSession({ pid: process.pid, browser: "firefox", projectPath: dir, command: "dev", allowEval: false });
@@ -317,6 +332,7 @@ describe("extension_inspect on Firefox without allowEval reads through the engin
   it("says a JavaScript-looking probe needs allowEval instead of naming extension_eval (ledger 1853)", async () => {
     const dir = project({ ...MANIFEST, manifest_version: 3 });
     rdpPort = 6000;
+    listed.push({ url: "https://example.org/", title: "Example Domain", id: 17 });
 
     const page = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", url: "https://example.org", probe: ["document.title"] })));
 
@@ -347,6 +363,7 @@ describe("deepDom on Gecko says whether closed roots could be seen at all", () =
   it("notes a context that cannot see closed roots instead of listing none", async () => {
     const dir = project(MANIFEST);
     deepDomApi = false;
+    listed.push({ url: "https://a.test/", title: "A", id: 1 });
     const out = JSON.parse(
       await inspect.handler({ projectPath: dir, browser: "firefox", url: "https://a.test/", deepDom: true, include: [] }),
     );
@@ -357,6 +374,7 @@ describe("deepDom on Gecko says whether closed roots could be seen at all", () =
   it("reports visible closed roots plainly when the api is there", async () => {
     const dir = project(MANIFEST);
     deepDomApi = true;
+    listed.push({ url: "https://a.test/", title: "A", id: 1 });
     const out = JSON.parse(
       await inspect.handler({ projectPath: dir, browser: "firefox", url: "https://a.test/", deepDom: true, include: [] }),
     );

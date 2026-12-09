@@ -11,7 +11,7 @@ import { envelope } from "../lib/envelope";
 import { evalReachable } from "../lib/eval-reach";
 import { noSessionEnvelope } from "../lib/production-receipt";
 import { isEngineCompanionUrl } from "../lib/guest-load-oracle";
-import { isChromiumFamily } from "../lib/browser-family";
+import { isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
 import { resolveCdpPort, CDP_PORT_MISSING_HINT } from "../lib/cdp-port";
 import {
   restoredTabWarning,
@@ -22,6 +22,20 @@ import {
   resolveSessionBrowser,
 } from "../lib/session-browser";
 import { HTML_DEFAULT_MAX_BYTES, withHtmlCap, withinOneCap, withSnapshotCap } from "../lib/html-cap";
+import { cutAt } from "../lib/linear-text";
+import {
+  extensionPageAt,
+  OPENABLE_SURFACES,
+  OPENABLE_URL,
+  readOpeningIfClosed,
+  readOpeningUrl,
+  readsCopy,
+  unshownUrlRefusal,
+  type ExtensionPage,
+  type OpenRequest,
+  type UrlOpening,
+} from "../lib/open-if-closed";
+import { resolveExtensionId } from "./open";
 import { inspectViaBridge } from "./inspect-gecko";
 import { filterDocumentTargets } from "../lib/cdp-targets";
 import { devtoolsFrontEndRefusal, identicalPickWarning, pickTarget, targetNotFound } from "../lib/target-pick";
@@ -44,11 +58,22 @@ const READ_LESS = 'pass probe with the CSS selectors you look for, which counts 
 
 export async function handler(args: InspectArgs): Promise<string> {
   const maxBytes = args.maxBytes ?? HTML_DEFAULT_MAX_BYTES;
+  const { browser } = resolveSessionBrowser(args.projectPath, args.browser, "chrome");
+  const asked = args.targetId ? undefined : args.url;
+  const found = asked && isChromiumFamily(browser) ? extensionPageAt(args.projectPath, browser, asked) : null;
+  const surface = found?.surface && OPENABLE_SURFACES.includes(found.surface) ? found.surface : null;
+  const id = found && !surface ? await resolveExtensionId(args.projectPath, browser) : null;
+  const url = found ? (id ? `chrome-extension://${id}/${found.document}` : found.document) : asked;
+  const page = id ? null : found;
+  const read = () => inspect({ ...args, url }, page);
+  const surfaceRequest: OpenRequest | null = surface ? { command: schema.name, projectPath: args.projectPath, browser, surface, ...(readsCopy(surface, browser) ? { asTab: true } : {}) } : null;
+  const urlRequest: UrlOpening | null = url && !page && OPENABLE_URL.test(url) && (isChromiumFamily(browser) || isGeckoFamily(browser)) ? { projectPath: args.projectPath, browser, url, before: "inspecting it" } : null;
+  const answer = await readOpeningIfClosed(() => readOpeningUrl(urlRequest, read, (frame) => frame.error?.code === "E_NO_MATCHING_TARGET"), surfaceRequest);
 
-  return withSnapshotCap(withHtmlCap(await inspect(args), maxBytes, READ_LESS), maxBytes);
+  return withSnapshotCap(withHtmlCap(answer, maxBytes, READ_LESS), maxBytes);
 }
 
-async function inspect(args: InspectArgs): Promise<string> {
+async function inspect(args: InspectArgs, page: ExtensionPage | null): Promise<string> {
   const ambiguous = ambiguousSessionRefusal(schema.name, args.projectPath, args.browser);
   if (ambiguous) return ambiguous;
 
@@ -114,7 +139,7 @@ async function inspect(args: InspectArgs): Promise<string> {
         error: {
           code: "E_NO_TARGET",
           message: chromeOnly
-            ? "No inspectable page targets found. Only internal chrome:// pages are open; open the extension's surface (or pass a url to navigate a tab) first."
+            ? "No inspectable page targets found. Only internal chrome:// pages are open; open the extension's surface (or pass a full url to open it in a tab) first."
             : "No inspectable page targets found. The extension may not have opened a page yet.",
         },
         value: {
@@ -158,7 +183,12 @@ async function inspect(args: InspectArgs): Promise<string> {
       ? `targetId ${byId.id} is a frame, not a tab: ${holder && String(holder.url).startsWith("devtools://") ? "a DevTools panel inside the DevTools window" : `${isExtensionSurface(String(byId.url ?? "")) ? "an extension page" : "a cross-site frame"} inside ${holder?.url ?? "another page"}`}. This read is of that frame's own document and console.`
       : null;
 
-    const urlMatches = url ? pageTargets.filter((t) => t.url.includes(url)) : [];
+    const urlMatches = url
+      ? pageTargets.filter((t) => (page ? isExtensionSurface(t.url) && `/${cutAt(t.url, "?#")}`.endsWith(`/${page.document}`) : t.url.includes(url)))
+      : [];
+
+    if (url && !byId && urlMatches.length === 0) return unshownUrlRefusal(schema.name, url, page, { cdpPort, browser, targets: pageTargets.map(ref) });
+
     const pick = pickTarget(urlMatches, ref);
 
     if (pick.kind === "one") {
@@ -171,9 +201,7 @@ async function inspect(args: InspectArgs): Promise<string> {
     }
 
     const target = byId ?? (url
-      ? (urlMatches[0] ??
-        pageTargets.find((t) => !isExtensionSurface(t.url)) ??
-        pageTargets[0])
+      ? urlMatches[0]
       : pageTargets
           .map((t, index) => ({ t, index, rank: defaultRank(t.url) }))
           .sort((a, b) => a.rank - b.rank || a.index - b.index)[0].t);
@@ -183,48 +211,6 @@ async function inspect(args: InspectArgs): Promise<string> {
 
     const sessionId = await cdp.attachToTarget(target.id);
     await cdp.enableDomains(sessionId);
-
-    let landed: { url: string; title?: string } | null = null;
-    let landingUnread: string | null = null;
-
-    if (url && !target.url.includes(url)) {
-      cdp.resetConsole();
-
-      try {
-        await cdp.navigate(sessionId, url);
-      } catch (err) {
-        return envelope({
-          ok: false,
-          command: schema.name,
-          status: "navigate-failed",
-          error: {
-            code: "E_NAVIGATE_FAILED",
-            name: "NavigateFailed",
-            message: `${err instanceof Error ? err.message : String(err)}. Nothing was inspected.`,
-          },
-          value: { cdpPort, browser, requestedUrl: url, target: { id: target.id, url: target.url, title: target.title } },
-          hint: "The browser refused the url before any document rendered. Check the address, or read the tab with extension_dom_snapshot listTargets: true.",
-        });
-      }
-
-      try {
-        const after = await CDPClient.discoverTargets(cdpPort);
-        const same = after.find((t) => String(t.id) === target.id);
-        if (same) landed = { url: String(same.url ?? ""), title: same.title };
-        else landingUnread = "the navigated target is no longer listed";
-      } catch (err) {
-        landingUnread = err instanceof Error ? err.message : String(err);
-      }
-    }
-
-    const landingWarning =
-      landingUnread
-        ? `The target could not be re-read after navigating to ${url} (${landingUnread}); target.url is the pre-navigation value.`
-        : landed && landed.url.startsWith("chrome-error://")
-          ? `The browser landed on its own error page (${landed.url}${landed.title ? `, "${landed.title}"` : ""}) instead of ${url}; the values below describe that error page.`
-          : landed && url && !landed.url.includes(url)
-            ? `The tab shows ${landed.url} after navigating, not the requested ${url}; the values below describe what it shows.`
-            : null;
 
     const failedSections: Array<{ section: string; reason: string }> = [];
 
@@ -264,9 +250,8 @@ async function inspect(args: InspectArgs): Promise<string> {
       ...(profileReused ? { profileReused: true } : {}),
       target: {
         id: target.id,
-        url: landed?.url ?? target.url,
-        title: landed ? landed.title : target.title,
-        ...(landed && url ? { requestedUrl: url } : {}),
+        url: target.url,
+        title: target.title,
         ...(documentUrl && documentUrl !== target.url ? { documentUrl } : {}),
       },
       targets: pageTargets.map((t) => ({
@@ -377,7 +362,6 @@ async function inspect(args: InspectArgs): Promise<string> {
         typeof probeWarning === "string" ? probeWarning : null,
         pickWarning,
         frameNote,
-        landingWarning,
         ...failedSections.map(
           (f) => `${f.section} could not be read: ${f.reason}. Its value is null, not empty.`,
         ),

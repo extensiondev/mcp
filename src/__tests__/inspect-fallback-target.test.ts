@@ -1,9 +1,16 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
 import { describe, expect, it, vi } from "vitest";
 
 import { handler } from "../tools/inspect";
 
+import type * as OpenModule from "../tools/open";
+
 const cdp = vi.hoisted(() => ({
   navigated: [] as Array<{ sessionId: string; url: string }>,
+  opened: [] as Array<{ surface?: string; url?: string; newTab?: boolean; asTab?: boolean }>,
   targets: [
     {
       id: "ext",
@@ -60,52 +67,96 @@ vi.mock("../lib/cdp", () => ({
   },
 }));
 
+vi.mock("../tools/open", async (importOriginal) => {
+  const actual = await importOriginal<typeof OpenModule>();
+
+  const add = (id: string, url: string) => {
+    cdp.targets = [...cdp.targets, { id, type: "page", url, title: id }];
+
+    return JSON.stringify({ ok: true, status: "opened", value: { renderedAsTab: true, target: { targetId: id, url } } });
+  };
+
+  return {
+    ...actual,
+    handler: async (args: { surface: string; asTab?: boolean }) => {
+      cdp.opened.push({ surface: args.surface, asTab: args.asTab });
+
+      return add("popup-tab", "chrome-extension://abcdef/action/index.html");
+    },
+    navigateToUrl: async (_p: string, _b: string, url: string, _t?: number, options?: { newTab?: boolean }) => {
+      cdp.opened.push({ url, newTab: options?.newTab });
+
+      return add("new-tab", url);
+    },
+  };
+});
+
 vi.mock("../lib/cdp-port", () => ({
   resolveCdpPort: async () => ({ port: 9222, source: "contract" as const }),
   CDP_PORT_MISSING_HINT: "",
 }));
 
-describe("extension_inspect navigation fallback", () => {
-  it("navigates a web page, not an open extension surface, when url matches nothing", async () => {
-    cdp.navigated.length = 0;
+const WELCOME = { id: "welcome", type: "page", url: "chrome-extension://companion/pages/welcome.html", title: "Welcome" };
+
+async function inspectWith(targets: typeof cdp.targets, args: { projectPath?: string; url: string }) {
+  cdp.navigated.length = 0;
+  cdp.opened.length = 0;
+  const prev = cdp.targets;
+  cdp.targets = targets;
+
+  try {
+    return JSON.parse(await handler({ projectPath: args.projectPath ?? "/p", browser: "chrome", url: args.url, include: [] }));
+  } finally {
+    cdp.targets = prev;
+  }
+}
+
+describe("extension_inspect never loads a url into a tab that is open (ledger 1907)", () => {
+  it("opens an unmatched full url in a new background tab and navigates no open tab", async () => {
     const timers = vi.spyOn(globalThis, "setTimeout");
-    const out = JSON.parse(
-      await handler({
-        projectPath: "/p",
-        browser: "chrome",
-        url: "https://nomatch.example/",
-        include: [],
-      }),
-    );
+    const out = await inspectWith([WELCOME, cdp.targets[1]], { url: "https://nomatch.example/" });
     const waits = timers.mock.calls.map(([, ms]) => Number(ms ?? 0));
     timers.mockRestore();
 
     expect(out.ok).toBe(true);
-    expect(out.value.target.id).toBe("web");
-    expect(cdp.navigated).toEqual([
-      { sessionId: "session-web", url: "https://nomatch.example/" },
-    ]);
-
+    expect(out.value.target.id).toBe("new-tab");
+    expect(out.value.opened).toBe(true);
+    expect(out.warnings.join("\n")).toMatch(/opened it in a new background tab \(targetId new-tab\).*the tab stays open/);
+    expect(cdp.opened).toEqual([{ url: "https://nomatch.example/", newTab: true }]);
+    expect(cdp.navigated).toEqual([]);
     expect(waits).toEqual([]);
   }, 10000);
 
-  it("falls back to the extension surface only when nothing else is open", async () => {
-    cdp.navigated.length = 0;
-    const prev = cdp.targets;
-    cdp.targets = [prev[0]];
+  it("reads a path the manifest declares as the popup as that surface, with no web navigation", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "inspect-1907-"));
+    fs.writeFileSync(path.join(root, "package.json"), "{}");
+    fs.mkdirSync(path.join(root, "dist", "chrome", "action"), { recursive: true });
+    fs.writeFileSync(path.join(root, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, action: { default_popup: "action/index.html" } }));
+    fs.writeFileSync(path.join(root, "dist", "chrome", "action", "index.html"), "<html></html>");
 
     try {
-      const out = JSON.parse(
-        await handler({
-          projectPath: "/p",
-          browser: "chrome",
-          url: "https://nomatch.example/",
-          include: [],
-        }),
-      );
-      expect(out.value.target.id).toBe("ext");
+      const out = await inspectWith([WELCOME], { projectPath: root, url: "action/index.html" });
+
+      expect(out.ok).toBe(true);
+      expect(out.value.target.id).toBe("popup-tab");
+      expect(out.value.opened).toBe(true);
+      expect(out.warnings.join("\n")).toMatch(/The popup was closed, so this call opened it the way extension_open surface: "popup", asTab: true does/);
+      expect(cdp.opened).toEqual([{ surface: "popup", asTab: true }]);
+      expect(cdp.navigated).toEqual([]);
     } finally {
-      cdp.targets = prev;
+      fs.rmSync(root, { recursive: true, force: true });
     }
   }, 10000);
+
+  it("refuses a bare string no tab shows and no page of the extension is, naming what url can be", async () => {
+    const out = await inspectWith([WELCOME], { url: "nothing-like-this" });
+
+    expect(out.ok).toBe(false);
+    expect(out.error.code).toBe("E_NO_MATCHING_TARGET");
+    expect(out.error.message).toBe("No open tab's url contains nothing-like-this, and it is neither a full address nor a page of this extension, so nothing was opened or inspected.");
+    expect(out.hint).toBe("Pass part of an open tab's url (extension_dom_snapshot {listTargets: true} lists them), a full address with its scheme such as https://, which opens in a new background tab, or a page of the extension by its path in the build, such as the manifest's popup document.");
+    expect(out.value.targets).toEqual([{ targetId: "welcome", url: WELCOME.url }]);
+    expect(cdp.opened).toEqual([]);
+    expect(cdp.navigated).toEqual([]);
+  });
 });

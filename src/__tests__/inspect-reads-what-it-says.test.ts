@@ -5,12 +5,12 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 
 import type * as CdpModule from "../lib/cdp";
+import type * as OpenModule from "../tools/open";
 
 const cdp = vi.hoisted(() => ({
   order: [] as string[],
   targets: [] as Array<{ id: string; type: string; url: string; title: string }>,
-  navigateThrows: null as string | null,
-  landOn: null as string | null,
+  openAnswer: "",
   metaThrows: null as string | null,
   domSnapshot: { nodes: [{ tag: "html", depth: 0 }], truncated: false, totalElements: 1 } as unknown,
   html: "<html></html>",
@@ -39,12 +39,8 @@ vi.mock("../lib/cdp", async (importOriginal) => {
       resetConsole() {
         cdp.order.push("resetConsole");
       }
-      async navigate(_sessionId: string, url: string) {
+      async navigate() {
         cdp.order.push("navigate");
-        if (cdp.navigateThrows) throw new Error(cdp.navigateThrows);
-
-        const landed = cdp.landOn ?? url;
-        cdp.targets = cdp.targets.map((t) => (t.id === "web" ? { ...t, url: landed, title: "Landed" } : t));
       }
       async evaluate(_sessionId: string, expression: string) {
         cdp.evaluated.push(expression);
@@ -81,6 +77,15 @@ vi.mock("../lib/cdp", async (importOriginal) => {
   };
 });
 
+vi.mock("../tools/open", async (importOriginal) => ({
+  ...(await importOriginal<typeof OpenModule>()),
+  navigateToUrl: async () => {
+    cdp.order.push("open");
+
+    return cdp.openAnswer;
+  },
+}));
+
 vi.mock("../lib/cdp-port", () => ({
   resolveCdpPort: async () => ({ port: 9222, source: "contract" as const }),
   CDP_PORT_MISSING_HINT: "",
@@ -111,8 +116,7 @@ function runOnStyledPage(expression: string): Record<string, any> {
 beforeEach(() => {
   cdp.order = [];
   cdp.targets = [{ id: "web", type: "page", url: "https://site.test/", title: "site" }];
-  cdp.navigateThrows = null;
-  cdp.landOn = null;
+  cdp.openAnswer = "";
   cdp.metaThrows = null;
   cdp.domSnapshot = { nodes: [{ tag: "html", depth: 0 }], truncated: false, totalElements: 1 };
   cdp.html = "<html></html>";
@@ -122,14 +126,6 @@ beforeEach(() => {
 });
 
 describe("the envelope names the document that was read", () => {
-  it("reports the landed url and title after navigating, with the requested url beside it", async () => {
-    const out = JSON.parse(await handler({ projectPath: "/p", browser: "chrome", url: "https://other.test/", include: [] }));
-    expect(out.ok).toBe(true);
-    expect(out.value.target.url).toBe("https://other.test/");
-    expect(out.value.target.title).toBe("Landed");
-    expect(out.value.target.requestedUrl).toBe("https://other.test/");
-  }, 10_000);
-
   it("names extension_eval for a JavaScript-looking probe only when the session can evaluate (ledger 1853)", async () => {
     const warningFor = async (allowEval: boolean): Promise<string> => {
       registerSession({ pid: process.pid, browser: "chrome", projectPath: "/p-probe", command: "dev", allowEval });
@@ -148,29 +144,20 @@ describe("the envelope names the document that was read", () => {
     expect(await warningFor(true)).toBe('Probes are CSS selectors run through querySelectorAll against the live page, NOT JavaScript expressions. "document.title" parsed as selectors and will match nothing. To evaluate JS, use extension_eval.');
   });
 
-  it("says when the tab shows something other than the requested url", async () => {
-    cdp.landOn = "chrome-error://chromewebdata/";
-    const out = JSON.parse(await handler({ projectPath: "/p", browser: "chrome", url: "https://other.test/", include: [] }));
-    expect(out.value.target.url).toBe("chrome-error://chromewebdata/");
-    expect(out.warnings.join("\n")).toMatch(/landed on its own error page/);
-  }, 10_000);
-
-  it("answers navigate-failed when the browser refused the url", async () => {
-    cdp.navigateThrows = "The browser refused to navigate to https://other.test/: net::ERR_NAME_NOT_RESOLVED";
-    const out = JSON.parse(await handler({ projectPath: "/p", browser: "chrome", url: "https://other.test/", include: ["html"] }));
+  it("keeps the no-tab refusal when opening the url failed, saying what was tried, and touches no open tab (ledger 1907)", async () => {
+    cdp.openAnswer = JSON.stringify({ ok: false, status: "navigate-blocked", error: { code: "E_NAVIGATE_FAILED", message: "The browser refused https://other.test/ and shows its own error page instead." } });
+    const out = JSON.parse(await handler({ projectPath: "/p", browser: "chrome", url: "https://other.test/", include: ["html", "console"] }));
     expect(out.ok).toBe(false);
-    expect(out.status).toBe("navigate-failed");
-    expect(out.error.message).toMatch(/ERR_NAME_NOT_RESOLVED.*Nothing was inspected/);
+    expect(out.status).toBe("no-matching-target");
+    expect(out.error.message).toBe("No open tab shows https://other.test/.");
+    expect(out.hint).toBe("This call opens a full url no tab shows in a new background tab before reading it, and the warnings say what that open answered. Check the url, or call extension_dom_snapshot {listTargets: true} for the open tabs.");
+    expect(out.warnings).toContain("No open tab showed https://other.test/, and opening it in a new tab failed: The browser refused https://other.test/ and shows its own error page instead.");
     expect(out.value.html).toBeUndefined();
+    expect(cdp.order).toEqual(["open"]);
   });
 });
 
-describe("a navigating inspect reads the new document's console only", () => {
-  it("drops the previous document's console before navigating", async () => {
-    await handler({ projectPath: "/p", browser: "chrome", url: "https://other.test/", include: ["console"] });
-    expect(cdp.order).toEqual(["resetConsole", "navigate"]);
-  }, 10_000);
-
+describe("an inspect that navigates nothing keeps the console", () => {
   it("keeps the console when no navigation happens", async () => {
     await handler({ projectPath: "/p", browser: "chrome", include: ["console"] });
     expect(cdp.order).toEqual([]);

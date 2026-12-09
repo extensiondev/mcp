@@ -19,6 +19,7 @@ import {
   domSnapshotScript,
 } from "../lib/cdp-page-scripts";
 import { normalizeDomSnapshot } from "../lib/cdp";
+import { extensionPageAt, unshownUrlRefusal } from "../lib/open-if-closed";
 import {
   geckoManifestVersion,
   lacksScriptingOnMv2,
@@ -419,7 +420,7 @@ export async function inspectViaBridge(
     ? surfaceForExtensionUrl(args.projectPath, browser, args.url)
     : null;
 
-  if (args.url && !surface && EXTENSION_ORIGIN.test(args.url)) {
+  if (args.url && !surface && (EXTENSION_ORIGIN.test(args.url) || extensionPageAt(args.projectPath, browser, args.url))) {
     const declared = declaredSurfaces(args.projectPath, browser) ?? [];
 
     return envelope({
@@ -447,6 +448,7 @@ export async function inspectViaBridge(
     if ("error" in listed) return listed.error;
 
     const already = listed.tabs.some((t) => t.url.includes(args.url!));
+    if (!already && isGeckoFamily(browser)) return unshownUrlRefusal(TOOL, args.url, null, { browser, targets: listed.tabs.map((t) => ({ url: t.url })) });
 
     if (!already) {
       const nav = await navigateToUrlViaBridge(

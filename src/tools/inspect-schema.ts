@@ -16,7 +16,7 @@ import { TARGET_ID_PROPERTY } from "../lib/target-pick";
 export const schema = {
   name: "extension_inspect",
   description:
-    "Inspect a web page or targetId in a running session, navigating a tab to url first if given. Answers html, dom, console and CSS selector counts, closed shadow roots too; extension_dom_snapshot reads an extension surface, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Firefox: agent bridge; deepDom, and surface probe or dom_snapshot, need allowEval.",
+    "Inspect a web page or targetId in a running session, opening url in a new tab if none shows it. Answers html, dom, console and CSS selector counts, closed shadow roots; extension_dom_snapshot reads an extension surface, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Firefox: agent bridge; deepDom, and surface probe or dom_snapshot, need allowEval.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -24,7 +24,7 @@ export const schema = {
       url: {
         type: "string",
         description:
-          "Navigate here first, or the url substring to pick.",
+          "A tab's url part, a full url or an extension page.",
       },
       targetId: TARGET_ID_PROPERTY,
       probe: {

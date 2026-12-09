@@ -84,7 +84,7 @@ describe("the tool policy table", () => {
     expect(hints("extension_workspace_configure")).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
     expect(hints("extension_network_stub")).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
     expect(hints("extension_inspect")).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: true });
-    expect(listed.find((tool) => tool.name === "extension_inspect")!.description).toMatch(/navigating a tab to url/);
+    expect(listed.find((tool) => tool.name === "extension_inspect")!.description).toMatch(/opening url in a new tab if none shows it/);
   });
 
   it("marks every tool that can ship as open-world", () => {
