@@ -11,6 +11,7 @@ import { scriptLiteral } from "../lib/script-literal";
 import { activateTabScript } from "../lib/tab-foreground-by-id";
 import { matchPatternRegexSource, executeScriptExpression } from "../tools/inspect-gecko";
 import { CALL_TIMEOUT } from "../lib/common-schema";
+import { actFrame } from "./fixtures/engine-answers";
 import { schema as evalSchema } from "../tools/eval";
 
 import type * as ExecModule from "../lib/exec";
@@ -73,6 +74,13 @@ describe("wave 1: extension_eval says where and what it ran", () => {
     expect(exec.args.slice(0, 6)).toEqual(["inspect", "/p", "--context", "sidebar", "--browser", "chrome"]);
     await runActVerb(["eval", "/p", "--context", "popup", "--", "--context side-panel"], "/p", 1000, "extension_eval");
     expect(exec.args).toEqual(["eval", "/p", "--context", "popup", "--output", "json", "--", "--context side-panel"]);
+  });
+
+  it("1880: an engine warning names the tool's maxBytes and listTabs inputs, not the CLI flags", async () => {
+    const warnings = ["html cut to 200 of 1974 characters by --max-bytes", "--max-bytes 300000 is above the 262144 bytes one result can carry, so 262144 was used", "list them with --list-tabs"];
+    exec.result = { code: 0, stdout: JSON.stringify(actFrame("inspect", { html: "<html>" }, { warnings })), stderr: "", timedOut: false, signal: null };
+    const out = JSON.parse(await runActVerb(["inspect", "/p", "--max-bytes", "200", "--browser", "firefox"], "/p", 1000, "extension_dom_snapshot"));
+    expect(out.warnings).toEqual(["html cut to 200 of 1974 characters by maxBytes", "maxBytes: 300000 is above the 262144 bytes one result can carry, so 262144 was used", "list them with listTabs: true"]);
   });
 
   it("values JSON cannot carry are named", () => {

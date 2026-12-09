@@ -64,21 +64,20 @@ export function toMcpSpeak(text: string): string {
         'browser: "$1"',
       )
       .replace(/--timeout[= ](\d+)/g, "timeout: $1")
+      .replace(/--max-bytes(?:[= ](\d+))?/g, (_, n?: string) => (n ? `maxBytes: ${n}` : "maxBytes"))
+      .replace(/--with-console\b/g, "withConsole")
       .replace(
         /\bextension open (popup|options|sidebar|newtab|history|bookmarks)\b/g,
         (_, surface: string) => `extension_open with surface: "${canonicalSurfaceName(surface)}"`,
       )
       .replace(/`?extension inspect --list-tabs`?/g, "extension_dom_snapshot with listTabs: true")
+      .replace(/--list-tabs\b/g, "listTabs: true")
       .replace(/`?extension inspect\b`?/g, "extension_inspect")
       .replace(/`?extension logs\b`?/g, "extension_logs_read")
       .replace(/\b([Rr])estart extension (?:start|preview)\b/g, "$1estart it with extension_start, allowControl: true and replace: true")
       .replace(/`extension dev`/g, "extension_dev")
       .replace(/\bextension dev\b/g, "extension_dev")
-      .replace(/--tab\b/g, "`tab`")
-      .replace(/--url\b/g, "`url`")
-      .replace(/--context\b/g, "`context`")
-      .replace(/--browser\b/g, "`browser`")
-      .replace(/--timeout\b/g, "`timeout`")
+      .replace(/--(tab|url|context|browser|timeout)\b/g, "`$1`")
   );
 }
 
@@ -214,6 +213,7 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 function translateFrame(frame: any, projectPath: string, args: string[], command: string): any {
+  if (Array.isArray(frame?.warnings)) frame.warnings = frame.warnings.map((line: unknown) => (typeof line === "string" ? toMcpSpeak(line) : line));
   if (!frame || frame.ok !== false) return frame;
 
   const browser = browserFlag(args);
