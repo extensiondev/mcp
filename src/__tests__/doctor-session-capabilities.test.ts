@@ -226,7 +226,8 @@ describe("extension_doctor reads the Chromium session's compute capabilities", (
     expect(offscreen.crossOriginIsolated).toBe(true);
     expect(offscreen.hardwareConcurrency).toBe(10);
     expect(offscreen.videoDecoder).toBe(true);
-    expect(offscreen.gpu).toEqual({
+    expect(rows.every((r) => !("gpu" in r))).toBe(true);
+    expect(out.value.capabilities.gpu).toEqual({
       adapter: true,
       vendor: "apple",
       architecture: "metal-3",
@@ -300,7 +301,24 @@ describe("extension_doctor reads the Chromium session's compute capabilities", (
     expect(rows.find((r) => r.targetId === "wk")!.kind).toBe("worker");
     expect(rows.find((r) => r.targetId === "frame")!.error).toMatch(/navigator\.gpu is blocked/);
     expect(rows.find((r) => r.targetId === "frame")!.gpu).toBeUndefined();
-    expect(rows.find((r) => r.targetId === "popup")!.gpu).toMatchObject({ adapter: true });
+    expect(rows.find((r) => r.targetId === "popup")!.gpu).toBeUndefined();
+    expect(out.value.capabilities.gpu).toMatchObject({ adapter: true });
+  });
+
+  it("says the adapter once, and only a context that read a different one carries its own (ledger 1870)", async () => {
+    writeReady("chrome");
+    const noAdapter = { adapter: false, reason: "navigator.gpu is undefined in this context" };
+    live.answers.wk = { ...gpuAnswer("worker"), gpu: noAdapter };
+
+    const text = await handler({ projectPath: project, browser: "chrome" });
+    const capabilities = JSON.parse(text).value.capabilities;
+    const rows = capabilities.contexts as Array<Record<string, unknown>>;
+
+    expect(text.split("texture-compression-etc2")).toHaveLength(2);
+    expect(capabilities.gpu).toMatchObject({ adapter: true, vendor: "apple" });
+    expect(rows.find((r) => r.targetId === "wk")!.gpu).toEqual(noAdapter);
+    expect(rows.filter((r) => "gpu" in r).map((r) => r.targetId)).toEqual(["wk"]);
+    expect(rows.find((r) => r.targetId === "sw")!.videoDecoder).toBe(false);
   });
 
   it("caps each context's probe and answers a hung one as an error instead of holding the doctor", async () => {

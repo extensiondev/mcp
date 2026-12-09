@@ -145,13 +145,12 @@ function browsersCheck(browsers: EnvironmentBrowser[]): {
 } {
   const found = browsers.filter((b) => b.found);
   const missing = browsers.filter((b) => !b.found);
-  const foundWords = found.map((b) => `${b.browser}${b.version ? ` ${b.version}` : ""} (${b.source})`).join(", ");
   const missingWords = missing.map((b) => b.browser).join(", ");
 
   return {
     check: "browsers",
     status: found.length ? "pass" : "warn",
-    detail: `${found.length ? `A session can launch ${foundWords}` : "No browser a session can launch was found"}${missing.length ? `; not found: ${missingWords}` : ""}. value.browsers has each path.`,
+    detail: `${found.length ? `A session can launch ${found.length} ${found.length === 1 ? "browser" : "browsers"}` : "No browser a session can launch was found"}${missing.length ? `; not found: ${missingWords}` : ""}. value.browsers has each version and path.`,
     ...(missing.length
       ? {
           remediation: `Each missing entry in value.browsers carries its own remediation; ${found.length ? "a session runs on the browsers found without it" : "a session needs one of them first"}.`,

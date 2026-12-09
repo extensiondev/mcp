@@ -48,6 +48,7 @@ export interface SessionCapabilities {
   extensionId: string;
   headless: boolean | null;
   browser: string | null;
+  gpu?: GpuReading;
   contexts: ContextCapabilities[];
 }
 
@@ -229,6 +230,38 @@ async function probeTarget(
   }
 }
 
+/* @invariant THE ADAPTER IS SAID ONCE. Every context of one browser reads
+ * the same WebGPU adapter, so its reading, feature list included, sits once
+ * in capabilities.gpu, the reading most contexts gave; a context carries its
+ * own gpu only when it read a different one (ledger 1870).
+ */
+function sayTheAdapterOnce(contexts: ContextCapabilities[]): { gpu?: GpuReading; contexts: ContextCapabilities[] } {
+  const tally = new Map<string, { gpu: GpuReading; count: number }>();
+
+  for (const context of contexts) {
+    if (!context.gpu) continue;
+
+    const key = JSON.stringify(context.gpu);
+    const seen = tally.get(key);
+    tally.set(key, { gpu: context.gpu, count: (seen?.count ?? 0) + 1 });
+  }
+
+  let shared: { key: string; gpu: GpuReading; count: number } | null = null;
+
+  for (const [key, entry] of tally) {
+    if (!shared || entry.count > shared.count) shared = { key, ...entry };
+  }
+
+  if (!shared) return { contexts };
+
+  const sharedKey = shared.key;
+
+  return {
+    gpu: shared.gpu,
+    contexts: contexts.map(({ gpu, ...rest }) => (gpu && JSON.stringify(gpu) !== sharedKey ? { ...rest, gpu } : rest)),
+  };
+}
+
 export async function readCapabilitiesOverCdp(
   port: number,
   extensionId: string,
@@ -259,7 +292,7 @@ export async function readCapabilitiesOverCdp(
         extensionId,
         headless: headlessReading(browser, userAgent),
         browser,
-        contexts,
+        ...sayTheAdapterOnce(contexts),
       },
     };
   } catch (e) {

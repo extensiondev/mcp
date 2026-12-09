@@ -226,7 +226,8 @@ describe("the doctor's environment answer names the browsers a session can launc
       }
 
       expect(leg.status).toBe("pass");
-      expect(leg.detail).toContain("firefox 146.0 (managed)");
+      expect(leg.detail).toMatch(/^A session can launch \d+ browsers?[;.]/);
+      expect(leg.detail).not.toContain("146.0");
       expect(fs.existsSync(started)).toBe(false);
     },
     20_000,
@@ -252,7 +253,7 @@ describe("the doctor's environment answer names the browsers a session can launc
         const fromDoctor = result.value.browsers.find((b: { browser: string }) => b.browser === browser);
         expect(fromDetect).toBeTruthy();
         expect(fromDoctor.version).toBe(fromDetect);
-        expect(leg.detail).toContain(`${browser} ${fromDetect} (${fromDoctor.source})`);
+        expect(leg.detail).not.toContain(fromDetect);
       }
     },
     20_000,
