@@ -188,6 +188,7 @@ describe("extension_open surface devtools opens the real DevTools and shows the 
     expect(result.ok).toBe(true);
     expect(result.status).toBe("opened");
     expect(result.value.inspected.targetId).toBe("web");
+    expect(result.warnings).toContain(`DevTools opened on https://example.com/, not on the most recently active tab, chrome-extension://${p.id}/action/index.html (targetId popup); pass url to choose the tab.`);
     expect(result.value.panel.title).toBe("Live");
     expect(result.value.panel.url).toBe(`chrome-extension://${p.id}/devtools/panel.html`);
     expect(result.value.panel.targetId).toBe("panel");
@@ -222,6 +223,8 @@ describe("extension_open surface devtools opens the real DevTools and shows the 
     const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "devtools" }));
 
     expect(result.value).toMatchObject({ devtoolsTargetId: "dt", devtoolsPageTargetId: "dtpage", panel: { targetId: "panel" } });
+    expect(result.value.inspected).toEqual({ targetId: "web", url: "https://example.com/", title: "Example" });
+    expect(result.warnings).toEqual([]);
     expect(result.hint).toContain("devtoolsTargetId dt is the DevTools front end window (devtools://), not the extension's, and only extension_screenshot takes it; devtoolsPageTargetId dtpage is the extension's devtools page (devtools/index.html); panel.targetId panel is the panel.");
   }, 15_000);
 
@@ -360,7 +363,12 @@ describe("extension_open surface devtools opens the real DevTools and shows the 
     const asked = JSON.parse(await open.handler({ projectPath: p.dir, surface: "devtools", panel: "Audit", url: "chrome://extensions" }));
 
     expect(alone).toMatchObject({ ok: false, status: "no-target", error: { code: "E_NO_TARGET", name: "NoInspectablePage" }, value: { inspected: { targetId: "ext" } } });
-    expect(alone.error.message).toContain("DevTools on chrome://extensions/ would never load devtools/index.html");
+    expect(alone.error.message).toContain("DevTools on chrome://extensions/ would never load devtools/index.html: chrome runs an extension's devtools page only for DevTools on a page it may inspect, never on a chrome:// page.");
+    const edge = project({ browser: "edge" });
+    cdpTargets = [{ id: "ext", type: "page", url: "edge://extensions/", title: "Extensions" }];
+    const onEdge = JSON.parse(await open.handler({ projectPath: edge.dir, surface: "devtools", browser: "edge" }));
+    expect(onEdge.error.message).toContain("edge runs an extension's devtools page only for DevTools on a page it may inspect, never on an edge:// page.");
+    cdpTargets = [{ id: "ext", type: "page", url: "chrome://extensions/", title: "Extensions" }];
     expect(alone.hint).toContain('extension_open {url: "https://example.com"}');
     expect(alone.hint).toContain("extension_dev {startingUrl}");
     expect(alone.hint).not.toContain("reload");

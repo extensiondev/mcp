@@ -76,6 +76,21 @@ export function devtoolsPageRunsOn(url: string, extensionId: string): boolean {
   return parsed.protocol !== "chrome-extension:" || parsed.host === extensionId;
 }
 
+export function devtoolsRefusedPage(url: string, extensionId: string): string {
+  let parsed: URL;
+
+  try {
+    parsed = new URL(url);
+  } catch {
+    return "a page whose url does not parse";
+  }
+
+  if (WEB_STORE.test(url)) return "the Chrome Web Store";
+  if (parsed.protocol === "chrome-extension:" && parsed.host !== extensionId) return "another extension's page";
+
+  return `${/^[aeiou]/i.test(parsed.protocol) ? "an" : "a"} ${parsed.protocol}// page`;
+}
+
 export function panelIdPrefix(extensionId: string): string {
   return `chrome-extension://${extensionId}`;
 }

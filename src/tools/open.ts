@@ -72,7 +72,7 @@ import {
 import { evaluateOnExtensionPage, openSidePanelWithSyntheticGesture } from "../lib/cdp-extension-page";
 import { overriddenBrowserPageUrl, rememberOpenedSurface, servesOverride } from "../lib/surface-targets";
 import { extensionPageKind, pageLoadedAtMs } from "../lib/extension-page-kind";
-import { devtoolsPageRunsOn, openDevToolsPanel } from "../lib/cdp-devtools";
+import { devtoolsPageRunsOn, devtoolsRefusedPage, openDevToolsPanel } from "../lib/cdp-devtools";
 import { devtoolsTargets, listPageTargets, matchTargetsByUrl } from "../lib/cdp-targets";
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
 import { SURFACE_CONTEXTS } from "../lib/element-list";
@@ -2461,6 +2461,12 @@ const DEVTOOLS_PANEL_BUDGET_MS = 15_000;
 
 const DEVTOOLS_PANEL_BUDGET_MAX_MS = 120_000;
 
+/* @invariant DEVTOOLS SAYS WHEN IT PASSED OVER THE TAB IN FRONT (ledger
+ * 1833). With no url, DevTools opens on the most recently active tab its
+ * extension panel runs on, which may not be the tab in front: a chrome://
+ * tab made active was skipped without a word. Chromium lists its targets by
+ * last activity, so the first page target is the tab in front; when DevTools
+ * opened elsewhere, one warning names both. */
 async function openDevToolsSurface(
   args: ActArgs & { panel?: string; waitMs?: number; reload?: boolean },
   browser: string,
@@ -2545,7 +2551,7 @@ async function openDevToolsSurface(
       error: {
         code: "E_NO_TARGET",
         name: "NoInspectablePage",
-        message: `DevTools on ${inspected.url} would never load ${doc}: Chrome runs an extension's devtools page only for DevTools on a page it may inspect, never on a chrome:// page, a devtools:// page, the Chrome Web Store or another extension's page. Nothing was opened and nothing waited.`,
+        message: `DevTools on ${inspected.url} would never load ${doc}: ${browser} runs an extension's devtools page only for DevTools on a page it may inspect, never on ${devtoolsRefusedPage(inspected.url, extensionId)}. Nothing was opened and nothing waited.`,
       },
       value: { inspected: { targetId: inspected.targetId, url: inspected.url }, ...(web ? { webPage: { targetId: web.targetId, url: web.url } } : {}) },
       hint: web
@@ -2616,6 +2622,7 @@ async function openDevToolsSurface(
   }
 
   const panelUrl = outcome.panelTarget?.url ?? null;
+  const front = pages[0];
   const devtoolsPage = devtoolsTargets(await CDPClient.discoverTargets(resolved.port).catch(() => []), extensionId, devtoolsPageUrl).devtoolsPage;
   const labels = `devtoolsTargetId ${outcome.devtoolsTargetId} is the DevTools front end window (devtools://), not the extension's, and only extension_screenshot takes it; devtoolsPageTargetId ${devtoolsPage?.targetId ?? "null (not listed)"} is the extension's devtools page (${doc})${outcome.panelTarget ? `; panel.targetId ${outcome.panelTarget.targetId} is the panel` : ""}.`;
 
@@ -2639,6 +2646,9 @@ async function openDevToolsSurface(
       reloadedInspected: outcome.reloadedInspected,
     },
     warnings: [
+      ...(!args.url && front && front.targetId !== inspected.targetId
+        ? [`DevTools opened on ${inspected.url}, not on the most recently active tab, ${front.url} (targetId ${front.targetId}); pass url to choose the tab.`]
+        : []),
       ...(args.reload === true && !outcome.reloadedInspected
         ? [
             "reload: true was asked for, but the inspected tab could not be reloaded (the attach or Page.reload failed), so the panel was read without a reload.",
