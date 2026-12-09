@@ -1761,6 +1761,9 @@ export async function handler(args: {
     status: verdict.outcome,
     value: verdict,
     hint: oneHint(
+      compileErrors.length
+        ? `The session's build failed (${compileErrors.length} compile error(s), the first: ${compileErrors[0]}): fix it, let the dev server recompile, then assert again. ${verdictSentence(verdict)}`
+        : verdictSentence(verdict),
       verdict.passed
         ? null
         : compileErrors.length
@@ -1768,9 +1771,6 @@ export async function handler(args: {
         : verdict.failures.length
           ? `Fix what the failing check${verdict.failures.length === 1 ? "" : "s"} (${verdict.failures.join(", ")}) say${verdict.failures.length === 1 ? "s" : ""} in value.checks, then call extension_assert again.`
           : "Nothing failed, but not every check could be judged: do what each inconclusive check in value.checks names in settledBy or detail, then call extension_assert again.",
-      compileErrors.length
-        ? `The session's build failed (${compileErrors.length} compile error(s), the first: ${compileErrors[0]}): fix it, let the dev server recompile, then assert again. ${verdictSentence(verdict)}`
-        : verdictSentence(verdict),
     ),
     warnings: [
       ...(leftActive ? [leftActive] : []),

@@ -16,6 +16,7 @@ import {
   type PlatformFetchResult,
 } from "../lib/platform-fetch";
 import { forwardCall, forwardable } from "../lib/hosted-forwarder";
+import { defaultRefusalHint } from "../lib/refusal-hints";
 import { attachTrack } from "../lib/track-url";
 import { handler as builds } from "../tools/builds";
 
@@ -130,7 +131,8 @@ describe("every platform call is one bounded fetch", () => {
     );
 
     expect(out.value.trackUrl).toMatch(/\/acme\/widget\/builds$/);
-    expect(out.hint).toBe(`The console page is ${out.value.trackUrl}.`);
+    expect(out.hint).toBe(`${defaultRefusalHint("E_NETWORK", "extension_builds")} The console page is ${out.value.trackUrl}.`);
+    expect(out.error.hint).toBeUndefined();
   });
 });
 

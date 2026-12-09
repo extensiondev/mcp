@@ -91,7 +91,7 @@ describe("page-world-clean opens the page itself when a full url matches no open
 
     expect(frame.status).toBe("inconclusive");
     expect(frame.hint).toBe(
-      `0/1 passed, 1 not ready, a precondition this platform covers once it is met (not a platform limit, not a bug in the extension): the page this check reads is not open: open it with extension_open (url: '${pattern}'), wait for it to load, then assert again.`,
+      `0/1 passed, 1 not ready, a precondition this platform covers once it is met (not a platform limit, not a bug in the extension): the page this check reads is not open: open it with extension_open (url: '${pattern}'), wait for it to load, then assert again. Nothing failed, but not every check could be judged: do what each inconclusive check in value.checks names in settledBy or detail, then call extension_assert again.`,
     );
 
     expect(frame.hint).not.toMatch(/cannot cover/);

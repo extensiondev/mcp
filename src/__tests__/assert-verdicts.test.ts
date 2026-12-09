@@ -1097,7 +1097,8 @@ describe("the verdict document", () => {
     expect(frame.warnings.join(" ")).toContain("Inconclusive");
     expect(frame.error.code).toBe("E_ASSERT_FAILED");
     expect(frame.error.message).toMatch(/^The verdict is inconclusive: /);
-    expect(frame.hint.startsWith("Nothing failed, but not every check could be judged: do what each inconclusive check in value.checks names in settledBy or detail, then call extension_assert again. 1/2 passed, 1 inconclusive")).toBe(true);
+    expect(frame.hint).toMatch(/^1\/2 passed, 1 inconclusive/);
+    expect(frame.hint.endsWith(" Nothing failed, but not every check could be judged: do what each inconclusive check in value.checks names in settledBy or detail, then call extension_assert again.")).toBe(true);
     expect(frame.error.hint).toBeUndefined();
   });
 
