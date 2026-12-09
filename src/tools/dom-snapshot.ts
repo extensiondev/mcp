@@ -559,7 +559,7 @@ const DEVTOOLS_PARENT_NOTE =
 
 /* @invariant A listTargets ROW CARRIES A TITLE ONLY WHEN IT IS ONE (ledger
  * 1836). CDP lists an out-of-process frame, and any untitled document, with
- * its url as its title, so an iframe row read "title: https://example.org/"
+ * its url as its title, so an iframe row read its own url as "title"
  * while extension_inspect read "Example Domain" for the same targetId.
  * Reading each frame's document.title costs a round trip per frame, so a
  * title equal to the row's url is left out instead. */
