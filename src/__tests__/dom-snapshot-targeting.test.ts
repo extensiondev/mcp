@@ -152,6 +152,7 @@ describe("518: dom_snapshot opens a closed surface before reading it", () => {
     expect(firefox.warnings.join(" ")).toContain("firefox runs extension_eval with no user activation, so what needs the person's input is refused here: clipboard writes (NotAllowedError)");
     expect(JSON.stringify(plain.warnings ?? [])).not.toContain("user activation");
     expect(evalTool.schema.description).toContain("a user gesture on Chromium only.");
+    expect(firefox.warnings.join(" ")).not.toContain("permissions.request needs a person");
   });
 
   it("refuses with the open's own reason when the popup does not open, reading nothing twice", async () => {

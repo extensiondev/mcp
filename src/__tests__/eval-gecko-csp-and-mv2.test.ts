@@ -331,6 +331,28 @@ describe("extension_eval on MV2 Gecko reaches a tab through tabs.executeScript",
     expect(result.hint).toContain("no host permission and no activeTab grant for that tab");
     expect(result.hint).toContain("Firefox also ends it on a reload");
     expect(result.hint).not.toContain("until: {}");
+    expect(result.hint).not.toContain("permissions.request");
+  });
+
+  it("1840: names the person's click when a popup button can ask for the host, on the host refusal and on a click from eval", async () => {
+    const LIMIT = "On Firefox no tool clicks inside the popup with user input or answers the permission prompt, so a popup button's permissions.request needs a person in the session's window.";
+    vi.stubEnv("EXTENSION_HEADLESS", "");
+    vi.stubEnv("EXTENSION_BROWSER_FLAGS", "");
+    const dir = project({ ...MV2, browser_action: { default_popup: "popup.html" }, optional_permissions: ["https://*/*"] });
+    respond = (_call, index) => (index === 0 ? noScripting() : envelope({ ok: true, command: "extension_eval", status: "ok", value: { error: "Missing host permission for the tab" } }));
+
+    try {
+      const result = JSON.parse(await evalTool.handler({ projectPath: dir, browser: "firefox", context: "page", url: "https://private.example/", expression: "1" }));
+
+      expect(result.hint.endsWith(` ${LIMIT}`)).toBe(true);
+
+      respond = () => envelope({ ok: true, command: "extension_eval", status: "ok", value: null });
+      const clicked = JSON.parse(await evalTool.handler({ projectPath: dir, browser: "firefox", context: "popup", expression: "document.querySelector('#enable').click()" }));
+
+      expect(clicked.warnings.join(" ")).toContain(`shows it working. ${LIMIT}`);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("blames the returned promise, not host permissions, when executeScript cannot clone the result", async () => {

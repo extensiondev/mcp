@@ -8,7 +8,7 @@
 
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { declaresActiveTab, hostAccess, rememberClickedPopup, type HostAccess } from "./active-tab-grant";
+import { declaresActiveTab, hostAccess, popupPermissionClause, rememberClickedPopup, type HostAccess } from "./active-tab-grant";
 import { isChromiumFamily, isGeckoFamily } from "./browser-family";
 import { CDPClient } from "./cdp";
 import { evaluateOnExtensionPage } from "./cdp-extension-page";
@@ -79,7 +79,7 @@ function geckoToolbarClickRefusal(projectPath: string, browser: string): string 
 
   return refused(
     why,
-    `To show the popup without the person, call extension_open with surface: "popup" and asTab: true, which renders the popup's document in a tab with the same extension APIs, then extension_screenshot and extension_dom_snapshot with context: "popup" to capture and read it (extension_element_read is Chromium only). ${grant}`,
+    `To show the popup without the person, call extension_open with surface: "popup" and asTab: true, which renders the popup's document in a tab with the same extension APIs, then extension_screenshot and extension_dom_snapshot with context: "popup" to capture and read it (extension_element_read is Chromium only). ${grant}${popupPermissionClause(projectPath, browser)}`,
   );
 }
 

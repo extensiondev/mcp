@@ -218,7 +218,7 @@ function translateFrame(frame: any, projectPath: string, args: string[], command
 
   const browser = browserFlag(args);
 
-  nameRefusedInjection(frame, { browser, url: flagValue(args, "--url") });
+  nameRefusedInjection(frame, { browser, url: flagValue(args, "--url"), projectPath });
 
   let sessionHint: string | null = null;
 

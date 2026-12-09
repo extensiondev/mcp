@@ -129,7 +129,7 @@ import {
 import { safariContextAskedOutOfReach, safariContextRefusal, type SafariPageRoute } from "../lib/safari-eval";
 import { readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
 import { cutAt } from "../lib/linear-text";
-import { contextWords, hostAccess, hostAccessCause, HOST_ACCESS_REFUSED } from "../lib/active-tab-grant";
+import { contextWords, hostAccess, hostAccessCause, HOST_ACCESS_REFUSED, popupPermissionClause } from "../lib/active-tab-grant";
 import { lastWarnings } from "../lib/local-state";
 import { withSplitWorkerWarning } from "../lib/split-worker";
 import { readReadyContract } from "../lib/stop-ended";
@@ -1422,7 +1422,7 @@ async function evaluateThroughExecuteScript(
       status: "eval-failed",
       error: { code: "E_EVAL", name: "EvalError", message: value.error },
       hint: hostRefused
-        ? `Because ${why}, the expression went through tabs.executeScript from the background, and ${hostAccessCause(browser)}${extensionPageRoutes(args.projectPath, browser)}`
+        ? `Because ${why}, the expression went through tabs.executeScript from the background, and ${hostAccessCause(browser)}${extensionPageRoutes(args.projectPath, browser)}${popupPermissionClause(args.projectPath, browser)}`
         : `Because ${why}, the expression went through tabs.executeScript from the background and that call failed. The tab must be a web page the extension holds host permissions for; extension pages cannot be injected into.${INJECTION_REFUSED.test(value.error) ? extensionPageRoutes(args.projectPath, browser) : ""}`,
     });
   }
@@ -1780,7 +1780,7 @@ function withActivationNote(raw: string, args: EvalArgs, browser: string): strin
 
   addWarning(
     frame,
-    `${browser} runs extension_eval with no user activation, so what needs the person's input is refused here: clipboard writes (NotAllowedError), permissions.request, action.openPopup, window.open popups and fullscreen. A click from eval reaches the handler, but such a call inside it fails; that is a limit of this test, not an extension bug, and the person's own press in the browser window shows it working.`,
+    `${browser} runs extension_eval with no user activation, so what needs the person's input is refused here: clipboard writes (NotAllowedError), permissions.request, action.openPopup, window.open popups and fullscreen. A click from eval reaches the handler, but such a call inside it fails; that is a limit of this test, not an extension bug, and the person's own press in the browser window shows it working.${popupPermissionClause(args.projectPath, browser)}`,
   );
 
   return actFrameJson(frame);

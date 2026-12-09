@@ -10,7 +10,9 @@ import path from "node:path";
 
 import { isChromiumFamily, isGeckoFamily } from "./browser-family";
 import { announcedReloads, seenClicks } from "./local-state";
+import { envIsHeadless } from "./launch-flags";
 import { coveringMatches } from "./match-patterns";
+import { findSessionInfo } from "./process-manager";
 import { readBuiltManifest } from "./project-manifest";
 import { resolveSessionBrowser } from "./session-browser";
 import { readReadyContract } from "./stop-ended";
@@ -184,6 +186,43 @@ function clickSeenAfterReload(projectPath: string, browser: string): string | nu
   if (Number.isFinite(reloadedMs) && reloadedMs > Date.parse(seen) && !(kind && RUNTIME_KEEPS.has(kind))) return null;
 
   return seen;
+}
+
+/* @invariant A FIREFOX POPUP BUTTON THAT ASKS FOR A PERMISSION IS NAMED AS
+ * THE PERSON'S CLICK WHERE THE AGENT MEETS IT (ledger 1840). Firefox runs
+ * permissions.request only inside a user-input handler. The toolbar click
+ * with user input (ledger 370) reaches only the onClicked of a popup-less
+ * button in a build with a sidebar_action; on Firefox element verbs are
+ * Chromium only, an eval click carries no user activation (ledger 1582), and
+ * no tool answers the permission prompt. Two paid runs gave up on a popup
+ * Enable button with none of that said. On Firefox, for a build with a
+ * toolbar popup and a permission it can ask for, the popup copy in a tab,
+ * the toolbarClick refusal, an eval that needs activation and a refusal for
+ * want of host access say a person clicks it, in a headed window.
+ */
+const TOOLBAR_KEYS = ["action", "browser_action", "page_action"];
+
+export function popupPermissionLimit(projectPath: string, browser: string): string | null {
+  if (!isGeckoFamily(browser)) return null;
+
+  const manifest = readBuiltManifest(projectPath, browser)?.manifest as Record<string, any> | undefined;
+  if (!manifest || !TOOLBAR_KEYS.some((key) => typeof manifest[key]?.default_popup === "string" && manifest[key].default_popup)) return null;
+
+  const askable = ["optional_permissions", "optional_host_permissions", ...(manifest.manifest_version === 3 ? ["host_permissions"] : [])];
+  if (!askable.some((key) => Array.isArray(manifest[key]) && manifest[key].length > 0)) return null;
+
+  const session = findSessionInfo(projectPath, browser);
+  const headless = typeof session?.headless === "boolean" ? session.headless : envIsHeadless(process.env);
+  const launcher = session?.command === "start" || session?.command === "preview" ? "extension_start" : "extension_dev";
+  const where = headless ? `in a headed session (${launcher} {headless: false, replace: true})` : "in the session's window";
+
+  return `On Firefox no tool clicks inside the popup with user input or answers the permission prompt, so a popup button's permissions.request needs a person ${where}.`;
+}
+
+export function popupPermissionClause(projectPath: string, browser: string): string {
+  const limit = popupPermissionLimit(projectPath, browser);
+
+  return limit ? ` ${limit}` : "";
 }
 
 export function earlierGrantWords(projectPath: string, browser: string, unless = ""): string {

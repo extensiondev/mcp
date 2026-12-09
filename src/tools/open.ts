@@ -62,7 +62,7 @@ import { safariNoBaseUrlRefusal } from "../lib/safari-base-url";
 import { readWebDriverSession, WebDriverClient } from "../lib/webdriver";
 import { verifyGuestLoaded } from "../lib/guest-load-oracle";
 import { manifestCandidates } from "../lib/project-manifest";
-import { ACTIVE_TAB_LIFETIME, clickRoute, declaresActiveTab, earlierGrantWords, hostAccess, recordToolbarClick, type HostAccess } from "../lib/active-tab-grant";
+import { ACTIVE_TAB_LIFETIME, clickRoute, declaresActiveTab, earlierGrantWords, hostAccess, popupPermissionLimit, recordToolbarClick, type HostAccess } from "../lib/active-tab-grant";
 import {
   navigateToUrlViaBridge,
   resolveBridgeBaseUrl,
@@ -1273,6 +1273,9 @@ async function openSurfaceAsTab(
             ? `The window was resized to the popup's content size (${popupBounds.width}x${popupBounds.height}${popupBounds.clamped ? ", clamped to Chrome's 25x25-800x600 popup bounds" : ""}), approximating real popup rendering. This resizes the WHOLE browser window for the session. It is the same document with the same extension APIs, opened without a user gesture (no activeTab grant, and an active-tab query can return this tab itself or another extension's page, such as the dev helper's welcome tab, which it cannot read), and window.close() closes the tab. `
             : "It is the same document with the same extension APIs, but it is NOT hosted in a popup window: no popup sizing, no user gesture (no activeTab grant, and an active-tab query can return this tab itself or another extension's page, such as the dev helper's welcome tab, which it cannot read), and window.close() closes the tab. " 
           }${reachIt}`;
+
+      const limit = surface === "popup" || surface === "action" ? popupPermissionLimit(projectPath, browser) : null;
+      if (limit) addWarning(parsed, limit);
 
       return actFrameJson(parsed);
     }

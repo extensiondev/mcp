@@ -394,6 +394,27 @@ describe("extension_open falls back to the tab route on any window refusal, howe
     expect(result.warnings.join(" ")).not.toContain("Chromium");
   });
 
+  it("1840: names the person's click once on a Firefox popup copy and toolbarClick refusal when the popup can ask for a permission, and nothing without one", async () => {
+    const limit = "On Firefox no tool clicks inside the popup with user input or answers the permission prompt, so a popup button's permissions.request needs a person in the session's window.";
+    const asks = project("firefox");
+    const plain = project("firefox");
+    const built = path.join(asks.dir, "dist", "firefox", "manifest.json");
+    fs.writeFileSync(built, JSON.stringify({ ...JSON.parse(fs.readFileSync(built, "utf8")), optional_permissions: ["https://*/*"] }));
+    engineReply = () => envelope({ ok: false, command: "extension_open", status: "failed", error: { code: "E_NOT_IMPLEMENTED", name: "Unsupported", message: "openPopup: Popup is disabled" } });
+
+    const copy = JSON.parse(await open.handler({ projectPath: asks.dir, browser: "firefox", surface: "popup" }));
+    const refused = JSON.parse(await open.handler({ projectPath: asks.dir, browser: "firefox", surface: "popup", toolbarClick: true }));
+
+    expect(copy.value.renderedAsTab.surface).toBe("popup");
+    expect(copy.warnings.filter((w: string) => w === limit)).toHaveLength(1);
+    expect(refused.status).toBe("toolbar-click-refused");
+    expect(refused.hint.endsWith(` ${limit}`)).toBe(true);
+
+    for (const call of [{ surface: "popup" }, { surface: "popup", toolbarClick: true }]) {
+      expect(JSON.stringify(JSON.parse(await open.handler({ projectPath: plain.dir, browser: "firefox", ...call }))), JSON.stringify(call)).not.toContain("permissions.request");
+    }
+  });
+
   it("quotes the engine's refusal when a Gecko browser gets the Chromium gesture text, with no stale engine story", async () => {
     const p = project("firefox");
     engineReply = () =>
