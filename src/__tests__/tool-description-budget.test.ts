@@ -142,6 +142,12 @@ describe("a description reads the same wherever a directory renders it", () => {
 
     expect(prose.filter((text) => /<[a-z][a-z ]*>/i.test(text.replace(/`[^`]*`/g, "")))).toEqual([]);
   });
+
+  it("1895: names the namespace a Safari bundle id may not take, in the hosted server's words", () => {
+    const submit = tools.find((tool) => tool.schema.name === "extension_submit")!;
+
+    expect(JSON.stringify(submit.schema.inputSchema)).toContain('"bundleId":{"type":"string","description":"Safari: reverse-DNS id, never dev.extension.*."}');
+  });
 });
 
 describe("every tool carries a title a consent prompt can show", () => {

@@ -139,7 +139,7 @@ export const schema = {
           },
           bundleId: {
             type: "string",
-            description: "Safari: the reverse-DNS bundle id.",
+            description: "Safari: reverse-DNS id, never dev.extension.*.",
           },
           firstSubmitted: {
             type: "boolean",
@@ -167,7 +167,7 @@ export const schema = {
       },
       deployPercentage: {
         type: "number",
-        description: "rollout: new share of users, 1 to 100, above the current one.",
+        description: "rollout: new user share, 1 to 100, above current.",
       },
       connectSession: {
         type: "string",

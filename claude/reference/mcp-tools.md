@@ -720,7 +720,7 @@ Submit an extension.dev build to the browser stores. A call without approvalId, 
 | `storeSettings` | object | no |  | configure-store: only what changes; a publishing mode asks approval; no credentials; Safari release mode is STORE.md's `- Release:` line; TestFlight contact: betaReviewContactName, Email, Phone. |
 | `submissionId` | string | no |  | cancel, publish, release: the submission; default newest. |
 | `buildNumber` | integer | no |  | Safari publish or release: TestFlight build number (default newest). |
-| `deployPercentage` | number | no |  | rollout: new share of users, 1 to 100, above the current one. |
+| `deployPercentage` | number | no |  | rollout: new user share, 1 to 100, above current. |
 | `connectSession` | string | no |  | connect: value.connectSession to wait on. |
 | `replace` | boolean | no |  | connect: true replaces a working key; only if asked. first-submission: true refills a stopped or finished Chrome fill. |
 | `waitSeconds` | number | no |  | Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval; status, connect, first-submission: 0; a guided connect: 180); hosted waits at most 45 and warns. |
