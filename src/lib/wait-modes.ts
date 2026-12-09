@@ -219,6 +219,11 @@ function newestSourceEditMs(projectPath: string): number | null {
   return newest;
 }
 
+/* @invariant A MISSING RELOAD STAMP IS NOT AN UNAPPLIED EDIT (ledger 1901).
+ * ready.json names no changed files, and the engine stamps a page reload only
+ * when a connected background acknowledges it, yet a popup or options page
+ * loads its files fresh on the next open. The not-stamped note names both
+ * cases; previousCompiledAt is left out when the compile predates the call. */
 export async function waitForRebuild(
   command: string,
   projectPath: string,
@@ -291,7 +296,7 @@ export async function waitForRebuild(
         const watched = unreached ?? await watchReload(projectPath, browser, compiledAt, contract.ts, grace, reloadFloor, stampsReloads);
         const reload: ReloadReading =
           stampsReloads && watched.outcome === "not-stamped"
-            ? { ...watched, note: `This engine stamps every reload it applies (ready.json reloadedAt), and none landed within ${ruleDuration(watched.waitedMs, { sentence: true })} of this compile, so the browser has not applied the change yet. extension_doctor reports whether the extension's executor is connected.` }
+            ? { ...watched, note: `ready.json stamped no reload within ${ruleDuration(Date.now() - (compiledMs as number), { sentence: true })} of this compile. A popup, options or side panel page shows the edit on its next open; a background or content-script edit is live only once a reload is stamped (extension_doctor shows if the executor is connected).` }
             : watched;
 
         return envelope({
@@ -300,7 +305,7 @@ export async function waitForRebuild(
           status: "rebuilt",
           value: {
             compiledAt,
-            previousCompiledAt,
+            ...(landedBeforeCall ? {} : { previousCompiledAt }),
             ...(sinceValid ? { since } : {}),
             ...(sourceEditedAt ? { sourceEditedAt } : {}),
             errors: contract.errors ?? [],
@@ -309,7 +314,7 @@ export async function waitForRebuild(
             budgetMs,
             elapsedMs: Date.now() - start,
           },
-          hint: `The rebuild landed at ${compiledAt}.${landedBeforeCall && sourceEditedAt ? ` It landed before this call and after the newest source edit (${sourceEditedAt}), so it already holds that edit.` : ""} ${reload.note} To wait for the next edit's rebuild, pass since: "${compiledAt}".`,
+          hint: `The rebuild landed at ${compiledAt}.${landedBeforeCall ? ` It landed before this call${sourceEditedAt ? ` and after the newest source edit (${sourceEditedAt}), so it already holds that edit` : ""}.` : ""} ${reload.note} To wait for the next edit's rebuild, pass since: "${compiledAt}".`,
         });
       }
     }

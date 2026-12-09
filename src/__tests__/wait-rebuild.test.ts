@@ -146,7 +146,9 @@ describe("extension_wait for: rebuild", () => {
     expect(result.status).toBe("rebuilt");
     expect(result.value.reload.outcome).toBe("not-stamped");
     expect(result.value.reload.reloadedAt).toBeUndefined();
-    expect(result.value.reload.note).toMatch(/none landed/);
+    expect(result.value.previousCompiledAt).toBe(previousCompiledAt);
+    expect(result.value.reload.note).toMatch(/^ready\.json stamped no reload within [^.]+ of this compile\. A popup, options or side panel page shows the edit on its next open; a background or content-script edit is live only once a reload is stamped/);
+    expect(result.value.reload.note).not.toMatch(/has not applied/);
   });
 
   it("does not take the compile write for the background reconnecting when its ts lands a millisecond after compiledAt", async () => {
@@ -249,12 +251,15 @@ describe("extension_wait for: rebuild", () => {
     const editedAt = new Date(Date.now() - 3000);
     fs.utimesSync(source, editedAt, editedAt);
     const compiledAt = later(-2000);
-    stamp("firefox", attachedDevContract("firefox", { compiledAt, ts: compiledAt }));
+    stamp("firefox", attachedDevContract("firefox", { compiledAt, ts: compiledAt, reloadedAt: EARLIER, reloadKind: "full" }));
 
     const result = JSON.parse(await handler({ projectPath: dir, browser: "firefox", for: "rebuild", timeoutMs: 8000 }));
 
     expect(result.status).toBe("rebuilt");
     expect(result.value.compiledAt).toBe(compiledAt);
+    expect(result.value).not.toHaveProperty("previousCompiledAt");
+    expect(result.value.reload.note).toMatch(/^ready\.json stamped no reload within 5s of this compile\. A popup, options or side panel page shows the edit on its next open;/);
+    expect(result.hint).toContain("It landed before this call and after the newest source edit");
     expect(result.value.sourceEditedAt).toBe(editedAt.toISOString());
     expect(result.value.elapsedMs).toBeLessThan(4000);
   });
