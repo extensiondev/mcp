@@ -49,6 +49,33 @@ function showPanelExpression(panelId: string): string {
   return `import('./ui/legacy/legacy.js').then((m) => m.InspectorView.InspectorView.instance().showPanel(${scriptLiteral(panelId)})).then(() => "shown")`;
 }
 
+/* @invariant DEVTOOLS RUNS AN EXTENSION'S devtools_page ONLY ON A PAGE IT
+ * MAY INSPECT (ledger 1829). Chrome's DevTools front end
+ * (front_end/panels/common/ExtensionServer.ts, canInspectURL and
+ * isAllowedOnTarget) disables extensions on a privileged scheme other than
+ * chrome-extension: and file: (core/common/ParsedURL.ts PRIVILEGED_SCHEMES),
+ * on the Chrome Web Store, and on another extension's page. Edge shows its
+ * chrome: pages as edge:. open waited out its budget on a chrome:// tab for
+ * a panel that could never register; it now refuses before opening.
+ */
+const NO_EXTENSION_DEVTOOLS_SCHEMES = new Set(["chrome:", "edge:", "chrome-distiller:", "chrome-error:", "chrome-search:", "chrome-untrusted:", "devtools:", "isolated-app:", "externalfile:", "content:", "chrome-native:"]);
+
+const WEB_STORE = /^https?:\/\/(chrome\.google\.com\.?\/webstore|chromewebstore\.google\.com\.?(\/|$))/i;
+
+export function devtoolsPageRunsOn(url: string, extensionId: string): boolean {
+  let parsed: URL;
+
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+
+  if (NO_EXTENSION_DEVTOOLS_SCHEMES.has(parsed.protocol) || WEB_STORE.test(url)) return false;
+
+  return parsed.protocol !== "chrome-extension:" || parsed.host === extensionId;
+}
+
 export function panelIdPrefix(extensionId: string): string {
   return `chrome-extension://${extensionId}`;
 }

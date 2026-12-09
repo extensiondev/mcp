@@ -160,6 +160,7 @@ function project(options: { devtools?: boolean; browser?: string } = {}): { dir:
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   actCalls.length = 0;
   commands.length = 0;
   evaluatedIn.length = 0;
@@ -348,6 +349,24 @@ describe("extension_open surface devtools opens the real DevTools and shows the 
     expect(result.hint).toContain("waitMs");
     expect(otherCommands.map((c) => c.method)).not.toContain("Page.reload");
   }, 15_000);
+
+  it("1829: refuses at once, without opening DevTools or waiting, on a page Chrome runs no devtools page for", async () => {
+    const p = project();
+    vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "Date"] });
+    cdpTargets = [{ id: "ext", type: "page", url: "chrome://extensions/", title: "Extensions" }];
+
+    const alone = JSON.parse(await open.handler({ projectPath: p.dir, surface: "devtools", panel: "Audit" }));
+    cdpTargets = [...cdpTargets, { id: "web", type: "page", url: "https://example.com/", title: "Example" }];
+    const asked = JSON.parse(await open.handler({ projectPath: p.dir, surface: "devtools", panel: "Audit", url: "chrome://extensions" }));
+
+    expect(alone).toMatchObject({ ok: false, status: "no-target", error: { code: "E_NO_TARGET", name: "NoInspectablePage" }, value: { inspected: { targetId: "ext" } } });
+    expect(alone.error.message).toContain("DevTools on chrome://extensions/ would never load devtools/index.html");
+    expect(alone.hint).toContain('extension_open {url: "https://example.com"}');
+    expect(alone.hint).toContain("extension_dev {startingUrl}");
+    expect(alone.hint).not.toContain("reload");
+    expect(asked.hint).toBe('Call extension_open {surface: "devtools", url: "https://example.com/", panel: "Audit"} to open DevTools on the web page this session already shows.');
+    expect(commands).not.toContain("Target.openDevTools");
+  });
 
   it("refuses on Gecko without touching the protocol, naming what to do instead", async () => {
     const p = project({ browser: "firefox" });

@@ -72,7 +72,7 @@ import {
 import { evaluateOnExtensionPage, openSidePanelWithSyntheticGesture } from "../lib/cdp-extension-page";
 import { overriddenBrowserPageUrl, rememberOpenedSurface, servesOverride } from "../lib/surface-targets";
 import { extensionPageKind, pageLoadedAtMs } from "../lib/extension-page-kind";
-import { openDevToolsPanel } from "../lib/cdp-devtools";
+import { devtoolsPageRunsOn, openDevToolsPanel } from "../lib/cdp-devtools";
 import { devtoolsTargets, listPageTargets, matchTargetsByUrl } from "../lib/cdp-targets";
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
 import { SURFACE_CONTEXTS } from "../lib/element-list";
@@ -2516,13 +2516,7 @@ async function openDevToolsSurface(
   const pages = await listPageTargets(resolved.port).catch(() => []);
   const candidates = args.url
     ? matchTargetsByUrl(pages, args.url)
-    : pages.filter(
-        (t) =>
-          /^https?:/i.test(t.url) ||
-          (!t.url.startsWith("chrome-extension://") &&
-            !t.url.startsWith("chrome://") &&
-            t.url !== "about:blank"),
-      );
+    : pages.filter((t) => devtoolsPageRunsOn(t.url, extensionId) && !t.url.startsWith("chrome-extension://") && t.url !== "about:blank");
   const inspected = candidates[0] ?? (args.url ? undefined : pages[0]);
 
   if (!inspected) {
@@ -2538,6 +2532,25 @@ async function openDevToolsSurface(
           : "No open tab to inspect: the session has no page target.",
       },
       hint: "Open the page first with extension_open (url: the address), then open the devtools surface with the same url. extension_dom_snapshot with listTargets: true lists what is open.",
+    });
+  }
+
+  if (!devtoolsPageRunsOn(inspected.url, extensionId)) {
+    const web = pages.find((t) => /^https?:/i.test(t.url) && devtoolsPageRunsOn(t.url, extensionId));
+
+    return envelope({
+      ok: false,
+      command: schema.name,
+      status: "no-target",
+      error: {
+        code: "E_NO_TARGET",
+        name: "NoInspectablePage",
+        message: `DevTools on ${inspected.url} would never load ${doc}: Chrome runs an extension's devtools page only for DevTools on a page it may inspect, never on a chrome:// page, a devtools:// page, the Chrome Web Store or another extension's page. Nothing was opened and nothing waited.`,
+      },
+      value: { inspected: { targetId: inspected.targetId, url: inspected.url }, ...(web ? { webPage: { targetId: web.targetId, url: web.url } } : {}) },
+      hint: web
+        ? `Call extension_open {surface: "devtools", url: "${web.url}"${args.panel ? `, panel: "${args.panel}"` : ""}} to open DevTools on the web page this session already shows.`
+        : `Open a web page first with extension_open {url: "https://example.com"} (or start the session with extension_dev {startingUrl}), then call extension_open {surface: "devtools", url} with that address.`,
     });
   }
 
