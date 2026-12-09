@@ -181,8 +181,42 @@ function liveSessionsWho(serving: Array<{ pid: number }>): string {
   return pids.length === 1 ? `A live dev session (pid ${pids[0]})` : `Live dev sessions (pids ${pids.join(", ")})`;
 }
 
-function sideBuildNote(serving: Array<{ pid: number }>, output: string, browser: string, zip: boolean): string {
-  return `${liveSessionsWho(serving)} ${serving.length === 1 ? "serves" : "serve"} ${output}, so this build went to ${SIDE_OUT_DIR}/${browser}${zip ? ` and its zip to ${SIDE_OUT_DIR}/` : ""} instead (as outDir "${SIDE_OUT_DIR}"), leaving the session untouched.`;
+function sideBuildNote(serving: Array<{ pid: number }>, output: string, browser: string, zip: boolean, kept: string[]): string {
+  const stay = kept.length ? `; the ${kept.join(", ")} build${kept.length === 1 ? "" : "s"} already in dist/ stay${kept.length === 1 ? "s" : ""} there` : "";
+
+  return `${liveSessionsWho(serving)} ${serving.length === 1 ? "serves" : "serve"} ${output}, so this build went to ${SIDE_OUT_DIR}/${browser}${zip ? ` and its zip to ${SIDE_OUT_DIR}/` : ""} instead (as outDir "${SIDE_OUT_DIR}"), leaving the session untouched${stay}.`;
+}
+
+function builtFoldersIn(root: string, skip: (folder: string) => boolean): string[] {
+  try {
+    return fs
+      .readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(root, entry.name, "manifest.json")) && !skip(path.join(root, entry.name)))
+      .map((entry) => entry.name)
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+/* @invariant ONE RELEASE, TWO FOLDERS, BOTH NAMED. While a live session
+ * serves dist/<other>, that browser builds into build/<other> (ledger 1871)
+ * and the rest still build into dist/. A dist/ build names where a sibling
+ * went for a live session, and a build/ build names the dist/ builds it left,
+ * so builds for several browsers answer every folder (ledger 1898).
+ */
+function sideBuildsElsewhere(projectPath: string, browser: string, sideDir: string): string[] {
+  return liveProjectSessions(projectPath)
+    .filter((session) => session.browser !== browser)
+    .flatMap(({ browser: other }) => {
+      const name = engineBrowserName(other);
+      const serving = sessionsServing(projectPath, path.join(engineProjectRoot(projectPath), "dist", name));
+      if (!serving.length || !fs.existsSync(path.join(sideDir, name, "manifest.json"))) return [];
+
+      const zip = newestZip(sideDir, 0, (file) => file.toLowerCase().endsWith(`-${other}.zip`));
+
+      return [`The ${other} build is in ${SIDE_OUT_DIR}/${name}${zip ? ` and its zip is ${SIDE_OUT_DIR}/${path.basename(zip)}` : ""}, not dist/: ${liveSessionsWho(serving)} ${serving.length === 1 ? "serves" : "serve"} dist/${name}, so ${other} builds go to ${SIDE_OUT_DIR}/ while it runs.`];
+    });
 }
 
 function devSessionOwnsOutputRefusal(serving: Array<{ browser: string; pid: number }>, output: string, call: { projectPath: string; browser?: string }, start: number, warnings: string[], oldEngine: boolean): string {
@@ -656,7 +690,7 @@ function zipFromSummary(
 ): string | null {
   for (const artifact of summary?.zip_artifacts ?? []) {
     if (artifact?.kind !== kind || typeof artifact.path !== "string") continue;
-    if (freshFile(artifact.path, since)) return artifact.path;
+    if (freshFile(artifact.path, since)) return path.resolve(artifact.path);
   }
 
   return null;
@@ -946,7 +980,9 @@ export async function handler(args: {
     return devSessionOwnsOutputRefusal(serving, served, args, start, checked?.state === "ran" ? checked.preflight.warnings : [], engineTooOld);
   }
 
-  const sideNote = serving.length > 0 && sideDir ? sideBuildNote(serving, served, browser, args.zip === true) : null;
+  const distFolder = path.join(engineProjectRoot(args.projectPath), "dist");
+  const sideNote = serving.length > 0 && sideDir ? sideBuildNote(serving, served, browser, args.zip === true, builtFoldersIn(distFolder, (folder) => folder === outputPath || sessionsServing(args.projectPath, folder).length > 0)) : null;
+  const elsewhere = sideNote || !sideDir ? [] : sideBuildsElsewhere(args.projectPath, browser, sideDir);
   if (sideNote) outDir = sideDir;
 
   const signingTeam = safariBuildTeam(args.projectPath, browser, args.developmentTeam);
@@ -1414,6 +1450,7 @@ export async function handler(args: {
       warnings: [
         stated?.note,
         ...warnings,
+        ...elsewhere,
         ...(preflight?.warnings ?? []).filter(
           (line) =>
             !isDroppedRuntimePageWarning(line) &&

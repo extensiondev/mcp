@@ -554,6 +554,34 @@ describe("402: extension_build never writes over a live dev session's dist", () 
     expect(fs.existsSync(path.join(dir, "dist", "chrome", "manifest.json"))).toBe(false);
   });
 
+  it("1898: a dist/ build names the sibling a live session sent to build/, and the build/ build names the dist/ builds it left", async () => {
+    const dir = project({ manifest_version: 3, name: "F", version: "1.0.0" });
+    writeReadyContract(dir, "chrome", process.pid);
+    fs.mkdirSync(path.join(dir, "build", "chrome"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "build", "chrome", "manifest.json"), "{}");
+    fs.writeFileSync(path.join(dir, "build", "f-1.0.0-chrome.zip"), "PK");
+
+    const firefox = JSON.parse(await build.handler({ projectPath: dir, browser: "firefox" }));
+
+    expect(firefox).toMatchObject({ ok: true, status: "built" });
+    expect(path.isAbsolute(firefox.value.outputPath)).toBe(true);
+    expect(firefox.warnings).toContain(`The chrome build is in build/chrome and its zip is build/f-1.0.0-chrome.zip, not dist/: A live dev session (pid ${process.pid}) serves dist/chrome, so chrome builds go to build/ while it runs.`);
+
+    const quiet = project({ manifest_version: 3, name: "F", version: "1.0.0" });
+    fs.mkdirSync(path.join(quiet, "build", "chrome"), { recursive: true });
+    fs.writeFileSync(path.join(quiet, "build", "chrome", "manifest.json"), "{}");
+
+    expect(JSON.parse(await build.handler({ projectPath: quiet, browser: "firefox" })).warnings.join(" ")).not.toContain("build/chrome");
+
+    skipDist = true;
+    onCli = () => fs.writeFileSync(path.join(dir, "build", "chrome", "manifest.json"), "{}");
+    cliResultOverride = { code: 0, stdout: `${JSON.stringify({ schema: 1, ok: true, command: "build", status: "built", value: { projectPath: dir, browsers: ["chrome"], mode: "production", summaries: [buildSummary("chrome", { output_path: path.join(dir, "build", "chrome") })] }, error: null, warnings: [] })}\n`, stderr: "" };
+
+    const chrome = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }));
+
+    expect(chrome.warnings).toContain(`A live dev session (pid ${process.pid}) serves dist/chrome, so this build went to build/chrome instead (as outDir "build"), leaving the session untouched; the firefox build already in dist/ stays there.`);
+  });
+
   it("1871: refuses when build/<browser> is served too, naming the stop and the same build with this call's arguments", async () => {
     const dir = project({ manifest_version: 3, name: "F", version: "1.0.0" });
     writeReadyContract(dir, "chrome", process.pid);
