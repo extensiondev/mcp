@@ -63,6 +63,7 @@ import {
   type LaunchFlagArgs,
 } from "../lib/launch-flags";
 import { geckoSocketLaunch } from "../lib/gecko-socket-process";
+import { firefoxConfigFact } from "../lib/firefox-config-prefs";
 import {
   SAFARI_DEV_OPTION_SCHEMA,
   isSafariTarget,
@@ -699,6 +700,8 @@ export async function handler(
         }`
       : "Use extension_wait to check when the extension is fully loaded, then extension_inspect to inspect the live state.";
 
+  const firefoxConfig = readiness && !args.noBrowser ? firefoxConfigFact(args.projectPath, browser, readiness.ready) : null;
+
   return envelope({
     ok: true,
     command: schema.name,
@@ -716,6 +719,7 @@ export async function handler(
       idleMinutes,
       ...(signingFrame ? { signing: signingFrame.signing } : {}),
       ...(safariEnable ? { safari: safariEnable.safari } : {}),
+      ...(firefoxConfig ? { config: firefoxConfig } : {}),
       capabilities,
       engine: describeExtensionInvocation(args.projectPath),
       logPath,

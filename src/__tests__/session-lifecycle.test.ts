@@ -113,6 +113,7 @@ const { processStartedAt } = await import("../lib/process-identity");
 const { TOOL_POLICY, isToolListed, DEFAULT_SERVER_OPTIONS } = await import("../lib/tool-policy");
 const { startingWait } = await import("../lib/session-starting");
 const { REFUSAL_HINTS } = await import("../lib/refusal-hints");
+const { firefoxConfigFact } = await import("../lib/firefox-config-prefs");
 const { withoutUnlistedWait } = await import("../lib/listed-tools");
 const { registerSession, removeSession, removeSessionMarker, listSessionMarkers } = await import(
   "../lib/process-manager"
@@ -280,6 +281,37 @@ describe("extension_dev fork guard", () => {
     expect(result.hint).not.toContain("first log lines are in firstLogs");
     expect(result.hint).toContain("no log line had arrived");
     expect(result.hint).toContain("extension_logs_read");
+  });
+
+  it("names the Firefox prefs from the project config that the profile's user.js started with (ledger 1841)", async () => {
+    const project = tmpProject();
+    const profile = path.join(project, "profile");
+    fs.mkdirSync(profile);
+    fs.writeFileSync(path.join(profile, "user.js"), 'user_pref("devtools.chrome.enabled", true);\nuser_pref("extensions.webextOptionalPermissionPrompts", false);\n');
+    const configPath = path.join(project, "extension.config.js");
+    fs.writeFileSync(configPath, 'export default { browser: { firefox: { preferences: { "extensions.webextOptionalPermissionPrompts": false } } } };\n');
+    waitAnswer = () => JSON.stringify({ ok: true, status: "ready", value: { compiled: true, browserAttached: true, profilePath: profile } });
+
+    const result = JSON.parse(await dev.handler({ projectPath: project, browser: "firefox" }));
+
+    expect(result.value.config).toEqual({
+      path: configPath,
+      userJs: path.join(profile, "user.js"),
+      firefoxPreferences: { "extensions.webextOptionalPermissionPrompts": false },
+    });
+
+    expect(result.warnings.join(" ")).not.toContain("user.js");
+
+    expect(firefoxConfigFact(project, "chrome", { profilePath: profile })).toBeNull();
+    fs.rmSync(path.join(profile, "user.js"));
+    expect(firefoxConfigFact(project, "firefox", { profilePath: profile })).toMatchObject({
+      path: configPath,
+      firefoxPreferences: {},
+      note: expect.stringContaining("could not be read"),
+    });
+
+    fs.rmSync(configPath);
+    expect(firefoxConfigFact(project, "firefox", { profilePath: profile })).toBeNull();
   });
 
   it("keeps extension_wait as the next call when the readiness it waited for was not ready", async () => {
