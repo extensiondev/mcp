@@ -207,7 +207,9 @@ export function unownedSession(projectPath: string, browser: string): "outside" 
  * pref is not offered as a way through. On Firefox, for a build with a
  * toolbar popup and a permission it can ask for, the popup copy in a tab,
  * the toolbarClick refusal, an eval that needs activation and a refusal for
- * want of host access say a person clicks it, in a headed window.
+ * want of host access say a person clicks it, in a headed window. Where the
+ * session is one this server owns, the same sentence names grantPermissions
+ * as the route to the granted state, and keeps the handler as the person's.
  */
 const TOOLBAR_KEYS = ["action", "browser_action", "page_action"];
 
@@ -225,7 +227,9 @@ export function popupPermissionLimit(projectPath: string, browser: string): stri
   const launcher = session?.command === "start" || session?.command === "preview" ? "extension_start" : "extension_dev";
   const where = headless ? `in a headed session (${launcher} {headless: false, replace: true})` : "in the session's window";
 
-  return `On Firefox no tool clicks in the popup with user input, and a script click's permissions.request is refused ("may only be called from a user input handler"), so a person clicks it ${where}.`;
+  const grant = unownedSession(projectPath, browser) === null ? " To test the granted state without that click, call extension_open with grantPermissions, which runs no handler." : "";
+
+  return `On Firefox no tool clicks in the popup with user input, and a script click's permissions.request is refused ("may only be called from a user input handler"), so a person clicks it ${where}.${grant}`;
 }
 
 export function popupPermissionClause(projectPath: string, browser: string): string {

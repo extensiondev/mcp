@@ -445,6 +445,22 @@ describe("extension_open falls back to the tab route on any window refusal, howe
     for (const call of [{ surface: "popup" }, { surface: "popup", toolbarClick: true }]) {
       expect(JSON.stringify(JSON.parse(await open.handler({ projectPath: plain.dir, browser: "firefox", ...call }))), JSON.stringify(call)).not.toContain("user input handler");
     }
+
+    const route = `${limit} To test the granted state without that click, call extension_open with grantPermissions, which runs no handler.`;
+
+    const said = async (extra: { customProfile?: boolean }) => {
+      registerSession({ pid: process.pid, browser: "firefox", projectPath: asks.dir, command: "dev", headless: false, ...extra });
+
+      try {
+        return (JSON.parse(await open.handler({ projectPath: asks.dir, browser: "firefox", surface: "popup" })).warnings as string[]).filter((w) => w.includes("user input handler"));
+      } finally {
+        removeSession(asks.dir, "firefox");
+        removeSessionMarker(asks.dir, "firefox");
+      }
+    };
+
+    expect(await said({})).toEqual([route]);
+    expect(await said({ customProfile: true })).toEqual([limit]);
   });
 
   it("1844: names the person's click once on a Firefox popup the engine opened but could not confirm, and on an asTab copy", async () => {
