@@ -4,6 +4,7 @@ import { templateCatalogUrl } from "../lib/template-artifact-source";
 import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
 import { searchTemplates } from "../tools/list-templates";
 import * as templatesTool from "../tools/templates";
+import * as createTool from "../tools/create";
 
 const ROWS = [
     {
@@ -154,6 +155,20 @@ describe("extension_templates_read list emission", () => {
       }
 
       expect(seen).toEqual(ROWS.map((row) => row.slug));
+    } finally {
+      ROWS.splice(1);
+    }
+  });
+
+  it("1919: the list names the template extension_create uses with no template, once on the value and once on its row", async () => {
+    ROWS.push({ ...ROWS[0]!, slug: "typescript", surfaces: ["action"] });
+
+    try {
+      const frame = JSON.parse(await searchTemplates({}));
+
+      expect(frame.value.default).toBe(createTool.schema.inputSchema.properties.template.default);
+      expect(frame.value.templates.filter((t: { default?: boolean }) => t.default).map((t: { slug: string }) => t.slug)).toEqual([frame.value.default]);
+      expect(JSON.parse(await searchTemplates({ surface: "content" })).value.default).toBe("typescript");
     } finally {
       ROWS.splice(1);
     }

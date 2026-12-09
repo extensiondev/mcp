@@ -7,7 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { listTemplatesWithSource } from "../lib/templates-cache";
-import { templateCatalogUrl } from "../lib/template-artifact-source";
+import { DEFAULT_TEMPLATE, templateCatalogUrl } from "../lib/template-artifact-source";
 import { ANSWER_VALUE_CHAR_LIMIT } from "../lib/answer-cap";
 import { envelope } from "../lib/envelope";
 import { mcpOrigins } from "../lib/origins";
@@ -61,13 +61,14 @@ export async function searchTemplates(args: {
     description: t.description,
     frameworkLabel: t.uiFramework || "vanilla",
     surfaces: t.surfaces,
+    ...(t.slug === DEFAULT_TEMPLATE ? { default: true } : {}),
     ...(withDetails ? { tags: t.tags, difficulty: t.difficulty, featured: t.featured, useCases: t.useCases } : {}),
     ...(withUrls ? { repositoryUrl: t.repositoryUrl, catalogUrl: templateCatalogUrl(t.slug), downloads: t.downloads } : {}),
   }));
 
   const offset = Math.min(Math.max(0, Math.floor(Number(args.offset) || 0)), results.length);
   const page: typeof results = [];
-  let size = JSON.stringify({ count: results.length, offset, source, nextOffset: results.length, templates: [] }).length;
+  let size = JSON.stringify({ count: results.length, offset, source, default: DEFAULT_TEMPLATE, nextOffset: results.length, templates: [] }).length;
 
   for (const row of results.slice(offset)) {
     const rowSize = JSON.stringify(row).length + 1;
@@ -88,6 +89,7 @@ export async function searchTemplates(args: {
       count: results.length,
       ...(offset > 0 || cut ? { offset } : {}),
       source,
+      default: DEFAULT_TEMPLATE,
       templates: page,
       ...(cut ? { nextOffset } : {}),
       ...(overrideAsk?.length ? { nearest: overrideAsk } : {}),

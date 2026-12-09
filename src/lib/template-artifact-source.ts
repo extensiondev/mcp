@@ -19,6 +19,8 @@ const DEFAULT_CATALOG_URL = `${PROD_ORIGINS.registry}/extension-dev/catalog/late
 
 const CATALOG_SCHEMA = "templates-catalog/v1";
 
+export const DEFAULT_TEMPLATE = "typescript";
+
 export const PINNED_COMMIT = "e3711b49a4eae5b43a8a8b87ed339c38d13d446d";
 
 const CHANNEL_CACHE_TTL_MS = 5 * 60 * 1000;

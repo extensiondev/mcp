@@ -14,7 +14,7 @@ import { extensionCreate } from "extension-create";
 import { engineRefusal, exactVersion } from "../lib/exec";
 import { resolveEngineOverride } from "../lib/engine-override";
 import { captureTemplateSeed } from "../lib/funnel-telemetry";
-import { pinnedTemplateCommit, templateCatalogUrl } from "../lib/template-artifact-source";
+import { DEFAULT_TEMPLATE, pinnedTemplateCommit, templateCatalogUrl } from "../lib/template-artifact-source";
 import { envelope } from "../lib/envelope";
 import { inputValidationError } from "../lib/validate-input";
 import { shellPath } from "../lib/shell-words";
@@ -116,7 +116,7 @@ export const schema = {
       },
       template: {
         type: "string",
-        default: "typescript",
+        default: DEFAULT_TEMPLATE,
         description:
           "Catalog slug, e.g. 'react'.",
       },
@@ -258,7 +258,7 @@ export async function handler(args: {
   const attempt = () =>
     withCatalogPin(() =>
       extensionCreate(projectInput, {
-        template: args.template ?? "typescript",
+        template: args.template ?? DEFAULT_TEMPLATE,
         install: args.install ?? true,
         logger: { log: capture("log"), error: capture("error") },
       }),
@@ -413,7 +413,7 @@ export async function handler(args: {
         ...(args.template === undefined
           ? {
               template:
-                "typescript (default; call extension_templates_read to pick another, e.g. javascript for plain JS)",
+                `${DEFAULT_TEMPLATE} (default; call extension_templates_read to pick another, e.g. javascript for plain JS)`,
             }
           : {}),
         packageManager: `${packageManager} (auto-detected)`,
