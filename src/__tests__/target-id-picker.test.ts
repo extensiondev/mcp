@@ -24,6 +24,7 @@ import type * as RdpModule from "../lib/rdp";
 import type { RdpTab } from "../lib/rdp";
 
 const engineCalls: string[][] = [];
+let engineAnswer: (cli: string[]) => string | undefined = () => undefined;
 vi.mock("../lib/act", async (importOriginal) => {
   const actual = await importOriginal<typeof ActModule>();
 
@@ -32,7 +33,7 @@ vi.mock("../lib/act", async (importOriginal) => {
     runActVerb: async (cli: string[], _projectPath: string, _timeout: unknown, command: string) => {
       engineCalls.push(cli);
 
-      return envelope({ ok: true, command, status: "ok", value: { via: "engine" } });
+      return engineAnswer(cli) ?? envelope({ ok: true, command, status: "ok", value: { via: "engine" } });
     },
   };
 });
@@ -180,6 +181,7 @@ const tab = (browserId: number, url = PAGE, extra: Partial<RdpTab> = {}): RdpTab
 });
 
 afterEach(() => {
+  engineAnswer = () => undefined;
   cdpTargets = [];
   openTabs = [];
   for (const list of [engineCalls, attached, navigations, evaluations, rdpPicked, rdpCaptures, navigated]) list.length = 0;
@@ -329,6 +331,24 @@ describe("1865: extension_screenshot opens a full url no tab shows in a new back
     const gecko = JSON.parse(await screenshot.handler({ projectPath: project("firefox"), browser: "firefox", url: "iana" }));
 
     expect([gecko.error.code, gecko.hint]).toEqual(["E_NO_TARGET", expect.stringContaining("extension_dom_snapshot with listTabs: true lists the open tabs to pick from.")]);
+  });
+});
+
+describe("1876: extension_dom_snapshot opens a full url no tab shows, as extension_screenshot does", () => {
+  const noTab = (url: string, shown: string[]) => (shown.some((at) => at.includes(url)) ? undefined : envelope({ ok: false, command: "extension_dom_snapshot", status: "not-found", error: { code: "E_TARGET_NOT_FOUND", name: "TargetNotFound", message: `no open tab matches url: ${url}`, hint: "List the open tabs and their ids with extension_dom_snapshot with listTabs: true, or drop `tab` to target the active tab." } }));
+
+  it("opens it in a new background tab on Chromium and Firefox and reads it; a substring refuses naming url at the top level", async () => {
+    engineAnswer = (cli) => noTab(cli[cli.indexOf("--url") + 1]!, [...cdpTargets, ...openTabs].map((t) => String(t.url)));
+    const chromium = JSON.parse(await domSnapshot.handler({ projectPath: project("chrome"), browser: "chrome", url: "https://example.com/" }));
+    cdpTargets = [];
+    const gecko = JSON.parse(await domSnapshot.handler({ projectPath: project("firefox"), browser: "firefox", context: "page", url: "https://example.com/" }));
+
+    expect([chromium.value, gecko.value]).toEqual([{ via: "engine", opened: true }, { via: "engine", opened: true }]);
+    expect(chromium.warnings.join("\n")).toContain("opened it in a new background tab (targetId NEW) the way extension_open {url, newTab: true} does before reading it; value.opened says so, and the tab stays open.");
+    expect(navigated).toEqual(["chrome", "firefox"].map((browser) => ({ browser, url: "https://example.com/", timeout: undefined, newTab: true })));
+
+    const substring = JSON.parse(await domSnapshot.handler({ projectPath: project("chrome"), browser: "chrome", url: "example.org" }));
+    expect([substring.value?.opened, navigated.length, substring.hint, substring.error.hint]).toEqual([undefined, 2, substring.error.hint, "Call extension_dom_snapshot {listTabs: true} for the open tabs, then pass part of one's url as `url`, or leave `url` out to read the active tab. A full http(s) url no tab shows is opened in a new tab."]);
   });
 });
 

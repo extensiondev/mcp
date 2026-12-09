@@ -66,7 +66,7 @@ import {
 } from "../lib/extension-surfaces";
 import { devtoolsPageUrlOf, resolveExtensionId, surfaceDocument } from "./open";
 import { extensionPageKind } from "../lib/extension-page-kind";
-import { readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
+import { FULL_WEB_URL, readOpeningIfClosed, readOpeningUrl, surfaceOpening, type UrlOpening } from "../lib/open-if-closed";
 import { panelPairOf, readSurfaceTargets, wantedWords } from "../lib/surface-targets";
 import { listBridgeTabs, matchTabsByUrl } from "../lib/bridge-tabs";
 import {
@@ -595,10 +595,51 @@ async function withSurfaceKinds(port: number, targets: PageTarget[], popup: stri
   );
 }
 
-export async function handler(args: Parameters<typeof snapshot>[0]): Promise<string> {
-  const readLess = isChromiumFamily(resolveSessionBrowser(args.projectPath, args.browser).browser) ? READ_LESS : READ_LESS_OFF_CHROMIUM;
+type ReadArgs = Parameters<typeof snapshot>[0];
 
-  return withHtmlCap(await readOpeningIfClosed(() => snapshot(args), surfaceOpening(schema.name, args)), args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, readLess);
+function urlOpening(args: ReadArgs, browser: string): UrlOpening | null {
+  const url = args.url ?? args.tabUrl;
+  if (!url || (args.url && args.tabUrl) || args.targetId || args.tab != null || args.listTabs || args.listTargets) return null;
+  if ((args.context && args.context !== "content" && args.context !== "page") || !FULL_WEB_URL.test(url)) return null;
+  if (!isChromiumFamily(browser) && !isGeckoFamily(browser)) return null;
+
+  return { projectPath: args.projectPath, browser, url, timeout: args.timeout, before: "reading it" };
+}
+
+const noTabShowsUrl = (frame: Record<string, any>): boolean =>
+  frame.error?.code === "E_NO_MATCHING_TARGET" || (frame.error?.code === "E_TARGET_NOT_FOUND" && /^no open tab matches url/i.test(String(frame.error?.message ?? "")));
+
+const LIST_TABS = "Call extension_dom_snapshot {listTabs: true} for the open tabs";
+
+function noTabHint(args: ReadArgs): string {
+  if (args.tab != null) return `${LIST_TABS} and their ids, then pass one as \`tab\`, or leave \`tab\` out to read the active tab.`;
+  if (args.url) return `${LIST_TABS}, then pass part of one's url as \`url\`, or leave \`url\` out to read the active tab.${FULL_WEB_URL.test(args.url) ? "" : " A full http(s) url no tab shows is opened in a new tab."}`;
+
+  return `${LIST_TABS}, then pass part of one's url as \`tabUrl\`.`;
+}
+
+/* @invariant A NO-TAB REFUSAL NAMES THE INPUT THE CALLER PASSED (ledger
+ * 1876). The engine's hint for a tab it cannot find says to drop `tab`, and
+ * it reached a caller that had passed `url`, inside error only. The hint is
+ * rebuilt from the input sent and carried at the top level too.
+ */
+function namedNoTab(raw: string, args: ReadArgs): string {
+  const frame = parseFrameObject(raw);
+  if (frame?.ok !== false || frame.error?.code !== "E_TARGET_NOT_FOUND" || !/drop `tab`/.test(String(frame.error?.hint ?? ""))) return raw;
+
+  const hint = noTabHint(args);
+  frame.error.hint = hint;
+  frame.hint = hint;
+
+  return actFrameJson(frame);
+}
+
+export async function handler(args: ReadArgs): Promise<string> {
+  const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+  const readLess = isChromiumFamily(browser) ? READ_LESS : READ_LESS_OFF_CHROMIUM;
+  const read = () => readOpeningUrl(urlOpening(args, browser), () => snapshot(args), noTabShowsUrl);
+
+  return withHtmlCap(namedNoTab(await readOpeningIfClosed(read, surfaceOpening(schema.name, args)), args), args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, readLess);
 }
 
 async function snapshot(

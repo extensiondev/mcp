@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { handler as openSurface } from "../tools/open";
+import { handler as openSurface, navigateToUrl } from "../tools/open";
 import { actFrameJson, addWarning, patchValue } from "./act";
 import { clickRoute, declaresActiveTab, earlierGrantWords, type HostAccess } from "./active-tab-grant";
 import { isChromiumFamily, WEBKIT_FAMILY } from "./browser-family";
@@ -239,6 +239,53 @@ export async function readOpeningIfClosed(read: () => Promise<string>, request: 
   }
 
   if (surfaceClosed(frame)) frame.hint = stillClosedHint(request, open.answer);
+
+  return actFrameJson(frame);
+}
+
+export const FULL_WEB_URL = /^https?:\/\/[^\s*]+$/i;
+
+export interface UrlOpening {
+  projectPath: string;
+  browser: string;
+  url: string;
+  timeout?: number;
+  before: string;
+}
+
+/* @invariant A READ OF A FULL URL NO TAB SHOWS OPENS IT IN A NEW BACKGROUND
+ * TAB, NEVER IN A TAB THAT IS OPEN (ledgers 1865, 1876). extension_screenshot
+ * opened such a url and extension_dom_snapshot refused it, naming a `tab` the
+ * caller never passed, so the same page cost one call there and two here.
+ * The caller decides which input shape qualifies (a full http(s) url, no
+ * targetId, a page context) and which refusal means no tab shows it; this
+ * opens it the way extension_open {url, newTab: true} does, reads again, and
+ * answers opened: true with a warning that the tab stays open. A failed open
+ * keeps the refusal and says why.
+ */
+export async function readOpeningUrl(request: UrlOpening | null, read: () => Promise<string>, noTabShows: (frame: Record<string, any>) => boolean): Promise<string> {
+  const first = await read();
+  if (!request) return first;
+
+  const refused = parseFrameObject(first);
+  if (refused?.ok !== false || !noTabShows(refused)) return first;
+
+  const open = parseFrameObject(await navigateToUrl(request.projectPath, request.browser, request.url, request.timeout, { newTab: true }));
+
+  if (open?.ok !== true) {
+    addWarning(refused, `No open tab showed ${request.url}, and opening it in a new tab failed: ${String(open?.error?.message ?? "extension_open answered no frame")}`);
+
+    return actFrameJson(refused);
+  }
+
+  const frame = parseFrameObject(await read());
+  if (!frame) return first;
+
+  const openedId: unknown = open.value?.target?.targetId;
+  const targetId = isChromiumFamily(request.browser) && typeof openedId === "string" ? ` (targetId ${openedId})` : "";
+
+  patchValue(frame, { opened: true });
+  addWarning(frame, `No open tab showed ${request.url}, so this call opened it in a new background tab${targetId} the way extension_open {url, newTab: true} does before ${request.before}; value.opened says so, and the tab stays open.`);
 
   return actFrameJson(frame);
 }
