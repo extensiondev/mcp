@@ -889,6 +889,7 @@ interface ValidationPreflight {
   buildBlocking: boolean;
   errors: string[];
   warnings: string[];
+  listing: string[];
   refusedKeys: string[];
   proposedGeckoId?: string;
 }
@@ -896,6 +897,15 @@ interface ValidationPreflight {
 type PreflightOutcome =
   | { state: "ran"; preflight: ValidationPreflight }
   | { state: "could-not-run"; reason: string };
+
+function withListingAfterBuild(preflight: ValidationPreflight, listing: string[]): string[] {
+  const kept = preflight.warnings.filter((line) => !preflight.listing.includes(line));
+  const at = preflight.warnings.findIndex((line) => preflight.listing.includes(line));
+
+  kept.splice(at < 0 ? 0 : at, 0, ...listing);
+
+  return kept;
+}
 
 async function validationPreflight(
   projectPath: string,
@@ -926,6 +936,7 @@ async function validationPreflight(
         buildBlocking: Boolean(value.buildBlocking),
         errors: Array.isArray(value.errors) ? value.errors : [],
         warnings: [...(Array.isArray(value.storeReadiness) ? value.storeReadiness : []), ...(Array.isArray(value.warnings) ? value.warnings : [])],
+        listing: manifestValidate.storeListingLines(projectPath, [browser]),
         refusedKeys: Array.isArray(value.browserSupport?.[browser]?.refusedKeys) ? value.browserSupport[browser].refusedKeys : [],
         ...(typeof value.proposedGeckoId === "string" ? { proposedGeckoId: value.proposedGeckoId } : {}),
       },
@@ -1246,6 +1257,7 @@ export async function handler(args: {
       });
     }
 
+    const preflightWarnings = preflight ? withListingAfterBuild(preflight, (await import("./manifest-validate")).storeListingLines(args.projectPath, [browser])) : [];
     const manifestEntrypoints = builtEntrypoints(distDir);
     const specialRoots = [engineProjectRoot(args.projectPath), args.projectPath];
     const specialEntrypoints = specialFolderEntrypoints(specialRoots, distDir, specialFolderSettings(specialRoots, engineBrowserName(browser)));
@@ -1297,7 +1309,7 @@ export async function handler(args: {
         error: {
           code: "E_ENTRYPOINT_MISSING",
           message:
-            `The build reported success but ${missing.length} declared entrypoint(s) are missing from dist/${browser}: ${ 
+            `The build reported success but ${missing.length} declared entrypoint(s) are missing from ${path.relative(engineProjectRoot(args.projectPath), distDir).split(path.sep).join("/")}: ${ 
             missing.map((m) => `${m.role} -> ${m.path}`).join(", ") 
             }. The browser will refuse to load this build.`,
         },
@@ -1310,7 +1322,7 @@ export async function handler(args: {
         },
         warnings: [
           ...warnings,
-          ...(preflight?.warnings ?? []),
+          ...preflightWarnings,
           ...buildWarnings,
         ],
         hint: "The bundler exited 0 but did not emit these files. Check that the manifest paths match what the build produces, and that nothing references a file outside the source tree.",
@@ -1451,7 +1463,7 @@ export async function handler(args: {
         stated?.note,
         ...warnings,
         ...elsewhere,
-        ...(preflight?.warnings ?? []).filter(
+        ...preflightWarnings.filter(
           (line) =>
             !isDroppedRuntimePageWarning(line) &&
             !(declarationByRisk && isValidatorDeclarationLine(line)) &&
@@ -1461,7 +1473,7 @@ export async function handler(args: {
         ...droppedPages.map((page) => page.say),
         ...shownBuildWarnings.filter((line) => !engineNamesDroppedPage(line, droppedPages)),
         ...reviewRiskPointer(risks),
-        mode === "development" || !(args.zip || fs.existsSync(storeMdPath(args.projectPath))) ? null : storeMdLine(path.dirname(storeMdPath(args.projectPath)), risks, browser, preflight?.warnings),
+        mode === "development" || !(args.zip || fs.existsSync(storeMdPath(args.projectPath))) ? null : storeMdLine(path.dirname(storeMdPath(args.projectPath)), risks, browser, preflightWarnings),
         mode === "development" ? null : storeMdRepositoryNote(args.projectPath),
         mode === "development" ? null : wasmGrantLine(review),
         ...reviewCoverageNotes(review),

@@ -381,9 +381,9 @@ describe("924: a theme Chromium cannot load is a Chromium issue, and a theme man
     const lines: string[] = out.value.storeReadiness;
 
     expect(lines).toEqual([
-      'Chrome Web Store and Edge Add-ons: "### Permissions justification" in STORE.md says the extension requests no permissions, and the manifest declares activeTab, scripting; a justification that contradicts the manifest is rejected in review. Write one "- <permission>: <reason>" bullet there for each, saying what the extension does with it.',
+      'Chrome Web Store and Edge Add-ons: "### Permissions justification" in STORE.md says the extension requests no permissions, and the manifest (read from the source src/manifest.json) declares activeTab, scripting; a justification that contradicts the manifest is rejected in review. Write one "- <permission>: <reason>" bullet there for each, saying what the extension does with it.',
       expect.stringMatching(/^Chrome Web Store and Edge Add-ons: "### Single purpose" in STORE\.md is still the template's text/),
-      `Chrome Web Store and Edge Add-ons: the listing icon ${path.join("src", "images", "icon-128.png")} is the template's placeholder icon, and stores reject a listing whose icon is a generic starter logo. Replace the icon files with the extension's own.`,
+      `Chrome Web Store and Edge Add-ons: the listing icon src/images/icon-128.png is the template's placeholder icon, and stores reject a listing whose icon is a generic starter logo. Replace the icon files with the extension's own.`,
     ]);
 
     const brave = JSON.parse(await manifestValidate.handler({ projectPath: dir, browsers: ["brave"], include: ["storeReadiness"] }));

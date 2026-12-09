@@ -554,6 +554,35 @@ describe("402: extension_build never writes over a live dev session's dist", () 
     expect(fs.existsSync(path.join(dir, "dist", "chrome", "manifest.json"))).toBe(false);
   });
 
+  it("1917: a build sent to build/chrome checks the listing against build/chrome, the folder the store preflight reads", async () => {
+    const dir = project({ manifest_version: 3, name: "F", version: "1.0.0", icons: { "128": "images/icon-128.png" }, permissions: ["sidePanel", "tabs"] });
+    fs.mkdirSync(path.join(dir, "src", "images"), { recursive: true });
+    fs.copyFileSync(path.join(__dirname, "fixtures", "template-action-icon-128.png"), path.join(dir, "src", "images", "icon-128.png"));
+    fs.writeFileSync(path.join(dir, "STORE.md"), "# Store metadata\n\n## Chrome Web Store\n\n### Permissions justification\n\n- sidePanel: shows the reader beside the page.\n");
+    writeReadyContract(dir, "chrome", process.pid);
+    const built = path.join(dir, "build", "chrome");
+    skipDist = true;
+
+    onCli = () => {
+      fs.cpSync(path.join(dir, "src"), built, { recursive: true });
+      fs.mkdirSync(path.dirname(buildSummaryPath(dir, "chrome")), { recursive: true });
+      fs.writeFileSync(buildSummaryPath(dir, "chrome"), JSON.stringify(buildSummary("chrome", { buildType: "production", output_path: built })));
+    };
+
+    cliResultOverride = { code: 0, stdout: `${JSON.stringify({ schema: 1, ok: true, command: "build", status: "built", value: { projectPath: dir, browsers: ["chrome"], mode: "production", summaries: [buildSummary("chrome", { output_path: built })] }, error: null, warnings: [] })}\n`, stderr: "" };
+
+    const result = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }));
+    const listing = result.warnings.filter((line: string) => line.startsWith("Chrome Web Store"));
+
+    expect(result.value.outputPath).toBe(built);
+    expect(listing).toEqual([
+      'Chrome Web Store: "### Permissions justification" in STORE.md gives no reason for tabs, and the store asks one for each permission the manifest (read from the built build/chrome/manifest.json) declares. Write one "- <permission>: <reason>" bullet there for each, saying what the extension does with it.',
+      "Chrome Web Store: the listing icon build/chrome/images/icon-128.png is the template's placeholder icon, and stores reject a listing whose icon is a generic starter logo. Replace the icon files with the extension's own.",
+    ]);
+
+    expect(result.warnings.join(" ")).not.toContain("src/images/icon-128.png");
+  });
+
   it("1898: a dist/ build names the sibling a live session sent to build/, and the build/ build names the dist/ builds it left", async () => {
     const dir = project({ manifest_version: 3, name: "F", version: "1.0.0" });
     writeReadyContract(dir, "chrome", process.pid);

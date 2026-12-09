@@ -216,13 +216,13 @@ export function storeMdLeftovers(parsed: StoreMdListing, store: ListingStore, re
   return out;
 }
 
-export function storeMdLeftoversAcross(parsed: StoreMdListing, stores: ListingStore[], requests: ManifestRequests | null, icon?: LeftoverIcon | null): string[] {
+export function storeMdLeftoversAcross(parsed: StoreMdListing, stores: ListingStore[], requests: ManifestRequests | null, icon?: LeftoverIcon | null | ((store: ListingStore) => LeftoverIcon | null)): string[] {
   const byText = new Map<string, string[]>();
 
   for (const store of stores) {
     const prefix = `${STORE_NAMES[store]}: `;
 
-    for (const line of storeMdLeftovers(parsed, store, requests, icon)) {
+    for (const line of storeMdLeftovers(parsed, store, requests, typeof icon === "function" ? icon(store) : icon)) {
       const text = line.slice(prefix.length);
       byText.set(text, [...(byText.get(text) ?? []), STORE_NAMES[store]]);
     }

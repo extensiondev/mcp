@@ -25,6 +25,7 @@ import { storeMdPath } from "../lib/session-paths";
 import { listingStoreOf, parseStoreMdListing, type ListingStore } from "../lib/store-md-listing";
 import { manifestRequestsOf } from "../lib/store-md-justifications";
 import { fileSha256, storeMdLeftoversAcross } from "../lib/store-md-leftovers";
+import { chromeManifestRequestsOf, localIcon } from "../lib/store-facts-local";
 import { CONTENT_SCRIPT_SENTENCE, UNSAFE_EVAL_PHRASE, WASM_GRANT, WASM_POLICY, WASM_POLICY_BLOCK, WASM_POLICY_KEY, WASM_WARNING_PREFIX, needsWasmGrant, wasmEvidence, wasmPolicyOf, wasmSignIn, type WasmSeen } from "../lib/wasm-policy";
 import { ADMIN_INSTALL_ONLY_KEY, ENTERPRISE_CHANNEL_SENTENCE, adminInstallOnlyOf, adminInstallOnlyTypeIssue, dataCollectionLines } from "../lib/firefox-enterprise";
 
@@ -476,6 +477,36 @@ function storeMdReadiness(projectRoot: string, roots: string[], manifest: Record
   }
 }
 
+/* @invariant A PROJECT'S LISTING LINES READ WHAT THE STORE RECEIVES. With a
+ * projectPath the justification and placeholder icon lines take the manifest
+ * and icon from the same readers the store preflight and the listing upload
+ * use (chromeManifestRequestsOf, localIcon), so right after a production
+ * build, dist/ or build/, every answer names the built folder (ledger 1917).
+ */
+export function storeListingLines(projectPath: string, browsers: string[]): string[] {
+  let content: string;
+
+  try {
+    content = fs.readFileSync(storeMdPath(projectPath), "utf8");
+  } catch {
+    return [];
+  }
+
+  const stores = [...new Set(browsers.map(listingStoreOf))].filter((store): store is ListingStore => store !== null);
+
+  const iconOf = (store: ListingStore) => {
+    const read = localIcon(projectPath, store);
+
+    return "icon" in read ? { sha256: read.icon.sha256, file: read.origin.file } : null;
+  };
+
+  try {
+    return storeMdLeftoversAcross(parseStoreMdListing(content), stores, chromeManifestRequestsOf(projectPath), iconOf);
+  } catch {
+    return [];
+  }
+}
+
 export async function handler(args: {
   manifest?: Record<string, unknown> | string;
   manifestPath?: string;
@@ -677,7 +708,7 @@ export async function handler(args: {
     );
   }
 
-  if (manifestPath) storeReadiness.push(...storeMdReadiness(projectRoot, roots, manifest, chromiumManifest, browsers));
+  if (manifestPath) storeReadiness.push(...(args.projectPath && !args.manifestPath ? storeListingLines(args.projectPath, browsers) : storeMdReadiness(projectRoot, roots, manifest, chromiumManifest, browsers)));
 
   const declaredPermSet = new Set<string>();
 
