@@ -21,6 +21,7 @@ import { envelope } from "./envelope";
 import { readGeckoBaseUrlFromProfile } from "./gecko-addon";
 import { readSafariBaseUrlFromLogs } from "./safari-base-url";
 import { tabViewFields, tabViewSentence } from "./tab-view";
+import { evalReachable } from "./eval-reach";
 
 import type { TabViewFields } from "./tab-view";
 
@@ -162,7 +163,7 @@ export async function navigateToUrlViaBridge(
       },
       hint: landed.redirected
         ? `The tab landed on ${shows}, not on ${url}: the extension (a declarativeNetRequest redirect rule or a webRequest listener) or the server redirected it there, and that page is what loaded. Read it with extension_inspect (url) or extension_dom_snapshot; content scripts that match the final url run on load.`
-        : `The tab reports ${shows}. Whether the page loaded or shows the browser's error page is in that title; read it with extension_inspect (url) to be sure. Content scripts that match it run on load; read them with extension_eval (context: 'content', url) or extension_assert content-script-injected.${hiddenNote && !landed.tab.active ? ` ${hiddenNote}` : ""}`,
+        : `The tab reports ${shows}. Whether the page loaded or shows the browser's error page is in that title; read it with extension_inspect (url) to be sure. Content scripts that match it run on load; read them with ${evalReachable(projectPath, browser) ? "extension_eval (context: 'content', url) or " : ""}extension_assert content-script-injected.${hiddenNote && !landed.tab.active ? ` ${hiddenNote}` : ""}`,
     });
   }
 
@@ -267,7 +268,7 @@ async function navigateToUrlViaBackgroundEval(
       tab: { tabId: settled.tabId, url: settled.url, title: settled.title, ...view.tab },
       ...(view.viewport ? { viewport: view.viewport } : {}),
     },
-    hint: `Inspect it with extension_dom_snapshot or extension_eval using url or this numeric tab id (context: 'page'/'content').${
+    hint: `Inspect it with extension_dom_snapshot${evalReachable(projectPath, browser) ? " or extension_eval" : ""} using url or this numeric tab id (context: 'page'/'content').${
       tabViewSentence(view) ? ` ${tabViewSentence(view)}` : ""
     }`,
   });

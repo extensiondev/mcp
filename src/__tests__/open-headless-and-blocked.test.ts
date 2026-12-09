@@ -478,6 +478,26 @@ describe("extension_open falls back to the tab route on any window refusal, howe
     }
   });
 
+  it("1853: points an asTab copy on Firefox at extension_eval only when the session allows eval", async () => {
+    const p = project("firefox");
+
+    const hintWith = async (allowEval: boolean): Promise<string> => {
+      registerSession({ pid: process.pid, browser: "firefox", projectPath: p.dir, command: "dev", allowEval });
+
+      try {
+        return JSON.parse(await open.handler({ projectPath: p.dir, browser: "firefox", surface: "popup", asTab: true })).hint;
+      } finally {
+        removeSession(p.dir, "firefox", process.pid);
+        removeSessionMarker(p.dir, "firefox", process.pid);
+      }
+    };
+
+    const refused = await hintWith(false);
+    expect(refused).not.toContain("extension_eval");
+    expect(refused).toContain("Running code in it needs a session started with allowEval: true.");
+    expect(await hintWith(true)).toContain("To run code in it, call extension_eval with context: 'popup'");
+  });
+
   it("1845: names the toolbar popup behind the engine's alreadyOpen on Firefox, never the tab copy", async () => {
     const p = project("firefox");
     const ready = path.join(p.dir, "dist", "extension-js", "firefox", "ready.json");

@@ -80,6 +80,7 @@ import { answeredExtensionId, loadedExtensionIds, sessionGuestIdentity } from ".
 import { clickGeckoToolbarButton, declaredToolbarButton, geckoPopupViewCount, POPUP_VIEW_WAIT_MS } from "../lib/gecko-toolbar-click";
 import { activePageAccess, CLICK_AND_OBSERVE, CLICKED_POPUP_HINT, openPopupWindow, POPUP_CLOSES, REAL_POPUP_CLOSES, SIMULATED_CLICK, simulateToolbarClick } from "../lib/chromium-toolbar-click";
 import { geckoSidebarPanel, sidebarOpenedAnswer } from "../lib/gecko-sidebar";
+import { EVAL_NEEDS_GRANT, evalReachable } from "../lib/eval-reach";
 import { withSplitWorkerWarning } from "../lib/split-worker";
 import { clickToolbarWithUserInput, declaresSidebarAction, noteReplayWithoutGesture } from "../lib/gecko-action-gesture";
 import { IDLE_ACTION_REFUSAL, readPanelBehavior } from "../lib/side-panel-click";
@@ -307,7 +308,7 @@ async function navigateToUrlViaWebDriver(
       command: schema.name,
       status: "navigated",
       value: { browser, url: await client.currentUrl().catch(() => url) },
-      hint: "The Safari automation window now shows this page. Content scripts that match it ran on load; read their DOM with extension_eval or extension_assert.",
+      hint: `The Safari automation window now shows this page. Content scripts that match it ran on load; read their DOM with ${evalReachable(projectPath, browser) ? "extension_eval or " : ""}extension_assert.`,
     });
   } catch (error) {
     return envelope({
@@ -777,7 +778,7 @@ export async function navigateToUrl(
       hint:
         `${foreground ? `${foregroundSentence(foreground, headless)} ` : "" 
         }Inspect it with extension_dom_snapshot or extension_inspect using url (context: 'page'), they resolve the tab themselves. ` +
-        `Pass \`target.targetId\` as \`targetId\` to extension_screenshot, extension_dom_snapshot, extension_inspect or extension_eval to pick this exact tab, which matters when another tab shows the same url. ` +
+        `Pass \`target.targetId\` as \`targetId\` to extension_screenshot, extension_dom_snapshot${evalReachable(projectPath, browser) ? ", extension_inspect or extension_eval" : " or extension_inspect"} to pick this exact tab, which matters when another tab shows the same url. ` +
         `It is a CDP target id, NOT a chrome.tabs id: do not pass it as \`tab\`. If you need a numeric tab id, call extension_dom_snapshot with listTabs: true.${ 
         viewSentence ? ` ${viewSentence}` : ""}`,
       warnings: [
@@ -1123,7 +1124,7 @@ async function openOverriddenBrowserPage(
   const read = resolved ? await evaluateOnExtensionPage(resolved.port, targetId, "location.href", 3_000) : null;
   const shown = read?.ok && typeof read.value === "string" ? read.value : null;
   const served = shown === null ? null : servesOverride(shown, documentUrl);
-  const reach = `Pass ${served === true ? `context: "${surface}" or ` : ""}targetId: "${targetId}" to extension_eval, extension_dom_snapshot, extension_screenshot, extension_element_read or extension_element_act to reach this tab.`;
+  const reach = `Pass ${served === true ? `context: "${surface}" or ` : ""}targetId: "${targetId}" to ${evalReachable(projectPath, browser) ? "extension_eval, " : ""}extension_dom_snapshot, extension_screenshot, extension_element_read or extension_element_act to reach this tab.`;
 
   patchValue(parsed, { override: { surface, page: pageUrl, served, ...(shown ? { document: shown } : {}), expected: documentUrl } });
   parsed.hint =
@@ -1261,10 +1262,11 @@ async function openSurfaceAsTab(
       }
 
       const readerContext = surface === "action" ? "popup" : surface;
-      const reachIt =
-        `Inspect it with extension_dom_snapshot context: '${readerContext}' (include: ['html']), or extension_inspect with this url. ` +
-        `To run code in it, call extension_eval with context: '${readerContext}' (on Chromium this goes over CDP, which the extension page CSP does not govern); ` +
-        "do NOT pass this extension-page url as a tab target for script injection, which cannot reach extension pages.";
+      const runIt = evalReachable(projectPath, browser)
+        ? `To run code in it, call extension_eval with context: '${readerContext}' (on Chromium this goes over CDP, which the extension page CSP does not govern); ` +
+          "do NOT pass this extension-page url as a tab target for script injection, which cannot reach extension pages."
+        : EVAL_NEEDS_GRANT;
+      const reachIt = `Inspect it with extension_dom_snapshot context: '${readerContext}' (include: ['html']), or extension_inspect with this url. ${runIt}`;
       parsed.hint = OVERRIDE_SURFACES.includes(surface)
         ? `Opened the ${surface} override document by url in a tab. Whether the browser serves it as its ${surface} page was not read: open a new ${surface === "newtab" ? "tab" : `${surface  } view`} in the dev browser to see that. ${ 
           reachIt}`
@@ -2770,7 +2772,7 @@ async function openDevToolsSurface(
           ]),
     ],
     hint: panelUrl
-      ? `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown (${panelUrl}). context: "devtools" reads and acts on this panel in extension_eval, extension_dom_snapshot, extension_screenshot, extension_element_read and extension_element_act, as targetId "${outcome.panelTarget?.targetId}" does, which extension_inspect takes too; each answer names the targetId of the devtools page that registered it (${doc}). The panel is a frame inside DevTools, not a tab: extension_screenshot pictures it through the DevTools window, and extension_logs_read context: ["devtools"] carries its console. ${labels}`
+      ? `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown (${panelUrl}). context: "devtools" reads and acts on this panel in ${evalReachable(args.projectPath, browser) ? "extension_eval, " : ""}extension_dom_snapshot, extension_screenshot, extension_element_read and extension_element_act, as targetId "${outcome.panelTarget?.targetId}" does, which extension_inspect takes too; each answer names the targetId of the devtools page that registered it (${doc}). The panel is a frame inside DevTools, not a tab: extension_screenshot pictures it through the DevTools window, and extension_logs_read context: ["devtools"] carries its console. ${labels}`
       : `DevTools is open on ${inspected.url} with the "${outcome.panelTitle}" panel shown. context: "devtools" reads this panel once its frame appears; the devtools page that registered it (${doc}) is reached by the targetId those answers name. ${labels}`,
   });
 }
@@ -2913,12 +2915,12 @@ async function openGeckoSidebar(
         : {}),
       hint: renderedTabListed
         ? `The sidebar document answered the probe, from the panel or from the tab rendered earlier. Read it with extension_dom_snapshot context: 'side-panel'; ${GECKO_SIDEBAR_GESTURE}.`
-        : `The sidebar panel is open in the ${browser} window already: read it with extension_dom_snapshot context: 'side-panel' or run code in it with extension_eval context: 'side-panel'. ${GECKO_SIDEBAR_GESTURE}, and it did not need to.`,
+        : `The sidebar panel is open in the ${browser} window already: read it with extension_dom_snapshot context: 'side-panel'${evalReachable(projectPath, browser) ? " or run code in it with extension_eval context: 'side-panel'" : ""}. ${GECKO_SIDEBAR_GESTURE}, and it did not need to.`,
     });
   }
 
   const opened = await geckoSidebarPanel(projectPath, browser, { open: true, timeout });
-  if ("panel" in opened && opened.panel.open) return sidebarOpenedAnswer(schema.name, doc, opened.panel);
+  if ("panel" in opened && opened.panel.open) return sidebarOpenedAnswer(schema.name, doc, opened.panel, evalReachable(projectPath, browser));
 
   const controllerFailure = `opening it through the browser's sidebar controller over the debugger protocol did not work either (${"reason" in opened ? opened.reason : "the panel still read closed afterwards"})`;
   const fallback = await openSurfaceAsTab(projectPath, browser, "side-panel");
@@ -2995,8 +2997,7 @@ async function openSidebarThroughGesture(
           surfaceTarget: { targetId: outcome.targetId, url: outcome.url },
         },
         warnings: [SIDEBAR_GESTURE_WARNING],
-        hint:
-          "Read the panel with extension_dom_snapshot context: 'side-panel' (include: ['html']) or run code in it with extension_eval context: 'side-panel'. To exercise the toolbar path itself, a person must click the toolbar icon in the dev browser.",
+        hint: `Read the panel with extension_dom_snapshot context: 'side-panel' (include: ['html'])${evalReachable(projectPath, browser) ? " or run code in it with extension_eval context: 'side-panel'" : ""}. To exercise the toolbar path itself, a person must click the toolbar icon in the dev browser.`,
       });
     }
 

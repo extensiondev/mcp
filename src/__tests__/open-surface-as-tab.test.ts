@@ -2,11 +2,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { controlTokenPath } from "extension-develop/bridge";
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { readyContract } from "./fixtures/engine-answers";
 import { FIELD_NOTES_ID, FIELD_NOTES_KEY } from "./fixtures/keyed-manifest";
 import { unpackedExtensionId } from "../lib/extension-identity";
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 
 import type * as CdpPortModule from "../lib/cdp-port";
 
@@ -177,6 +179,37 @@ describe("open surface asTab", () => {
     expect(result.value.renderedAsTab.extensionId).toBe(p.id);
     expect(result.hint).toContain("NOT hosted in a popup window");
     expect(result.hint).toContain("another extension's page, such as the dev helper's welcome tab, which it cannot read");
+  });
+
+  it("names extension_eval only when the session can evaluate (ledger 1853)", async () => {
+    const evalSentence =
+      "To run code in it, call extension_eval with context: 'popup' (on Chromium this goes over CDP, which the extension page CSP does not govern); do NOT pass this extension-page url as a tab target for script injection, which cannot reach extension pages.";
+
+    const hintFor = async (allowEval: boolean | null, token: boolean): Promise<string> => {
+      const p = project({ manifest_version: 3, name: "F", action: { default_popup: "popup.html" } });
+      cdpTargets = [{ id: "t1", type: "page", url: "https://example.com" }];
+
+      if (allowEval !== null) registerSession({ pid: process.pid, browser: "chrome", projectPath: p.dir, command: "dev", allowEval });
+
+      if (token) {
+        fs.mkdirSync(path.dirname(controlTokenPath(p.dir, "chrome")), { recursive: true });
+        fs.writeFileSync(controlTokenPath(p.dir, "chrome"), "t0ken");
+      }
+
+      try {
+        return JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", asTab: true })).hint;
+      } finally {
+        removeSession(p.dir, "chrome", process.pid);
+        removeSessionMarker(p.dir, "chrome", process.pid);
+      }
+    };
+
+    const refused = await hintFor(false, false);
+    expect(refused).not.toContain("extension_eval");
+    expect(refused).toContain("Inspect it with extension_dom_snapshot context: 'popup' (include: ['html']), or extension_inspect with this url. Running code in it needs a session started with allowEval: true.");
+    expect(await hintFor(true, true)).toContain(evalSentence);
+    expect(await hintFor(true, false)).toContain(evalSentence);
+    expect(await hintFor(null, false)).toContain(evalSentence);
   });
 
   it("opens the surface at the id the built manifest's key fixes, not the folder's (ledger 936)", async () => {
