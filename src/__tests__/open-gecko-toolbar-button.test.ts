@@ -274,7 +274,8 @@ describe("extension_open grantPermissions on Firefox grants a declared optional 
     expect(granted).toMatchObject({ ok: true, status: "granted", value: { granted: { permissions: ["bookmarks"], origins: [SITE] }, changed: { permissions: ["bookmarks"], origins: [SITE] }, via: "browser-extension-permissions" } });
     expect(fake.store).toEqual([{ call: "add", id: ADDON_ID, perms: { permissions: ["bookmarks"], origins: [SITE] } }]);
     expect(granted.warnings.join(" ")).toMatch(/no person answered a prompt.*button handler did not run.*permissions\.onAdded fires in the extension for what changed \(permissions: bookmarks; origins: https:\/\/example\.com\/\*\)/);
-    expect(granted.hint).toContain("a person clicks it");
+    expect(granted.hint).toContain("a person clicks it in a headed session (extension_dev {headless: false, replace: true}).");
+    expect(JSON.stringify(granted).split("headless: false").length).toBe(2);
     expect(calls).toEqual([]);
 
     const again = await call({ grantPermissions: { permissions: ["bookmarks"] } });

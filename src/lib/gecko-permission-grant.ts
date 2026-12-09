@@ -123,7 +123,8 @@ export async function changeGeckoPermissions(
   const done = change === "grant" ? "granted" : "revoked";
   const nothing = `Nothing was ${done}.`;
   const clicks = "a person clicks the extension's own button and answers the browser's prompt";
-  const person = `${clicks} ${personWindow(projectPath, browser)}`;
+  const where = personWindow(projectPath, browser);
+  const person = `${clicks} ${where}`;
 
   if (!isGeckoFamily(browser)) {
     return refused(tool, "unsupported-browser", "E_UNSUPPORTED_BROWSER", "FirefoxOnly", `${name} is Firefox only: it calls Firefox's own permission store over its debugger protocol, and ${browser} has no such route here. ${nothing}`, `On ${browser} this server neither grants an optional permission nor answers the browser's permission prompt. Instead, ${person}.`);
@@ -222,7 +223,7 @@ export async function changeGeckoPermissions(
       `This server ${done} it in Firefox's own permission store, in the parent process over the debugger protocol: no person answered a prompt and no code ran in the extension. The extension's own button handler did not run, so code after its await of permissions.request did not run either. ${fired}`,
     ],
     hint: change === "grant"
-      ? `Read the granted state from the extension's own code (permissions.contains) or what its onAdded listener did with extension_logs_read. To exercise the button's handler itself, a person clicks it. The grant stays in the session's profile; ${tool} with revokePermissions takes it back.`
+      ? `Read the granted state from the extension's own code (permissions.contains) or what its onAdded listener did with extension_logs_read. To exercise the button's handler itself, a person clicks it ${where}. The grant stays in the session's profile; ${tool} with revokePermissions takes it back.`
       : `Read the state from the extension's own code (permissions.contains) or what its onRemoved listener did with extension_logs_read. ${tool} with grantPermissions grants it again.`,
   });
 }
