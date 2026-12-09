@@ -249,6 +249,41 @@ describe("extension_screenshot picks a target when two tabs show the same page",
   });
 });
 
+describe("1856: extension_screenshot context page with no url takes the one web page over the browser's own pages", () => {
+  const shoot = () => screenshot.handler({ projectPath: project("chrome"), browser: "chrome", context: "page" }).then((raw) => JSON.parse(raw));
+
+  it("captures the web page beside chrome://extensions and names the page it left out", async () => {
+    cdpTargets = [page("WEB", "https://example.com/"), page("EXT", "chrome://extensions/")];
+
+    const result = await shoot();
+
+    expect(result.ok).toBe(true);
+    expect(result.value.targetId).toBe("WEB");
+    expect([...new Set(attached)]).toEqual(["WEB"]);
+    expect(result.warnings.join("\n")).toContain("left out the browser's own page chrome://extensions/");
+  });
+
+  it("still refuses two web pages and lists the browser page among the candidates", async () => {
+    cdpTargets = [page("WEB", "https://example.com/"), page("LOCAL", PAGE), page("EXT", "chrome://extensions/")];
+
+    const result = await shoot();
+
+    expect(result.error.code).toBe("E_AMBIGUOUS_TARGET");
+    expect(result.value.matchingTargets.map((t: { targetId: string }) => t.targetId)).toEqual(["WEB", "LOCAL", "EXT"]);
+    expect(attached).toEqual([]);
+  });
+
+  it("captures chrome://extensions when it is the only page open, as before", async () => {
+    cdpTargets = [page("EXT", "chrome://extensions/")];
+
+    const result = await shoot();
+
+    expect(result.ok).toBe(true);
+    expect(result.value.targetId).toBe("EXT");
+    expect(result.warnings.join("\n")).not.toContain("left out");
+  });
+});
+
 describe("extension_dom_snapshot takes a targetId and picks among identical tabs", () => {
   it("reads the target named by targetId over CDP and ignores url", async () => {
     cdpTargets = [page("RECENT"), page("OLDER")];

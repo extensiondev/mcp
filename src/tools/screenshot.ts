@@ -1095,6 +1095,30 @@ function chooseTarget<T>(
 
 const pageRef = (t: PageTarget): TargetRef => ({ targetId: t.targetId, url: t.url });
 
+const WEB_PAGE = /^(https?|file):/i;
+
+/* @invariant WITH NO URL, ONE WEB PAGE WINS OVER THE BROWSER'S OWN PAGES
+ * (ledger 1856). A headed Chrome keeps chrome://extensions open beside the
+ * startingUrl, and context "page" with no url refused the two as ambiguous
+ * while Firefox captured the selected tab. When every other candidate is a
+ * browser page and the web pages show one document, the web page is taken
+ * and the answer names the pages left out; browser pages alone, or two web
+ * documents, are chosen as before. The element tools pick the one web page
+ * the same way (ledger 1774). */
+function chooseOpenPage(matches: PageTarget[]): Chosen<PageTarget> | string {
+  const web = matches.filter((t) => WEB_PAGE.test(t.url));
+  const left = matches.filter((t) => !WEB_PAGE.test(t.url));
+  const oneWebPage = new Set(web.map((t) => t.url)).size === 1 && left.length > 0 && left.every((t) => isBrowserPageUrl(t.url));
+  if (!oneWebPage) return chooseTarget(matches, "any open tab", pageRef, "chromium");
+
+  const chosen = chooseTarget(web, "any open tab", pageRef, "chromium");
+  if (typeof chosen === "string") return chosen;
+
+  const skipped = `No url was passed, so this captured the one web page open, ${chosen.target.url}, and left out the browser's own ${left.length === 1 ? "page" : "pages"} ${left.map((t) => t.url).join(", ")}; pass url to capture ${left.length === 1 ? "it" : "one of those"}.`;
+
+  return { target: chosen.target, warning: [skipped, chosen.warning].filter(Boolean).join(" ") };
+}
+
 function storeTargets<T>(args: Args, matches: T[], url: (t: T) => string): T[] | string {
   if (!storeChoiceOf(args)) return matches;
 
@@ -1247,7 +1271,7 @@ async function onChromium(args: Args, browser: string, asked: string, timeoutMs:
   } else if (context === "page" && !isExtensionUrl(args.url)) {
     const pages = await listPageTargets(resolved.port).catch(() => [] as PageTarget[]);
     const matches = storeTargets(args, args.url ? matchTargetsByUrl(pages, args.url) : pages.filter((t) => !isExtensionUrl(t.url)), (t) => t.url);
-    chosen = typeof matches === "string" ? matches : chooseTarget(matches, args.url ?? "any open tab", pageRef, "chromium");
+    chosen = typeof matches === "string" ? matches : args.url ? chooseTarget(matches, args.url, pageRef, "chromium") : chooseOpenPage(matches);
   } else {
     let wanted = args.url as string;
 
