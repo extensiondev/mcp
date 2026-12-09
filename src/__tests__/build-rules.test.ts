@@ -65,11 +65,13 @@ function project(): string {
 
 function oldEngine(dir: string): void {
   engineVersion = "4.1.0";
+  vi.stubEnv("EXTENSION_MCP_CLI_VERSION", "");
   fs.mkdirSync(path.join(dir, "node_modules", ".bin"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "node_modules", ".bin", "extension"), "", { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, "node_modules", ".bin", process.platform === "win32" ? "extension.cmd" : "extension"), "", { mode: 0o755 });
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   failTheBuild = false;
   devSessionOwnsTheDist = false;
   engineVersion = null;
