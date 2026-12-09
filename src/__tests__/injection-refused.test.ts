@@ -206,4 +206,30 @@ describe("1840: a Firefox refusal for want of host access names the person's cli
 
     vi.unstubAllEnvs();
   });
+
+  it("1897: names the grant with the covering optional pattern, says the manifest declares no host access otherwise, and keeps the form with no url", () => {
+    const dir = withManifest(liveProject("firefox"), "firefox", { ...POPUP_ASKS, optional_permissions: ["bookmarks"], optional_host_permissions: ["https://example.com/*"] });
+
+    registerSession({ pid: process.pid, browser: "firefox", projectPath: dir, command: "dev", headless: true });
+
+    const hintFor = (url?: string) => {
+      const frame: any = { ok: false, status: "", error: { name: "InjectionRefused", code: "E_COMMAND_UNSUPPORTED_FOR_TARGET", message: "Missing host permission for the tab" } };
+      nameRefusedInjection(frame, { browser: "firefox", url, projectPath: dir });
+
+      return frame.hint as string;
+    };
+
+    try {
+      const covered = hintFor("https://example.com/a");
+      expect(covered).toContain('call extension_open {grantPermissions: {origins: ["https://example.com/*"]}}');
+      expect(covered.split(". ").length).toBeLessThanOrEqual(3);
+      const uncovered = hintFor("https://example.org/");
+      expect(uncovered).toContain("the manifest declares no host access for this page, optional or not");
+      expect(uncovered).not.toMatch(/popup|grant|person|click/i);
+      expect(hintFor(undefined).endsWith(` ${LIMIT} To test the granted state without that click, call extension_open with grantPermissions, which runs no handler.`)).toBe(true);
+    } finally {
+      removeSession(dir, "firefox", process.pid);
+      removeSessionMarker(dir, "firefox", process.pid);
+    }
+  });
 });

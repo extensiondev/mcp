@@ -131,3 +131,20 @@ export function declaredContentScripts(
 
   return out;
 }
+
+export type PermissionSet = { permissions: string[]; origins: string[] };
+
+export function strings(value: unknown): string[] {
+  return Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim()))] : [];
+}
+
+export function declaredOptional(manifest: Record<string, unknown>): PermissionSet {
+  const isPattern = (entry: string) => entry === "<all_urls>" || entry.includes("://");
+  const optional = strings(manifest.optional_permissions);
+  const hosts = [...strings(manifest.optional_host_permissions), ...(manifest.manifest_version === 3 ? strings(manifest.host_permissions) : [])];
+
+  return {
+    permissions: optional.filter((entry) => !isPattern(entry)),
+    origins: [...new Set([...optional.filter(isPattern), ...hosts.filter(isPattern)])],
+  };
+}

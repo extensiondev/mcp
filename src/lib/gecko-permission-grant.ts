@@ -12,11 +12,10 @@ import { rdpPortMissingReason, resolveRdpPort } from "./cdp-port";
 import { envelope, type ErrorCode } from "./envelope";
 import { ADDON_UNNAMED, addonPolicyExpression, geckoAddonIdentity, type GeckoAddonIdentity } from "./gecko-sidebar";
 import { isMatchPattern, matchPatternSubsumes } from "./match-patterns";
-import { readBuiltManifest } from "./project-manifest";
+import { declaredOptional, readBuiltManifest, strings, type PermissionSet } from "./project-manifest";
 import { rdpEvaluateInParentProcess } from "./rdp";
 import { scriptLiteral } from "./script-literal";
 
-export type PermissionSet = { permissions: string[]; origins: string[] };
 export type PermissionChange = "grant" | "revoke";
 
 export const PERMISSION_GRANT_VIA = "browser-extension-permissions";
@@ -27,21 +26,6 @@ export const PERMISSION_SET_PROPERTIES = {
   permissions: { type: "array", items: { type: "string" }, description: "API permission names." },
   origins: { type: "array", items: { type: "string" }, description: "Host match patterns." },
 };
-
-function strings(value: unknown): string[] {
-  return Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim()))] : [];
-}
-
-export function declaredOptional(manifest: Record<string, unknown>): PermissionSet {
-  const isPattern = (entry: string) => entry === "<all_urls>" || entry.includes("://");
-  const optional = strings(manifest.optional_permissions);
-  const hosts = [...strings(manifest.optional_host_permissions), ...(manifest.manifest_version === 3 ? strings(manifest.host_permissions) : [])];
-
-  return {
-    permissions: optional.filter((entry) => !isPattern(entry)),
-    origins: [...new Set([...optional.filter(isPattern), ...hosts.filter(isPattern)])],
-  };
-}
 
 function listed(set: PermissionSet): string {
   const part = (label: string, items: string[]) => `${label}: ${items.length > 0 ? items.join(", ") : "none"}`;
