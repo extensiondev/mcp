@@ -22,6 +22,7 @@ import {
 } from "../lib/session-browser";
 import { HTML_DEFAULT_MAX_BYTES, withHtmlCap, withinOneCap, withSnapshotCap } from "../lib/html-cap";
 import { inspectViaBridge } from "./inspect-gecko";
+import { filterDocumentTargets } from "../lib/cdp-targets";
 import { devtoolsFrontEndRefusal, identicalPickWarning, pickTarget, targetNotFound } from "../lib/target-pick";
 import { schema } from "./inspect-schema";
 
@@ -140,15 +141,20 @@ async function inspect(args: InspectArgs): Promise<string> {
     const ref = (t: { id: string; url: string }) => ({ targetId: String(t.id), url: t.url });
     let pickWarning: string | null = null;
 
-    const frameTargets = allTargets.filter((t) => t.type === "iframe" && /^(chrome|moz)-extension:\/\//.test(String(t.url ?? "")));
-    const byId = args.targetId
-      ? allTargets.find((t) => String(t.id) === args.targetId && (t.type === "page" || frameTargets.includes(t)) && !String(t.url ?? "").startsWith("devtools://"))
-      : undefined;
+    /* @invariant INSPECT TAKES BY targetId THE SAME DOCUMENT TARGETS THE OTHER
+     * READERS TAKE (ledger 1825). Its frames were limited to an extension
+     * origin, so a cross-site iframe listTargets listed and eval, element,
+     * dom_snapshot and screenshot read answered target not found here. Every
+     * part reads through the frame's own session, as those readers do. The
+     * DevTools front end stays out (ledgers 1791, 1813). */
+    const documentIds = new Set(filterDocumentTargets(allTargets).map((t) => t.targetId));
+    const frameTargets = allTargets.filter((t) => t.type === "iframe" && documentIds.has(String(t.id)));
+    const byId = args.targetId ? allTargets.find((t) => String(t.id) === args.targetId && documentIds.has(String(t.id))) : undefined;
     if (args.targetId && !byId) return devtoolsFrontEndRefusal(schema.name, args.targetId, allTargets) ?? targetNotFound(schema.name, args.targetId, [...pageTargets, ...frameTargets].map(ref), { projectPath: args.projectPath, browser });
 
     const holder = byId?.type === "iframe" ? allTargets.find((t) => String(t.id) === String((byId as { parentId?: unknown }).parentId ?? "")) : undefined;
     const frameNote = byId?.type === "iframe"
-      ? `targetId ${byId.id} is a frame, not a tab: ${holder && String(holder.url).startsWith("devtools://") ? "a DevTools panel inside the DevTools window" : `an extension page inside ${holder?.url ?? "another page"}`}. This read is of that frame's own document and console.`
+      ? `targetId ${byId.id} is a frame, not a tab: ${holder && String(holder.url).startsWith("devtools://") ? "a DevTools panel inside the DevTools window" : `${isExtensionSurface(String(byId.url ?? "")) ? "an extension page" : "a cross-site frame"} inside ${holder?.url ?? "another page"}`}. This read is of that frame's own document and console.`
       : null;
 
     const urlMatches = url ? pageTargets.filter((t) => t.url.includes(url)) : [];
