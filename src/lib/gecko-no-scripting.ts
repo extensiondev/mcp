@@ -25,6 +25,8 @@ export const NO_SCRIPTING_API = /scripting is not available/i;
 
 const TAB_ID_ASKED_FOR = /requires a tabId \(content\/page\)/i;
 
+const MV2_HAS_NO_SCRIPTING = /chrome\.scripting is not available on this engine \(MV2 has no scripting API\)/;
+
 export function geckoManifestVersion(
   projectPath: string,
   browser: string,
@@ -64,6 +66,32 @@ export function lacksScriptingOnMv3(
 
   return tabNamed && TAB_ID_ASKED_FOR.test(message) && productionSessionCommand(projectPath, browser) !== null;
 }
+
+/* @invariant AN MV2 FIREFOX BUILD'S PAGE IS READ OVER THE DEBUGGER
+ * PROTOCOL WHEN THE ENGINE'S inspect HAS NO ROUTE (ledger 1857). The
+ * engine's inspect injects with chrome.scripting, which MV2 does not have,
+ * so on a session without allowEval extension_inspect and
+ * extension_dom_snapshot refused every web page with E_NOT_IMPLEMENTED and
+ * pointed at a context neither tool takes, while a targetId read of the
+ * same tab answered over RDP. Only that refusal, or a build known to be MV2
+ * up front, takes this route; MV3 keeps its own.
+ */
+export function lacksScriptingOnMv2(
+  projectPath: string,
+  browser: string,
+  refusal: Record<string, any> | null,
+): boolean {
+  if (!isGeckoFamily(browser) || !refusal || refusal.ok !== false) return false;
+  if (refusal.error?.code !== "E_NOT_IMPLEMENTED" || geckoManifestVersion(projectPath, browser) === 3) return false;
+
+  return MV2_HAS_NO_SCRIPTING.test(String(refusal.error?.message ?? ""));
+}
+
+export function mv2NoScriptingReason(browser: string): string {
+  return `this ${browser} build is MV2, which has no scripting API`;
+}
+
+export const MV2_NO_PORT_HINT = "Restart the session with extension_dev and replace: true, then confirm it with extension_wait so its contract publishes the debugger port.";
 
 export function noScriptingReason(projectPath: string, browser: string): string {
   const production = productionSessionCommand(projectPath, browser);
@@ -151,7 +179,7 @@ export function contentWorldUnreachable(tool: string, projectPath: string, brows
   });
 }
 
-export function noDebuggerForTab(tool: string, projectPath: string, browser: string, what: string, miss: RdpPortAnswer = null, reason = noScriptingReason(projectPath, browser)): string {
+export function noDebuggerForTab(tool: string, projectPath: string, browser: string, what: string, miss: RdpPortAnswer = null, reason = noScriptingReason(projectPath, browser), noPortHint?: string): string {
   return envelope({
     ok: false,
     command: tool,
@@ -163,7 +191,7 @@ export function noDebuggerForTab(tool: string, projectPath: string, browser: str
     },
     hint: miss?.port === null
       ? rdpPortMissingHint(miss)
-      : `Run extension_dev with browser: "${browser}" to read web pages on Firefox, or restart this session and confirm it with extension_wait so its contract publishes the debugger port.`,
+      : noPortHint ?? `Run extension_dev with browser: "${browser}" to read web pages on Firefox, or restart this session and confirm it with extension_wait so its contract publishes the debugger port.`,
   });
 }
 
@@ -177,12 +205,13 @@ export async function readGeckoTabWithoutScripting(
   expression: string,
   tool: string,
   reason = noScriptingReason(args.projectPath, browser),
+  noPortHint?: string,
 ): Promise<{ value: unknown; url: string; title: string; note: string } | { error: string }> {
   const pick = await geckoTabPick(args.projectPath, browser, { url: args.url, tab: args.tab }, args.timeout, tool);
   if ("error" in pick) return pick;
 
   const resolved = await resolveRdpPort(args.projectPath, browser, { waitMs: 3_000, graceMs: 1_000 });
-  if (!resolved?.port) return { error: noDebuggerForTab(tool, args.projectPath, browser, pick.label, resolved, reason) };
+  if (!resolved?.port) return { error: noDebuggerForTab(tool, args.projectPath, browser, pick.label, resolved, reason, noPortHint) };
 
   let outcome: Awaited<ReturnType<typeof rdpEvaluateInTab>>;
 

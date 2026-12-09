@@ -7,7 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { runActVerb } from "../lib/act";
-import { WEBKIT_FAMILY } from "../lib/browser-family";
+import { isGeckoFamily, WEBKIT_FAMILY } from "../lib/browser-family";
 import { envelope } from "../lib/envelope";
 import { listBridgeTabs, navigateToUrlViaBridge } from "../lib/bridge-tabs";
 import { rdpPortMissingHint, resolveRdpPort } from "../lib/cdp-port";
@@ -19,7 +19,14 @@ import {
   domSnapshotScript,
 } from "../lib/cdp-page-scripts";
 import { normalizeDomSnapshot } from "../lib/cdp";
-import { lacksScriptingOnMv3, readGeckoTabWithoutScripting } from "../lib/gecko-no-scripting";
+import {
+  geckoManifestVersion,
+  lacksScriptingOnMv2,
+  lacksScriptingOnMv3,
+  MV2_NO_PORT_HINT,
+  mv2NoScriptingReason,
+  readGeckoTabWithoutScripting,
+} from "../lib/gecko-no-scripting";
 import { ACTIVE_TAB_LIFETIME, hostAccessCause, HOST_ACCESS_REFUSED } from "../lib/active-tab-grant";
 import {
   restoredTabWarning,
@@ -453,8 +460,9 @@ export async function inspectViaBridge(
   if (typeof byTargetId === "string") return byTargetId;
 
   const engineRead = !byTargetId && !canEval;
+  const mv2Build = engineRead && !surface && isGeckoFamily(browser) && geckoManifestVersion(args.projectPath, browser) === 2;
   const wantHtml = include.has("html");
-  let raw = byTargetId ? JSON.stringify({ ok: true, value: byTargetId.value }) : await runActVerb(
+  let raw = byTargetId ? JSON.stringify({ ok: true, value: byTargetId.value }) : mv2Build ? "null" : await runActVerb(
     [
       ...(engineRead ? ["inspect"] : ["eval", expression]),
       args.projectPath,
@@ -481,6 +489,15 @@ export async function inspectViaBridge(
   let value = parsed?.ok === true ? (engineRead ? fromEngineInspect(parsed.value) : (parsed.value ?? {})) : null;
   let transport = byTargetId ? "rdp" : "bridge";
   if (value !== null && engineRead) notes.push(`This ${browser} session was started without allowEval: true, so this read went through the engine's own inspect, which answers url, title, summary and html; its summary counts stylesheet links in styleCount and has no linkCount.`);
+
+  if (value === null && engineRead && !surface && (mv2Build || lacksScriptingOnMv2(args.projectPath, browser, parsed))) {
+    const read = await readGeckoTabWithoutScripting(args, browser, expression, TOOL, mv2NoScriptingReason(browser), MV2_NO_PORT_HINT);
+    if ("error" in read) return read.error;
+
+    value = read.value && typeof read.value === "object" ? read.value : {};
+    transport = "rdp";
+    notes.push(read.note);
+  }
 
   if (value === null && !surface && lacksScriptingOnMv3(args.projectPath, browser, parsed)) {
     const read = await readGeckoTabWithoutScripting(args, browser, expression, TOOL);

@@ -68,7 +68,13 @@ import { extensionPageKind } from "../lib/extension-page-kind";
 import { readOpeningIfClosed, surfaceOpening } from "../lib/open-if-closed";
 import { panelPairOf, readSurfaceTargets, wantedWords } from "../lib/surface-targets";
 import { listBridgeTabs, matchTabsByUrl } from "../lib/bridge-tabs";
-import { lacksScriptingOnMv3, readGeckoTabWithoutScripting } from "../lib/gecko-no-scripting";
+import {
+  lacksScriptingOnMv2,
+  lacksScriptingOnMv3,
+  MV2_NO_PORT_HINT,
+  mv2NoScriptingReason,
+  readGeckoTabWithoutScripting,
+} from "../lib/gecko-no-scripting";
 import { ELEMENT_LIST_CAP, ELEMENT_LIST_FUNCTION, ELEMENTS_INCLUDE_NOTE } from "../lib/element-list";
 import { readElementsOn, resolveObserveTarget, snapshotCallFor } from "../lib/observe-surface";
 import { cutAt } from "../lib/linear-text";
@@ -298,13 +304,15 @@ async function snapshotWithoutScripting(
     return null;
   }
 
-  if (!lacksScriptingOnMv3(args.projectPath, browser, refused, true)) return null;
+  const mv2 = lacksScriptingOnMv2(args.projectPath, browser, refused);
+  if (!mv2 && !lacksScriptingOnMv3(args.projectPath, browser, refused, true)) return null;
 
   const read = await readGeckoTabWithoutScripting(
     args,
     browser,
     protocolSnapshotExpression(args.include?.includes("html") === true, args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, wantsElements(args.include)),
     schema.name,
+    ...(mv2 ? [mv2NoScriptingReason(browser), MV2_NO_PORT_HINT] : []),
   );
   if ("error" in read) return read.error;
 

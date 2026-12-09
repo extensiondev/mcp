@@ -9,6 +9,7 @@ import { registerSession, removeSession, removeSessionMarker } from "../lib/proc
 
 import type * as ActModule from "../lib/act";
 import type * as CdpPortModule from "../lib/cdp-port";
+import type * as RdpModule from "../lib/rdp";
 
 const calls: string[][] = [];
 let deepDomApi: boolean | null = null;
@@ -63,10 +64,32 @@ vi.mock("../lib/bridge-tabs", () => ({
   resolveBridgeBaseUrl: async () => "moz-extension://abc/",
 }));
 
+let rdpPort: number | null = null;
 vi.mock("../lib/cdp-port", async (importOriginal) => {
   const actual = await importOriginal<typeof CdpPortModule>();
 
-  return { ...actual, resolveCdpPort: async () => null, resolveRdpPort: async () => null };
+  return { ...actual, resolveCdpPort: async () => null, resolveRdpPort: async () => (rdpPort === null ? null : { port: rdpPort, source: "contract" as const }) };
+});
+
+const rdpTabs = [
+  { actor: "tab3", url: "https://example.com/", title: "Example Domain", selected: true },
+  { actor: "tab17", url: "https://example.org/", title: "Example Domain" },
+];
+const rdpReads: Array<{ actor: string | undefined; expression: string }> = [];
+vi.mock("../lib/rdp", async (importOriginal) => {
+  const actual = await importOriginal<typeof RdpModule>();
+
+  return {
+    ...actual,
+    rdpCollectConsoleMessages: async () => [],
+    rdpEvaluateInTab: async (_port: number, options: { select: (tabs: typeof rdpTabs) => (typeof rdpTabs)[number] | undefined; expression: string }) => {
+      const tab = options.select(rdpTabs);
+      rdpReads.push({ actor: tab?.actor, expression: options.expression });
+      if (!tab) return { ok: false, name: "TargetNotFound", message: "no open tab matches" };
+
+      return { ok: true, value: { meta: { url: tab.url, title: tab.title, readyState: "complete" }, summary: { linkCount: 1 } }, tab };
+    },
+  };
 });
 
 const inspect = await import("../tools/inspect");
@@ -96,6 +119,8 @@ afterEach(() => {
   deepDomApi = null;
   listed.length = 0;
   navigations.length = 0;
+  rdpPort = null;
+  rdpReads.length = 0;
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
 
@@ -212,8 +237,8 @@ describe("extension_inspect on Firefox without allowEval reads through the engin
     }
   };
 
-  it("reads a web page, a surface url and the live state with the engine's inspect verb, never its eval", async () => {
-    const dir = project(MANIFEST);
+  it("reads a web page, a surface url and the live state of an MV3 build with the engine's inspect verb, never its eval", async () => {
+    const dir = project({ ...MANIFEST, manifest_version: 3 });
     listed.push({ url: "https://example.org/", title: "Example", id: 1 });
 
     const page = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", url: "example.org", include: ["summary", "meta", "html"] })));
@@ -229,6 +254,35 @@ describe("extension_inspect on Firefox without allowEval reads through the engin
     expect(page.value.html).toBe("<html></html>");
     expect(page.warnings.join(" ")).toContain("went through the engine's own inspect");
     expect(live.value.meta).toEqual({ url: "https://example.org/", title: "Example" });
+  });
+
+  it("reads a web page and the live state of an MV2 build over the debugger protocol, which needs no scripting API (ledger 1857)", async () => {
+    const dir = project(MANIFEST);
+    rdpPort = 6000;
+    listed.push({ url: "https://example.com/", title: "Example Domain", id: 3 }, { url: "https://example.org/", title: "Example Domain", id: 17 });
+
+    const page = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", url: "https://example.org", include: ["summary", "meta"] })));
+    const live = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox" })));
+
+    expect(calls).toEqual([]);
+    expect([page.ok, live.ok]).toEqual([true, true]);
+    expect(rdpReads.map((r) => r.actor)).toEqual(["tab17", "tab3"]);
+    expect([page.value.transport, live.value.transport]).toEqual(["rdp", "rdp"]);
+    expect(page.value.meta).toEqual({ url: "https://example.org/", title: "Example Domain", readyState: "complete" });
+    expect(page.value.summary).toEqual({ linkCount: 1 });
+    expect(live.value.target).toEqual({ url: "https://example.com/", title: "Example Domain" });
+    expect(page.warnings).toContain("Because this firefox build is MV2, which has no scripting API, https://example.org was read over the debugger protocol, in the page's own world (not the content-script world).");
+    expect(JSON.stringify([page, live])).not.toContain("engine's own inspect");
+  });
+
+  it("refuses an MV2 page read with no debugger port without naming a context the tool does not take", async () => {
+    const dir = project(MANIFEST);
+
+    const refused = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", include: ["summary"] })));
+
+    expect(refused.error.code).toBe("E_PAGE_NOT_SCRIPTABLE");
+    expect(refused.error.message).toBe("the active tab was not read: this firefox build is MV2, which has no scripting API, and this session's contract records no debugger (RDP) port to read the tab over instead.");
+    expect(JSON.stringify(refused)).not.toMatch(/context|background/);
   });
 
   it("refuses probe, dom_snapshot, extension_roots and deepDom with E_EVAL_DISABLED before asking the engine", async () => {

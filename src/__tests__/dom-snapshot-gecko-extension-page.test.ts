@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import vm from "node:vm";
 
 import { describe, it, expect, afterEach, vi } from "vitest";
@@ -173,6 +176,34 @@ describe("dom_snapshot of a page inside the extension on Gecko", () => {
     await domSnapshot.handler({ projectPath: "/p", browser: "firefox", url: PANEL });
 
     expect(rdpCalls).toHaveLength(0);
+  });
+
+  it("reads a web page of an MV2 build over the debugger protocol when the engine has no scripting API to inject with (ledger 1857)", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-snapshot-mv2-"));
+    fs.mkdirSync(path.join(dir, "dist", "firefox"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "dist", "firefox", "manifest.json"), JSON.stringify({ manifest_version: 2, name: "F" }));
+    const noScripting = (message: string) => () =>
+      actVerbAnswer(actFailure("inspect", { code: "E_NOT_IMPLEMENTED", name: "Unsupported", message, engine: "firefox" }), "extension_dom_snapshot");
+    respond = noScripting('chrome.scripting is not available on this engine (MV2 has no scripting API); use context: "background"');
+    openTabs = [
+      { actor: "tab3", url: "https://example.com/", title: "Example Domain", selected: true },
+      { actor: "tab17", url: "https://example.org/", title: "Example Domain" },
+    ];
+
+    try {
+      const byUrl = JSON.parse(await domSnapshot.handler({ projectPath: dir, browser: "firefox", url: "example.org" }));
+      const live = JSON.parse(await domSnapshot.handler({ projectPath: dir, browser: "firefox" }));
+      respond = noScripting('cannot inject into tab 3: chrome.scripting is not available on this engine; use context: "background"');
+      const other = JSON.parse(await domSnapshot.handler({ projectPath: "/p", browser: "firefox", url: "example.org" }));
+
+      expect([byUrl.ok, live.ok, other.ok]).toEqual([true, true, false]);
+      expect(rdpCalls.map((c) => c.picked?.actor)).toEqual(["tab17", "tab3"]);
+      expect(byUrl.value.url).toBe("https://example.org/");
+      expect(byUrl.warnings).toContain("Because this firefox build is MV2, which has no scripting API, example.org was read over the debugger protocol, in the page's own world (not the content-script world).");
+      expect(live.warnings.join(" ")).toContain("the active tab was read over the debugger protocol");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("says include elements is Chromium only on Gecko, names extension_eval and never asks for a retry", async () => {
