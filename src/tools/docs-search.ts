@@ -41,7 +41,7 @@ export const schema = {
 };
 
 type Result = { title: string; url: string; snippet: string; score: number };
-type SectionResult = Omit<Result, "snippet"> & { section: string; cut?: true };
+type SectionResult = Result & { cut?: true };
 
 const NO_MATCH = "No page matched. Try fewer or different words, or browse https://extension.js.org/docs; answer from memory only after that, and say the docs had no page.";
 const HOLD_MAY_FILTER = "While the public hold is on, the platform filters its own platform pages out of these results server-side, so an extension.dev topic can be absent for that reason alone.";
@@ -108,10 +108,8 @@ async function withTopSection(results: Result[]): Promise<{ results: Array<Resul
     return { results, hint: cut ? `The snippet from ${top.url} is cut; read the rest there.` : "" };
   }
 
-  const { snippet: _snippet, ...row } = top;
-
   return {
-    results: [{ ...row, section: section.text, ...(section.cut ? { cut: true as const } : {}) }, ...others],
+    results: [{ ...top, snippet: section.text, ...(section.cut ? { cut: true as const } : {}) }, ...others],
     hint: section.cut ? `The section from ${top.url} is cut; read the rest there.` : "",
   };
 }

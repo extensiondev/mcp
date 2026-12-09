@@ -206,7 +206,7 @@ describe("extension_docs_search", () => {
   });
 });
 
-describe("1633: the first result carries its whole section", () => {
+describe("1633, 1872: the first result carries its whole section as its snippet", () => {
   const PAGE = "https://extension.js.org/docs/implementation-guide/side-panel";
   const filler = (count: number, word: string) => Array.from({ length: count }, (_, index) => `${word} paragraph ${index} ${"says more about it ".repeat(8)}ends here.`).join("\n\n");
   const second = { title: "implementation-guide/html", url: "https://extension.js.org/docs/implementation-guide/html", snippet: "Use a side panel when ...", score: 2 };
@@ -238,7 +238,7 @@ describe("1633: the first result carries its whole section", () => {
     ] as const) {
       const { out } = await search({ title, snippet: title.endsWith("install it") ? "pnpm dev" : "Add the panel to ..." }, markdown(page));
 
-      expect(out.value.results).toEqual([{ title, url: PAGE, score: 9, section }, second]);
+      expect(out.value.results).toEqual([{ title, url: PAGE, snippet: section, score: 9 }, second]);
       expect(out.hint).toBeUndefined();
     }
 
@@ -251,10 +251,10 @@ describe("1633: the first result carries its whole section", () => {
     const { out } = await search({ title: "side-panel > Open it (cont.)", snippet: "The matched text names ..." }, markdown(page));
     const [top] = out.value.results;
 
-    expect(top.section.startsWith(`## Open it\n\n...\n\nThe matched text names sidePanel here.\n\n${code}\n\nlate paragraph 0`)).toBe(true);
-    expect(top.section).toMatch(/ends here\.$/);
-    expect(top.section.length).toBeGreaterThan(3500);
-    expect(top.section.length).toBeLessThanOrEqual(4000);
+    expect(top.snippet.startsWith(`## Open it\n\n...\n\nThe matched text names sidePanel here.\n\n${code}\n\nlate paragraph 0`)).toBe(true);
+    expect(top.snippet).toMatch(/ends here\.$/);
+    expect(top.snippet.length).toBeGreaterThan(3500);
+    expect(top.snippet.length).toBeLessThanOrEqual(4000);
     expect(top.cut).toBe(true);
     expect(out.hint).toBe(`The section from ${PAGE} is cut; read the rest there.`);
   });
@@ -263,8 +263,8 @@ describe("1633: the first result carries its whole section", () => {
     const page = `## Open it\n\n\`\`\`js\nopenPanel();\n${"nextLine();\n".repeat(600)}\`\`\`\n`;
     const { out } = await search({ title: "side-panel > Open it", snippet: "openPanel(); ..." }, markdown(page));
 
-    expect(out.value.results[0].section).toMatch(/nextLine\(\);\n```$/);
-    expect(out.value.results[0].section.length).toBeLessThanOrEqual(4000);
+    expect(out.value.results[0].snippet).toMatch(/nextLine\(\);\n```$/);
+    expect(out.value.results[0].snippet.length).toBeLessThanOrEqual(4000);
     expect(out.value.results[0].cut).toBe(true);
   });
 
