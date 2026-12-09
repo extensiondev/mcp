@@ -77,6 +77,7 @@ import { devtoolsTargets, listPageTargets, matchTargetsByUrl } from "../lib/cdp-
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
 import { SURFACE_CONTEXTS } from "../lib/element-list";
 import { answeredExtensionId, loadedExtensionIds, sessionGuestIdentity } from "../lib/extension-identity";
+import { changeGeckoPermissions, PERMISSION_SET_PROPERTIES } from "../lib/gecko-permission-grant";
 import { clickGeckoToolbarButton, declaredToolbarButton, geckoPopupViewCount, POPUP_VIEW_WAIT_MS } from "../lib/gecko-toolbar-click";
 import { activePageAccess, CLICK_AND_OBSERVE, CLICKED_POPUP_HINT, openPopupWindow, POPUP_CLOSES, REAL_POPUP_CLOSES, SIMULATED_CLICK, simulateToolbarClick } from "../lib/chromium-toolbar-click";
 import { geckoSidebarPanel, sidebarOpenedAnswer } from "../lib/gecko-sidebar";
@@ -1544,6 +1545,17 @@ export const schema = {
         type: "string",
         description: "close: the page targetId.",
       },
+      grantPermissions: {
+        type: "object",
+        properties: PERMISSION_SET_PROPERTIES,
+        description:
+          "Firefox, a call of its own: grant optional permissions the built manifest declares, from the browser's parent process, only in a session this server launched on its own profile. No prompt is shown and the extension's own button handler does not run; permissions.onAdded fires.",
+      },
+      revokePermissions: {
+        type: "object",
+        properties: PERMISSION_SET_PROPERTIES,
+        description: "Firefox, a call of its own: revoke optional permissions the extension holds, under the same limits as grantPermissions; permissions.onRemoved fires.",
+      },
       observe: OBSERVE_PROPERTY,
       browser: SESSION_BROWSER,
       timeout: CALL_TIMEOUT,
@@ -1844,6 +1856,8 @@ type OpenArgs = ActArgs & {
   observe?: boolean | string;
   close?: boolean;
   targetId?: string;
+  grantPermissions?: unknown;
+  revokePermissions?: unknown;
 };
 
 function observedSurface(surface: string | undefined): string | undefined {
@@ -1970,12 +1984,37 @@ export async function handler(args: OpenArgs): Promise<string> {
   const ambiguous = ambiguousSessionRefusal(schema.name, args.projectPath, args.browser);
   if (ambiguous) return ambiguous;
 
+  if (args.grantPermissions !== undefined || args.revokePermissions !== undefined) return changePermissions(args);
+
   if (args.close === true) return closeOpenedTab(args);
 
   const opened = withPopupPermissionLimit(await withActiveTabNote(await openOnce(args), args), args);
   const raw = args.surface === "command" ? await withSplitWorkerWarning(opened, args.projectPath, resolveSessionBrowser(args.projectPath, args.browser).browser) : opened;
 
   return observeAsked(args.observe).on ? observeOpened(raw, args, resolveSessionBrowser(args.projectPath, args.browser).browser) : raw;
+}
+
+function changePermissions(args: OpenArgs): Promise<string> | string {
+  const both = args.grantPermissions !== undefined && args.revokePermissions !== undefined;
+  const other = (["surface", "url", "menuItemId", "close", "toolbarClick"] as const).filter((key) => args[key] !== undefined && args[key] !== false);
+
+  if (both || other.length > 0) {
+    return envelope({
+      ok: false,
+      command: schema.name,
+      status: "bad-request",
+      error: {
+        code: "E_BAD_REQUEST",
+        name: "BadRequest",
+        message: `${both ? "grantPermissions and revokePermissions were both passed" : `grantPermissions and revokePermissions are each a call of their own, and this one also passed ${other.join(", ")}`}. Nothing was changed and nothing was opened.`,
+      },
+      hint: "Call extension_open once with grantPermissions or revokePermissions alone, then again for the surface or url.",
+    });
+  }
+
+  const change = args.grantPermissions !== undefined ? "grant" : "revoke";
+
+  return changeGeckoPermissions(schema.name, args.projectPath, resolveSessionBrowser(args.projectPath, args.browser).browser, change, change === "grant" ? args.grantPermissions : args.revokePermissions, args.timeout);
 }
 
 async function closeOpenedTab(args: OpenArgs): Promise<string> {

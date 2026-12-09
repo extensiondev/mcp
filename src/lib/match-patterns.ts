@@ -71,6 +71,29 @@ export function matchPatternCovers(pattern: string, url: string): boolean {
   return globToRegExp(patternPath).test(path);
 }
 
+export function isMatchPattern(text: string): boolean {
+  return text.trim() === ALL_URLS || PATTERN.test(text.trim());
+}
+
+export function matchPatternSubsumes(declared: string, asked: string): boolean {
+  if (asked.trim() === ALL_URLS) return declared.trim() === ALL_URLS;
+
+  const wanted = PATTERN.exec(asked.trim());
+  if (!wanted) return false;
+
+  const scheme = wanted[1]!.toLowerCase();
+
+  if (declared.trim() === ALL_URLS) return scheme === "*" || ALL_URLS_SCHEMES.has(scheme);
+
+  const held = PATTERN.exec(declared.trim());
+  if (!held) return false;
+
+  const heldScheme = held[1]!.toLowerCase();
+  const schemeOk = heldScheme === "*" ? scheme === "*" || STAR_SCHEMES.has(scheme) : heldScheme === scheme;
+
+  return schemeOk && hostMatches(held[2]!, wanted[2]!.toLowerCase());
+}
+
 export function coveringMatches(patterns: string[], url: string): string[] {
   return patterns.filter((pattern) => matchPatternCovers(pattern, url));
 }

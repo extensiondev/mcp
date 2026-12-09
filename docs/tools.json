@@ -1883,6 +1883,18 @@
           "description": "close: the page targetId."
         },
         {
+          "name": "grantPermissions",
+          "type": "object",
+          "required": false,
+          "description": "Firefox, a call of its own: grant optional permissions the built manifest declares, from the browser's parent process, only in a session this server launched on its own profile. No prompt is shown and the extension's own button handler does not run; permissions.onAdded fires."
+        },
+        {
+          "name": "revokePermissions",
+          "type": "object",
+          "required": false,
+          "description": "Firefox, a call of its own: revoke optional permissions the extension holds, under the same limits as grantPermissions; permissions.onRemoved fires."
+        },
+        {
           "name": "observe",
           "type": "boolean | string",
           "required": false,

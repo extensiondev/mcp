@@ -8,7 +8,7 @@
 
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { declaresActiveTab, hostAccess, popupPermissionClause, rememberClickedPopup, type HostAccess } from "./active-tab-grant";
+import { declaresActiveTab, hostAccess, popupPermissionClause, rememberClickedPopup, unownedSession, type HostAccess } from "./active-tab-grant";
 import { isChromiumFamily, isGeckoFamily } from "./browser-family";
 import { CDPClient } from "./cdp";
 import { evaluateOnExtensionPage } from "./cdp-extension-page";
@@ -96,16 +96,16 @@ export function toolbarClickRefusal(projectPath: string, browser: string): strin
 
   if (!isChromiumFamily(browser)) return refused(`toolbarClick is Chromium only; ${browser} has no debugger call for a toolbar click.`);
 
-  const session = findSessionInfo(projectPath, browser);
+  const unowned = unownedSession(projectPath, browser);
 
-  if (!session) {
+  if (unowned === "outside") {
     return refused(
       "The toolbar click runs only in a session extension_dev or extension_start launched. This browser was started outside this server, so a simulated click would act as the person in a browser this server does not own.",
       `${ASK_PERSON} Or call extension_dev to launch a session this server owns.`,
     );
   }
 
-  if (session.customProfile === true) {
+  if (unowned === "named-profile") {
     return refused(
       "The toolbar click runs only on the profile this server makes for a session. This session was launched with a profile the caller named, which may be the person's own, so a simulated click would act as them there.",
       `${ASK_PERSON} Or relaunch with replace: true and no profile.`,

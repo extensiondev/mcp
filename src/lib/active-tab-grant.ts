@@ -188,6 +188,13 @@ function clickSeenAfterReload(projectPath: string, browser: string): string | nu
   return seen;
 }
 
+export function unownedSession(projectPath: string, browser: string): "outside" | "named-profile" | null {
+  const session = findSessionInfo(projectPath, browser);
+  if (!session) return "outside";
+
+  return session.customProfile === true ? "named-profile" : null;
+}
+
 /* @invariant A FIREFOX POPUP BUTTON THAT ASKS FOR A PERMISSION IS NAMED AS
  * THE PERSON'S CLICK WHERE THE AGENT MEETS IT (ledger 1840). Firefox runs
  * permissions.request only inside a user-input handler. The toolbar click
