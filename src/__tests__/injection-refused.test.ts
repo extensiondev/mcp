@@ -111,8 +111,8 @@ describe("a tab the browser refuses to script is named as such, never as a missi
     };
 
     expect(hintFor(false)).not.toContain("extension_eval");
-    expect(hintFor(false)).toContain("but a debug read needs neither: extension_inspect with url reads a web page over the debugger protocol whenever the session records a debugger port, so keep the manifest as it is.");
-    expect(hintFor(true)).toContain('but a debug read needs neither: extension_eval with context: "page" and url reads a web page over the debugger protocol whenever the session records a debugger port, so keep the manifest as it is.');
+    expect(hintFor(false)).toContain("extension_inspect with url reads it over the debugger protocol when the session records a debugger port, so keep the manifest as it is.");
+    expect(hintFor(true)).toContain('extension_eval with context: "page" and url reads it over the debugger protocol when the session records a debugger port, so keep the manifest as it is.');
   });
 
   it.each(Object.keys(calls) as Array<keyof typeof calls>)(
@@ -129,9 +129,29 @@ describe("a tab the browser refuses to script is named as such, never as a missi
       expect(answer.hint).toMatch(/debugger protocol/);
       expect(answer.hint).not.toMatch(/add the origin to host_permissions/);
       expect(answer.hint).not.toMatch(/extension store\) is never scriptable/);
-      expect(answer.hint).toMatch(/the extension store included/);
+      expect(answer.hint).not.toMatch(/store|chrome:\/\//);
+      expect(answer.hint.length).toBeLessThan(450);
+      expect(answer.error.hint).toMatch(/^Read the page with extension_(eval|inspect)/);
+      expect(JSON.stringify(answer).split(JSON.stringify(answer.hint).slice(1, -1)).length).toBe(2);
     },
   );
+
+  it("1877: names the browser page, the store and the extension's own pages only where they apply", () => {
+    const hintFor = (url: string | undefined, message = "Missing host permission for the tab") => {
+      const frame: any = { ok: false, status: "", error: { name: "InjectionRefused", code: "E_COMMAND_UNSUPPORTED_FOR_TARGET", message } };
+      nameRefusedInjection(frame, { browser: "chrome", url });
+
+      return frame;
+    };
+
+    const browserPage = hintFor("chrome://settings/", "Cannot access a chrome:// URL");
+    expect(browserPage.hint).toMatch(/^A browser page \(chrome:\/\/, about:\) is never scriptable/);
+    expect(browserPage.hint).not.toMatch(/debugger protocol/);
+    expect(hintFor("https://chromewebstore.google.com/detail/x", "The extensions gallery cannot be scripted").hint).toContain("the extension store refuses injection even with host access");
+    expect(hintFor(undefined).hint).toContain('surface context instead (context: "options"');
+    expect(hintFor("https://example.org/").hint).not.toMatch(/store|surface context/);
+    for (const frame of [browserPage, hintFor("https://example.org/"), hintFor("options.html")]) expect(frame.error.hint).not.toBe(frame.hint);
+  });
 
   it.each([
     ["extension_eval", () => evalTool.handler({ projectPath: tmpDirs[0]!, browser: "chrome", context: "page", tab: 12, expression: "document.title" })],
