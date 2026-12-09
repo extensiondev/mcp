@@ -1549,12 +1549,12 @@ export const schema = {
         type: "object",
         properties: PERMISSION_SET_PROPERTIES,
         description:
-          "Firefox, a call of its own: grant optional permissions the built manifest declares, from the browser's parent process, only in a session this server launched on its own profile. No prompt is shown and the extension's own button handler does not run; permissions.onAdded fires.",
+          "Firefox, a call of its own: grant optional permissions the manifest declares, only in a session this server launched on its own profile. No prompt shows and the extension's own handler does not run; permissions.onAdded fires.",
       },
       revokePermissions: {
         type: "object",
         properties: PERMISSION_SET_PROPERTIES,
-        description: "Firefox, a call of its own: revoke optional permissions the extension holds, under the same limits as grantPermissions; permissions.onRemoved fires.",
+        description: "Firefox, a call of its own: revoke optional permissions under grantPermissions' limits; permissions.onRemoved fires.",
       },
       observe: OBSERVE_PROPERTY,
       browser: SESSION_BROWSER,

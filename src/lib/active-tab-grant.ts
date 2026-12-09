@@ -188,11 +188,11 @@ function clickSeenAfterReload(projectPath: string, browser: string): string | nu
   return seen;
 }
 
-export function unownedSession(projectPath: string, browser: string): "outside" | "named-profile" | null {
+export function unownedSession(projectPath: string, browser: string): "outside" | "profile-named" | null {
   const session = findSessionInfo(projectPath, browser);
   if (!session) return "outside";
 
-  return session.customProfile === true ? "named-profile" : null;
+  return session.customProfile === true ? "profile-named" : null;
 }
 
 /* @invariant A FIREFOX POPUP BUTTON THAT ASKS FOR A PERMISSION IS NAMED AS

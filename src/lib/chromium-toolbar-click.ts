@@ -106,7 +106,7 @@ export function toolbarClickRefusal(projectPath: string, browser: string): strin
     );
   }
 
-  if (unowned === "named-profile") {
+  if (unowned === "profile-named") {
     return refused(
       "The toolbar click runs only on the profile this server makes for a session. This session was launched with a profile the caller named, which may be the person's own, so a simulated click would act as them there.",
       `${ASK_PERSON} Or relaunch with replace: true and no profile.`,

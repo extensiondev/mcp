@@ -435,8 +435,8 @@ Open what a user opens in a running session: a surface, a url, a toolbar click, 
 | `asTab` | boolean | no | `false` | Render the surface in a tab: no click, no activeTab; stays open. |
 | `close` | boolean | no |  | Close the tab named by tab or targetId instead; only one this server opened or a popup or side panel copy. |
 | `targetId` | string | no |  | close: the page targetId. |
-| `grantPermissions` | object | no |  | Firefox, a call of its own: grant optional permissions the built manifest declares, from the browser's parent process, only in a session this server launched on its own profile. No prompt is shown and the extension's own button handler does not run; permissions.onAdded fires. |
-| `revokePermissions` | object | no |  | Firefox, a call of its own: revoke optional permissions the extension holds, under the same limits as grantPermissions; permissions.onRemoved fires. |
+| `grantPermissions` | object | no |  | Firefox, a call of its own: grant optional permissions the manifest declares, only in a session this server launched on its own profile. No prompt shows and the extension's own handler does not run; permissions.onAdded fires. |
+| `revokePermissions` | object | no |  | Firefox, a call of its own: revoke optional permissions under grantPermissions' limits; permissions.onRemoved fires. |
 | `observe` | boolean \| string | no | `false` | true adds value.observation (settled controls, text); a surface name picks one. |
 | `browser` | string | no |  | Session browser if several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |

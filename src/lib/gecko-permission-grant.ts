@@ -140,7 +140,7 @@ export async function changeGeckoPermissions(
     return refused(tool, "permission-change-refused", "E_NO_SESSION", "SessionNotOwned", `${name} runs only in a session extension_dev or extension_start launched. This browser was started outside this server, so the change would be made as the person in a browser this server does not own. ${nothing}`, `Call extension_dev to launch a session this server owns, then call ${tool} with ${name} again; in the browser as it is, ${person}.`);
   }
 
-  if (unowned === "named-profile") {
+  if (unowned === "profile-named") {
     return refused(tool, "permission-change-refused", "E_NO_SESSION", "ProfileNotOwned", `${name} runs only on the profile this server makes for a session. This session was launched with a profile the caller named, which may be the person's own, so the change would be made as them there. ${nothing}`, `Relaunch with replace: true and no profile, then call ${tool} with ${name} again; on this profile, ${person}.`);
   }
 
