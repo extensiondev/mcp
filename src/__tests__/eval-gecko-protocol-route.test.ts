@@ -940,4 +940,31 @@ describe("1849 and 1848: a Firefox toolbar popup open beside a tab copy of its d
     expect(result.error.code).toBe("E_CONTROL_UNAVAILABLE");
     expect(calls.map((call) => contextOf(call.cli))).toEqual(["popup"]);
   });
+
+  it.each([
+    ["a number", 2],
+    ["a string", "Popup"],
+    ["null", null],
+  ])("1850: names the tab copy in value.ranIn when the engine's result is %s", async (_label, returned) => {
+    openTabs = [tabCopy];
+    popupViews = 0;
+    respond = () => value(returned);
+
+    const result = await run("1+1");
+
+    expect(result.value).toEqual({ result: returned, ranIn: { kind: "tab", url: POPUP_URL } });
+    expect(result.warnings.join(" ")).toContain("No toolbar popup is open, so this ran in the tab copy of the popup document");
+  });
+
+  it("1850: names the toolbar popup in value.ranIn when the result is a number", async () => {
+    openTabs = [tabCopy];
+    popupViews = 1;
+    addonFrames = frames;
+    addonAnswer = () => ({ ok: true, value: 1280 });
+
+    const result = await run("innerWidth");
+
+    expect(result.value).toEqual({ result: 1280, ranIn: { kind: "popup", url: POPUP_URL } });
+    expect(calls).toHaveLength(0);
+  });
 });

@@ -2032,6 +2032,11 @@ function tabCopies(count: number, capital = false): string {
   return count === 1 ? `${capital ? "A" : "a"} tab copy` : `${count} tab copies`;
 }
 
+/* @invariant value.ranIn IS NAMED WHATEVER THE RESULT'S TYPE (ledger 1850).
+ * A scalar or a list result is still the bare value here, put under
+ * value.result only by the server stamp, so ranIn was set on objects alone
+ * and 1+1 lost it. Such a value is put under value.result beside ranIn here.
+ */
 function withDocumentRanIn(raw: string, ran: RanIn): string {
   const copies = ran.copies;
   if (!copies) return raw;
@@ -2043,7 +2048,11 @@ function withDocumentRanIn(raw: string, ran: RanIn): string {
   const one = count === 1 ? String(copies.tabs[0].url ?? "") : null;
 
   const named = (ranIn: Record<string, string>) => {
-    if (frame.ok === true && frame.value && typeof frame.value === "object") frame.value.ranIn = ranIn;
+    if (frame.ok !== true) return;
+
+    const value = frame.value;
+    if (value !== null && typeof value === "object" && !Array.isArray(value)) value.ranIn = ranIn;
+    else frame.value = { result: value ?? null, ranIn };
   };
 
   if (copies.context !== "popup") {
