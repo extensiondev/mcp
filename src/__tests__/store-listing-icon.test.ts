@@ -13,7 +13,9 @@ import path from "node:path";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { localIcon } from "../lib/store-facts-local";
+import { readBuiltManifest } from "../lib/project-manifest";
+import { buildSummaryPath, readyContractPath } from "../lib/session-paths";
+import { chromeManifestRequestsOf, localIcon } from "../lib/store-facts-local";
 import { readZipEntry } from "../lib/zip-entries";
 import { readLocalListing } from "../lib/submit-facts-local";
 import { API, PROJECT_ROUTE, useProjectRoutes } from "./fixtures/project-routes";
@@ -103,7 +105,10 @@ function project(options: { dist?: Buffer | null; source?: Buffer | null; git?: 
   if (options.source !== null) writeIcon(root, "src", options.source ?? NEW_ICON);
 
   if (options.dist !== null) {
-    for (const browser of ["chrome", "edge", "firefox"]) writeIcon(root, path.join("dist", browser), options.dist ?? OLD_ICON);
+    for (const browser of ["chrome", "edge", "firefox"]) {
+      writeIcon(root, path.join("dist", browser), options.dist ?? OLD_ICON);
+      engineRecord(buildSummaryPath(root, browser), { browser, buildType: "production", output_path: path.join(root, "dist", browser) });
+    }
   }
 
   if (options.git !== false) {
@@ -115,6 +120,11 @@ function project(options: { dist?: Buffer | null; source?: Buffer | null; git?: 
   }
 
   return root;
+}
+
+function engineRecord(file: string, record: Record<string, unknown>): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(record));
 }
 
 function headSha(root: string): string {
@@ -172,5 +182,60 @@ describe("the local icon read", () => {
     expect("problem" in local).toBe(false);
     expect(!("problem" in local) && local.patch.icons).toBeUndefined();
     expect(!("problem" in local) && local.iconStale).toEqual({ dist: "dist/edge", source: "src/images/icon-128.png" });
+  });
+});
+
+describe("the store facts read the manifest a store receives, never a dev build (ledger 1910)", () => {
+  const JUSTIFIED = `${STORE_MD}
+## Chrome Web Store
+
+### Permissions justification
+
+- sidePanel: Shows the reader beside the page.
+`;
+
+  function devSession(): string {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "extdev-dev-dist-"));
+    const source = { manifest_version: 3, name: "Reader", version: "1.0.0", icons: { "128": "images/icon-128.png" }, permissions: ["sidePanel", "tabs"] };
+
+    fs.writeFileSync(path.join(root, "STORE.md"), JUSTIFIED);
+    writeIcon(root, "src", NEW_ICON);
+    fs.writeFileSync(path.join(root, "src", "manifest.json"), JSON.stringify(source));
+    writeIcon(root, path.join("dist", "chrome"), NEW_ICON);
+    fs.writeFileSync(path.join(root, "dist", "chrome", "manifest.json"), JSON.stringify({ ...source, permissions: ["sidePanel", "tabs", "scripting", "storage"] }));
+    engineRecord(readyContractPath(root, "chrome"), { command: "dev", status: "ready", browser: "chrome", distPath: path.join(root, "dist", "chrome") });
+
+    return root;
+  }
+
+  it("counts the source manifest's permissions beside a live dev session, names that source, and leaves the session's own read alone", () => {
+    const root = devSession();
+    const local = readLocalListing(root, "chrome");
+    const from = 'the source src/manifest.json; dist/chrome is a dev build, whose added permissions are not counted; extension_build {browser: "chrome"} gives the exact list';
+
+    expect(chromeManifestRequestsOf(root)).toEqual({ permissions: ["sidePanel", "tabs"], hostPatterns: [], from });
+    expect(!("problem" in local) && local.reviewRisks).toEqual([
+      `Chrome Web Store: "### Permissions justification" in STORE.md gives no reason for tabs, and the store asks one for each permission the manifest (read from ${from}) declares. Write one "- <permission>: <reason>" bullet there for each, saying what the extension does with it.`,
+    ]);
+
+    expect(!("problem" in local) && local.icon).toEqual({ from: "source", file: "src/images/icon-128.png" });
+    expect(readBuiltManifest(root, "chrome")?.file).toBe(path.join(root, "dist", "chrome", "manifest.json"));
+  });
+
+  it("reads a production build newer than the source, and the source again once the source changes after it", () => {
+    const root = devSession();
+    const built = path.join(root, "build", "chrome");
+
+    writeIcon(root, path.join("build", "chrome"), NEW_ICON);
+    fs.writeFileSync(path.join(built, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Reader", version: "1.0.0", icons: { "128": "images/icon-128.png" }, permissions: ["sidePanel", "tabs", "alarms"] }));
+    engineRecord(buildSummaryPath(root, "chrome"), { browser: "chrome", buildType: "production", output_path: built });
+
+    expect(chromeManifestRequestsOf(root)).toEqual({ permissions: ["sidePanel", "tabs", "alarms"], hostPatterns: [], from: "the built build/chrome/manifest.json" });
+    expect(localIcon(root, "chrome")).toMatchObject({ origin: { from: "dist", file: "build/chrome/images/icon-128.png" } });
+
+    const later = new Date(Date.now() + 60_000);
+    fs.utimesSync(path.join(root, "src", "manifest.json"), later, later);
+
+    expect(chromeManifestRequestsOf(root)?.permissions).toEqual(["sidePanel", "tabs"]);
   });
 });

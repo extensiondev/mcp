@@ -321,7 +321,7 @@ describe("ledger 287: a directory whose project has no login is not ambiguous", 
     const chrome: string[] = out.value.local.chrome.reviewRisks;
 
     expect(chrome).toHaveLength(3);
-    expect(chrome[0]).toBe('Chrome Web Store: "### Permissions justification" in STORE.md says the extension requests no permissions, and the manifest declares activeTab, scripting; a justification that contradicts the manifest is rejected in review. Write one "- <permission>: <reason>" bullet there for each, saying what the extension does with it.');
+    expect(chrome[0]).toBe('Chrome Web Store: "### Permissions justification" in STORE.md says the extension requests no permissions, and the manifest (read from the source src/manifest.json) declares activeTab, scripting; a justification that contradicts the manifest is rejected in review. Write one "- <permission>: <reason>" bullet there for each, saying what the extension does with it.');
     expect(chrome[1]).toContain('"### Single purpose" in STORE.md is still the template\'s text ("Adds a toolbar popup to the browser.")');
     expect(chrome[2]).toMatch(/^Chrome Web Store: the listing icon \S*icon-128\.png is the template's placeholder icon/);
     expect(out.value.local.edge.reviewRisks).toHaveLength(3);
@@ -333,7 +333,7 @@ describe("ledger 287: a directory whose project has no login is not ambiguous", 
     const partly = await call("extension_submit", preflightArgs(dir));
 
     expect(partly.value.local.chrome.reviewRisks).toEqual([
-      'Chrome Web Store: "### Permissions justification" in STORE.md gives no reason for scripting, and the store asks one for each permission the manifest declares. Write one "- <permission>: <reason>" bullet there for each, saying what the extension does with it.',
+      'Chrome Web Store: "### Permissions justification" in STORE.md gives no reason for scripting, and the store asks one for each permission the manifest (read from the source src/manifest.json) declares. Write one "- <permission>: <reason>" bullet there for each, saying what the extension does with it.',
       expect.stringContaining("Single purpose"),
     ]);
   });

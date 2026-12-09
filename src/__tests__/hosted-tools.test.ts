@@ -18,6 +18,7 @@ import { lanePageUrl, setApprovalOpener } from "../lib/approval-open";
 import { loginIdOf } from "../lib/credential-source";
 import { HOSTED_ACT_WAIT_SECONDS } from "../lib/common-schema";
 import { credentialsPath, writeCredentials } from "../lib/credentials";
+import { buildSummaryPath } from "../lib/session-paths";
 import { envelope as envelopeOf } from "../lib/envelope";
 import { forwardSession } from "../lib/forward-approval-state";
 import { forgetForwardCredentials } from "../lib/forward-credential";
@@ -1016,6 +1017,8 @@ describe("the forwarder", () => {
     const wantsImages = (stageFirst?: unknown[]) => JSON.parse(envelopeOf({ ok: false, command: "extension_submit", status: "sync-listing-refused", value: { platformCode: "IMAGE_BYTES_NOT_SENT", ...(stageFirst ? { stageFirst } : {}) }, error: { code: "E_PLATFORM", message: "Not uploaded." } }));
     const laneAnswers: unknown[] = [wantsImages()];
     fs.mkdirSync(path.join(root, "dist", "chrome", "icons"), { recursive: true });
+    fs.mkdirSync(path.dirname(buildSummaryPath(root, "chrome")), { recursive: true });
+    fs.writeFileSync(buildSummaryPath(root, "chrome"), JSON.stringify({ buildType: "production", output_path: path.join(root, "dist", "chrome") }));
     fs.mkdirSync(path.join(root, "store", "screenshots", "chrome"), { recursive: true });
     fs.writeFileSync(path.join(root, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "x", version: "1.0.0", icons: { "128": "icons/128.png" } }));
     fs.writeFileSync(path.join(root, "dist", "chrome", "icons", "128.png"), icon);
@@ -1180,6 +1183,8 @@ describe("the forwarder", () => {
   it("1153: a write action that says dryRun: true sends nothing and stages no image, and sync-listing answers the listing it would write", async () => {
     const root = path.join(tmp, "proj");
     fs.mkdirSync(path.join(root, "dist", "edge", "icons"), { recursive: true });
+    fs.mkdirSync(path.dirname(buildSummaryPath(root, "edge")), { recursive: true });
+    fs.writeFileSync(buildSummaryPath(root, "edge"), JSON.stringify({ buildType: "production", output_path: path.join(root, "dist", "edge") }));
     fs.mkdirSync(path.join(root, "store", "screenshots", "edge"), { recursive: true });
     fs.writeFileSync(path.join(root, "dist", "edge", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "x", version: "1.0.0", icons: { "128": "icons/128.png" } }));
     fs.writeFileSync(path.join(root, "dist", "edge", "icons", "128.png"), solidPng(128, 128));

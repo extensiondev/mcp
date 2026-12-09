@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { readBuiltManifest } from "./project-manifest";
+import { productionBuildDir, readBuiltManifest, storeManifestRead } from "./project-manifest";
 import { sourceManifestFiles, sourceManifestLabel } from "./project-manifest-resolver";
 import { isRow, text } from "./row";
 import { engineProjectRoot } from "./session-paths";
@@ -70,7 +70,8 @@ export function gitHead(projectPath: string): string {
 }
 
 /* @invariant A LOCAL ICON IS SENT ONLY WHEN IT IS THE SOURCE ICON. The
- * dist folder is whatever the last local build left, so its icon is compared
+ * built folder is the last production build (productionBuildDir, never a dev
+ * build, ledger 1910), so its icon is compared
  * with the icon the source manifest names: equal bytes mean the dist is
  * current and is sent as dist; different bytes mean the dist is older than
  * the source and the icon is withheld with that sentence, never sent as if it
@@ -80,7 +81,8 @@ export function gitHead(projectPath: string): string {
  */
 export function localIcon(projectPath: string, store: ListingStore): LocalIcon {
   const source = iconFromSource(projectPath);
-  const dist = iconFromDist(projectPath, store);
+  const built = (store === "chrome" ? [store] : [store, "chrome"]).map((browser) => productionBuildDir(projectPath, browser)).find(Boolean) ?? null;
+  const dist = iconFromDist(projectPath, store, built);
 
   if ("icon" in dist) {
     if ("icon" in source && source.icon.sha256 !== dist.icon.sha256) {
@@ -195,9 +197,10 @@ export function manifestLocalesOf(projectPath: string): ManifestLocales | null {
 export function chromeManifestRequestsOf(projectPath: string): ManifestRequests | null {
   if (!text(projectPath)) return null;
 
-  const root = engineProjectRoot(projectPath);
+  const read = storeManifestRead(projectPath, "chrome");
+  const requests = manifestRequestsOf(read?.manifest);
 
-  return manifestRequestsOf(sourceManifestRead(projectPath)?.manifest, readJson(path.join(root, "dist", "chrome", "manifest.json")));
+  return requests && read ? { ...requests, from: read.unread ? `${read.from}; ${read.unread}` : read.from } : requests;
 }
 
 export function safariDescriptionOf(projectPath: string): SafariDescriptionRead | null {

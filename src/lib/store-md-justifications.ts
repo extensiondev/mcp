@@ -21,6 +21,7 @@ export interface JustificationBullet {
 export interface ManifestRequests {
   permissions: string[];
   hostPatterns: string[];
+  from?: string;
 }
 
 export interface JustificationLeftOut {

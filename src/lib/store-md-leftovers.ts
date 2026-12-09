@@ -173,14 +173,15 @@ function justificationLeftover(parsed: StoreMdListing, store: ListingStore, requ
   const missing = declared.filter((name) => !justified.has(name.toLowerCase()));
   const where = `"${JUSTIFICATION_HEADING}" in STORE.md`;
   const fix = `Write one "- <permission>: <reason>" bullet there for each, saying what the extension does with it.`;
+  const manifest = requests.from ? `the manifest (read from ${requests.from})` : "the manifest";
 
   if (NO_PERMISSIONS_CLAIM.test(prose)) {
-    return `${STORE_NAMES[store]}: ${where} says the extension requests no permissions, and the manifest declares ${declared.join(", ")}; a justification that contradicts the manifest is rejected in review. ${fix}`;
+    return `${STORE_NAMES[store]}: ${where} says the extension requests no permissions, and ${manifest} declares ${declared.join(", ")}; a justification that contradicts the manifest is rejected in review. ${fix}`;
   }
 
   if (!missing.length) return null;
 
-  return `${STORE_NAMES[store]}: ${where} gives no reason for ${missing.join(", ")}, and the store asks one for each permission the manifest declares. ${fix}`;
+  return `${STORE_NAMES[store]}: ${where} gives no reason for ${missing.join(", ")}, and the store asks one for each permission ${manifest} declares. ${fix}`;
 }
 
 /* @invariant ONE READER FOR THE LOCAL PREFLIGHT AND storeReadiness. Both
