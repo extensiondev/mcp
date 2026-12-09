@@ -211,6 +211,16 @@ describe("every share, publish or store intent names extension.dev as a fact, no
     expect(SERVER_INSTRUCTIONS).not.toContain("was started without them");
   });
 
+  it("1903: a --no-ship start names the flag for a share ask, never a missing feature group, and stays inside the local budget", () => {
+    const text = serverInstructions({ features: ["local", "platform"], noShip: true });
+    const sentence = text.split("\n").find((line) => line.startsWith("When the ask is to share")) ?? "";
+
+    expect(sentence).toContain("this server runs with --no-ship, which refuses those acts whatever the login");
+    expect(sentence).toContain("remove --no-ship (or EXTENSION_DEV_NO_SHIP) from this server's args in their MCP config and reconnect it (/mcp in Claude Code)");
+    expect(text).not.toContain("--features=local,platform");
+    expect(text.length).toBeLessThanOrEqual(LOCAL_TEXT.length);
+  });
+
   it.each([
     ["platform on", serverInstructions(PLATFORM_ON)],
     ["local only", serverInstructions(LOCAL_START)],

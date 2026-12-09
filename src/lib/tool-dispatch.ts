@@ -45,7 +45,7 @@ import { inSessionOrder, sessionLaneKey } from "./session-order";
 import { secretArgumentRefusal } from "./secret-arguments";
 import { withSessionIdle } from "./session-idle";
 import { sessionStartingAnswer } from "./session-starting";
-import { WAIT_TOOL, describedForListed, frameWithoutUnlistedTools, schemaForListed } from "./listed-tools";
+import { WAIT_TOOL, describedForListed, frameNotingNoShip, frameWithoutUnlistedTools, schemaForListed } from "./listed-tools";
 import { createReloader, handoverState, type ActiveBuild, type BuildImporter, type ListedTool, type RebuiltCall, type ToolFrame } from "./server-reload";
 import { markListStale, reloadedWarning, serverStamp, staleEnvelope, type ServerStampReader } from "./server-stamp";
 import { markStaleLocal, noLocalCarryReason, predatedChecks, predatesCheckEnvelope, type HeldLocal } from "./stale-local";
@@ -306,7 +306,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
 
   const served = (name: string): boolean => toolMap.has(name) && isToolListed(name, options);
 
-  const listedWords = (frame: ToolFrame, command: string): ToolFrame => frameWithoutUnlistedTools(frame, command, options);
+  const listedWords = (frame: ToolFrame, command: string): ToolFrame => frameNotingNoShip(frameWithoutUnlistedTools(frame, command, options), command, options);
 
   const dispatchOnce = (call: RebuiltCall): Promise<ToolFrame> => framedWithImages(async () => withStructuredContent(listedWords(aliasNoted(await withComposedRefusals(() => dispatched(call)), call, served, toolMap.get(call.name)?.schema.inputSchema), call.name), call.name));
 

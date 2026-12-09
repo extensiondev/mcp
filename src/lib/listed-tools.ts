@@ -6,6 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { NO_LOGIN_FOR_PROJECT_STATUS } from "./no-login-for-project";
 import { HOSTED_FEATURE_GROUP, TOOL_POLICY, featuresFlagFor, isToolListed, type ServerOptions } from "./tool-policy";
 import { fenceUntrusted } from "./untrusted-fence";
 
@@ -217,4 +218,41 @@ export function schemaForListed<T>(schema: T, options: ServerOptions): T {
   return Object.fromEntries(
     Object.entries(schema).map(([key, value]) => [key, key === "description" && typeof value === "string" ? describedForListed(value, options) : value && typeof value === "object" ? schemaForListed(value, options) : value]),
   ) as T;
+}
+
+const SIGN_IN_STATUSES = new Set(["logged-out", "not-signed-in", NO_LOGIN_FOR_PROJECT_STATUS]);
+
+const SHIP_STEP = /\b(?:extension_submit|extension_shares_manage)\b|\bshare: ?true\b/;
+
+export function noShipClause(status: string, hint: string): string | null {
+  if (hint.includes("--no-ship")) return null;
+  if (SIGN_IN_STATUSES.has(status)) return "Signing in will not turn on publishing or sharing: this server runs with --no-ship.";
+
+  return SHIP_STEP.test(hint) ? "Shipping is off on this server (--no-ship)." : null;
+}
+
+function answerNotingNoShip(text: string): string {
+  try {
+    const parsed = JSON.parse(text) as Record<string, unknown> & { untrusted?: { boundary?: unknown } };
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || typeof parsed.hint !== "string") return text;
+
+    const clause = noShipClause(String(parsed.status ?? ""), parsed.hint);
+    if (!clause) return text;
+
+    const hint = `${parsed.hint.trimEnd()}${/[.!?]$/.test(parsed.hint.trimEnd()) ? "" : "."} ${clause}`;
+    if (!("untrustedEnd" in parsed)) return JSON.stringify({ ...parsed, hint });
+
+    const { untrusted, untrustedEnd: _end, ...fenced } = parsed;
+    const boundary = typeof untrusted?.boundary === "string" ? untrusted.boundary : null;
+
+    return boundary ? fenceUntrusted(JSON.stringify({ ...fenced, hint }), () => boundary) : text;
+  } catch {
+    return text;
+  }
+}
+
+export function frameNotingNoShip(frame: ToolFrame, command: string, options: ServerOptions): ToolFrame {
+  if (!options.noShip || TOOL_POLICY[command]?.annotations.readOnlyHint !== true) return frame;
+
+  return { ...frame, content: frame.content.map((part) => (typeof part.text === "string" ? { ...part, text: answerNotingNoShip(part.text) } : part)) };
 }

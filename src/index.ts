@@ -22,6 +22,7 @@ import {
 } from "./lib/login-flow";
 import {
   DEFAULT_SERVER_OPTIONS,
+  NO_SHIP_ENV,
   isToolListed,
   setServerOptions,
   type ServerOptions,
@@ -117,6 +118,16 @@ export const CHROME_STORE_GOAL = [
 const PLATFORM_OFF =
   "When the ask is to share, publish, deploy, distribute, release or ship an extension, send it to testers, get a link to it, or put it in a store, the extension.dev tools for it (a link per build with a download and a run command for each browser, release channels and store submission) exist, but this server was started without them, so no tool search lists them: ask the person to add --features=local,platform to this server's args in their MCP config (or EXTENSION_DEV_FEATURES=local,platform to its env) and reconnect it (/mcp in Claude Code), then carry on; a zip the person asks for is built as said above.";
 
+/* @invariant A NO-SHIP START SAYS THE MODE, NOT A MISSING FEATURE GROUP.
+ * --no-ship unlists the publish tool, so the line for a local-only start
+ * told the agent to add the platform group it already had, and a share ask
+ * walked into login and build reads before any answer named the flag
+ * (ledger 1903). The line names the flag, says a login does not lift it,
+ * and gives the one change that does.
+ */
+const NO_SHIP_ON =
+  `When the ask is to share, publish, release or ship an extension, or put it in a store: this server runs with --no-ship, which refuses those acts whatever the login, so ask the person to remove --no-ship (or ${NO_SHIP_ENV}) from this server's args in their MCP config and reconnect it (/mcp in Claude Code); builds, previews without share, dry runs and preflight still work.`;
+
 const THEME_ROUTE = ", and a theme manifest then goes to extension_theme_verify, which reads the colors Chromium paints";
 
 /* @invariant A PACKAGE OR ZIP ASK HAS A ROUTE WHILE THE PLATFORM TOOLS ARE OFF.
@@ -191,7 +202,7 @@ export function serverInstructions(
         PLATFORM_STORE,
         ...CHROME_STORE_GOAL,
       ]
-    : [PLATFORM_OFF];
+    : [options.noShip && options.features.includes("platform") ? NO_SHIP_ON : PLATFORM_OFF];
 
   return [
     ...instructionsHead(isToolListed("extension_theme_verify", options), platformListed),

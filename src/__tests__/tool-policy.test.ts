@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createServer, tools } from "../index";
 import { envelope } from "../lib/envelope";
 import { createToolDispatcher } from "../lib/tool-dispatch";
+import { noShipClause } from "../lib/listed-tools";
 import { TOOL_RENAMES } from "../lib/tool-twins";
 import { DEFAULT_SERVER_OPTIONS, FEATURE_GROUPS, TOOL_POLICY, disabledToolEnvelope, isServerFlag, isToolListed, resolveServerOptions, runsOnPlatform, type ServerOptions, toolTitle } from "../lib/tool-policy";
 import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-client";
@@ -431,6 +432,42 @@ describe("the options decide what ships before any client connects", () => {
     for (const args of [{ action: "preflight" }, { action: "status" }, { dryRun: true }]) {
       expect(disabledToolEnvelope("extension_submit", args, noShip), JSON.stringify(args)).toBeNull();
     }
+  });
+});
+
+describe("1903: a no-ship server says its mode before the agent spends calls", () => {
+  const noShip: ServerOptions = { features: [...FEATURE_GROUPS], noShip: true };
+
+  it("names the flag, what it turns off, and the config change in the ship refusal", () => {
+    const refused = JSON.parse(String(disabledToolEnvelope("extension_shares_manage", { action: "create", buildId: "603fc8a" }, noShip)));
+
+    expect(refused.error.message).toBe("extension_shares_manage with these arguments reaches people outside this machine, and this server runs with --no-ship, which turns off publishing, sharing and store acts.");
+    expect(refused.hint).toContain("To ship or share, the person removes --no-ship (or EXTENSION_DEV_NO_SHIP) from this server's args in their MCP config and reconnects it (/mcp in Claude Code).");
+    expect(refused.error.hint).toBeUndefined();
+  });
+
+  it("says on a logged-out read that signing in will not lift --no-ship, and leaves the answer alone without the flag", async () => {
+    const answer = envelope({ ok: true, command: "extension_auth", status: "logged-out", value: {}, hint: "No stored credentials. Run extension_auth_login (action: login) to authenticate." });
+
+    const read = async (options: ServerOptions) => {
+      const dispatch = createToolDispatcher({ tools: tools.map((tool) => (tool.schema.name === "extension_auth" ? { ...tool, handler: async () => answer } : tool)), options });
+
+      return JSON.parse((await dispatch({ name: "extension_auth_read", arguments: { action: "status" } })).content[0]!.text);
+    };
+
+    const plain = (await read({ ...noShip, noShip: false })).hint;
+
+    expect(plain).toMatch(/^No stored credentials\. Run extension_auth_login/);
+    expect(plain).not.toContain("--no-ship");
+    expect((await read(noShip)).hint).toBe(`${plain} Signing in will not turn on publishing or sharing: this server runs with --no-ship.`);
+  });
+
+  it("adds the clause only where the next step is a login or a ship tool, and never twice", () => {
+    expect(noShipClause("no-login-for-project", "sign in with extension_auth_login, then call this again.")).toContain("Signing in will not turn on publishing or sharing");
+    expect(noShipClause("preflight-read", "Then extension_submit action:'sync-listing' fills the listing.")).toBe("Shipping is off on this server (--no-ship).");
+    expect(noShipClause("preflight-read", "Call extension_submit_check to ask for the approval.")).toBeNull();
+    expect(noShipClause("listed", "Pick a buildSha and call extension_builds_read again.")).toBeNull();
+    expect(noShipClause("logged-out", "the shipping publish tool (this server runs with --no-ship, which hides it)")).toBeNull();
   });
 });
 

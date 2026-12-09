@@ -501,6 +501,14 @@ export function platformListed(): boolean {
   return isToolListed("extension_publish", activeServerOptions);
 }
 
+/* @invariant A NO-SHIP SERVER SAYS ITS MODE BEFORE IT SPENDS CALLS. A share
+ * ask on a --no-ship server walked into a login read and a build read that
+ * answered sign in, and the flag was never named (ledger 1903). The ship
+ * refusal names the flag, and a read whose next step is a login or a ship
+ * tool says that shipping is off here; what the flag allows does not change.
+ */
+export const NO_SHIP_STEP = `To ship or share, the person removes --no-ship (or ${NO_SHIP_ENV}) from this server's args in their MCP config and reconnects it (/mcp in Claude Code).`;
+
 export function disabledToolEnvelope(
   name: string,
   args: Args,
@@ -538,10 +546,10 @@ export function disabledToolEnvelope(
       status: "tool-disabled",
       error: {
         code: "E_TOOL_DISABLED",
-        message: `${name} with these arguments reaches people outside this machine, and this server was started in no-ship mode.`,
+        message: `${name} with these arguments reaches people outside this machine, and this server runs with --no-ship, which turns off publishing, sharing and store acts.`,
       },
       value: { noShip: true },
-      hint: `Dry runs, preflight, status, previews without share, and reading the share links still work; a listing sync is refused with the other store acts. To ship, the user removes --no-ship (or ${NO_SHIP_ENV}) from this server's MCP config.`,
+      hint: `Dry runs, preflight, status, previews without share, and reading the share links still work; a listing sync is refused with the other store acts. ${NO_SHIP_STEP}`,
     });
   }
 
