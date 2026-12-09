@@ -11,7 +11,7 @@ import path from "node:path";
 
 import { requestCredential } from "./credential-scope";
 import { serverOf, targetServer } from "./credential-server";
-import { credentialsPath, liveAt, loginEntries, readCredentialStore, storeKey, type StoredCredentials } from "./credentials";
+import { aliasTarget, credentialsPath, liveAt, loginEntries, readCredentialStore, storeKey, type StoredCredentials } from "./credentials";
 import { keptLogin } from "./session-login";
 
 export interface PathIdentity {
@@ -124,9 +124,9 @@ export function loginForPath(projectPath: string, api?: string): PathLogin {
   const resolve = (entry: StoredCredentials): StoredCredentials | null => {
     if (!entry.movedTo) return entry;
 
-    const target = store?.entries[entry.movedTo];
+    const to = store ? aliasTarget(store.entries, entry.movedTo) : null;
 
-    return target && !target.movedTo ? target : null;
+    return to ? (store?.entries[to] ?? null) : null;
   };
 
   const via = (slug: string): string => (slug === pkg ? "package.json name" : "GitHub repository");

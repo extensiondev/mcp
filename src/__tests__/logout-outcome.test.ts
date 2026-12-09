@@ -243,3 +243,52 @@ describe("1789: logout takes the workspace form login has, and touches no other 
     expect(listCredentials()).toHaveLength(1);
   });
 });
+
+describe("1914: a logout takes the old names that lead to its login, and an old name logs out alone", () => {
+  const alias = (projectSlug: string, to: string): StoredCredentials => ({ ...login(projectSlug), movedTo: to });
+
+  const stored = (entries: Record<string, StoredCredentials>): void => {
+    fs.mkdirSync(path.dirname(credentialsPath()), { recursive: true });
+    fs.writeFileSync(credentialsPath(), JSON.stringify({ version: 2, active: "acme/widget", entries }));
+  };
+
+  const keys = (): string[] => Object.keys(JSON.parse(fs.readFileSync(credentialsPath(), "utf8")).entries).sort();
+
+  it("removes every alias that leads to the login, through a chain, in the same write, and names at most five", async () => {
+    const old = Object.fromEntries(["a1", "a2", "a3", "a4", "a5"].map((slug) => [`acme/${slug}`, alias(slug, "acme/gadget")]));
+    stored({ "acme/widget": login("widget"), "acme/gadget": alias("gadget", "acme/widget"), ...old, "acme/other": login("other") });
+    const out = await logout("acme/widget");
+
+    expect(out.status).toBe("logged-out");
+    expect(out.value.removed).toEqual(["acme/widget"]);
+    expect(out.value.aliases).toEqual(["acme/gadget", "acme/a1", "acme/a2", "acme/a3", "acme/a4", "acme/a5"]);
+    expect(out.value.remaining).toEqual(["acme/other"]);
+    expect(out.hint).toContain("Removed the login for acme/widget, with 6 old names that led to it (acme/gadget, acme/a1, acme/a2, acme/a3, acme/a4 and 1 more) from this machine; 1 other login stays (acme/other).");
+    expect(keys()).toEqual(["acme/other"]);
+  });
+
+  it("removes an alias named by its own old name and keeps the login it leads to, naming the call that removes that", async () => {
+    stored({ "acme/widget": login("widget"), "acme/gadget": alias("gadget", "acme/widget") });
+    const out = await logout("acme/gadget");
+
+    expect(out.status).toBe("logged-out");
+    expect(out.value).toMatchObject({ removed: [], remaining: ["acme/widget"], revokeUrl: null, alias: { name: "acme/gadget", to: "acme/widget", stored: true } });
+    expect(out.hint).toBe('Removed acme/gadget, an old name of acme/widget; the login for acme/widget stays, and extension_auth_login {action: "logout", project: "acme/widget"} removes it.');
+    expect(keys()).toEqual(["acme/widget"]);
+  });
+
+  it("removes an alias whose login is gone, never counting it among the logins that stay", async () => {
+    stored({ "acme/gadget": alias("gadget", "acme/widget"), "acme/other": login("other") });
+    const other = await logout("acme/other");
+
+    expect(other.value.remaining).toEqual([]);
+    expect(other.hint).not.toContain("acme/gadget");
+
+    const out = await logout("acme/gadget");
+
+    expect(out.status).toBe("logged-out");
+    expect(out.value.alias).toEqual({ name: "acme/gadget", to: "acme/widget", stored: false });
+    expect(out.hint).toBe("Removed acme/gadget, an old name of acme/widget; acme/widget is no longer stored.");
+    expect(fs.existsSync(credentialsPath())).toBe(false);
+  });
+});

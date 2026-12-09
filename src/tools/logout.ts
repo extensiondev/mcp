@@ -43,7 +43,8 @@ function revokePageOf(entry: StoredCredentials, api?: string): string | null {
 
 export async function clearLocalCredentials(project?: string, api?: string): Promise<string> {
   const wanted = String(project ?? "").trim();
-  const creds = wanted ? readCredentials({ project: wanted, api }) : null;
+  const read = wanted ? readCredentials({ project: wanted, api }) : null;
+  const creds = read?.movedFrom ? null : read;
   const gone = await tokenGone(creds, api);
   const stored = readCredentialStore()?.entries ?? {};
   const revokeUrl = !gone && creds ? revokePageOf(creds, api) : null;
@@ -70,6 +71,15 @@ export async function clearLocalCredentials(project?: string, api?: string): Pro
     : result.removed.length > 1
       ? `all ${result.removed.length} stored logins`
       : "the stored login";
+
+  const names = (list: string[]): string => `${list.slice(0, 5).join(", ")}${list.length > 5 ? ` and ${list.length - 5} more` : ""}`;
+  const aliasNote = result.aliases?.length
+    ? `, with ${result.aliases.length === 1 ? "the old name" : `${result.aliases.length} old names`} that led to it (${names(result.aliases)})`
+    : "";
+  const alias = result.alias;
+  const aliasScope = alias
+    ? `${alias.name}, an old name of ${alias.to}${aliasNote}; ${alias.stored ? `the login for ${alias.to} stays, and extension_auth_login {action: "logout", project: "${alias.to}"} removes it` : `${alias.to} is no longer stored`}`
+    : "";
 
   if (result.failure) {
     return envelope({
@@ -100,16 +110,20 @@ export async function clearLocalCredentials(project?: string, api?: string): Pro
       removed: result.removed,
       remaining: result.remaining,
       revokeUrl: result.cleared && revokeUrl ? revokeUrl : null,
+      ...(result.aliases?.length ? { aliases: result.aliases } : {}),
+      ...(alias ? { alias } : {}),
       ...(result.cleared && gone ? { tokenGone: true } : {}),
       ...(result.cleared && result.removed.length > 1
         ? { revokeUrls: Object.fromEntries(result.removed.map((key) => [key, revokeUrlFor(key)])) }
         : {}),
     },
-    hint: result.cleared
-      ? `Removed ${scope} from this machine${result.remaining.length ? `; ${others(result.remaining.length)} (${result.remaining.join(", ")})` : ""}. ${serverSide}`
-      : wanted
-        ? `No stored login matches ${wanted}. extension_auth_read (action: status) lists the logins on this machine.`
-        : "No stored credentials to remove.",
+    hint: alias
+      ? `Removed ${aliasScope}.`
+      : result.cleared
+        ? `Removed ${scope}${aliasNote} from this machine${result.remaining.length ? `; ${others(result.remaining.length)} (${result.remaining.join(", ")})` : ""}. ${serverSide}`
+        : wanted
+          ? `No stored login matches ${wanted}. extension_auth_read (action: status) lists the logins on this machine.`
+          : "No stored credentials to remove.",
   });
 }
 

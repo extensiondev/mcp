@@ -224,3 +224,43 @@ describe("a token that arrives without an expiry is not stored as eternal", () =
     }
   });
 });
+
+describe("1914: an alias resolves through a chain in bounded hops, and a cycle resolves to nothing", () => {
+  let tmp: string;
+  let prevXdg: string | undefined;
+
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "extdev-creds-alias-"));
+    prevXdg = process.env.XDG_CONFIG_HOME;
+    process.env.XDG_CONFIG_HOME = tmp;
+  });
+
+  afterEach(() => {
+    if (prevXdg === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = prevXdg;
+
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it("follows a two-hop rename, stops on a cycle, and a logout of the cycle removes both of its names", () => {
+    const entries = {
+      "acme/first": sample({ projectSlug: "first", movedTo: "acme/second" }),
+      "acme/second": sample({ projectSlug: "second", movedTo: "acme/widget" }),
+      "acme/widget": sample(),
+      "acme/ping": sample({ projectSlug: "ping", movedTo: "acme/pong" }),
+      "acme/pong": sample({ projectSlug: "pong", movedTo: "acme/ping" }),
+    };
+    fs.mkdirSync(path.dirname(credentialsPath()), { recursive: true });
+    fs.writeFileSync(credentialsPath(), JSON.stringify({ version: 2, active: "acme/widget", entries }));
+
+    expect(readCredentials({ project: "acme/first" })).toMatchObject({ projectSlug: "widget", movedFrom: "acme/first" });
+    expect(readCredentials({ project: "acme/ping" })).toBeNull();
+    expect(readCredentials({ project: "ping" })).toBeNull();
+
+    const out = clearCredentials({ project: "acme/ping" });
+
+    expect(out).toMatchObject({ cleared: true, removed: [], aliases: ["acme/pong"], alias: { name: "acme/ping", to: "acme/pong", stored: false } });
+    expect(out.remaining).toEqual(["acme/widget"]);
+    expect(readCredentials({ project: "acme/first" })?.projectSlug).toBe("widget");
+  });
+});

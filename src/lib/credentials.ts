@@ -196,6 +196,51 @@ function storable(entry: StoredCredentials): StoredCredentials {
   return rest;
 }
 
+/* @invariant AN ALIAS LIVES AND DIES WITH THE LOGIN IT LEADS TO (ledger
+ * 1914). An alias resolves through any chain of renames to the one login at
+ * its end, in a bounded number of hops, so a cycle resolves to nothing. A
+ * logout of a login removes, in the same write, every alias that leads to
+ * it, and names them. A logout that names an alias removes that alias and
+ * whatever leads through it, never the login it leads to, which may be
+ * signed in under its new name for another task; the answer names that
+ * login and the call that removes it. An alias that leads nowhere is not a
+ * login: it is never offered as a choice nor counted among the logins that
+ * stay, and a read never deletes it.
+ */
+const ALIAS_HOPS = 16;
+
+export function aliasTarget(entries: Record<string, StoredCredentials>, key: string): string | null {
+  let at = key;
+
+  for (let hop = 0; hop <= ALIAS_HOPS; hop += 1) {
+    const entry = entries[at];
+    if (!entry) return null;
+    if (!entry.movedTo) return at;
+
+    at = entry.movedTo;
+  }
+
+  return null;
+}
+
+function aliasesThrough(entries: Record<string, StoredCredentials>, key: string): string[] {
+  return Object.keys(entries).filter((alias) => {
+    let at = alias === key ? undefined : entries[alias]?.movedTo;
+
+    for (let hop = 0; at && hop <= ALIAS_HOPS; hop += 1) {
+      if (at === key) return true;
+
+      at = entries[at]?.movedTo;
+    }
+
+    return false;
+  });
+}
+
+function storedLogins(entries: Record<string, StoredCredentials>): string[] {
+  return Object.keys(entries).filter((key) => !entries[key]?.movedTo);
+}
+
 function followAlias(
   store: CredentialStore,
   key: string,
@@ -203,8 +248,9 @@ function followAlias(
 ): StoredCredentials | null {
   if (!entry?.movedTo) return entry;
 
-  const target = store.entries[entry.movedTo];
-  if (!target || target.movedTo) return null;
+  const to = aliasTarget(store.entries, entry.movedTo);
+  const target = to ? store.entries[to] : undefined;
+  if (!target) return null;
 
   return { ...target, movedFrom: `${entry.workspaceSlug}/${entry.projectSlug}`.toLowerCase() };
 }
@@ -423,7 +469,7 @@ function selectEntry(
     return followAlias(store, key, rows.find(([name]) => name === key)?.[1] ?? null);
   }
 
-  const bySlug = onServer.filter(([, entry]) => entry.projectSlug.toLowerCase() === wanted);
+  const bySlug = onServer.filter(([, entry]) => entry.projectSlug.toLowerCase() === wanted && (!entry.movedTo || aliasTarget(store.entries, entry.movedTo)));
   const [found] = bySlug;
 
   return bySlug.length === 1 && found ? followAlias(store, found[0], found[1]) : null;
@@ -645,11 +691,34 @@ export function writeCredentialBatch(batch: StoredCredentials[]): string | null 
   });
 }
 
+function aliasNamed(store: CredentialStore, wanted: string, api?: string): string | null {
+  const server = targetServer(api);
+  const name = wanted.toLowerCase();
+  const [workspace = "", project = ""] = name.split("/");
+  const key = name.includes("/") ? credentialKey(workspace, project, server) : "";
+  const matching = loginEntries(store).filter(
+    ([row, entry]) => serverOf(entry.api) === server && (key ? row === key : entry.projectSlug.toLowerCase() === name),
+  );
+  const leading = matching.filter(([, entry]) => !entry.movedTo || aliasTarget(store.entries, entry.movedTo));
+  const rows = leading.length ? leading : matching;
+  const [only] = rows;
+
+  return rows.length === 1 && only?.[1].movedTo ? only[0] : null;
+}
+
+export interface RemovedAlias {
+  name: string;
+  to: string;
+  stored: boolean;
+}
+
 export function clearCredentials(selector?: CredentialSelector & { workspace?: string }): {
   cleared: boolean;
   path: string;
   removed: string[];
   remaining: string[];
+  aliases?: string[];
+  alias?: RemovedAlias;
   failure?: string;
 } {
   const file = credentialsPath();
@@ -707,17 +776,20 @@ export function clearCredentials(selector?: CredentialSelector & { workspace?: s
 
   if (!store) return { cleared: false, path: file, removed: [], remaining: [] };
 
-  const entry = wanted ? selectEntry(store, { project: wanted, api: selector?.api }) : null;
-  const keys = entry
-    ? [storeKey(entry)]
-    : wanted
-      ? []
-      : workspace
-        ? serverKeys.filter((key) => store.entries[key]?.workspaceSlug.toLowerCase() === workspace)
-        : serverKeys;
+  const named = wanted ? aliasNamed(store, wanted, selector?.api) : null;
+  const entry = wanted && !named ? selectEntry(store, { project: wanted, api: selector?.api }) : null;
+  const keys = named
+    ? [named]
+    : entry
+      ? [storeKey(entry)]
+      : wanted
+        ? []
+        : workspace
+          ? serverKeys.filter((key) => store.entries[key]?.workspaceSlug.toLowerCase() === workspace)
+          : serverKeys;
 
   if (keys.length === 0) {
-    return { cleared: false, path: file, removed: [], remaining: Object.keys(store.entries) };
+    return { cleared: false, path: file, removed: [], remaining: storedLogins(store.entries) };
   }
 
   const key = keys.join(", ");
@@ -726,10 +798,18 @@ export function clearCredentials(selector?: CredentialSelector & { workspace?: s
     return withStoreLock(() => {
       const current = storeForWrite() ?? store;
       const entries = { ...current.entries };
-      for (const gone of keys) delete entries[gone];
-      const remaining = Object.keys(entries);
+      const aliases = wanted ? [...new Set(keys.flatMap((own) => aliasesThrough(current.entries, own)))].filter((alias) => !keys.includes(alias)) : [];
+      const leadsTo = named ? current.entries[named]?.movedTo : undefined;
+      const end = leadsTo ? aliasTarget(current.entries, leadsTo) : null;
+      const alias = named
+        ? { name: refOf(current.entries[named], named), to: refOf(end ? current.entries[end] : undefined, end ?? leadsTo ?? ""), stored: Boolean(end) }
+        : undefined;
+      const extra = { ...(aliases.length ? { aliases: aliases.map((gone) => refOf(current.entries[gone], gone)) } : {}), ...(alias ? { alias } : {}) };
+      const removed = named ? [] : keys;
+      for (const gone of [...keys, ...aliases]) delete entries[gone];
+      const remaining = storedLogins(entries);
 
-      if (remaining.length === 0) {
+      if (Object.keys(entries).length === 0) {
         try {
           fs.unlinkSync(file);
         } catch (err) {
@@ -738,18 +818,18 @@ export function clearCredentials(selector?: CredentialSelector & { workspace?: s
 
         releaseStore(file);
 
-        return { cleared: true, path: file, removed: keys, remaining: [] };
+        return { cleared: true, path: file, removed, remaining: [], ...extra };
       }
 
-      for (const gone of keys) releaseLogin(file, gone);
+      for (const gone of [...keys, ...aliases]) releaseLogin(file, gone);
 
       writeStore({
         version: 2,
-        active: current.active && entries[current.active] ? current.active : (remaining[0] ?? null),
+        active: current.active && entries[current.active] ? current.active : (remaining[0] ?? Object.keys(entries)[0] ?? null),
         entries,
       });
 
-      return { cleared: true, path: file, removed: keys, remaining };
+      return { cleared: true, path: file, removed, remaining, ...extra };
     });
   } catch (err) {
     return {
@@ -760,6 +840,10 @@ export function clearCredentials(selector?: CredentialSelector & { workspace?: s
       failure: `the login for ${key} could not be removed from ${file} (${describe(err)})`,
     };
   }
+}
+
+function refOf(entry: StoredCredentials | undefined, key: string): string {
+  return entry ? `${entry.workspaceSlug}/${entry.projectSlug}`.toLowerCase() : (key.split(" ").pop() ?? key);
 }
 
 export function readValidCredentials(

@@ -257,10 +257,10 @@ describe("ledger 940: an expired login is no choice", () => {
   const lane = useForwardLane();
   const PAST = Math.floor(Date.now() / 1000) - 3 * 86_400;
 
-  function stored(logins: Array<{ slug: string; workspace?: string; expired?: boolean }>, active: string): void {
+  function stored(logins: Array<{ slug: string; workspace?: string; expired?: boolean; movedTo?: string }>, active: string): void {
     const file = credentialsPath();
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const rows = logins.map((login) => ({ ...entry(login.slug), workspaceSlug: login.workspace ?? WORKSPACE, ...(login.expired ? { expiresAt: PAST } : {}) }));
+    const rows = logins.map((login) => ({ ...entry(login.slug), workspaceSlug: login.workspace ?? WORKSPACE, ...(login.expired ? { expiresAt: PAST } : {}), ...(login.movedTo ? { movedTo: credentialKey(WORKSPACE, login.movedTo, API) } : {}) }));
     const entries = Object.fromEntries(rows.map((row) => [credentialKey(row.workspaceSlug, row.projectSlug, API), row]));
 
     fs.writeFileSync(file, JSON.stringify({ version: 2, active: credentialKey(WORKSPACE, active, API), entries }));
@@ -300,6 +300,22 @@ describe("ledger 940: an expired login is no choice", () => {
     expect(out.hint).toContain(`${said}; extension_auth_login (action: login, project: '<workspace>/<project>') signs in again to the one the person names.`);
     for (const slug of expired) expect(out.hint).not.toContain(slug);
     expect(lane.sentAnything()).toBe(false);
+  });
+
+  it("ledger 1914: never offers, counts or settles on an alias whose login is gone", async () => {
+    stored([{ slug: "widget", movedTo: "gone" }, { slug: "widget", workspace: "acme" }, { slug: "leon" }], "leon");
+
+    const unnamed = await call("extension_builds", { limit: 3, api: API });
+
+    expect(unnamed.error.code).toBe("E_PROJECT_AMBIGUOUS");
+    expect(unnamed.value.logins).toEqual(["acme/widget", "cezaraugusto/leon"]);
+    expect(JSON.stringify(unnamed)).not.toContain("cezaraugusto/widget");
+
+    const named = await call("extension_builds", { limit: 3, project: "widget", api: API });
+
+    expect(named.error?.code).toBeUndefined();
+    expect(named.value.answeredFor).toBe("acme/widget");
+    expect(lane.exchanged()).toEqual(["Bearer widget.sig"]);
   });
 
   it("says the login expired, never ambiguity or no login, when every stored login has expired", async () => {
