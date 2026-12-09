@@ -8,6 +8,7 @@ const cdp = vi.hoisted(() => ({
   targets: [] as Array<{ id: string; type: string; url: string; title: string; parentId?: string }>,
   evaluations: [] as string[],
   evalResult: undefined as unknown,
+  meta: {} as Record<string, unknown>,
 }));
 
 vi.mock("../lib/cdp", () => ({
@@ -30,7 +31,7 @@ vi.mock("../lib/cdp", () => ({
       return expr === "location.href" ? cdp.evalResult : {};
     }
     async getPageMeta() {
-      return {};
+      return cdp.meta;
     }
     getConsoleSummary() {
       return {};
@@ -168,21 +169,26 @@ describe("extension_inspect default target selection", () => {
     expect(gone.value.liveTargets.map((t: { targetId: string }) => t.targetId)).toEqual(["web", "panel"]);
   });
 
-  it("1825: reads a cross-site iframe listTargets lists by targetId, and still refuses the DevTools front end", async () => {
+  it("1825, 1827: reads a cross-site iframe by targetId under its document title, and refuses the DevTools front end naming only its own inputs", async () => {
     cdp.targets = [
       { id: "web", type: "page", url: "https://site.test/", title: "site" },
-      { id: "ad", type: "iframe", url: "https://ads.other.test/frame.html", title: "", parentId: "web" },
+      { id: "ad", type: "iframe", url: "https://ads.other.test/frame.html", title: "https://ads.other.test/frame.html", parentId: "web" },
       { id: "dt", type: "page", url: "devtools://devtools/bundled/devtools_app.html", title: "DevTools" },
     ];
 
+    cdp.meta = { title: "Ad slot" };
     const out = JSON.parse(await handler({ projectPath: "/p", browser: "chrome", targetId: "ad", include: ["summary", "meta", "console"] }));
+    cdp.meta = {};
 
     expect(out.ok).toBe(true);
     expect(out.value.target.id).toBe("ad");
+    expect(out.value.target.title).toBe("Ad slot");
     expect(out.warnings.join(" ")).toMatch(/targetId ad is a frame, not a tab: a cross-site frame inside https:\/\/site\.test\//);
 
     const front = JSON.parse(await handler({ projectPath: "/p", browser: "chrome", targetId: "dt", include: [] }));
 
     expect(front.status).toBe("devtools-front-end");
+    expect(front.hint).not.toContain("context");
+    expect(front.hint).toContain("panel.targetId extension_open answered as targetId");
   });
 });

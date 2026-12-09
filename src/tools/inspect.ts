@@ -312,6 +312,8 @@ async function inspect(args: InspectArgs): Promise<string> {
 
     if (include.has("meta")) {
       result.meta = await section("meta", () => cdp.getPageMeta(sessionId));
+      const documentTitle = (result.meta as { title?: unknown } | null)?.title;
+      if (byId?.type === "iframe" && typeof documentTitle === "string" && documentTitle) (result.target as { title?: string }).title = documentTitle;
     }
 
     if (include.has("dom_snapshot")) {

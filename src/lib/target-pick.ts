@@ -127,8 +127,12 @@ interface RawTargetLike {
  * extension_screenshot takes its targetId, for a picture. A reader handed
  * the devtoolsTargetId extension_open answered used to say "closed or never
  * belonged to this session" seconds before screenshot captured it, so it
- * now says the window is open, why it does not reach it, and what does.
+ * now says the window is open, why it does not reach it, and what does,
+ * naming only inputs the refusing tool takes: inspect has no context, so
+ * its hint names the panel's targetId alone (ledger 1827).
  */
+const READS_DEVTOOLS_BY_CONTEXT = new Set(["extension_eval", "extension_dom_snapshot", "extension_element"]);
+
 export function devtoolsFrontEndRefusal(command: string, targetId: string, raw: RawTargetLike[]): string | null {
   const front = raw.find((t) => String(t.id) === targetId && t.type === "page" && String(t.url ?? "").startsWith("devtools://"));
   if (!front) return null;
@@ -143,6 +147,8 @@ export function devtoolsFrontEndRefusal(command: string, targetId: string, raw: 
       message: `targetId ${targetId} is open: it is Chrome's own DevTools window (${String(front.url)}), the devtoolsTargetId extension_open answers. ${command} does not reach into it, because it is Chrome's DevTools interface, which can drive the browser it inspects, not a page of this session's extension; only extension_screenshot takes this targetId, for a picture.`,
     },
     value: { targetId, url: String(front.url), devtoolsFrontEnd: true },
-    hint: 'For the extension\'s DevTools panel pass context: "devtools" (or the panel.targetId extension_open answered); for its devtools page pass devtoolsPageTargetId. extension_screenshot {targetId} pictures the DevTools window.',
+    hint: READS_DEVTOOLS_BY_CONTEXT.has(command)
+      ? 'For the extension\'s DevTools panel pass context: "devtools" (or the panel.targetId extension_open answered as targetId); for its devtools page pass devtoolsPageTargetId as targetId. extension_screenshot {targetId} pictures the DevTools window.'
+      : "For the extension's DevTools panel pass the panel.targetId extension_open answered as targetId (extension_dom_snapshot {listTargets: true} lists it with a parentId); for its devtools page pass devtoolsPageTargetId as targetId. extension_screenshot {targetId} pictures the DevTools window.",
   });
 }

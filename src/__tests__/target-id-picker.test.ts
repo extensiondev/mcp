@@ -360,7 +360,7 @@ describe("extension_eval takes a targetId", () => {
   });
 });
 
-describe("1813: the readers name the DevTools front end as open and not theirs, never as closed", () => {
+describe("1813, 1827: the readers name the DevTools front end as open and not theirs, never as closed", () => {
   const FRONT = { id: "FRONT", type: "page", url: "devtools://devtools/bundled/devtools_app.html", title: "DevTools" };
 
   it("eval, dom_snapshot, inspect and element refuse the devtoolsTargetId as Chrome's own DevTools window and point at the panel and devtools page", async () => {
@@ -375,12 +375,22 @@ describe("1813: the readers name the DevTools front end as open and not theirs, 
       JSON.parse(await element.handler({ projectPath: dir, browser: "chrome", action: "text", selector: "body", targetId: "FRONT" })),
     ];
 
+    const schemas = Object.fromEntries([evalTool, domSnapshot, inspect, element, screenshot, open].map((tool) => [tool.schema.name, tool.schema]));
+    const takes = (name: string, input: string): boolean => input in (schemas[name]!.inputSchema.properties as Record<string, unknown>);
+
     for (const answer of answers) {
       expect(answer).toMatchObject({ ok: false, status: "devtools-front-end", error: { code: "E_COMMAND_UNSUPPORTED_FOR_TARGET" }, value: { targetId: "FRONT", devtoolsFrontEnd: true } });
       expect(answer.error.message).toContain("targetId FRONT is open: it is Chrome's own DevTools window");
       expect(answer.error.message).not.toContain("never belonged to this session");
-      expect(answer.hint).toContain('context: "devtools"');
-      expect(answer.hint).toContain("devtoolsPageTargetId");
+      expect(answer.hint).toContain("devtoolsPageTargetId as targetId");
+
+      const hint = String(answer.hint);
+      const named = [...hint.matchAll(/(extension_\w+) \{([^}]*)\}/g)].flatMap((m) => [...m[2]!.matchAll(/(?:^|,\s*)(\w+)/g)].map((i) => [m[1]!, i[1]!]));
+      const own = hint.replace(/extension_\w+ \{[^}]*\}/g, "");
+      named.push(...[...own.matchAll(/(\w+): "|\bas (\w+)/g)].map((m) => [answer.command, (m[1] ?? m[2])!]));
+
+      expect(named.filter(([tool]) => tool === answer.command).length, answer.command).toBeGreaterThan(0);
+      for (const [tool, input] of named) expect(takes(tool!, input!), `${answer.command} hint names ${tool} ${input}`).toBe(true);
     }
 
     expect(evaluations).toEqual([]);
