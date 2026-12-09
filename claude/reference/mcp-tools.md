@@ -248,7 +248,7 @@ Take a DOM snapshot of one open extension surface or targetId, or list what is o
 | `url` | string | no |  | content/page: the tab by url. |
 | `tabUrl` | string | no |  | The tab by url from the target list. |
 | `targetId` | string | no |  | Page targetId (extension_open, listTargets); wins over url. |
-| `listTargets` | boolean | no | `false` | List page targets and return. |
+| `listTargets` | boolean | no | `false` | List pages and out-of-process frames (parentId: their page) and return. A same-process frame has no targetId; capture its page. |
 | `listTabs` | boolean | no | `false` | List tabs with ids and return. |
 | `context` | "content" \| "page" \| "popup" \| "options" \| "side-panel" \| "devtools" \| "newtab" \| "history" \| "bookmarks" | no | `"content"` | A closed surface is opened first (opened: true). |
 | `include` | array of "summary" \| "html" \| "elements" | no | `["summary"]` | summary: counts. html: markup to maxBytes. elements: visible interactive elements with role, name, unique selector and state. |

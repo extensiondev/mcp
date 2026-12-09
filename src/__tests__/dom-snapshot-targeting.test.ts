@@ -479,9 +479,10 @@ describe("open popup validates against the manifest", () => {
 });
 
 describe("dom_snapshot description honesty about CDP", () => {
-  it("names the subpaths that need the debug port instead of claiming no CDP", () => {
+  it("names the subpaths that need the debug port instead of claiming no CDP, and 1824: that a same-process frame has no targetId", () => {
     const description = domSnapshot.schema.description;
     expect(description).toContain("listTargets");
     expect(description).toContain("debug port");
+    expect(domSnapshot.schema.inputSchema.properties.listTargets.description).toContain("A same-process frame has no targetId; capture its page.");
   });
 });

@@ -368,7 +368,7 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
     vi.restoreAllMocks();
   });
 
-  it("1823: cuts a panel with no pair out of a whole capture of its DevTools window with no clip, keeps the clip for a frame in a page, and refuses a frame with no holder without retry advice", async () => {
+  it("1823, 1824: cuts a panel with no pair out of a whole capture of its DevTools window with no clip, keeps the clip for a frame in a page listTargets names, and refuses a frame with no holder without retry advice", async () => {
     const EMBED = { id: "EMBED", type: "iframe", url: "https://www.youtube.com/embed/jobim", parentId: PAGE.id };
 
     chrome = await startFakeChrome([FRONT, PANEL, LOOSE, PAGE, EMBED, WORKER], (command) => {
@@ -385,8 +385,11 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
 
     session(chrome.port);
 
+    const listed = JSON.parse(await (await import("../tools/dom-snapshot")).handler({ projectPath: dir, listTargets: true, browser: "chrome" }));
+    expect([listed.value.targets.map((t: Record<string, string>) => [t.targetId, t.parentId ?? t.type, t.kind ?? null]), listed.warnings.filter((w: string) => w.startsWith("A parentId with no row is a DevTools window")).length]).toEqual([[["PANEL", "FRONT", null], ["LOOSE", "iframe", null], ["PAGE1", "page", null], ["EMBED", "PAGE1", null]], 1]);
+
     const panel = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: PANEL.id, path: "shots/panel.png" }));
-    const embed = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: EMBED.id, path: "shots/embed.png" }));
+    const embed = JSON.parse(await screenshot.handler({ projectPath: dir, targetId: listed.value.targets.find((t: { url: string }) => t.url === EMBED.url).targetId, path: "shots/embed.png" }));
 
     expect(panel).toMatchObject({ ok: true, value: { url: PANEL.url, width: 320, height: 240, capture: { windowTargetId: FRONT.id, clip: { x: 200, y: 30, width: 320, height: 240, whole: { width: 640, height: 480 }, at: { x: 200, y: 30 } } } } });
     expect(embed).toMatchObject({ ok: true, value: { url: EMBED.url, width: 320, height: 240 } });

@@ -33,6 +33,7 @@ import {
   rdpPortMissingHint,
 } from "../lib/cdp-port";
 import {
+  filterDocumentTargets,
   listDocumentTargets,
   listPageTargets,
   matchTargetsByUrl,
@@ -100,7 +101,7 @@ export const schema = {
         type: "boolean",
         default: false,
         description:
-          "List page targets and return.",
+          "List pages and out-of-process frames (parentId: their page) and return. A same-process frame has no targetId; capture its page.",
       },
       listTabs: {
         type: "boolean",
@@ -543,10 +544,23 @@ function isPopupDocument(url: string, popup: string | null): boolean {
   }
 }
 
+/* @invariant LISTTARGETS LISTS THE FRAMES A CAPTURE OR A READER TAKES BY
+ * targetId, NOT ONLY THE PAGES (ledger 1824). It read page targets only, so an
+ * out-of-process iframe (a cross-site frame, or the extension's DevTools
+ * panel and devtools page) had no listed handle although extension_screenshot,
+ * dom_snapshot, element and eval take its targetId. Frames are listed with
+ * parentId, the page that holds them. The DevTools window itself stays out,
+ * as every reader leaves it out (ledgers 1791, 1813); a frame it holds names
+ * it by parentId, and one short note says only extension_screenshot takes
+ * that id. A same-process frame has no target of its own, so none is made up.
+ */
+const DEVTOOLS_PARENT_NOTE =
+  "A parentId with no row is a DevTools window: only extension_screenshot takes it (extension_open surface \"devtools\" names it).";
+
 async function withSurfaceKinds(port: number, targets: PageTarget[], popup: string | null): Promise<Array<PageTarget & { kind?: SurfaceKind }>> {
   return Promise.all(
     targets.map(async (target) => {
-      if (!/^(chrome|moz)-extension:\/\//i.test(target.url)) return target;
+      if (target.type !== "page" || !/^(chrome|moz)-extension:\/\//i.test(target.url)) return target;
 
       const seen = await extensionPageKind(port, target.targetId, target.url);
       const kind: SurfaceKind = seen === "tab" ? (isPopupDocument(target.url, popup) ? "popup-tab" : "extension-tab") : seen;
@@ -638,15 +652,18 @@ async function snapshot(
     if ("error" in cdp) return cdp.error;
 
     try {
-      const targets = await withSurfaceKinds(cdp.port, await listPageTargets(cdp.port), surfaceDocument(args.projectPath, browser, "popup"));
+      const raw = await CDPClient.discoverTargets(cdp.port);
+      const targets = await withSurfaceKinds(cdp.port, filterDocumentTargets(raw), surfaceDocument(args.projectPath, browser, "popup"));
       const popupNote = targets.some((t) => t.kind === "popup-window") ? POPUP_WINDOW_NOTE : null;
+      const fronts = new Set(raw.filter((t) => t.type === "page" && String(t.url ?? "").startsWith("devtools://")).map((t) => String(t.id)));
+      const frontNote = targets.some((t) => t.parentId !== undefined && fronts.has(t.parentId)) ? DEVTOOLS_PARENT_NOTE : null;
 
       return envelope({
         ok: true,
         command: schema.name,
         status: "listed-targets",
         value: { browser, targets },
-        warnings: [TARGET_ID_NOTE, popupNote],
+        warnings: [TARGET_ID_NOTE, popupNote, frontNote],
       });
     } catch (e) {
       return envelope({

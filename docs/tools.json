@@ -1026,7 +1026,7 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "List page targets and return."
+          "description": "List pages and out-of-process frames (parentId: their page) and return. A same-process frame has no targetId; capture its page."
         },
         {
           "name": "listTabs",
