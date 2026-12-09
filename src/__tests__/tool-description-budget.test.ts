@@ -77,7 +77,7 @@ const CEILINGS: Record<string, number> = {
   extension_storage_read: 250,
   extension_storage_write: 260,
   extension_submit: 500,
-  extension_submit_check: 390,
+  extension_submit_check: 340,
   extension_approvals_request: 395,
   extension_submission_read: 200,
   extension_templates_read: 370,

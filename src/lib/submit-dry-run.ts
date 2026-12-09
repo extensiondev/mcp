@@ -15,7 +15,7 @@ import { LISTING_STORES, LISTING_TEXT_LIMITS, type ListingStore } from "./store-
 import { fallbackConnectUrl, workspaceStoreAccountsUrl } from "./store-connection";
 import { localListingOf } from "./store-listing-local";
 import { STORE_SETTINGS_STORES, isStoreSettingsStore, readStoreSettingsChange } from "./store-settings";
-import { ONE_STORE_ACTS, SUBMIT_READ_TOOL, namedStores, plainSetting, storesActLacks } from "./submit-action-safety";
+import { ONE_STORE_ACTS, SUBMIT_READ_TOOL, namedStores, plainSetting, readsListingVisibility, storesActLacks } from "./submit-action-safety";
 import { factOf } from "./submit-facts";
 import { clientProjectPathNote, noClientStoreMdNote, readSubmitFacts, type SubmitFactsArgs } from "./submit-facts-local";
 
@@ -26,12 +26,12 @@ const CHECK_COMMAND = "extension_submit_check";
 const LISTING_ACT = "sync-listing";
 const NOTHING_SENT = "Dry run: nothing was written, sent to extension.dev or a store, and no image was staged.";
 
-export const DRY_RUN_HELD_ACTIONS = ["sync-listing", "publish", "review", "cancel", "rollout", "release", "configure-store", "mint-signing"] as const;
+export const DRY_RUN_HELD_ACTIONS = ["sync-listing", "publish", "review", "cancel", "rollout", "release", "configure-store", "mint-signing", "listing-visibility"] as const;
 
 const HELD = new Set<string>(DRY_RUN_HELD_ACTIONS);
 
 export const SUBMIT_DRY_RUN_TEXT =
-  "Omitted: submit dry runs, other actions run. true sends nothing (sync-listing answers what it would write). false submits once approved and stops at the draft under the default modes.";
+  "Omitted: submit dry runs, other actions run. true sends nothing (sync-listing: what it would write). false submits once approved and stops at the draft under the default modes.";
 
 function imageRow(image: ListingImage): Args {
   return { name: image.source, width: image.width, height: image.height, bytes: image.size };
@@ -202,6 +202,7 @@ const NOT_CHECKED: Readonly<Record<string, readonly string[]>> = {
   "mint-signing": ["Safari turned on and connected for this project", "a bundle id saved on the project"],
   "configure-store": ["the settings saved now", "whether the saved mode makes this change ask an owner's approval"],
   "first-submission": ["the store turned on and connected for this project", "the first listing's rows"],
+  "listing-visibility": ["Firefox connected for this project", "a listed add-on on record to hide or show"],
 };
 
 interface HeldCheck {
@@ -387,7 +388,7 @@ export async function submitDryRunAnswer(command: string, args: Args, asking = f
 
   if (action === "connect") return heldConnect(command, args);
   if (action === "first-submission") return asking || command === CHECK_COMMAND ? heldAct(command, action, args) : null;
-  if (!HELD.has(action)) return null;
+  if (!HELD.has(action) || (readsListingVisibility(args) && !storesActLacks(action, args).length)) return null;
 
   return action === LISTING_ACT ? listingPreview(args) : heldAct(command, action, args);
 }

@@ -17,7 +17,7 @@ export const SUBMIT_CHECK_TOOL = "extension_submit_check";
 
 export const SUBMIT_READ_ACTIONS = ["preflight", "status"] as const;
 
-export const SUBMIT_SHIP_ACTIONS = ["publish", "review", "cancel", "rollout", "release", "sync-listing", "mint-signing"] as const;
+export const SUBMIT_SHIP_ACTIONS = ["publish", "review", "cancel", "rollout", "release", "sync-listing", "mint-signing", "listing-visibility"] as const;
 
 export const SUBMIT_SETTING_ACTIONS = ["configure-store"] as const;
 
@@ -31,10 +31,11 @@ export const SUBMIT_CONNECT_ACTIONS = ["connect", "first-submission"] as const;
  * another store is refused with the right one, and its link is never
  * switched to a store the call did not name.
  */
-export const ONE_STORE_ACTS: Readonly<Record<string, { store: "chrome" | "safari"; does: string }>> = Object.freeze({
+export const ONE_STORE_ACTS: Readonly<Record<string, { store: "chrome" | "safari" | "firefox"; does: string }>> = Object.freeze({
   release: { store: "safari", does: "puts an approved App Store version on sale" },
   rollout: { store: "chrome", does: "raises Chrome's staged rollout" },
   "mint-signing": { store: "safari", does: "registers the Safari bundle id and mints its certificates and profiles" },
+  "listing-visibility": { store: "firefox", does: "hides or shows a Firefox add-on's public listing" },
 });
 
 export function namedStores(args: Args): string[] {
@@ -87,7 +88,20 @@ const SHIPS = new Set<string>(SUBMIT_SHIP_ACTIONS);
 
 const READS = new Set<string>([...SUBMIT_READ_ACTIONS, ...SUBMIT_CONNECT_ACTIONS]);
 
+/* @invariant listing-visibility WITH NO hidden READS THE LAST CHANGE (ledger
+ * 1900). The call that names hidden as true or false changes what the public
+ * sees, so it ships and asks; the call that leaves it out only reads the
+ * platform's record of the last change, so --no-ship lets it through and no
+ * approval is asked for it.
+ */
+export const LISTING_VISIBILITY_ACTION = "listing-visibility";
+
+export function readsListingVisibility(args: Args): boolean {
+  return args.action === LISTING_VISIBILITY_ACTION && typeof args.hidden !== "boolean";
+}
+
 export function submitShips(args: Args): boolean {
+  if (readsListingVisibility(args)) return false;
   if (typeof args.action === "string" && SHIPS.has(args.action)) return true;
 
   return (args.action === undefined || args.action === "submit") && args.dryRun === false;
@@ -95,7 +109,7 @@ export function submitShips(args: Args): boolean {
 
 export function submitAsks(args: Args): boolean {
   const action = actionOf(args);
-  if (READS.has(action)) return false;
+  if (READS.has(action) || readsListingVisibility(args)) return false;
 
   return action !== "submit" || args.dryRun === false;
 }
@@ -104,7 +118,7 @@ const quoted = (actions: readonly string[]): string => actions.map((action) => `
 
 export const SUBMIT_READ_TOOL = "extension_submission_read";
 
-export const SUBMIT_WRITE_SAFETY = `An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved; submit with dryRun true rehearses; ${SUBMIT_READ_TOOL} answers ${quoted(SUBMIT_READ_ACTIONS)}.`;
+export const SUBMIT_WRITE_SAFETY = `An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved; ${SUBMIT_READ_TOOL} answers ${quoted(SUBMIT_READ_ACTIONS)}.`;
 
 export const SUBMIT_ACTION_SAFETY = `${quoted(SUBMIT_READ_ACTIONS)} and submit with dryRun true are read-only; submit with dryRun:false and no approvalId executes nothing until an owner approves that exact act on its approval page, as does the first call of any store act.`;
 

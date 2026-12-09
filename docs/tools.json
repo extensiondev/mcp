@@ -3088,7 +3088,7 @@
           "name": "buildSha",
           "type": "string",
           "required": false,
-          "description": "Commit sha of a completed platform build (extension_builds_read)."
+          "description": "Commit sha of a completed build (extension_builds_read)."
         },
         {
           "name": "version",
@@ -3106,7 +3106,7 @@
           "name": "detail",
           "type": "boolean | array",
           "required": false,
-          "description": "true, or [\"chrome\", \"safari.subtitle\"], answers those readiness rows in full."
+          "description": "true or [\"chrome\", \"safari.subtitle\"]: those readiness rows in full."
         },
         {
           "name": "api",
@@ -3131,10 +3131,10 @@
       "inputs": [
         {
           "name": "action",
-          "type": "\"submit\" | \"sync-listing\" | \"cancel\" | \"rollout\" | \"release\" | \"publish\" | \"review\" | \"configure-store\" | \"connect\" | \"first-submission\" | \"mint-signing\"",
+          "type": "\"submit\" | \"sync-listing\" | \"cancel\" | \"rollout\" | \"release\" | \"publish\" | \"review\" | \"configure-store\" | \"connect\" | \"first-submission\" | \"mint-signing\" | \"listing-visibility\"",
           "required": false,
           "default": "submit",
-          "description": "An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved; submit with dryRun true rehearses; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the platform the key. first-submission: a first listing in any store. mint-signing (Safari): register the bundle id, mint certificates and profiles."
+          "description": "An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): bundle id, certificates and profiles. listing-visibility: hidden."
         },
         {
           "name": "project",
@@ -3146,19 +3146,19 @@
           "name": "workspace",
           "type": "string",
           "required": false,
-          "description": "connect: a workspace, for its shared account."
+          "description": "connect: a workspace's shared account."
         },
         {
           "name": "browsers",
           "type": "array of \"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
           "required": false,
-          "description": "Stores; submit, publish and sync-listing take several under one approval."
+          "description": "Stores; submit, publish, sync-listing take several under one approval."
         },
         {
           "name": "buildSha",
           "type": "string",
           "required": false,
-          "description": "Commit sha of a completed platform build (extension_builds_read)."
+          "description": "Commit sha of a completed build (extension_builds_read)."
         },
         {
           "name": "version",
@@ -3170,19 +3170,19 @@
           "name": "dryRun",
           "type": "boolean",
           "required": false,
-          "description": "Omitted: submit dry runs, other actions run. true sends nothing (sync-listing answers what it would write). false submits once approved and stops at the draft under the default modes."
+          "description": "Omitted: submit dry runs, other actions run. true sends nothing (sync-listing: what it would write). false submits once approved and stops at the draft under the default modes."
         },
         {
           "name": "projectPath",
           "type": "string",
           "required": false,
-          "description": "Project root, for sync-listing; nothing local is uploaded."
+          "description": "sync-listing: project root; nothing local is uploaded."
         },
         {
           "name": "approvalId",
           "type": "string",
           "required": false,
-          "description": "Once approved, with the same arguments; a real submission needs a workspace owner's approval every time."
+          "description": "Once approved, same arguments; a real submission needs a workspace owner's approval every time."
         },
         {
           "name": "screenshots",
@@ -3200,7 +3200,7 @@
           "name": "detail",
           "type": "boolean | array",
           "required": false,
-          "description": "true, or [\"chrome\", \"safari.subtitle\"], answers those readiness rows in full."
+          "description": "true or [\"chrome\", \"safari.subtitle\"]: those readiness rows in full."
         },
         {
           "name": "api",
@@ -3230,13 +3230,19 @@
           "name": "buildNumber",
           "type": "integer",
           "required": false,
-          "description": "Safari publish or release: TestFlight build number (default newest)."
+          "description": "Safari publish, release: TestFlight build number (default newest)."
         },
         {
           "name": "deployPercentage",
           "type": "number",
           "required": false,
           "description": "rollout: new user share, 1 to 100, above current."
+        },
+        {
+          "name": "hidden",
+          "type": "boolean",
+          "required": false,
+          "description": "true hides Firefox's listing, false shows it, omitted reads."
         },
         {
           "name": "connectSession",
@@ -3254,7 +3260,7 @@
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval; status, connect, first-submission: 0; a guided connect: 180); hosted waits at most 45 and warns."
+          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval; connect, first-submission: 0; a guided connect: 180); hosted waits at most 45 and warns."
         }
       ]
     },

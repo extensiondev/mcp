@@ -196,7 +196,7 @@ export const TOOL_TWINS: ToolTwin[] = [
   },
   {
     name: "extension_submission_read",
-    drop: ["dryRun", "approvalId", "screenshots", "storeSettings", "buildNumber", "deployPercentage", "connectSession", "replace", "waitSeconds", "workspace", "useBuild", "store", "submissionId"],
+    drop: ["dryRun", "approvalId", "screenshots", "storeSettings", "buildNumber", "deployPercentage", "connectSession", "replace", "waitSeconds", "workspace", "useBuild", "store", "submissionId", "hidden"],
     of: "extension_submit",
     actions: ["preflight", "status", "dry-run"],
     rewrites: { "dry-run": { action: "submit", dryRun: true } },

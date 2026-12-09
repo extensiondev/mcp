@@ -435,6 +435,17 @@ describe("the options decide what ships before any client connects", () => {
   });
 });
 
+describe("1900: hiding or showing a Firefox listing changes what the public sees, so no-ship refuses it", () => {
+  it.each([true, false])("refuses listing-visibility with hidden %s as a store act, and names the flag", (hidden) => {
+    const refused = JSON.parse(String(disabledToolEnvelope("extension_submit", { action: "listing-visibility", store: "firefox", hidden }, { features: [...FEATURE_GROUPS], noShip: true })));
+
+    expect(refused).toMatchObject({ ok: false, error: { code: "E_TOOL_DISABLED" }, value: { noShip: true } });
+    expect(refused.error.message).toContain("this server runs with --no-ship, which turns off publishing, sharing and store acts");
+    expect(disabledToolEnvelope("extension_submit", { action: "listing-visibility", store: "firefox", hidden }, { features: [...FEATURE_GROUPS], noShip: false })).toBeNull();
+    expect(disabledToolEnvelope("extension_submit", { action: "listing-visibility", store: "firefox" }, { features: [...FEATURE_GROUPS], noShip: true })).toBeNull();
+  });
+});
+
 describe("1903: a no-ship server says its mode before the agent spends calls", () => {
   const noShip: ServerOptions = { features: [...FEATURE_GROUPS], noShip: true };
 

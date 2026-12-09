@@ -189,7 +189,7 @@ function submitPlan(call: TrackCall): TrackPlan {
 
   if (only && storesActLacks(action, call.args).length) return { track: { page: "submissions" } };
 
-  if (action === "rollout") return { track: { page: "store", target: { store: only } } };
+  if (action === "rollout" || action === "listing-visibility") return { track: { page: "store", target: { store: only } } };
 
   if (action === "release") {
     const submissionId = text(call.value.submissionId) || text(call.args.submissionId);

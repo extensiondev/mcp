@@ -1216,7 +1216,7 @@ describe("the forwarder", () => {
 
     writeCredentials({ version: 1, token: "disk-token", workspaceSlug: "acme", projectSlug: "web", expiresAt: 4102444800, api: WWW });
 
-    for (const [action, store, right] of [["release", "chrome", "safari"], ["release", "firefox", "safari"], ["rollout", "firefox", "chrome"], ["rollout", "safari", "chrome"], ["mint-signing", "chrome", "safari"], ["mint-signing", "firefox", "safari"], ["mint-signing", "edge", "safari"]] as const) {
+    for (const [action, store, right] of [["release", "chrome", "safari"], ["release", "firefox", "safari"], ["rollout", "firefox", "chrome"], ["rollout", "safari", "chrome"], ["mint-signing", "chrome", "safari"], ["mint-signing", "firefox", "safari"], ["mint-signing", "edge", "safari"], ["listing-visibility", "chrome", "firefox"], ["listing-visibility", "edge", "firefox"], ["listing-visibility", "safari", "firefox"]] as const) {
       const refused = await ask({ action, store });
 
       expect(refused, `${action} ${store}`).toMatchObject({ ok: false, status: "bad-request", value: { action, dryRun: true, written: false }, error: { code: "E_BAD_REQUEST", name: "SubmitInputError" } });
@@ -1224,6 +1224,10 @@ describe("the forwarder", () => {
       expect(refused.value.trackUrl, `${action} ${store}`).not.toContain(`/submissions/${right}`);
       expect(`${refused.hint} ${refused.error.message}`, `${action} ${store}`).not.toContain("extension_approvals_request");
     }
+
+    const hide = await ask({ action: "listing-visibility", store: "firefox", hidden: true });
+    expect(hide).toMatchObject({ ok: true, status: "dry-run-held", value: { action: "listing-visibility", written: false, checked: ["listing-visibility takes store firefox"], notChecked: ["Firefox connected for this project", "a listed add-on on record to hide or show"], wouldSend: { store: "firefox", hidden: true } } });
+    expect(hide.value.trackUrl).toContain("/submissions/firefox");
 
     const bare = await ask({ action: "configure-store", store: "safari" });
     const storeless = await ask({ action: "configure-store", storeSettings: { enabled: true } });

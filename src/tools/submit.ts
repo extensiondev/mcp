@@ -35,14 +35,15 @@ export const schema = {
           "connect",
           "first-submission",
           "mint-signing",
+          "listing-visibility",
         ],
         default: "submit",
-        description: `${SUBMIT_WRITE_SAFETY} submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the platform the key. first-submission: a first listing in any store. mint-signing (Safari): register the bundle id, mint certificates and profiles.`,
+        description: `${SUBMIT_WRITE_SAFETY} submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): bundle id, certificates and profiles. listing-visibility: hidden.`,
       },
       project: PROJECT_TOKEN_INPUT,
       workspace: {
         type: "string",
-        description: "connect: a workspace, for its shared account.",
+        description: "connect: a workspace's shared account.",
       },
       browsers: {
         type: "array",
@@ -50,11 +51,11 @@ export const schema = {
           type: "string",
           enum: ["chrome", "firefox", "edge", "safari"],
         },
-        description: "Stores; submit, publish and sync-listing take several under one approval.",
+        description: "Stores; submit, publish, sync-listing take several under one approval.",
       },
       buildSha: {
         type: "string",
-        description: "Commit sha of a completed platform build (extension_builds_read).",
+        description: "Commit sha of a completed build (extension_builds_read).",
       },
       version: {
         type: "string",
@@ -66,11 +67,11 @@ export const schema = {
       },
       projectPath: {
         type: "string",
-        description: "Project root, for sync-listing; nothing local is uploaded.",
+        description: "sync-listing: project root; nothing local is uploaded.",
       },
       approvalId: {
         type: "string",
-        description: "Once approved, with the same arguments; a real submission needs a workspace owner's approval every time.",
+        description: "Once approved, same arguments; a real submission needs a workspace owner's approval every time.",
       },
       screenshots: {
         type: "array",
@@ -88,7 +89,7 @@ export const schema = {
         items: {
           type: "string",
         },
-        description: "true, or [\"chrome\", \"safari.subtitle\"], answers those readiness rows in full.",
+        description: "true or [\"chrome\", \"safari.subtitle\"]: those readiness rows in full.",
       },
       api: API_BASE,
       store: {
@@ -115,27 +116,27 @@ export const schema = {
           releaseChannel: {
             type: "string",
             enum: ["listed", "unlisted"],
-            description: "Firefox Add-ons channel.",
+            description: "Firefox channel.",
           },
           chromeItemId: {
             type: "string",
-            description: "The 32-letter item id.",
+            description: "32-letter item id.",
           },
           publisherId: {
             type: "string",
-            description: "Chrome: the publisher id after /devconsole/.",
+            description: "Chrome: publisher id after /devconsole/.",
           },
           edgeProductId: {
             type: "string",
-            description: "The Partner Center Product ID.",
+            description: "Partner Center Product ID.",
           },
           firefoxAddonGuid: {
             type: "string",
-            description: "The add-on GUID, never a slug.",
+            description: "Add-on GUID, never a slug.",
           },
           appStoreId: {
             type: "string",
-            description: "Safari: the app's Apple ID.",
+            description: "Safari: app's Apple ID.",
           },
           bundleId: {
             type: "string",
@@ -163,11 +164,15 @@ export const schema = {
       buildNumber: {
         type: "integer",
         minimum: 1,
-        description: "Safari publish or release: TestFlight build number (default newest).",
+        description: "Safari publish, release: TestFlight build number (default newest).",
       },
       deployPercentage: {
         type: "number",
         description: "rollout: new user share, 1 to 100, above current.",
+      },
+      hidden: {
+        type: "boolean",
+        description: "true hides Firefox's listing, false shows it, omitted reads.",
       },
       connectSession: {
         type: "string",
