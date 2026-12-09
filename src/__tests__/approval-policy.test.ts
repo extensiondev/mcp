@@ -20,6 +20,7 @@ const RULED_TABLE: Array<[keyof typeof APPROVAL_POLICY, "plain" | "approval" | "
   ["extension_store.publish", "approval"],
   ["extension_store.cancel", "approval"],
   ["extension_store.rollout", "approval"],
+  ["extension_store.listing_visibility", "approval"],
   ["extension_store.release", "approval"],
   ["extension_project.source", "approval"],
   ["extension_project.slug", "approval"],
