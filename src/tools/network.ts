@@ -98,6 +98,8 @@ function refusal(status: string, code: string, message: string, hint: string, va
   return envelope({ ok: false, command: schema.name, status, error: { code, message }, value, hint });
 }
 
+const CHROMIUM_RELAUNCH = "Run the same project with extension_dev on chrome, chromium or edge";
+
 function engineRefusal(browser: string, reading = false): string {
   const engine = isGeckoFamily(browser) ? "Firefox bridge" : "Safari bridge";
 
@@ -107,7 +109,7 @@ function engineRefusal(browser: string, reading = false): string {
     reading
       ? `The request recorder rides the Chrome DevTools Protocol's Network domain, and the engine's ${engine} does not carry it yet, so no request can be recorded on a session running ${browser}.`
       : `Network stubs ride the Chrome DevTools Protocol's Fetch domain, and the engine's ${engine} does not carry request interception yet, so no rule can be installed on a session running ${browser}.`,
-    "Run the same project with extension_dev on chrome, chromium or edge, then call this tool again; on this browser, read the real traffic in its own network panel.",
+    `${CHROMIUM_RELAUNCH}, then call this tool again; on this browser, read the real traffic in its own network panel.`,
     { browser },
   );
 }
@@ -211,7 +213,9 @@ export async function handler(args: {
       warnings: [session ? enableWarning(session) : null, session ? lostWarning(session) : null],
       hint: rules.length
         ? `${rules.length} rule(s) are live on the ${browser} session: ${rules.slice(0, 5).map(describeRule).join("; ")}. extension_network_read {action: "requests"} says which requests hit one; {action: "clear", ruleId} takes one down.`
-        : `No network stub is live on the ${browser} session, so every request reaches its real server. extension_network_stub {action: "add", url, status, json} installs one.`,
+        : isChromiumFamily(browser)
+          ? `No network stub is live on the ${browser} session, so every request reaches its real server. extension_network_stub {action: "add", url, status, json} installs one.`
+          : `No network stub is live on the ${browser} session, so every request reaches its real server. Stubs and the request recorder are refused on ${browser}. ${CHROMIUM_RELAUNCH} to use them.`,
     });
   }
 

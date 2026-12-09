@@ -353,6 +353,16 @@ describe("1555: extension_network_read records every request with no rule live",
     expect(frame.error.message).toContain("request recorder");
     expect(opened).toEqual([]);
   });
+
+  it("1866: list on Firefox names the Chromium relaunch, not the stub tool it refuses", async () => {
+    const frame = await call({ action: "list", browser: "firefox" });
+
+    expect(frame.status).toBe("rules-listed");
+    expect(frame.hint).not.toContain("extension_network_stub");
+    expect(frame.hint).toContain("refused on firefox");
+    expect(frame.hint).toContain("extension_dev on chrome, chromium or edge");
+    expect((await call({ action: "list" })).hint).toContain("extension_network_stub {action");
+  });
 });
 
 describe("1556: a rule can slow a request, pass it through, or fail it with no response", () => {
