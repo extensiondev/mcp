@@ -557,6 +557,21 @@ function isPopupDocument(url: string, popup: string | null): boolean {
 const DEVTOOLS_PARENT_NOTE =
   "A parentId with no row is a DevTools window: only extension_screenshot takes it (extension_open surface \"devtools\" names it).";
 
+/* @invariant A listTargets ROW CARRIES A TITLE ONLY WHEN IT IS ONE (ledger
+ * 1836). CDP lists an out-of-process frame, and any untitled document, with
+ * its url as its title, so an iframe row read "title: https://example.org/"
+ * while extension_inspect read "Example Domain" for the same targetId.
+ * Reading each frame's document.title costs a round trip per frame, so a
+ * title equal to the row's url is left out instead. */
+function titleUnlessUrl<T extends { url: string; title: string }>(row: T): T | Omit<T, "title"> {
+  if (row.title !== row.url) return row;
+
+  const untitled: Partial<T> = { ...row };
+  delete untitled.title;
+
+  return untitled as Omit<T, "title">;
+}
+
 async function withSurfaceKinds(port: number, targets: PageTarget[], popup: string | null): Promise<Array<PageTarget & { kind?: SurfaceKind }>> {
   return Promise.all(
     targets.map(async (target) => {
@@ -622,7 +637,7 @@ async function snapshot(
           value: {
             browser,
             transport: "rdp",
-            targets: tabs.map((t) => ({
+            targets: tabs.map((t) => titleUnlessUrl({
               targetId: geckoTargetId(t),
               actor: String(t.actor ?? ""),
               type: "tab",
@@ -662,7 +677,7 @@ async function snapshot(
         ok: true,
         command: schema.name,
         status: "listed-targets",
-        value: { browser, targets },
+        value: { browser, targets: targets.map(titleUnlessUrl) },
         warnings: [TARGET_ID_NOTE, popupNote, frontNote],
       });
     } catch (e) {

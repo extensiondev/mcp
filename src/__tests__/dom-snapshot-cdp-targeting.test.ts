@@ -86,7 +86,8 @@ afterEach(() => {
 });
 
 describe("dom_snapshot listTargets", () => {
-  it("returns page targets with targetId/url/title/type and never shells out", async () => {
+  it("returns page targets with targetId/url/title/type, a title only when it is not the url, and never shells out", async () => {
+    cdpTargets = [...cdpTargets, { id: "FR1", type: "iframe", url: "https://example.org/", title: "https://example.org/" }];
     const result = JSON.parse(await domSnapshot.handler({ projectPath: "/p", listTargets: true, browser: "chrome" }));
 
     expect(result.ok).toBe(true);
@@ -94,6 +95,7 @@ describe("dom_snapshot listTargets", () => {
     expect(result.value.targets).toEqual([
       { targetId: "AAA1", type: "page", url: "https://example.com/", title: "Example Domain" },
       { targetId: "BBB2", type: "page", url: "https://developer.chrome.com/docs", title: "Chrome Docs" },
+      { targetId: "FR1", type: "iframe", url: "https://example.org/" },
     ]);
 
     expect(calls).toHaveLength(0);
