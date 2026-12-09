@@ -198,7 +198,7 @@ function iconBesideManifest(projectPath: string, manifestFile: string): { icon: 
   const file = path.resolve(dir, declared.replace(/^\/+/, ""));
   if (!inside(dir, file)) return { missing: `the 128 px icon ${declared} is outside ${relDir}` };
 
-  const read = readImage(file, MAX_ICON_BYTES, path.relative(projectPath, file));
+  const read = readImage(file, MAX_ICON_BYTES, path.relative(projectPath, file).split(path.sep).join("/"));
   if (typeof read === "string") return { missing: read };
   if (read.width !== 128 || read.height !== 128) return { missing: `${read.source} is ${read.width}x${read.height}, not 128x128` };
 

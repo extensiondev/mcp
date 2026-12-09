@@ -86,7 +86,7 @@ export function localIcon(projectPath: string, store: ListingStore): LocalIcon {
 
   if ("icon" in dist) {
     if ("icon" in source && source.icon.sha256 !== dist.icon.sha256) {
-      const stale = { dist: dist.icon.source.split(path.sep).slice(0, 2).join("/"), source: source.icon.source };
+      const stale = { dist: dist.icon.source.split("/").slice(0, 2).join("/"), source: source.icon.source };
 
       return { missing: staleSentence(stale, null), stale };
     }
