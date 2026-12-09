@@ -23,17 +23,17 @@ export interface CaptureSize {
   deviceScaleFactor?: number;
 }
 
+export type Clip = { x: number; y: number; width: number; height: number; scale: 1 };
+
 export type CaptureOutcome =
-  | { ok: true; png: Buffer }
-  | { ok: false; message: string; timedOut?: boolean; tiled?: boolean };
+  | { ok: true; png: Buffer; clip?: Clip }
+  | { ok: false; message: string; timedOut?: boolean; tiled?: boolean; clip?: Clip };
 
 const TWO_FRAMES = "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))";
 
 async function nextFrames(cdp: CDPClient, sessionId: string): Promise<void> {
   await cdp.sendCommand("Runtime.evaluate", { expression: TWO_FRAMES, awaitPromise: true, returnByValue: true }, sessionId, 1_000).catch(() => undefined);
 }
-
-type Clip = { x: number; y: number; width: number; height: number; scale: 1 };
 
 async function frameClip(cdp: CDPClient, sessionId: string, frameId: string, timeoutMs: number): Promise<Clip | null> {
   const owner = (await cdp.sendCommand("DOM.getFrameOwner", { frameId }, sessionId, timeoutMs)) as { backendNodeId?: number } | undefined;
@@ -53,6 +53,42 @@ async function frameClip(cdp: CDPClient, sessionId: string, frameId: string, tim
   const height = Math.max(...ys) - y;
 
   return width > 0 && height > 0 ? { x, y, width, height, scale: 1 } : null;
+}
+
+export interface HolderRead {
+  values: unknown[];
+  scale: number | null;
+  clip: Clip | null;
+}
+
+export async function readHolder(port: number, targetId: string, read: { expressions: string[]; frameId?: string; boundMs: number }): Promise<HolderRead> {
+  const cdp = new CDPClient();
+  const held: HolderRead = { values: [], scale: null, clip: null };
+
+  try {
+    await cdp.connect(await CDPClient.discoverBrowserWsUrl(port));
+    const sessionId = await cdp.attachToTarget(targetId);
+
+    const evaluate = async (expression: string): Promise<unknown> => {
+      const answer = (await cdp.sendCommand("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, sessionId, read.boundMs).catch(() => undefined)) as
+        | { result?: { value?: unknown } }
+        | undefined;
+
+      return answer?.result?.value ?? null;
+    };
+
+    for (const expression of read.expressions) held.values.push(await evaluate(expression));
+
+    const ratio = await evaluate("devicePixelRatio");
+    held.scale = typeof ratio === "number" && ratio > 0 ? ratio : null;
+    held.clip = read.frameId ? await frameClip(cdp, sessionId, read.frameId, read.boundMs).catch(() => null) : null;
+  } catch {
+    return held;
+  } finally {
+    cdp.disconnect();
+  }
+
+  return held;
 }
 
 export function cdpErrorWords(message: string): string {
@@ -152,9 +188,11 @@ export async function captureCdpTarget(
   targetId: string,
   size: CaptureSize,
   timeoutMs: number,
-  frameId?: string,
+  area?: string | Clip,
 ): Promise<CaptureOutcome> {
   const cdp = new CDPClient();
+  const frameId = typeof area === "string" ? area : undefined;
+  let clip = typeof area === "object" ? area : undefined;
   let sessionId = "";
   let override: Record<string, unknown> | null = null;
   let answered = false;
@@ -182,8 +220,12 @@ export async function captureCdpTarget(
       await nextFrames(cdp, sessionId);
     }
 
-    const clip = frameId ? await frameClip(cdp, sessionId, frameId, timeoutMs) : undefined;
-    if (clip === null) return { ok: false, message: `the page that holds frame ${frameId} did not say where that frame sits, so there is no area to picture` };
+    if (frameId) {
+      const box = await frameClip(cdp, sessionId, frameId, timeoutMs);
+      if (box === null) return { ok: false, message: `the page that holds frame ${frameId} did not say where that frame sits, so there is no area to picture` };
+
+      clip = box;
+    }
 
     let data = await shoot(cdp, sessionId, timeoutMs, clip);
 
@@ -204,11 +246,11 @@ export async function captureCdpTarget(
       }
     }
 
-    return { ok: true, png: Buffer.from(data, "base64") };
+    return { ok: true, png: Buffer.from(data, "base64"), ...(clip ? { clip } : {}) };
   } catch (error) {
     const message = cdpErrorWords(errorText(error));
 
-    return { ok: false, message, ...(/timed out/i.test(message) ? { timedOut: true } : {}) };
+    return { ok: false, message, ...(/timed out/i.test(message) ? { timedOut: true } : {}), ...(clip ? { clip } : {}) };
   } finally {
     if (override) {
       if (!answered) await cdp.sendCommand("Emulation.setDeviceMetricsOverride", override, sessionId, 2_000).catch(() => {});

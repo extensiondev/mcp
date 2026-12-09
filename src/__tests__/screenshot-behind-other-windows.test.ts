@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { outcomeClock } from "../lib/outcome-clock";
 import { readyContractPath } from "../lib/session-paths";
 import { readyContract } from "./fixtures/engine-answers";
-import { HANG, onlyFakeChromeFetch, startFakeChrome, type FakeChrome, type FakeCommand } from "./fixtures/fake-chrome";
+import { HANG, onlyFakeChromeFetch, startFakeChrome, type FakeAnswer, type FakeChrome, type FakeCommand } from "./fixtures/fake-chrome";
 import { solidPng } from "./fixtures/png";
 
 const screenshot = await import("../tools/screenshot");
@@ -363,6 +363,11 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
   const PANEL = { id: "PANEL", type: "iframe", url: `chrome-extension://${EXTENSION_ID}/panel/index.html`, parentId: "FRONT" };
   const LOOSE = { id: "LOOSE", type: "iframe", url: `chrome-extension://${EXTENSION_ID}/loose.html` };
 
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
   it("clips the window to the panel's box, captures the window by its own targetId, and refuses a frame with no holder without retry advice", async () => {
     chrome = await startFakeChrome([FRONT, PANEL, LOOSE, WORKER], (command) => {
       if (command.method === "DOM.getFrameOwner") return { backendNodeId: 33 };
@@ -397,11 +402,16 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
     expect(loose.hint).not.toMatch(/then retry/);
   });
 
-  const devtoolsSession = async (answerCapture: (attempt: number) => Record<string, unknown> | typeof HANG): Promise<{ dock: (side: string) => void }> => {
+  const devtoolsSession = async (
+    answerCapture: (attempt: number) => FakeAnswer | Promise<FakeAnswer>,
+    answerFirst: (command: FakeCommand) => FakeAnswer | Promise<FakeAnswer> = () => undefined,
+  ): Promise<{ dock: (side: string) => void }> => {
     let dock = "right";
     let attempts = 0;
 
-    chrome = await startFakeChrome([FRONT, PANEL, WORKER], (command) => {
+    chrome = await startFakeChrome([FRONT, PANEL, WORKER], async (command) => {
+      const first = await answerFirst(command);
+      if (first !== undefined) return first;
       if (command.method === "Browser.getWindowForTarget") return { windowId: WINDOW_ID, bounds: { windowState: "normal" } };
       if (command.method === "DOM.getFrameOwner") return { backendNodeId: 33 };
       if (command.method === "DOM.getBoxModel") return { model: { content: [200, 30, 520, 30, 520, 270, 200, 270] } };
@@ -469,9 +479,33 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
 
       expect(shot.answer).toMatchObject({ ok: true, status: "captured", value: { width: 320, height: 240, capture: { dockSide: "right", steps: [{ step: "capture", outcome: "timed-out" }, { step: "capture-again", outcome: "captured" }] } } });
       expect(shot.answer.value.capture.steps[0].ms).toBeGreaterThanOrEqual(4_000);
+      expect(shot.answer.value.capture.clip).toEqual({ x: 200, y: 30, width: 320, height: 240, scale: 1, image: { width: 320, height: 240 } });
+      expect(shot.answer.warnings.join(" ")).not.toContain("shows only part of the panel");
     } finally {
       vi.useRealTimers();
       vi.mocked(outcomeClock.now).mockRestore();
     }
+  });
+
+  it("1815: both steps clip the box read once, and a picture that is not that box is answered with a partial warning", async () => {
+    let boxReads = 0;
+
+    const shifted = (command: FakeCommand): FakeAnswer => {
+      if (command.method === "Runtime.evaluate" && command.params.expression === "devicePixelRatio") return { result: { type: "number", value: 2 } };
+      if (command.method !== "DOM.getBoxModel") return undefined;
+
+      boxReads += 1;
+
+      return { model: { content: boxReads === 1 ? [0, 27, 554, 27, 554, 762, 0, 762] : [151, 54, 705, 54, 705, 789, 151, 789] } };
+    };
+
+    await devtoolsSession((attempt) => (attempt === 1 ? HANG : { data: solidPng(806, 1416).toString("base64") }), shifted);
+    const shot = await timed({ targetId: PANEL.id, timeout: 20_000 });
+    const box = { x: 0, y: 27, width: 554, height: 735, scale: 1 };
+
+    expect(chrome!.commands.filter((c) => c.method === "Page.captureScreenshot").map((c) => c.params.clip)).toEqual([box, box]);
+    expect(shot.answer).toMatchObject({ ok: true, status: "captured", value: { width: 806, height: 1416, capture: { steps: [{ step: "capture", outcome: "timed-out" }, { step: "capture-again", outcome: "captured" }] } } });
+    expect(shot.answer.value.capture.clip).toEqual({ ...box, scale: 2, image: { width: 806, height: 1416 }, partial: true });
+    expect(shot.answer.warnings[0]).toContain("This picture is 806 x 1416 pixels, but the panel's box (554 x 735 CSS pixels at x 0, y 27, scale 2) asks 1108 x 1470, so it shows only part of the panel");
   });
 });

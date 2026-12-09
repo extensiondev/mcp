@@ -54,10 +54,12 @@ import {
   captureCdpTarget,
   captureRdpTab,
   pngDimensions,
+  readHolder,
   resolveScreenshotPath,
   writeScreenshot,
   type CaptureOutcome,
   type CaptureSize,
+  type Clip,
 } from "../lib/capture";
 import { flattenPngAlpha, pngHeader } from "../lib/png-flat";
 import { attachAnswerImage, tooLargeToInlineSentence } from "../lib/answer-images";
@@ -371,8 +373,9 @@ async function captureFrame(args: Args, browser: string, context: string, port: 
   if (!outcome.ok && !outcome.timedOut) return frameRefusal(target.url, `capturing it through the page that holds it (targetId ${target.parentId}) failed: ${outcome.message}`, measured);
 
   const holder = context === "devtools" ? `the DevTools front end window (devtools://) that holds it, targetId ${target.parentId}` : `the page that holds it (targetId ${target.parentId})`;
+  const partial = shot?.capture.clip?.partial ? partialClipSentence(shot.capture.clip) : null;
 
-  return captured(args, browser, context, outcome, target.url, "cdp", [warning, `${target.url} is a frame, so this is the area it fills in ${holder}, as the person sees it there.`], target.targetId, undefined, undefined, null, null, measured);
+  return captured(args, browser, context, outcome, target.url, "cdp", [partial, warning, `${target.url} is a frame, so this is the area it fills in ${holder}, as the person sees it there.`], target.targetId, undefined, undefined, null, null, measured);
 }
 
 const DEVTOOLS_CAPTURE_BUDGET_MS = 8_000;
@@ -388,10 +391,21 @@ interface CaptureStep {
   outcome: "captured" | "timed-out" | "failed";
 }
 
+interface CaptureClip {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  scale: number;
+  image: { width: number; height: number };
+  partial?: true;
+}
+
 interface DevtoolsCapture {
   dockSide: string | null;
   steps: CaptureStep[];
   totalMs: number;
+  clip?: CaptureClip;
 }
 
 interface DevtoolsShot {
@@ -408,6 +422,25 @@ async function dockSideOf(port: number, frontId: string): Promise<string | null>
 
 const stepOutcome = (outcome: CaptureOutcome): CaptureStep["outcome"] => (outcome.ok ? "captured" : outcome.timedOut ? "timed-out" : "failed");
 
+const HOLDER_READ_MS = 1_000;
+
+function clipAgainstImage(clip: Clip, scale: number | null, png: Buffer): CaptureClip | null {
+  const image = pngDimensions(png);
+  if (!image) return null;
+
+  const by = scale ?? image.width / clip.width;
+  const partial = Math.abs(image.width - clip.width * by) > 1 || Math.abs(image.height - clip.height * by) > 1;
+  const round = (n: number): number => Math.round(n * 100) / 100;
+
+  return { x: round(clip.x), y: round(clip.y), width: round(clip.width), height: round(clip.height), scale: round(by), image, ...(partial ? { partial: true as const } : {}) };
+}
+
+function partialClipSentence(clip: CaptureClip): string {
+  const asked = `${Math.round(clip.width * clip.scale)} x ${Math.round(clip.height * clip.scale)}`;
+
+  return `This picture is ${clip.image.width} x ${clip.image.height} pixels, but the panel's box (${clip.width} x ${clip.height} CSS pixels at x ${clip.x}, y ${clip.y}, scale ${clip.scale}) asks ${asked}, so it shows only part of the panel, possibly shifted: a heading or list missing from it is missing from the picture, not from the panel. value.capture.clip records both sizes; calling extension_screenshot again may picture the whole panel.`;
+}
+
 /* @invariant A DEVTOOLS CAPTURE IS A MEASURED LADDER INSIDE ONE BUDGET, NEVER
  * THE BLANK-TAB RESCUE, AND EVERY ANSWER CARRIES ITS MEASUREMENTS (ledgers
  * 1804, 1812). Showing a blank tab would hide a docked DevTools with its
@@ -423,26 +456,37 @@ const stepOutcome = (outcome: CaptureOutcome): CaptureStep["outcome"] => (outcom
  * never takes the person's focus. The package has no capture mode other
  * than fromSurface: true, so there is no third step. value.capture names the
  * dock side, each step's measured duration and outcome, and the total.
+ * A panel's rectangle is read once, before the tries, on its own connection,
+ * and both steps clip that same rectangle (ledger 1815: a second step that
+ * read the box again answered a cropped, shifted panel as captured).
+ * value.capture.clip names the rectangle asked and the image size got, and
+ * an image that is not the rectangle at the scale read is answered with a
+ * warning that the picture is partial, never as a plain capture.
  */
 async function captureDevtools(port: number, frontId: string, size: CaptureSize, args: Args, timeoutMs: number, frameId?: string): Promise<DevtoolsShot> {
   const budgetMs = args.timeout === undefined ? Math.min(timeoutMs, DEVTOOLS_CAPTURE_BUDGET_MS) : timeoutMs;
   const started = outcomeClock.now();
   const dockSide = dockSideOf(port, frontId);
+  const held = await readHolder(port, frontId, { expressions: [], frameId, boundMs: Math.min(budgetMs, HOLDER_READ_MS) });
   const steps: CaptureStep[] = [];
+  let area: string | Clip | undefined = held.clip ?? frameId;
 
   const attempt = async (step: CaptureStepName, boundMs: number): Promise<CaptureOutcome> => {
     const at = outcomeClock.now();
-    const outcome = await captureCdpTarget(port, frontId, size, boundMs, frameId);
+    const outcome = await captureCdpTarget(port, frontId, size, boundMs, area);
     steps.push({ step, ms: outcomeClock.now() - at, outcome: stepOutcome(outcome) });
+    if (outcome.clip) area = outcome.clip;
 
     return outcome;
   };
 
-  let outcome = await attempt("capture", Math.min(budgetMs, FIRST_CAPTURE_MS));
+  const firstMs = Math.max(0, Math.min(FIRST_CAPTURE_MS, budgetMs - (outcomeClock.now() - started)));
+  let outcome = await attempt("capture", firstMs);
   const restMs = budgetMs - (outcomeClock.now() - started);
   if (!outcome.ok && outcome.timedOut && restMs > 0) outcome = await attempt("capture-again", restMs);
 
-  const capture = { dockSide: await dockSide, steps, totalMs: outcomeClock.now() - started };
+  const clip = outcome.ok && outcome.clip ? clipAgainstImage(outcome.clip, held.scale, outcome.png) : null;
+  const capture = { dockSide: await dockSide, steps, totalMs: outcomeClock.now() - started, ...(clip ? { clip } : {}) };
 
   return { outcome, capture, unanswered: !outcome.ok && outcome.timedOut === true };
 }
