@@ -111,11 +111,13 @@ describe("no test reads or writes the login store of the person running it (ledg
   });
 
   it("resolves the store under this run's temp folder and guards the folder it resolves to at home", () => {
-    expect(credentialsPath()).toBe(path.join(process.env.XDG_CONFIG_HOME!, "extension-dev", "auth.json"));
-    expect(path.basename(process.env.XDG_CONFIG_HOME!)).toMatch(/^mcp-test-config-/);
-    expect(path.relative(os.homedir(), credentialsPath())).toMatch(/^\.\./);
-    expect(guardedStoreFolders()).toContain(path.join(os.homedir(), ".config", "extension-dev"));
-    expect(guardedStoreFolders().some((dir) => credentialsPath().startsWith(dir))).toBe(false);
+    const redirected = String(process.platform === "win32" ? process.env.APPDATA : process.env.XDG_CONFIG_HOME);
+    const store = credentialsPath();
+
+    expect(store).toBe(path.join(redirected, "extension-dev", "auth.json"));
+    expect(path.basename(redirected)).toMatch(/^mcp-test-(config|appdata)-/);
+    expect(guardedStoreFolders()).toContain(path.resolve(os.homedir(), ".config", "extension-dev"));
+    expect(guardedStoreFolders().filter((dir) => store === dir || store.startsWith(`${dir}${path.sep}`))).toEqual([]);
   });
 
   it("refuses a read, a write, a rename, a folder and an open under a guarded folder, and remembers each", async () => {

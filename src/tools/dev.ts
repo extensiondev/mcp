@@ -55,7 +55,6 @@ import { handler as waitHandler } from "./wait";
 import { handler as logsHandler } from "./logs";
 import {
   LAUNCH_FLAG_SCHEMA,
-  declaresDebugger,
   headlessHint,
   headlessLaunch,
   hiddenBrowserUi,
@@ -64,6 +63,7 @@ import {
   type LaunchFlagArgs,
 } from "../lib/launch-flags";
 import { geckoSocketLaunch } from "../lib/gecko-socket-process";
+import { declaresDebugger } from "../lib/project-manifest";
 import { firefoxConfigFact } from "../lib/firefox-config-prefs";
 import {
   SAFARI_DEV_OPTION_SCHEMA,

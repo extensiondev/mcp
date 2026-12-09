@@ -148,3 +148,12 @@ export function declaredOptional(manifest: Record<string, unknown>): PermissionS
     origins: [...new Set([...optional.filter(isPattern), ...hosts.filter(isPattern)])],
   };
 }
+
+/* @invariant The engine passes --silent-debugger-extension-api to every headed Chromium launch, and the bar it hides comes
+ * only from an extension holding chrome.debugger.attach, never from this server's own debug port, so the hint names it
+ * only when the manifest declares debugger; an unread manifest leaves it out (ledgers 536, 1906). */
+export function declaresDebugger(projectPath: string, browser: string): boolean {
+  const manifest = readBuiltManifest(projectPath, browser)?.manifest;
+
+  return Boolean(manifest) && [...strings(manifest?.permissions), ...strings(manifest?.optional_permissions)].includes("debugger");
+}
