@@ -221,7 +221,7 @@ describe("extension_open surface devtools opens the real DevTools and shows the 
     const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "devtools" }));
 
     expect(result.value).toMatchObject({ devtoolsTargetId: "dt", devtoolsPageTargetId: "dtpage", panel: { targetId: "panel" } });
-    expect(result.hint).toContain("devtoolsTargetId dt is the DevTools front end window (devtools://), not the extension's; devtoolsPageTargetId dtpage is the extension's devtools page (devtools/index.html); panel.targetId panel is the panel.");
+    expect(result.hint).toContain("devtoolsTargetId dt is the DevTools front end window (devtools://), not the extension's, and only extension_screenshot takes it; devtoolsPageTargetId dtpage is the extension's devtools page (devtools/index.html); panel.targetId panel is the panel.");
   }, 15_000);
 
   it("picks the panel by title and the inspected tab by url", async () => {

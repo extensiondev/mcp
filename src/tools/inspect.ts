@@ -22,7 +22,7 @@ import {
 } from "../lib/session-browser";
 import { HTML_DEFAULT_MAX_BYTES, withHtmlCap, withinOneCap, withSnapshotCap } from "../lib/html-cap";
 import { inspectViaBridge } from "./inspect-gecko";
-import { identicalPickWarning, pickTarget, targetNotFound } from "../lib/target-pick";
+import { devtoolsFrontEndRefusal, identicalPickWarning, pickTarget, targetNotFound } from "../lib/target-pick";
 import { schema } from "./inspect-schema";
 
 export { schema };
@@ -144,7 +144,7 @@ async function inspect(args: InspectArgs): Promise<string> {
     const byId = args.targetId
       ? allTargets.find((t) => String(t.id) === args.targetId && (t.type === "page" || frameTargets.includes(t)) && !String(t.url ?? "").startsWith("devtools://"))
       : undefined;
-    if (args.targetId && !byId) return targetNotFound(schema.name, args.targetId, [...pageTargets, ...frameTargets].map(ref), { projectPath: args.projectPath, browser });
+    if (args.targetId && !byId) return devtoolsFrontEndRefusal(schema.name, args.targetId, allTargets) ?? targetNotFound(schema.name, args.targetId, [...pageTargets, ...frameTargets].map(ref), { projectPath: args.projectPath, browser });
 
     const holder = byId?.type === "iframe" ? allTargets.find((t) => String(t.id) === String((byId as { parentId?: unknown }).parentId ?? "")) : undefined;
     const frameNote = byId?.type === "iframe"

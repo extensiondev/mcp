@@ -111,3 +111,38 @@ export function targetNotFound(command: string, targetId: string, live: TargetRe
       : "Pass one of liveTargets as targetId, or pass url instead. extension_dom_snapshot with listTargets: true lists what is open.",
   });
 }
+
+interface RawTargetLike {
+  id?: unknown;
+  type?: unknown;
+  url?: unknown;
+}
+
+/* @invariant THE READERS NAME THE DEVTOOLS FRONT END AS OPEN AND NOT THEIRS,
+ * NEVER AS CLOSED (ledger 1813). eval, dom_snapshot, element_read,
+ * element_act and inspect leave the devtools:// window out of the targets
+ * they reach on purpose: it is Chrome's own DevTools interface, which can
+ * drive the browser it inspects, and every DevTools answer points at the
+ * extension's panel and devtools page, never at it (ledger 1791). Only
+ * extension_screenshot takes its targetId, for a picture. A reader handed
+ * the devtoolsTargetId extension_open answered used to say "closed or never
+ * belonged to this session" seconds before screenshot captured it, so it
+ * now says the window is open, why it does not reach it, and what does.
+ */
+export function devtoolsFrontEndRefusal(command: string, targetId: string, raw: RawTargetLike[]): string | null {
+  const front = raw.find((t) => String(t.id) === targetId && t.type === "page" && String(t.url ?? "").startsWith("devtools://"));
+  if (!front) return null;
+
+  return envelope({
+    ok: false,
+    command,
+    status: "devtools-front-end",
+    error: {
+      code: "E_COMMAND_UNSUPPORTED_FOR_TARGET",
+      name: "DevtoolsFrontEnd",
+      message: `targetId ${targetId} is open: it is Chrome's own DevTools window (${String(front.url)}), the devtoolsTargetId extension_open answers. ${command} does not reach into it, because it is Chrome's DevTools interface, which can drive the browser it inspects, not a page of this session's extension; only extension_screenshot takes this targetId, for a picture.`,
+    },
+    value: { targetId, url: String(front.url), devtoolsFrontEnd: true },
+    hint: 'For the extension\'s DevTools panel pass context: "devtools" (or the panel.targetId extension_open answered); for its devtools page pass devtoolsPageTargetId. extension_screenshot {targetId} pictures the DevTools window.',
+  });
+}

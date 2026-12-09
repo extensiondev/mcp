@@ -2604,7 +2604,7 @@ async function openDevToolsSurface(
 
   const panelUrl = outcome.panelTarget?.url ?? null;
   const devtoolsPage = devtoolsTargets(await CDPClient.discoverTargets(resolved.port).catch(() => []), extensionId, devtoolsPageUrl).devtoolsPage;
-  const labels = `devtoolsTargetId ${outcome.devtoolsTargetId} is the DevTools front end window (devtools://), not the extension's; devtoolsPageTargetId ${devtoolsPage?.targetId ?? "null (not listed)"} is the extension's devtools page (${doc})${outcome.panelTarget ? `; panel.targetId ${outcome.panelTarget.targetId} is the panel` : ""}.`;
+  const labels = `devtoolsTargetId ${outcome.devtoolsTargetId} is the DevTools front end window (devtools://), not the extension's, and only extension_screenshot takes it; devtoolsPageTargetId ${devtoolsPage?.targetId ?? "null (not listed)"} is the extension's devtools page (${doc})${outcome.panelTarget ? `; panel.targetId ${outcome.panelTarget.targetId} is the panel` : ""}.`;
 
   return envelope({
     ok: true,

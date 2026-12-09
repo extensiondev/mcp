@@ -17,7 +17,9 @@ import {
   pickTarget,
   targetNotFound,
   type TargetRef,
+  devtoolsFrontEndRefusal,
 } from "../lib/target-pick";
+import { CDPClient } from "../lib/cdp";
 import { devtoolsPageUrlOf, resolveExtensionId, surfaceDocument, SURFACE_MANIFEST_KEYS } from "./open";
 
 const COMMAND = "extension_element";
@@ -51,7 +53,7 @@ async function pickByTargetId(port: number, args: TargetArgs, browser: string, t
   }
 
   const found = live.find((t) => t.targetId === targetId);
-  if (!found) return targetNotFound(COMMAND, targetId, live.map(pageRef), { projectPath: args.projectPath, browser });
+  if (!found) return devtoolsFrontEndRefusal(COMMAND, targetId, await CDPClient.discoverTargets(port).catch(() => [])) ?? targetNotFound(COMMAND, targetId, live.map(pageRef), { projectPath: args.projectPath, browser });
 
   const target = pageRef(found);
   const pair = found.type === "iframe" ? await panelPairOf(port, targetId, () => devtoolsPageUrlOf(args.projectPath, browser)) : null;

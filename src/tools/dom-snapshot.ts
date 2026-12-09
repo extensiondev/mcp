@@ -49,7 +49,9 @@ import {
   pickTarget,
   TARGET_ID_PROPERTY,
   targetNotFound,
+  devtoolsFrontEndRefusal,
 } from "../lib/target-pick";
+import { CDPClient } from "../lib/cdp";
 import { rdpEvaluateInTab, rdpListTabs, type RdpTab } from "../lib/rdp";
 import {
   EXTENSION_PAGE_CONTEXTS,
@@ -437,7 +439,7 @@ async function snapshotByTargetId(
   }
 
   const target = targets.find((t) => t.targetId === targetId);
-  if (!target) return targetNotFound(schema.name, targetId, targets.map((t) => ({ targetId: t.targetId, url: t.url })), { projectPath: args.projectPath, browser });
+  if (!target) return devtoolsFrontEndRefusal(schema.name, targetId, await CDPClient.discoverTargets(cdp.port).catch(() => [])) ?? targetNotFound(schema.name, targetId, targets.map((t) => ({ targetId: t.targetId, url: t.url })), { projectPath: args.projectPath, browser });
 
   const pair = !context && target.type === "iframe" ? await panelPairOf(cdp.port, targetId, () => devtoolsPageUrlOf(args.projectPath, browser)) : null;
   const outcome = await evaluateOnExtensionPage(cdp.port, targetId, expression, args.timeout);

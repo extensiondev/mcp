@@ -89,6 +89,7 @@ import {
   TARGET_ID_PROPERTY,
   targetNotFound,
   type TargetRef,
+  devtoolsFrontEndRefusal,
 } from "../lib/target-pick";
 import {
   activeTabWithoutClick,
@@ -1672,7 +1673,7 @@ async function evaluateByTargetId(
   if ("unreadable" in live) return targetsUnreadable(live.unreadable);
 
   const target = live.find((t) => t.targetId === targetId);
-  if (!target) return targetNotFound(schema.name, targetId, live, { projectPath: args.projectPath, browser });
+  if (!target) return devtoolsFrontEndRefusal(schema.name, targetId, await CDPClient.discoverTargets(resolved.port).catch(() => [])) ?? targetNotFound(schema.name, targetId, live, { projectPath: args.projectPath, browser });
 
   let outcome = await evaluateOnExtensionPage(resolved.port, targetId, args.expression, args.timeout);
   let navigatedTo: string | null = null;

@@ -360,6 +360,34 @@ describe("extension_eval takes a targetId", () => {
   });
 });
 
+describe("1813: the readers name the DevTools front end as open and not theirs, never as closed", () => {
+  const FRONT = { id: "FRONT", type: "page", url: "devtools://devtools/bundled/devtools_app.html", title: "DevTools" };
+
+  it("eval, dom_snapshot, inspect and element refuse the devtoolsTargetId as Chrome's own DevTools window and point at the panel and devtools page", async () => {
+    cdpTargets = [page("RECENT"), FRONT];
+    const dir = project("chrome");
+    const element = await import("../tools/element");
+
+    const answers = [
+      JSON.parse(await evalTool.handler({ projectPath: dir, browser: "chrome", targetId: "FRONT", expression: "location.href" })),
+      JSON.parse(await domSnapshot.handler({ projectPath: dir, browser: "chrome", targetId: "FRONT" })),
+      JSON.parse(await inspect.handler({ projectPath: dir, browser: "chrome", targetId: "FRONT" })),
+      JSON.parse(await element.handler({ projectPath: dir, browser: "chrome", action: "text", selector: "body", targetId: "FRONT" })),
+    ];
+
+    for (const answer of answers) {
+      expect(answer).toMatchObject({ ok: false, status: "devtools-front-end", error: { code: "E_COMMAND_UNSUPPORTED_FOR_TARGET" }, value: { targetId: "FRONT", devtoolsFrontEnd: true } });
+      expect(answer.error.message).toContain("targetId FRONT is open: it is Chrome's own DevTools window");
+      expect(answer.error.message).not.toContain("never belonged to this session");
+      expect(answer.hint).toContain('context: "devtools"');
+      expect(answer.hint).toContain("devtoolsPageTargetId");
+    }
+
+    expect(evaluations).toEqual([]);
+    expect(attached).toEqual([]);
+  });
+});
+
 describe("every tool that takes targetId says so and where to get it", () => {
   it("lists targetId in the four readers' schemas and points extension_open's answer at them", () => {
     for (const tool of [screenshot, domSnapshot, inspect, evalTool]) {
