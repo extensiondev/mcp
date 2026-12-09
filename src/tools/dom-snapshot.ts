@@ -87,6 +87,7 @@ const RDP_ACTOR_NOTE =
   "Target a tab with `targetId` (its browserId, listed as targetId), `tabUrl` (URL substring) or `url`; if you need a numeric tab id, call extension_dom_snapshot with listTabs: true.";
 
 const READ_LESS = 'call extension_dom_snapshot with include: ["elements"] for the interactive elements with a selector each, then extension_element_read with action: "text" and one selector';
+const READ_LESS_OFF_CHROMIUM = 'pass a smaller maxBytes, or include: ["summary"] alone for the counts';
 
 export const schema = {
   name: "extension_dom_snapshot",
@@ -595,7 +596,9 @@ async function withSurfaceKinds(port: number, targets: PageTarget[], popup: stri
 }
 
 export async function handler(args: Parameters<typeof snapshot>[0]): Promise<string> {
-  return withHtmlCap(await readOpeningIfClosed(() => snapshot(args), surfaceOpening(schema.name, args)), args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, READ_LESS);
+  const readLess = isChromiumFamily(resolveSessionBrowser(args.projectPath, args.browser).browser) ? READ_LESS : READ_LESS_OFF_CHROMIUM;
+
+  return withHtmlCap(await readOpeningIfClosed(() => snapshot(args), surfaceOpening(schema.name, args)), args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, readLess);
 }
 
 async function snapshot(

@@ -221,6 +221,16 @@ describe("dom_snapshot of a page inside the extension on Gecko", () => {
     expect(warnings).not.toMatch(/once it is reachable|no open tab shows/);
   });
 
+  it.each(["firefox", "safari"])("names on %s only the reads that browser answers when the html is cut", async (browser) => {
+    respond = () => JSON.stringify({ ok: true, value: { context: "page", url: "https://example.com/", summary: { htmlLength: 4_000 }, html: "x".repeat(4_000) } });
+
+    const result = JSON.parse(await domSnapshot.handler({ projectPath: "/p", browser, url: "https://example.com/", context: "page", include: ["html"], maxBytes: 1_000 }));
+
+    expect(result.value.htmlTruncated).toBe(true);
+    expect(result.hint).toContain('To read less, pass a smaller maxBytes, or include: ["summary"] alone for the counts.');
+    expect(result.hint).not.toMatch(/extension_element_read|"elements"/);
+  });
+
   it("does not take the protocol on Chromium", async () => {
     respond = missingHostPermission;
     await domSnapshot.handler({
