@@ -288,15 +288,28 @@ export function repeatsAtWidth(png: Buffer, tileWidth: number): boolean {
   return image ? columnsRepeat(image, Math.round(tileWidth)) : false;
 }
 
-export function oneColor(png: Buffer): boolean | null {
-  const image = decodeRgb(png);
-  if (!image) return null;
-
-  const { rgb } = image;
-
+export function oneColorRgb(rgb: Buffer): boolean {
   for (let i = 3; i < rgb.length; i += 3) {
     if (rgb[i] !== rgb[0] || rgb[i + 1] !== rgb[1] || rgb[i + 2] !== rgb[2]) return false;
   }
 
   return true;
+}
+
+export function oneColor(png: Buffer): boolean | null {
+  const image = decodeRgb(png);
+
+  return image ? oneColorRgb(image.rgb) : null;
+}
+
+export function cropRgb(image: { width: number; rgb: Buffer }, area: { x: number; y: number; width: number; height: number }): Buffer {
+  const stride = area.width * 3;
+  const rgb = Buffer.alloc(stride * area.height);
+
+  for (let y = 0; y < area.height; y++) {
+    const from = ((area.y + y) * image.width + area.x) * 3;
+    image.rgb.copy(rgb, y * stride, from, from + stride);
+  }
+
+  return rgb;
 }

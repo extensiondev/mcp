@@ -364,6 +364,7 @@ describe("1771: context devtools is the extension's DevTools panel in every tool
       if (command.method === "Runtime.evaluate") return { result: { type: "object", value: String(command.params.expression).includes("var snap") ? { context: "page", readIn: command.sessionId } : { readIn: command.sessionId } } };
       if (command.method === "DOM.getFrameOwner") return { backendNodeId: 7 };
       if (command.method === "DOM.getBoxModel") return { model: { content: [0, 0, 320, 0, 320, 240, 0, 240] } };
+      if (command.method === "Page.getLayoutMetrics") return { cssVisualViewport: { clientWidth: 320, clientHeight: 240 } };
       if (command.method === "Page.captureScreenshot") return command.sessionId === "S-front" ? { data: solidPng(320, 240).toString("base64") } : { cdpError: "Command can only be executed on top-level targets" };
 
       return undefined;

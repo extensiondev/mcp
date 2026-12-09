@@ -60,8 +60,9 @@ import {
   type CaptureOutcome,
   type CaptureSize,
   type Clip,
+  type HolderRead,
 } from "../lib/capture";
-import { flattenPngAlpha, oneColor, pngHeader } from "../lib/png-flat";
+import { cropRgb, decodeRgb, encodeRgb, flattenPngAlpha, oneColor, oneColorRgb, pngHeader } from "../lib/png-flat";
 import { attachAnswerImage, tooLargeToInlineSentence } from "../lib/answer-images";
 import { provideSurfaceCapture } from "../lib/surface-capture";
 import { clearsStoreRow, STORE_SCREENSHOT_SPECS, storeSizeSentence } from "../lib/store-screenshot-sizes";
@@ -373,9 +374,10 @@ async function captureFrame(args: Args, browser: string, context: string, port: 
   if (!outcome.ok && !outcome.timedOut) return frameRefusal(target.url, `capturing it through the page that holds it (targetId ${target.parentId}) failed: ${outcome.message}`, measured);
 
   const partial = shot?.capture.clip?.partial ? partialClipSentence(shot.capture.clip, target.parentId) : null;
+  const whole = shot?.whole ? `${shot.whole}, so this picture is the whole DevTools window (targetId ${target.parentId}), not the panel alone.` : null;
   const frame = shot ? null : `${target.url} is a frame, so this is the area it fills in the page that holds it (targetId ${target.parentId}), as the person sees it there.`;
 
-  return captured(args, browser, context, outcome, target.url, "cdp", [...(shot ? retriedSentences(shot.capture) : []), partial, warning, frame], target.targetId, undefined, undefined, null, null, measured);
+  return captured(args, browser, context, outcome, target.url, "cdp", [...(shot ? retriedSentences(shot.capture) : []), partial, whole, warning, frame], target.targetId, undefined, undefined, null, null, measured);
 }
 
 const DEVTOOLS_CAPTURE_BUDGET_MS = 8_000;
@@ -397,8 +399,10 @@ interface CaptureClip {
   width: number;
   height: number;
   scale: number;
-  image: { width: number; height: number };
   zoom?: number;
+  whole: { width: number; height: number };
+  at: { x: number; y: number };
+  image: { width: number; height: number };
   partial?: true;
 }
 
@@ -417,6 +421,7 @@ interface DevtoolsShot {
   outcome: CaptureOutcome;
   capture: DevtoolsCapture;
   unanswered: boolean;
+  whole?: string;
 }
 
 const stepOutcome = (outcome: CaptureOutcome): CaptureStep["outcome"] => (outcome.ok ? "captured" : outcome.timedOut ? "timed-out" : "failed");
@@ -431,23 +436,39 @@ function inDips(box: Clip, zoom: number): Clip {
   return { x: box.x * zoom, y: box.y * zoom, width: box.width * zoom, height: box.height * zoom, scale: 1 };
 }
 
-function clipAgainstImage(clip: Clip, scale: number | null, png: Buffer, zoom: number | null): CaptureClip | null {
-  const image = pngDimensions(png);
-  if (!image) return null;
+const EDGE_SLACK = 0.01;
 
-  const by = scale ?? image.width / clip.width;
-  const partial = Math.abs(image.width - clip.width * by) > 1 || Math.abs(image.height - clip.height * by) > 1;
+type PanelCut = { png: Buffer; clip: CaptureClip; blank: boolean } | { why: string };
 
-  return {
-    x: round2(clip.x),
-    y: round2(clip.y),
-    width: round2(clip.width),
-    height: round2(clip.height),
-    scale: round2(by),
-    image,
+function cutPanel(png: Buffer, box: Clip, held: HolderRead, zoom: number | null): PanelCut {
+  const image = decodeRgb(png);
+  if (!image) return { why: "The DevTools window answered a picture this tool cannot decode to cut the panel out" };
+
+  const toDips = zoom ?? 1;
+  const scale = held.viewport ? image.width / (held.viewport.width * toDips) : held.scale !== null ? held.scale / toDips : null;
+  if (!scale) return { why: "The DevTools window did not say its size, so the panel's box could not be scaled to its picture" };
+
+  const dips = inDips(box, toDips);
+  const edges = [Math.floor(dips.x * scale + EDGE_SLACK), Math.floor(dips.y * scale + EDGE_SLACK), Math.ceil((dips.x + dips.width) * scale - EDGE_SLACK), Math.ceil((dips.y + dips.height) * scale - EDGE_SLACK)];
+  const [left, top, right, bottom] = edges.map((n, i) => Math.min(Math.max(n, 0), i % 2 ? image.height : image.width)) as [number, number, number, number];
+  if (right <= left || bottom <= top) return { why: "The panel's box lies outside the DevTools window's picture" };
+
+  const partial = edges[0]! < -1 || edges[1]! < -1 || edges[2]! > image.width + 1 || edges[3]! > image.height + 1;
+  const rgb = cropRgb(image, { x: left, y: top, width: right - left, height: bottom - top });
+  const clip: CaptureClip = {
+    x: round2(dips.x),
+    y: round2(dips.y),
+    width: round2(dips.width),
+    height: round2(dips.height),
+    scale: round2(scale),
     ...(zoom ? { zoom: round2(zoom) } : {}),
+    whole: { width: image.width, height: image.height },
+    at: { x: left, y: top },
+    image: { width: right - left, height: bottom - top },
     ...(partial ? { partial: true as const } : {}),
   };
+
+  return { png: encodeRgb(right - left, bottom - top, rgb), clip, blank: oneColorRgb(rgb) };
 }
 
 const sameBox = (a: Clip, b: Clip): boolean => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.width - b.width) <= 1 && Math.abs(a.height - b.height) <= 1;
@@ -459,22 +480,14 @@ function retriedSentences(capture: DevtoolsCapture): Array<string | null> {
   const box = capture.boxAfter;
   const moved =
     box && capture.clip
-      ? `The panel's box moved while the capture ran (x ${capture.clip.x}, y ${capture.clip.y}, ${capture.clip.width} x ${capture.clip.height} before, x ${box.x}, y ${box.y}, ${box.width} x ${box.height} after, with no resize asked), so this picture may show another area than the panel: call extension_screenshot again to clip the box as it is now.`
+      ? `The panel's box moved while the capture ran (x ${capture.clip.x}, y ${capture.clip.y}, ${capture.clip.width} x ${capture.clip.height} before, x ${box.x}, y ${box.y}, ${box.width} x ${box.height} after, with no resize asked), so this picture may show another area than the panel: call extension_screenshot again to cut the box as it is now.`
       : null;
 
   return [blank, moved];
 }
 
 function partialClipSentence(clip: CaptureClip, frontId: string): string {
-  const asked = `${Math.round(clip.width * clip.scale)} x ${Math.round(clip.height * clip.scale)}`;
-  const box = clip.zoom
-    ? `${clip.width} x ${clip.height} at x ${clip.x}, y ${clip.y}, scale ${clip.scale}, DevTools zoom ${Math.round(clip.zoom * 100)} percent`
-    : `${clip.width} x ${clip.height} CSS pixels at x ${clip.x}, y ${clip.y}, scale ${clip.scale}`;
-  const fix = clip.zoom
-    ? "The crop is the same on every call, so calling again returns the same picture: reset DevTools zoom to 100 percent (Cmd or Ctrl and 0 inside DevTools) and capture again"
-    : "Calling again returns the same picture: if DevTools is zoomed, reset it to 100 percent (Cmd or Ctrl and 0 inside DevTools) and capture again";
-
-  return `This picture is ${clip.image.width} x ${clip.image.height} pixels, but the panel's box (${box}) asks ${asked}, so it shows only part of the panel, possibly shifted: a heading or list missing from it is missing from the picture, not from the panel. value.capture.clip records both sizes. ${fix}, or pass targetId ${frontId} to picture the whole DevTools window.`;
+  return `The panel's box (${clip.width} x ${clip.height} at x ${clip.x}, y ${clip.y} in device independent pixels, ${clip.scale} pixels each) reaches past the DevTools window's ${clip.whole.width} x ${clip.whole.height} pixel picture, so the cut was clamped to ${clip.image.width} x ${clip.image.height} and shows only the part of the panel inside the window: a heading or list missing from it is missing from the picture, not from the panel. value.capture.clip records both sizes. Call extension_screenshot again if the window was being resized, or pass targetId ${frontId} to picture the whole DevTools window.`;
 }
 
 /* @invariant A DEVTOOLS CAPTURE IS A MEASURED LADDER INSIDE ONE BUDGET, NEVER
@@ -498,23 +511,35 @@ function partialClipSentence(clip: CaptureClip, frontId: string): string {
  * than fromSurface: true, so there is no third step. value.capture names the
  * dock side, each step's measured duration and outcome, and the total.
  * A panel's rectangle is read once, before the tries, on its own connection,
- * and both steps clip that same rectangle (ledger 1815: a second step that
- * read the box again answered a cropped, shifted panel as captured).
- * value.capture.clip names the rectangle asked and the image size got, and
- * an image that is not the rectangle at the scale read is answered with a
- * warning that the picture is partial, never as a plain capture.
- * The box DOM.getBoxModel answers is in the front end's CSS pixels, and
- * Page.captureScreenshot's clip is in device independent pixels, so the box
- * is multiplied by cssVisualViewport.zoom from Page.getLayoutMetrics (the
- * DevTools zoom, CSS to DIP) and the image is expected at devicePixelRatio
- * over that zoom (ledger 1819: at zoom 110 percent the unconverted box
- * cropped the panel on every call). A partial picture is deterministic, so
- * its warning never offers a retry.
+ * and the picture of either step is cut to that same rectangle (ledger 1815:
+ * a second step that read the box again answered a cropped, shifted panel
+ * as captured).
+ * No clip is ever sent to Page.captureScreenshot on this path (ledger 1823:
+ * a clipped capture of the docked front end stalled about 2 in 10 with the
+ * session browser in front and left the front end laid out at the clip's
+ * size, while the same front end captured whole answered in 32 to 60 ms and
+ * never stalled). Each step captures the whole front end, and the panel is
+ * cut out of the decoded picture here and encoded again as 8-bit RGB.
+ * The box DOM.getBoxModel answers is in the front end's CSS pixels; times
+ * cssVisualViewport.zoom from Page.getLayoutMetrics (the DevTools zoom, CSS
+ * to DIP) it is in device independent pixels (ledger 1819). The picture's
+ * pixels per DIP are read off the picture got, its width over the front
+ * end's width in DIPs (cssVisualViewport.clientWidth times that zoom, from
+ * the same Page.getLayoutMetrics answer as the zoom, so both describe one
+ * layout), never assumed; devicePixelRatio over the zoom is used only when
+ * that width did not answer. The cut's edges round outward to whole pixels
+ * (the start down, the end up, past a hundredth of a pixel of slack) and
+ * are clamped to the picture; a rectangle that reached more than a pixel
+ * past the picture is answered with value.capture.clip.partial and a
+ * warning, never as a plain capture. With no box, no size, or a picture
+ * that cannot be decoded, the whole DevTools window is answered with a
+ * warning saying so, never a refusal.
  * A picture from the second try, after a first try that timed out, is
  * checked before it is answered (ledger 1821: docked right with the browser
  * in front, the second try answered the panel's background color alone as
- * captured). Every pixel one color, or a picture that cannot be decoded,
- * sets value.capture.blankSuspected and a first warning; the panel's box is
+ * captured). Every pixel of the cut one color (of the whole picture when
+ * there is no cut), or a picture that cannot be decoded, sets
+ * value.capture.blankSuspected and a first warning; the panel's box is
  * read again after that picture, and a box that moved is named in
  * value.capture.boxAfter with a warning, never a plain capture.
  */
@@ -526,14 +551,11 @@ async function captureDevtools(port: number, frontId: string, size: CaptureSize,
   const dockSide = typeof held.values[0] === "string" && held.values[0] ? held.values[0] : null;
   const steps: CaptureStep[] = [];
   const zoom = held.zoom !== null && Math.abs(held.zoom - 1) > 0.001 ? held.zoom : null;
-  const boxed = held.clip && zoom ? inDips(held.clip, zoom) : held.clip;
-  let area: string | Clip | undefined = boxed ?? frameId;
 
   const attempt = async (step: CaptureStepName, boundMs: number): Promise<CaptureOutcome> => {
     const at = outcomeClock.now();
-    const outcome = await captureCdpTarget(port, frontId, size, boundMs, area);
+    const outcome = await captureCdpTarget(port, frontId, size, boundMs);
     steps.push({ step, ms: outcomeClock.now() - at, outcome: stepOutcome(outcome) });
-    if (outcome.clip) area = outcome.clip;
 
     return outcome;
   };
@@ -543,10 +565,11 @@ async function captureDevtools(port: number, frontId: string, size: CaptureSize,
   const restMs = budgetMs - (outcomeClock.now() - started);
   if (!outcome.ok && outcome.timedOut && restMs > 0) outcome = await attempt("capture-again", restMs);
 
-  const scale = zoom && held.scale !== null && outcome.ok && outcome.clip === boxed ? held.scale / zoom : held.scale;
-  const clip = outcome.ok && outcome.clip ? clipAgainstImage(outcome.clip, scale, outcome.png, zoom) : null;
+  const cut: PanelCut | null = outcome.ok && frameId ? (held.clip ? cutPanel(outcome.png, held.clip, held, zoom) : { why: "The DevTools window did not say where the panel sits in it" }) : null;
+  const panel = cut && "png" in cut ? cut : null;
+  const clip = panel?.clip;
   const retried = outcome.ok && steps.length > 1;
-  const blank = outcome.ok && retried && oneColor(outcome.png) !== false;
+  const blank = outcome.ok && retried && (panel ? panel.blank : oneColor(outcome.png) !== false);
   const after = retried && frameId && held.clip ? (await readHolder(port, frontId, { expressions: [], frameId, boundMs: Math.min(HOLDER_READ_MS, Math.max(BOX_CHECK_MS, budgetMs - (outcomeClock.now() - started))) })).clip : null;
   const moved = after && held.clip && !sameBox(after, held.clip) ? { x: round2(after.x), y: round2(after.y), width: round2(after.width), height: round2(after.height) } : null;
   const capture = {
@@ -560,7 +583,7 @@ async function captureDevtools(port: number, frontId: string, size: CaptureSize,
     ...(moved ? { boxAfter: moved } : {}),
   };
 
-  return { outcome, capture, unanswered: !outcome.ok && outcome.timedOut === true };
+  return { outcome: panel ? { ok: true, png: panel.png } : outcome, capture, unanswered: !outcome.ok && outcome.timedOut === true, ...(cut && "why" in cut ? { whole: cut.why } : {}) };
 }
 
 function dockWords(dock: string | null): string {

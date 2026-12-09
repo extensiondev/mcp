@@ -442,23 +442,32 @@ describe("1711: extension_screenshot store on a popup-only extension makes the f
   });
 });
 
-describe("1819: a DevTools panel at DevTools zoom 110 percent is clipped in DIPs and pictured whole", () => {
+describe("1819, 1823: a DevTools panel is cut out of a whole capture of the DevTools window, in DIPs, and no clip is sent", () => {
   const FRONT = { id: "FRONT", type: "page", url: "devtools://devtools/bundled/devtools_app.html" };
   const PANEL = { id: "PANEL", type: "iframe", url: `chrome-extension://${EXTENSION_ID}/panel/index.html`, parentId: "FRONT" };
+  const GOLD = [250, 200, 0];
 
-  async function zoomedDevtools(zoom: number | undefined): Promise<Record<string, any>> {
+  function windowPng(width: number, height: number, panel: { x: number; y: number }): Buffer {
+    const rgb = Buffer.alloc(width * height * 3);
+
+    for (let i = 0; i < width * height; i++) {
+      const [x, y] = [i % width, Math.floor(i / width)];
+      rgb.set(x < panel.x || y < panel.y ? WHITE : x === panel.x || y === panel.y ? GOLD : DARK, i * 3);
+    }
+
+    return encodeRgb(width, height, rgb);
+  }
+
+  async function devtoolsPanel(at: { box: number[] | null; css: number[]; zoom?: number; ratio: number; png: Buffer }): Promise<Record<string, any>> {
     await chrome?.close();
     chrome = await startFakeChrome([FRONT, PANEL], (command) => {
-      const [w, h] = [640 / 1.1, (552 - 27 * 1.1) / 1.1];
-      if (command.method === "Runtime.evaluate" && command.params.expression === "devicePixelRatio") return { result: { type: "number", value: 2.2 } };
-      if (command.method === "Page.getLayoutMetrics") return { cssVisualViewport: zoom === undefined ? { clientWidth: w } : { clientWidth: w, zoom } };
-      if (command.method === "DOM.getFrameOwner") return { backendNodeId: 33 };
-      if (command.method === "DOM.getBoxModel") return { model: { content: [0, 27, w, 27, w, 27 + h, 0, 27 + h] } };
-      if (command.method !== "Page.captureScreenshot") return undefined;
+      const [x, y, w, h] = at.box ?? [];
+      if (command.method === "Runtime.evaluate" && command.params.expression === "devicePixelRatio") return { result: { type: "number", value: at.ratio } };
+      if (command.method === "Page.getLayoutMetrics") return { cssVisualViewport: { clientWidth: at.css[0], clientHeight: at.css[1], ...(at.zoom ? { zoom: at.zoom } : {}) } };
+      if (command.method === "DOM.getFrameOwner") return at.box ? { backendNodeId: 33 } : {};
+      if (command.method === "DOM.getBoxModel") return { model: { content: [x, y, x! + w!, y, x! + w!, y! + h!, x, y! + h!] } };
 
-      const clip = command.params.clip as { width: number; height: number };
-
-      return { data: solidPng(Math.round(clip.width * 2), Math.round(clip.height * 2)).toString("base64") };
+      return command.method === "Page.captureScreenshot" ? { data: at.png.toString("base64") } : undefined;
     });
 
     vi.stubGlobal("fetch", onlyFakeChromeFetch(() => chrome!.port));
@@ -468,23 +477,39 @@ describe("1819: a DevTools panel at DevTools zoom 110 percent is clipped in DIPs
 
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(readyContract("dev", "chrome", { extensionId: EXTENSION_ID, cdpPort: chrome.port, distPath: path.join(dir, "dist", "chrome") })));
+    const answer = await run({ projectPath: dir, targetId: PANEL.id, path: "shots/panel.png" });
 
-    return run({ projectPath: dir, targetId: PANEL.id, path: "shots/panel.png" });
+    expect(chrome.commands.filter((c) => c.method === "Page.captureScreenshot").map((c) => "clip" in c.params)).toEqual([false]);
+
+    return answer;
   }
 
-  it("asks the box times the zoom, expects devicePixelRatio over the zoom, and never offers a retry for a crop", async () => {
-    const whole = await zoomedDevtools(1.1);
-    const sent = chrome!.commands.find((c) => c.method === "Page.captureScreenshot")!.params.clip as Record<string, number>;
+  const [zoomed, zoomedBox] = [{ css: [640 / 1.1, 552 / 1.1], ratio: 2.2, png: windowPng(1280, 1104, { x: 0, y: 59 }) }, [0, 27, 640 / 1.1, (552 - 29.7) / 1.1]];
 
-    expect([sent.x, sent.y, sent.width, sent.height].map((n) => Math.round(n * 100) / 100)).toEqual([0, 29.7, 640, 522.3]);
-    expect(whole).toMatchObject({ ok: true, status: "captured", value: { width: 1280, height: 1045 } });
-    expect(whole.value.capture.clip).toEqual({ x: 0, y: 29.7, width: 640, height: 522.3, scale: 2, zoom: 1.1, image: { width: 1280, height: 1045 } });
-    expect(whole.warnings.join(" ")).not.toContain("shows only part of the panel");
+  it.each([
+    ["undocked at 100 percent", { box: [0, 27, 640, 525], css: [640, 552], ratio: 2, png: windowPng(1280, 1104, { x: 0, y: 54 }) }, { x: 0, y: 27, width: 640, height: 525, scale: 2, at: { x: 0, y: 54 }, image: { width: 1280, height: 1050 } }],
+    ["undocked at 110 percent", { ...zoomed, box: zoomedBox, zoom: 1.1 }, { x: 0, y: 29.7, width: 640, height: 522.3, scale: 2, zoom: 1.1, at: { x: 0, y: 59 }, image: { width: 1280, height: 1045 } }],
+    ["at 110 percent with no zoom answered", { ...zoomed, box: zoomedBox }, { x: 0, y: 27, width: 581.82, height: 474.82, scale: 2.2, at: { x: 0, y: 59 }, image: { width: 1280, height: 1045 } }],
+    ["docked right", { box: [646, 27, 554, 735], css: [1200, 762], ratio: 2, png: windowPng(2400, 1524, { x: 1292, y: 54 }) }, { x: 646, y: 27, width: 554, height: 735, scale: 2, at: { x: 1292, y: 54 }, image: { width: 1108, height: 1470 } }],
+  ])("%s: cuts the box times the picture's pixels per DIP, edges rounded outward", async (_, at, clip) => {
+    const shot = await devtoolsPanel(at);
+    const { width, height } = clip.image;
 
-    const cropped = await zoomedDevtools(undefined);
+    expect(shot).toMatchObject({ ok: true, status: "captured", value: { width, height, capture: { clip: { ...clip, whole: { width: at.png.readUInt32BE(16), height: at.png.readUInt32BE(20) } } } } });
+    expect(shot.value.capture.clip.partial).toBeUndefined();
+    expect([pixelAt(shot.value.path, 1, 0), pixelAt(shot.value.path, 0, 1), pixelAt(shot.value.path, 1, 1), pixelAt(shot.value.path, width - 1, height - 1)]).toEqual([GOLD, GOLD, DARK, DARK]);
+  });
 
-    expect(cropped.value.capture.clip).toEqual({ x: 0, y: 27, width: 581.82, height: 474.82, scale: 2.2, image: { width: 1164, height: 950 }, partial: true });
-    expect(cropped.warnings[0]).toContain("Calling again returns the same picture: if DevTools is zoomed, reset it to 100 percent (Cmd or Ctrl and 0 inside DevTools) and capture again, or pass targetId FRONT to picture the whole DevTools window.");
-    expect(cropped.warnings.join(" ")).not.toMatch(/again may picture/);
+  it("clamps a box that reaches past the picture and says so, and answers the whole window when the box does not answer", async () => {
+    const clamped = await devtoolsPanel({ box: [646, 27, 554, 800], css: [1200, 762], ratio: 2, png: windowPng(2400, 1524, { x: 1292, y: 54 }) });
+
+    expect(clamped.value.capture.clip).toMatchObject({ at: { x: 1292, y: 54 }, image: { width: 1108, height: 1470 }, partial: true });
+    expect(clamped.warnings.join(" ")).toContain("reaches past the DevTools window's 2400 x 1524 pixel picture, so the cut was clamped to 1108 x 1470");
+
+    const whole = await devtoolsPanel({ box: null, css: [1200, 762], ratio: 2, png: windowPng(2400, 1524, { x: 1292, y: 54 }) });
+
+    expect(whole).toMatchObject({ ok: true, status: "captured", value: { width: 2400, height: 1524 } });
+    expect(whole.value.capture.clip).toBeUndefined();
+    expect(whole.warnings.join(" ")).toContain("The DevTools window did not say where the panel sits in it, so this picture is the whole DevTools window (targetId FRONT), not the panel alone.");
   });
 });
