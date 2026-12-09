@@ -682,7 +682,9 @@ export async function handler(
   const nextStep = themeReady
     ? THEME_READY_SAYS
     : sessionReady
-    ? "The session is ready (ready.status: ready) and the first log lines are in firstLogs, so no extension_wait is needed: extension_inspect reads the live state and extension_logs_read the console."
+    ? firstLogsHeld(readiness?.firstLogs)
+      ? "The session is ready (ready.status: ready) and the first log lines are in firstLogs, so no extension_wait is needed: extension_inspect reads the live state and extension_logs_read the console."
+      : "The session is ready (ready.status: ready), so no extension_wait is needed; no log line had arrived when it answered (firstLogs is empty): extension_logs_read reads the console once the extension logs, and extension_inspect the live state."
     : stillStarting
       ? `The session is still starting (ready.status: starting, waiting on ${String((readiness?.ready as Record<string, unknown>).waitingOn)}), not ready: ${toolListed("extension_wait") ? `call extension_wait until it answers ready, and call it again if it runs out. ${FIRST_RUN_NOTE} Until then the session tools answer E_SESSION_STARTING` : `call the session tool you need next (extension_open, extension_eval, extension_dom_snapshot and the rest): each waits for the session to be ready within its own timeout before it runs. ${FIRST_RUN_NOTE} A call that still finds it starting answers E_SESSION_STARTING and is safe to repeat`}; do not start or replace the session.`
     : readiness
@@ -754,6 +756,16 @@ function engineTooOldAnswer(projectPath: string, browser: string, verdict: Extra
     value: { projectPath, browser, engineVersion: verdict.version, pinnedVersion: verdict.pin, install: verdict.install },
     hint: `Run \`${verdict.install}\` to move the project to the engine this server pins, then call extension_dev again.`,
   });
+}
+
+/* @invariant THE HINT POINTS AT FIRSTLOGS ONLY WHEN IT HOLDS LINES. A
+ * relaunch on a reused profile answered ready with firstLogs count 0 and a
+ * hint that sent the agent to the first log lines in firstLogs (ledger 1843).
+ */
+function firstLogsHeld(firstLogs: unknown): boolean {
+  const count = (firstLogs as { count?: unknown } | undefined)?.count;
+
+  return typeof count === "number" && count > 0;
 }
 
 export function firstLogsRecoveryNote(readyValue: Record<string, unknown>): string | null {

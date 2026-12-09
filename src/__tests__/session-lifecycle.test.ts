@@ -71,6 +71,9 @@ const logsCalls: object[] = [];
 let waitAnswer = (): string =>
   JSON.stringify({ ok: true, status: "ready", value: { compiled: true, browserAttached: true, guestLoaded: true } });
 const readyAnswer = waitAnswer;
+const twoLogLines = (): string =>
+  JSON.stringify({ ok: true, status: "ok", value: { count: 2, lines: ["[background] hello", "[newtab] hello"] } });
+let logsAnswer = twoLogLines;
 const real: { wait?: typeof WaitModule.handler; logs?: typeof LogsModule.handler; budgetMs: number | null } = { budgetMs: null };
 
 vi.mock("../tools/wait", async (importOriginal) => {
@@ -96,9 +99,7 @@ vi.mock("../tools/logs", async (importOriginal) => {
     handler: async (args: Parameters<typeof LogsModule.handler>[0]) => {
       logsCalls.push(args);
 
-      return real.budgetMs === null
-        ? JSON.stringify({ ok: true, status: "ok", value: { count: 2, lines: ["[background] hello", "[newtab] hello"] } })
-        : actual.handler(args);
+      return real.budgetMs === null ? logsAnswer() : actual.handler(args);
     },
   };
 });
@@ -192,6 +193,7 @@ function tmpProject(): string {
 
 afterEach(() => {
   waitAnswer = readyAnswer;
+  logsAnswer = twoLogLines;
   real.budgetMs = null;
 
   for (const child of spawned.splice(0)) {
@@ -266,6 +268,18 @@ describe("extension_dev fork guard", () => {
     expect(result.value.ready.status).toBe("ready");
     expect(result.hint).toMatch(/^The session is ready \(ready\.status: ready\)[^.]*no extension_wait is needed/);
     expect(result.hint).not.toMatch(/Use extension_wait/);
+  });
+
+  it("does not point at firstLogs when no log line arrived yet (ledger 1843)", async () => {
+    logsAnswer = () => JSON.stringify({ ok: true, status: "ok", value: { matched: 0, count: 0, total: 0, events: [] } });
+
+    const result = JSON.parse(await dev.handler({ projectPath: tmpProject() }));
+
+    expect(result.value.firstLogs).toMatchObject({ count: 0 });
+    expect(result.hint).toMatch(/^The session is ready \(ready\.status: ready\)[^.]*no extension_wait is needed/);
+    expect(result.hint).not.toContain("first log lines are in firstLogs");
+    expect(result.hint).toContain("no log line had arrived");
+    expect(result.hint).toContain("extension_logs_read");
   });
 
   it("keeps extension_wait as the next call when the readiness it waited for was not ready", async () => {
