@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import vm from "node:vm";
 
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 
@@ -64,10 +65,33 @@ vi.mock("../lib/bridge-tabs", async (importOriginal) => {
 });
 
 let rdpTabs: RdpModule.RdpTab[] | null = null;
+let addonViews: Array<{ viewType: string }> | null = null;
+const parentSleeps: number[] = [];
 vi.mock("../lib/rdp", async (importOriginal) => {
   const actual = await importOriginal<typeof RdpModule>();
 
-  return { ...actual, rdpListTabs: async (port: number) => rdpTabs ?? actual.rdpListTabs(port) };
+  return {
+    ...actual,
+    rdpListTabs: async (port: number) => rdpTabs ?? actual.rdpListTabs(port),
+    rdpEvaluateInParentProcess: async (_port: number, options: { expression: string }) => {
+      if (addonViews === null) return { ok: false, name: "Unsupported", message: "this Firefox build exposes no parent-process descriptor over the debugger protocol" };
+
+      const extension = { views: new Set(addonViews) };
+      const context = vm.createContext({
+        WebExtensionPolicy: { getByID: () => ({ extension }), getByHostname: () => ({ extension }) },
+        ChromeUtils: {
+          importESModule: () => ({
+            setTimeout: (resolve: () => void, ms: number) => {
+              parentSleeps.push(ms);
+              resolve();
+            },
+          }),
+        },
+      });
+
+      return { ok: true, value: await (vm.runInContext(options.expression, context) as Promise<unknown>) };
+    },
+  };
 });
 
 vi.mock("../lib/cdp-port", async (importOriginal) => {
@@ -443,7 +467,7 @@ describe("extension_open falls back to the tab route on any window refusal, howe
       const none = JSON.parse(await open.handler({ projectPath: plain.dir, browser: "firefox", surface: "popup" }));
 
       expect(opened.value.confirmed).toBe(false);
-      expect(opened.warnings.join(" ")).toContain("no tab shows action/index.html on the debugger (RDP) tab list");
+      expect(opened.warnings.join(" ")).toContain("the debugger (RDP) tab list shows tabs, never a toolbar popup panel");
       expect(once(opened.warnings)).toBe(1);
       expect(copy.value.renderedAsTab.surface).toBe("popup");
       expect(once(copy.warnings)).toBe(1);
@@ -480,6 +504,58 @@ describe("extension_open falls back to the tab route on any window refusal, howe
     } finally {
       vi.useRealTimers();
       rdpTabs = null;
+    }
+  });
+
+  it("1847: confirms a fresh Firefox popup and action open by the add-on's popup view count, never by a tab copy", async () => {
+    const p = project("firefox");
+    const ready = path.join(p.dir, "dist", "extension-js", "firefox", "ready.json");
+    const built = path.join(p.dir, "dist", "firefox", "manifest.json");
+    fs.writeFileSync(ready, JSON.stringify({ ...JSON.parse(fs.readFileSync(ready, "utf8")), rdpPort: 6000 }));
+    fs.writeFileSync(built, JSON.stringify({ ...JSON.parse(fs.readFileSync(built, "utf8")), optional_permissions: ["https://*/*"] }));
+    rdpTabs = [{ actor: "tab3", url: "moz-extension://abc/action/index.html", title: "Copy" }];
+    engineReply = (cli) =>
+      envelope({ ok: true, command: "extension_open", status: "ok", value: cli[1] === "action" ? { triggered: "popup", manifestKey: "action" } : { opened: "popup" } });
+
+    const openAs = async (surface: string) => JSON.parse(await open.handler({ projectPath: p.dir, browser: "firefox", surface }));
+    const once = (result: { warnings?: string[] }) => (result.warnings ?? []).filter((w) => w.includes("user input handler")).length;
+
+    vi.useFakeTimers();
+
+    try {
+      for (const surface of ["popup", "action"]) {
+        addonViews = [{ viewType: "popup" }, { viewType: "tab" }];
+        const shown = await openAs(surface);
+
+        expect(shown.value).toMatchObject({ confirmed: true });
+        expect(shown.value.surfaceTarget).toBeUndefined();
+        expect(shown.value.confirmation).toContain("Firefox counts 1 popup view of this extension open");
+        expect(JSON.stringify(shown)).not.toContain("could not confirm");
+        expect(once(shown)).toBe(1);
+
+        addonViews = [{ viewType: "tab" }];
+        parentSleeps.length = 0;
+        const closed = await openAs(surface);
+
+        expect(closed.value).toMatchObject({ confirmed: false });
+        expect(closed.value.confirmation).toContain("Firefox counted no popup view of this extension within 1s");
+        expect(closed.value.surfaceTarget).toBeUndefined();
+        expect(parentSleeps.reduce((sum, ms) => sum + ms, 0)).toBe(1_000);
+        expect(once(closed)).toBe(1);
+
+        addonViews = null;
+        const unread = await openAs(surface);
+
+        expect(unread.value).toMatchObject({ confirmed: false });
+        expect(unread.value.surfaceTarget).toBeUndefined();
+        expect(unread.warnings.join(" ")).toContain("the debugger (RDP) tab list shows tabs, never a toolbar popup panel");
+        expect(unread.warnings.join(" ")).toContain("extension_dom_snapshot context: 'popup'");
+        expect(once(unread)).toBe(1);
+      }
+    } finally {
+      vi.useRealTimers();
+      rdpTabs = null;
+      addonViews = null;
     }
   });
 

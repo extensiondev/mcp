@@ -77,7 +77,7 @@ import { devtoolsTargets, listPageTargets, matchTargetsByUrl } from "../lib/cdp-
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
 import { SURFACE_CONTEXTS } from "../lib/element-list";
 import { answeredExtensionId, loadedExtensionIds, sessionGuestIdentity } from "../lib/extension-identity";
-import { clickGeckoToolbarButton, declaredToolbarButton } from "../lib/gecko-toolbar-click";
+import { clickGeckoToolbarButton, declaredToolbarButton, geckoPopupViewCount, POPUP_VIEW_WAIT_MS } from "../lib/gecko-toolbar-click";
 import { activePageAccess, CLICK_AND_OBSERVE, CLICKED_POPUP_HINT, openPopupWindow, POPUP_CLOSES, REAL_POPUP_CLOSES, SIMULATED_CLICK, simulateToolbarClick } from "../lib/chromium-toolbar-click";
 import { geckoSidebarPanel, sidebarOpenedAnswer } from "../lib/gecko-sidebar";
 import { withSplitWorkerWarning } from "../lib/split-worker";
@@ -2287,6 +2287,10 @@ async function openOnce(args: OpenArgs): Promise<string> {
   const alreadyOpen = isGeckoFamily(browser) && (args.surface === "popup" || args.surface === "action") ? geckoPopupAlreadyOpen(raw, args.projectPath, browser) : null;
   if (alreadyOpen) return noted(alreadyOpen);
 
+  if (isGeckoFamily(browser) && (args.surface === "popup" || (args.surface === "action" && parseFrameObject(raw)?.value?.triggered === "popup"))) {
+    return noted(await confirmGeckoToolbarPopup(raw, args.projectPath, browser, args.timeout));
+  }
+
   if (args.surface === "action" && isGeckoFamily(browser)) return noteReplayWithoutGesture(raw, geckoSidebarAction, clickFailure);
 
   if (!AS_TAB_SURFACES.includes(args.surface)) return noted(raw);
@@ -2340,6 +2344,41 @@ function geckoPopupAlreadyOpen(raw: string, projectPath: string, browser: string
   });
 
   frame.hint = `alreadyOpen is the toolbar popup, not a tab copy of ${doc}; no target id is known for it. No click was sent and nothing was reopened. Read it with extension_dom_snapshot context: 'popup'.${hint}`;
+
+  return actFrameJson(frame);
+}
+
+async function confirmGeckoToolbarPopup(raw: string, projectPath: string, browser: string, timeout?: number): Promise<string> {
+  const frame = parseFrameObject(raw);
+  if (frame?.ok !== true) return raw;
+
+  const read = await geckoPopupViewCount(projectPath, browser, timeout);
+
+  const unconfirmed = (why: string, next: string): string => {
+    patchValue(frame, { confirmed: false, confirmation: why });
+    addWarning(frame, `The engine reported the popup as opened, and this server could not confirm a document for it: ${why}. ${next}`);
+
+    return actFrameJson(frame);
+  };
+
+  if ("unread" in read) {
+    return unconfirmed(
+      `Firefox's count of this extension's popup views could not be read (${read.unread}), and the debugger (RDP) tab list shows tabs, never a toolbar popup panel`,
+      "Read it with extension_dom_snapshot context: 'popup' to be sure.",
+    );
+  }
+
+  if (read.count === 0) {
+    return unconfirmed(
+      `Firefox counted no popup view of this extension within ${POPUP_VIEW_WAIT_MS / 1000}s, so the toolbar popup did not show or closed when the focus moved; a tab copy of the popup document is not a popup view`,
+      "extension_dom_snapshot context: 'popup' reads it if it shows; for the popup a click opens, ask the person to click the extension's toolbar button.",
+    );
+  }
+
+  patchValue(frame, {
+    confirmed: true,
+    confirmation: `Firefox counts ${read.count} popup view${read.count === 1 ? "" : "s"} of this extension open (the views extension.getViews({type: 'popup'}) lists, which a tab copy of the popup document is not)`,
+  });
 
   return actFrameJson(frame);
 }

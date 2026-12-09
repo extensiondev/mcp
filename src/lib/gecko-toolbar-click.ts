@@ -106,6 +106,68 @@ export async function replayToolbarClick(
   }
 }
 
+export const POPUP_VIEW_WAIT_MS = 1_000;
+const POPUP_VIEW_POLL_MS = 100;
+
+function popupViewCountExpression(identity: GeckoAddonIdentity): string {
+  return `(async () => {
+  const policy = ${addonPolicyExpression(identity)};
+  const extension = policy && policy.extension;
+  if (!extension) return { outcome: "no-extension" };
+  const views = extension.views;
+  if (!views || typeof views[Symbol.iterator] !== "function") return { outcome: "no-views" };
+  const { setTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
+  const count = () => [...views].filter((view) => view && view.viewType === "popup" && !view.unloaded).length;
+  let seen = count();
+  for (let waited = 0; seen === 0 && waited < ${POPUP_VIEW_WAIT_MS}; waited += ${POPUP_VIEW_POLL_MS}) {
+    await new Promise((resolve) => setTimeout(resolve, ${POPUP_VIEW_POLL_MS}));
+    seen = count();
+  }
+  return { outcome: "counted", count: seen };
+})()`;
+}
+
+const POPUP_COUNT_REASONS: Record<string, string> = {
+  "no-extension": "the browser has no running add-on by that id",
+  "no-views": "the browser keeps no list of this add-on's views",
+};
+
+/* @invariant A FIREFOX TOOLBAR POPUP IS COUNTED, NEVER LOOKED UP AS A TAB
+ * (ledger 1847). The debugger tab list shows tabs only, so it never sees a
+ * toolbar popup panel. Firefox's parent process holds every page of the
+ * add-on with its view type, the set extension.getViews({type: "popup"})
+ * reads, and a tab copy of the popup document is a "tab" view there. The
+ * count is read over the debugger protocol in the parent process, so it
+ * needs no allowEval and runs no code in the extension. */
+export async function geckoPopupViewCount(
+  projectPath: string,
+  browser: string,
+  timeout?: number,
+): Promise<{ count: number } | { unread: string }> {
+  const resolved = await resolveRdpPort(projectPath, browser, { waitMs: 1_000, graceMs: 500 });
+  if (!resolved?.port) return { unread: rdpPortMissingReason(resolved) };
+
+  const identity = await geckoAddonIdentity(projectPath, browser, timeout);
+  if (!identity) return { unread: ADDON_UNNAMED };
+
+  try {
+    const outcome = await rdpEvaluateInParentProcess(resolved.port, {
+      expression: popupViewCountExpression(identity),
+      timeoutMs: 5_000,
+    });
+
+    if (!outcome.ok) return { unread: `the browser refused it (${outcome.name}: ${outcome.message})` };
+
+    const value = (outcome.value ?? {}) as { outcome?: unknown; count?: unknown };
+
+    if (value.outcome === "counted" && typeof value.count === "number") return { count: value.count };
+
+    return { unread: POPUP_COUNT_REASONS[String(value.outcome)] ?? `the browser answered ${JSON.stringify(outcome.value)}` };
+  } catch (err) {
+    return { unread: `the debugger port ${resolved.port} did not answer (${err instanceof Error ? err.message : String(err)})` };
+  }
+}
+
 export async function clickGeckoToolbarButton(
   tool: string,
   projectPath: string,
