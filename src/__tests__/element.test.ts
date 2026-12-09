@@ -652,6 +652,8 @@ describe("extension_element picks its target the way extension_eval and extensio
     expect(result.error.message).toContain("control channel carries no element verb");
     expect(result.hint).toContain('browser: "chrome"');
     expect(result.hint).toContain("extension_eval");
+    expect(result.hint).toContain("An eval click carries no user activation, so a handler that needs one (permissions.request and the like) is refused.");
+    expect(JSON.parse(await element.handler({ projectPath: p.dir, action: "text", selector: "#save", context: "popup", browser: "firefox" })).hint).not.toContain("user activation");
     expect(attached).toBe(0);
     expect(cliCalls).toEqual([]);
   });

@@ -395,7 +395,7 @@ describe("extension_open falls back to the tab route on any window refusal, howe
   });
 
   it("1840: names the person's click once on a Firefox popup copy and toolbarClick refusal when the popup can ask for a permission, and nothing without one", async () => {
-    const limit = "On Firefox no tool clicks inside the popup with user input or answers the permission prompt, so a popup button's permissions.request needs a person in the session's window.";
+    const limit = "On Firefox no tool clicks in the popup with user input, and a script click's permissions.request is refused (\"may only be called from a user input handler\"), so a person clicks it in the session's window.";
     const asks = project("firefox");
     const plain = project("firefox");
     const built = path.join(asks.dir, "dist", "firefox", "manifest.json");
@@ -411,7 +411,7 @@ describe("extension_open falls back to the tab route on any window refusal, howe
     expect(refused.hint.endsWith(` ${limit}`)).toBe(true);
 
     for (const call of [{ surface: "popup" }, { surface: "popup", toolbarClick: true }]) {
-      expect(JSON.stringify(JSON.parse(await open.handler({ projectPath: plain.dir, browser: "firefox", ...call }))), JSON.stringify(call)).not.toContain("permissions.request");
+      expect(JSON.stringify(JSON.parse(await open.handler({ projectPath: plain.dir, browser: "firefox", ...call }))), JSON.stringify(call)).not.toContain("user input handler");
     }
   });
 
@@ -802,7 +802,7 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
     const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, browser: "firefox" }));
 
     expect(result.status).toBe("toolbar-click-refused");
-    expect(result.error.message).toContain("no debugger call that clicks the toolbar button");
+    expect(result.error.message).toContain('on Firefox this server clicks the toolbar button with user input only for surface: "action" on a popup-less button in a build with a sidebar_action');
     expect(result.hint).toContain('surface: "popup" and asTab: true');
     expect(result.hint).toContain('extension_screenshot and extension_dom_snapshot with context: "popup"');
     expect(result.hint).toContain("do not drive the screen");

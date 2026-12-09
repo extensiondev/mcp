@@ -131,7 +131,7 @@ describe("a tab the browser refuses to script is named as such, never as a missi
 
 describe("1840: a Firefox refusal for want of host access names the person's click on a popup button that asks for a permission", () => {
   const POPUP_ASKS = { manifest_version: 3, name: "F", action: { default_popup: "popup.html" }, optional_host_permissions: ["*://*/*"] };
-  const LIMIT = "On Firefox no tool clicks inside the popup with user input or answers the permission prompt, so a popup button's permissions.request needs a person in a headed session (extension_dev {headless: false, replace: true}).";
+  const LIMIT = "On Firefox no tool clicks in the popup with user input, and a script click's permissions.request is refused (\"may only be called from a user input handler\"), so a person clicks it in a headed session (extension_dev {headless: false, replace: true}).";
 
   function withManifest(dir: string, browser: string, manifest: Record<string, unknown>): string {
     fs.mkdirSync(path.join(dir, "dist", browser), { recursive: true });
@@ -143,29 +143,26 @@ describe("1840: a Firefox refusal for want of host access names the person's cli
   it("says it once in the hint on Firefox, names only inputs extension_dev takes, and says nothing on Chromium or without a popup or a permission to ask for", async () => {
     vi.stubEnv("EXTENSION_HEADLESS", "1");
     const dev = await import("../tools/dev");
+    const answer = JSON.parse(await calls.extension_dom_snapshot(withManifest(liveProject("firefox"), "firefox", POPUP_ASKS), "firefox", "https://example.com/*"));
 
-    try {
-      const answer = JSON.parse(await calls.extension_dom_snapshot(withManifest(liveProject("firefox"), "firefox", POPUP_ASKS), "firefox", "https://example.com/*"));
+    expect(answer.error.code).toBe("E_PAGE_NOT_SCRIPTABLE");
+    expect(answer.hint.endsWith(` ${LIMIT}`)).toBe(true);
+    expect(LIMIT.length).toBeLessThanOrEqual(260);
 
-      expect(answer.error.code).toBe("E_PAGE_NOT_SCRIPTABLE");
-      expect(answer.hint.endsWith(` ${LIMIT}`)).toBe(true);
-      expect(LIMIT.length).toBeLessThanOrEqual(220);
+    const inputs = [...LIMIT.matchAll(/(extension_\w+) \{([^}]*)\}/g)].flatMap((m) => [...m[2]!.matchAll(/(?:^|,\s*)(\w+):/g)].map((i) => [m[1]!, i[1]!]));
 
-      const inputs = [...LIMIT.matchAll(/(extension_\w+) \{([^}]*)\}/g)].flatMap((m) => [...m[2]!.matchAll(/(?:^|,\s*)(\w+):/g)].map((i) => [m[1]!, i[1]!]));
+    expect(inputs).toEqual([["extension_dev", "headless"], ["extension_dev", "replace"]]);
+    for (const [, input] of inputs) expect(input! in (dev.schema.inputSchema.properties as Record<string, unknown>)).toBe(true);
 
-      expect(inputs).toEqual([["extension_dev", "headless"], ["extension_dev", "replace"]]);
-      for (const [, input] of inputs) expect(input! in (dev.schema.inputSchema.properties as Record<string, unknown>)).toBe(true);
+    for (const [browser, manifest] of [["firefox", { ...POPUP_ASKS, optional_host_permissions: [] }], ["firefox", { ...POPUP_ASKS, action: {} }], ["chrome", POPUP_ASKS]] as const) {
+      const frame = { ok: false, status: "", hint: "", error: { name: "InjectionRefused", code: "E_COMMAND_UNSUPPORTED_FOR_TARGET", message: "Missing host permission for the tab" } };
 
-      for (const [browser, manifest] of [["firefox", { ...POPUP_ASKS, optional_host_permissions: [] }], ["firefox", { ...POPUP_ASKS, action: {} }], ["chrome", POPUP_ASKS]] as const) {
-        const frame = { ok: false, status: "", hint: "", error: { name: "InjectionRefused", code: "E_COMMAND_UNSUPPORTED_FOR_TARGET", message: "Missing host permission for the tab" } };
+      nameRefusedInjection(frame, { browser, url: "https://example.com/", projectPath: withManifest(liveProject(browser), browser, manifest) });
 
-        nameRefusedInjection(frame, { browser, url: "https://example.com/", projectPath: withManifest(liveProject(browser), browser, manifest) });
-
-        expect(frame.error.code, browser).toBe("E_PAGE_NOT_SCRIPTABLE");
-        expect(frame.hint, browser).not.toContain("permissions.request");
-      }
-    } finally {
-      vi.unstubAllEnvs();
+      expect(frame.error.code, browser).toBe("E_PAGE_NOT_SCRIPTABLE");
+      expect(frame.hint, browser).not.toContain("user input handler");
     }
+
+    vi.unstubAllEnvs();
   });
 });

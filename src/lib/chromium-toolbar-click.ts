@@ -60,17 +60,18 @@ function refused(message: string, hint = ASK_PERSON): string {
 }
 
 /* @invariant A FIREFOX TOOLBAR CLICK REFUSAL NAMES THE ROUTE THAT NEEDS NO
- * PERSON (ledger 1724). Firefox has no debugger call that clicks the toolbar
- * button as the person, as Chrome's Extensions.triggerAction does, so a bare
- * "ask the person" sent an agent to drive the screen with its own tools. The
- * refusal says why in one sentence and names the tab copy of the popup, which
- * the Firefox screenshot and DOM readers capture over RDP, or the action run
- * for a popup-less button; element verbs are Chromium only, so they are not
- * offered. Only the activeTab grant still needs the person's own click.
+ * PERSON (ledger 1724). On Firefox the toolbar click with user input runs
+ * only for a popup-less button in a build with a sidebar_action (ledger 370,
+ * 1840), never for toolbarClick. A bare "ask the person" sent an agent to
+ * drive the screen with its own tools. The refusal says why in one sentence
+ * and names the tab copy of the popup, which the Firefox screenshot and DOM
+ * readers capture over RDP, or the action run for a popup-less button;
+ * element verbs are Chromium only, so they are not offered. Only the
+ * activeTab grant still needs the person's own click.
  */
 function geckoToolbarClickRefusal(projectPath: string, browser: string): string {
   const button = declaredToolbarButton(projectPath, browser);
-  const why = "toolbarClick is Chromium only: Firefox has no debugger call that clicks the toolbar button as the person, the way Chrome's Extensions.triggerAction does, so no click was simulated and no activeTab grant was given.";
+  const why = 'toolbarClick is Chromium only: on Firefox this server clicks the toolbar button with user input only for surface: "action" on a popup-less button in a build with a sidebar_action, so no click was simulated and no activeTab grant was given.';
   const grant = "Only a step that needs the activeTab grant on the page needs the person's own click on the toolbar button; do not drive the screen with other tools to make it.";
 
   if (button && !button.popup) {

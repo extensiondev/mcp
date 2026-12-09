@@ -7,7 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { SESSION_BROWSER, SESSION_PROJECT_PATH } from "../lib/common-schema";
-import { isChromiumFamily } from "../lib/browser-family";
+import { isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
 import { CDP_PORT_MISSING_HINT, resolveCdpPort } from "../lib/cdp-port";
 import {
   actOnElement,
@@ -97,7 +97,7 @@ export interface ElementArgs {
 
 const refuse = (init: Omit<Extract<EnvelopeInit, { ok: false }>, "ok" | "command">): string => envelope({ ok: false, command: schema.name, ...init });
 
-function unsupportedBrowser(browser: string): string {
+function unsupportedBrowser(browser: string, action: string): string {
   return refuse({
     status: "unsupported-browser",
     error: {
@@ -105,7 +105,7 @@ function unsupportedBrowser(browser: string): string {
       name: "Unsupported",
       message: `extension_element_act and extension_element_read work over the browser's debug port (CDP), which ${browser} does not expose, and the dev session's control channel carries no element verb, so nothing was done.`,
     },
-    hint: 'Run the session in a Chromium browser (extension_dev with browser: "chrome") for these verbs, or on this browser start it with allowEval: true and use extension_eval with a document.querySelector expression; extension_dom_snapshot still reads the page here.',
+    hint: `Run the session in a Chromium browser (extension_dev with browser: "chrome") for these verbs, or on this browser start it with allowEval: true and use extension_eval with a document.querySelector expression; extension_dom_snapshot still reads the page here.${isGeckoFamily(browser) && action === "click" ? " An eval click carries no user activation, so a handler that needs one (permissions.request and the like) is refused." : ""}`,
   });
 }
 
@@ -390,7 +390,7 @@ export async function handler(args: ElementArgs): Promise<string> {
   }
 
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
-  if (!isChromiumFamily(browser)) return unsupportedBrowser(browser);
+  if (!isChromiumFamily(browser)) return unsupportedBrowser(browser, args.action);
 
   const resolved = await resolveCdpPort(args.projectPath, browser, { timeoutMs: args.timeout });
 

@@ -193,9 +193,11 @@ function clickSeenAfterReload(projectPath: string, browser: string): string | nu
  * permissions.request only inside a user-input handler. The toolbar click
  * with user input (ledger 370) reaches only the onClicked of a popup-less
  * button in a build with a sidebar_action; on Firefox element verbs are
- * Chromium only, an eval click carries no user activation (ledger 1582), and
- * no tool answers the permission prompt. Two paid runs gave up on a popup
- * Enable button with none of that said. On Firefox, for a build with a
+ * Chromium only and an eval click carries no user activation (ledger 1582).
+ * Measured on headless Firefox, an eval click on a popup Enable button was
+ * refused "may only be called from a user input handler" with the
+ * extensions.webextOptionalPermissionPrompts pref set and without it, so the
+ * pref is not offered as a way through. On Firefox, for a build with a
  * toolbar popup and a permission it can ask for, the popup copy in a tab,
  * the toolbarClick refusal, an eval that needs activation and a refusal for
  * want of host access say a person clicks it, in a headed window.
@@ -216,7 +218,7 @@ export function popupPermissionLimit(projectPath: string, browser: string): stri
   const launcher = session?.command === "start" || session?.command === "preview" ? "extension_start" : "extension_dev";
   const where = headless ? `in a headed session (${launcher} {headless: false, replace: true})` : "in the session's window";
 
-  return `On Firefox no tool clicks inside the popup with user input or answers the permission prompt, so a popup button's permissions.request needs a person ${where}.`;
+  return `On Firefox no tool clicks in the popup with user input, and a script click's permissions.request is refused ("may only be called from a user input handler"), so a person clicks it ${where}.`;
 }
 
 export function popupPermissionClause(projectPath: string, browser: string): string {
