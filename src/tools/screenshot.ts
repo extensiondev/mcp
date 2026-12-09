@@ -61,7 +61,7 @@ import {
   type CaptureSize,
   type Clip,
 } from "../lib/capture";
-import { flattenPngAlpha, pngHeader } from "../lib/png-flat";
+import { flattenPngAlpha, oneColor, pngHeader } from "../lib/png-flat";
 import { attachAnswerImage, tooLargeToInlineSentence } from "../lib/answer-images";
 import { provideSurfaceCapture } from "../lib/surface-capture";
 import { clearsStoreRow, STORE_SCREENSHOT_SPECS, storeSizeSentence } from "../lib/store-screenshot-sizes";
@@ -375,7 +375,7 @@ async function captureFrame(args: Args, browser: string, context: string, port: 
   const partial = shot?.capture.clip?.partial ? partialClipSentence(shot.capture.clip, target.parentId) : null;
   const frame = shot ? null : `${target.url} is a frame, so this is the area it fills in the page that holds it (targetId ${target.parentId}), as the person sees it there.`;
 
-  return captured(args, browser, context, outcome, target.url, "cdp", [partial, warning, frame], target.targetId, undefined, undefined, null, null, measured);
+  return captured(args, browser, context, outcome, target.url, "cdp", [...(shot ? retriedSentences(shot.capture) : []), partial, warning, frame], target.targetId, undefined, undefined, null, null, measured);
 }
 
 const DEVTOOLS_CAPTURE_BUDGET_MS = 8_000;
@@ -409,6 +409,8 @@ interface DevtoolsCapture {
   totalMs: number;
   windowTargetId?: string;
   clip?: CaptureClip;
+  blankSuspected?: true;
+  boxAfter?: { x: number; y: number; width: number; height: number };
 }
 
 interface DevtoolsShot {
@@ -420,6 +422,7 @@ interface DevtoolsShot {
 const stepOutcome = (outcome: CaptureOutcome): CaptureStep["outcome"] => (outcome.ok ? "captured" : outcome.timedOut ? "timed-out" : "failed");
 
 const HOLDER_READ_MS = 1_000;
+const BOX_CHECK_MS = 250;
 const DEVTOOLS_FIRST_CAPTURE_MS = 1_500;
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -445,6 +448,21 @@ function clipAgainstImage(clip: Clip, scale: number | null, png: Buffer, zoom: n
     ...(zoom ? { zoom: round2(zoom) } : {}),
     ...(partial ? { partial: true as const } : {}),
   };
+}
+
+const sameBox = (a: Clip, b: Clip): boolean => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1 && Math.abs(a.width - b.width) <= 1 && Math.abs(a.height - b.height) <= 1;
+
+function retriedSentences(capture: DevtoolsCapture): Array<string | null> {
+  const blank = capture.blankSuspected
+    ? "Every pixel of this picture is one color: the first try timed out and the second try pictured the panel before it painted, not its content, so read nothing from it. Call extension_screenshot again, or read the panel with extension_dom_snapshot {context: \"devtools\"}."
+    : null;
+  const box = capture.boxAfter;
+  const moved =
+    box && capture.clip
+      ? `The panel's box moved while the capture ran (x ${capture.clip.x}, y ${capture.clip.y}, ${capture.clip.width} x ${capture.clip.height} before, x ${box.x}, y ${box.y}, ${box.width} x ${box.height} after, with no resize asked), so this picture may show another area than the panel: call extension_screenshot again to clip the box as it is now.`
+      : null;
+
+  return [blank, moved];
 }
 
 function partialClipSentence(clip: CaptureClip, frontId: string): string {
@@ -492,6 +510,13 @@ function partialClipSentence(clip: CaptureClip, frontId: string): string {
  * over that zoom (ledger 1819: at zoom 110 percent the unconverted box
  * cropped the panel on every call). A partial picture is deterministic, so
  * its warning never offers a retry.
+ * A picture from the second try, after a first try that timed out, is
+ * checked before it is answered (ledger 1821: docked right with the browser
+ * in front, the second try answered the panel's background color alone as
+ * captured). Every pixel one color, or a picture that cannot be decoded,
+ * sets value.capture.blankSuspected and a first warning; the panel's box is
+ * read again after that picture, and a box that moved is named in
+ * value.capture.boxAfter with a warning, never a plain capture.
  */
 async function captureDevtools(port: number, frontId: string, size: CaptureSize, args: Args, timeoutMs: number, frameId?: string): Promise<DevtoolsShot> {
   const budgetMs = args.timeout === undefined ? Math.min(timeoutMs, DEVTOOLS_CAPTURE_BUDGET_MS) : timeoutMs;
@@ -520,7 +545,20 @@ async function captureDevtools(port: number, frontId: string, size: CaptureSize,
 
   const scale = zoom && held.scale !== null && outcome.ok && outcome.clip === boxed ? held.scale / zoom : held.scale;
   const clip = outcome.ok && outcome.clip ? clipAgainstImage(outcome.clip, scale, outcome.png, zoom) : null;
-  const capture = { dockSide, readMs, steps, totalMs: outcomeClock.now() - started, ...(frameId ? { windowTargetId: frontId } : {}), ...(clip ? { clip } : {}) };
+  const retried = outcome.ok && steps.length > 1;
+  const blank = outcome.ok && retried && oneColor(outcome.png) !== false;
+  const after = retried && frameId && held.clip ? (await readHolder(port, frontId, { expressions: [], frameId, boundMs: Math.min(HOLDER_READ_MS, Math.max(BOX_CHECK_MS, budgetMs - (outcomeClock.now() - started))) })).clip : null;
+  const moved = after && held.clip && !sameBox(after, held.clip) ? { x: round2(after.x), y: round2(after.y), width: round2(after.width), height: round2(after.height) } : null;
+  const capture = {
+    dockSide,
+    readMs,
+    steps,
+    totalMs: outcomeClock.now() - started,
+    ...(frameId ? { windowTargetId: frontId } : {}),
+    ...(clip ? { clip } : {}),
+    ...(blank ? { blankSuspected: true as const } : {}),
+    ...(moved ? { boxAfter: moved } : {}),
+  };
 
   return { outcome, capture, unanswered: !outcome.ok && outcome.timedOut === true };
 }

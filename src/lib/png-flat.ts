@@ -287,3 +287,16 @@ export function repeatsAtWidth(png: Buffer, tileWidth: number): boolean {
 
   return image ? columnsRepeat(image, Math.round(tileWidth)) : false;
 }
+
+export function oneColor(png: Buffer): boolean | null {
+  const image = decodeRgb(png);
+  if (!image) return null;
+
+  const { rgb } = image;
+
+  for (let i = 3; i < rgb.length; i += 3) {
+    if (rgb[i] !== rgb[0] || rgb[i + 1] !== rgb[1] || rgb[i + 2] !== rgb[2]) return false;
+  }
+
+  return true;
+}

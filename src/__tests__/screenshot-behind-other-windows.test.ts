@@ -16,7 +16,7 @@ import { outcomeClock } from "../lib/outcome-clock";
 import { readyContractPath } from "../lib/session-paths";
 import { readyContract } from "./fixtures/engine-answers";
 import { HANG, onlyFakeChromeFetch, startFakeChrome, type FakeAnswer, type FakeChrome, type FakeCommand } from "./fixtures/fake-chrome";
-import { solidPng } from "./fixtures/png";
+import { noisePng, solidPng } from "./fixtures/png";
 
 const screenshot = await import("../tools/screenshot");
 
@@ -472,7 +472,7 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
   });
 
   it("1812: a capture that answers on the second try is captured and names both steps in value.capture", async () => {
-    await devtoolsSession((attempt) => (attempt === 1 ? HANG : { data: solidPng(320, 240).toString("base64") }));
+    await devtoolsSession((attempt) => (attempt === 1 ? HANG : { data: noisePng(320, 240).toString("base64") }));
 
     try {
       const shot = await timed({ targetId: PANEL.id });
@@ -481,7 +481,7 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
       expect(shot.answer.value.capture.steps[0].ms).toBeGreaterThanOrEqual(1_500);
       expect(shot.answer.value.capture.steps[0].ms).toBeLessThan(2_000);
       expect(shot.answer.value.capture.clip).toEqual({ x: 200, y: 30, width: 320, height: 240, scale: 1, image: { width: 320, height: 240 } });
-      expect(shot.answer.warnings.join(" ")).not.toContain("shows only part of the panel");
+      expect([shot.answer.warnings.join(" ").match(/shows only part|one color|box moved/), shot.answer.value.capture.blankSuspected, shot.answer.value.capture.boxAfter]).toEqual([null, undefined, undefined]);
     } finally {
       vi.useRealTimers();
       vi.mocked(outcomeClock.now).mockRestore();
@@ -513,7 +513,7 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
     expect(sent.filter((m) => /^(Target\.activateTarget|Target\.createTarget|Page\.bringToFront|Browser\.setWindowBounds|Emulation\.setFocusEmulationEnabled)$/.test(m))).toEqual([]);
   });
 
-  it("1815: both steps clip the box read once, and a picture that is not that box is answered with a partial warning", async () => {
+  it("1815, 1821: both steps clip the box read once; a partial, one-color or moved picture is flagged", async () => {
     let boxReads = 0;
 
     const shifted = (command: FakeCommand): FakeAnswer => {
@@ -522,16 +522,19 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
 
       boxReads += 1;
 
-      return { model: { content: boxReads === 1 ? [0, 27, 554, 27, 554, 762, 0, 762] : [151, 54, 705, 54, 705, 789, 151, 789] } };
+      return { model: { content: boxReads === 1 ? [646, 27, 1200, 27, 1200, 762, 646, 762] : [151, 27, 554, 27, 554, 735, 151, 735] } };
     };
 
     await devtoolsSession((attempt) => (attempt === 1 ? HANG : { data: solidPng(806, 1416).toString("base64") }), shifted);
     const shot = await timed({ targetId: PANEL.id, timeout: 20_000 });
-    const box = { x: 0, y: 27, width: 554, height: 735, scale: 1 };
+    const box = { x: 646, y: 27, width: 554, height: 735, scale: 1 };
 
     expect(chrome!.commands.filter((c) => c.method === "Page.captureScreenshot").map((c) => c.params.clip)).toEqual([box, box]);
     expect(shot.answer).toMatchObject({ ok: true, status: "captured", value: { width: 806, height: 1416, capture: { steps: [{ step: "capture", outcome: "timed-out" }, { step: "capture-again", outcome: "captured" }] } } });
     expect(shot.answer.value.capture.clip).toEqual({ ...box, scale: 2, image: { width: 806, height: 1416 }, partial: true });
-    expect(shot.answer.warnings[0]).toContain("This picture is 806 x 1416 pixels, but the panel's box (554 x 735 CSS pixels at x 0, y 27, scale 2) asks 1108 x 1470, so it shows only part of the panel");
+    expect(shot.answer.value.capture).toMatchObject({ blankSuspected: true, boxAfter: { x: 151, y: 27, width: 403, height: 708 } });
+    expect(shot.answer.warnings[0]).toContain("Every pixel of this picture is one color: the first try timed out");
+    expect(shot.answer.warnings[1]).toContain("The panel's box moved while the capture ran (x 646, y 27, 554 x 735 before, x 151, y 27, 403 x 708 after");
+    expect(shot.answer.warnings[2]).toContain("This picture is 806 x 1416 pixels, but the panel's box (554 x 735 CSS pixels at x 646, y 27, scale 2) asks 1108 x 1470, so it shows only part of the panel");
   });
 });
