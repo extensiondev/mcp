@@ -45,6 +45,7 @@ import { submitStoreArgs, wrongStoreRefusal } from "./submit-action-safety";
 import { DRY_RUN_PAGE_BLOCK, rehearsesSubmit, submitDryRunAnswer, withoutHeldDryRun } from "./submit-dry-run";
 import { withUploadFolderVerdict } from "./upload-folder";
 import { platformBehindAnswer } from "./platform-behind";
+import { serverVersion } from "./producer-version";
 import { TOOL_POLICY } from "./tool-policy";
 import { reportProgress } from "./call-progress";
 import { ruleDuration } from "./time-rule";
@@ -1110,7 +1111,7 @@ async function forwardedAnswer(asked: { command: string; tool: string; rule: For
   if (answer.kind !== "answer") return answerText(call, answer);
 
   let body = takeMemory(resource, answer.body);
-  const behind = platformBehindAnswer(command, args, body, deps.inputSchema, deps.version ?? packageVersion);
+  const behind = platformBehindAnswer(command, args, body, deps.inputSchema, deps.version ?? serverVersion());
   if (behind) return behind;
 
   const rehearsal = rehearsesSubmit(command, args);

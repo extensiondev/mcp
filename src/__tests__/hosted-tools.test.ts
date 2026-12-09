@@ -36,6 +36,8 @@ import { HOSTED_FEATURE_GROUP, HOSTED_ONLY_TOOL_NAMES, hostedOnlyTools } from ".
 import { solidPng } from "./fixtures/png";
 import { APPROVAL, PROJECT, WWW, stubPlatformFetch } from "./hosted-platform-fetch";
 
+import { version as packageVersion } from "../../package.json";
+
 import type * as ToolExports from "../tool-exports";
 
 let tmp = "";
@@ -1293,11 +1295,14 @@ describe("the forwarder", () => {
     writeCredentials({ version: 1, token: "device-login", workspaceSlug: "acme", projectSlug: "web", expiresAt: Math.floor(Date.now() / 1000) + 3600, api: WWW, provider: "extensiondev" });
     const { lane } = stubLane([behind, behind, wrong]);
 
-    for (const [args, named] of [[{ action: "listing-visibility", store: "firefox" }, ['action "listing-visibility"']], [{ action: "listing-visibility", store: "firefox", hidden: true }, ['action "listing-visibility"', "input hidden"]]] as const) {
+    for (const [args, named, buildId, said] of [[{ action: "listing-visibility", store: "firefox" }, ['action "listing-visibility"'], "", packageVersion], [{ action: "listing-visibility", store: "firefox", hidden: true }, ['action "listing-visibility"', "input hidden"], "4a4eef24", `${packageVersion}+4a4eef24`]] as const) {
+      vi.stubEnv("EXTENSION_MCP_BUILD_ID", buildId);
       const out = await ask(args);
+      vi.unstubAllEnvs();
 
-      expect(out, JSON.stringify(args)).toMatchObject({ ok: false, status: "not-on-platform", value: { action: "listing-visibility", notOnPlatform: named }, error: { code: "E_PLATFORM", name: "StoreActNotOnPlatform", retry: "no" } });
-      expect(out.error.message).toContain(`extension_submit ${named.join(" and ")} does not run on the extension.dev platform yet: its release is older than this server`);
+      expect(out, JSON.stringify(args)).toMatchObject({ ok: false, status: "not-on-platform", value: { action: "listing-visibility", notOnPlatform: named, serverVersion: said }, error: { code: "E_PLATFORM", name: "StoreActNotOnPlatform", retry: "no" } });
+      expect(out.error.message).toBe(`extension_submit ${named.join(" and ")} does not run on the extension.dev platform yet: this server (${said}) carries it ahead of the platform's release, so nothing ran and no approval was asked for.`);
+      expect(out.error.message).not.toContain("older");
       expect(JSON.stringify(out)).not.toContain("must be one of");
       expect(out.error).not.toHaveProperty("hint");
       expect(out.hint).toMatch(/^Nothing to retry now: extension_submit with these arguments runs once extension\.dev ships a release that carries it\./);

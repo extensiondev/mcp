@@ -35,6 +35,9 @@ function behindIssue(issue: unknown, sent: Args, properties: Args): string | nul
  * the lane's enum, which lacked the act, and "hidden: unknown". The refusal
  * is restated: the act does not run on the platform yet, no enum, nothing
  * to retry now. Any other lane refusal is relayed as the lane said it.
+ * The lane does not say its release, so the sentence names only this
+ * server's full version with its commit and never calls the platform's
+ * release older: both read 12.2.0 on 2026-12-09 (ledger 1922).
  */
 export function platformBehindAnswer(command: string, sent: Args, body: unknown, inputSchema: unknown, version: string): string | null {
   if (!isRow(body) || body.ok !== false || !isRow(body.error) || text(body.error.code) !== "E_INPUT_VALIDATION") return null;
@@ -54,7 +57,7 @@ export function platformBehindAnswer(command: string, sent: Args, body: unknown,
     error: {
       code: "E_PLATFORM",
       name: SUBMIT_TOOLS.has(command) ? "StoreActNotOnPlatform" : "NotOnPlatform",
-      message: `${command} ${behind.join(" and ")} does not run on the extension.dev platform yet: its release is older than this server (${version}), so nothing ran and no approval was asked for.`,
+      message: `${command} ${behind.join(" and ")} does not run on the extension.dev platform yet: this server (${version}) carries it ahead of the platform's release, so nothing ran and no approval was asked for.`,
       retry: "no",
     },
     hint: `Nothing to retry now: ${command} with these arguments runs once extension.dev ships a release that carries it.`,
