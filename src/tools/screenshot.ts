@@ -346,6 +346,7 @@ function capturedForBrowser(
 const storeChoiceOf = (args: Args): StoreChoice | null => (isStoreChoice(args.store) ? args.store : null);
 
 const FRAME_NOT_ALONE = /top-level targets/i;
+const FRAME_PAINT_PAUSE_MS = 250;
 
 function frameRefusal(url: string, why: string, value?: unknown): string {
   return refuse(
@@ -381,8 +382,10 @@ async function captureFrame(args: Args, browser: string, context: string, port: 
   if (!("dockSide" in shot.capture)) {
     const partial = shot.capture.clip?.partial ? partialFrameSentence(shot.capture.clip, target.parentId, "hidden" in shot && shot.hidden === true) : null;
     const frame = `${target.url} is a frame, so this is the area it fills in the page that holds it (targetId ${target.parentId}), as the person sees it there.`;
+    const again = shot.capture.steps.length > 1 ? `, and so was a second capture ${ruleDuration(FRAME_PAINT_PAUSE_MS, { sentence: true })} after the first` : "";
+    const blank = shot.capture.blankSuspected ? `Every pixel of this picture is one color${again}: a frame that just came into view may not have painted yet, or the frame may truly be one color. Call extension_screenshot again, or read the frame with extension_inspect {targetId: "${target.targetId}"}.` : null;
 
-    return captured(args, browser, context, outcome, target.url, "cdp", [partial, warning, frame], target.targetId, undefined, undefined, null, null, measured);
+    return captured(args, browser, context, outcome, target.url, "cdp", [blank, partial, warning, frame], target.targetId, undefined, undefined, null, null, measured);
   }
 
   const devtools = shot.capture;
@@ -510,6 +513,7 @@ interface PageFrameCapture {
   steps: CaptureStep[];
   totalMs: number;
   clip?: CaptureClip;
+  blankSuspected?: true;
   box?: Rect;
   viewport?: CssViewport;
 }
@@ -587,8 +591,17 @@ function frameOutOfView(url: string, pageId: string, box: Clip, view: CssViewpor
  * page's document.visibilityState: on a hidden page the scroll hint names the
  * extension_eval form alone, as the browser delivers no wheel event to a
  * hidden page and extension_element_act's scroll refuses there with
- * E_PAGE_HIDDEN (ledger 1831). value.capture names the holding page, the cut,
- * the step and the total. The box of a frame inside a scrolled frame is the
+ * E_PAGE_HIDDEN (ledger 1831). Every cut is checked for one color, a scan of
+ * the bytes cutPanel already decoded for the cut, so the check costs no
+ * decode (ledger 1830: right after a scroll brought an out-of-process frame
+ * into view, one capture in three came back a flat dark cut marked captured
+ * and a capture 3s later held the frame). A one-color cut is not answered as
+ * a plain capture: after FRAME_PAINT_PAUSE_MS on outcomeClock, if the
+ * caller's timeout leaves more than that, the page is captured once more
+ * and cut at the same box; a cut that is not one color is answered with
+ * both steps, and one that still is (a frame can truly be one color), or no
+ * second capture, sets value.capture.blankSuspected and a first warning.
+ * value.capture names the holding page, the cut, each step and the total. The box of a frame inside a scrolled frame is the
  * same viewport rectangle, not clipped by the middle frame (to be checked
  * headed). */
 async function capturePageFrame(port: number, url: string, frameId: string, pageId: string, timeoutMs: number): Promise<{ outcome: CaptureOutcome; capture: PageFrameCapture; hidden: boolean } | { refusal: string }> {
@@ -603,11 +616,26 @@ async function capturePageFrame(port: number, url: string, frameId: string, page
   const steps: CaptureStep[] = [];
   if (viewport && outOfView(box, viewport)) return { refusal: frameOutOfView(url, pageId, box, viewport, { pageTargetId: pageId, readMs, steps, totalMs: readMs }, hidden) };
 
-  const at = outcomeClock.now();
-  const outcome = await captureCdpTarget(port, pageId, {}, Math.max(timeoutMs - readMs, 1));
-  steps.push({ step: "capture", ms: outcomeClock.now() - at, outcome: stepOutcome(outcome) });
-  const cut = outcome.ok ? cutPanel(outcome.png, box, { ...held, zoom: null, viewport }, null, PAGE_FRAME_WORDS) : null;
-  const capture: PageFrameCapture = { pageTargetId: pageId, readMs, steps, totalMs: outcomeClock.now() - started, ...(cut && "png" in cut ? { clip: cut.clip } : {}) };
+  const left = (): number => timeoutMs - (outcomeClock.now() - started);
+
+  const shoot = async (step: CaptureStepName): Promise<{ outcome: CaptureOutcome; cut: PanelCut | null }> => {
+    const at = outcomeClock.now();
+    const outcome = await captureCdpTarget(port, pageId, {}, Math.max(left(), 1));
+    steps.push({ step, ms: outcomeClock.now() - at, outcome: stepOutcome(outcome) });
+
+    return { outcome, cut: outcome.ok ? cutPanel(outcome.png, box, { ...held, zoom: null, viewport }, null, PAGE_FRAME_WORDS) : null };
+  };
+
+  let { outcome, cut } = await shoot("capture");
+
+  if (cut && "png" in cut && cut.blank && left() > FRAME_PAINT_PAUSE_MS) {
+    await outcomeClock.sleep(FRAME_PAINT_PAUSE_MS);
+    const again = await shoot("capture-again");
+    if (again.cut && "png" in again.cut) ({ outcome, cut } = again);
+  }
+
+  const blank = cut && "png" in cut && cut.blank;
+  const capture: PageFrameCapture = { pageTargetId: pageId, readMs, steps, totalMs: outcomeClock.now() - started, ...(cut && "png" in cut ? { clip: cut.clip } : {}), ...(blank ? { blankSuspected: true as const } : {}) };
 
   if (cut && "why" in cut) {
     const measured = { ...capture, steps: cut.view ? steps.map((s) => ({ ...s, outcome: "out-of-view" as const })) : steps };
@@ -666,7 +694,10 @@ async function capturePageFrame(port: number, url: string, frameId: string, page
  * A picture from the second try, after a first try that timed out, is
  * checked before it is answered (ledger 1821: docked right with the browser
  * in front, the second try answered the panel's background color alone as
- * captured). Every pixel of the cut one color (of the whole picture when
+ * captured). A first try's cut is not flagged though its one-color scan is
+ * free (ledger 1830): no first-try blank was measured here, and with no
+ * second capture to confirm it, a panel that truly is one color would get
+ * the warning. Every pixel of the cut one color (of the whole picture when
  * there is no cut), or a picture that cannot be decoded, sets
  * value.capture.blankSuspected and a first warning; the panel's box is
  * read again after that picture, and a box that moved is named in

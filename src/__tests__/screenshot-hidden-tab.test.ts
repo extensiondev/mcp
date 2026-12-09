@@ -13,6 +13,7 @@ import vm from "node:vm";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { outcomeClock } from "../lib/outcome-clock";
 import { decodeRgb, encodeRgb } from "../lib/png-flat";
 import { readyContractPath } from "../lib/session-paths";
 import { rememberForeground } from "../lib/tab-foreground";
@@ -116,6 +117,7 @@ afterEach(async () => {
   await chrome?.close();
   fs.rmSync(dir, { recursive: true, force: true });
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("extension_screenshot of a hidden tab shows it for the capture instead of freezing its animations mid-way", () => {
@@ -424,8 +426,9 @@ describe("1826: a frame in an ordinary page is cut out of a whole capture of tha
     return encodeRgb(width * 2, height * 2, rgb);
   }
 
-  async function frameIn(box: number[], scrollY: number, page: { view?: typeof VIEW; hidden?: boolean } = {}): Promise<{ shot: Record<string, any>; clips: unknown[] }> {
+  async function frameIn(box: number[], scrollY: number, page: { view?: typeof VIEW; hidden?: boolean; blank?: number } = {}): Promise<{ shot: Record<string, any>; clips: unknown[] }> {
     view = page.view ?? VIEW;
+    let blank = page.blank ?? 0;
     chrome = await startFakeChrome([PAGE, FRAME], (command) => {
       const [x, y, w, h] = box as [number, number, number, number];
       if (command.method === "Runtime.evaluate") return { result: { type: "object", value: command.params.expression === "devicePixelRatio" ? 2 : [view.width, view.height, page.hidden ? "hidden" : "visible"] } };
@@ -434,6 +437,7 @@ describe("1826: a frame in an ordinary page is cut out of a whole capture of tha
       if (command.method !== "Page.captureScreenshot") return undefined;
 
       const clip = command.params.clip as { x: number; y: number; width: number; height: number } | undefined;
+      if (blank-- > 0) return { data: solidPng(view.width * 2, view.height * 2).toString("base64") };
 
       return { data: (clip ? paint(box, clip.x, clip.y - scrollY, clip.width, clip.height) : paint(box, 0, 0, view.width, view.height)).toString("base64") };
     });
@@ -462,6 +466,25 @@ describe("1826: a frame in an ordinary page is cut out of a whole capture of tha
 
     expect(shot.value.capture.clip).toMatchObject({ y: 420.75, height: 300, scale: 2, at: { x: 800, y: 842 }, image: { width: 800, height: 600 } });
     expect([pixelAt(shot.value.path, 3, 0), pixelAt(shot.value.path, 3, 2)]).toEqual([GOLD, BLUE]);
+  });
+
+  it.each([
+    ["answers the second capture with both steps when only the first cut is one color", 1, [undefined, false]],
+    ["flags a cut that is still one color after a second capture", 2, [true, true]],
+  ])("1830: %s", async (_, blank, flagged) => {
+    const pause = vi.spyOn(outcomeClock, "sleep").mockResolvedValue();
+    const { shot, clips } = await frameIn([150, 100, 200, 150], 0, { blank });
+
+    expect([pause.mock.calls, clips]).toEqual([[[250]], [undefined, undefined]]);
+    expect(shot).toMatchObject({ ok: true, status: "captured", value: { width: 400, height: 300, capture: { steps: [{ step: "capture", outcome: "captured" }, { step: "capture-again", outcome: "captured" }] } } });
+    expect([shot.value.capture.blankSuspected, shot.warnings[0].startsWith("Every pixel of this picture is one color, and so was a second capture under 1s after the first")]).toEqual(flagged);
+  });
+
+  it("1830: answers a sliver of a frame in view as partial, with only the scroll a hidden page can run", async () => {
+    const { shot } = await frameIn([150, 393.25, 200, 150], 0, { hidden: true });
+
+    expect(shot.value.capture.clip).toMatchObject({ at: { x: 300, y: 787 }, image: { width: 400, height: 13 }, partial: true });
+    expect([shot.warnings.join(" ").includes(`extension_eval {targetId: "${PAGE.id}", expression: "scrollBy(-50, 268)"}`), shot.warnings.join(" ").includes("extension_element_act")]).toEqual([true, false]);
   });
 
   it("clamps a frame partly below the viewport, marks it partial and names the scroll that centers it", async () => {
