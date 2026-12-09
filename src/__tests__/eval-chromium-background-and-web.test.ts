@@ -353,6 +353,7 @@ describe("extension_eval evaluates a web tab named by url over CDP, so Trusted T
     expect(evaluations[0].sessionId).toBe("session-yt");
     expect(cliCalls).toEqual([]);
     expect(result.hint).toContain("Trusted Types");
+    expect(result.status).toBe("evaluated");
   });
 
   it("refuses a tab that shows the browser's error page", async () => {
@@ -378,7 +379,7 @@ describe("extension_eval evaluates a web tab named by url over CDP, so Trusted T
     expect(evaluations).toEqual([]);
   });
 
-  it("hands a url no tab matches back to the relay, which knows match patterns", async () => {
+  it("hands a url no tab matches back to the relay, which knows match patterns, and answers the same status (1828)", async () => {
     const p = project(MV3);
     cdpTargets = [{ id: "other", type: "page", url: "https://example.com/", title: "Example" }];
 
@@ -396,6 +397,7 @@ describe("extension_eval evaluates a web tab named by url over CDP, so Trusted T
     expect(cliCalls[0]).toContain("--url");
     expect(evaluations).toEqual([]);
     expect(result.value).toBe("relay");
+    expect(result.status).toBe("evaluated");
   });
 
   it("names Trusted Types and the url route when the relay is refused on the active tab", async () => {

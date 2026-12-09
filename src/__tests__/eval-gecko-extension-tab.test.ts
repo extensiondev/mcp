@@ -170,8 +170,7 @@ describe("extension_eval context page on a Firefox tab that shows the extension'
         await evalTool.handler({ projectPath: dir, browser: "firefox", context: "page", expression: "document.title" }),
       );
 
-      expect(result.ok).toBe(true);
-      expect(result.value).toBe("Sidebar Extension");
+      expect(result).toMatchObject({ ok: true, status: "evaluated", value: "Sidebar Extension" });
       expect(picked[picked.length - 1]?.actor).toBe("tab3");
       expect(String(result.warnings)).toContain('url: "sidebar/index.html"');
     },

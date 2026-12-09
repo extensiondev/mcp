@@ -1079,7 +1079,7 @@ async function evaluateInGeckoTab(
     return envelope({
       ok: true,
       command: schema.name,
-      status: "ok",
+      status: "evaluated",
       value: outcome.value === undefined ? null : outcome.value,
       warnings: [
         `Evaluated in the tab showing ${outcome.tab.url || "an unknown url"}${outcome.tab.title ? ` ("${outcome.tab.title}")` : ""}.`,
@@ -1902,7 +1902,22 @@ async function evaluateOnce(
   const raw = await readOpeningIfClosed(async () => withResultField(await evaluateRouted(args, browser), browser), surfaceOpening(schema.name, { ...args, browser }));
   const named = nameThrowingContext(raw, args.context ?? resolveDefaultEvalContext(args.projectPath, browser), browser);
 
-  return safariContextRefusal(schema.name, named, browser, args.context, safariPageRoute(args.projectPath, browser)) ?? named;
+  return safariContextRefusal(schema.name, named, browser, args.context, safariPageRoute(args.projectPath, browser)) ?? asEvaluated(named);
+}
+
+/* @invariant ONE EVALUATION ANSWERS ONE SUCCESS STATUS, "evaluated",
+ * WHATEVER ROUTE RAN IT (ledger 1828). The CDP routes answered "evaluated"
+ * while the engine relay and the Firefox tab route answered "ok", so an
+ * agent branching on status had to know the transport. until keeps its own
+ * "condition-met", which answers a poll, not one evaluation.
+ */
+function asEvaluated(raw: string): string {
+  const frame = parseFrameObject(raw);
+  if (!frame || frame.ok !== true || frame.status === "evaluated") return raw;
+
+  frame.status = "evaluated";
+
+  return actFrameJson(frame);
 }
 
 /* @invariant AN EVAL ANSWER CARRIES WHAT THE EXPRESSION RETURNED AS
