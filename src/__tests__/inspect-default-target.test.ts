@@ -77,7 +77,7 @@ describe("extension_inspect default target selection", () => {
       await handler({ projectPath: "/p", browser: "chrome", include: [] }),
     );
     expect(out.ok).toBe(true);
-    expect(out.value.target.id).toBe("guest");
+    expect(out.value.target.targetId).toBe("guest");
     expect(out.warnings).toEqual([]);
   });
 
@@ -95,7 +95,7 @@ describe("extension_inspect default target selection", () => {
     const out = JSON.parse(
       await handler({ projectPath: "/p", browser: "chrome", include: [] }),
     );
-    expect(out.value.target.id).toBe("web");
+    expect(out.value.target.targetId).toBe("web");
   });
 
   it("names the toolchain when only its welcome override is open", async () => {
@@ -109,7 +109,7 @@ describe("extension_inspect default target selection", () => {
       await handler({ projectPath: "/p", browser: "chrome", include: [] }),
     );
     expect(out.ok).toBe(true);
-    expect(out.value.target.id).toBe("welcome");
+    expect(out.value.target.targetId).toBe("welcome");
     expect(out.value.target.documentUrl).toContain(COMPANION);
     expect(out.warnings.join(" ")).toMatch(/toolchain/);
     expect(out.warnings.join(" ")).toMatch(/not by this project/);
@@ -126,7 +126,7 @@ describe("extension_inspect default target selection", () => {
     const out = JSON.parse(
       await handler({ projectPath: "/p", browser: "chrome", include: [] }),
     );
-    expect(out.value.target.id).toBe("welcome");
+    expect(out.value.target.targetId).toBe("welcome");
     expect(out.warnings.join(" ")).toMatch(/pass url or open a surface/i);
     expect(out.warnings.join(" ")).not.toMatch(/not by this project/);
   });
@@ -145,7 +145,7 @@ describe("extension_inspect default target selection", () => {
         include: [],
       }),
     );
-    expect(out.value.target.id).toBe("web");
+    expect(out.value.target.targetId).toBe("web");
     expect(out.warnings).toEqual([]);
   });
 
@@ -160,7 +160,7 @@ describe("extension_inspect default target selection", () => {
     const out = JSON.parse(await handler({ projectPath: "/p", browser: "chrome", targetId: "panel", include: ["console"] }));
 
     expect(out.ok).toBe(true);
-    expect(out.value.target.id).toBe("panel");
+    expect(out.value.target.targetId).toBe("panel");
     expect(out.warnings.join(" ")).toMatch(/a DevTools panel inside the DevTools window/);
 
     const gone = JSON.parse(await handler({ projectPath: "/p", browser: "chrome", targetId: "nope", include: [] }));
@@ -181,7 +181,7 @@ describe("extension_inspect default target selection", () => {
     cdp.meta = {};
 
     expect(out.ok).toBe(true);
-    expect(out.value.target.id).toBe("ad");
+    expect(out.value.target.targetId).toBe("ad");
     expect(out.value.target.title).toBe("Ad slot");
     expect(out.warnings.join(" ")).toMatch(/targetId ad is a frame, not a tab: a cross-site frame inside https:\/\/site\.test\//);
 

@@ -164,6 +164,9 @@ async function inspect(args: InspectArgs, page: ExtensionPage | null): Promise<s
       return 1;
     };
 
+    /* @invariant EVERY TARGET THIS TOOL LISTS NAMES ITS ID targetId, THE
+     * INPUT'S NAME (ledger 1912). The read answered `id` and the refusal
+     * `targetId` for the same value in value.targets. */
     const ref = (t: { id: string; url: string }) => ({ targetId: String(t.id), url: t.url });
     let pickWarning: string | null = null;
 
@@ -249,16 +252,11 @@ async function inspect(args: InspectArgs, page: ExtensionPage | null): Promise<s
       browser,
       ...(profileReused ? { profileReused: true } : {}),
       target: {
-        id: target.id,
-        url: target.url,
+        ...ref(target),
         title: target.title,
         ...(documentUrl && documentUrl !== target.url ? { documentUrl } : {}),
       },
-      targets: pageTargets.map((t) => ({
-        id: t.id,
-        url: t.url,
-        title: t.title,
-      })),
+      targets: pageTargets.map((t) => ({ ...ref(t), title: t.title })),
     };
 
     let fullHtmlLength: number | null = null;

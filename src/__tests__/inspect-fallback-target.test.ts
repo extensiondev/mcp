@@ -119,7 +119,7 @@ describe("extension_inspect never loads a url into a tab that is open (ledger 19
     timers.mockRestore();
 
     expect(out.ok).toBe(true);
-    expect(out.value.target.id).toBe("new-tab");
+    expect(out.value.target.targetId).toBe("new-tab");
     expect(out.value.opened).toBe(true);
     expect(out.warnings.join("\n")).toMatch(/opened it in a new background tab \(targetId new-tab\).*the tab stays open/);
     expect(cdp.opened).toEqual([{ url: "https://nomatch.example/", newTab: true }]);
@@ -138,7 +138,7 @@ describe("extension_inspect never loads a url into a tab that is open (ledger 19
       const out = await inspectWith([WELCOME], { projectPath: root, url: "action/index.html" });
 
       expect(out.ok).toBe(true);
-      expect(out.value.target.id).toBe("popup-tab");
+      expect(out.value.target.targetId).toBe("popup-tab");
       expect(out.value.opened).toBe(true);
       expect(out.warnings.join("\n")).toMatch(/The popup was closed, so this call opened it the way extension_open surface: "popup", asTab: true does/);
       expect(cdp.opened).toEqual([{ surface: "popup", asTab: true }]);
@@ -158,5 +158,16 @@ describe("extension_inspect never loads a url into a tab that is open (ledger 19
     expect(out.value.targets).toEqual([{ targetId: "welcome", url: WELCOME.url }]);
     expect(cdp.opened).toEqual([]);
     expect(cdp.navigated).toEqual([]);
+  });
+});
+
+describe("extension_inspect names a target's id targetId on every path (ledger 1912)", () => {
+  it("lists value.targets with the same id key on the read and on the no-matching-target refusal", async () => {
+    const read = await inspectWith([WELCOME, cdp.targets[1]], { url: "site.test" });
+    const refused = await inspectWith([WELCOME, cdp.targets[1]], { url: "nothing-like-this" });
+
+    expect(read.value.target).toEqual({ targetId: "web", url: "https://site.test/", title: "site" });
+    expect(read.value.targets.map((t: object) => Object.keys(t))).toEqual([["targetId", "url", "title"], ["targetId", "url", "title"]]);
+    expect(refused.value.targets.map((t: object) => Object.keys(t))).toEqual([["targetId", "url"], ["targetId", "url"]]);
   });
 });

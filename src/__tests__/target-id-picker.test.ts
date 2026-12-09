@@ -397,7 +397,7 @@ describe("extension_inspect takes a targetId and names identical url matches", (
     expect(result.ok).toBe(true);
     expect(attached).toEqual(["OLDER"]);
     expect(navigations).toEqual([]);
-    expect(result.value.target.id).toBe("OLDER");
+    expect(result.value.target.targetId).toBe("OLDER");
   });
 
   it("refuses a gone targetId with E_TARGET_NOT_FOUND", async () => {

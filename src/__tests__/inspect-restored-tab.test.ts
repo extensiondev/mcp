@@ -72,7 +72,7 @@ describe("extension_inspect with no target, on a profile that survives runs", ()
 
     const out = await inspectNoTarget();
 
-    expect(out.value.target.id).toBe("guest");
+    expect(out.value.target.targetId).toBe("guest");
     expect(out.warnings.join(" ")).toMatch(/previous session/i);
     expect(out.warnings.join(" ")).toMatch(/extension_open|pass url/i);
   });
@@ -83,7 +83,7 @@ describe("extension_inspect with no target, on a profile that survives runs", ()
 
     const out = await inspectNoTarget();
 
-    expect(out.value.target.id).toBe("web");
+    expect(out.value.target.targetId).toBe("web");
     expect(out.warnings.join(" ")).toMatch(/previous session/i);
     expect(out.warnings.join(" ")).toMatch(/site\.test/);
   });
@@ -91,7 +91,7 @@ describe("extension_inspect with no target, on a profile that survives runs", ()
   it("stays quiet on a throwaway profile, which cannot carry a tab over", async () => {
     const out = await inspectNoTarget();
 
-    expect(out.value.target.id).toBe("guest");
+    expect(out.value.target.targetId).toBe("guest");
     expect(out.warnings.join(" ")).not.toMatch(/previous session/i);
   });
 
