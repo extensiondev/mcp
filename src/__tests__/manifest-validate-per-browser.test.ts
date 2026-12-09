@@ -250,7 +250,7 @@ describe("822: a manifest key the Chromium family refuses to load is an error wi
     expect(out.value.browserSupport[browser]).toEqual({ supported: false, issues: [sentence], refusedKeys: KEYS });
     expect(out.value.errors).toEqual([`${browser}: ${sentence}`]);
     expect(out.value.buildBlocking).toBe(true);
-    expect(out.error.hint).toBe(
+    expect(out.hint).toBe(
       `Fix each line of value.errors in the manifest (the Chromium family refuses to load ${KEYS.join(", ")}), then call extension_manifest_validate again; extension_build refuses the same errors.`,
     );
   });
@@ -308,7 +308,7 @@ describe("924: a theme Chromium cannot load is a Chromium issue, and a theme man
     expect(issue).toContain('Firefox reads the same arrays, so one manifest serves both, and CSS color strings kept for Firefox go under "firefox:theme" with the arrays under "chromium:theme"');
     expect(out.value.errors).toEqual([`chrome: ${issue}`]);
     expect(out.value.buildBlocking).toBe(true);
-    expect(out.error.hint).toContain("extension_theme_verify");
+    expect(out.hint).toContain("extension_theme_verify");
   });
 
   it("answers valid for arrays, and for hex under firefox:theme beside arrays under chromium:theme", async () => {

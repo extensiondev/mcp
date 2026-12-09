@@ -301,14 +301,14 @@ describe("the forwarder", () => {
     expect(refused.value.sayToPerson).not.toContain("paste the item");
     expect(refused.hint).toBe("Follow value.nextStep; never hand the person the dashboard steps the window does.");
 
-    expect(refused.error.hint).toBe(refused.hint);
+    expect(refused.error.hint).toBeUndefined();
 
     stubLane([JSON.parse(envelopeOf({ ok: false, command: "extension_submit", status: "preflight", error: { code: "E_PREFLIGHT_FAILED", message: "The preflight found something to fix." }, value: { dryRun: true, verdict: "store-item-not-linked", nextStep: { kind: "link-item", say: LINK, url: null } }, hint: `Not ready for chrome: ${LINK}` }))]);
     const rehearsed = await ask({ action: "submit", browsers: ["chrome"], buildSha: "b765693", project: "acme/web" });
 
-    expect(rehearsed.error.hint).toBe(rehearsed.hint);
+    expect(rehearsed.error.hint).toBeUndefined();
     expect(rehearsed.value.nextStep.say).toContain('call extension_submit {action: "first-submission", store: "chrome", project: "acme/web"} yourself');
-    expect(rehearsed.error.hint).toContain("Follow value.nextStep");
+    expect(rehearsed.hint).toContain("Follow value.nextStep");
     expect(JSON.stringify(rehearsed)).not.toMatch(/Download chrome\.zip|paste the item|upload it once/);
 
     const configured = JSON.parse(envelopeOf({ ok: true, command: "extension_submit", status: "store-configured", value: { action: "configure-store", store: "chrome", project: "acme/web", sayToPerson: "The chrome store settings are saved: enabled. Say preflight and I read the store's readiness now.", nextStep: { kind: "preflight", say: "Say preflight.", url: null } }, hint: "Saved." }));

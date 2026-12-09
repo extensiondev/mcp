@@ -880,7 +880,7 @@ describe("extension_open surface: action on an engine whose open verb clicks the
     const idle = JSON.parse(await open.handler({ projectPath: p.dir, surface: "action" }));
 
     expect(idle).toMatchObject({ ok: false, status: "no-listener" });
-    expect(idle.error.hint).toContain("does nothing as the extension is built");
+    expect(idle.hint).toContain("does nothing as the extension is built");
 
     workerAnswer = { outcome: "popup" };
 

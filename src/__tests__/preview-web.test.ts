@@ -178,7 +178,7 @@ describe("extension_preview_web", () => {
 
         expect(out, distPath).toMatchObject({ ok: false, status: "dist-path-refused", error: { code: "E_BAD_REQUEST", retry: "no" }, value: { stage: "resolve-dist" } });
         expect(out.error.message).toMatch(/so nothing was read or uploaded\.$/);
-        expect(out.error.hint).toBe("Pass a distPath inside projectPath, or leave distPath out so the project's own dist is previewed, and call again.");
+        expect(out.hint).toBe("Pass a distPath inside projectPath, or leave distPath out so the project's own dist is previewed, and call again.");
         expect(JSON.stringify(out)).not.toContain("Outside Secret");
       }
 

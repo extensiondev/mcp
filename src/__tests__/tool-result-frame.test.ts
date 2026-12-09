@@ -48,7 +48,7 @@ describe("toolResultFrame maps the envelope verdict onto the transport flag", ()
   });
 });
 
-describe("912: no refusal leaves the dispatcher's frames without error.code and error.hint", () => {
+describe("912, 1884: no refusal leaves the dispatcher's frames without error.code and a top-level hint, or with error.hint", () => {
   const bare = JSON.stringify({ schema: 1, ok: false, command: "extension_storage", status: "failed", value: null, error: { code: "E_CONTROL_UNAVAILABLE", message: "no executor connected" }, warnings: [] });
   const errorless = JSON.stringify({ schema: 1, ok: false, command: "extension_stop", status: "not-found", value: null, error: null, warnings: [] });
 
@@ -63,8 +63,9 @@ describe("912: no refusal leaves the dispatcher's frames without error.code and 
 
       expect(frame.isError).toBe(true);
       expect(out.error.code).toBe(code);
-      expect(out.error.hint.length).toBeGreaterThan(40);
-      expect(out.error.hint).toMatch(/extension_(wait|doctor)/);
+      expect(out.hint.length).toBeGreaterThan(40);
+      expect(out.hint).toMatch(/extension_(wait|doctor)/);
+      expect(out.error).not.toHaveProperty("hint");
     }
   });
 });
@@ -101,7 +102,7 @@ describe("a refusal leaves the untrusted fence only when this server built it in
 
     expect(text).not.toContain("untrusted");
     expect(JSON.parse(text).error.code).toBe(code);
-    expect(JSON.parse(text).error.hint.length).toBeGreaterThan(40);
+    expect(JSON.parse(text).hint.length).toBeGreaterThan(40);
   });
 
   it.each([

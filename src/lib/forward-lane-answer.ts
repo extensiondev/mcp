@@ -8,6 +8,7 @@
 
 import { readCarriedMemory, type CarriedMemory } from "./call-memory";
 import { envelope } from "./envelope";
+import { hintMovedUp } from "./refusal-hints";
 import { ruleDuration } from "./time-rule";
 
 type Args = Record<string, unknown>;
@@ -80,7 +81,7 @@ export async function readLane(res: Response): Promise<LaneRead> {
     return { kind: "unreadable", httpStatus: res.status, said, retryAfterSeconds: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null };
   }
 
-  return { kind: "answer", body: body as Args };
+  return { kind: "answer", body: hintMovedUp(body as Args) };
 }
 
 export function recordToRead(command: string, args: Args): string {

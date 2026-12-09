@@ -503,19 +503,17 @@ function startedAfterContract(pid: number, projectPath: string, browser: string)
  * process still reports alive when the only open question is a survivor
  * search that could not run.
  */
-function notStoppedRefusal(outcome: StopOutcome): EnvelopeError {
+function notStoppedRefusal(outcome: StopOutcome): { error: EnvelopeError; hint: string } {
   if (outcome.staleRecord) {
     return {
-      code: "E_NO_SESSION",
-      message: outcome.detail,
+      error: { code: "E_NO_SESSION", message: outcome.detail },
       hint: "No session was left to stop and its stale records are gone. Start a new one with extension_dev.",
     };
   }
 
   if (outcome.pid === null && !outcome.reapUnconfirmed?.length) {
     return {
-      code: "E_NO_SESSION",
-      message: outcome.detail,
+      error: { code: "E_NO_SESSION", message: outcome.detail },
       hint: "Nothing was stopped. If the session runs from another folder or browser, pass that projectPath and browser; all: true covers every session recorded on this machine and asks for confirm: true before ending one this server did not start.",
     };
   }
@@ -524,8 +522,7 @@ function notStoppedRefusal(outcome: StopOutcome): EnvelopeError {
     const leaveAlone = `Pid ${outcome.pid} is not this session's process: leave it running, and never hand it to the person to end.`;
 
     return {
-      code: "E_STOP_INCOMPLETE",
-      message: outcome.detail,
+      error: { code: "E_STOP_INCOMPLETE", message: outcome.detail },
       hint: outcome.survivorsUnverified && outcome.browserGone !== false
         ? `${leaveAlone} The session's records clear on a later extension_stop once that pid has exited or the search for surviving browser processes can run. Until then, call extension_dev with this projectPath and browser: it does not count these records as a live session and starts a fresh one over them.`
         : `${leaveAlone} The session's own browser is what is still up, and its records were kept so it can be stopped: call extension_stop with the same projectPath and browser again.`,
@@ -534,15 +531,13 @@ function notStoppedRefusal(outcome: StopOutcome): EnvelopeError {
 
   if (outcome.survivorsUnverified && outcome.serverGone === true) {
     return {
-      code: "E_STOP_INCOMPLETE",
-      message: outcome.detail,
+      error: { code: "E_STOP_INCOMPLETE", message: outcome.detail },
       hint: "The session's server is gone and its records were removed; no process is known to be alive. What is missing is the search for surviving browser processes, which could not run, so a browser window may still be open. Ask the person whether the session's browser window is still open and to close it if so.",
     };
   }
 
   return {
-    code: "E_STOP_INCOMPLETE",
-    message: outcome.detail,
+    error: { code: "E_STOP_INCOMPLETE", message: outcome.detail },
     hint: "A process this answer names still reports alive. Call extension_stop with the same projectPath and browser again; if its pid survives, ask the person to end it.",
   };
 }
@@ -935,14 +930,13 @@ export async function handler(args: {
         ...okOrRefusal(unreadNotes.length === 0, () => ({
           code: "E_STOP_INCOMPLETE",
           message: "Nothing was found to stop, but part of the session record could not be read, so a session may still be running.",
-          hint: "warnings names what could not be read. Fix that and call extension_stop with all: true again, or pass projectPath to stop one project's session from its own folder.",
         })),
         command: schema.name,
         status: unreadNotes.length ? "nothing-found-unreadable" : "nothing-to-stop",
         value: { stopped: [], ...(skippedForeign.length ? { skippedForeign } : {}), ...(reapedRecords.length ? { reaped: reapedRecords } : {}), trackUrl: consolePage },
         warnings: [...unreadNotes, skippedWindowsNote, describeReaped(reapedRecords)],
         hint: unreadNotes.length
-          ? "No sessions registered in this server and nothing readable on disk, but part of the record could not be read, so nothing is known to be stopped."
+          ? "warnings names what could not be read. Fix that and call extension_stop with all: true again, or pass projectPath to stop one project's session from its own folder. No sessions registered in this server and nothing readable on disk, but part of the record could not be read, so nothing is known to be stopped."
           : "No sessions registered in this server, no session markers on disk, and no carrier left in any project this machine recorded. Nothing to stop.",
       });
     }
@@ -957,10 +951,9 @@ export async function handler(args: {
           unstopped.length ? `${unstopped.length} of ${outcomes.length} sessions were not stopped: ${unstopped.map((o) => `${o.browser} on ${o.projectPath}`).join("; ")}.` : "",
           leftOpen.length ? `${counted(leftOpen.length, "guided store window")} could not be closed: ${describeGuidedWindows(leftOpen)}.` : "",
         ].filter(Boolean).join(" "),
-        hint: unstopped.length
-          ? "warnings says why for each. Call extension_stop with that projectPath and browser to try one again."
-          : "Every session was stopped. Ask the person to close the guided store window warnings names.",
-      })),
+      }), () => unstopped.length
+        ? "warnings says why for each. Call extension_stop with that projectPath and browser to try one again."
+        : "Every session was stopped. Ask the person to close the guided store window warnings names."),
       command: schema.name,
       status: "stopped-all",
       value: {
@@ -1056,7 +1049,7 @@ export async function handler(args: {
   const outcome = await stopOne(projectPath, browser);
 
   return envelope({
-    ...okOrRefusal(outcome.stopped, () => notStoppedRefusal(outcome)),
+    ...okOrRefusal(outcome.stopped, () => notStoppedRefusal(outcome).error, () => notStoppedRefusal(outcome).hint),
     command: schema.name,
     status:
       outcome.pid === null

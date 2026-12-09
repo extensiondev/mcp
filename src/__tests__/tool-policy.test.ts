@@ -572,7 +572,7 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     const refused = await call(client, "extension_builds_read", { action: "rebuild", buildId: "603fc8a" });
 
     expect(refused.body).toMatchObject({ command: "extension_builds_read", status: "action-not-here", value: { useTool: "extension_builds_act" } });
-    expect(refused.body.error.hint).toContain('call extension_builds_act {action: "rebuild"} with the same arguments');
+    expect(refused.body.hint).toContain('call extension_builds_act {action: "rebuild"} with the same arguments');
   });
 
   it("1783: lists no delete-channel on the act tool, says where a channel is deleted, and still passes a caller that sends it on to the lane", async () => {
@@ -645,7 +645,7 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
       expect(body.value.issues.map((issue: { path: string }) => issue.path), name).toEqual([path]);
     }
 
-    expect((await spied("extension_auth_read", { action: 42 })).error.hint).toBe('Pass action as a string, one of "status".');
+    expect((await spied("extension_auth_read", { action: 42 })).hint).toBe('Pass action as a string, one of "status".');
     expect((await spied("extension_submission_read", { action: 42 })).hint).toContain("The store's own state for the newest version is extension_submission_read");
     expect(ran).not.toHaveBeenCalled();
     expect((await spied("extension_storage_write", { projectPath, action: "set", key: "k", value: "v" })).status).toBe("ran");
@@ -660,7 +660,7 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
 
     expect(login.error.message).toBe("Invalid arguments for extension_auth_login: bogusField: unknown argument (known: action, project, projectPath, projects, workspace, deviceCode, share, lifetime, waitSeconds, api)");
     expect(read.error.message).toBe("Invalid arguments for extension_auth_read: projectPath: unknown argument (known: action, project, api)");
-    expect(inner).toMatchObject({ command: "extension_storage_read", error: { message: "extension_storage_read refused the key.", hint: "Nothing ran. Change the argument error.message names and call extension_storage_read again." } });
+    expect(inner).toMatchObject({ command: "extension_storage_read", error: { message: "extension_storage_read refused the key." }, hint: "Nothing ran. Change the argument error.message names and call extension_storage_read again." });
     expect(JSON.stringify([login, read, inner])).not.toMatch(/\b(extension_auth|extension_storage)\b/);
   });
 
@@ -674,8 +674,8 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     expect(refused.body.value.actions.extension_submission_read).toEqual(["preflight", "status", "dry-run"]);
     expect(refused.body.value.actions.extension_submit).toContain("submit");
     expect(refused.body.value.actions.extension_submit).not.toContain("requirements");
-    expect(refused.body.error.hint).toContain("preflight: what each store still needs");
-    expect(refused.body.error.hint).not.toMatch(/Call extension_submit with the same arguments/);
+    expect(refused.body.hint).toContain("preflight: what each store still needs");
+    expect(refused.body.hint).not.toMatch(/Call extension_submit with the same arguments/);
 
     const unknownRead = await call(client, "extension_browsers_read", { action: "upgrade" });
 

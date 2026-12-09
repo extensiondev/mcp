@@ -39,12 +39,12 @@ function namesExtensionPage(url: string | undefined, message: string): boolean {
 }
 
 /* @invariant A REFUSED INJECTION SAYS ITS HINT ONCE (ledger 1877). The
- * refusal writes its own short error.hint, so the frame's hint is not copied
- * into it, and the hint holds the cause, the one next call that works here,
- * and at most one sentence for this situation: the browser page and the
- * store are named only for those urls, the extension's own pages only when
- * no url was named, and the Firefox popup click (ledger 1840) only on a
- * refusal for want of host access.
+ * hint is the frame's, error carries none (ledger 1884), and it holds the
+ * cause, the one next call that works here, and at most one sentence for
+ * this situation: the browser page and the store are named only for those
+ * urls, the extension's own pages only when no url was named, and the
+ * Firefox popup click (ledger 1840) only on a refusal for want of host
+ * access.
  */
 export function nameRefusedInjection(frame: any, target: InjectionTarget): void {
   if (!frame || frame.ok !== false || !refusedInjection(frame.error)) return;
@@ -53,12 +53,12 @@ export function nameRefusedInjection(frame: any, target: InjectionTarget): void 
   const message = String(frame.error.message ?? "");
 
   frame.error.cliCode = frame.error.code;
+  delete frame.error.hint;
 
   if (namesExtensionPage(target.url, message)) {
     frame.status = "extension-page-unreachable";
     frame.error.code = "E_EXTENSION_PAGE_UNREACHABLE";
     frame.hint = `The tab is open, but ${browser} refuses script injection into the extension's own pages, so nothing ran there. Reach the page through its surface instead: context: "options", "popup", "side-panel" or "newtab" on an extension_dev session, whose pages carry the relay; extension_dom_snapshot with the same context reads its DOM.`;
-    frame.error.hint = "Pass the page's surface as context instead of a tab or url.";
 
     return;
   }
@@ -71,7 +71,6 @@ export function nameRefusedInjection(frame: any, target: InjectionTarget): void 
 
   if ((url && BROWSER_PAGE.test(url)) || /cannot access a chrome/i.test(message)) {
     frame.hint = "A browser page (chrome://, about:) is never scriptable, so nothing ran there. Pick a web page instead; extension_dom_snapshot with listTabs: true lists the open tabs.";
-    frame.error.hint = "Pass the url or tab of a web page instead.";
 
     return;
   }
@@ -82,5 +81,4 @@ export function nameRefusedInjection(frame: any, target: InjectionTarget): void 
   const unnamed = url ? "" : " One of the extension's own pages is read with its surface context instead (context: \"options\", \"popup\", \"side-panel\" or \"newtab\").";
 
   frame.hint = `The tab is open, but ${browser} refused to script it, so nothing ran there: ${why}. ${read} reads it over the debugger protocol when the session records a debugger port, so keep the manifest as it is.${further || unnamed}`;
-  frame.error.hint = `Read the page with ${read}.`;
 }

@@ -131,7 +131,8 @@ describe("a tab the browser refuses to script is named as such, never as a missi
       expect(answer.hint).not.toMatch(/extension store\) is never scriptable/);
       expect(answer.hint).not.toMatch(/store|chrome:\/\//);
       expect(answer.hint.length).toBeLessThan(450);
-      expect(answer.error.hint).toMatch(/^Read the page with extension_(eval|inspect)/);
+      expect(answer.hint).toMatch(/extension_(eval|inspect) with [^.]* reads it over the debugger protocol/);
+      expect(answer.error.hint).toBeUndefined();
       expect(JSON.stringify(answer).split(JSON.stringify(answer.hint).slice(1, -1)).length).toBe(2);
     },
   );
@@ -150,7 +151,7 @@ describe("a tab the browser refuses to script is named as such, never as a missi
     expect(hintFor("https://chromewebstore.google.com/detail/x", "The extensions gallery cannot be scripted").hint).toContain("the extension store refuses injection even with host access");
     expect(hintFor(undefined).hint).toContain('surface context instead (context: "options"');
     expect(hintFor("https://example.org/").hint).not.toMatch(/store|surface context/);
-    for (const frame of [browserPage, hintFor("https://example.org/"), hintFor("options.html")]) expect(frame.error.hint).not.toBe(frame.hint);
+    for (const frame of [browserPage, hintFor("https://example.org/"), hintFor("options.html")]) expect(frame.error.hint).toBeUndefined();
   });
 
   it.each([

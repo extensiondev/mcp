@@ -2528,7 +2528,7 @@ async function replayWithoutClick(args: OpenArgs, browser: string): Promise<stri
 
 async function clickWithNothingToReplay(args: OpenArgs, browser: string, refusal: Record<string, any>): Promise<string> {
   if (!surfaceDocument(args.projectPath, browser, "side-panel")) {
-    refusal.error.hint =
+    refusal.hint =
       "A click on this toolbar button does nothing as the extension is built: no popup, no onClicked listener and no side panel. Register an action.onClicked listener at the top level of the background script, then call extension_open again.";
 
     return actFrameJson(refusal);
@@ -2537,7 +2537,7 @@ async function clickWithNothingToReplay(args: OpenArgs, browser: string, refusal
   const behavior = await readPanelBehavior(args.projectPath, browser, args.timeout);
 
   if (behavior.read && !behavior.opensOnClick) {
-    refusal.error.hint =
+    refusal.hint =
       'chrome.sidePanel.getPanelBehavior() reads openPanelOnActionClick: false in the service worker, so a click on this toolbar button does nothing. Open the side panel itself with extension_open surface: "side-panel".';
 
     return actFrameJson(refusal);
@@ -2546,7 +2546,7 @@ async function clickWithNothingToReplay(args: OpenArgs, browser: string, refusal
   const opened = parseFrameObject(await openOnce({ ...args, surface: "side-panel" }));
 
   if (!opened) {
-    refusal.error.hint = 'The click opens the side panel, which could not be opened from here. Call extension_open with surface: "side-panel".';
+    refusal.hint = 'The click opens the side panel, which could not be opened from here. Call extension_open with surface: "side-panel".';
 
     return actFrameJson(refusal);
   }

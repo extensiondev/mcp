@@ -311,7 +311,7 @@ describe("ledger 940: an expired login is no choice", () => {
     expect(out.status).toBe("not-signed-in");
     expect(out.value.login).toMatchObject({ project: "cezaraugusto/leon", sent: false, renew: { tool: "extension_auth_login", args: { action: "login", project: "cezaraugusto/leon" } } });
     expect(out.error.message).toContain("The login for cezaraugusto/leon expired at");
-    expect(out.error.hint).toContain('Sign in again with extension_auth_login {action: "login", project: "cezaraugusto/leon"}');
+    expect(out.hint).toContain('Sign in again with extension_auth_login {action: "login", project: "cezaraugusto/leon"}');
     expect(lane.exchanged()).toEqual([]);
   });
 

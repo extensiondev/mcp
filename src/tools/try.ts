@@ -204,14 +204,13 @@ async function close(args: Args, project: string): Promise<string> {
     ...okOrRefusal(left.length === 0, () => ({
       code: "E_STOP_INCOMPLETE",
       message: `${left.length} of ${closed.length} tries of ${project} were not fully removed.`,
-      hint: `value.closed marks each try left behind with removed: false or browserGone: false. Call ${COMMAND} with action: "close" again to end them.`,
     })),
     command: COMMAND,
     status: runs.length === 0 ? "nothing-to-close" : left.length ? "close-incomplete" : "closed",
     value: { project, closed, screenshots: tryScreenshotsDir() },
     hint: runs.length === 0
       ? `No try of ${project} is running on this machine; nothing was removed.`
-      : `Ended ${closed.length} ${closed.length === 1 ? "try" : "tries"} of ${project}: the browser, its profile and the unpacked extension are gone${left.length ? ", except where removed is false or browserGone is false" : ""}. Screenshots stay in ${tryScreenshotsDir()}.`,
+      : `Ended ${closed.length} ${closed.length === 1 ? "try" : "tries"} of ${project}: the browser, its profile and the unpacked extension are gone${left.length ? ", except where removed is false or browserGone is false" : ""}. Screenshots stay in ${tryScreenshotsDir()}.${left.length ? ` Call ${COMMAND} with action: "close" again to end them.` : ""}`,
   });
 }
 

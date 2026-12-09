@@ -116,7 +116,7 @@ describe("extension_stop", () => {
     expect(result.status).toBe("not-found");
     expect(result.error.code).toBe("E_NO_SESSION");
     expect(result.error.message).toMatch(/^No known session for this project\/browser/);
-    expect(result.error.hint).toBe("Nothing was stopped. If the session runs from another folder or browser, pass that projectPath and browser; all: true covers every session recorded on this machine and asks for confirm: true before ending one this server did not start.");
+    expect(result.hint).toBe("Nothing was stopped. If the session runs from another folder or browser, pass that projectPath and browser; all: true covers every session recorded on this machine and asks for confirm: true before ending one this server did not start.");
     expect(result.error.retry).toBe("no");
   });
 
@@ -480,9 +480,9 @@ describe("extension_stop never signals a pid that is no longer the session", () 
         expect(result.value.detail).toContain("The session's records were kept");
         expect(result.value.detail).toContain(`the browser the launcher recorded (pid ${process.pid}) is still alive`);
         expect(result.value.detail).not.toContain("stale records were removed");
-        expect(result.error.hint).toContain(`Pid ${stranger} is not this session's process`);
-        expect(result.error.hint).not.toMatch(/ask the person to end it|still reports alive/);
-        expect(result.error.hint).toMatch(/call extension_stop with the same projectPath and browser again\.$/);
+        expect(result.hint).toContain(`Pid ${stranger} is not this session's process`);
+        expect(result.hint).not.toMatch(/ask the person to end it|still reports alive/);
+        expect(result.hint).toMatch(/call extension_stop with the same projectPath and browser again\.$/);
         expect(fs.existsSync(path.join(readyDir, "ready.json"))).toBe(true);
       } finally {
         try {
@@ -529,9 +529,9 @@ describe("extension_stop never signals a pid that is no longer the session", () 
           expect(result.error.code).toBe("E_STOP_INCOMPLETE");
           expect(result.value.pid).toBe(stranger);
           expect(result.value.survivorsUnverified).toBe(true);
-          expect(result.error.hint).toContain(`Pid ${stranger} is not this session's process`);
-          expect(result.error.hint).not.toMatch(/ask the person to end it|still reports alive|extension_stop with the same projectPath and browser again/);
-          expect(result.error.hint).toMatch(/call extension_dev with this projectPath and browser/);
+          expect(result.hint).toContain(`Pid ${stranger} is not this session's process`);
+          expect(result.hint).not.toMatch(/ask the person to end it|still reports alive|extension_stop with the same projectPath and browser again/);
+          expect(result.hint).toMatch(/call extension_dev with this projectPath and browser/);
         }
 
         expect(isAlive(stranger)).toBe(true);
@@ -704,8 +704,8 @@ describe("extension_stop says when it could not look for survivors", () => {
       expect(result.value.survivorsUnverified).toBe(true);
       expect(result.value.detail).toContain("NOT verified");
       expect(result.value.serverGone).toBe(true);
-      expect(result.error.hint).not.toMatch(/still reports alive|ask the person to end it/);
-      expect(result.error.hint).toMatch(/Ask the person whether the session's browser window is still open/);
+      expect(result.hint).not.toMatch(/still reports alive|ask the person to end it/);
+      expect(result.hint).toMatch(/Ask the person whether the session's browser window is still open/);
     },
     15_000,
   );

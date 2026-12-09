@@ -404,7 +404,7 @@ describe("extension_dev never answers started when the ready contract says the b
     expect(result.hint).toContain(next);
 
     for (const words of [never, "window is visible", "will work against this session", "extension_wait"]) {
-      expect(`${result.hint} ${result.error.hint ?? ""}`).not.toContain(words);
+      expect(result.hint).not.toContain(words);
     }
   }, 15_000);
 

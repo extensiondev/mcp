@@ -626,7 +626,7 @@ export async function handler(
       ok: false,
       command: schema.name,
       status: "compiled-not-attached",
-      error: { code: "E_NOT_ATTACHED", message: diagnosis.message, hint: "value.nextStep is the one call that gets past it; the top-level hint says why." },
+      error: { code: "E_NOT_ATTACHED", message: diagnosis.message },
       value: {
         pid,
         browser,

@@ -452,7 +452,7 @@ describe("inputValidationError", () => {
 
 describe("912: an argument refusal says what to pass, read from the schema that refused it", () => {
   const hintOf = (tool: { name: string; inputSchema: Record<string, unknown> }, args: Record<string, unknown>): string =>
-    JSON.parse(inputValidationError(tool.name, validateToolInput(tool.inputSchema, args), tool.inputSchema)).error.hint;
+    JSON.parse(inputValidationError(tool.name, validateToolInput(tool.inputSchema, args), tool.inputSchema)).hint;
 
   it("names the argument, its type and every value its enum lists", () => {
     expect(hintOf(submitSchema, { browsers: ["firefox"], storeSettings: { enabled: "yes", releaseChannel: "beta" } })).toBe(
@@ -482,19 +482,19 @@ describe("912: an argument refusal says what to pass, read from the schema that 
       inputValidationError("extension_docs_search", validateToolInput(docsSearchSchema.inputSchema, { a: 1, b: 2, c: 3, d: 4, limit: 99 }), docsSearchSchema.inputSchema),
     );
 
-    expect(out.error.hint).toBe("Pass query as a string; it is required. Remove a, which this tool does not take. Remove b, which this tool does not take. value.issues names 3 more.");
+    expect(out.hint).toBe("Pass query as a string; it is required. Remove a, which this tool does not take. Remove b, which this tool does not take. value.issues names 3 more.");
     expect(out.value.issues).toHaveLength(6);
     expect(out.value.issues.every((issue: Record<string, unknown>) => Object.keys(issue).join() === "path,message")).toBe(true);
   });
 
-  it("answers a wrong type through the dispatcher with the hint in error.hint", async () => {
+  it("answers a wrong type through the dispatcher with the hint at the top level", async () => {
     const dispatch = createToolDispatcher({ tools: [buildTool as ToolModule], options: { features: ["local"], noShip: true } });
     const frame = await dispatch({ name: "extension_build", arguments: { projectPath: os.tmpdir(), browser: 7 } });
     const out = JSON.parse(frame.content[0]!.text);
 
     expect(out.error.code).toBe("E_INPUT_VALIDATION");
-    expect(out.error.hint).toMatch(/^Pass browser as a string, one of "chrome", /);
-    expect(out.error.hint).toContain('"firefox"');
+    expect(out.hint).toMatch(/^Pass browser as a string, one of "chrome", /);
+    expect(out.hint).toContain('"firefox"');
   });
 });
 

@@ -8,19 +8,21 @@
 
 import type { ErrorCode } from "./envelope";
 
-/* @invariant EVERY REFUSAL CARRIES error.code AND A NON-EMPTY error.hint
- * THAT NAMES WHAT TO CHANGE OR WHICH TOOL TO CALL NEXT (Cezar's ruling of
- * 2026-11-17, ledger 912). A call site that knows the case writes its own
- * hint, in error.hint or in the frame's hint, and that one wins. This table
- * is the floor under every site that writes none: one sentence or two per
- * code, true whatever tool answered, and short because it is paid on every
- * refusal. It is a Record over the ErrorCode union, so a code added to the
- * union without a line here does not compile. `{command}` is replaced by
- * the tool that answered. A code that is not in the union reached this
- * server from the project's Extension.js engine, whose list moves with its
- * version; ENGINE_CODE_HINT answers for those. Before 912 the lab's matrix
- * counted 2,166 E_INPUT_VALIDATION, 241 E_BAD_REQUEST and 152
- * E_SESSION_NOT_FOUND refusals with a code and no hint.
+/* @invariant EVERY REFUSAL CARRIES error.code AND SAYS ITS NEXT STEP ONCE,
+ * IN THE FRAME'S TOP-LEVEL hint, NEVER IN error.hint (Cezar's ruling of
+ * 2026-12-09, ledger 1884). error keeps code, name and message. The hint
+ * names what to change or which tool to call next, and a call site that
+ * knows the case writes its own, which wins. This table is the floor under
+ * every site that writes none: one sentence or two per code, true whatever
+ * tool answered, and short because it is paid on every refusal. It is a
+ * Record over the ErrorCode union, so a code added to the union without a
+ * line here does not compile. `{command}` is replaced by the tool that
+ * answered. A code that is not in the union reached this server from the
+ * project's Extension.js engine, whose list moves with its version;
+ * ENGINE_CODE_HINT answers for those, and a hint the engine wrote inside
+ * error is moved up, not dropped. The floor is the ruling of 2026-11-17
+ * (ledger 912), which kept it in error.hint, where every hint was sent
+ * twice.
  */
 export const REFUSAL_HINTS: Record<ErrorCode, string> = {
   E_ACTION_NOT_REPLAYED: 'The click was not replayed. Run the code its listener calls with extension_eval (context: "background").',
@@ -178,11 +180,29 @@ function engineHint(error: { code?: unknown; engine?: unknown }): string | null 
   return error.engine === "webkit" && typeof error.code === "string" && known(error.code) ? (WEBKIT_HINTS[error.code] ?? null) : null;
 }
 
-export function withRefusalHint<T extends { code?: unknown; hint?: unknown; engine?: unknown }>(error: T, command: string, frameHint?: unknown): T & { hint: string } {
+export function oneHint(ownHint: unknown, frameHint: unknown): string | undefined {
+  const own = said(ownHint);
+  const frame = said(frameHint);
+
+  if (!own || !frame) return frame ?? own ?? undefined;
+  if (frame.includes(own)) return frame;
+
+  return own.includes(frame) ? own : `${own} ${frame}`;
+}
+
+export function hintMovedUp<T extends { hint?: unknown; error?: unknown }>(frame: T): T {
+  if (!frame.error || typeof frame.error !== "object" || !("hint" in frame.error)) return frame;
+
+  const { hint: own, ...error } = frame.error as Record<string, unknown>;
+  const hint = oneHint(own, frame.hint);
+
+  return { ...frame, error, ...(hint ? { hint } : {}) };
+}
+
+export function withRefusalHint<E extends { code?: unknown; hint?: unknown; engine?: unknown }>(error: E, command: string, frameHint?: unknown): { error: E; hint: string } {
+  const { hint: own, ...bare } = error;
   const webkit = engineHint(error);
-  const carried = said(error.hint) ?? said(frameHint);
+  const carried = oneHint(own, frameHint);
 
-  if (webkit && (!carried || carried.includes("listTargets"))) return { ...error, hint: webkit };
-
-  return { ...error, hint: carried ?? defaultRefusalHint(error.code, command) };
+  return { error: bare as unknown as E, hint: webkit && (!carried || carried.includes("listTargets")) ? webkit : (carried ?? defaultRefusalHint(error.code, command)) };
 }

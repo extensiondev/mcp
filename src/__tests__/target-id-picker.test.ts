@@ -335,7 +335,7 @@ describe("1865: extension_screenshot opens a full url no tab shows in a new back
 });
 
 describe("1876: extension_dom_snapshot opens a full url no tab shows, as extension_screenshot does", () => {
-  const noTab = (url: string, shown: string[]) => (shown.some((at) => at.includes(url)) ? undefined : envelope({ ok: false, command: "extension_dom_snapshot", status: "not-found", error: { code: "E_TARGET_NOT_FOUND", name: "TargetNotFound", message: `no open tab matches url: ${url}`, hint: "List the open tabs and their ids with extension_dom_snapshot with listTabs: true, or drop `tab` to target the active tab." } }));
+  const noTab = (url: string, shown: string[]) => (shown.some((at) => at.includes(url)) ? undefined : envelope({ ok: false, command: "extension_dom_snapshot", status: "not-found", error: { code: "E_TARGET_NOT_FOUND", name: "TargetNotFound", message: `no open tab matches url: ${url}` }, hint: "List the open tabs and their ids with extension_dom_snapshot with listTabs: true, or drop `tab` to target the active tab." }));
 
   it("opens it in a new background tab on Chromium and Firefox and reads it; a substring refuses naming url at the top level", async () => {
     engineAnswer = (cli) => noTab(cli[cli.indexOf("--url") + 1]!, [...cdpTargets, ...openTabs].map((t) => String(t.url)));
@@ -348,7 +348,7 @@ describe("1876: extension_dom_snapshot opens a full url no tab shows, as extensi
     expect(navigated).toEqual(["chrome", "firefox"].map((browser) => ({ browser, url: "https://example.com/", timeout: undefined, newTab: true })));
 
     const substring = JSON.parse(await domSnapshot.handler({ projectPath: project("chrome"), browser: "chrome", url: "example.org" }));
-    expect([substring.value?.opened, navigated.length, substring.hint, substring.error.hint]).toEqual([undefined, 2, substring.error.hint, "Call extension_dom_snapshot {listTabs: true} for the open tabs, then pass part of one's url as `url`, or leave `url` out to read the active tab. A full http(s) url no tab shows is opened in a new tab."]);
+    expect([substring.value?.opened, navigated.length, substring.error.hint, substring.hint]).toEqual([undefined, 2, undefined, "Call extension_dom_snapshot {listTabs: true} for the open tabs, then pass part of one's url as `url`, or leave `url` out to read the active tab. A full http(s) url no tab shows is opened in a new tab."]);
   });
 });
 

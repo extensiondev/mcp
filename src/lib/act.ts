@@ -31,7 +31,7 @@ import {
 } from "./envelope";
 import { withoutParserQuote } from "./manifest-path";
 import { projectIsTheme } from "./theme-session";
-import { withRefusalHint } from "./refusal-hints";
+import { oneHint, withRefusalHint } from "./refusal-hints";
 import { withRetry } from "./retry";
 import { ruleDuration } from "./time-rule";
 
@@ -234,15 +234,10 @@ function translateFrame(frame: any, projectPath: string, args: string[], command
     sessionHint = words.hint;
   }
 
-  if (sessionHint) {
-    frame.error.hint = sessionHint;
-  } else if (typeof frame.error?.hint === "string") {
-    frame.error.hint = toMcpSpeak(frame.error.hint);
-  }
+  const said = oneHint(sessionHint ?? (typeof frame.error?.hint === "string" ? toMcpSpeak(frame.error.hint) : null), typeof frame.hint === "string" ? toMcpSpeak(frame.hint) : null);
 
-  if (typeof frame.hint === "string") {
-    frame.hint = toMcpSpeak(frame.hint);
-  }
+  if (frame.error) delete frame.error.hint;
+  if (said) frame.hint = said;
 
   return frame;
 }
@@ -375,7 +370,8 @@ export async function runActVerb(
       if (isEnvelope(frame)) {
         frame.command = command;
         if (!Array.isArray(frame.warnings)) frame.warnings = [];
-        if (frame.error) frame.error = frame.ok ? withRetry(frame.error, command, frame.value) : withRefusalHint(withRetry(frame.error, command, frame.value), command, frame.hint);
+        if (frame.error) frame.error = withRetry(frame.error, command, frame.value);
+        if (frame.error && !frame.ok) Object.assign(frame, withRefusalHint(frame.error, command, frame.hint));
 
         return JSON.stringify(frame);
       }
@@ -431,8 +427,8 @@ export async function runActVerb(
       code: "E_CLI",
       name: "CliError",
       message: words.message,
-      ...(words.hint ? { hint: words.hint } : {}),
     },
+    ...(words.hint ? { hint: words.hint } : {}),
   });
 }
 

@@ -128,7 +128,6 @@ function answerWithoutUnlisted(text: string, command: string, options: ServerOpt
     if (!("untrustedEnd" in parsed)) return JSON.stringify(proseWithoutUnlisted(parsed, command, options));
 
     const { untrusted, untrustedEnd: _end, ...fenced } = parsed as Record<string, unknown> & { untrusted?: { boundary?: unknown } };
-    const error = fenced.error && typeof fenced.error === "object" && !Array.isArray(fenced.error) ? (fenced.error as Record<string, unknown>) : null;
     const boundary = typeof untrusted?.boundary === "string" ? untrusted.boundary : null;
     if (!boundary) return text;
 
@@ -137,7 +136,6 @@ function answerWithoutUnlisted(text: string, command: string, options: ServerOpt
       ...fenced,
       ...("hint" in fenced ? { hint: proseWithoutUnlisted(fenced.hint, command, options, told) } : {}),
       ...("warnings" in fenced ? { warnings: proseWithoutUnlisted(fenced.warnings, command, options, told) } : {}),
-      ...(error && "hint" in error ? { error: { ...error, hint: proseWithoutUnlisted(error.hint, command, options, told) } } : {}),
     };
 
     return fenceUntrusted(JSON.stringify(rewritten), () => boundary);

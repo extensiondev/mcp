@@ -477,8 +477,8 @@ describe("extension_open action on Chromium when the click has no popup and no l
 
     expect(result.ok).toBe(false);
     expect(result.error.code).toBe("E_NOT_IMPLEMENTED");
-    expect(result.error.hint).toContain("openPanelOnActionClick: false");
-    expect(result.error.hint).toMatch(/extension_open surface: "side-panel"\.$/);
+    expect(result.hint).toContain("openPanelOnActionClick: false");
+    expect(result.hint).toMatch(/extension_open surface: "side-panel"\.$/);
     expect(cliCalls.map((cli) => cli[1])).toEqual(["action"]);
     expect(clicks()).toEqual([]);
   });
@@ -492,8 +492,8 @@ describe("extension_open action on Chromium when the click has no popup and no l
     const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "action" }));
 
     expect(result.ok).toBe(false);
-    expect(result.error.hint).toContain("does nothing as the extension is built");
-    expect(result.error.hint).not.toContain("route error.message names");
+    expect(result.hint).toContain("does nothing as the extension is built");
+    expect(result.hint).not.toContain("route error.message names");
     expect(behaviorReads()).toEqual([]);
     expect(cliCalls.map((cli) => cli[1])).toEqual(["action"]);
   });

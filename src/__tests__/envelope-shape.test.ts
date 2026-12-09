@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { tools as ALL_TOOLS } from "../index";
-import { ERROR_CODES, envelope, envelopeObject, hintedAnswer, reframed, type EnvelopeInit } from "../lib/envelope";
+import { ERROR_CODES, envelope, envelopeObject, hintedAnswer, reframed, type EnvelopeInit, type ParsedFrame } from "../lib/envelope";
 import { ENGINE_CODE_HINT, REFUSAL_HINTS, REFUSAL_MESSAGES, defaultRefusalHint } from "../lib/refusal-hints";
 import { validateAgainstSchema } from "./envelope-validate";
 
@@ -129,15 +129,17 @@ describe("envelope() and envelopeObject() are the only serializers allowed to pr
 
 describe("922: a session that is still starting has a refusal of its own", () => {
   it("is declared, safe to repeat on a read and on an act, and its floor hint sends to extension_wait and never to a new session", () => {
-    const refused = (command: string) => envelopeObject({ ok: false, command, status: "starting", error: { code: "E_SESSION_STARTING", message: "x" } }).error;
+    const frame = (command: string) => envelopeObject({ ok: false, command, status: "starting", error: { code: "E_SESSION_STARTING", message: "x" } });
+    const refused = (command: string) => frame(command).error;
 
     expect(ERROR_CODES).toContain("E_SESSION_STARTING");
     expect(refused("extension_dom_snapshot")).toEqual({
       code: "E_SESSION_STARTING",
       message: "x",
       retry: "safe",
-      hint: "The dev session exists and is still starting. Call extension_wait, then call extension_dom_snapshot again; do not start or replace the session.",
     });
+
+    expect(frame("extension_dom_snapshot").hint).toBe("The dev session exists and is still starting. Call extension_wait, then call extension_dom_snapshot again; do not start or replace the session.");
 
     expect(refused("extension_reload")?.retry).toBe("safe");
     expect(REFUSAL_HINTS.E_SESSION_STARTING).not.toMatch(/extension_dev|replace: true/);
@@ -184,7 +186,7 @@ describe("513: every failed frame says in error.retry whether repeating the call
   });
 });
 
-describe("912: every refusal carries error.code and a non-empty error.hint that names the next step", () => {
+describe("912, 1884: every refusal carries error.code and a non-empty top-level hint that names the next step, and no error.hint", () => {
   const quoted = new Set<string>();
 
   for (const { text } of sources) {
@@ -202,10 +204,11 @@ describe("912: every refusal carries error.code and a non-empty error.hint that 
 
   it("builds a failure frame with a usable hint for every code, with no hint given by the call site", () => {
     for (const code of new Set([...ERROR_CODES, ...quoted])) {
-      const error = envelopeObject({ ok: false, command: "extension_dev", status: "failed", error: { code, message: "x" } }).error;
-      const hint = error?.hint ?? "";
+      const frame = envelopeObject({ ok: false, command: "extension_dev", status: "failed", error: { code, message: "x" } });
+      const hint = frame.hint ?? "";
 
-      expect(error?.code, code).toBe(code);
+      expect(frame.error?.code, code).toBe(code);
+      expect(frame.error, `${code} repeats its hint inside error`).not.toHaveProperty("hint");
       expect(hint.trim().length, `${code} has a hint too short to act on: ${JSON.stringify(hint)}`).toBeGreaterThanOrEqual(40);
       expect(hint.length, `${code} has a hint of ${hint.length} characters; it is paid on every refusal`).toBeLessThanOrEqual(200);
       expect(hint, `${code} leaves a placeholder in its hint`).not.toMatch(/[{}]/);
@@ -226,23 +229,25 @@ describe("912: every refusal carries error.code and a non-empty error.hint that 
   });
 
   it("918: a failed submit preflight and an unavailable release status each have a code, a message and a hint of their own", () => {
-    const preflight = envelopeObject({ ok: false, command: "extension_submit", status: "preflight-failed", error: { code: "E_PREFLIGHT_FAILED", message: REFUSAL_MESSAGES.E_PREFLIGHT_FAILED } }).error;
-    const status = envelopeObject({ ok: false, command: "extension_release_read", status: "status-unavailable", error: { code: "E_STATUS_UNAVAILABLE", message: REFUSAL_MESSAGES.E_STATUS_UNAVAILABLE } }).error;
+    const { error: preflight, hint: preflightHint } = envelopeObject({ ok: false, command: "extension_submit", status: "preflight-failed", error: { code: "E_PREFLIGHT_FAILED", message: REFUSAL_MESSAGES.E_PREFLIGHT_FAILED } });
+    const { error: status, hint: statusHint } = envelopeObject({ ok: false, command: "extension_release_read", status: "status-unavailable", error: { code: "E_STATUS_UNAVAILABLE", message: REFUSAL_MESSAGES.E_STATUS_UNAVAILABLE } });
 
     expect(ERROR_CODES).toEqual(expect.arrayContaining(["E_PREFLIGHT_FAILED", "E_STATUS_UNAVAILABLE"]));
     expect(preflight).toEqual({
       code: "E_PREFLIGHT_FAILED",
       message: "The submit preflight failed, so nothing was sent to a store.",
       retry: "no",
-      hint: "Nothing was sent. Fix each failing check this answer lists, then call extension_submit again.",
     });
+
+    expect(preflightHint).toBe("Nothing was sent. Fix each failing check this answer lists, then call extension_submit again.");
 
     expect(status).toEqual({
       code: "E_STATUS_UNAVAILABLE",
       message: "The release status could not be read right now.",
       retry: "safe",
-      hint: "Nothing changed and the release is as it was. Call extension_release_read again in 1m with the same arguments.",
     });
+
+    expect(statusHint).toBe("Nothing changed and the release is as it was. Call extension_release_read again in 1m with the same arguments.");
 
     expect(defaultRefusalHint("E_PREFLIGHT_FAILED", "extension_submit_check")).toContain("call extension_submit_check again");
   });
@@ -259,32 +264,43 @@ describe("912: every refusal carries error.code and a non-empty error.hint that 
         code: "E_TARGET_NOT_FOUND",
       },
     } as const;
-    const safari = envelopeObject(recorded).error;
-    const chromium = envelopeObject({ ...recorded, error: { ...recorded.error, engine: "chromium" } }).error;
+    const safari = envelopeObject(recorded);
+    const chromium = envelopeObject({ ...recorded, error: { ...recorded.error, engine: "chromium" } });
 
-    expect(safari?.hint).not.toContain("listTargets");
-    expect(safari?.hint).toContain("listTabs: true");
-    expect(safari?.hint).toContain("extension_open url");
-    expect(chromium?.hint).toBe(REFUSAL_HINTS.E_TARGET_NOT_FOUND);
+    expect(safari.hint).not.toContain("listTargets");
+    expect(safari.hint).toContain("listTabs: true");
+    expect(safari.hint).toContain("extension_open url");
+    expect(chromium.hint).toBe(REFUSAL_HINTS.E_TARGET_NOT_FOUND);
   });
 
   it("answers a code this server has never seen with the engine's line, which still names a tool", () => {
-    const error = envelopeObject({ ok: false, command: "extension_dev", status: "failed", error: { code: "E_FROM_A_NEWER_ENGINE", message: "x" } }).error;
+    const frame = envelopeObject({ ok: false, command: "extension_dev", status: "failed", error: { code: "E_FROM_A_NEWER_ENGINE", message: "x" } });
 
-    expect(error?.hint).toBe(ENGINE_CODE_HINT);
+    expect(frame.hint).toBe(ENGINE_CODE_HINT);
     expect(ENGINE_CODE_HINT).toContain("extension_doctor");
   });
 
-  it("keeps the call site's own hint, then the frame's hint, before the code's line", () => {
-    const own = envelopeObject({ ok: false, command: "extension_dev", status: "failed", error: { code: "E_NO_SESSION", message: "x", hint: "Site hint." }, hint: "Frame hint." });
+  it("keeps the call site's own hint before the code's line, and does not compile a hint inside error", () => {
     const framed = envelopeObject({ ok: false, command: "extension_dev", status: "failed", error: { code: "E_NO_SESSION", message: "x" }, hint: "Frame hint." });
-    const blank = envelopeObject({ ok: false, command: "extension_dev", status: "failed", error: { code: "E_NO_SESSION", message: "x", hint: "  " } });
+    const blank = envelopeObject({ ok: false, command: "extension_dev", status: "failed", error: { code: "E_NO_SESSION", message: "x" }, hint: "  " });
+    // @ts-expect-error a refusal says its hint at the top level
+    const inside: EnvelopeInit = { ok: false, command: "extension_dev", status: "failed", error: { code: "E_NO_SESSION", message: "x", hint: "Site hint." } };
 
-    expect(own.error?.hint).toBe("Site hint.");
-    expect(own.hint).toBe("Frame hint.");
-    expect(framed.error?.hint).toBe("Frame hint.");
-    expect(blank.error?.hint).toBe(REFUSAL_HINTS.E_NO_SESSION);
+    expect([framed.hint, framed.error]).toEqual(["Frame hint.", { code: "E_NO_SESSION", message: "x", retry: framed.error?.retry }]);
+    expect(blank.hint).toBe(REFUSAL_HINTS.E_NO_SESSION);
+    expect([envelopeObject(inside).hint, Object.keys(envelopeObject(inside).error ?? {})]).toEqual(["Site hint.", ["code", "message", "retry"]]);
     expect(envelopeObject({ ok: true, command: "extension_dev", status: "ready", value: {} }).error).toBeNull();
+  });
+
+  it("1884: moves a hint the engine wrote inside error up to the frame, once, on every route out", () => {
+    const engine = (hint?: string) => ({ schema: 1, ok: false, command: "extension_eval", status: "failed", value: null, error: { code: "E_EVAL", message: "x", hint: "Engine hint." }, warnings: [], ...(hint ? { hint } : {}) });
+
+    for (const out of [(frame: object) => JSON.parse(reframed(frame as ParsedFrame)), (frame: object) => JSON.parse(hintedAnswer(JSON.stringify(frame)))]) {
+      expect([out(engine()).hint, Object.keys(out(engine()).error)]).toEqual(["Engine hint.", ["code", "message", "retry"]]);
+      expect(out(engine("Frame hint.")).hint).toBe("Engine hint. Frame hint.");
+      expect(out(engine("Do this. Engine hint.")).hint).toBe("Do this. Engine hint.");
+      expect(JSON.stringify(out(engine("Engine hint."))).split("Engine hint.").length).toBe(2);
+    }
   });
 
   it("does not compile a failure with no error, and completes one that reaches the serializer untyped", () => {
@@ -294,11 +310,11 @@ describe("912: every refusal carries error.code and a non-empty error.hint that 
     const nulled: EnvelopeInit = { ok: false, command: "extension_stop", status: "not-found", error: null };
 
     for (const init of [untyped, nulled]) {
-      const error = envelopeObject(init).error;
+      const { error, hint } = envelopeObject(init);
 
       expect(error?.code).toBe("E_UNSPECIFIED");
       expect(error?.message).toBe("extension_stop answered not-found and named no error.");
-      expect(error?.hint).toBe(REFUSAL_HINTS.E_UNSPECIFIED);
+      expect(hint).toBe(REFUSAL_HINTS.E_UNSPECIFIED);
       expect(error?.retry).toBe("no");
     }
 
@@ -311,7 +327,7 @@ describe("912: every refusal carries error.code and a non-empty error.hint that 
     const complete = envelope({ ok: false, command: "extension_eval", status: "failed", error: { code: "E_EVAL", message: "x" } });
     const fine = envelope({ ok: true, command: "extension_eval", status: "ok", value: { nested: '"ok":false' } });
 
-    expect(JSON.parse(hintedAnswer(fromEngine)).error).toEqual({ code: "E_SESSION_NOT_FOUND", message: "no session", retry: "no", hint: REFUSAL_HINTS.E_SESSION_NOT_FOUND });
+    expect([JSON.parse(hintedAnswer(fromEngine)).error, JSON.parse(hintedAnswer(fromEngine)).hint]).toEqual([{ code: "E_SESSION_NOT_FOUND", message: "no session", retry: "no" }, REFUSAL_HINTS.E_SESSION_NOT_FOUND]);
     expect(JSON.parse(hintedAnswer(withNull)).error.code).toBe("E_UNSPECIFIED");
     expect(hintedAnswer(complete)).toBe(complete);
     expect(hintedAnswer(fine)).toBe(fine);

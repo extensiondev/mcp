@@ -207,7 +207,7 @@ export function withGuidedWindow(body: Row, args: Row): Row {
       ...(windowStep && pointedStep ? { nextStep: pointedStep, sayToPerson: [windowStep.say, rest].filter(Boolean).join(" ") } : said ? { sayToPerson: rest } : {}),
     },
     ...(guidedHint ? { hint: guidedHint } : {}),
-    ...(error ? { error: { ...error, message: stringsWithout(text(error.message), olds), ...(text(error.hint) ? { hint: windowStep ? guidedHint : stringsWithout(text(error.hint), olds) } : {}) } } : {}),
+    ...(error ? { error: { ...error, message: stringsWithout(text(error.message), olds) } } : {}),
   };
 }
 

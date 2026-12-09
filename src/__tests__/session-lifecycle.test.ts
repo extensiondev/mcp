@@ -719,7 +719,7 @@ describe("922: a dev session that exists and has not compiled yet is starting, f
       const answer = JSON.parse(frame.content[0]?.text ?? "{}");
 
       expect(answer.error.code, name).toBe("E_SESSION_STARTING");
-      expect(answer.error.hint, name).toMatch(new RegExp(`^Call ${name} again with the same arguments: it waits for a starting session on its own`));
+      expect(answer.hint, name).toMatch(new RegExp(`^Call ${name} again with the same arguments: it waits for a starting session on its own`));
       expect(unlisted(frame.content[0]?.text ?? ""), name).toEqual([]);
     }
 
@@ -803,7 +803,7 @@ describe("922: a dev session that exists and has not compiled yet is starting, f
       });
 
       expect(answer.error.message, name).toContain("is still starting: it is installing the project's dependencies");
-      expect(answer.error.hint, name).toBe(
+      expect(answer.hint, name).toBe(
         `Call extension_wait with this projectPath and browser: "chrome", then call ${name} again. A first run installs dependencies and can take a couple of minutes. The session exists: do not start or replace it.`,
       );
     }
@@ -850,8 +850,8 @@ describe("922: a dev session that exists and has not compiled yet is starting, f
 
     expect(starting.status).toBe("starting");
     expect(starting.error.code).toBe("E_SESSION_STARTING");
-    expect(starting.error.hint).toMatch(/^Call extension_logs_read again/);
-    expect(starting.error.hint).not.toMatch(/Start a dev session/);
+    expect(starting.hint).toMatch(/^Call extension_logs_read again/);
+    expect(starting.hint).not.toMatch(/Start a dev session/);
 
     const logs = path.join(project, "dist", "extension-js", "chrome", "logs.ndjson");
     fs.mkdirSync(path.dirname(logs), { recursive: true });
@@ -870,7 +870,7 @@ describe("922: a dev session that exists and has not compiled yet is starting, f
     const starting = JSON.parse(await evalTool.handler({ projectPath: allowed, targetId: "T1", expression: "1" }));
 
     expect(starting.error.code).toBe("E_SESSION_STARTING");
-    expect(starting.error.hint).not.toContain("replace: true");
+    expect(starting.hint).not.toContain("replace: true");
 
     stamp(allowed, readyContract("dev", "chrome", { pid }));
     stamp(denied, readyContract("dev", "chrome", { pid }));
@@ -880,13 +880,13 @@ describe("922: a dev session that exists and has not compiled yet is starting, f
     expect(pending.status).toBe("control-unavailable");
     expect(pending.error).toMatchObject({ code: "E_CONTROL_UNAVAILABLE", retry: "safe" });
     expect(pending.error.message).toContain("was started with allowEval: true");
-    expect(pending.error.hint).toMatch(/^Call extension_wait until the session is ready, then extension_eval again/);
-    expect(pending.error.hint).not.toContain("replace: true");
+    expect(pending.hint).toMatch(/^Call extension_wait until the session is ready, then extension_eval again/);
+    expect(pending.hint).not.toContain("replace: true");
 
     const disabled = JSON.parse(await evalTool.handler({ projectPath: denied, targetId: "T1", expression: "1" }));
 
     expect(disabled.error.code).toBe("E_EVAL_DISABLED");
-    expect(disabled.error.hint).toContain("replace: true");
+    expect(disabled.hint).toContain("replace: true");
   });
 
   it("945: never says a session was started without allowEval when it was started with it, or when there is no session", async () => {
@@ -900,7 +900,7 @@ describe("922: a dev session that exists and has not compiled yet is starting, f
     expect(absent.status).toBe("no-session");
     expect(absent.error.code).toBe("E_NO_SESSION");
     expect(absent.error.message).toBe("No chrome session is known for this project, so there is nothing to evaluate in.");
-    expect(absent.error.hint).toBe("Call extension_dev with allowEval: true, then extension_wait until it is ready, then extension_eval again.");
+    expect(absent.hint).toBe("Call extension_dev with allowEval: true, then extension_wait until it is ready, then extension_eval again.");
 
     const gone = JSON.parse(await evalTool.handler({ projectPath: ended, targetId: "T1", expression: "1" }));
 
@@ -921,7 +921,7 @@ describe("922: a dev session that exists and has not compiled yet is starting, f
       expect(answer.error.code).not.toBe("E_EVAL_DISABLED");
       expect(answer.error).toMatchObject({ code: "E_CONTROL_UNAVAILABLE", retry: "safe" });
       expect(answer.error.message).toContain("was started with allowEval: true");
-      expect(answer.error.hint).not.toContain("replace: true");
+      expect(answer.hint).not.toContain("replace: true");
     },
   );
 });

@@ -286,8 +286,8 @@ function unknownAction(twin: ToolTwin, action: string): string {
     error: {
       code: "E_INPUT_VALIDATION",
       message: `No tool takes action ${action}: ${twin.name} takes ${twin.actions.join(", ")}, and nothing ran.`,
-      hint: [typeof own === "string" ? `${twin.name} ${own}` : "", ...Object.entries(actions).filter(([name]) => name !== twin.name).map(([name, names]) => `${name} takes ${names.join(", ")}.`)].filter(Boolean).join(" "),
     },
+    hint: [typeof own === "string" ? `${twin.name} ${own}` : "", ...Object.entries(actions).filter(([name]) => name !== twin.name).map(([name, names]) => `${name} takes ${names.join(", ")}.`)].filter(Boolean).join(" "),
     value: { actions },
   });
 }
@@ -310,8 +310,8 @@ export function twinRefusal(twin: ToolTwin): (args: Record<string, unknown>) => 
       error: {
         code: "E_INPUT_VALIDATION",
         message: `${twin.name} takes action ${twin.actions.join(", ")}, not ${String(action)}.`,
-        hint: other ? `Call ${other.name} with the same arguments.` : (moved ?? `Call ${twin.of} with the same arguments.`),
       },
+      hint: other ? `Call ${other.name} with the same arguments.` : (moved ?? `Call ${twin.of} with the same arguments.`),
       value: { useTool: other?.name ?? (moved ? BUILDS_ACT_TOOL : twin.of) },
     });
   };

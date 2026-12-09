@@ -68,7 +68,9 @@ export function oneItemPerCall<T>(answer: T): T {
 
   if (!told || typeof told !== "object" || told.status !== "confirm-required" || typeof message !== "string" || !message.endsWith(TAKES_CONFIRM)) return answer;
 
-  return { ...told, error: { ...told.error, message: `${message.slice(0, -TAKES_CONFIRM.length)}. This server's version of the tool deletes one item per call.`, ...(told.error?.hint === undefined ? {} : { hint: ONE_ITEM_PER_CALL_HINT }) }, hint: ONE_ITEM_PER_CALL_HINT } as T;
+  const { hint: _moved, ...error } = told.error ?? {};
+
+  return { ...told, error: { ...error, message: `${message.slice(0, -TAKES_CONFIRM.length)}. This server's version of the tool deletes one item per call.` }, hint: ONE_ITEM_PER_CALL_HINT } as T;
 }
 
 export const CONFIRM_INPUT = {

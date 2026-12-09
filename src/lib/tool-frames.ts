@@ -22,10 +22,10 @@ function isEnvelopeText(result: string): boolean {
   }
 }
 
-/* @invariant NO REFUSAL LEAVES THE DISPATCHER WITHOUT error.code AND
- * error.hint. envelope() fills both for every frame this server builds
- * (envelope.ts), and the two serializers that do not pass through it do so
- * on purpose: an act frame the engine wrote (act.ts) and an answer the
+/* @invariant NO REFUSAL LEAVES THE DISPATCHER WITHOUT error.code AND A
+ * TOP-LEVEL hint, OR WITH error.hint (ledger 1884). envelope() sees to it
+ * for every frame this server builds (envelope.ts), and the two serializers
+ * that do not pass through it do so on purpose: an act frame the engine wrote (act.ts) and an answer the
  * hosted lane wrote, relayed as its bytes (hosted-forwarder.ts). Both
  * frames end here, so this is the one place a failure written by another
  * program, or by an engine older than the hint, is completed before the

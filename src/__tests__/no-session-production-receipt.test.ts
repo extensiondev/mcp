@@ -215,8 +215,8 @@ describe("the no-session answer reads the start receipt before choosing its word
     expect(noSessionWords(empty, "chrome", { ...DEV, hint: CDP_PORT_MISSING_HINT })).toEqual({ ...DEV, hint: CDP_PORT_MISSING_HINT });
 
     const envelope = JSON.parse(noSessionEnvelope({ command: "extension_open", projectPath: empty, browser: "chrome", need: "so nothing opens", dev: DEV, name: "NoSession" }));
-    expect(envelope.error).toEqual({ code: "E_NO_SESSION", name: "NoSession", message: DEV.message, retry: "no", hint: REFUSAL_HINTS.E_NO_SESSION });
-    expect(envelope.hint).toBeUndefined();
+    expect(envelope.error).toEqual({ code: "E_NO_SESSION", name: "NoSession", message: DEV.message, retry: "no" });
+    expect(envelope.hint).toBe(REFUSAL_HINTS.E_NO_SESSION);
   });
 
   it("1725: names the running dev session and the port it lacks instead of saying no dev session runs", async () => {

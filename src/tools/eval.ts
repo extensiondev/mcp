@@ -924,7 +924,6 @@ function explainCspRefusal(raw: string, context: string | undefined, browser: st
 
   parsed.error.name = "CspBlocksEval";
   parsed.hint = cspRefusalHint(context, browser);
-  if (typeof parsed.error.hint === "string") delete parsed.error.hint;
 
   return actFrameJson(parsed);
 }

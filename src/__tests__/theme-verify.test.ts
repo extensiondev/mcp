@@ -40,7 +40,7 @@ describe("manifest_version is part of the grammar", () => {
     expect(r.ok).toBe(false);
     expect(r.error.code).toBe("E_BAD_MANIFEST");
     expect(r.error.message).toMatch(/^The theme manifest is not one Chrome loads: .*manifest_version is missing/);
-    expect(r.error.hint).toBe("Fix what error.message lists in the theme's manifest.json, then call extension_theme_verify again.");
+    expect(r.hint).toBe("Fix what error.message lists in the theme's manifest.json, then call extension_theme_verify again.");
   });
 
   it("accepts the Extension.js prefixed chromium:manifest_version", async () => {
@@ -289,7 +289,7 @@ describe("input handling", () => {
 
       expect(refused).toMatchObject({ ok: false, status: "manifest-path-refused", error: { code: "E_BAD_REQUEST", name: "InputError" } });
       expect(refused.error.message).toBe(`manifestPath has to name a file called manifest.json, and ${manifestPath} is not one, so nothing was read.`);
-      expect(refused.error.hint).toBe("Pass the path of the project's manifest.json and call again.");
+      expect(refused.hint).toBe("Pass the path of the project's manifest.json and call again.");
       expect(JSON.stringify(refused)).not.toMatch(/SECRET|hunter2|secret_key_name|Inside Secret/);
     }
 
@@ -323,7 +323,7 @@ describe("input handling", () => {
       const refused = await verify({ manifestPath: link });
 
       expect(refused).toMatchObject({ ok: false, status: "manifest-path-refused", error: { code: "E_BAD_REQUEST" } });
-      expect(refused.error.hint).toMatch(/^Put the manifest\.json itself in the project folder/);
+      expect(refused.hint).toMatch(/^Put the manifest\.json itself in the project folder/);
       expect(JSON.stringify(refused)).not.toMatch(/SECRET|hunter2|Outside Secret/);
     }
   });

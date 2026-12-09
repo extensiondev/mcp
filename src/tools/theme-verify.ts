@@ -169,8 +169,8 @@ export async function handler(args: {
           code: "E_BAD_REQUEST",
           name: "InputError",
           message: read.kind === "unreadable" ? `Cannot read the theme manifest: ${read.message}` : read.message,
-          hint: read.hint,
         },
+        hint: read.hint,
       });
     }
 
@@ -380,8 +380,7 @@ export async function handler(args: {
     ...okOrRefusal(verdict !== "invalid", () => ({
       code: "E_BAD_MANIFEST",
       message: `The theme manifest is not one Chrome loads: ${grammarErrors.join("; ")}.`,
-      hint: "Fix what error.message lists in the theme's manifest.json, then call extension_theme_verify again.",
-    })),
+    }), () => "Fix what error.message lists in the theme's manifest.json, then call extension_theme_verify again."),
     command: COMMAND,
     status: verdict,
     value: {

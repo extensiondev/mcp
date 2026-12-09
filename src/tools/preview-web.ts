@@ -129,8 +129,8 @@ function shareOnlyFailed(result: Record<string, unknown>, warnings: string[]): s
     error: {
       code: "E_NO_PREVIEW_HOST",
       message: `share:true produced no working link, and with no hostUrl and no ${SURFACE.label} checkout near this project there is no local preview to fall back to.`,
-      hint: "Read share for why the upload failed, or pass hostUrl with the origin of a preview server running on this machine.",
     },
+    hint: "Read share for why the upload failed, or pass hostUrl with the origin of a preview server running on this machine.",
     value: { ...result, hostReachable: false, previewLoadable: false },
     warnings,
   });
@@ -144,8 +144,8 @@ function noPreviewHost(args: PreviewWebArgs, read: Record<string, unknown> = {})
     error: {
       code: "E_NO_PREVIEW_HOST",
       message: `There is no preview server to link to: hostUrl was not passed and no ${SURFACE.label} checkout was found near ${args.projectPath}, so nothing was built or probed.`,
-      hint: localLaneRemedy(null),
     },
+    hint: localLaneRemedy(null),
     value: { stage: "resolve-host", ...read, share: unrequestedShare(args) },
   });
 }
@@ -480,8 +480,8 @@ async function servedLocally(
       error: {
         code: "E_LOCAL_SERVER",
         message: `The build is ready, but no local preview server could start on 127.0.0.1 (${started.code}), so there is no link to open. Nothing was uploaded.`,
-        hint: "Call again in a moment, or pass share:true for a link that needs no local server.",
       },
+      hint: "Call again in a moment, or pass share:true for a link that needs no local server.",
       value: { stage: "serve-local", ...result, share: unrequestedShare(args) },
     });
   }
@@ -585,8 +585,8 @@ async function shareSignInFirst(args: PreviewWebArgs): Promise<string | ShareSig
     error: {
       code: "E_AUTH_FAILED",
       message: `The share sign-in did not complete: ${step.message.replace(/\.?$/, ".")} Nothing was uploaded.`,
-      hint: `Call ${COMMAND} again with the same arguments and no deviceCode to start a fresh sign-in.`,
     },
+    hint: `Call ${COMMAND} again with the same arguments and no deviceCode to start a fresh sign-in.`,
     value: { signIn: "share", ...(step.code ? { platformCode: step.code } : {}) },
   });
 }
@@ -712,8 +712,8 @@ export async function previewWebWith(args: PreviewWebArgs, local: PreviewWebLoca
       error: {
         code: "E_BAD_REQUEST",
         message: `${links.message} Nothing was built or uploaded.`,
-        hint: "Pass one of those surfaces, or leave surface out for the preview's default page, and call again.",
       },
+      hint: "Pass one of those surfaces, or leave surface out for the preview's default page, and call again.",
       value: { stage: "resolve-surface", surface: args.surface },
     });
   }
@@ -726,8 +726,8 @@ export async function previewWebWith(args: PreviewWebArgs, local: PreviewWebLoca
       error: {
         code: "E_BAD_REQUEST",
         message: `distPath has to be a folder inside the project at ${args.projectPath} once its links are followed, and ${args.distPath} is not, so nothing was read or uploaded.`,
-        hint: "Pass a distPath inside projectPath, or leave distPath out so the project's own dist is previewed, and call again.",
       },
+      hint: "Pass a distPath inside projectPath, or leave distPath out so the project's own dist is previewed, and call again.",
       value: { stage: "resolve-dist" },
     });
   }

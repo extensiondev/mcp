@@ -149,7 +149,7 @@ export async function handler(args: {
     const message = `browser has to be one of ${LAUNCHABLE_BROWSERS.join(", ")}, and the value passed is not one, so nothing was read.`;
     const hint = 'Call extension_analyze again with the browser the project was built for, such as browser: "chrome".';
 
-    return envelope({ ok: false, command: COMMAND, status: "unknown-browser", error: { code: "E_BAD_REQUEST", message, hint } });
+    return envelope({ ok: false, command: COMMAND, status: "unknown-browser", error: { code: "E_BAD_REQUEST", message }, hint });
   }
 
   const distPath = path.join(engineProjectRoot(args.projectPath), "dist", engineBrowserName(browser));

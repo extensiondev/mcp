@@ -148,7 +148,7 @@ describe("1058: only a manifest.json that really sits in its project is read", (
 
       expect(parsed, JSON.stringify(args)).toMatchObject({ ok: false, status: "manifest-path-refused", error: { code: "E_BAD_REQUEST", retry: "no" }, value: { valid: false } });
       expect(parsed.error.message).toMatch(/so nothing was read\.$/);
-      expect(parsed.error.hint).toMatch(/^Pass /);
+      expect(parsed.hint).toMatch(/^Pass /);
       expect(JSON.stringify(parsed)).not.toMatch(/SECRET|hunter2|outside-secret-name|Outside Secret/);
     }
 
@@ -172,7 +172,7 @@ describe("1058: only a manifest.json that really sits in its project is read", (
         const parsed = JSON.parse(await manifestValidate.handler(args));
 
         expect(parsed, `${target} ${JSON.stringify(args)}`).toMatchObject({ ok: false, status: "manifest-path-refused", error: { code: "E_BAD_REQUEST" } });
-        expect(parsed.error.hint).toMatch(/^(Pass|Put) /);
+        expect(parsed.hint).toMatch(/^(Pass|Put) /);
         expect(JSON.stringify(parsed)).not.toMatch(/SECRET|hunter2|Outside Secret|Inside Secret/);
       }
     }

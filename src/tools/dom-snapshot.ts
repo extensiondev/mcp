@@ -620,16 +620,14 @@ function noTabHint(args: ReadArgs): string {
 
 /* @invariant A NO-TAB REFUSAL NAMES THE INPUT THE CALLER PASSED (ledger
  * 1876). The engine's hint for a tab it cannot find says to drop `tab`, and
- * it reached a caller that had passed `url`, inside error only. The hint is
- * rebuilt from the input sent and carried at the top level too.
+ * it reached a caller that had passed `url`. The hint is rebuilt from the
+ * input sent and carried at the top level, its one place (ledger 1884).
  */
 function namedNoTab(raw: string, args: ReadArgs): string {
   const frame = parseFrameObject(raw);
-  if (frame?.ok !== false || frame.error?.code !== "E_TARGET_NOT_FOUND" || !/drop `tab`/.test(String(frame.error?.hint ?? ""))) return raw;
+  if (frame?.ok !== false || frame.error?.code !== "E_TARGET_NOT_FOUND" || !/drop `tab`/.test(String(frame.hint ?? ""))) return raw;
 
-  const hint = noTabHint(args);
-  frame.error.hint = hint;
-  frame.hint = hint;
+  frame.hint = noTabHint(args);
 
   return actFrameJson(frame);
 }

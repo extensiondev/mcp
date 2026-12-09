@@ -212,7 +212,7 @@ describe("a Safari call that finds the background unloaded wakes it once before 
     expect(parsed.error.message).toContain("woke: false");
     expect(parsed.hint).toContain("extension_wait");
     expect(parsed.hint).not.toMatch(/unload|again on its own|executorAttachedAt again/);
-    expect(parsed.error.hint).toBe(parsed.hint);
+    expect(parsed.error.hint).toBeUndefined();
   });
 
   it("says it had no window to send an event through when ready.json records no safaridriver session", async () => {

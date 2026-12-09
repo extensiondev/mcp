@@ -170,7 +170,6 @@ export async function readTemplateSource(args: {
     ...okOrRefusal(errors.length === 0, () => ({
       code: "E_TEMPLATE_FETCH",
       message: `${errors.length} of ${errors.length + Object.keys(fileContents).length} file(s) could not be read from the template.`,
-      hint: "warnings names each file that was not read; call extension_templates_read with action: \"source\" and the same slug again to read them, and use fileContents for the rest.",
     })),
     command: COMMAND,
     status: errors.length ? "partial" : "read",
@@ -182,6 +181,7 @@ export async function readTemplateSource(args: {
     },
     ...(filesNotSent.length ? { truncated: true } : {}),
     hint: [
+      errors.length ? "warnings names each file that was not read; call extension_templates_read with action: \"source\" and the same slug again to read them, and use fileContents for the rest." : undefined,
       notSentHint,
       encodedFiles.length
         ? `Base64-encoded, not text: ${encodedFiles.join(", ")}. Decode before writing to disk. fileEncodings names the encoding of every file read.`

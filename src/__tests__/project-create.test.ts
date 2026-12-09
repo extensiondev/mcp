@@ -985,9 +985,9 @@ describe("extension_project_create", () => {
     expect(out.error.message).toContain("15m from the first call");
     expect(out.error.message).toContain("no project was created");
     expect(out.error.message).toContain("without the old deviceCode");
-    expect(out.error.hint).toContain("call extension_project_create again without deviceCode and the same arguments");
-    expect(out.error.hint).not.toContain("extension_auth_login");
-    expect(out.hint).toBe(out.error.hint);
+    expect(out.hint).toContain("call extension_project_create again without deviceCode and the same arguments");
+    expect(out.hint).not.toContain("extension_auth_login");
+    expect(out.error.hint).toBeUndefined();
   });
 
   it("relays the server's closed-lane message verbatim", async () => {
@@ -1313,9 +1313,9 @@ describe("extension_project_create", () => {
     const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
 
     expect(out).toMatchObject({ ok: false, status: "create-denied", error: { code: "E_AUTH_DENIED", message } });
-    expect(out.error.hint).toContain("Only a member of acme who may create projects there can approve this code");
-    expect(out.error.hint).toContain("log in to it with extension_auth_login (action: login, project: 'acme/ghost-app')");
-    expect(out.error.hint).not.toContain("logins on this machine");
+    expect(out.hint).toContain("Only a member of acme who may create projects there can approve this code");
+    expect(out.hint).toContain("log in to it with extension_auth_login (action: login, project: 'acme/ghost-app')");
+    expect(out.hint).not.toContain("logins on this machine");
   });
 
   it("carries an explicit installationId through when an operator names one", async () => {

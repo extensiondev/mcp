@@ -95,7 +95,7 @@ describe("extension_templates_read list emission", () => {
     const refused = await call(["everything"]);
 
     expect(refused.error.code).toBe("E_INPUT_VALIDATION");
-    expect(refused.error.hint).toContain('"details"');
+    expect(refused.hint).toContain('"details"');
     expect(refused.value.issues[0].path).toMatch(/^include/);
   });
 

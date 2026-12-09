@@ -529,8 +529,8 @@ export async function handler(args: {
       error: {
         code: "E_BAD_REQUEST",
         message: "Pass manifest, manifestPath or projectPath, one of them: manifest is validated without files and a path reads them, so nothing was validated.",
-        hint: "Drop manifest to validate the project's files, or drop the path to validate the manifest alone, and call again.",
       },
+      hint: "Drop manifest to validate the project's files, or drop the path to validate the manifest alone, and call again.",
       value: { valid: false, errors: [], browserSupport: {} },
       warnings: [],
     });
@@ -579,7 +579,8 @@ export async function handler(args: {
       ok: false,
       command: COMMAND,
       status: refused ? "manifest-path-refused" : "manifest-unreadable",
-      error: { code: refused ? "E_BAD_REQUEST" : "E_BAD_MANIFEST", message: errors[0], hint: manifestRead.hint },
+      error: { code: refused ? "E_BAD_REQUEST" : "E_BAD_MANIFEST", message: errors[0] },
+      hint: manifestRead.hint,
       value: {
         valid: false,
         errors,
@@ -1231,8 +1232,7 @@ export async function handler(args: {
     ...okOrRefusal(result.valid, () => ({
       code: "E_BAD_MANIFEST",
       message: `The manifest has ${result.errors.length} error${result.errors.length === 1 ? "" : "s"}, the first: ${result.errors[0]}`,
-      hint: `Fix each line of value.errors in the manifest${refusedStep}, then call extension_manifest_validate again; extension_build refuses the same errors.${themeStep ? ` ${themeStep}` : ""}`,
-    })),
+    }), () => `Fix each line of value.errors in the manifest${refusedStep}, then call extension_manifest_validate again; extension_build refuses the same errors.${themeStep ? ` ${themeStep}` : ""}`),
     ...(themeStep && result.valid ? { hint: themeStep } : {}),
     command: COMMAND,
     status: result.valid ? "valid" : "invalid",

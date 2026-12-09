@@ -10,6 +10,7 @@ import { statSync } from "node:fs";
 import { resolve as resolveFolder } from "node:path";
 
 import { composedRefusal } from "./composed-refusal";
+import { oneHint } from "./refusal-hints";
 import { canonicalSurfaceName } from "./surface-names";
 
 export interface InputIssue {
@@ -74,7 +75,7 @@ const TYPE_WORDS: Record<string, string> = {
  * FROM THE SAME SCHEMA THAT REFUSED IT. Each issue carries a `fix` beside
  * its message: the argument by name, the type it takes, the values its enum
  * lists and the range its minimum and maximum set. inputValidationError
- * joins the first three into error.hint and keeps `fix` out of
+ * joins the first three into the frame's hint and keeps `fix` out of
  * value.issues, so the frame says each thing once. Before ledger 912 the
  * refusal named what was wrong ("expected string, got number") and left
  * the allowed values to a second read of the tool list; the lab's matrix
@@ -459,12 +460,11 @@ export function inputValidationError(
       message: `Invalid arguments for ${toolName}: ${issues
         .map((i) => `${i.path}: ${i.message}`)
         .join("; ")}${hint ? `. ${hint}` : ""}`,
-      hint: inputFixHint(toolName, issues, hint),
     },
     value: {
       issues: issues.map(({ path, message }) => ({ path, message })),
       ...(inputSchema ? { args: describeToolArgs(inputSchema) } : {}),
     },
-    ...(hint ? { hint } : {}),
+    hint: oneHint(inputFixHint(toolName, issues, hint), hint),
   });
 }

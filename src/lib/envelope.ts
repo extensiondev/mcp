@@ -279,13 +279,12 @@ export interface EnvelopeError {
   message: string;
   name?: string;
   engine?: string | null;
-  hint?: string;
+  hint?: never;
   retry?: RetryVerdict;
   [key: string]: unknown;
 }
 
 export interface EnvelopeFailure extends EnvelopeError {
-  hint: string;
   retry: RetryVerdict;
 }
 
@@ -311,24 +310,25 @@ interface EnvelopeFields {
 }
 
 /* @invariant A FAILURE CANNOT BE BUILT WITHOUT AN ERROR, AND NO FAILURE
- * LEAVES WITHOUT error.hint. The init type is a union on `ok`: `ok: false`
- * takes an error with a code and a message, so a refusal written with none
- * does not compile, and a call whose `ok` is computed has to say which side
- * it is on. envelopeObject then fills error.hint from the site's own hint,
- * the frame's hint or the code's line in refusal-hints.ts, in that order,
- * the way it fills error.retry. Before ledger 912 extension_stop answered
- * `ok: false, error: null` for a project with no session and
- * extension_doctor did for a failing check. A frame rebuilt from parsed
- * JSON (reframed below) is not typed on `ok`, so a failure that reaches it
- * with no error leaves as E_UNSPECIFIED instead of as null.
+ * LEAVES WITHOUT A TOP-LEVEL hint OR WITH error.hint (ledger 1884). The
+ * init type is a union on `ok`: `ok: false` takes an error with a code and a
+ * message, so a refusal written with none does not compile, and a call
+ * whose `ok` is computed has to say which side it is on. envelopeObject
+ * then fills the frame's hint from the site's own hint or the code's line
+ * in refusal-hints.ts, in that order, the way it fills error.retry. Before
+ * ledger 912 extension_stop answered `ok: false, error: null` for a project
+ * with no session and extension_doctor did for a failing check. A frame
+ * rebuilt from parsed JSON (reframed below) is not typed on `ok`, so a
+ * failure that reaches it with no error leaves as E_UNSPECIFIED instead of
+ * as null, and a hint it carries inside error is moved up.
  */
 export type EnvelopeInit = EnvelopeFields & (
   | { ok: true; error?: null }
   | { ok: false; error: EnvelopeError }
 );
 
-export function okOrRefusal(ok: boolean, refusal: () => EnvelopeError): { ok: true } | { ok: false; error: EnvelopeError } {
-  return ok ? { ok: true } : { ok: false, error: refusal() };
+export function okOrRefusal(ok: boolean, refusal: () => EnvelopeError, hint?: () => string): { ok: true } | { ok: false; error: EnvelopeError; hint?: string } {
+  return ok ? { ok: true } : { ok: false, error: refusal(), ...(hint ? { hint: hint() } : {}) };
 }
 
 export interface ParsedFrame extends EnvelopeFields {
@@ -388,28 +388,26 @@ function plainText<T>(field: T): T {
   return plain as T;
 }
 
-function failureOf(init: ParsedFrame): EnvelopeFailure | null {
+function failureOf(init: ParsedFrame): { error: EnvelopeFailure | null; hint?: unknown } {
   const error = init.error ?? (init.ok ? null : { code: "E_UNSPECIFIED", message: `${init.command} answered ${init.status} and named no error.` });
+  const judged = error && withRetry(error, init.command, init.value);
 
-  if (!error) return null;
-
-  const judged = withRetry(error, init.command, init.value);
-
-  return plainText(init.ok ? (judged as EnvelopeFailure) : withRefusalHint(judged, init.command, init.hint));
+  return plainText(judged && !init.ok ? withRefusalHint(judged, init.command, init.hint) : { error: judged, hint: init.hint });
 }
 
 export function reframedObject(init: ParsedFrame): Envelope {
+  const { error, hint } = failureOf(init);
   const frame: Envelope = {
     schema: ENVELOPE_SCHEMA,
     ok: init.ok,
     command: init.command,
     status: init.status,
     value: init.value === undefined ? null : plainText(init.value),
-    error: failureOf(init),
+    error,
     warnings: collectWarnings([...(init.warnings ?? []), ...takeDeferredWarnings(), deadEngineOverrideLine()].map(plainText)),
   };
   if (init.truncated !== undefined) frame.truncated = init.truncated;
-  if (typeof init.hint === "string" && init.hint) frame.hint = stripTerminalEscapes(init.hint);
+  if (typeof hint === "string" && hint) frame.hint = hint;
 
   void meterComposedDashboardUrls(frame);
 
@@ -440,11 +438,11 @@ export function hintedAnswer(text: string): string {
   }
 
   if (!isEnvelope(parsed) || parsed.ok !== false) return text;
-  if (parsed.error && typeof parsed.error.hint === "string" && parsed.error.hint.trim()) return text;
+  if (parsed.error && !("hint" in parsed.error) && typeof parsed.hint === "string" && parsed.hint.trim()) return text;
 
   const error = parsed.error ?? { code: "E_UNSPECIFIED", message: `${parsed.command} answered ${parsed.status} and named no error.` };
 
-  return JSON.stringify({ ...parsed, error: withRefusalHint(withRetry(error, parsed.command, parsed.value), parsed.command, parsed.hint) });
+  return JSON.stringify({ ...parsed, ...withRefusalHint(withRetry(error, parsed.command, parsed.value), parsed.command, parsed.hint) });
 }
 
 export function sessionCommandSinceEnvelopeOwnsCommand(contract: {

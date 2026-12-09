@@ -82,7 +82,7 @@ describe("extension_analyze reads the dist before calling it analyzed", () => {
 
       expect(out, browser).toMatchObject({ ok: false, status: "unknown-browser", error: { code: "E_BAD_REQUEST", retry: "no" } });
       expect(out.error.message).toMatch(/^browser has to be one of chrome, .*so nothing was read\.$/);
-      expect(out.error.hint).toBe('Call extension_analyze again with the browser the project was built for, such as browser: "chrome".');
+      expect(out.hint).toBe('Call extension_analyze again with the browser the project was built for, such as browser: "chrome".');
       expect(JSON.stringify(out)).not.toMatch(/Outside Secret|creds/);
     }
 
