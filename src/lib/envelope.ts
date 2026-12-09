@@ -438,7 +438,7 @@ export function hintedAnswer(text: string): string {
   }
 
   if (!isEnvelope(parsed) || parsed.ok !== false) return text;
-  if (parsed.error && !("hint" in parsed.error) && typeof parsed.hint === "string" && parsed.hint.trim()) return text;
+  if (parsed.error && !("hint" in parsed.error) && typeof parsed.error.name === "string" && parsed.error.name.trim() && typeof parsed.hint === "string" && parsed.hint.trim()) return text;
 
   const error = parsed.error ?? { code: "E_UNSPECIFIED", message: `${parsed.command} answered ${parsed.status} and named no error.` };
 

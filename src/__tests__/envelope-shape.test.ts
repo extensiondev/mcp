@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { tools as ALL_TOOLS } from "../index";
 import { ERROR_CODES, envelope, envelopeObject, hintedAnswer, reframed, type EnvelopeInit, type ParsedFrame } from "../lib/envelope";
-import { ENGINE_CODE_HINT, REFUSAL_HINTS, REFUSAL_MESSAGES, defaultRefusalHint } from "../lib/refusal-hints";
+import { ENGINE_CODE_HINT, REFUSAL_HINTS, REFUSAL_MESSAGES, defaultRefusalHint, refusalName } from "../lib/refusal-hints";
 import { validateAgainstSchema } from "./envelope-validate";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -135,6 +135,7 @@ describe("922: a session that is still starting has a refusal of its own", () =>
     expect(ERROR_CODES).toContain("E_SESSION_STARTING");
     expect(refused("extension_dom_snapshot")).toEqual({
       code: "E_SESSION_STARTING",
+      name: "SessionStarting",
       message: "x",
       retry: "safe",
     });
@@ -208,6 +209,7 @@ describe("912, 1884: every refusal carries error.code and a non-empty top-level 
       const hint = frame.hint ?? "";
 
       expect(frame.error?.code, code).toBe(code);
+      expect(frame.error?.name, `${code} answers without error.name`).toMatch(/^[A-Z][A-Za-z0-9]+$/);
       expect(frame.error, `${code} repeats its hint inside error`).not.toHaveProperty("hint");
       expect(hint.trim().length, `${code} has a hint too short to act on: ${JSON.stringify(hint)}`).toBeGreaterThanOrEqual(40);
       expect(hint.length, `${code} has a hint of ${hint.length} characters; it is paid on every refusal`).toBeLessThanOrEqual(200);
@@ -235,6 +237,7 @@ describe("912, 1884: every refusal carries error.code and a non-empty top-level 
     expect(ERROR_CODES).toEqual(expect.arrayContaining(["E_PREFLIGHT_FAILED", "E_STATUS_UNAVAILABLE"]));
     expect(preflight).toEqual({
       code: "E_PREFLIGHT_FAILED",
+      name: "PreflightFailed",
       message: "The submit preflight failed, so nothing was sent to a store.",
       retry: "no",
     });
@@ -243,6 +246,7 @@ describe("912, 1884: every refusal carries error.code and a non-empty top-level 
 
     expect(status).toEqual({
       code: "E_STATUS_UNAVAILABLE",
+      name: "StatusUnavailable",
       message: "The release status could not be read right now.",
       retry: "safe",
     });
@@ -286,9 +290,9 @@ describe("912, 1884: every refusal carries error.code and a non-empty top-level 
     // @ts-expect-error a refusal says its hint at the top level
     const inside: EnvelopeInit = { ok: false, command: "extension_dev", status: "failed", error: { code: "E_NO_SESSION", message: "x", hint: "Site hint." } };
 
-    expect([framed.hint, framed.error]).toEqual(["Frame hint.", { code: "E_NO_SESSION", message: "x", retry: framed.error?.retry }]);
+    expect([framed.hint, framed.error]).toEqual(["Frame hint.", { code: "E_NO_SESSION", name: "NoSession", message: "x", retry: framed.error?.retry }]);
     expect(blank.hint).toBe(REFUSAL_HINTS.E_NO_SESSION);
-    expect([envelopeObject(inside).hint, Object.keys(envelopeObject(inside).error ?? {})]).toEqual(["Site hint.", ["code", "message", "retry"]]);
+    expect([envelopeObject(inside).hint, Object.keys(envelopeObject(inside).error ?? {})]).toEqual(["Site hint.", ["code", "name", "message", "retry"]]);
     expect(envelopeObject({ ok: true, command: "extension_dev", status: "ready", value: {} }).error).toBeNull();
   });
 
@@ -296,7 +300,7 @@ describe("912, 1884: every refusal carries error.code and a non-empty top-level 
     const engine = (hint?: string) => ({ schema: 1, ok: false, command: "extension_eval", status: "failed", value: null, error: { code: "E_EVAL", message: "x", hint: "Engine hint." }, warnings: [], ...(hint ? { hint } : {}) });
 
     for (const out of [(frame: object) => JSON.parse(reframed(frame as ParsedFrame)), (frame: object) => JSON.parse(hintedAnswer(JSON.stringify(frame)))]) {
-      expect([out(engine()).hint, Object.keys(out(engine()).error)]).toEqual(["Engine hint.", ["code", "message", "retry"]]);
+      expect([out(engine()).hint, Object.keys(out(engine()).error)]).toEqual(["Engine hint.", ["code", "name", "message", "retry"]]);
       expect(out(engine("Frame hint.")).hint).toBe("Engine hint. Frame hint.");
       expect(out(engine("Do this. Engine hint.")).hint).toBe("Do this. Engine hint.");
       expect(JSON.stringify(out(engine("Engine hint."))).split("Engine hint.").length).toBe(2);
@@ -327,11 +331,25 @@ describe("912, 1884: every refusal carries error.code and a non-empty top-level 
     const complete = envelope({ ok: false, command: "extension_eval", status: "failed", error: { code: "E_EVAL", message: "x" } });
     const fine = envelope({ ok: true, command: "extension_eval", status: "ok", value: { nested: '"ok":false' } });
 
-    expect([JSON.parse(hintedAnswer(fromEngine)).error, JSON.parse(hintedAnswer(fromEngine)).hint]).toEqual([{ code: "E_SESSION_NOT_FOUND", message: "no session", retry: "no" }, REFUSAL_HINTS.E_SESSION_NOT_FOUND]);
+    expect([JSON.parse(hintedAnswer(fromEngine)).error, JSON.parse(hintedAnswer(fromEngine)).hint]).toEqual([{ code: "E_SESSION_NOT_FOUND", name: "SessionNotFound", message: "no session", retry: "no" }, REFUSAL_HINTS.E_SESSION_NOT_FOUND]);
     expect(JSON.parse(hintedAnswer(withNull)).error.code).toBe("E_UNSPECIFIED");
     expect(hintedAnswer(complete)).toBe(complete);
     expect(hintedAnswer(fine)).toBe(fine);
     expect(hintedAnswer("not json")).toBe("not json");
     expect(validateAgainstSchema(JSON.parse(hintedAnswer(fromEngine)), schema)).toEqual([]);
+  });
+
+  it("1904: every refusal names itself, the call site's own name first, the house spelling of its code next, and a stable name for a code outside the pattern", () => {
+    const passed = (init: Partial<EnvelopeInit> & { error: { code: string; message: string; name?: string } }) => envelopeObject({ ok: false, command: "extension_assert", status: "fail", ...init } as EnvelopeInit).error;
+    const relayed = (error: object) => JSON.parse(hintedAnswer(JSON.stringify({ schema: 1, ok: false, command: "extension_open", status: "close-refused", value: null, error, warnings: [], hint: "Open another tab first." }))).error;
+
+    expect(passed({ error: { code: "E_ASSERT_FAILED", message: "The verdict is fail: 0/1 passed, 1 failed." } })).toEqual({ code: "E_ASSERT_FAILED", name: "AssertFailed", message: "The verdict is fail: 0/1 passed, 1 failed.", retry: "no" });
+    expect(relayed({ code: "E_CLOSE_REFUSED", message: "t1 is the browser's last tab.", retry: "no" })).toEqual({ code: "E_CLOSE_REFUSED", name: "CloseRefused", message: "t1 is the browser's last tab.", retry: "no" });
+    expect(passed({ error: { code: "E_PAGE_NOT_SCRIPTABLE", name: "InjectionRefused", message: "x" } })?.name).toBe("InjectionRefused");
+    expect(passed({ error: { code: "E_NO_SESSION", name: "  ", message: "x" } })?.name).toBe("NoSession");
+    expect(relayed({ code: "E_FROM_A_NEWER_ENGINE_2", message: "x" }).name).toBe("FromANewerEngine2");
+    expect(relayed({ code: "not-an-error-code", message: "x" }).name).toBe("Refused");
+    expect(["E_NO_SESSION", "E_TARGET_STALE", "E_PROJECT_AMBIGUOUS", "E_SERVER_STALE"].map(refusalName)).toEqual(["NoSession", "TargetStale", "ProjectAmbiguous", "ServerStale"]);
+    expect(validateAgainstSchema(JSON.parse(hintedAnswer(JSON.stringify({ schema: 1, ok: false, command: "extension_assert", status: "fail", value: null, error: { code: "E_ASSERT_FAILED", message: "x" }, warnings: [] }))), schema)).toEqual([]);
   });
 });

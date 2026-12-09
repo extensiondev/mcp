@@ -199,10 +199,25 @@ export function hintMovedUp<T extends { hint?: unknown; error?: unknown }>(frame
   return { ...frame, error, ...(hint ? { hint } : {}) };
 }
 
-export function withRefusalHint<E extends { code?: unknown; hint?: unknown; engine?: unknown }>(error: E, command: string, frameHint?: unknown): { error: E; hint: string } {
-  const { hint: own, ...bare } = error;
+/* @invariant EVERY REFUSAL CARRIES A NON-EMPTY error.name (ledger 1904). An
+ * agent branches on one shape, so the field never comes and goes by call
+ * site: E_ASSERT_FAILED and E_CLOSE_REFUSED answered without it while
+ * E_INPUT_VALIDATION and E_PAGE_NOT_SCRIPTABLE named theirs. A call site's
+ * own name wins; any other refusal, an engine frame included, gets its code
+ * in the house spelling (E_NO_SESSION is NoSession, E_TARGET_STALE is
+ * TargetStale), and a code outside the E_ pattern gets "Refused".
+ */
+export function refusalName(code: unknown): string {
+  return typeof code === "string" && /^E_[A-Z0-9_]+$/.test(code) ? code.slice(2).toLowerCase().replace(/(?:^|_)([a-z0-9])/g, (_, first: string) => first.toUpperCase()) : "Refused";
+}
+
+export function withRefusalHint<E extends { code?: unknown; hint?: unknown; engine?: unknown; name?: unknown }>(error: E, command: string, frameHint?: unknown): { error: E; hint: string } {
+  const { hint: own, name, ...bare } = error;
   const webkit = engineHint(error);
   const carried = oneHint(own, frameHint);
 
-  return { error: bare as unknown as E, hint: webkit && (!carried || carried.includes("listTargets")) ? webkit : (carried ?? defaultRefusalHint(error.code, command)) };
+  return {
+    error: { code: bare.code, name: said(name) ?? refusalName(bare.code), ...bare } as unknown as E,
+    hint: webkit && (!carried || carried.includes("listTargets")) ? webkit : (carried ?? defaultRefusalHint(error.code, command)),
+  };
 }

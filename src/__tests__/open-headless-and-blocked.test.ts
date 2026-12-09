@@ -1478,7 +1478,7 @@ describe("1653: extension_open close: true closes a tab this server opened or a 
   it.each([
     ["a popup copy in a tab", "copy", ["t1", "t2"], { ok: true, status: "closed", value: { closed: { targetId: "copy" }, openedBy: "surface-copy" } }],
     ["a page the person opened", "web", ["t1", "t2"], { ok: false, error: { code: "E_CLOSE_REFUSED", message: expect.stringContaining("was not opened by this server") } }],
-    ["the browser's last tab", "copy", ["t1"], { ok: false, error: { code: "E_CLOSE_REFUSED", message: expect.stringContaining("is the browser's last tab") } }],
+    ["the browser's last tab", "copy", ["t1"], { ok: false, error: { code: "E_CLOSE_REFUSED", name: "CloseRefused", message: expect.stringContaining("is the browser's last tab") } }],
   ])("%s", async (_case, targetId, tabs, answer) => {
     const p = project("chrome");
     tabTargets = tabs.map(tab);
