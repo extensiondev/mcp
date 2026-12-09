@@ -1982,10 +1982,36 @@ describe("extension_project_create", () => {
       build: { chrome: { enabled: true, installCommand: "pnpm install", buildCommand: "pnpm build", outputDirectory: "dist/chrome" } },
       notes: ["Every browser was sent switched off, so chrome was switched on: a project builds at least one browser."],
     };
-    const out = await createdWith({ initialBuild: { dispatched: true }, stored });
+    const out = await createdWith({ initialBuild: { dispatched: true }, stored, notes: stored.notes });
 
     expect(out.value.stored).toEqual(stored);
-    expect(out.warnings).toContain(stored.notes[0]);
+    expect(out.warnings.filter((warning: string) => warning === stored.notes[0])).toHaveLength(1);
+  });
+
+  it("1890: relays the platform's top-level notes once each as warnings, from a repo and from an upload, bounded and tolerant", async () => {
+    const bun = "This project installs with bun, which builds do not support yet. A pnpm or npm lockfile works, with no packageManager field naming bun.";
+    const healthy = await createdWith({ initialBuild: { dispatched: true } });
+    const fromRepo = await createdWith({ initialBuild: { dispatched: true }, notes: [bun] });
+
+    expect(fromRepo.warnings.filter((warning: string) => warning === bun)).toHaveLength(1);
+    expect(JSON.stringify(fromRepo.warnings.filter((warning: string) => warning !== bun))).toBe(JSON.stringify(healthy.warnings ?? []));
+
+    for (const notes of [undefined, "bun", [], [7, null, { text: bun }, ""]]) {
+      const out = await createdWith({ initialBuild: { dispatched: true }, notes });
+      expect(out.warnings).toEqual(healthy.warnings);
+    }
+
+    const flood = await createdWith({ initialBuild: { dispatched: true }, notes: Array.from({ length: 9 }, (_, i) => `${i}${"x".repeat(900)}`) });
+    const relayed = flood.warnings.filter((warning: string) => /^\dx/.test(warning));
+    expect(relayed).toEqual(Array.from({ length: 5 }, (_, i) => `${i}${"x".repeat(399)}`));
+
+    const dir = extensionFolder("ext");
+    const { fn } = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: { status: 200, body: { ...CREATED.body, notes: [bun], stored: { notes: [bun] } } } });
+    vi.stubGlobal("fetch", fn);
+    const fromUpload = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: dir, deviceCode: "dev-code" }));
+
+    expect(fromUpload.status).toBe("created");
+    expect(fromUpload.warnings).toEqual([bun]);
   });
 
   it("reports the names the platform registered, not the ones asked for", async () => {

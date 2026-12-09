@@ -45,7 +45,7 @@ import { consoleBase, consoleProjectUrl } from "../lib/registry";
 import { mcpOrigins } from "../lib/origins";
 import { closedForOf, closedForThisAccount, laneClosedFacts, laneClosedHint, platformHoldEnvelope, refusedAtApproval, sawPlatformHold, type CreatePrefill } from "../lib/platform-hold";
 import { firstBuildSpendNarration, isUnlimitedAllowance, type PlanAllowance } from "../lib/build-allowance";
-import { answerIsUnknownOutcome, readCreatedProject } from "../lib/create-answer";
+import { answerIsUnknownOutcome, readCreatedProject, readPlatformNotes } from "../lib/create-answer";
 import { CREATE_CEILING_SENTENCE, CREATE_STUCK_AFTER_SECONDS, creatingAgeAt, creatingForWords } from "../lib/create-ceiling-words";
 import { isProjectRef, type StoredCredentials } from "../lib/credentials";
 import { wantsCreateLogin, type CreateLogin, type CreateLoginRead } from "../lib/create-login";
@@ -116,12 +116,6 @@ const COMMAND = "extension_project_create";
 const FIRST_CALL_BUDGET_MS = 8_000;
 
 const CREATE_STUCK_MINUTES = CREATE_STUCK_AFTER_SECONDS / 60;
-
-function storedNotes(stored: unknown): string[] {
-  const notes = stored && typeof stored === "object" ? (stored as { notes?: unknown }).notes : null;
-
-  return Array.isArray(notes) ? notes.map((note) => String(note)) : [];
-}
 
 export const schema = {
   name: "extension_project_create",
@@ -1687,7 +1681,7 @@ async function sendCreate(
       signedIn ? "" : `extension_auth_login (action: login, project: '${ref}') to mint the project token, then `
     }${buildStep}. ${madeSentence(links)}`,
     warnings: [
-      ...storedNotes(data.stored),
+      ...readPlatformNotes(data),
       ...(installWarning ? [installWarning] : []),
       ...(ctx.source.kind === "upload" && ctx.source.defaulted
         ? [`projectPath was not given, so the server's cwd ${ctx.source.root} was uploaded because it holds the extension's manifest.`]

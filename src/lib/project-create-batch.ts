@@ -8,7 +8,7 @@
 
 import { spendNarration } from "./allowance";
 import { tokenExpiry, isProjectRef, type StoredCredentials } from "./credentials";
-import { answerIsUnknownOutcome, readCreatedProject } from "./create-answer";
+import { answerIsUnknownOutcome, readCreatedProject, readPlatformNotes } from "./create-answer";
 import { firstBuildValue, readFirstBuild, withheldBecause } from "./first-build";
 import { WAIT_SECONDS_MAX } from "./outcome-clock";
 import { answerDeadline, RESUME_POLL_MS, START_WORK_WITHIN_MS } from "./call-budget";
@@ -133,6 +133,7 @@ type Row =
       installDirectory?: string;
       tokenCode?: string;
       hint?: string;
+      warnings?: string[];
     }
   | {
       project: string;
@@ -733,7 +734,8 @@ async function createOne(local: BatchCreateLocal, session: Session, entry: Batch
     session.apiBase,
   );
   const firstBuild = firstBuildValue(readFirstBuild(data));
-  const installed = entry.repo ? { installDirectory: installDirectoryOf({ rootDirectory: entry.rootDirectory, workspaceRoot: entry.workspaceRoot, answered: data.installDirectory }) } : {};
+  const notes = readPlatformNotes(data);
+  const rowExtras = { ...(entry.repo ? { installDirectory: installDirectoryOf({ rootDirectory: entry.rootDirectory, workspaceRoot: entry.workspaceRoot, answered: data.installDirectory }) } : {}), ...(notes.length ? { warnings: notes } : {}) };
   const token = String(data.token || "").trim();
   const scoped =
     finalWorkspace.toLowerCase() === entry.workspace &&
@@ -768,7 +770,7 @@ async function createOne(local: BatchCreateLocal, session: Session, entry: Batch
           projectId: createdAnswer.projectId,
           consoleUrl,
           firstBuild,
-          ...installed,
+          ...rowExtras,
           tokenCode: "TOKEN_NOT_STORED",
           hint: `${entry.ref} was created, but its token could not be stored on this machine and was discarded: ${storeFailure} Sign in with extension_auth_login (action: login) once that is fixed.`,
         },
@@ -783,7 +785,7 @@ async function createOne(local: BatchCreateLocal, session: Session, entry: Batch
         projectId: createdAnswer.projectId,
         consoleUrl,
         firstBuild,
-        ...installed,
+        ...rowExtras,
         expiresAt: expiresAt ? new Date(expiresAt * 1000).toISOString() : null,
         ...(data.ref && typeof data.ref === "object" ? { ref: data.ref } : {}),
       },
@@ -802,7 +804,7 @@ async function createOne(local: BatchCreateLocal, session: Session, entry: Batch
       projectId: createdAnswer.projectId,
       consoleUrl,
       firstBuild,
-      ...installed,
+      ...rowExtras,
       tokenCode,
       hint: scoped
         ? `${entry.ref} was created but the platform issued no token for it. Sign in with extension_auth_login (action: login).`

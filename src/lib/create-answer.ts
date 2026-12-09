@@ -71,3 +71,13 @@ export function answerIsUnknownOutcome(status: number, body: unknown): boolean {
 
   return !text(record?.code);
 }
+
+export function readPlatformNotes(body: unknown): string[] {
+  const notes = body && typeof body === "object" ? (body as { notes?: unknown }).notes : null;
+  if (!Array.isArray(notes)) return [];
+
+  return notes
+    .filter((note): note is string => typeof note === "string" && note.trim() !== "")
+    .slice(0, 5)
+    .map((note) => note.slice(0, 400));
+}

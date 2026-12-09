@@ -667,6 +667,22 @@ describe("952: extension_project_create with projects takes folders under one ap
     expect(out.value.results.map((row: { installDirectory?: string }) => row.installDirectory)).toEqual([undefined, "."]);
   });
 
+  it("1890: relays each row's platform notes as that row's warnings, from a folder and a repo, and nothing for a malformed or missing list", async () => {
+    const bun = "This project installs with bun, which builds do not support yet. A pnpm or npm lockfile works, with no packageManager field naming bun.";
+    const yarn = bun.replaceAll("bun", "yarn");
+    harness({
+      token: [grant(SLUGS)],
+      create: (_ref, slug) => created(slug, slug === "alpha" ? { notes: [bun], stored: { notes: [bun] } } : slug === "beta" ? { notes: [yarn, 3, null] } : { notes: "bun" }),
+    });
+
+    const out = await run({ projects: [{ project: "acme/alpha", projectPath: folder("alpha") }, THREE[1], THREE[2]], deviceCode: "dev-code" });
+
+    expect(out.status).toBe("created");
+    expect(out.value.results.map((row: { warnings?: string[] }) => row.warnings)).toEqual([[bun], [yarn], undefined]);
+    expect("warnings" in out.value.results[2]).toBe(false);
+    expect(out.warnings ?? []).toEqual([]);
+  });
+
   it("asks one device code for a list of folders, and refuses a folder with no manifest before spending one", async () => {
     const pending = harness({ token: [{ status: 400, body: { error: "authorization_pending" } }] });
     const asked = await run({ projects: [{ project: "acme/alpha", projectPath: folder("alpha") }, { project: "acme/beta", projectPath: folder("beta") }] });
