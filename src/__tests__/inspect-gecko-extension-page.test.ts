@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { envelope } from "../lib/envelope";
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 
 import type * as ActModule from "../lib/act";
 import type * as CdpPortModule from "../lib/cdp-port";
@@ -18,6 +19,15 @@ vi.mock("../lib/act", async (importOriginal) => {
     ...actual,
     runActVerb: async (cli: string[]) => {
       calls.push(cli);
+
+      if (cli[0] === "inspect") {
+        return envelope({
+          ok: true,
+          command: "extension_inspect",
+          status: "ok",
+          value: { url: "https://example.org/", title: "Example", summary: { htmlLength: 90, bodyChildCount: 1 }, html: "<html></html>" },
+        });
+      }
 
       if (cli[0] === "eval" && deepDomApi !== null) {
         return envelope({
@@ -189,6 +199,55 @@ describe("extension_inspect on Gecko reads a page inside the extension through i
     expect(calls[0][idx + 1]).toBe("page");
     expect(calls[0]).toContain("--url");
   });
+
+describe("extension_inspect on Firefox without allowEval reads through the engine's inspect (ledger 1855)", () => {
+  const withoutEval = async <T>(dir: string, read: () => Promise<T>): Promise<T> => {
+    registerSession({ pid: process.pid, browser: "firefox", projectPath: dir, command: "dev", allowEval: false });
+
+    try {
+      return await read();
+    } finally {
+      removeSession(dir, "firefox", process.pid);
+      removeSessionMarker(dir, "firefox", process.pid);
+    }
+  };
+
+  it("reads a web page, a surface url and the live state with the engine's inspect verb, never its eval", async () => {
+    const dir = project(MANIFEST);
+    listed.push({ url: "https://example.org/", title: "Example", id: 1 });
+
+    const page = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", url: "example.org", include: ["summary", "meta", "html"] })));
+    const surface = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", url: "chrome_url_overrides/newtab.html" })));
+    const live = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox" })));
+
+    expect([page.ok, surface.ok, live.ok]).toEqual([true, true, true]);
+    expect(calls.map((c) => c[0])).toEqual(["inspect", "inspect", "inspect"]);
+    expect(calls[0].slice(calls[0].indexOf("--context"), calls[0].indexOf("--browser"))).toEqual(["--context", "page", "--url", "example.org", "--include", "summary,html", "--max-bytes", "32768"]);
+    expect(calls[1].slice(calls[1].indexOf("--context"), calls[1].indexOf("--browser"))).toEqual(["--context", "newtab", "--include", "summary"]);
+    expect(page.value.target).toEqual({ url: "https://example.org/", title: "Example" });
+    expect(page.value.summary).toEqual({ htmlLength: 90, bodyChildCount: 1 });
+    expect(page.value.html).toBe("<html></html>");
+    expect(page.warnings.join(" ")).toContain("went through the engine's own inspect");
+    expect(live.value.meta).toEqual({ url: "https://example.org/", title: "Example" });
+  });
+
+  it("refuses probe, dom_snapshot, extension_roots and deepDom with E_EVAL_DISABLED before asking the engine", async () => {
+    const dir = project(MANIFEST);
+
+    const refused = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", url: "example.org", probe: ["#x"], include: ["dom_snapshot"] })));
+
+    expect(calls).toEqual([]);
+    expect(refused.ok).toBe(false);
+    expect(refused.error.code).toBe("E_EVAL_DISABLED");
+    expect(refused.error.message).toBe("Nothing was inspected: probe and dom_snapshot are read on firefox by running code in the page, and this session was started without allowEval: true, so no session token exists.");
+    expect(refused.hint).toContain("Call extension_dev again with allowEval: true and replace: true");
+    expect(refused.hint).toContain("extension_inspect still answers summary, meta, html and console");
+
+    const deep = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", targetId: "server1.conn0.child2/tab1", deepDom: true })));
+    expect(deep.error.code).toBe("E_EVAL_DISABLED");
+    expect(deep.hint).toContain("the same call without deepDom reads this targetId over the debugger protocol");
+  });
+});
 
 describe("deepDom on Gecko says whether closed roots could be seen at all", () => {
   it("notes a context that cannot see closed roots instead of listing none", async () => {

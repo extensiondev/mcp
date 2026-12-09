@@ -37,6 +37,7 @@ import {
 import { scriptLiteral } from "../lib/script-literal";
 import { withinOneCap } from "../lib/html-cap";
 import { joinWildcards } from "../lib/wildcard-join";
+import { evalReachable } from "../lib/eval-reach";
 
 const TOOL = inspectSchema.name;
 
@@ -325,6 +326,49 @@ async function readTabByTargetId(
 
 const NO_HOST_ACCESS = "the extension holds no host permission or activeTab grant for that tab";
 
+/* @invariant A SESSION WITHOUT allowEval READS A PAGE THROUGH THE ENGINE'S
+ * OWN inspect VERB, NEVER ITS eval (ledger 1855). On Firefox this tool sent
+ * its read as an engine eval, which the engine refuses without the grant,
+ * while the engine's inspect, which extension_dom_snapshot uses, answers url,
+ * title, summary and html without it. Probes, dom_snapshot, extension_roots
+ * and deepDom have no such verb: without the grant they are refused here
+ * with E_EVAL_DISABLED before the engine is asked, except that a targetId
+ * read over the debugger protocol keeps all but deepDom.
+ */
+function evalOnlySections(args: { targetId?: string; probe?: string[]; deepDom?: boolean }, include: Set<string>): string[] {
+  const viaEval = args.targetId ? [] : [...(args.probe?.length ? ["probe"] : []), ...["dom_snapshot", "extension_roots"].filter((s) => include.has(s))];
+
+  return [...viaEval, ...(args.deepDom ? ["deepDom"] : [])];
+}
+
+function inspectNeedsEval(browser: string, sections: string[], byTargetId: boolean): string {
+  return envelope({
+    ok: false,
+    command: TOOL,
+    status: "eval-disabled",
+    error: {
+      code: "E_EVAL_DISABLED",
+      name: "EvalDisabled",
+      message: `Nothing was inspected: ${sections.length > 1 ? `${sections.slice(0, -1).join(", ")} and ${sections[sections.length - 1]} are` : `${sections[0]} is`} read on ${browser} by running code in the page, and this session was started without allowEval: true, so no session token exists.`,
+    },
+    hint: `Call extension_dev again with allowEval: true and replace: true (it stops this session first), then extension_inspect again. Without it, ${
+      byTargetId
+        ? "the same call without deepDom reads this targetId over the debugger protocol"
+        : "extension_inspect still answers summary, meta, html and console, and with a targetId from extension_dom_snapshot listTargets: true it reads probe, dom_snapshot and extension_roots over the debugger protocol"
+    }.`,
+  });
+}
+
+function fromEngineInspect(snap: Record<string, any> | null | undefined): Record<string, any> {
+  const read = snap && typeof snap === "object" ? snap : {};
+
+  return {
+    meta: { url: read.url, title: read.title },
+    ...(read.summary ? { summary: read.summary } : {}),
+    ...(typeof read.html === "string" ? { html: read.html, htmlTruncated: read.htmlTruncated === true, htmlLength: read.summary?.htmlLength } : {}),
+  };
+}
+
 export async function inspectViaBridge(
   args: {
     projectPath: string;
@@ -340,6 +384,9 @@ export async function inspectViaBridge(
   maxBytes: number,
 ): Promise<string> {
   const notes: string[] = [];
+  const canEval = evalReachable(args.projectPath, browser);
+  const evalOnly = canEval ? [] : evalOnlySections(args, include);
+  if (evalOnly.length) return inspectNeedsEval(browser, evalOnly, Boolean(args.targetId));
 
   const surface = args.url
     ? surfaceForExtensionUrl(args.projectPath, browser, args.url)
@@ -405,14 +452,16 @@ export async function inspectViaBridge(
     : null;
   if (typeof byTargetId === "string") return byTargetId;
 
+  const engineRead = !byTargetId && !canEval;
+  const wantHtml = include.has("html");
   let raw = byTargetId ? JSON.stringify({ ok: true, value: byTargetId.value }) : await runActVerb(
     [
-      "eval",
-      expression,
+      ...(engineRead ? ["inspect"] : ["eval", expression]),
       args.projectPath,
       "--context",
       surface ? surface.context : "page",
       ...(args.url && !surface ? ["--url", args.url] : []),
+      ...(engineRead ? ["--include", wantHtml ? "summary,html" : "summary", ...(wantHtml && maxBytes > 0 ? ["--max-bytes", String(maxBytes)] : [])] : []),
       "--browser",
       browser,
       ...(args.timeout != null ? ["--timeout", String(args.timeout)] : []),
@@ -429,8 +478,9 @@ export async function inspectViaBridge(
     return raw;
   }
 
-  let value = parsed?.ok === true ? (parsed.value ?? {}) : null;
+  let value = parsed?.ok === true ? (engineRead ? fromEngineInspect(parsed.value) : (parsed.value ?? {})) : null;
   let transport = byTargetId ? "rdp" : "bridge";
+  if (value !== null && engineRead) notes.push(`This ${browser} session was started without allowEval: true, so this read went through the engine's own inspect, which answers url, title, summary and html; its summary counts stylesheet links in styleCount and has no linkCount.`);
 
   if (value === null && !surface && lacksScriptingOnMv3(args.projectPath, browser, parsed)) {
     const read = await readGeckoTabWithoutScripting(args, browser, expression, TOOL);
@@ -448,6 +498,7 @@ export async function inspectViaBridge(
 
   if (
     value === null &&
+    !engineRead &&
     /scripting is not available/i.test(String(parsed?.error?.message ?? ""))
   ) {
     raw = await runActVerb(

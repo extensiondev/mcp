@@ -327,7 +327,7 @@ Plan the surface before adding an options page, a popup, a side panel, a content
 
 ## extension_inspect
 
-Inspect a web page or targetId in a running session, navigating a tab to url first if given. Answers html, dom, console and CSS selector counts, closed shadow roots too; extension_dom_snapshot reads an extension surface, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Firefox: agent bridge, allowEval.
+Inspect a web page or targetId in a running session, navigating a tab to url first if given. Answers html, dom, console and CSS selector counts, closed shadow roots too; extension_dom_snapshot reads an extension surface, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Firefox: agent bridge; probe, dom_snapshot, extension_roots, deepDom need allowEval.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
