@@ -14,6 +14,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { envelope } from "../lib/envelope";
 import { actFailure, actVerbAnswer, evalRefusal, readyContract } from "./fixtures/engine-answers";
+import { writeEvalToken } from "./fixtures/ready-contract";
 
 import type { RdpTab } from "../lib/rdp";
 import type * as ActModule from "../lib/act";
@@ -112,6 +113,8 @@ function project(command: "start" | "preview" | "dev"): string {
       }),
     ),
   );
+
+  writeEvalToken(dir, "firefox");
 
   return dir;
 }

@@ -13,6 +13,12 @@ import type * as OpenModule from "../tools/open";
 
 const calls: string[][] = [];
 const engineAnswers: Array<() => string> = [];
+vi.mock("../lib/session-paths", async (importOriginal) => {
+  const original = await importOriginal<{ evalTokenPresent: (projectPath: string, browser: string) => boolean }>();
+
+  return { ...original, evalTokenPresent: (projectPath: string, browser: string) => browser === "firefox" || original.evalTokenPresent(projectPath, browser) };
+});
+
 vi.mock("../lib/act", async (importOriginal) => {
   const actual = await importOriginal<typeof ActModule>();
 

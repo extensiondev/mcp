@@ -1910,6 +1910,9 @@ async function evaluateOnce(
   args: ActArgs & { expression: string; targetId?: string },
 ): Promise<string> {
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+  const untokened = geckoSurfaceEvalNotAllowed(args, browser);
+  if (untokened !== null) return untokened;
+
   const ran: RanIn = { copies: await surfaceCopiesOf(args, browser), popupUrl: null };
   const read = await readOpeningIfClosed(
     async () => withResultField((await evaluateInOpenToolbarPopup(args, ran)) ?? (await evaluateRouted(args, browser)), browser),
@@ -1987,6 +1990,21 @@ async function viewClosedUnderEval(raw: string, args: ActArgs & { expression: st
 }
 
 type RanIn = { copies: GeckoSurfaceCopies | null; popupUrl: string | null };
+
+/* @invariant A FIREFOX EXTENSION-PAGE EVAL WITH NO EVAL TOKEN IS REFUSED
+ * BY THIS SERVER BEFORE ANYTHING IS READ OR SENT (ledger 1851). The surface
+ * contexts went to the engine relay unchecked, so a session started without
+ * allowEval answered the engine's E_EVAL_REFUSED with a doctor hint instead
+ * of E_EVAL_DISABLED and its restart hint, after a tab list and a popup view
+ * count it could not use. The check is the one the CDP and targetId routes
+ * make, and it reads no engine answer, so no other engine refusal is renamed.
+ */
+function geckoSurfaceEvalNotAllowed(args: ActArgs & { targetId?: string }, browser: string): string | null {
+  const context = args.context;
+  if (!context || args.targetId || !isGeckoFamily(browser) || !EXTENSION_PAGE_CONTEXTS.includes(context)) return null;
+
+  return evalTokenPresent(args.projectPath, browser) ? null : evalNotAllowed(args.projectPath, browser);
+}
 
 async function surfaceCopiesOf(args: ActArgs & { targetId?: string }, browser: string): Promise<GeckoSurfaceCopies | null> {
   const context = args.context;

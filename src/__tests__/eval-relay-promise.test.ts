@@ -15,6 +15,15 @@ const calls: Call[] = [];
 let respond: (call: Call, index: number) => string = () =>
   envelope({ ok: true, command: "extension_eval", status: "ok", value: 1 });
 
+vi.mock("../lib/session-paths", async (importOriginal) => {
+  const original = await importOriginal<{ evalTokenPresent: (projectPath: string, browser: string) => boolean }>();
+
+  return {
+    ...original,
+    evalTokenPresent: (projectPath: string, browser: string) => browser === "firefox" || original.evalTokenPresent(projectPath, browser),
+  };
+});
+
 vi.mock("../lib/act", async (importOriginal) => {
   const actual = await importOriginal<typeof ActModule>();
 

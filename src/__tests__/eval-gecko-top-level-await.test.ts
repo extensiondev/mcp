@@ -32,6 +32,11 @@ vi.mock("../lib/act", async (importOriginal) => {
   };
 });
 
+vi.mock("../lib/session-paths", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  evalTokenPresent: () => true,
+}));
+
 let rdpPort: number | null = 9222;
 vi.mock("../lib/cdp-port", async (importOriginal) => {
   const actual = await importOriginal<typeof CdpPortModule>();

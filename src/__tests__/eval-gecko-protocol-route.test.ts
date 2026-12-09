@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { envelope } from "../lib/envelope";
 import { actVerbAnswer, evalRefusal } from "./fixtures/engine-answers";
@@ -54,14 +54,15 @@ let addonFrames: Array<Record<string, unknown>> = [];
 let addonAnswer: (consoleActor: string) => unknown = () => ({ ok: true, value: "in-addon-frame" });
 const addonCalls: Array<{ expression: string; consoleActor: string | undefined }> = [];
 
-let evalToken: boolean | null = null;
+let evalToken = true;
+let protocolReads = 0;
 
 vi.mock("../lib/session-paths", async (importOriginal) => {
   const original = await importOriginal<{ evalTokenPresent: (projectPath: string, browser: string) => boolean }>();
 
   return {
     ...original,
-    evalTokenPresent: (projectPath: string, browser: string) => evalToken ?? original.evalTokenPresent(projectPath, browser),
+    evalTokenPresent: () => evalToken,
   };
 });
 
@@ -70,10 +71,13 @@ vi.mock("../lib/rdp", async (importOriginal) => {
 
   return {
     ...actual,
-    rdpEvaluateInParentProcess: async () =>
-      popupViews === null
+    rdpEvaluateInParentProcess: async () => {
+      protocolReads += 1;
+
+      return popupViews === null
         ? { ok: false, name: "Unsupported", message: "no parent process" }
-        : { ok: true, value: { outcome: "counted", count: popupViews } },
+        : { ok: true, value: { outcome: "counted", count: popupViews } };
+    },
     rdpEvaluateInAddon: async (
       _port: number,
       options: { expression: string; pick?: (frames: Array<Record<string, unknown>>, tabs: RdpTab[]) => string | undefined },
@@ -85,6 +89,7 @@ vi.mock("../lib/rdp", async (importOriginal) => {
       return addonAnswer(consoleActor);
     },
     rdpListTabs: async () => {
+      protocolReads += 1;
       if (listRefused) throw new Error("connect ECONNREFUSED 127.0.0.1:9222");
 
       return openTabs;
@@ -171,6 +176,8 @@ afterEach(() => {
   addonFrames = [];
   addonAnswer = () => ({ ok: true, value: "in-addon-frame" });
   addonCalls.length = 0;
+  evalToken = true;
+  protocolReads = 0;
   respond = () => value(1);
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
@@ -837,14 +844,6 @@ describe("1849 and 1848: a Firefox toolbar popup open beside a tab copy of its d
   const run = (expression: string) =>
     evalTool.handler({ projectPath: project(MV3), browser: "firefox", context: "popup", expression }).then((raw) => JSON.parse(raw));
 
-  beforeEach(() => {
-    evalToken = true;
-  });
-
-  afterEach(() => {
-    evalToken = null;
-  });
-
   it("evaluates nothing in the toolbar popup over the debugger for a session with no eval token", async () => {
     evalToken = false;
     openTabs = [tabCopy];
@@ -966,5 +965,26 @@ describe("1849 and 1848: a Firefox toolbar popup open beside a tab copy of its d
 
     expect(result.value).toEqual({ result: 1280, ranIn: { kind: "popup", url: POPUP_URL } });
     expect(calls).toHaveLength(0);
+  });
+
+  it("1851: answers E_EVAL_DISABLED for a session started without allowEval and sends nothing anywhere", async () => {
+    evalToken = false;
+    openTabs = [tabCopy];
+    popupViews = 1;
+    addonFrames = frames;
+    const projectPath = project(MV3);
+    const readyDir = path.join(projectPath, "dist", "extension-js", "firefox");
+    fs.mkdirSync(readyDir, { recursive: true });
+    fs.writeFileSync(path.join(readyDir, "ready.json"), JSON.stringify({ status: "ready", distPath: path.join(projectPath, "dist", "firefox") }));
+    respond = () => actVerbAnswer(evalRefusal({ code: "E_EVAL_REFUSED", name: "EvalDisabled", message: "eval is disabled for this session", engine: "firefox" }), "extension_eval");
+
+    const result = JSON.parse(await evalTool.handler({ projectPath, browser: "firefox", context: "popup", expression: "1" }));
+
+    expect(result.status).toBe("eval-disabled");
+    expect(result.error.code).toBe("E_EVAL_DISABLED");
+    expect(result.hint).toContain("extension_dev again with allowEval: true and replace: true");
+    expect(calls).toHaveLength(0);
+    expect(addonCalls).toHaveLength(0);
+    expect(protocolReads).toBe(0);
   });
 });
