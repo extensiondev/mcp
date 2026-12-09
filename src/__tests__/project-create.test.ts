@@ -640,6 +640,43 @@ describe("extension_project_create", () => {
     expect(calls.some((c) => c.url.endsWith("/api/cli/projects/create"))).toBe(false);
   });
 
+  it("1883: uploads a framework folder whose build writes the manifest, names the framework, and on the platform's manifest refusal names the built folder's call", async () => {
+    const wxt = path.join(tmp, "wxt-app");
+    fs.mkdirSync(path.join(wxt, "entrypoints"), { recursive: true });
+    fs.writeFileSync(path.join(wxt, "wxt.config.ts"), "export default {}");
+    fs.writeFileSync(path.join(wxt, "package.json"), JSON.stringify({ name: "wxt-app", scripts: { build: "wxt build" } }));
+    fs.writeFileSync(path.join(wxt, "entrypoints", "background.ts"), "export default {}");
+    const plasmo = path.join(tmp, "plasmo-app");
+    fs.mkdirSync(plasmo, { recursive: true });
+    fs.writeFileSync(path.join(plasmo, "package.json"), JSON.stringify({ name: "plasmo-app", manifest: { permissions: [] } }));
+    const bare = path.join(tmp, "bare-app");
+    fs.mkdirSync(bare, { recursive: true });
+    fs.writeFileSync(path.join(bare, "package.json"), JSON.stringify({ name: "bare-app" }));
+
+    const accepted = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: CREATED });
+    vi.stubGlobal("fetch", accepted.fn);
+    const created = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: wxt, deviceCode: "dev-code" }));
+
+    expect(created.status).toBe("created");
+    expect(created.hint).toContain("WXT (wxt.config.ts) was recognized, and its build generates the manifest.json");
+
+    const missing = { code: "SOURCE_MANIFEST_MISSING", message: "The archive must hold a manifest.json at its root or under src/, directly or under one top-level folder." };
+    const refusing = createFetch({ token: [{ status: 200, body: grantBody }], source: { status: 400, body: missing } });
+    vi.stubGlobal("fetch", refusing.fn);
+    const refused = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: plasmo, deviceCode: "dev-code" }));
+    const next = `extension_project_create (project: 'acme/ghost-app', projectPath: '${path.join(plasmo, "build/chrome-mv3-prod")}', deviceCode: 'dev-code')`;
+
+    expect(refused).toMatchObject({ status: "source-refused", value: { code: "SOURCE_MANIFEST_MISSING", framework: "Plasmo", nextSteps: [next], deviceCode: "dev-code" } });
+    expect(refused.error.message).toContain(`${plasmo} is a Plasmo project (package.json's manifest field) whose build writes its manifest.json`);
+    expect(refused.hint).toContain(`then call ${next}`);
+    expect(refused.hint).not.toContain("leave the entry out");
+    expect(refusing.calls.some((c) => c.url.endsWith("/api/cli/projects/create"))).toBe(false);
+
+    const kept = JSON.parse(await handler({ project: "acme/ghost-app", projectPath: bare, deviceCode: "dev-code" }));
+
+    expect(kept.error.message).toContain("holds no manifest.json");
+  });
+
   it("keeps the key files a project folder holds on the machine and names each, with no .gitignore listing them", () => {
     const fromEnvironment = ["$", "{NPM_TOKEN}"].join("");
     const dir = extensionFolder("keys", {

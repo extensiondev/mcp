@@ -693,6 +693,16 @@ describe("952: extension_project_create with projects takes folders under one ap
     expect(h.to("/api/cli/projects/create").map((call) => call.body.project)).toEqual(["acme/beta"]);
   });
 
+  it("1883: names the folder a framework's build writes on a refused manifest-less upload", async () => {
+    const dir = folder("wxt", false);
+    fs.writeFileSync(path.join(dir, "wxt.config.ts"), "export default {}");
+    harness({ token: [grant(["alpha"])], upload: () => ({ status: 400, body: { code: "SOURCE_MANIFEST_MISSING", message: "The archive must hold a manifest.json at its root or under src/." } }) });
+    const out = await run({ projects: [{ project: "acme/alpha", projectPath: dir }], deviceCode: "dev-code" });
+
+    expect(out.value.results[0].code).toBe("SOURCE_MANIFEST_MISSING");
+    expect(out.value.results[0].message).toContain(`${dir} is a WXT project (wxt.config.ts) whose build writes its manifest.json, by default into ${path.join(dir, ".output/chrome-mv3")}; build it and list that folder as projectPath.`);
+  });
+
   it("says the platform reads a repo and never writes to it", () => {
     expect(schema.inputSchema.properties.repo.description).toContain("never writes to");
     expect(schema.inputSchema.properties.projects.description).toContain("projectPath");

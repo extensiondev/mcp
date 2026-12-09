@@ -20,7 +20,7 @@ import { heldCreateGrant, holdCreateGrant, releaseCreateGrant } from "../lib/hel
 import { persistTokenResponse } from "../lib/login-flow";
 import { openProjectApi } from "../lib/project-api";
 import { identityHeaders } from "../lib/session-identity";
-import { resolveProjectManifest } from "../lib/project-manifest-resolver";
+import { generatedManifestOf, resolveProjectManifest } from "../lib/project-manifest-resolver";
 import { buildSourceArchive, looksLikeExtensionFolder } from "../lib/source-archive";
 
 import type { ProjectCreateLocal, UploadSourceRead } from "./project-create";
@@ -44,6 +44,9 @@ function readUploadSource(root: string, rootDirectory = ""): UploadSourceRead {
 
     return { kind: "archive", archive: buildSourceArchive(root), rootDirectory };
   }
+
+  const generated = !resolved.ok && !candidates.length ? generatedManifestOf(root) : null;
+  if (generated) return { kind: "archive", archive: buildSourceArchive(root), rootDirectory: "", generated };
 
   if (!resolved.ok) return candidates.length ? { kind: "no-manifest", candidates } : { kind: "no-manifest" };
 

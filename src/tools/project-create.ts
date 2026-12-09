@@ -82,15 +82,17 @@ import { projectHeader } from "../lib/request-fetch";
 import { namedRefusalOf } from "../lib/named-refusal";
 import { answerRefused, pairGrantsOf, pairIntentUnknown, pairLaneClosed, pairRefusal, pairStartInvalid, spendWorkspaceGrant, twoApprovalsAnswer, withWorkspaceMade, workspaceUnsureAnswer, type PairGrants } from "../lib/workspace-and-project";
 import { ruleDuration } from "../lib/time-rule";
+import { generatedManifestWords } from "../lib/project-manifest-resolver";
 
 import type { ProjectApi, ProjectApiOpen } from "../lib/project-api";
 import type { SourceArchive } from "../lib/source-archive";
+import type { GeneratedManifest } from "../lib/project-manifest-resolver";
 import type { ProjectFoundByRead } from "../lib/created-project-read";
 
 export type UploadSourceRead =
   | { kind: "not-folder" }
   | { kind: "no-manifest"; candidates?: string[]; rootDirectory?: string }
-  | { kind: "archive"; archive: SourceArchive; rootDirectory: string };
+  | { kind: "archive"; archive: SourceArchive; rootDirectory: string; generated?: GeneratedManifest };
 
 export interface ProjectCreateLocal extends BatchCreateLocal {
   cwd(): string;
@@ -275,7 +277,7 @@ function reseedClosed(message: string, api: string, project: string): string {
 type CreateSource =
   | { kind: "template"; template: string }
   | { kind: "github"; repo: string }
-  | { kind: "upload"; root: string; rootDirectory: string; defaulted: boolean; zip: Buffer; bytes: number; files: number; leftOut: { secrets: string[] } };
+  | { kind: "upload"; root: string; rootDirectory: string; defaulted: boolean; zip: Buffer; bytes: number; files: number; leftOut: { secrets: string[] }; generated?: GeneratedManifest };
 
 const TEMPLATE_SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
@@ -381,7 +383,7 @@ function prepareUpload(root: string, defaulted: boolean, local: ProjectCreateLoc
     };
   }
 
-  return { ok: true, source: { kind: "upload", root, rootDirectory: read.rootDirectory, defaulted, zip: archive.zip, bytes: archive.bytes, files: archive.files, leftOut: archive.leftOut } };
+  return { ok: true, source: { kind: "upload", root, rootDirectory: read.rootDirectory, defaulted, zip: archive.zip, bytes: archive.bytes, files: archive.files, leftOut: archive.leftOut, ...(read.generated ? { generated: read.generated } : {}) } };
 }
 
 /* @invariant THE CODE'S DEADLINE IS PART OF THE ASK. The device code lives
@@ -1278,7 +1280,7 @@ async function sendCreate(
     if (ctx.login && !upload.ok && upload.kind === "refused" && (upload.status === 401 || upload.code === LOGIN_NOT_ADMITTED_CODE)) return null;
 
     if (!upload.ok) {
-      return uploadFailed(upload, { ...ctx, wantWorkspace, wantProject, kept, keepGrant, viaLogin: Boolean(ctx.login) });
+      return uploadFailed(upload, { ...ctx, wantWorkspace, wantProject, kept, keepGrant, viaLogin: Boolean(ctx.login), source: ctx.source });
     }
 
     if (ctx.login) {
@@ -1630,7 +1632,7 @@ async function sendCreate(
         : `extension_release_read (include: ['releases'], project: '${ref}') until a build is listed`;
   const uploadWords =
     ctx.source.kind === "upload"
-      ? `the upload of ${ctx.source.root} (${uploaded?.files ?? ctx.source.files} files, ${formatBytes(uploaded?.bytes ?? ctx.source.bytes)} zipped), nothing was pushed`
+      ? `the upload of ${ctx.source.root} (${uploaded?.files ?? ctx.source.files} files, ${formatBytes(uploaded?.bytes ?? ctx.source.bytes)} zipped), nothing was pushed${ctx.source.generated ? `; ${ctx.source.generated.framework} (${ctx.source.generated.evidence}) was recognized, and its build generates the manifest.json` : ""}`
       : ctx.source.kind === "template"
         ? `the ${ctx.source.template} template, kept on extension.dev with no GitHub repository`
         : "";
@@ -1718,6 +1720,7 @@ function uploadFailed(
     kept: boolean;
     keepGrant: () => void;
     viaLogin?: boolean;
+    source?: Extract<CreateSource, { kind: "upload" }>;
   },
 ): string {
   if (upload.kind === "refused") {
@@ -1746,6 +1749,21 @@ function uploadFailed(
     : ctx.kept
     ? `then call extension_project_create again with this same deviceCode and the same arguments; the grant stays held on this machine until ${heldUntilSentence(ctx.held)}, so no second approval is needed`
     : "then call extension_project_create again; the grant could not be kept on this machine, so that call asks for a new approval";
+
+  if (upload.kind === "refused" && upload.code === "SOURCE_MANIFEST_MISSING" && ctx.source?.generated) {
+    const generated = ctx.source.generated;
+    const built = path.join(ctx.source.root, generated.output);
+    const next = `extension_project_create (project: '${ctx.project}', projectPath: '${built}'${ctx.kept && !ctx.viaLogin ? `, deviceCode: '${ctx.deviceCode}'` : ""})`;
+
+    return envelope({
+      ok: false,
+      command: COMMAND,
+      status: "source-refused",
+      error: { code: "E_BAD_REQUEST", name: "SourceRefused", message: `The platform refused the source upload for ${ctx.project} (${upload.status} SOURCE_MANIFEST_MISSING): ${upload.message} Nothing was created. ${generatedManifestWords(ctx.source.root, generated)}.` },
+      value: { project: ctx.project, status: upload.status, code: "SOURCE_MANIFEST_MISSING", framework: generated.framework, nextSteps: [next], ...(ctx.kept ? { deviceCode: ctx.deviceCode } : {}) },
+      hint: `Run the project's build script on this machine, then call ${next} to upload the built folder (pass the folder its config writes to if it moves the output).${ctx.kept || ctx.viaLogin ? "" : " The grant could not be kept on this machine, so that call asks for a new approval."}`,
+    });
+  }
 
   if (upload.kind === "refused") {
     const fixable = upload.status === 400 || upload.status === 413;

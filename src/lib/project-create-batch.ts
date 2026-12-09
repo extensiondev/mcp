@@ -28,6 +28,7 @@ import {
 } from "./project-batch";
 import { buildCreateBody, installDirectoryOf, readRef, readRootDirectory, readWorkspaceRoot, REF_INVALID, REF_WITH_UPLOAD, ROOT_DIRECTORY_INVALID, ROOT_DIRECTORY_WITH_UPLOAD, WORKSPACE_ROOT_INVALID, WORKSPACE_ROOT_WITH_UPLOAD, type CreateBodySource } from "./project-create-body";
 import { projectCreateUrl, uploadProjectSource } from "./project-source-upload";
+import { generatedManifestWords, type GeneratedManifest } from "./project-manifest-resolver";
 import { consoleBase, consoleProjectUrl } from "./registry";
 import { bearerFetch } from "./platform-fetch";
 import { ruleDuration } from "./time-rule";
@@ -77,6 +78,7 @@ export interface BatchUpload {
   zip: Buffer;
   bytes: number;
   files: number;
+  generated?: GeneratedManifest;
 }
 
 export type PrepareBatchUpload = (projectPath: string) => { ok: true; upload: BatchUpload } | { ok: false; answer: string };
@@ -576,7 +578,7 @@ async function sourceOf(local: BatchCreateLocal, session: Session, entry: BatchE
     status: "refused",
     httpStatus: upload.status,
     code,
-    message: `The platform refused the source upload of ${entry.upload.root}: ${upload.message}`.slice(0, 500),
+    message: `The platform refused the source upload of ${entry.upload.root}: ${upload.message}`.slice(0, 500) + (code === "SOURCE_MANIFEST_MISSING" && entry.upload.generated ? ` ${generatedManifestWords(entry.upload.root, entry.upload.generated)}; build it and list that folder as projectPath.` : ""),
   };
 
   return { ok: false, outcome: GRANT_LEVEL_STOP_CODES.has(code) ? { row, stop: { code, message: upload.message, body: upload.body, held } } : { row } };

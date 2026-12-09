@@ -43,6 +43,18 @@ export interface ManifestMissing {
 
 export type ManifestResolution = ManifestFound | ManifestInSeveralMembers | ManifestMissing;
 
+export interface GeneratedManifest {
+  framework: string;
+  evidence: string;
+  output: string;
+}
+
+const GENERATING_FRAMEWORKS = [
+  { framework: "WXT", config: /^wxt\.config\.[cm]?[jt]s$/, dependency: "wxt", output: ".output/chrome-mv3" },
+  { framework: "Plasmo", config: /^plasmo\.config\.[cm]?[jt]s$/, dependency: "plasmo", output: "build/chrome-mv3-prod" },
+  { framework: "CRXJS", config: null, dependency: "@crxjs/vite-plugin", output: "dist" },
+];
+
 export interface ResolveOptions {
   rootFirst?: boolean;
 }
@@ -261,4 +273,44 @@ export function manifestRefusal(projectPath: string): string | null {
   const resolved = resolveProjectManifest(projectPath);
 
   return !resolved.ok && resolved.reason === "several-members" ? resolved.message : null;
+}
+
+function packageJsonOf(dir: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(fs.readFileSync(path.join(dir, PACKAGE_JSON), "utf8"));
+
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function generatedManifestOf(dir: string): GeneratedManifest | null {
+  let names: string[];
+
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return null;
+  }
+
+  for (const known of GENERATING_FRAMEWORKS) {
+    const config = names.find((name) => known.config?.test(name));
+    if (config) return { framework: known.framework, evidence: config, output: known.output };
+  }
+
+  const pkg = packageJsonOf(dir);
+  if (!pkg) return null;
+
+  const deps = { ...(pkg.devDependencies as object), ...(pkg.dependencies as object) } as Record<string, unknown>;
+  const known = GENERATING_FRAMEWORKS.find((entry) => deps[entry.dependency]);
+  if (known) return { framework: known.framework, evidence: `package.json's ${known.dependency} dependency`, output: known.output };
+
+  const plasmo = GENERATING_FRAMEWORKS[1]!;
+
+  return pkg.manifest && typeof pkg.manifest === "object" ? { framework: plasmo.framework, evidence: "package.json's manifest field", output: plasmo.output } : null;
+}
+
+export function generatedManifestWords(root: string, generated: GeneratedManifest): string {
+  return `${root} is a ${generated.framework} project (${generated.evidence}) whose build writes its manifest.json, by default into ${path.join(root, generated.output)}`;
 }
