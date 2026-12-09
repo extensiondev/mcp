@@ -1226,7 +1226,7 @@ describe("the forwarder", () => {
     }
 
     const hide = await ask({ action: "listing-visibility", store: "firefox", hidden: true });
-    expect(hide).toMatchObject({ ok: true, status: "dry-run-held", value: { action: "listing-visibility", written: false, checked: ["listing-visibility takes store firefox"], notChecked: ["Firefox connected for this project", "a listed add-on on record to hide or show"], wouldSend: { store: "firefox", hidden: true } } });
+    expect(hide).toMatchObject({ ok: true, status: "dry-run-held", value: { action: "listing-visibility", written: false, checked: ["listing-visibility takes store firefox"], notChecked: ["whether extension.dev's release runs this act yet", "Firefox connected for this project", "a listed add-on on record to hide or show"], wouldSend: { store: "firefox", hidden: true } } });
     expect(hide.value.trackUrl).toContain("/submissions/firefox");
 
     const bare = await ask({ action: "configure-store", store: "safari" });
@@ -1244,7 +1244,7 @@ describe("the forwarder", () => {
     expect(rollout).toMatchObject({
       ok: true,
       status: "dry-run-held",
-      value: { action: "rollout", dryRun: true, written: false, checked: ["rollout takes store chrome"], notChecked: ["Chrome turned on and connected for this project", "deployPercentage against the current rollout"], wouldSend: { action: "rollout", store: "chrome", deployPercentage: 25 } },
+      value: { action: "rollout", dryRun: true, written: false, checked: ["rollout takes store chrome"], notChecked: ["whether extension.dev's release runs this act yet", "Chrome turned on and connected for this project", "deployPercentage against the current rollout"], wouldSend: { action: "rollout", store: "chrome", deployPercentage: 25 } },
     });
 
     expect(rollout.value.trackUrl).toContain("/submissions/chrome");
@@ -1252,7 +1252,7 @@ describe("the forwarder", () => {
 
     const safari = await ask({ action: "publish", store: "safari" });
 
-    expect(safari.value.notChecked).toEqual(["the store turned on and connected for this project", "a draft waiting to go to review"]);
+    expect(safari.value.notChecked).toEqual(["whether extension.dev's release runs this act yet", "the store turned on and connected for this project", "a draft waiting to go to review"]);
     expect(safari.hint).toContain('browsers: ["safari"]');
 
     const plain = await ask({ action: "configure-store", store: "firefox", storeSettings: { sourceArchive: "repository" } });
@@ -1282,6 +1282,40 @@ describe("the forwarder", () => {
 
     await forwardCall("extension_release_promote", { action: "notes", channel: "stable", releaseNotes: "x", project: "acme/web", dryRun: false }, local, FORWARDING);
     expect(lane()[0]?.body.args).toEqual({ action: "notes", channel: "stable", releaseNotes: "x", project: "acme/web" });
+  });
+
+  it("1916: a lane one release behind is said as one, a store the act lacks is refused before forwarding, and the dry run claims only this server's checks", async () => {
+    const dispatch = createToolDispatcher({ tools, options: { features: ["local", "platform"], noShip: false }, openApprovals: false });
+    const ask = async (args: Record<string, unknown>) => JSON.parse((await dispatch({ name: "extension_submit", arguments: { project: "acme/web", ...args } })).content[0]!.text);
+    const laneRefusal = (issues: Array<{ path: string; message: string }>) => JSON.parse(envelopeOf({ ok: false, command: "extension_submit", status: "invalid-arguments", error: { code: "E_INPUT_VALIDATION", name: "InputValidationError", message: `Invalid arguments for extension_submit: ${issues.map((issue) => `${issue.path}: ${issue.message}`).join("; ")}` }, value: { issues }, hint: "Pass action as one of submit, status." }));
+    const behind = laneRefusal([{ path: "action", message: "must be one of: submit, sync-listing, publish, status" }, { path: "hidden", message: "unknown argument (known: action, store)" }]);
+    const wrong = laneRefusal([{ path: "buildSha", message: "must match ^[0-9a-f]{7,40}$" }]);
+    writeCredentials({ version: 1, token: "device-login", workspaceSlug: "acme", projectSlug: "web", expiresAt: Math.floor(Date.now() / 1000) + 3600, api: WWW, provider: "extensiondev" });
+    const { lane } = stubLane([behind, behind, wrong]);
+
+    for (const [args, named] of [[{ action: "listing-visibility", store: "firefox" }, ['action "listing-visibility"']], [{ action: "listing-visibility", store: "firefox", hidden: true }, ['action "listing-visibility"', "input hidden"]]] as const) {
+      const out = await ask(args);
+
+      expect(out, JSON.stringify(args)).toMatchObject({ ok: false, status: "not-on-platform", value: { action: "listing-visibility", notOnPlatform: named }, error: { code: "E_PLATFORM", name: "StoreActNotOnPlatform", retry: "no" } });
+      expect(out.error.message).toContain(`extension_submit ${named.join(" and ")} does not run on the extension.dev platform yet: its release is older than this server`);
+      expect(JSON.stringify(out)).not.toContain("must be one of");
+      expect(out.error).not.toHaveProperty("hint");
+      expect(out.hint).toMatch(/^Nothing to retry now: extension_submit with these arguments runs once extension\.dev ships a release that carries it\./);
+    }
+
+    expect(await ask({ action: "submit", browsers: ["chrome"], buildSha: "abc1234", dryRun: false })).toMatchObject({ status: "invalid-arguments", error: { code: "E_INPUT_VALIDATION" } });
+
+    const chrome = await ask({ action: "listing-visibility", store: "chrome", hidden: true });
+    expect(chrome).toMatchObject({ ok: false, status: "bad-request", value: { action: "listing-visibility", written: false }, error: { code: "E_BAD_REQUEST", name: "SubmitInputError" } });
+    expect(chrome.hint).toMatch(/^Call it with store: "firefox"\./);
+    expect(chrome.error.message).toBe('listing-visibility hides or shows a Firefox add-on\'s public listing, so it takes store "firefox" only and chrome has no such act; got ["chrome"]. Nothing was sent and no approval was asked for.');
+    expect((await ask({ action: "rollout", store: "safari", deployPercentage: 25 })).hint).toMatch(/^Call it with store: "chrome"\./);
+    expect(lane()).toHaveLength(3);
+
+    const rehearsed = await ask({ action: "listing-visibility", store: "firefox", hidden: true, dryRun: true });
+    expect(rehearsed.value.notChecked[0]).toBe("whether extension.dev's release runs this act yet");
+    expect(rehearsed.hint).toContain("Checked against this server only: listing-visibility takes store firefox.");
+    expect(rehearsed.hint).not.toContain("Checked here");
   });
 
   it("1659: the sync-listing dry run says whether the real call asks an owner's approval, from the stored Safari listing the platform's rule reads", async () => {

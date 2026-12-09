@@ -52,6 +52,34 @@ export function storesActLacks(action: string, args: Args): string[] {
 
 const actionOf = (args: Args): string => (typeof args.action === "string" && args.action ? args.action : "submit");
 
+export function wrongStore(action: string, args: Args): { said: string; fix: string } | null {
+  const only = ONE_STORE_ACTS[action];
+  const lacks = only ? storesActLacks(action, args) : [];
+  if (!only || !lacks.length) return null;
+
+  return { said: `${action} ${only.does}, so it takes store "${only.store}" only and ${lacks.join(", ")} has no such act; got ${JSON.stringify(namedStores(args))}.`, fix: `Call it with store: "${only.store}".` };
+}
+
+/* @invariant A STORE THE ACT DOES NOT HAVE IS REFUSED HERE BEFORE ANYTHING IS
+ * FORWARDED (ledger 1916). The one-store table is this package's, so the
+ * live call answers it as the dry run does, whatever release the platform
+ * runs, and no approval is asked.
+ */
+export function wrongStoreRefusal(command: string, args: Args): string | null {
+  const action = actionOf(args);
+  const wrong = (command === "extension_submit" || command === SUBMIT_CHECK_TOOL) && args.dryRun !== true ? wrongStore(action, args) : null;
+  if (!wrong) return null;
+
+  return envelope({
+    ok: false,
+    command,
+    status: "bad-request",
+    value: { action, written: false },
+    error: { code: "E_BAD_REQUEST", name: "SubmitInputError", message: `${wrong.said} Nothing was sent and no approval was asked for.` },
+    hint: wrong.fix,
+  });
+}
+
 /* @invariant ON A SUBMIT, store NAMES THE STORE AS browsers DOES (ledger
  * 1798). publish, review, connect and first-submission take store alone,
  * and a submit that named one was refused "browsers is required" though the

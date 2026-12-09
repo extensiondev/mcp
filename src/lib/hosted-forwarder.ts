@@ -41,9 +41,10 @@ import { WINDOW_BUILD_FIRST_STATUS, blockedRowsOf, blockedWindowStep, forgetWind
 import { chromeItemLive, listingFillable, workspaceConnectAnswer, type NextStep } from "./store-connection";
 import { forwardSubmitFacts, imagesTheLaneWants, labeledScreenshots, withProjectRoot, type ForwardFactsArgs, type WantedImage } from "./submit-facts-forward";
 import { clientProjectPathNote, clientHoldsNoFolder, storeMdSourceNote, withClientProjectPath } from "./submit-facts-local";
-import { submitStoreArgs } from "./submit-action-safety";
+import { submitStoreArgs, wrongStoreRefusal } from "./submit-action-safety";
 import { DRY_RUN_PAGE_BLOCK, rehearsesSubmit, submitDryRunAnswer, withoutHeldDryRun } from "./submit-dry-run";
 import { withUploadFolderVerdict } from "./upload-folder";
+import { platformBehindAnswer } from "./platform-behind";
 import { TOOL_POLICY } from "./tool-policy";
 import { reportProgress } from "./call-progress";
 import { ruleDuration } from "./time-rule";
@@ -91,6 +92,7 @@ export interface ForwarderDeps {
   guideStoreConnect?: (result: string, args: Args) => Promise<string>;
   guideFirstListing?: (result: string, args: Args) => Promise<string | null>;
   chromeFillEnded?: (project: string) => boolean;
+  inputSchema?: Record<string, unknown>;
 }
 
 interface ForwardRule {
@@ -926,7 +928,7 @@ export async function forwardCall(command: string, given: Args, local: (args: Ar
   if ("refused" in stored) return stored.refused;
 
   const asked = stored.args;
-  const held = await submitDryRunAnswer(command, asked, askingOnly());
+  const held = (await submitDryRunAnswer(command, asked, askingOnly())) ?? wrongStoreRefusal(command, asked);
   if (held) return held;
 
   const args = withoutHeldDryRun(command, asked);
@@ -1108,6 +1110,9 @@ async function forwardedAnswer(asked: { command: string; tool: string; rule: For
   if (answer.kind !== "answer") return answerText(call, answer);
 
   let body = takeMemory(resource, answer.body);
+  const behind = platformBehindAnswer(command, args, body, deps.inputSchema, deps.version ?? packageVersion);
+  if (behind) return behind;
+
   const rehearsal = rehearsesSubmit(command, args);
   const wanted = rehearsal ? null : (rule.wants?.(body) ?? null);
 
@@ -1198,10 +1203,11 @@ export function forwardable<T extends ToolModule>(module: T, deps: ForwarderDeps
   if (!FORWARDED_TOOLS[name]) return module;
 
   const run = module.handler;
+  const known: ForwarderDeps = { inputSchema: module.schema.inputSchema, ...deps };
 
   return {
     ...module,
-    handler: (args: Args) => (name === "extension_release_read" ? answerOnceStoresMove(args, (asked) => forwardCall(name, asked, run, deps)) : forwardCall(name, args, run, deps)),
-    approvalRecord: (args: Args) => forwardedApproval(name, args, deps),
+    handler: (args: Args) => (name === "extension_release_read" ? answerOnceStoresMove(args, (asked) => forwardCall(name, asked, run, known)) : forwardCall(name, args, run, known)),
+    approvalRecord: (args: Args) => forwardedApproval(name, args, known),
   };
 }

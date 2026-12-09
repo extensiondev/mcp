@@ -15,7 +15,7 @@ import { LISTING_STORES, LISTING_TEXT_LIMITS, type ListingStore } from "./store-
 import { fallbackConnectUrl, workspaceStoreAccountsUrl } from "./store-connection";
 import { localListingOf } from "./store-listing-local";
 import { STORE_SETTINGS_STORES, isStoreSettingsStore, readStoreSettingsChange } from "./store-settings";
-import { ONE_STORE_ACTS, SUBMIT_READ_TOOL, namedStores, plainSetting, readsListingVisibility, storesActLacks } from "./submit-action-safety";
+import { ONE_STORE_ACTS, SUBMIT_READ_TOOL, namedStores, plainSetting, readsListingVisibility, storesActLacks, wrongStore } from "./submit-action-safety";
 import { factOf } from "./submit-facts";
 import { clientProjectPathNote, noClientStoreMdNote, readSubmitFacts, type SubmitFactsArgs } from "./submit-facts-local";
 
@@ -205,6 +205,8 @@ const NOT_CHECKED: Readonly<Record<string, readonly string[]>> = {
   "listing-visibility": ["Firefox connected for this project", "a listed add-on on record to hide or show"],
 };
 
+const RELEASE_RUNS = "whether extension.dev's release runs this act yet";
+
 interface HeldCheck {
   checked: string[];
   stores: string[];
@@ -217,9 +219,9 @@ function heldPreflight(action: string, args: Args): { refused: string } | HeldCh
   const named = namedStores(args);
 
   if (only) {
-    const lacks = storesActLacks(action, args);
+    const wrong = wrongStore(action, args);
 
-    if (lacks.length) return { refused: `${action} ${only.does}, so it takes store "${only.store}" only and ${lacks.join(", ")} has no such act; got ${JSON.stringify(named)}. Call it with store: "${only.store}".` };
+    if (wrong) return { refused: `${wrong.said} ${wrong.fix}` };
 
     return { checked: [`${action} takes store ${only.store}`], stores: [only.store], plain: false, warnings: [] };
   }
@@ -252,7 +254,7 @@ function heldAct(command: string, action: string, args: Args): string {
     });
   }
 
-  const notChecked = [...(NOT_CHECKED[action] ?? [])];
+  const notChecked = [RELEASE_RUNS, ...(NOT_CHECKED[action] ?? [])];
   const wouldSend = Object.fromEntries(Object.entries(args).filter(([key, value]) => !NOT_SENT_KEYS.has(key) && value !== undefined));
   const read = `${SUBMIT_READ_TOOL} {action: "preflight", browsers: ${JSON.stringify(check.stores)}}`;
   const runs = check.plain
@@ -265,7 +267,7 @@ function heldAct(command: string, action: string, args: Args): string {
     status: "dry-run-held",
     value: { action, dryRun: true, written: false, checked: check.checked, notChecked, wouldSend: { action, ...wouldSend } },
     ...(check.warnings.length ? { warnings: check.warnings } : {}),
-    hint: `${NOTHING_SENT} ${action} with dryRun: true runs nothing. ${check.checked.length ? `Checked here: ${check.checked.join("; ")}.` : "Its arguments name nothing this process can check."} Not checked, since only extension.dev reads it: ${notChecked.join("; ")}. ${read} answers the store's readiness and sends nothing, so this rehearsal is not a pass. ${runs}`,
+    hint: `${NOTHING_SENT} ${action} with dryRun: true runs nothing. ${check.checked.length ? `Checked against this server only: ${check.checked.join("; ")}.` : "Its arguments name nothing this server can check."} Not checked, since only extension.dev reads it: ${notChecked.join("; ")}. ${read} answers the store's readiness and sends nothing, so this rehearsal is not a pass. ${runs}`,
   });
 }
 
