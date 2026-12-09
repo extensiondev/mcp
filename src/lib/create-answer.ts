@@ -73,7 +73,8 @@ export function answerIsUnknownOutcome(status: number, body: unknown): boolean {
 }
 
 export function readPlatformNotes(body: unknown): string[] {
-  const notes = body && typeof body === "object" ? (body as { notes?: unknown }).notes : null;
+  const answer = body && typeof body === "object" ? (body as { notes?: unknown; stored?: { notes?: unknown } | null }) : null;
+  const notes = Array.isArray(answer?.notes) ? answer.notes : answer?.stored?.notes;
   if (!Array.isArray(notes)) return [];
 
   return notes

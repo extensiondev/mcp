@@ -1994,6 +1994,7 @@ describe("extension_project_create", () => {
     const fromRepo = await createdWith({ initialBuild: { dispatched: true }, notes: [bun] });
 
     expect(fromRepo.warnings.filter((warning: string) => warning === bun)).toHaveLength(1);
+    expect((await createdWith({ initialBuild: { dispatched: true }, stored: { notes: [bun] } })).warnings.filter((warning: string) => warning === bun)).toHaveLength(1);
     expect(JSON.stringify(fromRepo.warnings.filter((warning: string) => warning !== bun))).toBe(JSON.stringify(healthy.warnings ?? []));
 
     for (const notes of [undefined, "bun", [], [7, null, { text: bun }, ""]]) {
