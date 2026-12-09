@@ -362,11 +362,11 @@ describe("916: a build answer says each review risk once and stays light", () =>
 
     fs.writeFileSync(path.join(dir, "STORE.md"), "# Store metadata\n");
 
-    const present = JSON.parse(await build.handler({ projectPath: dir, browser: "firefox" }));
+    const present = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }));
     const checks = present.warnings.filter((w: string) => w.includes("STORE.md"));
 
     expect(checks).toHaveLength(1);
-    expect(checks[0]).toMatch(/^STORE\.md: check that a "### Permissions justification" bullet /);
+    expect(checks[0]).toMatch(/^Chrome Web Store: "### Permissions justification" in STORE\.md gives no reason for <all_urls>/);
 
     const clean = riskyProject();
     fs.writeFileSync(path.join(clean, "src", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Fixture", version: "1.0.0", icons: { 128: "icon.png" } }));

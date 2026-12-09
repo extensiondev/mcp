@@ -1424,7 +1424,7 @@ export async function handler(args: {
         ...droppedPages.map((page) => page.say),
         ...shownBuildWarnings.filter((line) => !engineNamesDroppedPage(line, droppedPages)),
         ...reviewRiskPointer(risks),
-        mode === "development" || !(args.zip || fs.existsSync(storeMdPath(args.projectPath))) ? null : storeMdLine(path.dirname(storeMdPath(args.projectPath)), risks, browser),
+        mode === "development" || !(args.zip || fs.existsSync(storeMdPath(args.projectPath))) ? null : storeMdLine(path.dirname(storeMdPath(args.projectPath)), risks, browser, preflight?.warnings),
         mode === "development" ? null : storeMdRepositoryNote(args.projectPath),
         mode === "development" ? null : wasmGrantLine(review),
         ...reviewCoverageNotes(review),

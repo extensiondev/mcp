@@ -671,6 +671,21 @@ describe("402: extension_build never writes over a live dev session's dist", () 
   });
 });
 
+describe("1899: a build's STORE.md lines speak of the store it builds for, each once", () => {
+  it("drops the Chrome justification check from a Firefox build and from a Chrome build whose validator already named the missing reasons", async () => {
+    const dir = project({ manifest_version: 3, name: "F", version: "1.0.0", permissions: ["tabs"], host_permissions: ["<all_urls>"] });
+    fs.writeFileSync(path.join(dir, "STORE.md"), "# Store metadata\n\n## Chrome Web Store\n\n### Permissions justification\n\n- tabs: reads the active tab's title.\n");
+
+    const firefox = JSON.parse(await build.handler({ projectPath: dir, browser: "firefox", zip: true }));
+    const chrome = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome", zip: true }));
+
+    expect(firefox.value.reviewRisks.length).toBeGreaterThan(0);
+    expect(firefox.warnings.join(" ")).not.toContain("Permissions justification");
+    expect(chrome.warnings).toContainEqual(expect.stringMatching(/^Chrome Web Store( and Edge Add-ons)?: "### Permissions justification" in STORE\.md gives no reason for <all_urls>/));
+    expect(chrome.warnings.filter((line: string) => line.includes("Permissions justification"))).toHaveLength(1);
+  });
+});
+
 describe("extension_build believes the disk, not the exit code", () => {
   it("refuses to call a build successful when the bundler exited 0 and wrote nothing", async () => {
     skipDist = true;

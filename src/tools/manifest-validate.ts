@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { engineManifestView } from "../lib/engine-manifest-view";
-import { CHROME_WEB_STORE_FAMILY, CHROMIUM_FAMILY, GECKO_FAMILY, WEBKIT_FAMILY, isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
+import { CHROMIUM_FAMILY, GECKO_FAMILY, WEBKIT_FAMILY, isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
 import { listTemplates } from "../lib/templates-cache";
 import { envelope, okOrRefusal } from "../lib/envelope";
 import { apiUsesIn, chromePromiseUsesIn, resolveNamespaceAliases, type ApiUse, type ChromePromiseUse } from "../lib/guarded-api-uses";
@@ -22,7 +22,7 @@ import { chromiumRefusedKeys } from "../lib/chromium-manifest-load";
 import { findProjectManifest, readManifestFile } from "../lib/manifest-path";
 import { gatedToolPointer } from "../lib/tool-policy";
 import { storeMdPath } from "../lib/session-paths";
-import { LISTING_STORES, parseStoreMdListing, type ListingStore } from "../lib/store-md-listing";
+import { listingStoreOf, parseStoreMdListing, type ListingStore } from "../lib/store-md-listing";
 import { manifestRequestsOf } from "../lib/store-md-justifications";
 import { fileSha256, storeMdLeftoversAcross } from "../lib/store-md-leftovers";
 import { CONTENT_SCRIPT_SENTENCE, UNSAFE_EVAL_PHRASE, WASM_GRANT, WASM_POLICY, WASM_POLICY_BLOCK, WASM_POLICY_KEY, WASM_WARNING_PREFIX, needsWasmGrant, wasmEvidence, wasmPolicyOf, wasmSignIn, type WasmSeen } from "../lib/wasm-policy";
@@ -464,7 +464,7 @@ function storeMdReadiness(projectRoot: string, roots: string[], manifest: Record
     return [];
   }
 
-  const stores = [...new Set(browsers.map((browser) => (CHROME_WEB_STORE_FAMILY.has(browser) ? "chrome" : browser)))].filter((browser): browser is ListingStore => (LISTING_STORES as readonly string[]).includes(browser));
+  const stores = [...new Set(browsers.map(listingStoreOf))].filter((store): store is ListingStore => store !== null);
   const declared = (chromiumManifest.icons as Record<string, unknown> | undefined)?.["128"];
   const iconFile = typeof declared === "string" ? roots.map((root) => path.resolve(root, declared)).find((file) => fs.existsSync(file)) : undefined;
   const sha256 = iconFile ? fileSha256(iconFile) : null;

@@ -6,9 +6,17 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { CHROME_WEB_STORE_FAMILY } from "./browser-family";
+
 export const LISTING_STORES = ["chrome", "firefox", "edge", "safari"] as const;
 
 export type ListingStore = (typeof LISTING_STORES)[number];
+
+export function listingStoreOf(browser: string): ListingStore | null {
+  const store = CHROME_WEB_STORE_FAMILY.has(browser) ? "chrome" : browser;
+
+  return (LISTING_STORES as readonly string[]).includes(store) ? (store as ListingStore) : null;
+}
 
 export const LISTING_TEXT_LIMITS = {
   title: 100,
