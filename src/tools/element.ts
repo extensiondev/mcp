@@ -9,20 +9,11 @@
 import { SESSION_BROWSER, SESSION_PROJECT_PATH } from "../lib/common-schema";
 import { isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
 import { CDP_PORT_MISSING_HINT, resolveCdpPort } from "../lib/cdp-port";
-import {
-  actOnElement,
-  ELEMENT_ACTIONS,
-  WAIT_DEFAULT_MS,
-  WAIT_MAX_MS,
-  waitBudget,
-  type ClipboardSign,
-  type ElementAction,
-  type ElementOutcome,
-  type Point,
-} from "../lib/element-act";
+import { actOnElement, ELEMENT_ACTIONS, WAIT_DEFAULT_MS, WAIT_MAX_MS, waitBudget, type ClipboardSign, type ElementAction, type ElementOutcome, type Point } from "../lib/element-act";
 import { HIDDEN_PAGE_WARNING, HIDDEN_SCROLL_HINT, hiddenScrollMessage, inputRequestRefusal, isInputAction, MODIFIERS, MOUSE_BUTTONS, UNACKED_INPUT_HINT, type InputOutcome } from "../lib/element-input";
 import { mintHandle, readHandle, type ElementHandle } from "../lib/element-handle";
 import { envelope, type EnvelopeInit } from "../lib/envelope";
+import { evalReachable } from "../lib/eval-reach";
 import { EXTENSION_PAGE_CONTEXTS } from "../lib/extension-surfaces";
 import { noSessionEnvelope } from "../lib/production-receipt";
 import { ambiguousSessionRefusal, resolveSessionBrowser } from "../lib/session-browser";
@@ -162,8 +153,12 @@ function scrolledClause(scrolled: Point | undefined): string {
   return ` It first scrolled the element into view (${moves.join(" and ")}), so rects read before this call are stale.`;
 }
 
-function clipboardClause(sign: ClipboardSign, targetId: string): string {
-  return `${sign === "wrote" ? "The page wrote to the clipboard during the click" : "This looks like a copy control"}; read what it copied in that page with extension_eval {targetId: "${targetId}", expression: "navigator.clipboard.readText()"}. It needs the document focused, and an extension page needs the clipboardRead permission or a user gesture (eval runs carry one). Never read the person's own clipboard (pbpaste): it is not the session's.`;
+function clipboardClause(sign: ClipboardSign, targetId: string, evalReach: boolean): string {
+  const read = evalReach
+    ? `read what it copied in that page with extension_eval {targetId: "${targetId}", expression: "navigator.clipboard.readText()"}. It needs the document focused, and an extension page needs the clipboardRead permission or a user gesture (eval runs carry one).`
+    : `reading what it copied runs navigator.clipboard.readText() in that page (targetId "${targetId}"), which needs a session started with allowEval: true.`;
+
+  return `${sign === "wrote" ? "The page wrote to the clipboard during the click" : "This looks like a copy control"}; ${read} Never read the person's own clipboard (pbpaste): it is not the session's.`;
 }
 
 function refreshCall(args: ElementArgs, targetId: string): string {
@@ -230,7 +225,7 @@ function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, hand
         warnings: [...warnings, outcome.note ? `The click reached the element, but ${outcome.note}` : null, outcome.hidden ? HIDDEN_PAGE_WARNING : null],
         hint:
           outcome.action === "click"
-            ? `${outcome.input === "mouse" ? "A mouse press and release were sent at the element's center in" : "A DOM click was sent to the element in"} ${picked.where}; it carries a user gesture.${scrolledClause(outcome.scrolled)} ${outcome.clipboard ? clipboardClause(outcome.clipboard, picked.target.targetId) : NEXT_READ}`
+            ? `${outcome.input === "mouse" ? "A mouse press and release were sent at the element's center in" : "A DOM click was sent to the element in"} ${picked.where}; it carries a user gesture.${scrolledClause(outcome.scrolled)} ${outcome.clipboard ? clipboardClause(outcome.clipboard, picked.target.targetId, evalReachable(args.projectPath, resolveSessionBrowser(args.projectPath, args.browser).browser)) : NEXT_READ}`
             : `The field in ${picked.where} now holds the value, with input and change events dispatched, so a framework bound to it saw the change. ${NEXT_READ}`,
       });
     case "text":

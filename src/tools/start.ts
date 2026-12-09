@@ -586,7 +586,7 @@ function buildOnlyAnswer(facts: {
 
 type IsolatedStartArgs = Parameters<typeof handler>[0];
 
-function isolatedAnswer(answer: string, run: IsolatedRun): string {
+function isolatedAnswer(answer: string, run: IsolatedRun, allowEval: boolean): string {
   let parsed: unknown;
 
   try {
@@ -615,7 +615,7 @@ function isolatedAnswer(answer: string, run: IsolatedRun): string {
     error: frame.error ?? undefined,
     warnings: frame.warnings,
     ...(frame.truncated !== undefined ? { truncated: frame.truncated } : {}),
-    hint: frame.ok ? `${isolatedSentence(run)} ${frame.hint ?? ""}`.trim() : `${frame.hint ?? ""} The isolated run folder ${run.dir} was removed; the person's own session was not touched.`.trim(),
+    hint: frame.ok ? `${isolatedSentence(run, allowEval)} ${frame.hint ?? ""}`.trim() : `${frame.hint ?? ""} The isolated run folder ${run.dir} was removed; the person's own session was not touched.`.trim(),
   });
 }
 
@@ -677,5 +677,5 @@ async function isolatedStart(args: IsolatedStartArgs, browser: string): Promise<
 
   if (parsed.ok !== true) removeIsolatedRun(run.dir);
 
-  return isolatedAnswer(answer, run);
+  return isolatedAnswer(answer, run, args.allowEval === true);
 }

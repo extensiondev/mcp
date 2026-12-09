@@ -13,6 +13,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { handler } from "../tools/wait";
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 import { readyContractPath } from "../lib/session-paths";
 import { attachedDevContract, errorContract } from "./fixtures/engine-answers";
 
@@ -162,6 +163,7 @@ describe("extension_wait for: rebuild", () => {
     expect(result.value.compiledAt).toBe(compiledAt);
     expect(result.value.reload.outcome).toBe("not-stamped");
     expect(result.value.reload.waitedMs).toBeGreaterThanOrEqual(4000);
+    expect(result.value.reload.note).toMatch(/a content-script or page reload leaves no stamp, so confirm the change itself with extension_eval and until\.$/);
   }, 15_000);
 
   it("waits for reloadedAt on a stamping engine even when the compile write's ts passes compiledAt", async () => {
@@ -203,7 +205,8 @@ describe("extension_wait for: rebuild", () => {
     expect(result.value.reload).toMatchObject({ outcome: "reloaded", reloadedAt, reloadKind: "background" });
   });
 
-  it("keeps the not-stamped answer for an engine that writes no reloadedAt", async () => {
+  it("keeps the not-stamped answer for an engine that writes no reloadedAt, naming extension_eval only on a session that can evaluate (ledger 1853)", async () => {
+    registerSession({ pid: process.pid, browser: "chrome", projectPath: dir, command: "dev", allowEval: false });
     stamp("chrome", attachedDevContract("chrome", { compiledAt: EARLIER, ts: EARLIER }));
     const waiting = handler({ projectPath: dir, browser: "chrome", for: "rebuild", timeoutMs: 6000 });
 
@@ -212,9 +215,13 @@ describe("extension_wait for: rebuild", () => {
     stamp("chrome", attachedDevContract("chrome", { compiledAt, ts: compiledAt }));
 
     const result = JSON.parse(await waiting);
+    removeSession(dir, "chrome", process.pid);
+    removeSessionMarker(dir, "chrome", process.pid);
 
     expect(result.status).toBe("rebuilt");
     expect(result.value.reload.outcome).toBe("not-stamped");
+    expect(result.value.reload.note).not.toContain("extension_eval");
+    expect(result.value.reload.note).toMatch(/leaves no stamp, so confirm the change itself with a read such as extension_dom_snapshot or extension_logs_read\.$/);
   }, 15_000);
 
   it("names the browser of a rebuild wait with no session, with no article that depends on the name", async () => {

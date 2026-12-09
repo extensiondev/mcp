@@ -13,6 +13,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { outcomeClock } from "../lib/outcome-clock";
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 import { readyContractPath } from "../lib/session-paths";
 import { readyContract } from "./fixtures/engine-answers";
 import { HANG, onlyFakeChromeFetch, startFakeChrome, type FakeAnswer, type FakeChrome, type FakeCommand } from "./fixtures/fake-chrome";
@@ -449,26 +450,25 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
     try {
       const docked = await timed({ targetId: PANEL.id });
 
-      expect(docked.answer).toMatchObject({ ok: false, status: "devtools-capture-unanswered", error: { code: "E_DEVTOOLS_CAPTURE_UNANSWERED", retry: "safe" } });
+      expect(docked.answer).toMatchObject({ ok: false, status: "devtools-capture-unanswered", error: { code: "E_DEVTOOLS_CAPTURE_UNANSWERED", retry: "safe" }, hint: 'extension_dom_snapshot {context: "devtools"} and extension_eval {context: "devtools"} read the panel without a picture. Calling extension_screenshot again, or with a longer timeout (spent in full on the tries), may capture it; no tool docks or undocks DevTools.' });
       expect(docked.ms).toBeGreaterThanOrEqual(7_900);
       expect(docked.ms).toBeLessThan(9_000);
       expect(docked.answer.value.capture).toMatchObject({ dockSide: "right", steps: [{ step: "capture", outcome: "timed-out" }, { step: "capture-again", outcome: "timed-out" }] });
       expect(docked.answer.value.capture.totalMs).toBeLessThan(9_000);
       expect(docked.answer.error.message).toContain(`No image of ${PANEL.url}, the DevTools panel inside the DevTools window (targetId FRONT) was made: DevTools, docked to the right of the inspected tab, did not answer the capture`);
-      expect(docked.answer.hint).toContain('extension_dom_snapshot {context: "devtools"} and extension_eval {context: "devtools"} read the panel without a picture');
-      expect(docked.answer.hint).toContain("or with a longer timeout");
-      expect(docked.answer.hint).not.toMatch(/undock (DevTools|it)\b|keep it in view/i);
       expect(`${docked.answer.error.message} ${docked.answer.hint}`).not.toMatch(/on screen|paints only|behind another app/i);
       expect(chrome!.commands.filter((c) => c.method === "Page.captureScreenshot").map((c) => c.sessionId)).toEqual(["S-FRONT", "S-FRONT"]);
 
+      registerSession({ pid: process.pid, browser: "chrome", projectPath: dir, command: "dev", allowEval: false });
       browser.dock("undocked");
       const window = await timed({ targetId: FRONT.id, timeout: 12_000 });
 
-      expect(window.answer).toMatchObject({ ok: false, status: "devtools-capture-unanswered", value: { capture: { dockSide: "undocked" } } });
+      expect(window.answer).toMatchObject({ ok: false, status: "devtools-capture-unanswered", value: { capture: { dockSide: "undocked" } }, hint: 'extension_dom_snapshot {context: "devtools"} reads the panel without a picture. Calling extension_screenshot again, or with a longer timeout (spent in full on the tries), may capture it; no tool docks or undocks DevTools.' });
       expect(window.ms).toBeGreaterThanOrEqual(11_900);
       expect(window.answer.error.message).toContain("DevTools, undocked in a window of its own, did not answer the capture within 12s");
       expect(evaluated("chrome.tabs.create")).toEqual([]);
     } finally {
+      for (const drop of [removeSession, removeSessionMarker]) drop(dir, "chrome", process.pid);
       vi.useRealTimers();
       vi.mocked(outcomeClock.now).mockRestore();
     }

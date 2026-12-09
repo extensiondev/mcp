@@ -166,6 +166,7 @@ describe("401: extension_start isolated runs a throwaway session beside the pers
     expect(result.hint).toContain(`projectPath "${run.projectPath}"`);
     expect(result.hint).toContain("extension_stop");
     expect(result.hint).toContain("not touched");
+    expect(result.hint).toContain(`pass projectPath "${run.projectPath}" to every other tool (extension_open, extension_eval, extension_screenshot, extension_dom_snapshot, extension_wait, extension_stop) to address it.`);
     expect(fs.readFileSync(path.join(source, "dist", "chrome", "manifest.json"), "utf8")).toBe(devManifestBefore);
     expect(fs.existsSync(path.join(source, "build"))).toBe(false);
   });
@@ -179,6 +180,8 @@ describe("401: extension_start isolated runs a throwaway session beside the pers
     expect(spawnedArgs).toHaveLength(2);
     expect(quiet.value.headless).toBe(true);
     expect(shown.value.headless).toBe(false);
+    expect(quiet.hint).not.toContain("(extension_open, extension_eval,");
+    expect(quiet.hint).toContain(`pass projectPath "${quiet.value.isolated.projectPath}" to every other tool (extension_open, extension_screenshot, extension_dom_snapshot, extension_wait, extension_stop) to address it.`);
   });
 
   it("ledger 515: an isolated run ends itself after 30 idle minutes even with a visible window, and says so", async () => {

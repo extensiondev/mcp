@@ -10,6 +10,7 @@ import fs from "node:fs";
 
 import { actFrameJson, addWarning } from "./act";
 import { envelope } from "./envelope";
+import { evalReachable } from "./eval-reach";
 import { parseFrameObject } from "./frame-json";
 import { manifestCandidates } from "./project-manifest";
 import { replayToolbarClick, type ToolbarButton } from "./gecko-toolbar-click";
@@ -50,7 +51,7 @@ export async function clickToolbarWithUserInput(
       warnings: [
         `This extension declares a sidebar_action, and ${GESTURE_GATED_APIS}. The engine's own onClicked replay carries no user input, so the server clicked the toolbar button through the browser's own toolbar action in Firefox's parent process over the debugger protocol instead, which Firefox delivers to onClicked as user input, the way a person's click is. Whether the listener ran, and what it did, is not read here.`,
       ],
-      hint: "Check what the click did with extension_screenshot or extension_eval context: 'side-panel' (the panel), or extension_logs_read for the listener's own output.",
+      hint: `Check what the click did with extension_screenshot or ${evalReachable(projectPath, browser) ? "extension_eval" : "extension_dom_snapshot"} context: 'side-panel' (the panel), or extension_logs_read for the listener's own output.`,
     }),
   };
 }

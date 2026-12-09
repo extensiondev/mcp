@@ -7,8 +7,9 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { CDP_PORT_MISSING_HINT } from "../lib/cdp-port";
-import { listDocumentTargets, listPageTargets, matchTargetsByUrl, TARGET_ID_NOTE } from "../lib/cdp-targets";
+import { listDocumentTargets, listPageTargets, matchTargetsByUrl, targetIdNote } from "../lib/cdp-targets";
 import { envelope, type EnvelopeInit } from "../lib/envelope";
+import { evalReachable } from "../lib/eval-reach";
 import { EXTENSION_PAGE_CONTEXTS, distinctUrls } from "../lib/extension-surfaces";
 import { panelPairOf, readSurfaceTargets, wantedWords } from "../lib/surface-targets";
 import {
@@ -63,7 +64,7 @@ async function pickByTargetId(port: number, args: TargetArgs, browser: string, t
     : { target, where: `${target.url} (targetId ${targetId})`, warnings: [] };
 }
 
-async function pickByUrl(port: number, url: string): Promise<Picked | string> {
+async function pickByUrl(port: number, url: string, evalReach: boolean): Promise<Picked | string> {
   let matches: Array<{ targetId: string; url: string; title: string }>;
 
   try {
@@ -80,7 +81,7 @@ async function pickByUrl(port: number, url: string): Promise<Picked | string> {
         name: "NoMatchingTarget",
         message: `No open page's url (or title) matches "${url}", so there is no document to act in.`,
       },
-      hint: `Open the page first with extension_open (url), or pass a url that matches one open tab; extension_dom_snapshot with listTargets: true lists what is open. ${TARGET_ID_NOTE}`,
+      hint: `Open the page first with extension_open (url), or pass a url that matches one open tab; extension_dom_snapshot with listTargets: true lists what is open. ${targetIdNote(evalReach)}`,
     });
   }
 
@@ -244,7 +245,7 @@ export async function pickTargetFor(port: number, args: TargetArgs, browser: str
   const context = args.context ?? (args.url ? "page" : undefined);
 
   if (context === "page" || context === "content") {
-    if (args.url) return pickByUrl(port, args.url);
+    if (args.url) return pickByUrl(port, args.url, evalReachable(args.projectPath, browser));
 
     return pickWebPage(port, context);
   }

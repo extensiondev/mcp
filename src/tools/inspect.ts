@@ -8,6 +8,7 @@
 
 import { CDPClient, normalizeDomSnapshot } from "../lib/cdp";
 import { envelope } from "../lib/envelope";
+import { evalReachable } from "../lib/eval-reach";
 import { noSessionEnvelope } from "../lib/production-receipt";
 import { isEngineCompanionUrl } from "../lib/guest-load-oracle";
 import { isChromiumFamily } from "../lib/browser-family";
@@ -353,7 +354,7 @@ async function inspect(args: InspectArgs): Promise<string> {
       if (jsLooking.length) {
         result.probeWarning =
           `Probes are CSS selectors run through querySelectorAll against the live page, NOT JavaScript expressions. ` +
-          `${jsLooking.map((s) => `"${s}"`).join(", ")} parsed as selectors and will match nothing. To evaluate JS, use extension_eval.`;
+          `${jsLooking.map((s) => `"${s}"`).join(", ")} parsed as selectors and will match nothing. ${evalReachable(args.projectPath, browser) ? "To evaluate JS, use extension_eval." : "Evaluating JS needs a session started with allowEval: true."}`;
       }
     }
 

@@ -5,6 +5,7 @@ import path from "node:path";
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { envelope } from "../lib/envelope";
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 import { actFailure, actFrame, actVerbAnswer, cliRefusal, tabRows } from "./fixtures/engine-answers";
 import { writeModernContract } from "./fixtures/ready-contract";
 
@@ -256,5 +257,24 @@ describe("extension_assert reads Gecko through the control channel instead of an
 
     expect(leg.outcome ?? leg.status ?? leg.verdict).toMatch(/inconclusive/i);
     expect(JSON.stringify(leg)).toContain("extension_inspect");
+  });
+
+  it("names extension_eval for a Gecko selector clause only when the session can evaluate (ledger 1853)", async () => {
+    const settledBy = async (allowEval: boolean): Promise<string> => {
+      const dir = project();
+      registerSession({ pid: process.pid, browser: "firefox", projectPath: dir, command: "dev", allowEval });
+
+      try {
+        const result = JSON.parse(await assertTool.handler({ projectPath: dir, browser: "firefox", expect: [{ assert: "surface-rendered", surface: "newtab", selector: "#root" }] }));
+
+        return check(result, "surface-rendered").settledBy;
+      } finally {
+        removeSession(dir, "firefox", process.pid);
+        removeSessionMarker(dir, "firefox", process.pid);
+      }
+    };
+
+    expect(await settledBy(false)).toBe("Read it with extension_inspect (url: the document's moz-extension:// address, probe: ['#root']).");
+    expect(await settledBy(true)).toBe("Read it with extension_inspect (url: the document's moz-extension:// address, probe: ['#root']) or extension_eval context: 'newtab'.");
   });
 });

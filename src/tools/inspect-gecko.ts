@@ -674,7 +674,7 @@ export async function inspectViaBridge(
     if (jsLooking.length) {
       probeWarning =
         `Probes are CSS selectors run through querySelectorAll against the live page, NOT JavaScript expressions. ` +
-        `${jsLooking.map((s) => `"${s}"`).join(", ")} parsed as selectors and will match nothing. To evaluate JS, use extension_eval.`;
+        `${jsLooking.map((s) => `"${s}"`).join(", ")} parsed as selectors and will match nothing. ${canEval ? "To evaluate JS, use extension_eval." : "Evaluating JS needs a session started with allowEval: true."}`;
     }
   }
 

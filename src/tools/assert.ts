@@ -30,6 +30,7 @@ import {
 import { CDPClient } from "../lib/cdp";
 import { CDP_PORT_MISSING_HINT, resolveCdpPort } from "../lib/cdp-port";
 import { envelope, isEnvelope, okOrRefusal } from "../lib/envelope";
+import { evalReachable } from "../lib/eval-reach";
 import { verifyGuestLoaded } from "../lib/guest-load-oracle";
 import { sessionGuestIdentity } from "../lib/extension-identity";
 import { engineManifestView } from "../lib/engine-manifest-view";
@@ -451,6 +452,14 @@ export class Stage {
   ) {
     this.chromium = isChromiumFamily(browser);
     this.webkit = WEBKIT_FAMILY.has(browser);
+  }
+
+  /* @invariant A SAFARI SESSION KEEPS ITS extension_eval POINTERS (ledger
+   * 1853): its page evals go over WebDriver, which this server does not gate
+   * on allowEval, so evalReachable judges only the other engines.
+   */
+  get evalReach(): boolean {
+    return this.webkit || evalReachable(this.projectPath, this.browser);
   }
 
   webdriver(): WebDriverClient | null {
@@ -931,7 +940,7 @@ async function assertSurfaceRendered(
           id,
           subject,
           `The ${clause.surface} document is open (${parsed.value?.url ?? document}), but a selector cannot be probed through the surface relay on ${stage.browser}.`,
-          `Read it with extension_inspect (url: the document's moz-extension:// address, probe: ['${clause.selector}']) or extension_eval context: '${clause.surface}'.`,
+          `Read it with extension_inspect (url: the document's moz-extension:// address, probe: ['${clause.selector}'])${stage.evalReach ? ` or extension_eval context: '${clause.surface}'` : ""}.`,
           { url: parsed.value?.url, summary },
         );
       }
@@ -1250,7 +1259,7 @@ async function assertContentScriptInjected(
     covering.length > 0
       ? `${covering.length} declared content_scripts match(es) cover ${clause.url} (${covering.join(", ")}), but nothing observable proves the script executed there: this platform cannot see into a content script's isolated world, and the content context logged nothing at that url in run ${runId || "(unnamed)"}.${stale ? ` ${stale}` : ""}`
       : `The built manifest (${read.file}) declares no content_scripts match covering ${clause.url}${patterns.length ? ` (declared: ${patterns.join(", ")})` : " and declares no content script at all"}. That is not proof of non-injection either: scripts registered at runtime with chrome.scripting.registerContentScripts are invisible to this reader.`,
-    "Have the content script write one line, a console call or a dx.signal, and this check reads it from the log stream. To settle it now, read a marker the script sets with extension_eval (context: 'content', url: the page), which runs in the same isolated world the content script does.",
+    `Have the content script write one line, a console call or a dx.signal, and this check reads it from the log stream. To settle it now, ${stage.evalReach ? "read a marker the script sets with extension_eval (context: 'content', url: the page), which runs in the same isolated world the content script does" : "probe a DOM marker the script sets with extension_inspect (url: the page, probe: [its selector])"}.`,
     { coveringMatches: covering, declaredMatches: patterns, runId },
   );
 }

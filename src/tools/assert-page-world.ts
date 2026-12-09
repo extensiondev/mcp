@@ -118,7 +118,9 @@ export async function assertPageWorldClean(clause: PageWorldClause, stage: Stage
     return stage.notChromium(
       id,
       subject,
-      `Read the page's main world by hand with extension_eval (context: 'page', url: '${clause.url}'): Object.getOwnPropertySymbols(window), the own window properties and document.documentElement.outerHTML searched for the extension's id and its moz-extension:// or safari-web-extension:// base url, then fetch each static web_accessible_resources path from the page at that base url; a Chromium session answers all of it with this check.`,
+      stage.evalReach
+        ? `Read the page's main world by hand with extension_eval (context: 'page', url: '${clause.url}'): Object.getOwnPropertySymbols(window), the own window properties and document.documentElement.outerHTML searched for the extension's id and its moz-extension:// or safari-web-extension:// base url, then fetch each static web_accessible_resources path from the page at that base url; a Chromium session answers all of it with this check.`
+        : `A Chromium session answers it with this check. On ${stage.browser}, reading the page's main world by hand runs code in it, which needs a session started with allowEval: true.`,
     );
   }
 

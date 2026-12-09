@@ -19,6 +19,7 @@ import {
   addWarning,
 } from "../lib/act";
 import { envelope } from "../lib/envelope";
+import { evalReachable } from "../lib/eval-reach";
 import { parseFrameObject } from "../lib/frame-json";
 import { noSessionEnvelope } from "../lib/production-receipt";
 import {
@@ -37,7 +38,7 @@ import {
   listDocumentTargets,
   listPageTargets,
   matchTargetsByUrl,
-  TARGET_ID_NOTE,
+  targetIdNote,
   type PageTarget,
 } from "../lib/cdp-targets";
 import { evaluateOnExtensionPage } from "../lib/cdp-extension-page";
@@ -686,7 +687,7 @@ async function snapshot(
         command: schema.name,
         status: "listed-targets",
         value: { browser, targets: targets.map(titleUnlessUrl) },
-        warnings: [TARGET_ID_NOTE, popupNote, frontNote],
+        warnings: [targetIdNote(evalReachable(args.projectPath, browser)), popupNote, frontNote],
       });
     } catch (e) {
       return envelope({
@@ -836,7 +837,7 @@ async function snapshot(
             message: `No open page target's url (or title) contains "${args.tabUrl}" (case-insensitive).`,
           },
           value: { availableTargets: targets },
-          hint: `Pick one from availableTargets and retry with a \`tabUrl\` substring of its url, or open the page first (extension_open with \`url\`). ${TARGET_ID_NOTE}`,
+          hint: `Pick one from availableTargets and retry with a \`tabUrl\` substring of its url, or open the page first (extension_open with \`url\`). ${targetIdNote(evalReachable(args.projectPath, browser))}`,
         });
       }
 
@@ -853,7 +854,7 @@ async function snapshot(
             message: `${matches.length} page targets that show different pages match "${args.tabUrl}"; refusing to guess which tab you mean.`,
           },
           value: { matchingTargets: matches },
-          hint: `${AMBIGUOUS_TARGET_HINT} ${TARGET_ID_NOTE}`,
+          hint: `${AMBIGUOUS_TARGET_HINT} ${targetIdNote(evalReachable(args.projectPath, browser))}`,
         });
       }
 

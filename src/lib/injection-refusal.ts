@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { popupPermissionClause } from "./active-tab-grant";
+import { evalReachable } from "./eval-reach";
 
 const REFUSED_INJECTION =
   /missing host permission|cannot access contents|cannot be scripted|cannot access a chrome|extensions gallery/i;
@@ -51,5 +52,5 @@ export function nameRefusedInjection(frame: any, target: InjectionTarget): void 
 
   frame.status = "page-not-scriptable";
   frame.error.code = "E_PAGE_NOT_SCRIPTABLE";
-  frame.hint = `The tab is open, but ${browser} refused to script it, so nothing ran there. A browser page (chrome://, about:) is never scriptable. Any other web page, the extension store included, is scripted through the extension only with host access to it (host_permissions, or activeTab after a click on the extension), and the store refuses injection even then, but a debug read needs neither: extension_eval with context: "page" and url reads a web page over the debugger protocol whenever the session records a debugger port, so keep the manifest as it is. If the tab shows one of the extension's own pages, which injection never enters either, use its surface context instead (context: "options", "popup", "side-panel" or "newtab"). Otherwise pick a page the extension may script (extension_dom_snapshot with listTabs: true lists the open tabs).${target.projectPath && target.browser ? popupPermissionClause(target.projectPath, target.browser) : ""}`;
+  frame.hint = `The tab is open, but ${browser} refused to script it, so nothing ran there. A browser page (chrome://, about:) is never scriptable. Any other web page, the extension store included, is scripted through the extension only with host access to it (host_permissions, or activeTab after a click on the extension), and the store refuses injection even then, but a debug read needs neither: ${target.projectPath && target.browser && !evalReachable(target.projectPath, target.browser) ? "extension_inspect with url" : 'extension_eval with context: "page" and url'} reads a web page over the debugger protocol whenever the session records a debugger port, so keep the manifest as it is. If the tab shows one of the extension's own pages, which injection never enters either, use its surface context instead (context: "options", "popup", "side-panel" or "newtab"). Otherwise pick a page the extension may script (extension_dom_snapshot with listTabs: true lists the open tabs).${target.projectPath && target.browser ? popupPermissionClause(target.projectPath, target.browser) : ""}`;
 }

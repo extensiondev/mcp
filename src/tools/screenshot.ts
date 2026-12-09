@@ -11,6 +11,7 @@ import path from "node:path";
 
 import { CALL_TIMEOUT, SESSION_BROWSER, SESSION_PROJECT_PATH } from "../lib/common-schema";
 import { envelope } from "../lib/envelope";
+import { evalReachable } from "../lib/eval-reach";
 import { noSessionEnvelope } from "../lib/production-receipt";
 import { ambiguousSessionRefusal, resolveSessionBrowser } from "../lib/session-browser";
 import { ruleDuration } from "../lib/time-rule";
@@ -373,7 +374,7 @@ async function captureFrame(args: Args, browser: string, context: string, port: 
 
   const shot = inFront ? await captureDevtools(port, target.parentId, {}, args, timeoutMs, target.targetId) : await capturePageFrame(port, target.url, target.targetId, target.parentId, timeoutMs);
   if ("refusal" in shot) return shot.refusal;
-  if ("unanswered" in shot && shot.unanswered) return devtoolsCaptureUnanswered(target.url, target.parentId, shot.capture);
+  if ("unanswered" in shot && shot.unanswered) return devtoolsCaptureUnanswered(target.url, target.parentId, shot.capture, evalReachable(args.projectPath, browser));
 
   const measured = { capture: shot.capture };
   const outcome = shot.outcome;
@@ -847,7 +848,7 @@ function triesWords(capture: DevtoolsCapture): string {
   return tries.join(", then ");
 }
 
-function devtoolsCaptureUnanswered(url: string, frontId: string, capture: DevtoolsCapture): string {
+function devtoolsCaptureUnanswered(url: string, frontId: string, capture: DevtoolsCapture, evalReach: boolean): string {
   const what = url.startsWith("devtools://") ? `the DevTools window (targetId ${frontId})` : `${url}, the DevTools panel inside the DevTools window (targetId ${frontId})`;
 
   return envelope({
@@ -860,7 +861,7 @@ function devtoolsCaptureUnanswered(url: string, frontId: string, capture: Devtoo
       retry: "safe",
     },
     value: { capture },
-    hint: 'extension_dom_snapshot {context: "devtools"} and extension_eval {context: "devtools"} read the panel without a picture. Calling extension_screenshot again, or with a longer timeout (spent in full on the tries), may capture it; no tool docks or undocks DevTools.',
+    hint: `extension_dom_snapshot {context: "devtools"}${evalReach ? ' and extension_eval {context: "devtools"} read' : " reads"} the panel without a picture. Calling extension_screenshot again, or with a longer timeout (spent in full on the tries), may capture it; no tool docks or undocks DevTools.`,
   });
 }
 
@@ -1326,7 +1327,7 @@ async function onChromium(args: Args, browser: string, asked: string, timeoutMs:
 
   if (isDevtoolsFront(target)) {
     const shot = await captureDevtools(resolved.port, target.targetId, args, args, timeoutMs);
-    if (shot.unanswered) return devtoolsCaptureUnanswered(target.url, target.targetId, shot.capture);
+    if (shot.unanswered) return devtoolsCaptureUnanswered(target.url, target.targetId, shot.capture, evalReachable(args.projectPath, browser));
 
     return captured(args, browser, context, shot.outcome, target.url, "cdp", [warning], target.targetId, undefined, undefined, capturedIn, null, { capture: shot.capture });
   }

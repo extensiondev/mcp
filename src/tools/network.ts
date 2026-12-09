@@ -11,6 +11,7 @@ import { CDP_PORT_MISSING_HINT, resolveCdpPort } from "../lib/cdp-port";
 import { SESSION_BROWSER, SESSION_PROJECT_PATH } from "../lib/common-schema";
 import { CONFIRM_INPUT, confirmRequired } from "../lib/bulk-delete";
 import { envelope } from "../lib/envelope";
+import { evalReachable } from "../lib/eval-reach";
 import {
   describeRule,
   dropNetworkStubs,
@@ -277,7 +278,7 @@ export async function handler(args: {
         rules: session.rules.map(ruleRow),
       },
       warnings: [enableWarning(session), lostWarning(session)],
-      hint: `${total} request(s) recorded on the ${browser} session since the recorder attached.${kept}${filterLine}${pageLine} ${ruleLine} A row carries status, type and durationMs once its response is in, and failed when it never completed. Read what the page did with them through extension_dom_snapshot or extension_eval.`,
+      hint: `${total} request(s) recorded on the ${browser} session since the recorder attached.${kept}${filterLine}${pageLine} ${ruleLine} A row carries status, type and durationMs once its response is in, and failed when it never completed. Read what the page did with them through extension_dom_snapshot${evalReachable(args.projectPath, browser) ? " or extension_eval" : ""}.`,
     });
   }
 
@@ -351,6 +352,6 @@ export async function handler(args: {
       until: "extension_stop, or extension_network_stub {action: \"clear\"}",
     },
     warnings: [enableWarning(stubs), lostWarning(stubs)],
-    hint: `${describeRule(parsed.rule)}, from now on, on every web page, extension page and background of the ${browser} session, until extension_stop. A request made before this call was not covered: extension_reload replays the background's startup under the rule, and extension_open reopens a surface so its first fetch meets it. Then read the outcome with extension_dom_snapshot or extension_eval; extension_network_read {action: "requests"} says which requests hit the rule and which missed it.`,
+    hint: `${describeRule(parsed.rule)}, from now on, on every web page, extension page and background of the ${browser} session, until extension_stop. A request made before this call was not covered: extension_reload replays the background's startup under the rule, and extension_open reopens a surface so its first fetch meets it. Then read the outcome with extension_dom_snapshot${evalReachable(args.projectPath, browser) ? " or extension_eval" : ""}; extension_network_read {action: "requests"} says which requests hit the rule and which missed it.`,
   });
 }

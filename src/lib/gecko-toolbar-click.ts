@@ -10,6 +10,7 @@ import fs from "node:fs";
 
 import { rdpPortMissingReason, resolveRdpPort } from "./cdp-port";
 import { envelope } from "./envelope";
+import { evalReachable } from "./eval-reach";
 import { ADDON_UNNAMED, addonPolicyExpression, geckoAddonIdentity, type GeckoAddonIdentity } from "./gecko-sidebar";
 import { manifestCandidates } from "./project-manifest";
 import { rdpEvaluateInParentProcess } from "./rdp";
@@ -215,6 +216,6 @@ export async function clickGeckoToolbarButton(
       message: `This extension declares a ${label} with no popup, so clicking it runs its onClicked listener. Firefox gives extensions no API to replay that click, the engine's own replay refused (${said}), and the server's route through the browser's toolbar action did not run: ${why}.`,
     },
     value: { manifestKey: button.key },
-    hint: `${declared.includes("side-panel") ? 'extension_open with surface: "side-panel" reaches the sidebar panel, and ' : ""}extension_eval with context: "background" runs the code the listener calls.`,
+    hint: evalReachable(projectPath, browser) ? `${declared.includes("side-panel") ? 'extension_open with surface: "side-panel" reaches the sidebar panel, and ' : ""}extension_eval with context: "background" runs the code the listener calls.` : `${declared.includes("side-panel") ? 'extension_open with surface: "side-panel" reaches the sidebar panel. ' : ""}Running the code the listener calls needs a session started with allowEval: true.`,
   });
 }

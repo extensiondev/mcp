@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 import { readyContractPath } from "../lib/session-paths";
 
 import type { NetworkWatchReading, SeenRequest, WatchedTarget } from "../lib/network-watch";
@@ -237,6 +238,15 @@ describe("no-outside-requests", () => {
     expect(check.outcome).toBe("inconclusive");
     expect(check.detail).toContain("1 attached target(s) refused network events");
     expect(check.evidence.enableErrors).toHaveLength(1);
+    expect(check.settledBy).toBe("Assert again; a target that refuses Network.enable twice is named in the evidence, and extension_eval in that context can read what it fetches.");
+
+    registerSession({ pid: process.pid, browser: BROWSER, projectPath: project, command: "dev", allowEval: false });
+    const refused = await assertOnce({ assert: "no-outside-requests" }).finally(() => {
+      removeSession(project, BROWSER, process.pid);
+      removeSessionMarker(project, BROWSER, process.pid);
+    });
+
+    expect(refused.check.settledBy).toBe("Assert again; a target that refuses Network.enable twice is named in the evidence.");
   });
 
   it("still fails on a request that left the machine even when another target refused network events", async () => {

@@ -6,6 +6,7 @@ import vm from "node:vm";
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { unpackedExtensionId } from "../lib/extension-identity";
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 import { evalTokenPresent } from "../lib/session-paths";
 
 import type * as ActModule from "../lib/act";
@@ -276,6 +277,15 @@ describe("1576 and 1577: a click says when it scrolled and where a copy landed",
     expect(copied.hint).toContain('extension_eval {targetId: "pop", expression: "navigator.clipboard.readText()"}');
     expect(copied.hint).toContain("clipboardRead permission");
     expect(copied.hint).toMatch(/Never read the person's own clipboard \(pbpaste\)/);
+    expect(copied.hint).toContain('The page wrote to the clipboard during the click; read what it copied in that page with extension_eval {targetId: "pop", expression: "navigator.clipboard.readText()"}. It needs the document focused, and an extension page needs the clipboardRead permission or a user gesture (eval runs carry one). Never');
+
+    registerSession({ pid: process.pid, browser: "chrome", projectPath: p.dir, command: "dev", allowEval: false });
+    const refused = JSON.parse(await element.handler({ projectPath: p.dir, action: "click", selector: "#save", context: "popup", browser: "chrome" })).hint;
+    removeSession(p.dir, "chrome", process.pid);
+    removeSessionMarker(p.dir, "chrome", process.pid);
+
+    expect(refused).not.toContain("extension_eval");
+    expect(refused).toContain('The page wrote to the clipboard during the click; reading what it copied runs navigator.clipboard.readText() in that page (targetId "pop"), which needs a session started with allowEval: true. Never read');
   });
 
   it("the page script measures the scroll, flags a copy control and counts clipboard writes", () => {
@@ -513,6 +523,17 @@ describe("extension_element picks its target the way extension_eval and extensio
     const none = JSON.parse(await element.handler({ projectPath: p.dir, action: "click", selector: "#save", url: "nowhere.test", browser: "chrome" }));
     expect(none.status).toBe("no-matching-target");
     expect(none.error.code).toBe("E_NO_MATCHING_TARGET");
+    expect(none.hint).toContain(
+      "targetId is a CDP target id, NOT a chrome.tabs id: do not pass it as `tab`. Pass it as `targetId` to extension_screenshot, extension_dom_snapshot, extension_inspect or extension_eval to pick that exact page, or target a tab with `tabUrl` (URL substring) or `url`; if you need a numeric tab id, call extension_dom_snapshot with listTabs: true.",
+    );
+
+    registerSession({ pid: process.pid, browser: "chrome", projectPath: p.dir, command: "dev", allowEval: false });
+    const refused = JSON.parse(await element.handler({ projectPath: p.dir, action: "click", selector: "#save", url: "nowhere.test", browser: "chrome" })).hint;
+    removeSession(p.dir, "chrome", process.pid);
+    removeSessionMarker(p.dir, "chrome", process.pid);
+
+    expect(refused).not.toContain("extension_eval");
+    expect(refused).toContain("Pass it as `targetId` to extension_screenshot, extension_dom_snapshot or extension_inspect to pick that exact page");
   });
 
   it("a targetId that is gone answers target-not-found with the live targets", async () => {

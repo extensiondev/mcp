@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
 import { envelope } from "../lib/envelope";
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 
 import type { StubLink } from "../lib/network-stubs";
 
@@ -260,6 +261,32 @@ describe("1555: extension_network_read records every request with no rule live",
     expect(read.value.requests.some((row: Record<string, unknown>) => "missed" in row)).toBe(false);
     expect(read.hint).toContain("No stub rule was live");
     expect(stubbedReadWarning("extension_dom_snapshot", { projectPath: project })).toBeUndefined();
+  });
+
+  it("names extension_eval as a reader only when the session can evaluate (ledger 1853)", async () => {
+    const hints = async (allowEval: boolean): Promise<string> => {
+      registerSession({ pid: process.pid, browser: "chrome", projectPath: project, command: "dev", allowEval });
+
+      try {
+        const added = await call({ action: "add", url: "https://api.example.com/*", status: 500, json: {} });
+        const read = await call({ action: "requests" });
+
+        return `${added.hint} ${read.hint}`;
+      } finally {
+        removeSession(project, "chrome", process.pid);
+        removeSessionMarker(project, "chrome", process.pid);
+        dropNetworkStubs(project, "chrome");
+      }
+    };
+
+    const refused = await hints(false);
+    const granted = await hints(true);
+
+    expect(refused).not.toContain("extension_eval");
+    expect(refused).toContain("Then read the outcome with extension_dom_snapshot; extension_network_read {action: \"requests\"} says which requests hit the rule and which missed it.");
+    expect(refused).toContain("Read what the page did with them through extension_dom_snapshot.");
+    expect(granted).toContain("Then read the outcome with extension_dom_snapshot or extension_eval; extension_network_read {action: \"requests\"} says which requests hit the rule and which missed it.");
+    expect(granted).toContain("A row carries status, type and durationMs once its response is in, and failed when it never completed. Read what the page did with them through extension_dom_snapshot or extension_eval.");
   });
 
   it("keeps the newest requests in a bounded ring and counts the dropped", async () => {

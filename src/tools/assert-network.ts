@@ -197,7 +197,7 @@ export async function assertNoOutsideRequests(
       `No request left the machine from the ${watched.length} watched context(s) of the extension in ${window}, but ${reading.enableErrors.length} attached target(s) refused network events (${reading.enableErrors
         .slice(0, 3)
         .join("; ")}), so a request from one of those would not have been seen.`,
-      "Assert again; a target that refuses Network.enable twice is named in the evidence, and extension_eval in that context can read what it fetches.",
+      `Assert again; a target that refuses Network.enable twice is named in the evidence${stage.evalReach ? ", and extension_eval in that context can read what it fetches" : ""}.`,
       evidence,
     );
   }

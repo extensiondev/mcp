@@ -13,6 +13,7 @@ import path from "node:path";
 import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { envelope } from "../lib/envelope";
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 import { readyContractPath } from "../lib/session-paths";
 import { actFailure, actVerbAnswer, attachedDevContract } from "./fixtures/engine-answers";
 import { fakeFirefoxSidebar, SIDEBAR_ADDON_ID, SIDEBAR_URL, type FakeFirefoxSidebar } from "./fixtures/fake-firefox-sidebar";
@@ -153,6 +154,36 @@ describe("extension_open surface action on Firefox and the user gesture its list
     expect(fake.clicks).toEqual([{ userInput: true }]);
     expect(fake.sidebarOpen()).toBe(true);
     expect(calls.filter((cli) => cli[0] === "open")).toHaveLength(0);
+    expect(result.hint).toBe("Check what the click did with extension_screenshot or extension_eval context: 'side-panel' (the panel), or extension_logs_read for the listener's own output.");
+
+    registerSession({ pid: process.pid, browser: "firefox", projectPath: dir, command: "dev", allowEval: false });
+    const noEval = JSON.parse(await open.handler({ projectPath: dir, browser: "firefox", surface: "action", timeout: 15000 }));
+    removeSession(dir, "firefox", process.pid);
+    removeSessionMarker(dir, "firefox", process.pid);
+
+    expect(noEval.hint).toBe("Check what the click did with extension_screenshot or extension_dom_snapshot context: 'side-panel' (the panel), or extension_logs_read for the listener's own output.");
+  }, 20_000);
+
+  it("names extension_eval for an unreplayed click only when the session can evaluate (ledger 1853)", async () => {
+    const dir = project(MV2);
+
+    const hintFor = async (allowEval: boolean): Promise<Record<string, any>> => {
+      registerSession({ pid: process.pid, browser: "firefox", projectPath: dir, command: "dev", allowEval });
+
+      try {
+        return JSON.parse(await open.handler({ projectPath: dir, browser: "firefox", surface: "action", timeout: 15000 }));
+      } finally {
+        removeSession(dir, "firefox", process.pid);
+        removeSessionMarker(dir, "firefox", process.pid);
+      }
+    };
+
+    const refused = await hintFor(false);
+    const granted = await hintFor(true);
+
+    expect(refused.error.code).toBe("E_ACTION_NOT_REPLAYED");
+    expect(refused.hint).toBe('extension_open with surface: "side-panel" reaches the sidebar panel. Running the code the listener calls needs a session started with allowEval: true.');
+    expect(granted.hint).toBe('extension_open with surface: "side-panel" reaches the sidebar panel, and extension_eval with context: "background" runs the code the listener calls.');
   }, 20_000);
 
   it("warns that the replay carried no user input and names the route that works when the click cannot run", async () => {

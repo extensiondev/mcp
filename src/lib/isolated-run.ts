@@ -194,6 +194,6 @@ export async function buildIsolatedRun(command: string, run: IsolatedRun): Promi
   return { ok: true, output };
 }
 
-export function isolatedSentence(run: IsolatedRun): string {
-  return `This is an isolated session: pass projectPath "${run.dir}" to every other tool (extension_open, extension_eval, extension_screenshot, extension_dom_snapshot, extension_wait, extension_stop) to address it. It runs a fresh production build of ${run.sourceProject} on its own profile; that project's own session, window, profile and dist/${run.browser} were not touched. extension_stop with projectPath "${run.dir}" ends it, and the folder stays under ${isolatedRoot()} until you delete it.`;
+export function isolatedSentence(run: IsolatedRun, evalReach: boolean): string {
+  return `This is an isolated session: pass projectPath "${run.dir}" to every other tool (extension_open, ${evalReach ? "extension_eval, " : ""}extension_screenshot, extension_dom_snapshot, extension_wait, extension_stop) to address it. It runs a fresh production build of ${run.sourceProject} on its own profile; that project's own session, window, profile and dist/${run.browser} were not touched. extension_stop with projectPath "${run.dir}" ends it, and the folder stays under ${isolatedRoot()} until you delete it.`;
 }

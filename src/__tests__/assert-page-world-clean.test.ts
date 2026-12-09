@@ -2,6 +2,7 @@ import vm from "node:vm";
 
 import { describe, expect, it } from "vitest";
 
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 import {
   GUEST_ID,
   PAGE_URL,
@@ -195,6 +196,17 @@ describe("page-world-clean", () => {
     expect(check.detail).toContain("firefox");
     expect(check.settledBy).toContain("extension_eval");
     expect(check.settledBy).toContain("moz-extension://");
+    expect(check.settledBy).toBe(
+      `Read the page's main world by hand with extension_eval (context: 'page', url: '${PAGE_URL}'): Object.getOwnPropertySymbols(window), the own window properties and document.documentElement.outerHTML searched for the extension's id and its moz-extension:// or safari-web-extension:// base url, then fetch each static web_accessible_resources path from the page at that base url; a Chromium session answers all of it with this check.`,
+    );
+
+    registerSession({ pid: process.pid, browser: "firefox", projectPath: live.project, command: "dev", allowEval: false });
+    const refused = await assertOnce({ assert: "page-world-clean", url: PAGE_URL }, "firefox").finally(() => {
+      removeSession(live.project, "firefox", process.pid);
+      removeSessionMarker(live.project, "firefox", process.pid);
+    });
+
+    expect(refused.check.settledBy).toBe("A Chromium session answers it with this check. On firefox, reading the page's main world by hand runs code in it, which needs a session started with allowEval: true.");
   });
 
   it("requires a url", async () => {

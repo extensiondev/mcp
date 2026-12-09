@@ -1,5 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
+
 import type * as CdpModule from "../lib/cdp";
 
 const cdp = vi.hoisted(() => ({
@@ -106,6 +108,24 @@ describe("the envelope names the document that was read", () => {
     expect(out.value.target.title).toBe("Landed");
     expect(out.value.target.requestedUrl).toBe("https://other.test/");
   }, 10_000);
+
+  it("names extension_eval for a JavaScript-looking probe only when the session can evaluate (ledger 1853)", async () => {
+    const warningFor = async (allowEval: boolean): Promise<string> => {
+      registerSession({ pid: process.pid, browser: "chrome", projectPath: "/p-probe", command: "dev", allowEval });
+
+      try {
+        const out = JSON.parse(await handler({ projectPath: "/p-probe", browser: "chrome", probe: ["document.title"], include: [] }));
+
+        return out.warnings.find((w: string) => w.startsWith("Probes are"));
+      } finally {
+        removeSession("/p-probe", "chrome", process.pid);
+        removeSessionMarker("/p-probe", "chrome", process.pid);
+      }
+    };
+
+    expect(await warningFor(false)).toBe('Probes are CSS selectors run through querySelectorAll against the live page, NOT JavaScript expressions. "document.title" parsed as selectors and will match nothing. Evaluating JS needs a session started with allowEval: true.');
+    expect(await warningFor(true)).toBe('Probes are CSS selectors run through querySelectorAll against the live page, NOT JavaScript expressions. "document.title" parsed as selectors and will match nothing. To evaluate JS, use extension_eval.');
+  });
 
   it("says when the tab shows something other than the requested url", async () => {
     cdp.landOn = "chrome-error://chromewebdata/";

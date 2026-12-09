@@ -87,7 +87,7 @@ vi.mock("../lib/rdp", async (importOriginal) => {
       rdpReads.push({ actor: tab?.actor, expression: options.expression });
       if (!tab) return { ok: false, name: "TargetNotFound", message: "no open tab matches" };
 
-      return { ok: true, value: { meta: { url: tab.url, title: tab.title, readyState: "complete" }, summary: { linkCount: 1 } }, tab };
+      return { ok: true, value: { meta: { url: tab.url, title: tab.title, readyState: "complete" }, summary: { linkCount: 1 }, ...(options.expression.includes("document.title") ? { probes: [] } : {}) }, tab };
     },
   };
 });
@@ -308,6 +308,16 @@ describe("extension_inspect on Firefox without allowEval reads through the engin
 
     const granted = JSON.parse(await inspect.handler({ projectPath: dir, browser: "firefox", url: "https://example.org", probe: ["#x"], include: ["meta"] }));
     expect([granted.value.transport, calls.map((c) => c[0]), rdpReads.length]).toEqual(["bridge", ["eval"], 3]);
+  });
+
+  it("says a JavaScript-looking probe needs allowEval instead of naming extension_eval (ledger 1853)", async () => {
+    const dir = project({ ...MANIFEST, manifest_version: 3 });
+    rdpPort = 6000;
+
+    const page = JSON.parse(await withoutEval(dir, () => inspect.handler({ projectPath: dir, browser: "firefox", url: "https://example.org", probe: ["document.title"] })));
+
+    expect(page.warnings).toContain('Probes are CSS selectors run through querySelectorAll against the live page, NOT JavaScript expressions. "document.title" parsed as selectors and will match nothing. Evaluating JS needs a session started with allowEval: true.');
+    expect(page.warnings.join(" ")).not.toContain("extension_eval");
   });
 
   it("still refuses deepDom, and probes on an extension surface, with E_EVAL_DISABLED before asking the engine", async () => {

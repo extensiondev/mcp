@@ -7,6 +7,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { actFailure, attachedDevContract } from "./fixtures/engine-answers";
 import { writeEvalToken } from "./fixtures/ready-contract";
 import { nameRefusedInjection } from "../lib/injection-refusal";
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 
 import type * as ExecModule from "../lib/exec";
 import type * as CdpPortModule from "../lib/cdp-port";
@@ -93,6 +94,25 @@ describe("a tab the browser refuses to script is named as such, never as a missi
 
       expect(frame.error.code, url).toBe(code);
     }
+  });
+
+  it("names extension_eval as the debug read only when the session can evaluate (ledger 1853)", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-injection-eval-"));
+    tmpDirs.push(dir);
+
+    const hintFor = (allowEval: boolean): string => {
+      const frame = { ok: false, status: "", hint: "", error: { name: "InjectionRefused", code: "E_COMMAND_UNSUPPORTED_FOR_TARGET", message: "refused" } };
+      registerSession({ pid: process.pid, browser: "chrome", projectPath: dir, command: "dev", allowEval });
+      nameRefusedInjection(frame, { browser: "chrome", url: "https://example.com/", projectPath: dir });
+      removeSession(dir, "chrome", process.pid);
+      removeSessionMarker(dir, "chrome", process.pid);
+
+      return frame.hint;
+    };
+
+    expect(hintFor(false)).not.toContain("extension_eval");
+    expect(hintFor(false)).toContain("but a debug read needs neither: extension_inspect with url reads a web page over the debugger protocol whenever the session records a debugger port, so keep the manifest as it is.");
+    expect(hintFor(true)).toContain('but a debug read needs neither: extension_eval with context: "page" and url reads a web page over the debugger protocol whenever the session records a debugger port, so keep the manifest as it is.');
   });
 
   it.each(Object.keys(calls) as Array<keyof typeof calls>)(

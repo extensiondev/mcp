@@ -12,6 +12,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { isChromiumFamily, WEBKIT_FAMILY } from "./browser-family";
 import { envelope } from "./envelope";
+import { evalReachable } from "./eval-reach";
 import { executorAttached, RECOVERY_WATCH_MS, reloadUnattachedWorker } from "./executor-recovery";
 import { readyContractPath } from "./session-paths";
 import { SOURCE_SKIPPED_FOLDERS } from "./source-archive-words";
@@ -140,7 +141,7 @@ async function watchReload(
         : {
             outcome: "not-stamped",
             waitedMs,
-            note: `ready.json stamped no executor reconnect within ${ruleDuration(waitedMs, { sentence: true })} of this compile. It stamps one only when the background reloads; a content-script or page reload${WEBKIT_FAMILY.has(browser) ? ", and the Safari app re-sync that follows a compile," : ""} leaves no stamp, so confirm the change itself with extension_eval and until.`,
+            note: `ready.json stamped no executor reconnect within ${ruleDuration(waitedMs, { sentence: true })} of this compile. It stamps one only when the background reloads; a content-script or page reload${WEBKIT_FAMILY.has(browser) ? ", and the Safari app re-sync that follows a compile," : ""} leaves no stamp, so confirm the change itself with ${WEBKIT_FAMILY.has(browser) || evalReachable(projectPath, browser) ? "extension_eval and until" : "a read such as extension_dom_snapshot or extension_logs_read"}.`,
           };
     }
 

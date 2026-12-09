@@ -13,6 +13,7 @@ import { isProjectRef } from "../lib/credentials";
 import { composedRefusal } from "../lib/composed-refusal";
 import { compareVersions, resolvedEngineFacts } from "../lib/engine-version";
 import { envelope, okOrRefusal } from "../lib/envelope";
+import { evalReachable } from "../lib/eval-reach";
 import { packageAddress } from "../lib/package-address";
 import { PRODUCTION_DEBUG_PORT_FLOOR } from "../lib/production-launch";
 import { userlandProjectUrl, type ProjectRef } from "../lib/registry";
@@ -296,7 +297,7 @@ export async function handler(args: Args): Promise<string> {
       "already-running",
       "E_SESSION_EXISTS",
       `Build ${buildId} of ${project} is already being tried in ${browser} (started ${same.startedAt}), so no second browser was started and nothing was downloaded.`,
-      `Use that try: pass value.alreadyRunning.tryPath as projectPath to extension_screenshot or extension_eval. To start it fresh, call ${closeCall(project)} first, then run again.`,
+      `Use that try: pass value.alreadyRunning.tryPath as projectPath to extension_screenshot${evalReachable(same.dir, browser) ? " or extension_eval" : ""}. To start it fresh, call ${closeCall(project)} first, then run again.`,
       { ...value, alreadyRunning: tryRef(same) },
     );
   }

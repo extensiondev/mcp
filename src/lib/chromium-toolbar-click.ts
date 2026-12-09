@@ -14,6 +14,7 @@ import { CDPClient } from "./cdp";
 import { evaluateOnExtensionPage } from "./cdp-extension-page";
 import { resolveCdpPort } from "./cdp-port";
 import { envelope } from "./envelope";
+import { evalReachable } from "./eval-reach";
 import { extensionPageKind } from "./extension-page-kind";
 import { envIsHeadless } from "./launch-flags";
 import { declaredToolbarButton } from "./gecko-toolbar-click";
@@ -617,7 +618,7 @@ export async function simulateToolbarClick(
       : hasPopup
       ? CLICKED_POPUP_HINT
       : panel?.target
-        ? "The click opened the side panel: pass target.targetId as targetId to extension_eval, extension_dom_snapshot or extension_screenshot to read it."
+        ? `The click opened the side panel: pass target.targetId as targetId to ${evalReachable(projectPath, browser) ? "extension_eval, " : ""}extension_dom_snapshot or extension_screenshot to read it.`
         : panel?.closed
           ? "The side panel was open, so the click closed it, as a person's click does. Click again (extension_open with surface: \"action\") to open it."
           : NO_POPUP_HINT[triggered],

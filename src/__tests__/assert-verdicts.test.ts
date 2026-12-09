@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 import { logsPath, readyContractPath } from "../lib/session-paths";
 import { logHeader } from "./fixtures/engine-answers";
 
@@ -747,7 +748,19 @@ describe("content-script-injected", () => {
     expect(check.outcome).toBe("inconclusive");
     expect(check.detail).toContain("https://shop.example/*");
     expect(check.detail).toContain("isolated world");
-    expect(check.settledBy).toContain("extension_eval");
+    expect(check.settledBy).toBe(
+      "Have the content script write one line, a console call or a dx.signal, and this check reads it from the log stream. To settle it now, read a marker the script sets with extension_eval (context: 'content', url: the page), which runs in the same isolated world the content script does.",
+    );
+
+    registerSession({ pid: process.pid, browser: BROWSER, projectPath: project, command: "dev", allowEval: false });
+    const refused = await assertOnce({ assert: "content-script-injected", url: "https://shop.example/cart" }).finally(() => {
+      removeSession(project, BROWSER, process.pid);
+      removeSessionMarker(project, BROWSER, process.pid);
+    });
+
+    expect(refused.check.settledBy).toBe(
+      "Have the content script write one line, a console call or a dx.signal, and this check reads it from the log stream. To settle it now, probe a DOM marker the script sets with extension_inspect (url: the page, probe: [its selector]).",
+    );
   });
 
   it("passes on a line the content script itself wrote at that url", async () => {

@@ -19,9 +19,9 @@ export interface PageTarget {
 
 type RawTarget = { id: string; type: string; url: string; title: string; parentId?: string };
 
-export const TARGET_ID_NOTE =
-  "targetId is a CDP target id, NOT a chrome.tabs id: do not pass it as `tab`. " +
-  "Pass it as `targetId` to extension_screenshot, extension_dom_snapshot, extension_inspect or extension_eval to pick that exact page, or target a tab with `tabUrl` (URL substring) or `url`; if you need a numeric tab id, call extension_dom_snapshot with listTabs: true.";
+export function targetIdNote(evalReach: boolean): string {
+  return `targetId is a CDP target id, NOT a chrome.tabs id: do not pass it as \`tab\`. Pass it as \`targetId\` to extension_screenshot, extension_dom_snapshot${evalReach ? ", extension_inspect or extension_eval" : " or extension_inspect"} to pick that exact page, or target a tab with \`tabUrl\` (URL substring) or \`url\`; if you need a numeric tab id, call extension_dom_snapshot with listTabs: true.`;
+}
 
 export function filterPageTargets(
   raw: Array<{ id: string; type: string; url: string; title: string }>,

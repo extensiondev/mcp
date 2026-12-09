@@ -818,7 +818,7 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
     windowId,
   });
 
-  function launched(p: { dir: string }, browser = "chrome", extra: { customProfile?: boolean; headless?: boolean } = {}): () => void {
+  function launched(p: { dir: string }, browser = "chrome", extra: { customProfile?: boolean; headless?: boolean; allowEval?: boolean } = {}): () => void {
     registerSession({ pid: process.pid, browser, projectPath: p.dir, command: "dev", headless: true, ...extra });
 
     return () => {
@@ -1096,9 +1096,10 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
   });
 
   it.each([
-    ["opens", false, { target: { targetId: "panel" } }, "The click opened the side panel"],
-    ["closes", true, { closed: true }, "the click closed it"],
-  ])("reports a toolbar click that %s the side panel as the side panel, never as a failed popup", async (_case, wasOpen, value, says) => {
+    ["opens", false, { target: { targetId: "panel" } }, "The click opened the side panel: pass target.targetId as targetId to extension_dom_snapshot or extension_screenshot to read it.", false],
+    ["opens (allowEval, ledger 1853)", false, { target: { targetId: "panel" } }, "The click opened the side panel: pass target.targetId as targetId to extension_eval, extension_dom_snapshot or extension_screenshot to read it.", true],
+    ["closes", true, { closed: true }, "the click closed it", false],
+  ])("reports a toolbar click that %s the side panel as the side panel, never as a failed popup", async (_case, wasOpen, value, says, allowEval) => {
     vi.stubEnv("EXTENSION_MCP_CLI_VERSION", "4.4.4");
     const p = project("chrome", ["activeTab", "sidePanel"]);
 
@@ -1106,7 +1107,7 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
       fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, "utf8")), side_panel: { default_path: "sidebar/index.html" } }));
     }
 
-    const done = launched(p);
+    const done = launched(p, "chrome", { allowEval });
     const panel = { id: "panel", type: "page", url: `chrome-extension://${p.id}/sidebar/index.html`, title: "Panel" };
     const worker = { id: "sw", type: "service_worker", url: `chrome-extension://${p.id}/background.js` };
 

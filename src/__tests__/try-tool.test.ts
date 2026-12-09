@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { writeCredentials } from "../lib/credentials";
 import { namesRegistryOrToken } from "../lib/package-address";
+import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 import { readTryPermissions } from "../lib/try-permissions";
 import { openTryRun } from "../lib/try-runs";
 import { handler } from "../tools/try";
@@ -291,6 +292,14 @@ describe("extension_try runs only the published build the person asked for, and 
         expect(again.value.alreadyRunning).toMatchObject({ buildId: "bbbbbbb", browser: "chrome", tryPath: running.dir });
         expect(startCalls).toEqual([]);
         expect(fetched.filter((p) => p.endsWith(".zip"))).toEqual([]);
+        expect(again.hint).toContain("Use that try: pass value.alreadyRunning.tryPath as projectPath to extension_screenshot or extension_eval. To start it fresh,");
+
+        registerSession({ pid: process.pid, browser: "chrome", projectPath: running.dir, command: "start", allowEval: false });
+        const noEval = JSON.parse(await handler({ project: PROJECT }));
+        removeSession(running.dir, "chrome", process.pid);
+        removeSessionMarker(running.dir, "chrome", process.pid);
+
+        expect(noEval.hint).toContain("Use that try: pass value.alreadyRunning.tryPath as projectPath to extension_screenshot. To start it fresh,");
 
         liveDirs.delete(running.dir);
         const beside = JSON.parse(await handler({ project: PROJECT }));
