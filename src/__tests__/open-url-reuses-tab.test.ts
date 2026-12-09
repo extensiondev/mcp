@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readyContract } from "./fixtures/engine-answers";
 import { unpackedExtensionId } from "../lib/extension-identity";
@@ -10,6 +10,12 @@ import { unpackedExtensionId } from "../lib/extension-identity";
 import type * as ActModule from "../lib/act";
 import type * as CdpPortModule from "../lib/cdp-port";
 import type * as PageKindModule from "../lib/extension-page-kind";
+import type * as TimersModule from "node:timers/promises";
+
+vi.mock("node:timers/promises", async (importOriginal) => ({
+  ...(await importOriginal<typeof TimersModule>()),
+  setTimeout: <T>(ms?: number, value?: T) => new Promise<T | undefined>((resolve) => globalThis.setTimeout(() => resolve(value), ms)),
+}));
 
 const NOT_USED = JSON.stringify({ ok: false, error: { message: "not used" } });
 let engineAnswer = NOT_USED;
@@ -40,6 +46,7 @@ vi.mock("../lib/cdp-port", async (importOriginal) => {
 let cdpTargets: Array<{ id: string; type: string; url: string; title?: string }> = [];
 const navigations: Array<{ id: string; url: string }> = [];
 const created: string[] = [];
+const closedTargets: unknown[] = [];
 
 vi.mock("../lib/cdp", () => {
   class CDPClient {
@@ -70,6 +77,8 @@ vi.mock("../lib/cdp", () => {
 
         return { targetId: id };
       }
+
+      if (method === "Target.closeTarget") closedTargets.push(params?.targetId);
 
       return {};
     }
@@ -111,6 +120,8 @@ afterEach(() => {
   cdpTargets = [];
   navigations.length = 0;
   created.length = 0;
+  closedTargets.length = 0;
+  open.openedTabTargets.clear();
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
 
@@ -280,5 +291,49 @@ describe("1537: extension_open never takes the toolbar popup the person opened f
     expect(reloaded.value).toMatchObject({ pageKind: "popup-window", reused: true, reloaded: true, target: { targetId: "pop" } });
     expect(navigations).toEqual([{ id: "pop", url: popupUrl }]);
     expect(created).toEqual([]);
+  });
+});
+
+describe("1839: a new tab page a url took over says so and closes as this server's tab", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  async function call(args: Parameters<typeof open.handler>[0]) {
+    const answer = open.handler(args);
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    return JSON.parse(await answer);
+  }
+
+  it("answers reused: true with the new tab page it replaced, adds no activeTab warning, and close takes that tab", async () => {
+    cdpTargets = [
+      { id: "ntp-1", type: "page", url: "chrome://newtab/" },
+      { id: "ntp-2", type: "page", url: "chrome://newtab/" },
+    ];
+
+    const dir = project(["activeTab"]);
+    const opened = await call({ projectPath: dir, url: "chrome://extensions" });
+    const closed = await call({ projectPath: dir, close: true, targetId: opened.value.target.targetId });
+
+    expect(opened).toMatchObject({ ok: true, status: "navigated", value: { reused: true, replaced: "chrome://newtab/", target: { targetId: "ntp-1" } } });
+    expect(JSON.stringify(opened.warnings ?? [])).not.toContain("activeTab");
+    expect(closed).toMatchObject({ ok: true, status: "closed", value: { closed: { targetId: "ntp-1" }, openedBy: "this-server" } });
+    expect(closedTargets).toEqual(["ntp-1"]);
+  });
+
+  it("still refuses a tab that showed the person's page, even after a url reloaded it, and a new tab page it never navigated", async () => {
+    cdpTargets = [
+      { id: "site", type: "page", url: SITE },
+      { id: "ntp", type: "page", url: "chrome://newtab/" },
+    ];
+
+    const dir = project();
+    await call({ projectPath: dir, url: SITE });
+    const site = await call({ projectPath: dir, close: true, targetId: "site" });
+    const ntp = await call({ projectPath: dir, close: true, targetId: "ntp" });
+
+    expect(site).toMatchObject({ ok: false, error: { code: "E_CLOSE_REFUSED", message: expect.stringContaining("was not opened by this server") } });
+    expect(ntp).toMatchObject({ ok: false, error: { code: "E_CLOSE_REFUSED" } });
+    expect(closedTargets).toEqual([]);
   });
 });

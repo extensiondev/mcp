@@ -573,8 +573,8 @@ export async function navigateToUrl(
     let previousUrl: string | undefined;
     let openedNewTab = false;
     let createdInBackground = false;
-    const reused = Boolean(sameUrl) || reloadedPopupWindow || Boolean(reusable && !isBlankTab(String(reusable.url ?? "")));
-    const replaced = !sameUrl && !reloadedPopupWindow && reusable && !isBlankTab(String(reusable.url ?? "")) ? String(reusable.url) : null;
+    const reused = Boolean(reusable);
+    const replaced = !sameUrl && !reloadedPopupWindow && reusable ? String(reusable.url ?? "") : null;
 
     if (reusable) {
       navigatedTargetId = String(reusable.id);
@@ -582,6 +582,15 @@ export async function navigateToUrl(
       const sessionId = await cdp.attachToTarget(navigatedTargetId);
       await cdp.enableDomains(sessionId);
       await cdp.navigate(sessionId, url);
+
+      /* @invariant A BLANK OR NEW TAB PAGE THIS SERVER NAVIGATED IS THIS
+       * SERVER'S TAB (ledger 1839). A url that took over a new tab page
+       * answered plain "navigated", and close then refused that tab as the
+       * person's. Such a tab held nothing but what this call put in it, so it
+       * is recorded as opened here, close takes it (the last-tab rule still
+       * stands), and the answer says reused: true with the page it replaced.
+       * A tab that showed anything else is never recorded. */
+      if (isBlankTab(previousUrl)) openedTabTargets.add(navigatedTargetId);
     } else {
       const created = (await cdp
         .sendCommand("Target.createTarget", { url, background: !options.foreground })
@@ -750,7 +759,7 @@ export async function navigateToUrl(
         ...(reused ? { reused: true } : {}),
         ...(sameUrl || reloadedPopupWindow ? { reloaded: true } : {}),
         ...(reloadedPopupWindow ? { pageKind: "popup-window" } : {}),
-        ...(replaced ? { replaced } : {}),
+        ...(replaced !== null ? { replaced } : {}),
         ...(settled.redirectedFrom
           ? {
               redirected: { from: settled.redirectedFrom, to: settled.url },
@@ -1965,6 +1974,7 @@ async function withActiveTabNote(raw: string, args: OpenArgs): Promise<string> {
 
   if (args.surface !== "popup" && args.surface !== "action") {
     if (!args.url || popupWindow || frame.value?.reused !== true || EXTENSION_SCHEME.test(landed) || !declaresActiveTab(args.projectPath, browser)) return raw;
+    if (typeof frame.value?.replaced === "string" && isBlankTab(frame.value.replaced)) return raw;
     if (hostAccess(args.projectPath, browser, landed).covered) return raw;
 
     addWarning(
