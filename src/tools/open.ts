@@ -1274,9 +1274,6 @@ async function openSurfaceAsTab(
             : "It is the same document with the same extension APIs, but it is NOT hosted in a popup window: no popup sizing, no user gesture (no activeTab grant, and an active-tab query can return this tab itself or another extension's page, such as the dev helper's welcome tab, which it cannot read), and window.close() closes the tab. " 
           }${reachIt}`;
 
-      const limit = surface === "popup" || surface === "action" ? popupPermissionLimit(projectPath, browser) : null;
-      if (limit) addWarning(parsed, limit);
-
       return actFrameJson(parsed);
     }
   } catch {
@@ -1932,7 +1929,7 @@ export async function handler(args: OpenArgs): Promise<string> {
 
   if (args.close === true) return closeOpenedTab(args);
 
-  const opened = await withActiveTabNote(await openOnce(args), args);
+  const opened = withPopupPermissionLimit(await withActiveTabNote(await openOnce(args), args), args);
   const raw = args.surface === "command" ? await withSplitWorkerWarning(opened, args.projectPath, resolveSessionBrowser(args.projectPath, args.browser).browser) : opened;
 
   return observeAsked(args.observe).on ? observeOpened(raw, args, resolveSessionBrowser(args.projectPath, args.browser).browser) : raw;
@@ -1963,6 +1960,25 @@ async function closeOpenedTab(args: OpenArgs): Promise<string> {
 }
 
 const EXTENSION_SCHEME = /^(chrome|moz|safari-web)-extension:\/\//i;
+
+/* @invariant ONE POPUP PERMISSION LIMIT PER FIREFOX POPUP ANSWER (ledger 1844).
+ * The engine's popup open, its could-not-confirm answer and the tab copy
+ * all end here, so the 1840 sentence is added once where the answer is
+ * finished, and never when the answer already carries it. */
+function withPopupPermissionLimit(raw: string, args: OpenArgs): string {
+  if ((args.surface !== "popup" && args.surface !== "action") || args.url || args.menuItemId) return raw;
+
+  const frame = parseFrameObject(raw);
+  if (frame?.ok !== true) return raw;
+
+  const limit = popupPermissionLimit(args.projectPath, resolveSessionBrowser(args.projectPath, args.browser).browser);
+  if (!limit) return raw;
+  if ([...(Array.isArray(frame.warnings) ? frame.warnings : []), frame.hint].some((text) => typeof text === "string" && text.includes(limit))) return raw;
+
+  addWarning(frame, limit);
+
+  return actFrameJson(frame);
+}
 
 async function withActiveTabNote(raw: string, args: OpenArgs): Promise<string> {
   const frame = parseFrameObject(raw);

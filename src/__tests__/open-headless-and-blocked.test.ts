@@ -14,6 +14,7 @@ import type * as ActModule from "../lib/act";
 import type * as BridgeTabsModule from "../lib/bridge-tabs";
 import type * as CdpPortModule from "../lib/cdp-port";
 import type * as CdpExtensionPageModule from "../lib/cdp-extension-page";
+import type * as RdpModule from "../lib/rdp";
 
 let quickSleeps = false;
 const sleeps: number[] = [];
@@ -60,6 +61,13 @@ vi.mock("../lib/bridge-tabs", async (importOriginal) => {
       return envelope({ ok: true, command: "extension_open", status: "navigated", value: { url, created: true } });
     },
   };
+});
+
+let rdpTabs: RdpModule.RdpTab[] | null = null;
+vi.mock("../lib/rdp", async (importOriginal) => {
+  const actual = await importOriginal<typeof RdpModule>();
+
+  return { ...actual, rdpListTabs: async (port: number) => rdpTabs ?? actual.rdpListTabs(port) };
 });
 
 vi.mock("../lib/cdp-port", async (importOriginal) => {
@@ -412,6 +420,37 @@ describe("extension_open falls back to the tab route on any window refusal, howe
 
     for (const call of [{ surface: "popup" }, { surface: "popup", toolbarClick: true }]) {
       expect(JSON.stringify(JSON.parse(await open.handler({ projectPath: plain.dir, browser: "firefox", ...call }))), JSON.stringify(call)).not.toContain("user input handler");
+    }
+  });
+
+  it("1844: names the person's click once on a Firefox popup the engine opened but could not confirm, and on an asTab copy", async () => {
+    const asks = project("firefox");
+    const plain = project("firefox");
+    const built = path.join(asks.dir, "dist", "firefox", "manifest.json");
+    fs.writeFileSync(built, JSON.stringify({ ...JSON.parse(fs.readFileSync(built, "utf8")), optional_permissions: ["https://*/*"] }));
+
+    for (const dir of [asks.dir, plain.dir]) {
+      const ready = path.join(dir, "dist", "extension-js", "firefox", "ready.json");
+      fs.writeFileSync(ready, JSON.stringify({ ...JSON.parse(fs.readFileSync(ready, "utf8")), rdpPort: 6000 }));
+    }
+
+    const once = (warnings: string[]) => warnings.filter((w) => w.includes("user input handler")).length;
+    rdpTabs = [{ actor: "tab1", url: "https://example.com/", title: "Example" }];
+
+    try {
+      const opened = JSON.parse(await open.handler({ projectPath: asks.dir, browser: "firefox", surface: "popup" }));
+      const copy = JSON.parse(await open.handler({ projectPath: asks.dir, browser: "firefox", surface: "popup", asTab: true }));
+      const none = JSON.parse(await open.handler({ projectPath: plain.dir, browser: "firefox", surface: "popup" }));
+
+      expect(opened.value.confirmed).toBe(false);
+      expect(opened.warnings.join(" ")).toContain("no tab shows action/index.html on the debugger (RDP) tab list");
+      expect(once(opened.warnings)).toBe(1);
+      expect(copy.value.renderedAsTab.surface).toBe("popup");
+      expect(once(copy.warnings)).toBe(1);
+      expect(none.value.confirmed).toBe(false);
+      expect(JSON.stringify(none)).not.toContain("user input handler");
+    } finally {
+      rdpTabs = null;
     }
   });
 
