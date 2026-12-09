@@ -402,6 +402,7 @@ describe("1826: a frame in an ordinary page is cut out of a whole capture of tha
   const FRAME = { id: "FRAME", type: "iframe", url: "https://example.org/", parentId: PAGE.id };
   const [GOLD, BLUE, WHITE, DARK] = [[250, 200, 0], [0, 120, 255], [255, 255, 255], [24, 24, 24]];
   const VIEW = { width: 600, height: 400 };
+  let view = VIEW;
 
   function pixelAt(file: string, x: number, y: number): number[] {
     const image = decodeRgb(fs.readFileSync(file))!;
@@ -416,23 +417,24 @@ describe("1826: a frame in an ordinary page is cut out of a whole capture of tha
     for (let i = 0; i < (rgb.length / 3); i++) {
       const [x, y] = [left + (i % (width * 2)) / 2, top + Math.floor(i / (width * 2)) / 2];
       const inFrame = x >= bx && y >= by && x < bx + bw && y < by + bh;
-      rgb.set(x < 0 || y < 0 || x >= VIEW.width || y >= VIEW.height ? DARK : !inFrame ? WHITE : x < bx + 1 || y < by + 1 ? GOLD : BLUE, i * 3);
+      rgb.set(x < 0 || y < 0 || x >= view.width || y >= view.height ? DARK : !inFrame ? WHITE : x < bx + 1 || y < by + 1 ? GOLD : BLUE, i * 3);
     }
 
     return encodeRgb(width * 2, height * 2, rgb);
   }
 
-  async function frameIn(box: number[], scrollY: number): Promise<{ shot: Record<string, any>; clips: unknown[] }> {
+  async function frameIn(box: number[], scrollY: number, page: { view?: typeof VIEW } = {}): Promise<{ shot: Record<string, any>; clips: unknown[] }> {
+    view = page.view ?? VIEW;
     chrome = await startFakeChrome([PAGE, FRAME], (command) => {
       const [x, y, w, h] = box as [number, number, number, number];
-      if (command.method === "Runtime.evaluate") return { result: { type: "object", value: command.params.expression === "devicePixelRatio" ? 2 : [VIEW.width, VIEW.height] } };
+      if (command.method === "Runtime.evaluate") return { result: { type: "object", value: command.params.expression === "devicePixelRatio" ? 2 : [view.width, view.height] } };
       if (command.method === "DOM.getFrameOwner") return { backendNodeId: 33 };
       if (command.method === "DOM.getBoxModel") return { model: { content: [x, y, x + w, y, x + w, y + h, x, y + h] } };
       if (command.method !== "Page.captureScreenshot") return undefined;
 
       const clip = command.params.clip as { x: number; y: number; width: number; height: number } | undefined;
 
-      return { data: (clip ? paint(box, clip.x, clip.y - scrollY, clip.width, clip.height) : paint(box, 0, 0, VIEW.width, VIEW.height)).toString("base64") };
+      return { data: (clip ? paint(box, clip.x, clip.y - scrollY, clip.width, clip.height) : paint(box, 0, 0, view.width, view.height)).toString("base64") };
     });
 
     vi.stubGlobal("fetch", onlyFakeChromeFetch(() => chrome!.port));
@@ -452,6 +454,13 @@ describe("1826: a frame in an ordinary page is cut out of a whole capture of tha
     expect(shot).toMatchObject({ ok: true, status: "captured", value: { width: 400, height: 300, capture: { pageTargetId: PAGE.id, steps: [{ step: "capture", outcome: "captured" }] } } });
     expect(shot.value.capture.clip).toEqual({ x: 150, y: 100, width: 200, height: 150, scale: 2, whole: { width: 1200, height: 800 }, at: { x: 300, y: 200 }, image: { width: 400, height: 300 } });
     expect(shot.warnings.join(" ")).not.toMatch(/reaches past|clamped/);
+  });
+
+  it("1832: cuts a frame at a fractional y to its own 800 x 600 pixels, with no row of the holder's border", async () => {
+    const { shot } = await frameIn([400, 420.75, 400, 300], 0, { view: { width: 1200, height: 762 } });
+
+    expect(shot.value.capture.clip).toMatchObject({ y: 420.75, height: 300, scale: 2, at: { x: 800, y: 842 }, image: { width: 800, height: 600 } });
+    expect([pixelAt(shot.value.path, 3, 0), pixelAt(shot.value.path, 3, 2)]).toEqual([GOLD, BLUE]);
   });
 
   it("clamps a frame partly below the viewport, marks it partial and names the scroll that centers it", async () => {

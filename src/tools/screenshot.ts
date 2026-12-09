@@ -448,8 +448,6 @@ function inDips(box: Clip, zoom: number): Clip {
   return { x: box.x * zoom, y: box.y * zoom, width: box.width * zoom, height: box.height * zoom, scale: 1 };
 }
 
-const EDGE_SLACK = 0.01;
-
 type PanelCut = { png: Buffer; clip: CaptureClip; blank: boolean } | { why: string; view?: CssViewport };
 
 const PANEL_WORDS = { holder: "The DevTools window", part: "panel" };
@@ -464,7 +462,8 @@ function cutPanel(png: Buffer, box: Clip, held: HolderRead, zoom: number | null,
   if (!scale) return { why: `${words.holder} did not say its size, so the ${words.part}'s box could not be scaled to its picture` };
 
   const dips = inDips(box, toDips);
-  const edges = [Math.floor(dips.x * scale + EDGE_SLACK), Math.floor(dips.y * scale + EDGE_SLACK), Math.ceil((dips.x + dips.width) * scale - EDGE_SLACK), Math.ceil((dips.y + dips.height) * scale - EDGE_SLACK)];
+  const [startX, startY] = [Math.round(dips.x * scale), Math.round(dips.y * scale)];
+  const edges = [startX, startY, startX + Math.round(dips.width * scale), startY + Math.round(dips.height * scale)];
   const [left, top, right, bottom] = edges.map((n, i) => Math.min(Math.max(n, 0), i % 2 ? image.height : image.width)) as [number, number, number, number];
   if (right <= left || bottom <= top) return { why: `The ${words.part}'s box lies outside the picture of ${words.holder}`, view: { width: image.width / scale / toDips, height: image.height / scale / toDips } };
 
@@ -565,7 +564,12 @@ function frameOutOfView(url: string, pageId: string, box: Clip, view: CssViewpor
  * captured as shown, which is also viewport-relative, and the box is cut out
  * at the picture's pixels per CSS pixel: its width over innerWidth, read
  * before the capture on its own connection, as both include the scrollbars;
- * else over cssVisualViewport.clientWidth; else devicePixelRatio. A box
+ * else over cssVisualViewport.clientWidth; else devicePixelRatio. The cut
+ * starts at the box's start times that scale, rounded to the nearest pixel,
+ * and is its size times that scale, rounded the same way (ledger 1832): a
+ * frame's own layer is snapped to whole device pixels, so a 400 x 300 frame
+ * at y 420.75 and scale 2 is 800 x 600, where an outward rounding cut 601
+ * rows, the first a row of the holder's border. A box
  * partly outside the viewport is clamped and answered with
  * value.capture.clip.partial and a warning; a box wholly outside it is
  * refused as frame-out-of-view with the scroll that centers it, since this
@@ -628,9 +632,10 @@ async function capturePageFrame(port: number, url: string, frameId: string, page
  * end's width in DIPs (cssVisualViewport.clientWidth times that zoom, from
  * the same Page.getLayoutMetrics answer as the zoom, so both describe one
  * layout), never assumed; devicePixelRatio over the zoom is used only when
- * that width did not answer. The cut's edges round outward to whole pixels
- * (the start down, the end up, past a hundredth of a pixel of slack) and
- * are clamped to the picture; a rectangle that reached more than a pixel
+ * that width did not answer. The cut starts at the nearest whole pixel and
+ * is the box's size times that scale, rounded to the nearest pixel (ledger
+ * 1832, the rule capturePageFrame states; the panels of 1819 and 1823 cut the
+ * same under it), and is clamped to the picture; a rectangle that reached more than a pixel
  * past the picture is answered with value.capture.clip.partial and a
  * warning, never as a plain capture. With no box, no size, or a picture
  * that cannot be decoded, the whole DevTools window is answered with a

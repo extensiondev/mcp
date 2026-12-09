@@ -491,7 +491,7 @@ describe("1819, 1823: a DevTools panel is cut out of a whole capture of the DevT
     ["undocked at 110 percent", { ...zoomed, box: zoomedBox, zoom: 1.1 }, { x: 0, y: 29.7, width: 640, height: 522.3, scale: 2, zoom: 1.1, at: { x: 0, y: 59 }, image: { width: 1280, height: 1045 } }],
     ["at 110 percent with no zoom answered", { ...zoomed, box: zoomedBox }, { x: 0, y: 27, width: 581.82, height: 474.82, scale: 2.2, at: { x: 0, y: 59 }, image: { width: 1280, height: 1045 } }],
     ["docked right", { box: [646, 27, 554, 735], css: [1200, 762], ratio: 2, png: windowPng(2400, 1524, { x: 1292, y: 54 }) }, { x: 646, y: 27, width: 554, height: 735, scale: 2, at: { x: 1292, y: 54 }, image: { width: 1108, height: 1470 } }],
-  ])("%s: cuts the box times the picture's pixels per DIP, edges rounded outward", async (_, at, clip) => {
+  ])("%s: cuts the box times the picture's pixels per DIP, snapped to the nearest pixel", async (_, at, clip) => {
     const shot = await devtoolsPanel(at);
     const { width, height } = clip.image;
 
