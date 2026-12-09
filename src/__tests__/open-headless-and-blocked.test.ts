@@ -454,6 +454,35 @@ describe("extension_open falls back to the tab route on any window refusal, howe
     }
   });
 
+  it("1845: names the toolbar popup behind the engine's alreadyOpen on Firefox, never the tab copy", async () => {
+    const p = project("firefox");
+    const ready = path.join(p.dir, "dist", "extension-js", "firefox", "ready.json");
+    const built = path.join(p.dir, "dist", "firefox", "manifest.json");
+    fs.writeFileSync(ready, JSON.stringify({ ...JSON.parse(fs.readFileSync(ready, "utf8")), rdpPort: 6000 }));
+    fs.writeFileSync(built, JSON.stringify({ ...JSON.parse(fs.readFileSync(built, "utf8")), optional_permissions: ["https://*/*"] }));
+    rdpTabs = [{ actor: "tab3", url: "moz-extension://abc/action/index.html", title: "Copy" }];
+    engineReply = (cli) =>
+      envelope({ ok: true, command: "extension_open", status: "ok", value: cli[1] === "action" ? { triggered: "popup", manifestKey: "browser_action", alreadyOpen: true } : { opened: "popup", alreadyOpen: true } });
+
+    vi.useFakeTimers();
+
+    try {
+      for (const surface of ["action", "popup"]) {
+        const result = JSON.parse(await open.handler({ projectPath: p.dir, browser: "firefox", surface }));
+
+        expect(result.value).toMatchObject({ alreadyOpen: true, confirmed: true });
+        expect(result.value.surfaceTarget).toBeUndefined();
+        expect(result.hint).toContain("alreadyOpen is the toolbar popup, not a tab copy of action/index.html");
+        expect(result.hint).toContain("No click was sent and nothing was reopened");
+        expect(result.hint).toContain("context: 'popup'");
+        expect(result.warnings.filter((w: string) => w.includes("user input handler"))).toHaveLength(1);
+      }
+    } finally {
+      vi.useRealTimers();
+      rdpTabs = null;
+    }
+  });
+
   it("quotes the engine's refusal when a Gecko browser gets the Chromium gesture text, with no stale engine story", async () => {
     const p = project("firefox");
     engineReply = () =>

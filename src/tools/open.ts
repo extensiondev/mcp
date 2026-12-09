@@ -2284,6 +2284,9 @@ async function openOnce(args: OpenArgs): Promise<string> {
     return actFrameJson(refusal.frame);
   }
 
+  const alreadyOpen = isGeckoFamily(browser) && (args.surface === "popup" || args.surface === "action") ? geckoPopupAlreadyOpen(raw, args.projectPath, browser) : null;
+  if (alreadyOpen) return noted(alreadyOpen);
+
   if (args.surface === "action" && isGeckoFamily(browser)) return noteReplayWithoutGesture(raw, geckoSidebarAction, clickFailure);
 
   if (!AS_TAB_SURFACES.includes(args.surface)) return noted(raw);
@@ -2316,6 +2319,29 @@ async function openOnce(args: OpenArgs): Promise<string> {
   }
 
   return noted(confirmed);
+}
+
+/* @invariant ALREADY OPEN NAMES THE TOOLBAR POPUP (ledger 1845). The
+ * engine answers alreadyOpen: true only when Firefox refused its openPopup
+ * because a panel shows and the extension's background counts a popup view
+ * of its own, which a tab copy of the popup document is not. The answer says
+ * so, that no click was sent and nothing reopened, and confirms it from that
+ * count, never from a tab at the popup's url. */
+function geckoPopupAlreadyOpen(raw: string, projectPath: string, browser: string): string | null {
+  const frame = parseFrameObject(raw);
+  if (frame?.ok !== true || frame.value?.alreadyOpen !== true) return null;
+
+  const doc = surfaceDocument(projectPath, browser, "popup") ?? "the popup's document";
+  const hint = typeof frame.hint === "string" && frame.hint ? ` ${frame.hint}` : "";
+
+  patchValue(frame, {
+    confirmed: true,
+    confirmation: "Firefox refused openPopup because a panel shows, and the extension's background counts a toolbar popup of its own open",
+  });
+
+  frame.hint = `alreadyOpen is the toolbar popup, not a tab copy of ${doc}; no target id is known for it. No click was sent and nothing was reopened. Read it with extension_dom_snapshot context: 'popup'.${hint}`;
+
+  return actFrameJson(frame);
 }
 
 async function engineOpenClicks(projectPath: string): Promise<boolean> {
