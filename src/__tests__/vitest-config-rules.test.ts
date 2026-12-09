@@ -2,13 +2,16 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
 import config from "../../vitest.config";
+import { credentialsPath } from "../lib/credentials";
 import { NETWORK_REFUSAL, drainRefusedCalls } from "./setup-network-guard";
+import { STORE_REFUSAL, drainStoreTouches, guardStoreFolder, guardedStoreFolders } from "./fixtures/login-store-guard";
 
 type AliasEntry = { find: RegExp | string; replacement: string };
 
@@ -94,6 +97,47 @@ describe("no test reaches a real host, and one that tries fails by name", () => 
     } finally {
       server.closeAllConnections();
       server.close();
+    }
+  });
+});
+
+describe("no test reads or writes the login store of the person running it (ledger 1905)", () => {
+  it("is installed by the setup file before it redirects the store or loads any module that reads it", () => {
+    const setup = fs.readFileSync(fileURLToPath(new URL("./setup-session-dir.ts", import.meta.url)), "utf8");
+
+    expect((config as { test?: { setupFiles?: string[] } }).test?.setupFiles?.[0]).toBe("src/__tests__/setup-session-dir.ts");
+    expect(setup.indexOf('import "./fixtures/login-store-guard";')).toBeGreaterThan(-1);
+    expect(setup.indexOf('import "./fixtures/login-store-guard";')).toBeLessThan(setup.indexOf('from "../lib/'));
+  });
+
+  it("resolves the store under this run's temp folder and guards the folder it resolves to at home", () => {
+    expect(credentialsPath()).toBe(path.join(process.env.XDG_CONFIG_HOME!, "extension-dev", "auth.json"));
+    expect(path.basename(process.env.XDG_CONFIG_HOME!)).toMatch(/^mcp-test-config-/);
+    expect(path.relative(os.homedir(), credentialsPath())).toMatch(/^\.\./);
+    expect(guardedStoreFolders()).toContain(path.join(os.homedir(), ".config", "extension-dev"));
+    expect(guardedStoreFolders().some((dir) => credentialsPath().startsWith(dir))).toBe(false);
+  });
+
+  it("refuses a read, a write, a rename, a folder and an open under a guarded folder, and remembers each", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "guarded-store-"));
+    const file = path.join(dir, "auth.json");
+    fs.writeFileSync(file, "{}");
+    const release = guardStoreFolder(dir);
+
+    try {
+      expect(() => fs.readFileSync(file, "utf8")).toThrow(STORE_REFUSAL);
+      expect(() => fs.existsSync(file)).toThrow(STORE_REFUSAL);
+      expect(() => fs.writeFileSync(file, "x")).toThrow(STORE_REFUSAL);
+      expect(() => fs.renameSync(path.join(os.tmpdir(), "elsewhere.json"), file)).toThrow(STORE_REFUSAL);
+      expect(() => fs.mkdirSync(dir, { recursive: true })).toThrow(STORE_REFUSAL);
+      expect(() => fs.openSync(file, "w")).toThrow(STORE_REFUSAL);
+      await expect(fs.promises.writeFile(file, "x")).rejects.toThrow(STORE_REFUSAL);
+      expect(typeof fs.realpathSync.native).toBe("function");
+      expect(drainStoreTouches()).toHaveLength(7);
+    } finally {
+      release();
+      expect(fs.readFileSync(file, "utf8")).toBe("{}");
+      fs.rmSync(dir, { recursive: true, force: true });
     }
   });
 });

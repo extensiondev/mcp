@@ -4,6 +4,8 @@ import path from "node:path";
 
 import { beforeEach } from "vitest";
 
+import "./fixtures/login-store-guard";
+
 import { outcomeClock } from "../lib/act-outcome";
 import { installLocalKernelHooks } from "../lib/local-kernel-hooks";
 import { safariEnableProbes } from "../lib/safari-enable-probes";
@@ -18,6 +20,11 @@ process.env.EXTENSION_DEV_NO_TELEMETRY = "1";
 process.env.npm_config_cache = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-test-npm-cache-"));
 
 if (process.platform !== "win32") process.env.XDG_CONFIG_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-test-config-"));
+else {
+  const appData = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-test-appdata-"));
+  process.env.APPDATA = appData;
+  process.env.LOCALAPPDATA = appData;
+}
 
 installLocalKernelHooks();
 

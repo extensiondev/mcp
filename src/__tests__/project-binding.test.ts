@@ -285,8 +285,11 @@ describe("ledger 940: an expired login is no choice", () => {
     });
   }
 
-  it("lists only the live logins in the refusal and says the expired one is not a choice", async () => {
-    stored([{ slug: "widget", expired: true }, { slug: "rebeccat" }, { slug: "leon" }], "leon");
+  it.each([
+    { expired: ["widget"], said: "1 expired login is not a choice" },
+    { expired: ["widget", "action-preact", "pii-shield"], said: "3 expired logins are not choices" },
+  ])("lists only the live logins in the refusal and counts $expired.length expired without naming one (ledger 1905)", async ({ expired, said }) => {
+    stored([...expired.map((slug) => ({ slug, expired: true })), { slug: "rebeccat" }, { slug: "leon" }], "leon");
 
     const out = await call("extension_builds", { limit: 3, api: API });
 
@@ -294,7 +297,8 @@ describe("ledger 940: an expired login is no choice", () => {
     expect(out.error.message).toContain("holds 2 logins for this server (cezaraugusto/rebeccat, cezaraugusto/leon)");
     expect(out.value.logins).toEqual(["cezaraugusto/rebeccat", "cezaraugusto/leon"]);
     expect(out.hint).toContain("Pass project: one of 'cezaraugusto/rebeccat', 'cezaraugusto/leon'");
-    expect(out.hint).toContain("'cezaraugusto/widget' is stored too but has expired, so it is not a choice");
+    expect(out.hint).toContain(`${said}; extension_auth_login (action: login, project: '<workspace>/<project>') signs in again to the one the person names.`);
+    for (const slug of expired) expect(out.hint).not.toContain(slug);
     expect(lane.sentAnything()).toBe(false);
   });
 

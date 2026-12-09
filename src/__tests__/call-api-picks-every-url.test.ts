@@ -61,6 +61,7 @@ async function laneClosed(api: string | undefined, message = OPEN_LANE_MESSAGE) 
 beforeEach(() => {
   for (const key of ENV_KEYS) saved[key] = process.env[key];
   for (const key of ENV_KEYS) delete process.env[key];
+  process.env.XDG_CONFIG_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "extdev-call-api-config-"));
 });
 
 afterEach(() => {
