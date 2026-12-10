@@ -2577,7 +2577,7 @@
       "name": "extension_shares_manage",
       "tier": "platform",
       "group": "platform",
-      "description": "Create or extend an emulator preview link, or revoke a preview or build link; extension_shares_read lists them, extension_publish and extension_preview_web make them. A revoke is permanent. Hosted creates, extends and revokes may need approval (extension_approvals_request).",
+      "description": "Create or extend an emulator preview link, or revoke a preview or build link; extension_shares_read lists them, extension_publish and extension_preview_web make them. Hosted creates, extends and revokes may need approval (extension_approvals_request).",
       "gate": "the server started with --features=local,platform, and a login; a revoke waits for a workspace member's approval",
       "samplePrompt": "Revoke the oldest link I shared",
       "readOnly": false,
@@ -2610,7 +2610,7 @@
           "type": "\"create\" | \"extend\" | \"revoke\"",
           "required": false,
           "default": "create",
-          "description": "create: share a build; revoke: one share, for good."
+          "description": "create: share a build; extend: add days; revoke: for good."
         },
         {
           "name": "buildId",

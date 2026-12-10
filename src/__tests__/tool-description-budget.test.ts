@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { tools } from "../index";
 import { listedTools } from "../lib/tool-dispatch";
 import { DEFAULT_SERVER_OPTIONS, FEATURE_GROUPS, TOOL_POLICY, TOOL_TITLES, toolTitle } from "../lib/tool-policy";
-import { TOOL_RENAMES } from "../lib/tool-twins";
+import { TOOL_RENAMES, TOOL_TWINS } from "../lib/tool-twins";
 
 /* @invariant A DESCRIPTION ONLY GETS SHORTER. The reference study of
  * 2026-10-20 found 29 tools carrying 47,938 characters of description, with
@@ -170,6 +170,13 @@ describe("every tool carries a title a consent prompt can show", () => {
     expect(toolTitle("extension_storage")).toMatch(/write/);
     expect(toolTitle("extension_browsers")).toMatch(/Install/);
     expect(TOOL_POLICY.extension_submit_check!.annotations.readOnlyHint).toBe(false);
+  });
+
+  it("1942: titles extension_shares_manage by every act it takes, never by create and revoke alone", () => {
+    const { actions } = TOOL_TWINS.find((twin) => twin.name === "extension_shares_manage")!;
+
+    expect(actions).toEqual(["create", "extend", "revoke"]);
+    expect(toolTitle("extension_shares_manage")).toBe("Manage share links");
   });
 
   it("1108: splits every tool that read and wrote into a read-only twin and a write twin, and lists the old name nowhere", () => {

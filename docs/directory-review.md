@@ -57,7 +57,7 @@ RO = `readOnlyHint`, D = `destructiveHint`, I = `idempotentHint`, OW = `openWorl
 | `extension_approvals_revoke` | release | 26 | Revoke an approval | false | true | false | true | No: `revoke` alone | None |
 | `extension_workspace_configure` | release | 29 | Configure a project | false | true | false | true | No: `set-visibility`, `configure-project`, `set-environment` all write | None |
 | `extension_shares_read` | release | 21 | List share links | true | false | true | false | No: `list` alone | None |
-| `extension_shares_manage` | release | 23 | Create or revoke share links | false | true | false | true | No: `create` and `revoke` both write | None |
+| `extension_shares_manage` | release | 23 | Manage share links | false | true | false | true | No: `create`, `extend` and `revoke` all write | None |
 | `extension_submission_read` | release | 25 | Read a store submission | true | false | true | false | No: `preflight` and `status`, both reads | None |
 | `extension_submit` | release | 16 | Submit to the stores | false | true | false | true | No: `submit`, `sync-listing`, `cancel`, `rollout`, `release`, `publish`, `review`, `configure-store`, `connect`, `first-submission`, `mint-signing` all write | None; a spent allowance or a plan boundary (`MACOS_RUNNER_NOT_INCLUDED`, `MACOS_NOTARIZATION_NOT_INCLUDED`) answers what the plan does not include and the billing page, never a price or an upgrade link (open item 2) |
 | `extension_publish` | release | 17 | Publish a build link | false | false | false | true | No: `publish` alone | None; the answer counts the share link against the workspace's monthly tally |

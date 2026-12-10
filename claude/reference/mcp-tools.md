@@ -581,14 +581,14 @@ Take a .png of one surface, page or targetId in a live session, opening a closed
 
 ## extension_shares_manage
 
-Create or extend an emulator preview link, or revoke a preview or build link; extension_shares_read lists them, extension_publish and extension_preview_web make them. A revoke is permanent. Hosted creates, extends and revokes may need approval (extension_approvals_request).
+Create or extend an emulator preview link, or revoke a preview or build link; extension_shares_read lists them, extension_publish and extension_preview_web make them. Hosted creates, extends and revokes may need approval (extension_approvals_request).
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
 | `kind` | "build-link" \| "preview" \| "both" | no | `"both"` | revoke: build-link (extension_publish), preview (emulator) or both. |
 | `tokenId` | string | no |  | revoke: a build link's tokenId. |
-| `action` | "create" \| "extend" \| "revoke" | no | `"create"` | create: share a build; revoke: one share, for good. |
+| `action` | "create" \| "extend" \| "revoke" | no | `"create"` | create: share a build; extend: add days; revoke: for good. |
 | `buildId` | string | no |  | create: build commit sha. |
 | `browser` | string | no |  | create: browser (default chrome). |
 | `artifactId` | string | no |  | The share's gen_... id. |
