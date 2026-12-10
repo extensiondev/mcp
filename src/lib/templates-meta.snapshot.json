@@ -4,7 +4,7 @@
     "repo": "extension-js/templates",
     "commit": "e3711b49a4eae5b43a8a8b87ed339c38d13d446d"
   },
-  "generatedAt": "2026-12-09T20:52:11.062Z",
+  "generatedAt": "2026-12-09T21:39:17.029Z",
   "workspace": "extension-dev",
   "templates": [
     {
@@ -89,12 +89,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "action",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/action/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/action/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/action/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/action/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "74a49aba6992ad12eacb2f53f1127047b56f6496a1a8c943e021f201422f4e58",
+          "size": 45468
+        },
+        "edge": {
+          "sha256": "74a49aba6992ad12eacb2f53f1127047b56f6496a1a8c943e021f201422f4e58",
+          "size": 45468
+        },
+        "firefox": {
+          "sha256": "04685dc36c22cac73a60866ad156a63a7d8da6abce0a662733b4ba96d13197cc",
+          "size": 45477
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1873708,
+              "sha256": "ddb8ee31a29e153e4867ae599f4f83050310920751eb836ef72d178f11365ddf"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3732076,
+              "sha256": "16a7c7069091732277176cb2fbbe87a8ae687c436d24c1884c43fa88c42ddd6c"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1873443,
+              "sha256": "f52aab0a03f7a0e8638d17fd484e4d96f47a5c0a06acf5572f2d56d15d711dc4"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3731776,
+              "sha256": "379a04b79055ea4197e20b29dec01120c02cb6d7202351a4f5dd29044ca90fd8"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1873594,
+              "sha256": "942827d6c90dbf6ad1b008061ff159d93c2c64b215d8dd3bc9729800aa54188b"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3730330,
+              "sha256": "2049f3014881c394e8e3210e7a62af498224cfa405257142065ce86a102ec421"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "action-locales",
@@ -181,12 +250,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "action-locales",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/action-locales/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/action-locales/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/action-locales/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/action-locales/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "d2fea61e586b2a74646f6e057bb8ecf8b3f07aaa7e66af44bdb4b14c7831613d",
+          "size": 46630
+        },
+        "edge": {
+          "sha256": "d2fea61e586b2a74646f6e057bb8ecf8b3f07aaa7e66af44bdb4b14c7831613d",
+          "size": 46630
+        },
+        "firefox": {
+          "sha256": "e38519d115fe0a5bc9d7d38ded304a6743cd6b394500d12d834e26ac692ddf1b",
+          "size": 46646
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1874564,
+              "sha256": "3163009e32eb8f6ead2bd9492b76a026496a49b47245d52015ff6f22e97a5a5f"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3733374,
+              "sha256": "fde049a7f225a4c6c616deeeb5d7235cc051fd74f9e1a912033dd8a4de5da881"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1874301,
+              "sha256": "02d2698c6df9535fac1242904be2a23ba0488fa1bf08191805ca27c6d9fe1961"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3733074,
+              "sha256": "5929f31277df20d040598f4f8fad637185e3af63fde086f2ff6860606f27d6e7"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1874494,
+              "sha256": "9ee4f3a9f4e2a3b422c5e576db82a0968acb08e691a94f2adbadd071fc187f51"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3731244,
+              "sha256": "0235f525393184336079fb11cff886cd56b78f8c7c090aee23e85b53998e05f3"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "action-preact",
@@ -382,11 +520,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "action-react",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/action-react/",
         "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/action-react/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/action-react/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/action-react/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "67c985a287c136f8313d77786fc47c871b2331142389519e61e476023273ead2",
+          "size": 80365
+        },
+        "edge": {
+          "sha256": "67c985a287c136f8313d77786fc47c871b2331142389519e61e476023273ead2",
+          "size": 80365
+        },
+        "firefox": {
+          "sha256": "254c89f0008441f93ab2db46f178299e0d019950c95e05944eff4a892fc5aa34",
+          "size": 80426
+        }
       }
     },
     {
@@ -726,12 +883,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "ai-chatgpt",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/ai-chatgpt/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/ai-chatgpt/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ai-chatgpt/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ai-chatgpt/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "2f282b0416bdc8dfb34f3a06087dd86f91bae4c1660d845eadabf794d5277ff6",
+          "size": 164112
+        },
+        "edge": {
+          "sha256": "74ff636e9ef57c6b785e75ec1450480bb3bbd70aaca6e3ee8b308d1cb1f386dc",
+          "size": 164983
+        },
+        "firefox": {
+          "sha256": "df625df28758a6c57202c8ceccb05bcae0febae473fcb3df26a89c08439fb9c1",
+          "size": 164793
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1992544,
+              "sha256": "55a601b8edbc7c1e9dbe5b965094a9d13e02f34dd0903ac67e6e3b9c35ccff71"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3852685,
+              "sha256": "02bf03d60eb7317f76fc863fb64321091bdede38c7d9ced1b94914d1193bf1b1"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1993062,
+              "sha256": "bbf40312d6441e2500f920064433da8a1f9df0e311a1212f79c4a90798641631"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3853228,
+              "sha256": "c6504aa79d0668e5227e4eb5be6958d27ceee7aaa1b817b225ac3481248666ba"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1993115,
+              "sha256": "848d5466ec71e9915640a8a86d33568a195fa83851620e0daf50e1fd5756ce13"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3851014,
+              "sha256": "56384f2f97e76b558d7d53fea91804e1bfc3ab8046bf12ecf7a11919e58fd4da"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "ai-claude",
@@ -848,12 +1074,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "ai-claude",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/ai-claude/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/ai-claude/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ai-claude/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ai-claude/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "a1aabda3f12cf967bdfafe2b7d7eec262cd04ce05542eb65555f20f6d0d81a33",
+          "size": 190508
+        },
+        "edge": {
+          "sha256": "c8677c07180bc1ed7075b4517418f6ad362a466d144bc9fd2176ec1bdc94f28c",
+          "size": 191281
+        },
+        "firefox": {
+          "sha256": "25d1272fdce1a9296ed2c3fbb28f12aae3e7ab03d4e0b3e176fbc97a5c284e57",
+          "size": 191136
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 2026931,
+              "sha256": "fd09aa79324e3e3bf839ee037160ac930eb56c8f9a3360efc48e8e3b18ea08b7"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3879359,
+              "sha256": "20344ec201277bbeb8ea9fb2cfa978d610f16b72405515cfaf57248f26d88941"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 2027392,
+              "sha256": "a2cf38fba6c6f4f5796de3cce276656888f6f30218a397f2ada6d8f04a794e30"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3879884,
+              "sha256": "0070864950ddd5f28a312b7b5ebbb53a139c4769248f4b3b7abc35f8a7b94c33"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 2027389,
+              "sha256": "7e70399bddb43048727cd8b779c772844f988effe777d90996959ad8c30ebe95"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3877935,
+              "sha256": "570909ce255f19550333accedc0a95af75cbd9bde4e34fdc49bc934bb9fda932"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "ai-gemini",
@@ -970,12 +1265,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "ai-gemini",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/ai-gemini/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/ai-gemini/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ai-gemini/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ai-gemini/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "1d3eb95e9ba8932fced3d646a93e7c7d8bb4979e27abc15a5a0f995301ac68a9",
+          "size": 272359
+        },
+        "edge": {
+          "sha256": "b8e7ec1d6063eeeac756da4853f523e2d097da96bc90eea39f85f0d1d8deb35a",
+          "size": 273199
+        },
+        "firefox": {
+          "sha256": "5efff587a1e96dba9b94a104399db443420e71131ada5a0658cce146c754d54b",
+          "size": 273006
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 2110517,
+              "sha256": "88c1d1d2c49e99b6a6fef63ed7e1ea15b9105b85b935406bf84d0615be62fc0e"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3960731,
+              "sha256": "591d8c1f122af10443a376cb36f00b53e54b9a67be08258eb78f4cb9b150137e"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 2111063,
+              "sha256": "758de88ad4c8b3015158bcf5bd9b8be886d62e7399e6a44dd34d5bd0354e6277"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3961316,
+              "sha256": "cacd08b3097966405e17b602b94cdd22f01941d18a6a872ef73eef76e4c4850c"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 2111047,
+              "sha256": "5c63dd74be50ba8aa9b49fd1e962b529581425b4472ca9349e05a8db898b5f0c"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3958874,
+              "sha256": "e351fb0d0d01ce4fb849413631363e50a6c524ca72f3eb8e292915b96fb3446a"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "ai-perplexity",
@@ -1092,12 +1456,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "ai-perplexity",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/ai-perplexity/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/ai-perplexity/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ai-perplexity/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ai-perplexity/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "76b91e871b165143a04de33cb2c09a7b8eae1c6261c5419ebc930ecdc1e68c6a",
+          "size": 184882
+        },
+        "edge": {
+          "sha256": "b2420a9a8cb8be9b148c91cbf516c350a8976566443e3591065e9a8de3f169c9",
+          "size": 185756
+        },
+        "firefox": {
+          "sha256": "bc7140efe3e96ef9935524795f0cd56eb8a8746b66de477abc5960fea39f234a",
+          "size": 185560
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 2016394,
+              "sha256": "98e8ce145258a042ad1316511985bd7795d13453c94a2fe9093e8fed06b2135b"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3874037,
+              "sha256": "24e24b21150bd7452d834ec182ea1b81c7cb96a2b239badc67ebc6e6c0106908"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 2016858,
+              "sha256": "158be18938364f397a5571a3edd6eef0a83de1e55637ca0ee6024ced34adaacd"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3874590,
+              "sha256": "f2224ba2dad7c823f5e05acc9284fd86016aa061586676e1ca75798c18ba1314"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 2016879,
+              "sha256": "22d8a37996eaa2422d2e17ee57f1d4eb9c5d1e70f29b4e61ada52264f6498871"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3872611,
+              "sha256": "2cab8a839b5fbad6123fd1beed2db5d0d0adc4d9912de359ef511ef84f8760e2"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content",
@@ -1192,12 +1625,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "5b11938df1a38d5437c5e2175606dbf9875ad61953f3ef921dbbed26aa3df397",
+          "size": 51672
+        },
+        "edge": {
+          "sha256": "5b11938df1a38d5437c5e2175606dbf9875ad61953f3ef921dbbed26aa3df397",
+          "size": 51672
+        },
+        "firefox": {
+          "sha256": "86c610fe6b1a77422a79c5c5e99b274af7d37b95fe94eeb550185cfe19a5d480",
+          "size": 51407
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1879983,
+              "sha256": "aeab4fd290149c26050765762074ed16670390daf4717e66a54fe771a6cafe39"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3738653,
+              "sha256": "77de999dab1286ef03cf4c9e0c29bac3317863f4cc6887d06af513285bb0f171"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1879693,
+              "sha256": "39a26057213b1e915c2d6dc78d595395b69f00991d99f78e23617f04ba3bb2e3"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3738350,
+              "sha256": "e96dc888b5e0e8a5a2daf5b8b0c478b2d3b29c708baf88de4123a3aba22653f7"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1879679,
+              "sha256": "4eb6fcc0cb2a3abc3588bace2b39ba9959eabf0061096ebf4c53e07a0c7c4886"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3736447,
+              "sha256": "1039d5208d9cb04e8cfe30aa8ff0b773cf63d38fd566e08ad3a6eae4bc4cb727"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-css-modules",
@@ -1282,12 +1784,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-css-modules",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-css-modules/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-css-modules/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-css-modules/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-css-modules/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "02671b4d30448ed160f97046c713e2cc6a6d615f7fd71e694794bfbeddd8d65f",
+          "size": 37818
+        },
+        "edge": {
+          "sha256": "02671b4d30448ed160f97046c713e2cc6a6d615f7fd71e694794bfbeddd8d65f",
+          "size": 37818
+        },
+        "firefox": {
+          "sha256": "489814223bce2a50c90fb0d5fa3bc062a13c92c9e3ceb9382708bb4a45fd5293",
+          "size": 37876
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1865329,
+              "sha256": "ddbfb052b12d4ffb8ad2d9206c5d310d9ca080e50d7f3da3acdc282275b9cf5c"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3724768,
+              "sha256": "578303ebd9bf5d5491fcb81bbb12f169f0ee051dca7158f531b4a2e236884f62"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1865057,
+              "sha256": "112bd6df661b4e0b715faebfb53e5d8ab4e52a73e9f5ac7a0cd45f3cf0d37ba1"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3724483,
+              "sha256": "c792e266c6d5f5c1e7430fc188e35c0f3fa4d156c44b7809205a32f1b3dc3d66"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1865274,
+              "sha256": "9727fee9589320146653a8427939d067862a1a1d61ea180a81b6b47d0ae9de7d"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3723091,
+              "sha256": "4ec9399df57b6d5e150cf1b727ec38b173298855450afb14dbbbc77889a2cedc"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-custom-font",
@@ -1386,12 +1957,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-custom-font",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-custom-font/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-custom-font/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-custom-font/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-custom-font/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "0a9e85a0a928cda0508c110094a782564f58da32adceb6ac7a800ca5e229d099",
+          "size": 314626
+        },
+        "edge": {
+          "sha256": "0a9e85a0a928cda0508c110094a782564f58da32adceb6ac7a800ca5e229d099",
+          "size": 314626
+        },
+        "firefox": {
+          "sha256": "0265cf0454754774452588470dc4dc298171255b7b1a84d5bcf92f6b58814eea",
+          "size": 314485
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 2142142,
+              "sha256": "374692dca0aa40d19d10a9e2868af71e17ff663b6e7e6a626f5f567d217a3249"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 4003948,
+              "sha256": "adf97170c0b9a20a8a3af27635bd3aaa7a4fa1617a53265c7a0f24507d78ef1d"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 2141881,
+              "sha256": "2e50736d7a6af1d1e3dcb4c2e808e68565aaaa966806d4aaf397ed24f4c6b4a0"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 4003661,
+              "sha256": "39b2a38cebd37c5728bc6c2a17240f6e5ef54bfaaae7d4bb9d8194b747a5663f"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 2142561,
+              "sha256": "037776e122e6b000622880b503d002fcc5f855e5d10dd420a8657c18a9f31fa0"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3999285,
+              "sha256": "f7f401f3be8a2c6282e0307ec43fa258bc3904113ca8bf31ccf719d9e674ca54"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-env",
@@ -1478,12 +2118,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-env",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-env/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-env/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-env/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-env/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "27a2acd48d4431694810adb192f761477babc35b43bfe3d39cf0d2f1404f7f36",
+          "size": 13644
+        },
+        "edge": {
+          "sha256": "60519aadc059b8180a52dfeb493626e3f213a0e4af99ef380228d0f4f3ef25e4",
+          "size": 13642
+        },
+        "firefox": {
+          "sha256": "6729c40096aa4ba6c4255d990f0c5dd4926669de41768c70e1c25225a405437c",
+          "size": 13456
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1840028,
+              "sha256": "08746300e2a6fc4eae8cb56efbfd6bbb89684b93a4a777fcc845bbaca0d511e5"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3700268,
+              "sha256": "a31ab9408c0cb66bc5d884dd8a95c51556454674147c76eb1310414ea27d4d06"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1839737,
+              "sha256": "fe9a10cc2bd7a7a879b993701845b37a9b31f2e7a2886708148cae973eb1d06b"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3699979,
+              "sha256": "62605efc4a0181882ff5cc4bf6b50439962521146f822f73043b16f2caac9544"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1839724,
+              "sha256": "fad916bd4292f3c0daa78701928a26440c9ae42ab7e38e369dbed79bb9681aac"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3698380,
+              "sha256": "5cf2e5aed0fb7fef566d0b9e2a88afb9f9dc3f078bb655b16846ada0a9989c9a"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-less",
@@ -1577,12 +2286,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-less",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-less/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-less/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-less/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-less/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "b901b9d33b3b248949f9866bef582321a93a25caf9e1c47c7c26a423ab61e2e3",
+          "size": 53319
+        },
+        "edge": {
+          "sha256": "b901b9d33b3b248949f9866bef582321a93a25caf9e1c47c7c26a423ab61e2e3",
+          "size": 53319
+        },
+        "firefox": {
+          "sha256": "74ab936d15bba99c6cba5ab8bbe1332fa4fd666ea71e679c48173dd4587112ce",
+          "size": 53060
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1885908,
+              "sha256": "d72bd125601131c1a664950b113a561beee9ba7577601a0a4ad02e40b02623d8"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3740314,
+              "sha256": "9074301ef849d204cddc50334f515f64f82131f9d68beff38b2ae5ae2e9e482d"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1885618,
+              "sha256": "f0a3da804283aac2c6f9792efc7534960133007508c079ba2ce6cc60d16a0a41"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3740017,
+              "sha256": "421aa1af8daba12171ba33512c4e1d66384731894f5d7c3abc9182e9d9cc8aff"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1885622,
+              "sha256": "099c1248c29ed764cde5aa71102b5acc1499ce6cfde536176c7bcfb379275caa"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3738047,
+              "sha256": "fea5c78b0f17c0a18edf4a782665df01bfeb031ee6e71864273e09aab887f9ae"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-less-modules",
@@ -1676,12 +2454,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-less-modules",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-less-modules/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-less-modules/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-less-modules/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-less-modules/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "7c5ef2fd31fa050d625595af027600fb66ec47f262ec1ecfb4253f9713c5c4eb",
+          "size": 53478
+        },
+        "edge": {
+          "sha256": "7c5ef2fd31fa050d625595af027600fb66ec47f262ec1ecfb4253f9713c5c4eb",
+          "size": 53478
+        },
+        "firefox": {
+          "sha256": "bfd2efa7169fee98056f6f19aad1efc75e4b3ac2f98653bcfd65814bb4c69484",
+          "size": 53358
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1886038,
+              "sha256": "1d18c17dc7674dc82839012194af30c955954ee6629f676b863ae9a1ae70333a"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3740494,
+              "sha256": "8e201b28af3d6540568955ddcc62ac45df055eeb766c7753410555c6fe586295"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1885620,
+              "sha256": "3f781982c4864a89cb5d090efdb5fdbfee0ff3d4dab9b24d82096ed76de74786"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3740194,
+              "sha256": "b4b6e90a1661c7c0a95f4fcfa7bcb147e33eb26b1cb2e4fd908a01a263e5ec15"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1885813,
+              "sha256": "afcb8873677bbec186a188402577bce577c8787ff5ca33e8ab94ae2ab3022a37"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3738253,
+              "sha256": "706160bd582251860bb1907a801bb0db6267a58f013bc9491dc8fd9ae0d14521"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-main-world",
@@ -1786,12 +2633,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-main-world",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-main-world/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-main-world/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-main-world/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-main-world/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "d07b99f666308d791d3fdac6882f152e40eab3980e63218f0498d83dae1bc9e0",
+          "size": 53164
+        },
+        "edge": {
+          "sha256": "d07b99f666308d791d3fdac6882f152e40eab3980e63218f0498d83dae1bc9e0",
+          "size": 53164
+        },
+        "firefox": {
+          "sha256": "716cdec7ae29e52f90485dae6682398f3b2b7275af8bc15e71cd9be4605e7eb3",
+          "size": 54343
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1881248,
+              "sha256": "0ad3a51bf1406f7b9c912cae8c5e090e1909aa66cef09c17fe81c6b74e9ad1e5"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3740201,
+              "sha256": "bd2226264e142e26fb4775567bc9adc94bddfdae4e2b385e8684fa10851404ee"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1880949,
+              "sha256": "978dba8a50654b4df4a63f2cc02dbb5b5c75413f094e783925c6eae356a51b8d"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3739912,
+              "sha256": "8278271a9d41ae52ebca5047ba40db0c4946157ed9391697bc07208c39692dad"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1882308,
+              "sha256": "b97e560cb61cb597a4e75bd51bf3b92fcb705c1519bf573ff445879dcd880087"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3739107,
+              "sha256": "c717852cb71cae81c044d09318b7446064d71de9faa0e2574e05faa7acfc761f"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-multi-one-entry",
@@ -1884,12 +2800,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-multi-one-entry",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-multi-one-entry/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-multi-one-entry/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-multi-one-entry/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-multi-one-entry/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "2bea4ff67000dcdbf672b6d54a82b6494623f0419d485fc99dab0a7637ff690d",
+          "size": 48766
+        },
+        "edge": {
+          "sha256": "2bea4ff67000dcdbf672b6d54a82b6494623f0419d485fc99dab0a7637ff690d",
+          "size": 48766
+        },
+        "firefox": {
+          "sha256": "e3bcc2d87cd3253d3900a4089ab0c94fc6cc848094019ab136a897ed9e61ac0c",
+          "size": 48698
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1877361,
+              "sha256": "2d74f1510774453b14d099fcdc45ea1f31699ea145157cbffaddf0c3d301a0f0"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3735569,
+              "sha256": "8905626c3f288f11dbe1bcf9a4287a94b4abfbb06a346984e7351cb607997b4a"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1877106,
+              "sha256": "ab341983c9a43f529ad1b6e390f4918c9c95b68b5270418e8e4b96d250f8f8ba"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3735278,
+              "sha256": "5540bae5d58f6d487ef026fe77d2d8d86f675025ea9b84f121aa2b710cb96066"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1877231,
+              "sha256": "dc2c8d098cbb018af584699e806f1ce271bf86122a40e2648d8939da40ad18b5"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3734010,
+              "sha256": "89b69ecd018564e39ec3f5a3623758136e0773f465234c7a42e85a608f167db2"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-multi-three-entries",
@@ -1982,12 +2967,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-multi-three-entries",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-multi-three-entries/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-multi-three-entries/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-multi-three-entries/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-multi-three-entries/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "09bd5139b4403fdefbbe1f23d86c66703e8b655e52a255610968d0659a81a866",
+          "size": 55203
+        },
+        "edge": {
+          "sha256": "09bd5139b4403fdefbbe1f23d86c66703e8b655e52a255610968d0659a81a866",
+          "size": 55203
+        },
+        "firefox": {
+          "sha256": "1b867c90754348ac261828fa94bb9ec312679644770a64fb70a00adb94ad5602",
+          "size": 54970
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1883658,
+              "sha256": "0cd05de24f246b955543df5d40a3d4e5a5ffce33d5cdf5aeba74fd49e6ed5e57"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3742070,
+              "sha256": "0bfa2298e42c6d99c42c449d31c2302c1c2bc4a494a332bb753f351f2903843e"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1883380,
+              "sha256": "7b13fa4a65c5dd9088a1c535e3f2cf393ac256569f1167cfc04b401ecd96cee2"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3741778,
+              "sha256": "05d940846eae544977038f4fbcd201283b2408be173f4015b2bf549bba623453"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1883104,
+              "sha256": "64efd1314be33151a0232a1ab8bd7c6aab8a6e3b27cab8ea2fffbdfb6205e45a"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3739937,
+              "sha256": "a365f320688c40568e9914fe851dd1e5152a4d8cfe435437ff8ce8239402e56d"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-preact",
@@ -2089,12 +3143,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-preact",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-preact/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-preact/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-preact/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-preact/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "2716df5e44297a74834f572de4e9b928a72b1d3bad522d985a114ec763981bbf",
+          "size": 565313
+        },
+        "edge": {
+          "sha256": "2716df5e44297a74834f572de4e9b928a72b1d3bad522d985a114ec763981bbf",
+          "size": 565313
+        },
+        "firefox": {
+          "sha256": "374ab8130fef7480a25f982dd7be1e1145d4ca614e65ea80084b8f66d5c9b27d",
+          "size": 565093
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 2402497,
+              "sha256": "0a464ff308045505a8ef381e79f19bb133954420ae067f58ae6593147eb0d933"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 4254873,
+              "sha256": "5ebe3e767d901bba0f9002c3f943fd2dd26f345033be24cf21d3f468314e3e32"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 2402212,
+              "sha256": "6c05e11b054040ecc8d8c4480e3f10339f84b5fcad9d919b9c5f294de356f66b"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 4254573,
+              "sha256": "4312baa3021e30e57188452815def29d5fc4d96d0c25c71b0bb15370bfa9fad2"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 2402361,
+              "sha256": "682b26f03fc75d1c70663bc92a93b27920456a5c5defb05b885208c632454998"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 4252179,
+              "sha256": "894645c2590199d8596198a404604a507f58a475675d4535845e3c18aefbbf6e"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-react",
@@ -2197,12 +3320,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-react",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-react/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-react/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-react/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-react/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "93e10f5424946162e95b10e9ee64da7d8d83be86bd29e8bdce625554ef6dd957",
+          "size": 676293
+        },
+        "edge": {
+          "sha256": "93e10f5424946162e95b10e9ee64da7d8d83be86bd29e8bdce625554ef6dd957",
+          "size": 676293
+        },
+        "firefox": {
+          "sha256": "ec691b595423c1638203a61c4aca95760ce60f0e220bd34befdedab724c000f3",
+          "size": 675918
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 2516600,
+              "sha256": "6b22afb276058c097567b5f61424da6e615990927c256912c60aff2c3de58182"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 4367144,
+              "sha256": "1deb9a49433e5d6d7b4e585b4d7f6e7aa0a11cb772b3b9089b3afcf1e2847006"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 2516295,
+              "sha256": "e6b583deb31a84118aaf5abb6135b9e9e2b00b112060ea4b0aec88f6fbc3cb91"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 4366852,
+              "sha256": "d0bee512d2864482387c64c6936954750fa4b6ea6b4fef449dca91c337ab1cdf"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 2516239,
+              "sha256": "da68234e0a2ed8c9f6952b70f7714603331918bc4c69bf8fb739d46794ea4d30"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 4364330,
+              "sha256": "1a81bd6fac7060a8ffdbae24444a599192345ab41b84f60b9d89d0c2c2064a09"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-sass",
@@ -2296,12 +3488,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-sass",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-sass/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-sass/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-sass/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-sass/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "e45f381510316d9192521fa4b828baf09876805ba7d17eef69b6b1c36c41d70a",
+          "size": 36664
+        },
+        "edge": {
+          "sha256": "e45f381510316d9192521fa4b828baf09876805ba7d17eef69b6b1c36c41d70a",
+          "size": 36664
+        },
+        "firefox": {
+          "sha256": "bb69165f9c553b58fcaf3812568e93b502d823c49ee1fea531c3ce7d81153575",
+          "size": 36406
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1871999,
+              "sha256": "a2d27bea47235376f543b94abb7986dc5ae741aa5ced682aabcb400fce064a8b"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3723566,
+              "sha256": "c5dd8d632283e30ca8e47c2050ab48cbb594d04c7ca5d1b01a0fb480f7d6de8e"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1871662,
+              "sha256": "d60eb79b66539487563c7debdc25d1e1daebcde22f8fc5df7238e354321e501d"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3723263,
+              "sha256": "97be72f6f996c6a8627be575f2bfaf28d1d8faa15e33d56f875389b89fbb1a14"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1871670,
+              "sha256": "8fd5645dddc0c63e6ee3dd06477ebd4b6ceed06986619d0b19f023be3f163f20"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3721030,
+              "sha256": "c2adb7891896a39aa45eeaccc9538559e7369f1f81fd5a3faf28962b31383a77"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-sass-modules",
@@ -2398,12 +3659,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-sass-modules",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-sass-modules/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-sass-modules/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-sass-modules/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-sass-modules/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "edbfce87dc6fbf5aab234b0784396f4a984c212e1d338135c1e39734860c5a03",
+          "size": 36840
+        },
+        "edge": {
+          "sha256": "edbfce87dc6fbf5aab234b0784396f4a984c212e1d338135c1e39734860c5a03",
+          "size": 36840
+        },
+        "firefox": {
+          "sha256": "8962bb7aaf531ea4664ed7f6f8e6e6195606673260399982b6535a939a899228",
+          "size": 36721
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1872049,
+              "sha256": "982932268692910f98c579c5cb61d799f1f253a4abd09f6563aad07ebdec6c26"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3723775,
+              "sha256": "0568d6ae12648eb9cc3b5e482dd22272ee2af1d134a367617e386d20677251ac"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1871754,
+              "sha256": "a7c8809f4ffe5fe874d952365ffa03fa9310615958308bc981fed60c190bddae"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3723480,
+              "sha256": "8d5ec1e47fe6dbb403578c4acb8f3fa6a94be9ab4c74f18f3f25240b449d7862"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1871876,
+              "sha256": "be1f707f696a8ee08a0ced8159f6787d5f564fd5d512fc7c21bccc2c0668d11b"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3721268,
+              "sha256": "25080026c4df12aa0c933ea136b6549314bb3fc8b10bf4d3eba4ad3558137313"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-svelte",
@@ -2507,12 +3837,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-svelte",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-svelte/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-svelte/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-svelte/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-svelte/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "0d439746755e0790fbecc3a32dffbbdc6276e4655aac97ce979079d8d40a0dc1",
+          "size": 673008
+        },
+        "edge": {
+          "sha256": "0d439746755e0790fbecc3a32dffbbdc6276e4655aac97ce979079d8d40a0dc1",
+          "size": 673008
+        },
+        "firefox": {
+          "sha256": "2cab348d7c7a08fc7825b398d28b0355515257ed3ce2740f1cb255cdb9e5e004",
+          "size": 672764
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 2509208,
+              "sha256": "263b98f35e1e711851f87472db1bdd2fae26e321640394f42af2d527fef9ceb6"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 4365095,
+              "sha256": "f3aef5e2938d4be4d8a0fe83ec43084ec942866f5a4bc73e80f64117c02edc8d"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 2509001,
+              "sha256": "5fe4ec4e7200e9ee394d58934eb609722e58bc160b10c6a83556f73e20244f5f"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 4364807,
+              "sha256": "0657c0804e2ae6200c60206fdc8e85bac1433faa122943642e11e74918646623"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 2509090,
+              "sha256": "26ebe1072b0be93683ab6b79a51e5c3cf6478978a1abcd3bbc5969de80329d3b"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 4362481,
+              "sha256": "105c83e1446c5a33ceebfa6aedfdb5e6f69068df93f71aecb22b4dae590ee004"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-typescript",
@@ -2608,12 +4007,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-typescript",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-typescript/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-typescript/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-typescript/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-typescript/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "7188e4cff5a37ab23b413af4ef57b4222e3bacec586191cce15fd1c5e6f48d10",
+          "size": 34830
+        },
+        "edge": {
+          "sha256": "7188e4cff5a37ab23b413af4ef57b4222e3bacec586191cce15fd1c5e6f48d10",
+          "size": 34830
+        },
+        "firefox": {
+          "sha256": "02d6d8d609a3cb50df934a7affc10c9b0437add9716ec54dc4281f2b6d7edca4",
+          "size": 34578
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1862504,
+              "sha256": "b5a981c1168cb62043b0af119ae8f467bce3448ed1e2baf33bde9635628f0929"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3721908,
+              "sha256": "d0881bf5d58402c9f2381254e060c1075381e001b323e184123df9aa19d69d67"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1862161,
+              "sha256": "9809c6ed8f19766178686de7dafd84ac209dbf14831798d18b1bf546f9eefd98"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3721603,
+              "sha256": "7c5ffa7626b52169edbd5cf936617bc446931a5868bb1a8ded45e1ccbf321498"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1862146,
+              "sha256": "f871a3c1bb6394bf128782ba2baec5145aa951a15a1a67a1d4e5ded308411cbc"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3719697,
+              "sha256": "87047c5ddc4edfb2cff4035331956dc74314201e3edf58501482b7a14235debc"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "content-vue",
@@ -2717,12 +4185,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "content-vue",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/content-vue/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/content-vue/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/content-vue/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/content-vue/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "5e3bea8ff26afc35955add2d4aa9a75b378b77577a400890f2d9eb35bcbbb489",
+          "size": 543818
+        },
+        "edge": {
+          "sha256": "5e3bea8ff26afc35955add2d4aa9a75b378b77577a400890f2d9eb35bcbbb489",
+          "size": 543818
+        },
+        "firefox": {
+          "sha256": "e3c65e85050b35b6654bf0113ca089b0e974a51dcb5a6c58c111535a7e0dc518",
+          "size": 543592
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 2372584,
+              "sha256": "88c4035e56ff9028c6396698cad0ba7c7bfc5dde52e69583ce2884622abe6f23"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 4233866,
+              "sha256": "f8334155a5619063d343498f28b53ab638093a4bdc2faa63af64110ad066372b"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 2372087,
+              "sha256": "952b653ed743acf1cda80afad9da75af96680f3a4c6b62421f95dc3284044712"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 4233573,
+              "sha256": "88d4ab005b5dd675777de849040ecaad912daa314550dbcb7de350a4942c1798"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 2372260,
+              "sha256": "79052971e5254dc9a7786e4f06410ea79b83fd7e85ab141c0ccea9e2594a82ec"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 4231209,
+              "sha256": "17b196b63944962c3c334bb07a3bb427ea9f42e5299403bf5228a55b0eebedf9"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "devtools",
@@ -2804,12 +4341,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "devtools",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/devtools/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/devtools/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/devtools/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/devtools/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "70c94a555fd5f26d732109f93bf28282e7ea494bcb3290edb1da810b30b4a96a",
+          "size": 46110
+        },
+        "edge": {
+          "sha256": "70c94a555fd5f26d732109f93bf28282e7ea494bcb3290edb1da810b30b4a96a",
+          "size": 46110
+        },
+        "firefox": {
+          "sha256": "813dc6c0c9b27c692c93f066d82fb31277e97b30ab48c647c3535dd4aa3d4f32",
+          "size": 46141
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1874304,
+              "sha256": "e824512525c048a5956645b000c332f5ed929fe4bc1acee15ceb71eb335f51ff"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3732667,
+              "sha256": "cc737504009f81266004d95ebb9ac26a528df762ead18b75653b8a52d09da39c"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1874032,
+              "sha256": "669215c32cf3d029b0e925676c2c288442f726c61a253fb614d56afc4abdac01"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3732384,
+              "sha256": "7ff66eb0e543c2ed87c7b4ff0fcaba25bdda543cf5ed99fe715dfa50f7a74006"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1874195,
+              "sha256": "1944874ade99223f2fdacc7b91422c96cab335b91d6f5f2fd2275050e87a2e79"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3730921,
+              "sha256": "50a6d30460f1b64f1c9d4edc74ec81e174312547f7a57223a68dd093fb5eee8a"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "devtools-preact",
@@ -2894,12 +4500,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "devtools-preact",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/devtools-preact/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/devtools-preact/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/devtools-preact/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/devtools-preact/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "3463f208f9a4a3466f9fe45987c65a88610a5e8aac9d239fdce0f788b4614945",
+          "size": 79469
+        },
+        "edge": {
+          "sha256": "3463f208f9a4a3466f9fe45987c65a88610a5e8aac9d239fdce0f788b4614945",
+          "size": 79469
+        },
+        "firefox": {
+          "sha256": "32caf166209efce62bcfaed3cc591e5e1878938003df801e748c3835bb463212",
+          "size": 79552
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1912772,
+              "sha256": "7ade3985f8227207acf2b9fe8ff1cf5d5fe3ad052b123e844a6e1646db8af195"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3766281,
+              "sha256": "2293504ba37e2341910354f81fa55782e75f095d9a51f720097706e00c232de0"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1912502,
+              "sha256": "82a912bb1c0f6087e9b29d336fd7bed4598db787a57fa2c8cb267b4a7520efb6"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3765977,
+              "sha256": "c46ea96553a883f8c1be7e4aec6d0d56e798bbfcfac1ed4de17248bf85b70512"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1912557,
+              "sha256": "35048958b2843665b3f9c815e52b540a00eee500d10c03808ce3fb7dcdc57b31"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3764207,
+              "sha256": "a32cf12c8e96e37c922ff372d94b1a16f92400edf2b7a93f99091b58e4349247"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "devtools-react",
@@ -2984,12 +4659,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "devtools-react",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/devtools-react/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/devtools-react/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/devtools-react/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/devtools-react/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "ec1c4ec2c65d610d574004128d6185a6e69259469031df50be7bd78c28ae6c95",
+          "size": 141716
+        },
+        "edge": {
+          "sha256": "ec1c4ec2c65d610d574004128d6185a6e69259469031df50be7bd78c28ae6c95",
+          "size": 141716
+        },
+        "firefox": {
+          "sha256": "40a25078fd1add5fba6e604a901223d702ec828f064569b43932cba5e9aac377",
+          "size": 141798
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1975708,
+              "sha256": "93579175a43705bcf7ab90b159c663965aa20c80301ac16a5d40920feafa0f05"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3829240,
+              "sha256": "004ea864c22bca395782cfcfb06f56f9e747ee8ce50c87a3dd4a66d3b48dbb2c"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1975408,
+              "sha256": "589a2f21f4852064f7e75fa05118448dcc175a4c87eee84b0dd5543b19ab7a16"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3828941,
+              "sha256": "801b5bead07f73a320c189fa919a5a79b151129fa675849223055565845c12d9"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1975617,
+              "sha256": "f436f995435f3d1abe2eb5cdf055aa951923b4dcf8f5c017b662abd6fbd6a65e"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3827220,
+              "sha256": "3c46fee1aec4a7b7ff1b1194332c2d18c1fc81231217e4d7a837af574a13d2b4"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "devtools-svelte",
@@ -3075,12 +4819,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "devtools-svelte",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/devtools-svelte/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/devtools-svelte/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/devtools-svelte/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/devtools-svelte/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "6e7f975c73ac87e7f0f5da61da5e99edf573ee0b3ed5a926564c5ae94d41e95f",
+          "size": 108204
+        },
+        "edge": {
+          "sha256": "6e7f975c73ac87e7f0f5da61da5e99edf573ee0b3ed5a926564c5ae94d41e95f",
+          "size": 108204
+        },
+        "firefox": {
+          "sha256": "98ec927a510c4bf8d70e42862ee36f647da3ab5689c2eca07d1cfe5697606ac6",
+          "size": 108289
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1939944,
+              "sha256": "67088267cd1418a56511fab9d87c00cc0d9bf3d432949b7b791fd5ebfeff5a25"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3795993,
+              "sha256": "ed65dc9b922b3f16606092f0871b0d4596da8359da3b1473cdd7020a319590bb"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1939646,
+              "sha256": "8e2502df0fbdc10a762a33cdf97423c39c2b5a20d1c90c0ce78ed09671edcb2d"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3795693,
+              "sha256": "2907e888b29008d15c179ef577cd5eaf623527bd516808bb3735579880c0093a"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1939915,
+              "sha256": "f2ad0e8274c9cf8e7809c2ebdf4037c07236d63ccb4d76d4968b659906852a69"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3794055,
+              "sha256": "cab7633f549559db028f34a16abb4294d25621ec23485c54dc3b174132d480c6"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "devtools-typescript",
@@ -3163,12 +4976,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "devtools-typescript",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/devtools-typescript/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/devtools-typescript/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/devtools-typescript/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/devtools-typescript/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "457c72bf2ce66ded53a345e8334f1cc087138ee6d3403e13b48dc928d0068a35",
+          "size": 32013
+        },
+        "edge": {
+          "sha256": "457c72bf2ce66ded53a345e8334f1cc087138ee6d3403e13b48dc928d0068a35",
+          "size": 32013
+        },
+        "firefox": {
+          "sha256": "d7f1b991797df39921e3b3717b0927ee61e53538b2e5f4925eeb14ff6e82f655",
+          "size": 32050
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1858999,
+              "sha256": "d83c5cb4733e05bff62644305f2ab05c9da62dc8f64990fa4f864e1a0a8ec046"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3718699,
+              "sha256": "39f31d851b53ce54f41ca05530f83a54a648044ce991713e82ca608c611434f7"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1858730,
+              "sha256": "2e85d778557f2d28f2c30ebb7b953fa6f8a5ab9a33ed3cd70c31c0e3049f4f86"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3718409,
+              "sha256": "f52011fe053b4674987efea7fd76fcd24e524638057de2bc5e09561936f5b282"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1858942,
+              "sha256": "cea378ab9259986ef8494ce0407f1d4f2cb0d13b08082584e6c6d0352bf8c84f"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3716653,
+              "sha256": "16c4f28aabf1eda7944507173be5b0e40f4dfda48fdff9974e3f267ff03e5322"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "devtools-typescript-sqlite",
@@ -3252,11 +5134,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "devtools-typescript-sqlite",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/devtools-typescript-sqlite/",
         "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/devtools-typescript-sqlite/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/devtools-typescript-sqlite/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/devtools-typescript-sqlite/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "cfc37d840ca92f692eaeee8cf14976d0fe4d3f87438ac406750e04c808070d06",
+          "size": 351131
+        },
+        "edge": {
+          "sha256": "cfc37d840ca92f692eaeee8cf14976d0fe4d3f87438ac406750e04c808070d06",
+          "size": 351131
+        },
+        "firefox": {
+          "sha256": "5c5869aafd8dce74245c49aee5630191cfb9799b736ce6d57fffb6a02c3a538a",
+          "size": 351165
+        }
       }
     },
     {
@@ -3343,12 +5244,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "devtools-vue",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/devtools-vue/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/devtools-vue/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/devtools-vue/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/devtools-vue/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "8cbaf144bac531f942494841629baf3b5e4806bf4839980d9d4885735a2da3ad",
+          "size": 68639
+        },
+        "edge": {
+          "sha256": "8cbaf144bac531f942494841629baf3b5e4806bf4839980d9d4885735a2da3ad",
+          "size": 68639
+        },
+        "firefox": {
+          "sha256": "250b05f0c4f5448399b5bbe08447e831dbef530385f46a9fa019b94dd9da6340",
+          "size": 68725
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1894684,
+              "sha256": "36efeb8d9ce7a87b29ece8065e922df684c43401fa83cdcf847e3cf841500bd2"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3755789,
+              "sha256": "50ec66bbb0f1272001ea4db5f9cdcd6a3a218ec58beac83e360771d583e128e2"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1894388,
+              "sha256": "ba721e03fe0a8d28b1c7c4e7bc248add94b96b5b6e5b3cbb874cc723106f8bb3"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3755490,
+              "sha256": "e231277552be0a04042ee5a7c2bad05aaeb1ec5d5f88a90441584a7159e332bf"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1894646,
+              "sha256": "0bb11c685547955e74c39d65ae3871dad2c998211e93ee076556c8697dc21d7b"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3753705,
+              "sha256": "81b24ca715d1a784a2b2e6ee314b1b50ff7ea0926c410d185346e81097e174aa"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "init",
@@ -3416,12 +5386,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "init",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/init/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/init/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/init/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/init/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "b9c733d5a84ad403a2e880949eea8867ef802afb8b0fac4ea75d21263a7af885",
+          "size": 35152
+        },
+        "edge": {
+          "sha256": "b9c733d5a84ad403a2e880949eea8867ef802afb8b0fac4ea75d21263a7af885",
+          "size": 35152
+        },
+        "firefox": {
+          "sha256": "54d4eac574bb1ca05936cfc8a83be7d9a4076896c337238a1fa5d14051d55782",
+          "size": 35186
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1858759,
+              "sha256": "8e3fcee00cf1779ecc12c60c3553192f139289faf1f0f3288f701e273600d773"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3721450,
+              "sha256": "6573d84f652f99e59df138353551412feaec72c8455cbdcae5698a66ac68f0e3"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1858476,
+              "sha256": "10c1edb628e0de146355d32a020f195e3497fc235f0d5274549827a8cb10bfce"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3721158,
+              "sha256": "b81c8e363ba1f56aaf4852f3ec9508808cb85f673a54d3a3d5afb1adb362feb3"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1876885,
+              "sha256": "7d3dae274afd2b64492f2bc3fd086bb89d6b899f5d749cee03833daedf3535fe"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3719981,
+              "sha256": "bbeadf160a657acfe92bf42ba97da460b7710e592669f0a4b006a252932fe87d"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "javascript",
@@ -3518,12 +5557,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "javascript",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/javascript/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/javascript/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/javascript/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/javascript/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "ae886fce9a1dc684e5ea38c2c0792f76fb33c56d49db7d488972295d15131787",
+          "size": 25990
+        },
+        "edge": {
+          "sha256": "ae886fce9a1dc684e5ea38c2c0792f76fb33c56d49db7d488972295d15131787",
+          "size": 25990
+        },
+        "firefox": {
+          "sha256": "a0c8d16b32a566ce118fea499b0120fdaac27270ab5e4871829dc68f2017bf46",
+          "size": 25816
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1853172,
+              "sha256": "662e7bfe92818346735b7923233be0643e94c45e21e2efe7580ce2c4b9caf972"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3712870,
+              "sha256": "2a8559cd577da39e63f12c93f74907b8f2d0c6a2e20d90cc97b61e0110812ef0"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1852882,
+              "sha256": "f7bc9f7486e2915578b3f01b145deb663a607ebdfd78e331d12aa80f1578330e"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3712567,
+              "sha256": "37aab062e65ce23655aabfe2d2c1c23cf481bd4894b0a3bfbc1dc343f1059668"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1852869,
+              "sha256": "903ad703f4b371b90a067b53fcb473c9e4ed1c5ae02976f42bfa6832d5d00372"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3710372,
+              "sha256": "ab45a397962669f1cdc5dc734b5ab352f45249f897cd3a71cb9035d05b6ac38a"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab",
@@ -3606,12 +5714,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "2320081fe498e23fe7cb0af4089f7113157678ab5bc96bdcc65303f09b241fc1",
+          "size": 45895
+        },
+        "edge": {
+          "sha256": "2320081fe498e23fe7cb0af4089f7113157678ab5bc96bdcc65303f09b241fc1",
+          "size": 45895
+        },
+        "firefox": {
+          "sha256": "d0c421300b5a688e7e2120ea63e8285068e4b6469bbc25e4d87848af3a430971",
+          "size": 45920
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1874085,
+              "sha256": "1df02927698bf82ff19b48ba0a7c2b4f4c668d084915aa8e0da173b3421e4601"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3732539,
+              "sha256": "c41d33cac1b81c57cf7e2715e59fa34eb0f623916e4058a2e0709698781f8cb3"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1873850,
+              "sha256": "60a4bd28750457c863ddbabe4fb5e418025c9ad9f39da5e24860fe2fb6ddfbec"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3732226,
+              "sha256": "d9d8a144ee9f22d4f8ee03162f4240e245e4e97a2bb794b79be0a455cc2c665a"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1874041,
+              "sha256": "fab7fde93c7bb549c874536a803bd00490d60e59bb225be4cb9eba9fe56918cf"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3730762,
+              "sha256": "29b62de69df88da4f2d21c9c41e76a58d62d6c379d6da3409f3f221d65d7514f"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-browser-flags",
@@ -3710,12 +5887,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-browser-flags",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab-browser-flags/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab-browser-flags/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab-browser-flags/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab-browser-flags/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "b808dc766a7d500b567ba7c2b2652eff82a46717fa5c2cd1b9334f8623e87910",
+          "size": 48696
+        },
+        "edge": {
+          "sha256": "b808dc766a7d500b567ba7c2b2652eff82a46717fa5c2cd1b9334f8623e87910",
+          "size": 48696
+        },
+        "firefox": {
+          "sha256": "bef458dfd5cbf13ba04040d53ef7fb9ff94ea4bcc3253f8854bf3551c175945d",
+          "size": 48529
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1876776,
+              "sha256": "2aa1798664d3401420259824d093492af6f33e2b26f0204e3d63ff7d2b26b031"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3735643,
+              "sha256": "95734be225f1c261072e4d6bff3762539afffc03b1b81eae8c33b00b0452ab1f"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1876522,
+              "sha256": "2fc6c7759cf1d96d49861b9ef9a87f8122618943f2088cf50daf71d3e403c0ca"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3735335,
+              "sha256": "6e2b81355f6f653f5198e1ccbc424df74079a0b7d9a8f9aaf99376e7bf0dcef1"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1876458,
+              "sha256": "a6c066ece740f03a4798b7ffbc8f2aaf780e408450ac10eae4c176bc38ad8adc"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3733230,
+              "sha256": "6c0f560c83d335f71d1fc65513a1ef157cfcc334e8496829b88d06aefa54dcf6"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-config-eslint",
@@ -3801,12 +6047,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-config-eslint",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab-config-eslint/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab-config-eslint/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab-config-eslint/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab-config-eslint/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "f09cd7712dedec05dc75893babedc50c9df30c6d70389cb136c7f798b4d44ef0",
+          "size": 59523
+        },
+        "edge": {
+          "sha256": "f09cd7712dedec05dc75893babedc50c9df30c6d70389cb136c7f798b4d44ef0",
+          "size": 59523
+        },
+        "firefox": {
+          "sha256": "3535d938e6c43bacee44bd512d99cd5dabbf52efb16246b4418d07ec8d07f280",
+          "size": 59556
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1889700,
+              "sha256": "2d4d37f66add00263b3423fcf387c1a873c9ef250fb86e9569d5c2509619ab62"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3746499,
+              "sha256": "fc943df6919d5c5fc0bc49f150b84937ebd5e4d81ad2da5386868ecb4d1fdbcb"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1889384,
+              "sha256": "2a400e047c8548b3d1fa5feb0a17b06b93c01f3ab434b4260decc65a533b5db7"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3746205,
+              "sha256": "4bf97d96ef6ca01e3a9fe92d11fbb6d69bbabdf87d1055fed288d25d8fecefb1"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1889661,
+              "sha256": "f0eb31c5a15b619b042fdd1c18c9fb6df4383ab2da5f145584121e83b83fe759"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3744338,
+              "sha256": "053ab52a1d80cdedc53ae19cbc19eb7428fb17f47966ca5ad5ccedc6074b919f"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-config-prettier",
@@ -3892,12 +6207,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-config-prettier",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab-config-prettier/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab-config-prettier/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab-config-prettier/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab-config-prettier/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "1e1bce7d275fbe330b8585764abfa4813dbd052709d6d617db6579be5b4153ae",
+          "size": 62153
+        },
+        "edge": {
+          "sha256": "1e1bce7d275fbe330b8585764abfa4813dbd052709d6d617db6579be5b4153ae",
+          "size": 62153
+        },
+        "firefox": {
+          "sha256": "102690fbac758a3fd7c14fdf7cad79734a18c9c5b1c8508c37d5b6c5faa29e6b",
+          "size": 62184
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1894417,
+              "sha256": "72ba63983e9e38d2af52f6359bd1e103db254305a42c11a09cc70e419ae894e1"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3748921,
+              "sha256": "d9e4f77717564c32ffaf49847c94f4e87cddd1819b3942a52aa5839bdbf4c971"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1893982,
+              "sha256": "d01862913b47de0660af456c599d39f75b44503c24bad54c82cadb1bd86075c3"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3748623,
+              "sha256": "3ebe49d59e7f9aef74035c86edac5c8d0fe0c6807e961a3cf3c63c5b9390fb29"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1894177,
+              "sha256": "24587905d595e899f9691b7efc7cfdb7d04d6554291f47a49f361c55d4c22dde"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3747134,
+              "sha256": "4885e9b145a91c7179775d0b4d6d9975f40ac52ee15dd5a0e7c0a248ecd59ff3"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-config-stylelint",
@@ -3982,12 +6366,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-config-stylelint",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab-config-stylelint/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab-config-stylelint/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab-config-stylelint/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab-config-stylelint/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "6c7d3ce4b050fda6138ea1c50539cbef1b7e9c2d6f8a148c14b9f4305e54df2f",
+          "size": 23278
+        },
+        "edge": {
+          "sha256": "6c7d3ce4b050fda6138ea1c50539cbef1b7e9c2d6f8a148c14b9f4305e54df2f",
+          "size": 23278
+        },
+        "firefox": {
+          "sha256": "d18d93c88d2b1765fa9f846e0f86fd314351c2b35f5131ebc100f34f8c146376",
+          "size": 23310
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1851465,
+              "sha256": "28f402c6d0aaad7e0812f87ed5bde0759898483524ef6dd54effe74d12539114"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3709973,
+              "sha256": "8a214c20571d3ffc0ef25b2763806214b9d6fa083e855b4bcd8d2db97f5868b9"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1851174,
+              "sha256": "f53f131c2f65742aaafd62d13a83af75c2745bcff5a1e984bcfd696780846327"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3709660,
+              "sha256": "869a47657279486086b73a6d2aaf7d9a31df991698ad1cb8c116d735a8563c7f"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1851288,
+              "sha256": "66c2425b6b3d33d6458f00fb94b8a680dc88e6c83b438ab850f7b2c52dc3d38b"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3708079,
+              "sha256": "c7852eeaee9c26f5d7f362857abc8323f3ac0ed5443b565961ab3a8f105c195f"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-crypto",
@@ -4072,12 +6525,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-crypto",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab-crypto/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab-crypto/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab-crypto/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab-crypto/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "d9fa907a1e58ae1634412dffa8880693615e10fb7bee69e48de352b3d0f9b15f",
+          "size": 46649
+        },
+        "edge": {
+          "sha256": "d9fa907a1e58ae1634412dffa8880693615e10fb7bee69e48de352b3d0f9b15f",
+          "size": 46649
+        },
+        "firefox": {
+          "sha256": "7bb2abc713b1be1e1fe1b5f79584270899bf6437154a7ca99af863bb4dfaeb12",
+          "size": 46673
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1874928,
+              "sha256": "569d6d1a92ac128702aa848b9c315b5e5c6ef40cb7b708153b0b6edc0a807e17"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3733313,
+              "sha256": "6d3555899f681247e484ba6d107a37bac6ffe1ba1c6afdc7b904e39f181acc63"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1874632,
+              "sha256": "467710f869fce2de71c76000a8d176775e1992aa93f9f38497c142a16f1b8816"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3733016,
+              "sha256": "ca49b8be4acf8bb07c003161c9ac7c9e0596df8a1f16a01c3f4e45639f442041"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1874824,
+              "sha256": "832f3d4265362fdeae5eb238fdab7b4fd3bb707fa889f8c8f4bf3a97b4ec29e1"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3731575,
+              "sha256": "0a9fab69a4d190b5fe5bd95de79a5f23f0d01616999cbb99cc500abd2052d762"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-env",
@@ -4163,12 +6685,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-env",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab-env/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab-env/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab-env/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab-env/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "866518c82733780605efbdb385b6cfbfe4cc8327703e0bd93ca80d0aa2d1cae9",
+          "size": 12324
+        },
+        "edge": {
+          "sha256": "1e158f9510f808ae7e3c3c72697eb5f10c3f2f78d4cb6ec92c76da0bfaa7a9f9",
+          "size": 12322
+        },
+        "firefox": {
+          "sha256": "b90f619125b0d14420e9d1e7d20dedd97eccabdb5e65fd6c9d081774b0e1b7c9",
+          "size": 12345
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1838259,
+              "sha256": "0e7bceb65d6a08526a3d7dff20f77796c5c7089570e7cd70c95c0ce1213c2ce7"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3698919,
+              "sha256": "6ed60f9dfe386502e6da5f71937c9c182e12e7e3f869f51b0f583b177f2b2327"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1837960,
+              "sha256": "e008e876002e83f2c59181ce134e715418c30079b5608d1bb0c0c0a2a1a128ca"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3698627,
+              "sha256": "94fbdc18eca1e0334aa16f5b6eb847322855054327841ca5fc2eb83cf70f6be9"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1838182,
+              "sha256": "646f71ec5e1e7cc353f112dce1e03506f0b898952ba937f41c9a5e64a879899c"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3696806,
+              "sha256": "6d2beac4c13baaa52bb285810b7f8275aa2b2af85022952330d49c3163a72742"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-less",
@@ -4252,12 +6843,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-less",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab-less/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab-less/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab-less/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab-less/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "013ae566fdbfcdbd5bb1c8478ef30fa0be7befab1e5d169e31e0f18206776ec3",
+          "size": 124877
+        },
+        "edge": {
+          "sha256": "013ae566fdbfcdbd5bb1c8478ef30fa0be7befab1e5d169e31e0f18206776ec3",
+          "size": 124877
+        },
+        "firefox": {
+          "sha256": "d774349a5f4284feafbaf2a226db74edfc96488316b1d525f72418c88e2f1172",
+          "size": 124905
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1957511,
+              "sha256": "280d8bc7758464f0f040928c1c55542810c738afeacb5f29eb4be56e2ebc7569"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3811682,
+              "sha256": "a6ee44ce4b27b361be632d5ba4fa1622c04009e162c03c51c43534d1b061b441"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1957238,
+              "sha256": "ffbf20ab8a949ad2f4e5df15657f064e50c57ba7a461fc988cf150dc25862f65"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3811388,
+              "sha256": "5835d3cd7af8397517a8e92f99905c119a3ab6c31b78a4971a86e8c508a8d040"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1957497,
+              "sha256": "ebdb15285777ecfba6a02114b0e4ef072905161540571048b3e040b457bcdb38"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3809847,
+              "sha256": "ef3c92b1f510deeb2743856ebdcfd20ed5b21f31a6627b272766d028f58a4976"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-preact",
@@ -4343,12 +7003,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-preact",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab-preact/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab-preact/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab-preact/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab-preact/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "8fc8875bdae9b1ca77294ea60eddea5d45616f4ff7323d8223108a629ed18913",
+          "size": 79011
+        },
+        "edge": {
+          "sha256": "8fc8875bdae9b1ca77294ea60eddea5d45616f4ff7323d8223108a629ed18913",
+          "size": 79011
+        },
+        "firefox": {
+          "sha256": "9047ea14f82973976fe95f431397ff8b25775bb3f3b13ed89f7b7aa6660eb35e",
+          "size": 79087
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1913839,
+              "sha256": "0d0b7a00450b8b5f50e3d2abcb82330fab8e8a0ca0673eda5b6f683c7c6ea8a4"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3765837,
+              "sha256": "271f5bd68fa4d30b2ae806c635d1b2deaa0602bbde84ba668995513f3a65d60d"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1913544,
+              "sha256": "ec5d407565207b35ce5e2761e0d8caee3c5bed9dc5f16e1b57f5e2654d8c6489"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3765540,
+              "sha256": "06df638f91ca89d62fcabfa7f205a4b67b9160c0e07520f2373dab461082a1b3"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1913723,
+              "sha256": "df4d5ba817d4883eae9c843b6a7a6851f4b5012e089d3f324d53f5bdd34ccdf7"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3763593,
+              "sha256": "59faf1324c5a309ef24c678f76641d32792683a52fb71e5f090a2e33e267ef55"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-preact-router",
@@ -4544,12 +7273,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-react",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab-react/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab-react/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab-react/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab-react/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "e0a2f97c4ae1268a549325a0ba5d3bf802aa0557b367d881b278e0ea31a1ab43",
+          "size": 80464
+        },
+        "edge": {
+          "sha256": "e0a2f97c4ae1268a549325a0ba5d3bf802aa0557b367d881b278e0ea31a1ab43",
+          "size": 80464
+        },
+        "firefox": {
+          "sha256": "268a5d26293aba4d89cda42831b19f1f4c31d184b8f38e9843f68bc12ca5cc8d",
+          "size": 80539
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1917384,
+              "sha256": "3b4c9031f67b19640362f039e3d8018a1018646eb11a24590e9be075ec6d9583"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3767732,
+              "sha256": "686d0194ebaea78152f022b38cf3784fbbc4aa11259114755b2fc33ecc303b76"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1917103,
+              "sha256": "de4dd482f26bdc4867f104968be942f15daf3aa7a55d23b39cd7a71e31e4ac8c"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3767434,
+              "sha256": "744ee34cda48d74fd5bc42a8387bf4cb94ce174ba899199c2edf806ff073641f"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1917384,
+              "sha256": "a89e9c0170ec52dd73a4815f4179f4f1166161582691232e802cf19506cc3fe0"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3765585,
+              "sha256": "6154df9e024b38dd76e50c1dc763c9981e4af43eb28f5cd4d78f513f81f39258"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-react-router",
@@ -4636,12 +7434,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-react-router",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab-react-router/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab-react-router/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab-react-router/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab-react-router/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "fbbf32b3f24ad2dd6b385caeb72517e4c30ea886290d334fc211e10c809dcfca",
+          "size": 88647
+        },
+        "edge": {
+          "sha256": "fbbf32b3f24ad2dd6b385caeb72517e4c30ea886290d334fc211e10c809dcfca",
+          "size": 88647
+        },
+        "firefox": {
+          "sha256": "bb4d0b08f6e935d9a1b0d9a9b7fba9c211d0a633c38ba3d2383f54f06e68b88b",
+          "size": 88721
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1925629,
+              "sha256": "ebee6ce3c0c280a0969c570164eb766d4dccf2240227045d119e0d0c7351ead8"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3776009,
+              "sha256": "a493fbbe9a97d92f866ecbe824de67a825b15965eafbdd077ee588a3405adfd0"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1925346,
+              "sha256": "450595fc88665599fdcd980c50673a36dad731e9ed0b03d0f4e5d09fdc35cef9"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3775714,
+              "sha256": "23e41b266b5f724b7f3cb547922ffec27efba750c5e98075f6810b8df43f07bf"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1925618,
+              "sha256": "cd19e0373d17ff6fc93bc7121ed8a5d27f3c5e42f64f4342dd608f2633641db7"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3773825,
+              "sha256": "dea5c1880f78342b6a36006374ae765c3d2b0af60d33bd0f445df38a9973fc31"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-sass",
@@ -4725,12 +7592,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-sass",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab-sass/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab-sass/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab-sass/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab-sass/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "23db2788b3dbb0633cc88c74a09402e1b3e88fdb722e9ea27e51ef42c72e69f0",
+          "size": 159907
+        },
+        "edge": {
+          "sha256": "23db2788b3dbb0633cc88c74a09402e1b3e88fdb722e9ea27e51ef42c72e69f0",
+          "size": 159907
+        },
+        "firefox": {
+          "sha256": "75c5cac2241da9c61e239cacdb350b0778a7972f12f62763b11f59f49d1b7dcf",
+          "size": 159936
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1993929,
+              "sha256": "33b236e325aa702334609056de14a221b22a528c07ef21435363ff234be3a53e"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3846667,
+              "sha256": "420f3590a1d4912c4bf9eb416557959d15cb2c18b76324a674c1eed985a48fc4"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1993630,
+              "sha256": "10826426343ca3619b0a099aaf9c1daa13b1ed6e6dd3ae9918fcd5fe1b473463"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3846372,
+              "sha256": "975ce2d1b263061b4c853b77d780b2cb7aeb9dc0ac45512a52bda1e350066dff"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1993895,
+              "sha256": "c8792b32d5ede4fcd94e514620de068c5bb826424cf1e3215ac21ac008174c70"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3844662,
+              "sha256": "ee69acfd9f691df836517620d7af1758120448ae05e38eb745e07f3c8f51c5f9"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-svelte",
@@ -4816,12 +7752,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-svelte",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab-svelte/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab-svelte/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab-svelte/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab-svelte/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "5675429e31aaa16c98c74b96bb31881900206fc92418b287af0fbd5cc12536ed",
+          "size": 112532
+        },
+        "edge": {
+          "sha256": "5675429e31aaa16c98c74b96bb31881900206fc92418b287af0fbd5cc12536ed",
+          "size": 112532
+        },
+        "firefox": {
+          "sha256": "db1c3dc669b3fd50949fef2ca935f5d33e176d3f0c9e90a7bb79b877f493f958",
+          "size": 112611
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1945269,
+              "sha256": "a424b48021b88f22450eaf93d4392cddc9e9f7ca26e85d7c1033b652cbb7f157"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3800758,
+              "sha256": "d4d0586814a4f28296b30bcb751660ba0400ebc1985bdefc4384c29babc432e2"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1944977,
+              "sha256": "b397c554c7597b2b9672f7e410c8fc26821c1fdb7b00dd10084e090e09118f20"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3800454,
+              "sha256": "111d013e1b4fcb19d04cd15381ce91f953ad22b44725913ede9641c0249cf38b"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1945059,
+              "sha256": "af6502a74c697ff97e74fca30d65a983c59cbdb42d43102219696cc5c918fae0"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3798573,
+              "sha256": "8190d2cf3af6f9160130df7e17c60e3cc05a8d50df2d2fb9dcaa8b1672fa2a93"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-svelte-router",
@@ -5019,12 +8024,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-typescript",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab-typescript/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab-typescript/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab-typescript/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab-typescript/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "291e36f7e93196ada3fc2613f1892ed78ed3e3169ebd051463fbf55951ede68b",
+          "size": 29460
+        },
+        "edge": {
+          "sha256": "291e36f7e93196ada3fc2613f1892ed78ed3e3169ebd051463fbf55951ede68b",
+          "size": 29460
+        },
+        "firefox": {
+          "sha256": "cb2065355a4016943ad7bc0d67c397a50ca9f12e87cd6388e5a460e77a3880ca",
+          "size": 29489
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1856841,
+              "sha256": "878b16159db95f5fad8fb36177ba421be5952e1ebee5d816923417a0dc10186b"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3716120,
+              "sha256": "4b2de0e2685449d1e8a1ab67d15017be6a8b00ba690088835410b039e24d55df"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1856544,
+              "sha256": "eecbd106441a2eaee172be8ff89f7da184a9f59b4d5dd55d4dde990ce3f28ede"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3715822,
+              "sha256": "7951921f2c3630bdab83a3ec6c27749579ec9e6807b9b6defc1a67ccf54c450c"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1856705,
+              "sha256": "bb530450fbbe4df37c44c266219d41f943c367dd2c864dcbc95485d05e382f6c"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3714222,
+              "sha256": "a7c823369e2e1c3e24965d0ccb080e60e8e96c0336ed9ab0cdd07541ca227c57"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-vue",
@@ -5111,12 +8185,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-vue",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/newtab-vue/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/newtab-vue/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/newtab-vue/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/newtab-vue/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "450811e4112420c872df820b4bcae8f3b5ece2429643a032054471c97d87ea2d",
+          "size": 71770
+        },
+        "edge": {
+          "sha256": "450811e4112420c872df820b4bcae8f3b5ece2429643a032054471c97d87ea2d",
+          "size": 71770
+        },
+        "firefox": {
+          "sha256": "dd44cb23aed23a4ad933070db3c74c39145b0f81156f98503f722b6a6f9c4214",
+          "size": 71847
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1901082,
+              "sha256": "f27b4b9055f73e1bbbfd9efa207fbec293ba6a85f0b01d5c9a7eb8623f55d670"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3758984,
+              "sha256": "dc613484427f261c60a3b43780fadc3b16dda48eee4fa2bec4e87c0e4f82da8e"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1900795,
+              "sha256": "cfa7cb7cfa92c2a421f780dc70ea8ea7388e1913d60877b9ecdfb9e62f89caae"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3758686,
+              "sha256": "8316ff2db5b13057b7d5184256be30025e07c8a761dc19ca8d121420bc8fbacd"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1900879,
+              "sha256": "b7745e29e7fe447c03d0fcf98799c7e0e5e940a350c9f7389e1f32f8c6356f7f"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3756988,
+              "sha256": "189af1ada8ff785d82ee6e14ff6e6b33f24e348dc33305bcc7bfe87e96572edd"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "newtab-vue-router",
@@ -5329,12 +8472,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "playwright",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/playwright/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/playwright/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/playwright/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/playwright/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "8f36947ae82cc08643352e839419a9c0f26f8ae2fdf93be16fd07aa11b6b42e2",
+          "size": 181359
+        },
+        "edge": {
+          "sha256": "8f36947ae82cc08643352e839419a9c0f26f8ae2fdf93be16fd07aa11b6b42e2",
+          "size": 181359
+        },
+        "firefox": {
+          "sha256": "b0407d990ccaedb855fe29bc1d0dac13344d9024080ec1ea94aece9dbbfd823f",
+          "size": 181172
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 2014567,
+              "sha256": "1f53cc1ae63d854afbe8912a412016b183cf331593b012c742bb57aeae832c0b"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3868567,
+              "sha256": "55b283df1d2fbdbd27cf87553435fc23efa0637c70cdb6c147ce93a164dec462"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 2014413,
+              "sha256": "9e7f472c44b3555d26a2214b996014be6f19c5987dc303599124443b730b0d4a"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3868265,
+              "sha256": "cd035b086b68581c1ef0c7e0548cce266af8ffd9ed97dc76bb8ab91f2efc1fee"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 2014159,
+              "sha256": "789f49a659ec703fdd290fe740fc15318b732f018554ef766bfaf1d7b142cc82"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3865986,
+              "sha256": "28edb0a78b84ab0997c76c751285d746a0f3e050062a13eeb10b16968882a085"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "preact",
@@ -5433,12 +8645,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "preact",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/preact/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/preact/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/preact/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/preact/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "9338bb5fa6a9461d2e512f97e855b7c4554c9b1ea535eaf1b641b2f5a5466d7f",
+          "size": 94265
+        },
+        "edge": {
+          "sha256": "9338bb5fa6a9461d2e512f97e855b7c4554c9b1ea535eaf1b641b2f5a5466d7f",
+          "size": 94265
+        },
+        "firefox": {
+          "sha256": "1f49d1e27260d82563959cd2af3e5fd2f738301c202616a7862fbba09eefa354",
+          "size": 94079
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1929094,
+              "sha256": "8a2a60e4fe5529554b2bb07373239749c133316500831c8d66e06d59fad15902"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3781273,
+              "sha256": "56e59baa5fc9464cac8546560d0e7f37f1c27dabbfd036c3bfe4a19385d7ccae"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1928793,
+              "sha256": "dcb4ed31ccef475eded36cdf4fc52196911c27178ee95aca09ee31df6143226b"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3780983,
+              "sha256": "72646060634c7b650fc6b3d971748cb9e9089758152db4215c963d990ba14264"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1928788,
+              "sha256": "c8fae26d9297f1c52157d37122aa9f7c20e1209e9f62fe9cdcdc3c2316ccb991"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3778602,
+              "sha256": "61db0787fa4301bb8649c53c0b45d9cef90a188439b0c1b77a23af86273af8a3"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "react",
@@ -5536,12 +8817,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "react",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/react/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/react/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/react/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/react/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "1024fce8553f4f0b81062143ebef508663a11f6c1df17bd27fa79b571ac0e5ff",
+          "size": 129834
+        },
+        "edge": {
+          "sha256": "1024fce8553f4f0b81062143ebef508663a11f6c1df17bd27fa79b571ac0e5ff",
+          "size": 129834
+        },
+        "firefox": {
+          "sha256": "57d44acb606a5b9cbc7acb3ca36c36fef9c240cb2046106e70890484988f4a7e",
+          "size": 129504
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1967712,
+              "sha256": "4c36727c7cc0b07cd4670caa2713ec64b6ccff1d64b5220d45c8a26323053d9b"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3818140,
+              "sha256": "bdec1534505a2ba2bb4740c1a17a6b3b02a53ad14b8db30993493c7ff973e0ef"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1967369,
+              "sha256": "29ff4eef83070b8eac704e4b9e21e3a470dacfbdecdb39601b98ee600420d79b"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3817855,
+              "sha256": "00ace0e69278726ade24b2f816ac9f1741f1569a365652a35795a6fd578fe0ee"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1967066,
+              "sha256": "93e990d503148628a53d615af873974067c64465fb9fd582724e72887f3e0558"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3815186,
+              "sha256": "97b31a527f0ebde709646c38bb2ead90127b98be971cbeb892264f2ba2e96e94"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "sidebar",
@@ -5633,12 +8983,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "sidebar",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/sidebar/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/sidebar/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/sidebar/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/sidebar/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "5f4b1f957738f1c4abe47e9b35e729670990b7b0d5c59ee2fae90c545a6bcb12",
+          "size": 49481
+        },
+        "edge": {
+          "sha256": "5f4b1f957738f1c4abe47e9b35e729670990b7b0d5c59ee2fae90c545a6bcb12",
+          "size": 49481
+        },
+        "firefox": {
+          "sha256": "fe3371a459399d2ad90145d960e37236ea5c8ecafc55d98a82bcc3011b787519",
+          "size": 49244
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1877825,
+              "sha256": "9089631f8dc4ec07f87b81382a3e4865dd652da8899e1bca7f38543850a79760"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3736347,
+              "sha256": "b1e68418ff1c4864f6432c15d23d7bd351ac6dc5938e663ba3c448ea0c7ac07d"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1877527,
+              "sha256": "7c4af1bf6f2897de4c481d21e656f724d6f8da0f23919c614c365a3c64c26b05"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3736040,
+              "sha256": "7e4d90a148d70eec323744c06ebc519d0485f573cb72d339f0846f51fbc89071"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1877466,
+              "sha256": "bc919f2d16661bb8e21cdf5cb812dbdc530a58717b91dabf88d36ce172e4ba67"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3734226,
+              "sha256": "b67c683e400b977fc9275ca512c765369027aaac0b1b6db7bcedc3152a9dfcca"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "sidebar-antd",
@@ -5733,12 +9152,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "sidebar-antd",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/sidebar-antd/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/sidebar-antd/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/sidebar-antd/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/sidebar-antd/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "9dabefebfeca67e72ac323746413955aebcf82c914cc9d779401103bd3980df0",
+          "size": 292490
+        },
+        "edge": {
+          "sha256": "d9999d8dd2b9b383a811ca3dc80428e3a31fdf176c09fc4c1c2d95a9202b9793",
+          "size": 295560
+        },
+        "firefox": {
+          "sha256": "580646c432e873411a9c5306f359c5d01b05176af90830b068b1b71d18ed6819",
+          "size": 295179
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 2128538,
+              "sha256": "f38aeda0bc737987cd22339c5c87214c52ca42cbcc9fdce43debd6a73c6ab53d"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3982775,
+              "sha256": "217e76885f53541d8a7418a1dfc8331099dd890a7ab70fff90e5164a1fd6efd9"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 2131206,
+              "sha256": "7a42087423915a729af3b2ff68e974bf203f62655fef52a8d244bfa17d187cee"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3985531,
+              "sha256": "8fdd76e7fbc01241267ab47e68bb865ef861eafc69f960e65c0400c6de267be9"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 2131085,
+              "sha256": "9f3dc05c990bbb02e1e0d83dd22cdb02a9ae99a98e2b0bed7fdf5dab87240502"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3983210,
+              "sha256": "43a76763b523cc49acc80f16caa2befc52dbedcd1f178dc90a7ace22464864f9"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "sidebar-monorepo-nx",
@@ -5835,12 +9323,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "sidebar-monorepo-nx",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/sidebar-monorepo-nx/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/sidebar-monorepo-nx/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/sidebar-monorepo-nx/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/sidebar-monorepo-nx/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "c3922ec3c9aa36c6d39583de9b05f10e9ffe14f100fcc09b0b020671c65a379e",
+          "size": 30696
+        },
+        "edge": {
+          "sha256": "c3922ec3c9aa36c6d39583de9b05f10e9ffe14f100fcc09b0b020671c65a379e",
+          "size": 30696
+        },
+        "firefox": {
+          "sha256": "800e17f60051f6a241bda4c52ecdd3f17e522e23893855b008381e971cd776ff",
+          "size": 30484
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1856556,
+              "sha256": "b4cf58dcc0b4543fef6349267e20fc2028f4c76f1700846b74cbe48d28a2bd3c"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3717826,
+              "sha256": "0e72b1ced650440cc8e27e06125ffe21bbe5a792983e71a74d3902e248b8f63f"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1856519,
+              "sha256": "67344d68fd27b9bd7deb6966a977ad8f3a69e50576ffae16297f3140030f1f15"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3717801,
+              "sha256": "301e75b2c21fa09c41830bd89a06b96b72b06809edbd6651fcd9663796f07327"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1856508,
+              "sha256": "d8573de31262bc26c700a649c606c254d3908fa4ed5d2c146fa0bb5c48b5bf2d"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3716004,
+              "sha256": "32db28d34ad5885cb7150f3314ef67785b1c96ee3038fe0683a3b6f7c498d21f"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "sidebar-monorepo-turborepo",
@@ -5937,12 +9494,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "sidebar-monorepo-turborepo",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/sidebar-monorepo-turborepo/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/sidebar-monorepo-turborepo/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/sidebar-monorepo-turborepo/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/sidebar-monorepo-turborepo/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "bdf44636ab4e48f447f4efc4ecf0c626d11bc932e5ad8a43aa0628c739c8117c",
+          "size": 48595
+        },
+        "edge": {
+          "sha256": "bdf44636ab4e48f447f4efc4ecf0c626d11bc932e5ad8a43aa0628c739c8117c",
+          "size": 48595
+        },
+        "firefox": {
+          "sha256": "9a914876b5bb030f1b45076e17803b2a08c699b954dc5fb5eee74625d1187226",
+          "size": 48385
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1876894,
+              "sha256": "e1e6615086cd7d1add9d8633c3f934736614238626ea2ea8969dc2961037df7e"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3735864,
+              "sha256": "02d02c13c2224e6be57d9fb37c3963f7553c652fa9f8708baa919501ad5e7f32"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1876905,
+              "sha256": "63eab3aba71e1798dc37ae05150887f6e0101601640845add096cc90c33cbee6"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3735846,
+              "sha256": "9c63f9564d9d93353cac33ed4bdbbf57af50654e984f7ce639a6f64f447e9516"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1876858,
+              "sha256": "edc7efc3f7e19a7f7f376f2062ae395bfdd8e669ca93de9db34b63789c345184"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3734139,
+              "sha256": "6faeec80972a08acfe95d7d6b1bd89327614f3fbdef0d3a5a6f45a14027f3aa5"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "sidebar-shadcn",
@@ -6045,12 +9671,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "sidebar-shadcn",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/sidebar-shadcn/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/sidebar-shadcn/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/sidebar-shadcn/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/sidebar-shadcn/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "2595593df265141d8639a4fbb78a09ea7e5dcead3ad18b8665271fe7587e0a0a",
+          "size": 136430
+        },
+        "edge": {
+          "sha256": "2595593df265141d8639a4fbb78a09ea7e5dcead3ad18b8665271fe7587e0a0a",
+          "size": 136430
+        },
+        "firefox": {
+          "sha256": "8b335a192e3de26ad006f9821edb0b63c5b2410b47a5b593b73bdd198da356b0",
+          "size": 136096
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1952721,
+              "sha256": "1feaee1048b4cd6571d558fcfa8fd5cbd4b95b60c212fcd5550f14d5547566fd"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3825018,
+              "sha256": "581c97d353c790834265bd1ecc0b7f61986d96b9e10280c7791840037506fa01"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1952233,
+              "sha256": "9d1a13e73659ca1bb5e67ee374c2ddaa47228d322a531cf55f9eb74425bb0aeb"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3824719,
+              "sha256": "8fd797f073ac472693fc027033ac17d24474bbf72af4517bb8d844a8a3303876"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1952186,
+              "sha256": "c3ecff1d45e7a621cac649efe7587142be50c38fc8d5a8b197ad05a984f6fd9c"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3808917,
+              "sha256": "9c40c1c72ea4efa8bc14f2361deaf8baf948f38700c09130adce3093ddf48b05"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "sidebar-typescript-qrcode",
@@ -6150,11 +9845,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "sidebar-typescript-qrcode",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/sidebar-typescript-qrcode/",
         "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/sidebar-typescript-qrcode/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/sidebar-typescript-qrcode/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/sidebar-typescript-qrcode/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "0491fa7eaffca237d17cb983a99e1afc97c905493f35e9be35b274a2017da1f7",
+          "size": 433504
+        },
+        "edge": {
+          "sha256": "0491fa7eaffca237d17cb983a99e1afc97c905493f35e9be35b274a2017da1f7",
+          "size": 433504
+        },
+        "firefox": {
+          "sha256": "4e4bbacc34919f8a8d613634f80be5ebbc43acc11a0adaeb2676117953bed1d0",
+          "size": 433505
+        }
       }
     },
     {
@@ -6243,12 +9957,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "special-folders-pages",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/special-folders-pages/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/special-folders-pages/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/special-folders-pages/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/special-folders-pages/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "c5a91f703ed82e6ccc63fb00f3c5a139a35a5b76c31ec6ee01bb1e573edda425",
+          "size": 16612
+        },
+        "edge": {
+          "sha256": "c5a91f703ed82e6ccc63fb00f3c5a139a35a5b76c31ec6ee01bb1e573edda425",
+          "size": 16612
+        },
+        "firefox": {
+          "sha256": "094ac13c1885bfac4343b629066b6d86f8d9f41d976284b8f7ff807261b9e888",
+          "size": 16633
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1843895,
+              "sha256": "063e35188bb36989a4489e3ebe1008c7a0f490f36b5a3ebc1a7e8c529254b313"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3703436,
+              "sha256": "36bbbf7f3125259e6222e6ca25adfd837fcb0a87cdbee3bcb620d17a847167c2"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1843617,
+              "sha256": "35ba8f4413f0aee99c8a7a26c6880c10dcfffe9eff8163058c248b822e5d9592"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3703152,
+              "sha256": "5aa4635de8f50e9d518ff9c80316925bc910f85c312acb7f4f7fc7dd0b3fc79f"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1843743,
+              "sha256": "8dd576c43fedfd3ce0e8ceb42f65eac643a7793ca6c7d21841a23f8cd1b0a373"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3700566,
+              "sha256": "e1ed28eda0ab426a8aa6418bcfe470b56111ca223c532dbe345291d0e2498673"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "special-folders-scripts",
@@ -6341,12 +10124,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "special-folders-scripts",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/special-folders-scripts/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/special-folders-scripts/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/special-folders-scripts/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/special-folders-scripts/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "469afc14db282ff6bf84a666565e55679062f78fa5c7ea7f37c72108a63e4896",
+          "size": 51872
+        },
+        "edge": {
+          "sha256": "469afc14db282ff6bf84a666565e55679062f78fa5c7ea7f37c72108a63e4896",
+          "size": 51872
+        },
+        "firefox": {
+          "sha256": "b0bc28eb4a7534b7ab762252105c382bdc746fc9373d67a2d925dc5680126d54",
+          "size": 51797
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1880142,
+              "sha256": "9b445d8a5b92beacb13c9f1b3b901e94e815fb806f619b4c80b417bb95da1cc7"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3738762,
+              "sha256": "05a44b848203f3efb2a8796b6a32d2da2d1bd75b60f91a5956b5300fc87cd54f"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1879829,
+              "sha256": "11c882d5a76723a60198ce54fa1810061f59ee37317b3648e941e55ab8dba88d"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3738478,
+              "sha256": "c305650369be4cafd9fc9153a6ef1f515317afd1ba0a5301682be411e6251e60"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1879945,
+              "sha256": "68b179a33a3427f25beb70ab3832a5c8790ef44e437080d80f9c8ee92a0fa71d"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3736752,
+              "sha256": "26890df61e3e5c80f37e0d9b92d46da1d684182969111154167043b1ffa69c74"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "svelte",
@@ -6445,12 +10297,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "svelte",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/svelte/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/svelte/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/svelte/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/svelte/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "279bc446fbc37d38c41620de290d560db31cd8f69efd4814fcaf466d1e33dde7",
+          "size": 138161
+        },
+        "edge": {
+          "sha256": "279bc446fbc37d38c41620de290d560db31cd8f69efd4814fcaf466d1e33dde7",
+          "size": 138161
+        },
+        "firefox": {
+          "sha256": "cedfbb251f7426075af65dd5af05ccbfe8f9ddee9e923188a1bcf469d3644790",
+          "size": 137752
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1971125,
+              "sha256": "be45db61f4e1d5c0a29b0e50a9bd4b1ce20d4357ab7d69c4e028ef4d601be34a"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3826818,
+              "sha256": "db9c0c56f4a223b2fab4f218b5aaafe3b9c7cf80860bf5c924bac854a031ade7"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1970816,
+              "sha256": "9f9b04f40d3827f2cc488e4ba7d0aba2e3b339eae33b7bfdd4a1cddc6a031cf2"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3826511,
+              "sha256": "c21f214d04b21146cf102e822a3dfa918c0615b7d1e7e13ff89a39d1ab529aa0"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1970509,
+              "sha256": "b702f50b1a4d62469021b49930dd817835284c146f764977577e49617212fe66"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3823987,
+              "sha256": "6187fe512edbdfe6f2da3d1bdb0fb6770a554350bb9332bdaee1042d7daaa81c"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "transformers-js",
@@ -6551,12 +10472,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "transformers-js",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/transformers-js/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/transformers-js/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/transformers-js/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/transformers-js/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "6c6c5cc1caaa377c47573c734f69ca6090a4f2e793924d79387c256d07ca981c",
+          "size": 5454618
+        },
+        "edge": {
+          "sha256": "d4f3ffc90dee0efc84d622faaf9d6ddc5775cdc87f1016f8940a5d5c707dfed4",
+          "size": 5454618
+        },
+        "firefox": {
+          "sha256": "58f8e908326a7b0dfc3b79cea741a65d6a00cd7a447198d6b5e1240cbc273aa2",
+          "size": 5454515
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 7351712,
+              "sha256": "4451e202ad12232f35fe0ceceb7f651b26e3bb53f012d3e4c1d20d20c168ed71"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 9244165,
+              "sha256": "ddfeb059f7c93c1359f571dd75181d4936f2cd4f645ec0d7effd45f5b194d8d0"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 7370707,
+              "sha256": "9f6f6a001f0f88e8959fa22986b1e9e87019f4db31e296082bf02ab371b748c2"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 9243867,
+              "sha256": "4fe910d0b63146498955ada48f4765dd1d106b90fca8ac7aa5cbcb94668a3baf"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 7378085,
+              "sha256": "1d8fe5ba061ed7b0cd2e9cdd79ca58b15384870c299075c747b03a8aba5e73fd"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 9233102,
+              "sha256": "ff5259a091f295a22cf12c9454a2e1dc409dc9f3445c0889a3fbbe7503912772"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "typescript",
@@ -6654,12 +10644,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "typescript",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/typescript/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/typescript/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/typescript/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/typescript/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "bd8c854e87f2ef722828e6f2e98dd136c7ae682a493cf199e8625ae7fc42c438",
+          "size": 35376
+        },
+        "edge": {
+          "sha256": "bd8c854e87f2ef722828e6f2e98dd136c7ae682a493cf199e8625ae7fc42c438",
+          "size": 35376
+        },
+        "firefox": {
+          "sha256": "245b78668a57976fc249a988300b25445a311efb507de7d8456f217977adf207",
+          "size": 35209
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1863045,
+              "sha256": "7d48b9d871423758a05952fbe87766c6416ca0580bd46ee90fd3f3dd64fb02da"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3722384,
+              "sha256": "8aaa478e0f75264566fafa2547912fdab0e8dd0aa72760e2926dbcb0feb9b676"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1862732,
+              "sha256": "5f3490cad73c1f22da80c0e047fcc2483e74517c5e8d2e8ea2ab89870b62bf1e"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3722079,
+              "sha256": "8ad53c70bdb70ed2f1eb667a2ec29dc6eb2406f63e041f49b6643183725b9c87"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1862624,
+              "sha256": "02514c4b035d1debfbd2c7beb2435ac4a73da36e8997e411b0c4ceeab2682162"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3720152,
+              "sha256": "9561c683fa11828d1562c4af7194000dff481683b8400c7fd87aee089b14c148"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     },
     {
       "slug": "vue",
@@ -6759,12 +10818,81 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "vue",
-        "buildId": null
+        "buildId": "e3711b4"
       },
       "sources": {
         "base": "https://raw.githubusercontent.com/extension-js/templates/e3711b49a4eae5b43a8a8b87ed339c38d13d446d/examples/vue/",
         "files": {}
-      }
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/vue/builds/e3711b4/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/vue/builds/e3711b4/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/vue/builds/e3711b4/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "0b8707167a64fe9c9fc49a300a8bf615a7e7b8b53eab6708ce01186a4f8623ab",
+          "size": 71055
+        },
+        "edge": {
+          "sha256": "0b8707167a64fe9c9fc49a300a8bf615a7e7b8b53eab6708ce01186a4f8623ab",
+          "size": 71055
+        },
+        "firefox": {
+          "sha256": "a64a0210a7623f5a368c44ae1b31b967da98ecc94e1c152d35208da423abdbdc",
+          "size": 70885
+        }
+      },
+      "executables": [
+        {
+          "browser": "chrome",
+          "files": [
+            {
+              "name": "chrome-extension-linux.tar.gz",
+              "bytes": 1894925,
+              "sha256": "7fc3d4175127ec430ca8758be28df19b80236a093555ea58a70d4a1985148dd7"
+            },
+            {
+              "name": "chrome-extension-windows.exe",
+              "bytes": 3758750,
+              "sha256": "a2d5246e8ca5675cf8a38544f56d088762d801b252dc77b2d28a158b318111bf"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "edge",
+          "files": [
+            {
+              "name": "edge-extension-linux.tar.gz",
+              "bytes": 1897133,
+              "sha256": "18d6441ace24fe62deab63b1a6f3edf64d6971e308b078519c8c2877f29490b6"
+            },
+            {
+              "name": "edge-extension-windows.exe",
+              "bytes": 3758457,
+              "sha256": "551f4be3e2f78d007a401b08e8600ca132f4ad06fb2998687e0282631277983e"
+            }
+          ],
+          "macosNotarizationPending": true
+        },
+        {
+          "browser": "firefox",
+          "files": [
+            {
+              "name": "firefox-extension-linux.tar.gz",
+              "bytes": 1897149,
+              "sha256": "199dbb32d93de576e6eb1909a42999f6ba00978620b4aabe7b9b9e9514a26da5"
+            },
+            {
+              "name": "firefox-extension-windows.exe",
+              "bytes": 3756150,
+              "sha256": "a4c3aaa7678309aee5732f44568e51249eefbad52f0a4190528b422f1ab3606c"
+            }
+          ],
+          "macosNotarizationPending": true
+        }
+      ]
     }
   ]
 }
