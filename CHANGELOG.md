@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- Ledger 1943. Two inputs say what they take: `extension_network_stub`'s `json` and `extension_storage_write`'s `value` list the JSON types (`string`, `number`, `boolean`, `object`, `array`, `null`), which Claude's directory portal asked for, and the input check now enforces `null` like the other types. Each tool's description is shorter by the same room, with nothing dropped that another field does not already say.
+- Ledger 1942. `extension_shares_manage` is titled "Manage share links", since it creates, extends and revokes, and its `action` text names `extend: add days`.
+- Ledger 1940. With several live logins on one server and none the default, `extension_auth_read` puts no single project in the top-level identity (`projectSlug` is null; `workspaceSlug` only when every live login shares one) and opens its hint with the count, such as "3 live logins on https://www.extension.dev, none is the default: name `project` on token-scoped calls." A default login answers as before. `value.account` names the signed-in user when the platform's check returns one.
+
 ## 12.3.0
 
 ### Changes
