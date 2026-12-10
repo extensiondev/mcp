@@ -1456,7 +1456,7 @@ describe("extension_preview_web", () => {
         expect(out.value.previewUrl).toBe(out.value.share.previewUrl);
         expect(out.value.expiresAt).toBe("2026-08-23T00:00:00.000Z");
         expect(out.hint.startsWith(`${out.value.previewUrl}: anyone with this link opens the build`)).toBe(true);
-        expect(out.hint).toContain("until 2026-08-23T00:00:00.000Z");
+        expect(out.hint).toContain("It expires on 2026-08-23 (UTC).");
 
         for (const gone of ["requested", "serves", "localBuildUploaded", "sharedAtFrom", "allowance", "leftOut", "browserCheck", "pageCheck", "note"]) {
           expect(out.value.share).not.toHaveProperty(gone);

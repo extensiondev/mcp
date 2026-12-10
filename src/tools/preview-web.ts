@@ -21,6 +21,7 @@ import { LOGIN_STEPS, PROJECT_TOKEN_INPUT } from "../lib/credentials";
 import { readPlatformAllowance, spendNarration, ALLOWANCE_PHRASE } from "../lib/allowance";
 import { probeShareCors, probeSharePage, SHARE_PAGE_NOT_CHECKED } from "../lib/share-cors-probe";
 import { envelope } from "../lib/envelope";
+import { shareExpirySentence } from "../lib/share-expiry";
 import {
   PLATFORM_HOLD_CODE,
   PLATFORM_HOLD_STILL_WORKS,
@@ -339,6 +340,7 @@ async function buildShare(
     artifactId: result.data.artifactId,
     sharedAt,
     ...(result.data.expiresAt ? { expiresAt: result.data.expiresAt } : {}),
+    ...(result.data.maxExpiresInDays !== undefined ? { maxExpiresInDays: result.data.maxExpiresInDays } : {}),
     ...(result.data.zipUrl ? { zipUrl: result.data.zipUrl } : {}),
     ...(result.data.revokeUrl ? { revokeUrl: result.data.revokeUrl } : {}),
     ...engineFacts(linkOptions.engine ?? "chromium", same),
@@ -373,7 +375,7 @@ function sharedAnswer(
   previewWarnings: string[],
   localLane: { hostBase: string; error: string } | null,
 ): string {
-  const shared = result.share as { previewUrl?: string; expiresAt?: string; browserLoadable?: unknown; heldFromPublic?: unknown; zipUrl?: unknown };
+  const shared = result.share as { previewUrl?: string; expiresAt?: string; maxExpiresInDays?: unknown; browserLoadable?: unknown; heldFromPublic?: unknown; zipUrl?: unknown };
   const linkChecked =
     shared.browserLoadable === true && shared.heldFromPublic !== true && typeof shared.zipUrl === "string";
   const localSaid = localLane && onLocalApi() ? ` This server talks to the local API base ${resolveApiBase(undefined)}, so deepLink and distDir name this machine.` : "";
@@ -388,8 +390,8 @@ function sharedAnswer(
         : linkChecked
           ? laneNote.trim()
           : `The share uploaded, but whether its link renders was not checked (no probe verdict).${laneNote}`;
-  const until = shared.expiresAt ? ` until ${shared.expiresAt}` : "";
-  const lead = `${shared.previewUrl}: anyone with this link opens the build in the emulator with no install or sign-in, and can download it as a zip${until}. extension_shares_manage revokes it early and extension_shares_read finds it again.`;
+  const expiry = shareExpirySentence(shared.expiresAt, shared.maxExpiresInDays);
+  const lead = `${shared.previewUrl}: anyone with this link opens the build in the emulator with no install or sign-in, and can download it as a zip.${expiry ? ` ${expiry}` : ""} extension_shares_manage revokes it early and extension_shares_read finds it again.`;
   const { share, ...kept } = result;
   const rest = onLocalApi() ? kept : Object.fromEntries(Object.entries(kept).filter(([key]) => key !== "distDir"));
   const value = {

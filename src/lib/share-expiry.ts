@@ -1,0 +1,103 @@
+// ███╗   ███╗ ██████╗██████╗
+// ████╗ ████║██╔════╝██╔══██╗
+// ██╔████╔██║██║     ██████╔╝
+// ██║╚██╔╝██║██║     ██╔═══╝
+// ██║ ╚═╝ ██║╚██████╗██║
+// ╚═╝     ╚═╝ ╚═════╝╚═╝
+// Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
+
+import { NO_TOKEN_MESSAGE } from "./credentials";
+import { kernelHook } from "./kernel-hooks";
+import { resolveApiBase, safeApiBase } from "./login-flow";
+import { withoutRedirects } from "./platform-fetch";
+import { platformHoldMessage, sawPlatformHold } from "./platform-hold";
+import { resolveToken } from "./publish";
+import { bearerHeaders } from "./request-fetch";
+
+import type { ArtifactsOutcome, ListedArtifact } from "./artifacts-api";
+
+export type ExtendedShare = ListedArtifact & { maxExpiresInDays?: number };
+
+/* @invariant A SHARE'S EXPIRY IS SAID AS THE PLATFORM WROTE IT (Cezar's
+ * ruling of 2026-12-10, "yes, 7 days default with option to extend"). A new
+ * share lives 7 days unless its creator asks otherwise, and a live one may
+ * be moved up to maxExpiresInDays from now, which the platform measures from
+ * the share's creation under the plan's window. The sentence names the date
+ * and that room only from the answer's own fields, and says nothing about
+ * extending when the answer carries no room.
+ */
+export function shareExpirySentence(expiresAt: unknown, maxExpiresInDays: unknown): string {
+  const day = typeof expiresAt === "string" ? expiresAt.slice(0, 10) : "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return "";
+
+  if (typeof maxExpiresInDays !== "number") return `It expires on ${day} (UTC).`;
+  if (maxExpiresInDays < 1) return `It expires on ${day} (UTC) and cannot be extended further on this plan.`;
+
+  return `It expires on ${day} (UTC); extension_shares_manage {action: "extend", expiresInDays} can move that to at most ${maxExpiresInDays} ${maxExpiresInDays === 1 ? "day" : "days"} from now.`;
+}
+
+export async function extendArtifact(options: {
+  artifactId: string;
+  expiresInDays: number;
+  api?: string;
+  token?: string;
+  ref?: { workspace: string; project: string } | null;
+  approvalId?: string;
+  fetchImpl?: typeof fetch;
+}): Promise<ArtifactsOutcome<ExtendedShare>> {
+  const token = options.token ?? resolveToken({ api: options.api });
+  if (!token) return { ok: false, error: { name: "SharesAuthError", message: NO_TOKEN_MESSAGE } };
+
+  const apiCheck = safeApiBase(resolveApiBase(options.api), options.api);
+  if (!apiCheck.ok) return { ok: false, error: { name: "SharesConfigError", message: apiCheck.message } };
+
+  const url = `${apiCheck.base}/api/artifacts/${encodeURIComponent(options.artifactId)}`;
+  const approvalId = String(options.approvalId || "").trim();
+  let res: Response;
+
+  try {
+    res = await withoutRedirects(options.fetchImpl ?? fetch)(url, {
+      method: "PATCH",
+      headers: {
+        ...bearerHeaders(token, options.ref),
+        accept: "application/json",
+        "content-type": "application/json",
+        ...(approvalId ? { "x-extensiondev-approval": approvalId } : {}),
+        ...kernelHook("identityHeaders")("extension_shares"),
+      },
+      body: JSON.stringify({ expiresInDays: options.expiresInDays }),
+    });
+  } catch (err: unknown) {
+    return { ok: false, error: { name: "SharesNetworkError", message: `Could not reach ${url}: ${err instanceof Error ? err.message : String(err)}` } };
+  }
+
+  const text = await res.text();
+  let data: Record<string, unknown>;
+
+  try {
+    data = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    data = { message: text };
+  }
+
+  if (sawPlatformHold(res, data)) {
+    return { ok: false, held: true, body: data, error: { name: "SharesHeld", status: res.status, message: platformHoldMessage(data, options.api) } };
+  }
+
+  if (!res.ok) {
+    const code = typeof data.code === "string" ? data.code : "";
+
+    return {
+      ok: false,
+      body: data,
+      error: {
+        name: res.status === 401 ? "SharesAuthError" : "SharesExtendError",
+        status: res.status,
+        ...(code ? { code } : {}),
+        message: `Extending ${options.artifactId} was refused (${code || res.status}): ${typeof data.message === "string" ? data.message : "no message"} The share was not changed.`,
+      },
+    };
+  }
+
+  return { ok: true, data: { ...(data as unknown as ExtendedShare), artifactId: options.artifactId } };
+}

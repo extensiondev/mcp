@@ -164,7 +164,7 @@ describe("extension_shares create shares a platform build as a public link", () 
   }
 
   it("offers create beside list and revoke, and counts it as shipping", () => {
-    expect((schema.inputSchema.properties as any).action.enum).toEqual(["list", "create", "revoke"]);
+    expect((schema.inputSchema.properties as any).action.enum).toEqual(["list", "create", "extend", "revoke"]);
     expect(typeof TOOL_POLICY.extension_shares.ships === "function" && TOOL_POLICY.extension_shares.ships({ action: "create" })).toBe(true);
     expect(disabledToolEnvelope("extension_shares", { action: "create", buildId: "603fc8a" }, { features: ["platform"], noShip: true })).toContain("tool-disabled");
   });

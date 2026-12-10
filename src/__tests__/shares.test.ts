@@ -8,6 +8,7 @@ import { handler, schema } from "../tools/shares";
 import * as sharesTool from "../tools/shares";
 import { forwardable } from "../lib/hosted-forwarder";
 import { parseArtifactRef } from "../lib/artifacts-api";
+import { uploadPreview } from "../lib/preview-upload";
 import { recordSharedPreview, sharedPreviewsPath } from "../lib/share-record";
 import { writeShareSignIn } from "../lib/share-sign-in";
 
@@ -98,6 +99,54 @@ describe("extension_shares", () => {
     expect(sent.map((req) => `${req.method} ${new URL(req.url).pathname}`)).toEqual(["GET /api/artifacts", `DELETE /api/artifacts/${MINE}`]);
     expect(sent.every((req) => req.headers.get("authorization") === "Bearer share.sig" && !req.headers.has("x-extensiondev-project"))).toBe(true);
     expect(JSON.stringify([listed, revoked])).not.toContain("share.sig");
+  });
+
+  it("extends with the share sign-in by PATCH, with no approval, and says the expiry and the room left (ruling 2026-12-10)", async () => {
+    const MINE = `gen_${"b".repeat(32)}`;
+    delete process.env.EXTENSION_DEV_TOKEN;
+    writeShareSignIn("https://www.extension.dev", { token: "share.sig", expiresAt: Math.floor(Date.now() / 1000) + 3600, tokenKind: "share", login: "stranger" });
+    const sent: Array<{ method: string; path: string; body: string }> = [];
+    global.fetch = (async (input: string, init?: RequestInit) => {
+      sent.push({ method: init?.method ?? "GET", path: new URL(String(input)).pathname, body: String(init?.body ?? "") });
+
+      return JSON.parse(String(init?.body)).expiresInDays > 25
+        ? new Response(JSON.stringify({ code: "SHARE_EXPIRY_PAST_MAX", message: "At most 25 days.", maxExpiresInDays: 25 }), { status: 409 })
+        : new Response(JSON.stringify({ artifactId: MINE, kind: "dist", live: true, expiresAt: "2026-12-24T09:00:00.000Z", maxExpiresInDays: 25 }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const extended = JSON.parse(await handler({ action: "extend", artifactId: MINE, expiresInDays: 14 }));
+    const refused = JSON.parse(await handler({ action: "extend", artifactId: MINE, expiresInDays: 30 }));
+    const malformed = JSON.parse(await handler({ action: "extend", artifactId: MINE, expiresInDays: 1.5 }));
+
+    expect(extended).toMatchObject({ ok: true, status: "extended", value: { expiresAt: "2026-12-24T09:00:00.000Z", maxExpiresInDays: 25 } });
+    expect(extended.hint).toContain("It expires on 2026-12-24 (UTC)");
+    expect(extended.hint).toContain("at most 25 days from now");
+    expect(refused).toMatchObject({ ok: false, status: "extend-failed", value: { maxExpiresInDays: 25 } });
+    expect(malformed.status).toBe("bad-request");
+    expect(sent).toEqual([
+      { method: "PATCH", path: `/api/artifacts/${MINE}`, body: '{"expiresInDays":14}' },
+      { method: "PATCH", path: `/api/artifacts/${MINE}`, body: '{"expiresInDays":30}' },
+    ]);
+  });
+
+  it("sends a create's expiresInDays in the upload and reads back the room the platform answers", async () => {
+    const dist = fs.mkdtempSync(path.join(os.tmpdir(), "shares-upload-"));
+    fs.writeFileSync(path.join(dist, "manifest.json"), '{"manifest_version":3,"name":"P"}');
+    let body: Record<string, unknown> = {};
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+
+      return new Response(JSON.stringify({ artifactId: FULL_ID, previewUrl: `https://preview.extension.dev/?preview=${FULL_ID}`, expiresAt: "2026-12-24T09:00:00.000Z", maxExpiresInDays: 30 }), { status: 201 });
+    }) as unknown as typeof fetch;
+
+    try {
+      const out = await uploadPreview({ distDir: dist, manifest: { name: "P" }, browser: "chrome", token: "t", fetchImpl, expiresInDays: 14 });
+
+      expect(body.expiresInDays).toBe(14);
+      expect(out.ok && out.data.maxExpiresInDays).toBe(30);
+    } finally {
+      fs.rmSync(dist, { recursive: true, force: true });
+    }
   });
 
   it("names the tool and defaults to listing", () => {

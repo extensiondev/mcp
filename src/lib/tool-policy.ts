@@ -251,7 +251,7 @@ export const TOOL_POLICY: Record<string, ToolPolicy> = {
     group: "platform",
     annotations: TOOL_ANNOTATIONS.extension_shares,
     untrusted: true,
-    ships: (args) => args.action === "revoke" || args.action === "create",
+    ships: (args) => args.action === "revoke" || args.action === "extend" || args.action === "create",
   },
   extension_publish: {
     group: "platform",

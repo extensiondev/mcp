@@ -543,7 +543,7 @@ export const FORWARDED_TOOLS: Readonly<Record<string, ForwardRule>> = Object.fre
     facts: (args) => (text(args.projectPath) ? { sharedPreviews: readSharedPreviews(text(args.projectPath)) } : null),
     signedOut: (args, login) =>
       (!login.expired && actionOf(args, "list") === "list" && text(args.projectPath) !== "") ||
-      (["list", "revoke"].includes(actionOf(args, "list")) && readShareSignIn(text(args.api) || undefined) !== null),
+      (["list", "revoke", "extend"].includes(actionOf(args, "list")) && readShareSignIn(text(args.api) || undefined) !== null),
   },
   extension_workspace_create: { local: (args) => !text(args.deviceCode), signedOut: true, resumesWhereStarted: true },
   extension_project_create: { local: (args) => !text(args.deviceCode), signedOut: true, resumesWhereStarted: true },

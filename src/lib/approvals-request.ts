@@ -36,7 +36,7 @@ export const REQUESTABLE_ACTS: Readonly<Record<string, readonly string[]>> = {
   extension_submit: ["submit", ...SUBMIT_SHIP_ACTIONS, ...SUBMIT_SETTING_ACTIONS],
   extension_release_promote: [],
   extension_workspace_configure: ["set-visibility", "configure-project", "rename-slug"],
-  extension_shares_manage: ["revoke"],
+  extension_shares_manage: ["revoke", "extend"],
   extension_builds_act: ["create-channel", "configure-channel"],
 };
 

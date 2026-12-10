@@ -13,6 +13,7 @@ import { envelope } from "../lib/envelope";
 import { hostedOnly } from "../lib/hosted-only";
 import { listArtifacts, parseArtifactRef, revokeArtifact } from "../lib/artifacts-api";
 import { clearShareSignIn, readShareSignIn } from "../lib/share-sign-in";
+import { extendArtifact, shareExpirySentence } from "../lib/share-expiry";
 import { createShareFromBuild, type SharesLocal } from "./shares-create";
 import { SHARES_LOCAL, listRecordedShares } from "./shares-local";
 
@@ -35,7 +36,7 @@ export const schema = {
       },
       action: {
         type: "string",
-        enum: ["list", "create", "revoke"],
+        enum: ["list", "create", "extend", "revoke"],
         default: "list",
         description: "create: share a build; revoke: one share, for good.",
       },
@@ -49,15 +50,19 @@ export const schema = {
       },
       artifactId: {
         type: "string",
-        description: "revoke: the gen_... id.",
+        description: "The share's gen_... id.",
       },
       url: {
         type: "string",
-        description: "revoke: any URL of the share.",
+        description: "Or any of its URLs.",
+      },
+      expiresInDays: {
+        type: "integer",
+        description: "Days from now (create, extend).",
       },
       approvalId: {
         type: "string",
-        description: "create or revoke: the approved apr_ id, when the act needs approval.",
+        description: "The approved apr_ id, when the act needs one.",
       },
       projectPath: {
         type: "string",
@@ -90,20 +95,44 @@ export interface SharesCreateArgs extends Record<string, unknown> {
   url?: string;
   status?: string;
   limit?: number;
+  expiresInDays?: number;
 }
 
 function listsFromRecord(args: Record<string, unknown>): boolean {
   return (args.action === undefined || args.action === "list") && typeof args.projectPath === "string" && args.projectPath.trim() !== "";
 }
 
-/* @invariant A SHARE SIGN-IN READS AND REVOKES ITS OWN SHARES HERE. With
- * no project login and a share sign-in stored, list and revoke go straight
- * to GET and DELETE /api/artifacts with that token and no project header,
- * because the hosted lane cannot take it (ledger 1727).
+/* @invariant A SHARE SIGN-IN READS, EXTENDS AND REVOKES ITS OWN SHARES
+ * HERE. With no project login and a share sign-in stored, list, extend and
+ * revoke go straight to GET, PATCH and DELETE /api/artifacts with that token
+ * and no project header, because the hosted lane cannot take it (ledger
+ * 1727). The token is the person, so an extend needs no approval, as a
+ * revoke needs none.
  */
 async function bySignIn(args: SharesCreateArgs, token: string): Promise<string> {
   const action = args.action ?? "list";
   const api = typeof args.api === "string" && args.api.trim() ? args.api : undefined;
+
+  if (action === "extend") {
+    const artifactId = parseArtifactRef(String(args.artifactId ?? args.url ?? ""));
+    const days = args.expiresInDays;
+
+    if (!artifactId || typeof days !== "number" || !Number.isInteger(days) || days < 1) {
+      return envelope({ ok: false, command: schema.name, status: "bad-request", error: { code: "E_BAD_REQUEST", message: "extend needs artifactId (gen_...) or a URL of the share, and expiresInDays, a whole number of days from now." } });
+    }
+
+    const extended = await extendArtifact({ artifactId, expiresInDays: days, token, ref: null, ...(api ? { api } : {}) });
+
+    if (!extended.ok) {
+      if (extended.error.status === 401) clearShareSignIn(api);
+
+      const room = (extended.body as { maxExpiresInDays?: unknown } | undefined)?.maxExpiresInDays;
+
+      return envelope({ ok: false, command: schema.name, status: "extend-failed", error: { code: "E_PLATFORM", message: extended.error.message }, value: { signIn: "share", artifactId, ...(typeof room === "number" ? { maxExpiresInDays: room } : {}) } });
+    }
+
+    return envelope({ ok: true, command: schema.name, status: "extended", value: { signIn: "share", ...extended.data }, hint: `${artifactId} is extended. ${shareExpirySentence(extended.data.expiresAt, extended.data.maxExpiresInDays)}` });
+  }
 
   if (action === "revoke") {
     const artifactId = parseArtifactRef(String(args.artifactId ?? args.url ?? ""));
@@ -142,7 +171,7 @@ async function bySignIn(args: SharesCreateArgs, token: string): Promise<string> 
 
 export function sharesBySignIn(args: SharesCreateArgs): string | null {
   const action = args.action ?? "list";
-  if (action !== "list" && action !== "revoke") return null;
+  if (action !== "list" && action !== "revoke" && action !== "extend") return null;
   if (resolveCredential({ project: args.project, api: args.api }).token) return null;
 
   return readShareSignIn(args.api)?.token ?? null;
@@ -158,7 +187,7 @@ export async function sharesWith(args: SharesCreateArgs, local: SharesLocal): Pr
 
   if (args.action !== "create") return hostedOnly(schema.name)(args);
 
-  return createShareFromBuild({ buildId: args.buildId, browser: args.browser, project: args.project, api: args.api }, local);
+  return createShareFromBuild({ buildId: args.buildId, browser: args.browser, project: args.project, api: args.api, expiresInDays: args.expiresInDays }, local);
 }
 
 export async function handler(args: SharesCreateArgs): Promise<string> {

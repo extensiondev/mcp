@@ -8,6 +8,7 @@
 
 import { spendNarration } from "../lib/allowance";
 import { ZIP_URL_REDIRECT_NOTE } from "../lib/artifacts-api";
+import { shareExpirySentence } from "../lib/share-expiry";
 import { envelope } from "../lib/envelope";
 import { platformHoldEnvelope } from "../lib/platform-hold";
 import {
@@ -99,6 +100,7 @@ export async function createShareFromBuild(args: {
   browser?: string;
   project?: string;
   api?: string;
+  expiresInDays?: number;
 }, local: SharesLocal): Promise<string> {
   const buildId = text(args.buildId);
   const browser = text(args.browser).toLowerCase() || "chrome";
@@ -173,7 +175,7 @@ export async function createShareFromBuild(args: {
       return failure("share-failed", "SharesBuildManifestMissing", `Build ${buildId}'s ${browser} package has no readable manifest.json at its root. Nothing was uploaded.`, value);
     }
 
-    const uploaded = await local.uploadPreview({ distDir, manifest, browser, api: args.api, token: api.token, ref: api.ref, command: COMMAND });
+    const uploaded = await local.uploadPreview({ distDir, manifest, browser, api: args.api, token: api.token, ref: api.ref, command: COMMAND, ...(args.expiresInDays !== undefined ? { expiresInDays: args.expiresInDays } : {}) });
 
     if (!uploaded.ok) {
       if (uploaded.held) {
@@ -198,12 +200,13 @@ export async function createShareFromBuild(args: {
         ...(share.zipUrl ? { zipUrl: share.zipUrl } : {}),
         ...(share.revokeUrl ? { revokeUrl: share.revokeUrl } : {}),
         ...(share.expiresAt ? { expiresAt: share.expiresAt } : {}),
+        ...(share.maxExpiresInDays !== undefined ? { maxExpiresInDays: share.maxExpiresInDays } : {}),
         serves: "platform-build",
         files: unpacked.files,
         leftOut: share.leftOut,
         allowance: spendNarration({ what: "This share upload", body: uploaded.body }),
       },
-      hint: `Anyone with previewUrl can open build ${buildId} for ${browser} in the emulator, with no install or sign-in, and download it as a zip from zipUrl, so the link hands over the built code. It stays live until expiresAt. Run extension_shares_read (action: "list") to find it again, or action:"revoke" with its artifactId to pull it back.${share.zipUrl ? ` ${ZIP_URL_REDIRECT_NOTE}` : ""}`,
+      hint: `Anyone with previewUrl can open build ${buildId} for ${browser} in the emulator, with no install or sign-in, and download it as a zip from zipUrl, so the link hands over the built code. ${shareExpirySentence(share.expiresAt, share.maxExpiresInDays) || "It stays live until expiresAt."} Run extension_shares_read (action: "list") to find it again, or action:"revoke" with its artifactId to pull it back.${share.zipUrl ? ` ${ZIP_URL_REDIRECT_NOTE}` : ""}`,
     });
   } finally {
     local.removeStagingDir(distDir);

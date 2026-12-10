@@ -48,6 +48,7 @@ export interface PreviewUploadResult {
   zipUrl?: string;
   revokeUrl?: string;
   expiresAt?: string;
+  maxExpiresInDays?: number;
   leftOut: { secrets: string[] };
 }
 
@@ -165,6 +166,7 @@ export async function uploadPreview(options: {
   ref?: { workspace: string; project: string } | null;
   fetchImpl?: FetchImpl;
   command?: string;
+  expiresInDays?: number;
 }): Promise<PreviewUploadOutcome> {
   const token = options.token ?? resolveToken({ api: options.api });
 
@@ -233,6 +235,7 @@ export async function uploadPreview(options: {
 
   const body = JSON.stringify({
     kind: "dist",
+    ...(options.expiresInDays !== undefined ? { expiresInDays: options.expiresInDays } : {}),
     generation: {
       name,
       version,
@@ -342,6 +345,7 @@ export async function uploadPreview(options: {
           ? wwwRevokeUrl(data.revokeUrl)
           : undefined,
       expiresAt: typeof data.expiresAt === "string" ? data.expiresAt : undefined,
+      ...(typeof data.maxExpiresInDays === "number" ? { maxExpiresInDays: data.maxExpiresInDays } : {}),
       leftOut,
     },
   };

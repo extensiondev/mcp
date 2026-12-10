@@ -95,6 +95,8 @@ export type { ReviewView } from "./lib/review-beside-submission";
 export { isRow, text } from "./lib/row";
 export { platformReleaseSentence, readSafariReleaseIntent, readSafariReleaseIntentFor, safariApprovalReleaseSentence, safariReleaseIntentOf } from "./lib/safari-release-intent";
 export type { SafariReleaseIntentRead } from "./lib/safari-release-intent";
+export { extendArtifact, shareExpirySentence } from "./lib/share-expiry";
+export type { ExtendedShare } from "./lib/share-expiry";
 export type { SharedPreviewEntry, SharedPreviewsFile, recordSharedPreview } from "./lib/share-record";
 export { sharePendingHint } from "./lib/share-sign-in";
 export type { ShareSignIn, ShareSignInStep } from "./lib/share-sign-in";

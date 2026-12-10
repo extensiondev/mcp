@@ -2577,7 +2577,7 @@
       "name": "extension_shares_manage",
       "tier": "platform",
       "group": "platform",
-      "description": "Create an emulator preview link, or revoke a preview or build link, on extension.dev; extension_shares_read lists them, extension_publish and extension_preview_web make them. A revoke is permanent. Sharing a hosted build or revoking may need approval (extension_approvals_request).",
+      "description": "Create or extend an emulator preview link, or revoke a preview or build link; extension_shares_read lists them, extension_publish and extension_preview_web make them. A revoke is permanent. Hosted creates, extends and revokes may need approval (extension_approvals_request).",
       "gate": "the server started with --features=local,platform, and a login; a revoke waits for a workspace member's approval",
       "samplePrompt": "Revoke the oldest link I shared",
       "readOnly": false,
@@ -2597,7 +2597,7 @@
           "type": "\"build-link\" | \"preview\" | \"both\"",
           "required": false,
           "default": "both",
-          "description": "revoke: build-link (extension_publish links), preview (emulator links) or both."
+          "description": "revoke: build-link (extension_publish), preview (emulator) or both."
         },
         {
           "name": "tokenId",
@@ -2607,7 +2607,7 @@
         },
         {
           "name": "action",
-          "type": "\"create\" | \"revoke\"",
+          "type": "\"create\" | \"extend\" | \"revoke\"",
           "required": false,
           "default": "create",
           "description": "create: share a build; revoke: one share, for good."
@@ -2628,19 +2628,25 @@
           "name": "artifactId",
           "type": "string",
           "required": false,
-          "description": "revoke: the gen_... id."
+          "description": "The share's gen_... id."
         },
         {
           "name": "url",
           "type": "string",
           "required": false,
-          "description": "revoke: any URL of the share."
+          "description": "Or any of its URLs."
+        },
+        {
+          "name": "expiresInDays",
+          "type": "integer",
+          "required": false,
+          "description": "Days from now (create, extend)."
         },
         {
           "name": "approvalId",
           "type": "string",
           "required": false,
-          "description": "create or revoke: the approved apr_ id, when the act needs approval."
+          "description": "The approved apr_ id, when the act needs one."
         },
         {
           "name": "projectPath",
