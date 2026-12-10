@@ -55,6 +55,7 @@ import { killWindowsTree } from "../lib/exec";
 import { describeGuidedWindows, readGuidedWindows, stopGuidedWindow, type GuidedWindowOutcome, type GuidedWindowRead } from "../lib/guided-windows";
 import { trackUrl } from "../lib/track-url";
 import { ruleDuration } from "../lib/time-rule";
+import { outcomeClock } from "../lib/outcome-clock";
 
 import type { SessionGroup } from "../lib/only-live-session";
 import type { ProcessInfo, ReadyContract } from "../lib/types";
@@ -443,6 +444,28 @@ async function reapSessionProcesses(
   return { reaped, unconfirmed };
 }
 
+const SURVIVOR_SETTLE_MS = 3_000;
+const SURVIVOR_POLL_MS = 250;
+
+async function settledSurvivors(
+  projectPath: string,
+  browser: string,
+  hints: ContractProcessHints,
+  browserPid: number | null,
+  browserStartedAt: ProcessStart,
+): Promise<{ pids: number[]; verified: boolean }> {
+  const until = outcomeClock.now() + SURVIVOR_SETTLE_MS;
+  const browserUp = (): boolean => browserPid !== null && pidState(browserPid, browserStartedAt) === "alive";
+  let read = sessionProcessPids(projectPath, browser, hints);
+
+  while (read.verified && (read.pids.length > 0 || browserUp()) && outcomeClock.now() < until) {
+    await outcomeClock.sleep(SURVIVOR_POLL_MS);
+    read = sessionProcessPids(projectPath, browser, hints);
+  }
+
+  return read;
+}
+
 function signal(pid: number, sig: NodeJS.Signals): string | null {
   if (process.platform === "win32") return killWindowsTree(pid);
 
@@ -676,7 +699,7 @@ export async function stopOne(
 
   const { reaped } = await reapSessionProcesses(projectPath, browser, hints);
 
-  const { pids: survivors, verified } = sessionProcessPids(projectPath, browser, hints);
+  const { pids: survivors, verified } = await settledSurvivors(projectPath, browser, hints, browserPid, browserStartedAt);
   const settled = seenDead ? "dead" : readState();
   const dead = settled === "dead";
   const strangerNow = settled === "foreign";

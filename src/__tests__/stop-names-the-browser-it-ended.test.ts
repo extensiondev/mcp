@@ -5,11 +5,12 @@ import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 
-import { describe, it, expect, afterEach, afterAll } from "vitest";
+import { describe, it, expect, afterEach, afterAll, vi } from "vitest";
 
 import { emptyReason } from "../tools/logs";
 import * as stop from "../tools/stop";
 import { contractPidStartedAt, contractPidState } from "../lib/contract-pids";
+import { outcomeClock } from "../lib/outcome-clock";
 import { processStartedAt, procfs } from "../lib/process-identity";
 import { findSessionInfo, listSessionMarkers, registerSession } from "../lib/process-manager";
 import { readyContractPath } from "../lib/session-paths";
@@ -116,6 +117,73 @@ describe("extension_stop says what it ended, so 'close its browser' needs no she
       expect(await waitGone(browserPid)).toBe(true);
     },
     15_000,
+  );
+
+  posixOnly(
+    "answers stopped when the browser exits a moment after the reap, and still-alive only for one up past the bounded wait",
+    async () => {
+      const realKill = process.kill.bind(process);
+      const stalled = new Set<number>();
+      let now = Date.now();
+      const waited: number[] = [];
+
+      vi.spyOn(process, "kill").mockImplementation((pid: number, sig?: string | number) => {
+        if (stalled.has(pid) && sig !== 0) return true;
+
+        return realKill(pid, sig);
+      });
+
+      vi.spyOn(outcomeClock, "now").mockImplementation(() => now);
+
+      try {
+        const start = async (label: string) => {
+          const projectPath = tmpProject();
+          const serverPid = spawnHolder(`${label}-server`);
+          const browserPid = spawnHolder(`${label}-browser`);
+          registerSession({ pid: serverPid, browser: "chrome", projectPath, command: "dev" });
+          writeContract(projectPath, attachedDevContract("chrome", { pid: serverPid, browserPid, launcherPid: browserPid }));
+          stalled.add(browserPid);
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          realKill(serverPid, "SIGKILL");
+          await waitGone(serverPid);
+
+          return { projectPath, serverPid, browserPid };
+        };
+
+        const exiting = await start("exiting");
+        vi.spyOn(outcomeClock, "sleep").mockImplementation(async (ms: number) => {
+          waited.push(ms);
+          now += ms;
+          stalled.delete(exiting.browserPid);
+          realKill(exiting.browserPid, "SIGKILL");
+          await waitGone(exiting.browserPid);
+        });
+
+        const late = JSON.parse(await stop.handler({ projectPath: exiting.projectPath, browser: "chrome" }));
+
+        expect(late.status).toBe("stopped");
+        expect(late.value).toMatchObject({ pid: exiting.serverPid, serverGone: true, browserPid: exiting.browserPid, browserGone: true, stopped: true });
+        expect(waited.length).toBeGreaterThan(0);
+
+        const running = await start("running");
+        waited.length = 0;
+        vi.spyOn(outcomeClock, "sleep").mockImplementation(async (ms: number) => {
+          waited.push(ms);
+          now += ms;
+        });
+
+        const kept = JSON.parse(await stop.handler({ projectPath: running.projectPath, browser: "chrome" }));
+
+        expect(kept.status).toBe("still-alive");
+        expect(kept.error.code).toBe("E_STOP_INCOMPLETE");
+        expect(kept.value).toMatchObject({ serverGone: true, browserPid: running.browserPid, browserGone: false, stopped: false });
+        expect(waited.reduce((sum, ms) => sum + ms, 0)).toBeLessThanOrEqual(3_250);
+        expect(isAlive(running.browserPid)).toBe(true);
+      } finally {
+        vi.restoreAllMocks();
+      }
+    },
+    20_000,
   );
 
   posixOnly(
