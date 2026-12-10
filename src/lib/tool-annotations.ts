@@ -30,32 +30,38 @@ const acts = (
   ...over,
 });
 
+/* @invariant A TOOL THAT DRIVES A BROWSER WHICH LOADS OR FETCHES PAGES IS
+ * OPEN-WORLD (ledgers 1951, 1952). The pages a session loads belong to
+ * whoever serves them, so a reload, a screenshot or a storage write acts on
+ * a world this server does not control. extension_stop, extension_wait and
+ * extension_installed_read load nothing, so they stay closed.
+ */
 export const TOOL_ANNOTATIONS = {
   extension_create: acts({ openWorldHint: true }),
   extension_templates_read: reads(true),
   extension_docs_search: reads(true),
   extension_feature_plan: reads(),
   extension_build: acts({ idempotentHint: true }),
-  extension_dev: acts(),
-  extension_start: acts(),
+  extension_dev: acts({ openWorldHint: true }),
+  extension_start: acts({ openWorldHint: true }),
   extension_wait: reads(),
   extension_stop: acts({ idempotentHint: true, destructiveHint: true }),
   extension_manifest_validate: reads(),
   extension_theme_verify: reads(true),
   extension_analyze: reads(),
-  extension_assert: acts({ idempotentHint: true }),
+  extension_assert: acts({ idempotentHint: true, openWorldHint: true }),
   extension_inspect: acts({ idempotentHint: true, openWorldHint: true }),
-  extension_dom_snapshot: reads(),
+  extension_dom_snapshot: reads(true),
   extension_element: acts({ destructiveHint: true, openWorldHint: true }),
-  extension_screenshot: acts({ idempotentHint: true }),
+  extension_screenshot: acts({ idempotentHint: true, openWorldHint: true }),
   extension_try: acts({ openWorldHint: true }),
   extension_installed_read: reads(),
-  extension_logs_read: reads(),
+  extension_logs_read: reads(true),
   extension_doctor: reads(),
   extension_eval: acts({ destructiveHint: true, openWorldHint: true }),
-  extension_storage: acts({ destructiveHint: true }),
-  extension_reload: acts({ idempotentHint: true }),
-  extension_network: acts({ destructiveHint: true }),
+  extension_storage: acts({ destructiveHint: true, openWorldHint: true }),
+  extension_reload: acts({ idempotentHint: true, openWorldHint: true }),
+  extension_network: acts({ destructiveHint: true, openWorldHint: true }),
   extension_open: acts({ openWorldHint: true }),
   extension_browsers: acts({ destructiveHint: true, openWorldHint: true }),
   extension_auth: acts({ openWorldHint: true, destructiveHint: true }),

@@ -14,6 +14,7 @@ import { createToolDispatcher } from "../lib/tool-dispatch";
 import { noShipClause } from "../lib/listed-tools";
 import { TOOL_RENAMES } from "../lib/tool-twins";
 import { DEFAULT_SERVER_OPTIONS, FEATURE_GROUPS, TOOL_POLICY, disabledToolEnvelope, isServerFlag, isToolListed, resolveServerOptions, runsOnPlatform, type ServerOptions, toolTitle } from "../lib/tool-policy";
+import { BROWSER_TOOL_NAMES } from "../tool-exports";
 import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-client";
 
 import type * as ActModule from "../lib/act";
@@ -94,6 +95,8 @@ describe("the tool policy table", () => {
   });
 
   it("marks a read of the person's own extension.dev account as closed-world, and leaves the public docs and template search open", async () => expect(Object.fromEntries((await (await connected({ features: ["local", "platform"], noShip: false })).listTools()).tools.map((tool) => [tool.name, tool.annotations?.openWorldHint]))).toMatchObject({ extension_auth_read: false, extension_workspace_read: false, extension_builds_read: false, extension_release_read: false, extension_approvals_read: false, extension_shares_read: false, extension_submission_read: false, extension_docs_search: true, extension_templates_read: true }));
+
+  it("1951, 1952: marks every browser tool that can load or fetch a page as open-world, and only the three that cannot as closed", () => expect(BROWSER_TOOL_NAMES.filter((name) => !TOOL_POLICY[name]!.annotations.openWorldHint)).toEqual(["extension_stop", "extension_installed_read", "extension_wait"]));
 
   it("lists the two entry tools for Claude Code to load upfront and asks a person on every call of the three acts that ship, and no other tool carries either key", async () => {
     const listed = (await (await connected({ features: ["local", "platform", "extras"], noShip: false })).listTools()).tools;
