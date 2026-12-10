@@ -57,7 +57,7 @@ function whoamiByToken(call: Call) {
           : null;
 
   return who
-    ? { body: { login: `${WORKSPACE}/${who.slug}`, live: true, projectId: who.id, workspaceSlug: WORKSPACE, projectSlug: who.slug } }
+    ? { body: { login: `${WORKSPACE}/${who.slug}`, live: true, projectId: who.id, workspaceSlug: WORKSPACE, projectSlug: who.slug, ...(call.auth === `Bearer ${MEMBER}` ? { user: "cezar" } : {}) } }
     : { status: 401, body: { message: "unknown token" } };
 }
 
@@ -122,6 +122,8 @@ describe("extension_auth status honors project like every token-scoped tool", ()
 
     expect(out.value.logins.every((login: { expiresAt: string }) => typeof login.expiresAt === "string")).toBe(true);
     expect(out.hint).toContain("3 logins are stored on this machine");
+    expect(out.hint.startsWith(`Logged in as ${WORKSPACE}/rebeccat`)).toBe(true);
+    expect(out.value.account).toBeUndefined();
     expect(out.value.trackUrl).toContain(`/${WORKSPACE}/rebeccat`);
     carriesNoToken(out);
   });
@@ -147,9 +149,10 @@ describe("extension_auth status honors project like every token-scoped tool", ()
     const out = await status({});
 
     expect(out.status).toBe("logged-in");
-    expect(out.value.kind).toBe("member");
+    expect(out.value.account).toBe("cezar");
+    expect(out.value.workspaceSlug).toBe(WORKSPACE);
     expect(out.value.projectSlug).toBeNull();
-    expect(out.value.projects).toEqual([`${WORKSPACE}/visionario`, `${WORKSPACE}/pii-shield`]);
+    expect(out.value.kind).toBeUndefined();
     expect(out.value.tokenCheck).toEqual({ verdict: "confirmed", api: API, login: `${WORKSPACE}/visionario`, live: true });
     expect(out.value.logins).toEqual([
       { project: `${WORKSPACE}/leon`, server: API, active: false, expiresAt: new Date(LEON_EXPIRES * 1000).toISOString(), expired: false },
@@ -164,8 +167,7 @@ describe("extension_auth status honors project like every token-scoped tool", ()
       },
     ]);
 
-    expect(out.hint).toContain("as a member");
-    expect(out.hint).toContain("none is marked active: with 2 live logins covering 3 projects there");
+    expect(out.hint.split(" Track it at ")[0]).toBe(`2 live logins covering 3 projects on ${API}, none is the default: name \`project\` on token-scoped calls.`);
     expect(out.warnings.join(" ")).not.toContain("stale");
 
     const named = await status({ project: `${WORKSPACE}/pii-shield` });
@@ -244,7 +246,29 @@ describe("extension_auth status honors project like every token-scoped tool", ()
       [`${WORKSPACE}/leon`, false],
     ]);
 
-    expect(fresh.hint).toContain(`4 logins are stored on this machine: ${fresh.value.logins.length} live`);
-    expect(fresh.hint).toContain(`none of them is the default on ${API}, the one above included, so none is marked active: with 2 live logins covering 3 projects there, a token-scoped tool has to name \`project\``);
+    expect(fresh.hint.split(" Track it at ")[0]).toBe(`2 live logins covering 3 projects on ${API}, none is the default: name \`project\` on token-scoped calls. 1 expired, under expiredLogins.`);
+  });
+
+  it("with several live project logins and no default promotes none of them to the identity (ledger 1940)", async () => {
+    if (process.platform === "win32") return;
+
+    writeCredentials(entry("widget", "widget.token.sig", NOW + 3600, API));
+    threeLoginsNewestRebeccat();
+    releaseStore(credentialsPath());
+    platform.routes["GET /api/cli/whoami"] = whoamiByToken;
+
+    const out = await status({});
+
+    expect(out.status).toBe("logged-in");
+    expect(out.hint.split(" Track it at ")[0]).toBe(`3 live logins on ${API}, none is the default: name \`project\` on token-scoped calls.`);
+    expect(out.value.workspaceSlug).toBe(WORKSPACE);
+    expect(out.value.projectSlug).toBeNull();
+    expect(out.value.projectId).toBeUndefined();
+    expect(out.value.expiresAt).toBeUndefined();
+    expect(out.value.account).toBeUndefined();
+    expect(out.value.logins.filter((login: { active: boolean }) => login.active)).toEqual([]);
+    expect(out.warnings ?? []).toEqual([]);
+    expect(out.value.trackUrl).not.toContain("/widget");
+    carriesNoToken(out);
   });
 });

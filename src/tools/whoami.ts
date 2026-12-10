@@ -316,6 +316,25 @@ export async function readIdentityWith(local: AuthLocal, deps?: {
       : null;
   const drift = hosted || wanted ? null : local.defaultLoginDrift(api);
   const driftNote = drift ? loginDriftSentence(drift) : null;
+  const account = check.kind === "confirmed" && check.user ? { account: check.user } : {};
+
+  /* @invariant NO DEFAULT, NO IDENTITY (ledger 1940). With several live
+   * logins and none the default, the answer heads no project: projectSlug is
+   * null, the hint opens with the count, and logins lists every login.
+   */
+  if (defaultRef === "" && rowsHere.length > 0) {
+    const workspaces = new Set(rowsHere.map((row) => row.project.split("/")[0]));
+
+    return envelope({
+      ok: true,
+      command: "extension_auth",
+      status: server.status,
+      value: { workspaceSlug: workspaces.size === 1 ? [...workspaces][0] : null, projectSlug: null, ...account, apiDefault: effectiveDefaultApi, renews: false, tokenCheck: server.value, logins, ...(expiredLogins ? { expiredLogins } : {}) },
+      hint: `${rowsHere.length} live login${rowsHere.length === 1 ? "" : "s"}${coverSaid} on ${target}, none is the default: name \`project\` on token-scoped calls.${expiredLogins ? ` ${expiredLogins} expired, under expiredLogins.` : ""}`,
+      warnings: [server.warning, serverIdentityMismatch, driftNote],
+    });
+  }
+
   const renewsNote = hosted
     ? null
     : `renews: false means a login on this machine is not renewed on its own: when it ends, the next token-scoped call asks for a new approval.${member ? "" : ` A project login reads only its own project; ${memberRenew} signs in to every project of ${creds.workspaceSlug} in one approval, for 7 days.`}`;
@@ -339,6 +358,7 @@ export async function readIdentityWith(local: AuthLocal, deps?: {
     value: {
       workspaceSlug: creds.workspaceSlug,
       projectSlug: namedProject || null,
+      ...account,
       ...(member ? { kind: "member", projects: listed } : {}),
       projectId: creds.projectId ?? null,
       ...(recordedApi ? { apiRecordedAtLogin: recordedApi } : {}),
