@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { APPROVAL_REQUIRED_STATUS, approvalOutcomeKind, approvalRoundTrip } from "./approval-outcome";
+import { approvalOutcomeKind, approvalRoundTrip, approvalStepLink } from "./approval-outcome";
 import { namedRefusalOf } from "./named-refusal";
 import { billingUrl } from "./console-urls";
 import { envelope, reframed, type ErrorCode, type ParsedFrame } from "./envelope";
@@ -416,9 +416,7 @@ export async function openShipApi(command: string, args: { project?: string; api
 
 function answersFreshLink(out: string): boolean {
   try {
-    const parsed = JSON.parse(out) as Row;
-
-    return text(parsed.status) === APPROVAL_REQUIRED_STATUS && isRow(parsed.value) && Boolean(text((parsed.value as Row).approvalUrl));
+    return Boolean(approvalStepLink(JSON.parse(out)));
   } catch {
     return false;
   }

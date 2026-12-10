@@ -64,6 +64,21 @@ export function approvalOutcomeKind(platformCode: string): ApprovalOutcomeKind |
   return KIND_OF_CODE[platformCode];
 }
 
+/* @invariant ONE TEST SAYS AN ANSWER IS AN APPROVAL STEP WITH A LINK
+ * (ledger 1927): status approval-required and a non-empty value.approvalUrl.
+ * The result frame, the ship act and the renewal read all ask it here. An
+ * approval-required answer without a link means the approval could not be
+ * requested, and is a failure.
+ */
+export function approvalStepLink(frame: unknown): string {
+  if (!frame || typeof frame !== "object") return "";
+
+  const { status, value } = frame as { status?: unknown; value?: unknown };
+  const url = value && typeof value === "object" ? (value as { approvalUrl?: unknown }).approvalUrl : "";
+
+  return status === APPROVAL_REQUIRED_STATUS && typeof url === "string" ? url.trim() : "";
+}
+
 export function approvalUrlFor(approvalId: string, api?: string): string {
   return `${resolveApiBase(api)}/device/approve/${encodeURIComponent(approvalId)}`;
 }

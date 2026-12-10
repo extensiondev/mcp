@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { cappedAnswer } from "./answer-cap";
+import { approvalStepLink } from "./approval-outcome";
 import { collectAnswerImages } from "./answer-images";
 import { composedInThisCall } from "./composed-refusal";
 import { hintedAnswer, isEnvelope, type Envelope, reframed } from "./envelope";
@@ -57,6 +58,27 @@ const COMPOSED_REFUSAL_CODES = new Set([
   "E_SERVER_STALE",
 ]);
 
+function approvalStep(text: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(text);
+
+    return isEnvelope(parsed) && parsed.ok === false && Boolean(approvalStepLink(parsed));
+  } catch {
+    return false;
+  }
+}
+
+/* @invariant AN APPROVAL STEP WITH A LINK IS NOT SENT AS isError, AND ITS
+ * ENVELOPE IS NOT CHANGED BY A BYTE (ledger 1927). Every other ok:false
+ * envelope is marked isError: true. A host shows isError as a failed call
+ * and skips the tool's view, while "a person approves at this link, then
+ * call again" is the normal path of every act that needs an approval. The
+ * envelope keeps ok:false, its status, error, hint and value, so a caller
+ * that branches on ok still reads "not done". An approval-required answer
+ * with no value.approvalUrl could not request the approval and stays
+ * isError. Code in this server that asks whether a frame was refused reads
+ * frameRefused, never the flag alone.
+ */
 export function toolResultFrame(answer: string, untrusted = false): ToolFrame {
   const result = hintedAnswer(cappedAnswer(answer));
   let refused: boolean;
@@ -70,6 +92,8 @@ export function toolResultFrame(answer: string, untrusted = false): ToolFrame {
     refused = false;
   }
 
+  const failed = refused && !approvalStep(result);
+
   return {
     content: [
       {
@@ -77,7 +101,7 @@ export function toolResultFrame(answer: string, untrusted = false): ToolFrame {
         text: untrusted && !composed ? fenceUntrusted(result) : result,
       },
     ],
-    ...(refused || (untrusted && !isEnvelopeText(result)) ? { isError: true } : {}),
+    ...(failed || (untrusted && !isEnvelopeText(result)) ? { isError: true } : {}),
   };
 }
 
@@ -124,6 +148,10 @@ export function frameText(frame: ToolFrame): string {
   return frame.content[0]?.text ?? "";
 }
 
+export function frameRefused(frame: ToolFrame): boolean {
+  return frame.isError === true || approvalStep(frameText(frame));
+}
+
 /* @invariant A REFUSAL CARRIES AN IMAGE ONLY WHEN ITS BUILDER SAID THE
  * IMAGE IS THE EVIDENCE (ledger 1864). An image a call attached before it
  * failed belongs to no answer and is dropped. A store screenshot that wrote
@@ -134,7 +162,7 @@ export function frameText(frame: ToolFrame): string {
 export async function framedWithImages(run: () => Promise<ToolFrame>): Promise<ToolFrame> {
   const { result, images, onRefusal } = await collectAnswerImages(run);
 
-  return images.length && (result.isError !== true || onRefusal) ? { ...result, images } : result;
+  return images.length && (!frameRefused(result) || onRefusal) ? { ...result, images } : result;
 }
 
 export function withImages(frame: ToolFrame, from: ToolFrame): ToolFrame {

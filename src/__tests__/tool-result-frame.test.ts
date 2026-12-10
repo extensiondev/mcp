@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createServer, toolResultFrame } from "../index";
-import { refusedFrame } from "../lib/tool-frames";
+import { frameRefused, framedWithImages, refusedFrame, withStructuredContent } from "../lib/tool-frames";
+import { attachAnswerImage } from "../lib/answer-images";
 import { listCredentials } from "../lib/credentials";
 import { envelope } from "../lib/envelope";
 import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
@@ -11,7 +12,7 @@ import { ERAS, connectEra } from "./fixtures/era-client";
 import { WORLD_API, usePlatformWorld } from "./fixtures/platform-world";
 
 describe("toolResultFrame maps the envelope verdict onto the transport flag", () => {
-  it("marks a refusing envelope (ok:false) as isError", () => {
+  it("marks a refusing envelope (ok:false) that is not an approval step with a link as isError", () => {
     const text = envelope({
       ok: false,
       command: "extension_publish",
@@ -45,6 +46,40 @@ describe("toolResultFrame maps the envelope verdict onto the transport flag", ()
   it("never flags a non-envelope payload", () => {
     expect(toolResultFrame("plain text").isError).toBeUndefined();
     expect(toolResultFrame('{"ok":false}').isError).toBeUndefined();
+  });
+
+  const LINK = `${WORLD_API}/device/approve/ap_1`;
+  const asked = (value: Record<string, unknown>, status = "approval-required", ok = false) =>
+    ok
+      ? envelope({ ok, command: "extension_analyze", status, value })
+      : envelope({ ok, command: "extension_analyze", status, value, error: { code: "E_APPROVAL_REQUIRED", name: "ApprovalRequired", message: "A human must approve it first." }, hint: "Approve at the link, then call again." });
+
+  it("1927: sends an approval step that carries its link without isError, and changes nothing else in the answer", () => {
+    const text = asked({ approvalId: "ap_1", approvalUrl: LINK });
+    const frame = toolResultFrame(text);
+    const body = JSON.parse(text);
+
+    expect(frame).toEqual({ content: [{ type: "text", text }] });
+    expect(body).toMatchObject({ ok: false, status: "approval-required", error: { code: "E_APPROVAL_REQUIRED" }, hint: "Approve at the link, then call again.", value: { approvalUrl: LINK } });
+    expect(withStructuredContent(frame, "extension_analyze").structuredContent).toEqual(body);
+    expect(toolResultFrame(text, true).isError).toBeUndefined();
+    expect(frameRefused(frame)).toBe(true);
+  });
+
+  it("1927: keeps isError on an approval that has no link, on every other ok:false status that names one, and leaves ok:true alone", () => {
+    const flagged = [asked({ approvalId: "ap_1" }), asked({}), asked({ approvalUrl: "  " }), asked({ approvalUrl: 7 }), asked({ approvalUrl: LINK }, "approval-rejected"), asked({ approvalUrl: LINK }, "approval-expired")];
+
+    expect(flagged.map((text) => toolResultFrame(text).isError)).toEqual(flagged.map(() => true));
+    expect(toolResultFrame(asked({ approvalId: "ap_1", approvalUrl: LINK }, "approval-pending", true))).not.toHaveProperty("isError");
+  });
+
+  it("1927: an approval step still counts as not done where the server asks: an image attached before it is dropped, as on any refusal", async () => {
+    const png = Buffer.from("png");
+    const withImage = (text: string) => framedWithImages(async () => toolResultFrame(attachAnswerImage(png) ? text : ""));
+
+    expect(await withImage(asked({ approvalId: "ap_1", approvalUrl: LINK }))).not.toHaveProperty("images");
+    expect(await withImage(asked({ approvalId: "ap_1" }))).not.toHaveProperty("images");
+    expect((await withImage(asked({ approvalUrl: LINK }, "approval-pending", true))).images).toHaveLength(1);
   });
 });
 
@@ -213,6 +248,30 @@ describe.each(ERAS)("a $era client at revision $revision lists, calls and is ref
     expect(refused.structuredContent).toEqual(body);
     expect(answered("tools/call")).toMatchObject({ isError: true });
     expect(answered("tools/call")?.resultType).toBe(resultType);
+  });
+
+  it("1927: answers an approval step through the real server without isError, the same ok:false envelope in the text and in structuredContent", async () => {
+    const { Server } = await import("@modelcontextprotocol/server");
+    const { installToolHandlers } = await import("../lib/tool-dispatch");
+    const link = `${WORLD_API}/device/approve/ap_1`;
+    const step = (approvalUrl?: string) => envelope({ ok: false, command: "extension_analyze", status: "approval-required", value: { approvalId: "ap_1", ...(approvalUrl ? { approvalUrl } : {}) }, error: { code: "E_APPROVAL_REQUIRED", message: "A human must approve it first." } });
+    const tool: ToolModule = { schema: { name: "extension_analyze", description: "", inputSchema: { type: "object", properties: { link: { type: "string" } } } }, handler: async (args: { link?: string }) => step(args.link) };
+    const { client, answered } = await connectEra(era, {
+      server: () => {
+        const server = new Server({ name: "approval-probe", version: "0.0.0" }, { capabilities: { tools: {} } });
+
+        installToolHandlers(server, { tools: [tool], options: { features: ["local", "extras"], noShip: true } });
+
+        return server;
+      },
+    });
+    const asked = await client.callTool({ name: "extension_analyze", arguments: { link } });
+    const body = JSON.parse((asked.content as Array<{ text: string }>)[0]!.text);
+
+    expect(answered("tools/call")).not.toHaveProperty("isError");
+    expect(body).toMatchObject({ ok: false, status: "approval-required", value: { approvalUrl: link }, error: { code: "E_APPROVAL_REQUIRED" } });
+    expect(asked.structuredContent).toEqual(body);
+    expect(await client.callTool({ name: "extension_analyze", arguments: {} })).toMatchObject({ isError: true, structuredContent: { ok: false, status: "approval-required" } });
   });
 });
 

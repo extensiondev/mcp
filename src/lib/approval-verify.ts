@@ -11,6 +11,7 @@ import {
   APPROVAL_EXPIRED_STATUS,
   APPROVAL_REJECTED_STATUS,
   APPROVAL_REVOKED_STATUS,
+  approvalStepLink,
   pendingApproval,
 } from "./approval-outcome";
 import { loginRefusedOnApproval } from "./approval-login";
@@ -193,10 +194,9 @@ function renewedUrl(result: ApprovalGateResult): { url: string; reason: string }
   if (!result.blocked) return { url: "", reason: "" };
 
   try {
-    const parsed = JSON.parse(result.envelope) as { status?: unknown; value?: { approvalUrl?: unknown }; error?: { message?: unknown } };
-    const url = parsed.status === "approval-required" && typeof parsed.value?.approvalUrl === "string" ? parsed.value.approvalUrl : "";
+    const parsed = JSON.parse(result.envelope) as { error?: { message?: unknown } };
 
-    return { url, reason: typeof parsed.error?.message === "string" ? parsed.error.message : "" };
+    return { url: approvalStepLink(parsed), reason: typeof parsed.error?.message === "string" ? parsed.error.message : "" };
   } catch {
     return { url: "", reason: "" };
   }
