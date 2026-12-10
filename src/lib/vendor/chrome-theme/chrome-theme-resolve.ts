@@ -151,7 +151,10 @@ export function parseManifestColorValue(
  * bottom repeating on x, NTP_Logo_Alternate 0 turns new-tab-page-logo from
  * ffffff to eeeeee, the lowercase key wins beside either, a lowercase value
  * of the wrong type leaves the other spelling standing, and an
- * ntp_logo_alternate of 0.5 is not read.
+ * ntp_logo_alternate of 0.5 is not read. Only 1 is the alternate logo: the
+ * pack stores any integer and compares it with 1 (browser_theme_pack.cc:1731
+ * at 157.0.8103.0), so 2 beside a colorful ntp_background keeps the logo at
+ * eeeeee.
  */
 export function parseManifestColors(
   colors: Record<string, number[]> | undefined,
@@ -432,7 +435,7 @@ export function resolveChromeTheme(
   const logoAlternateRaw = properties.ntp_logo_alternate;
   const ntpLogoAlternate: 0 | 1 =
     typeof logoAlternateRaw === "number"
-      ? logoAlternateRaw
+      ? logoAlternateRaw === 1
         ? 1
         : 0
       : hasNtpImage ||

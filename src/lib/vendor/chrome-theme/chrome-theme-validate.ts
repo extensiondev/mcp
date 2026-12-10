@@ -19,6 +19,7 @@ import {
   CHROME_THEME_PROPERTY_KEYS,
   CHROME_THEME_TINT_KEYS,
   chromeThemeColorKeyInfo,
+  chromeThemeEntries,
   foldChromeThemeKey,
 } from "./chrome-theme-reference";
 
@@ -36,7 +37,8 @@ export type ChromeThemeFindingCode =
   | "property-discarded"
   | "key-unknown"
   | "key-dropped"
-  | "key-incognito";
+  | "key-incognito"
+  | "key-superseded";
 
 export interface ChromeThemeFinding {
   code: ChromeThemeFindingCode;
@@ -515,6 +517,103 @@ export function chromeThemeIgnoredKeys(theme: unknown): ChromeThemeFinding[] {
   return out;
 }
 
+function isPaintedColor(value: unknown): boolean {
+  if (!isChromeColor(value)) return false;
+
+  const channels = value as number[];
+  const alpha = channels[3];
+
+  return (
+    channels.slice(0, 3).every((channel) => channel >= 0 && channel <= 255) &&
+    (alpha === undefined || (alpha >= 0 && alpha <= 1))
+  );
+}
+
+function readSlot(section: string, key: string, value: unknown): string | null {
+  const name = foldChromeThemeKey(key);
+
+  if (section === "colors") {
+    const info = chromeThemeColorKeyInfo(key);
+    const read =
+      (info?.status === "rendered" || info?.status === "alias") &&
+      isPaintedColor(value);
+
+    return read ? (info.aliasFor ?? name) : null;
+  }
+
+  const tintKeys: readonly string[] = CHROME_THEME_TINT_KEYS;
+  const imageKeys: readonly string[] = CHROME_THEME_IMAGE_KEYS;
+  const propertyKeys: readonly string[] = CHROME_THEME_PROPERTY_KEYS;
+
+  if (section === "tints") {
+    return tintKeys.includes(name) && isChromeTint(value) ? name : null;
+  }
+
+  if (section === "images") {
+    return imageKeys.includes(name) && imageVerdict(value) === "ok"
+      ? name
+      : null;
+  }
+
+  if (!propertyKeys.includes(name)) return null;
+
+  const read =
+    name === "ntp_logo_alternate" ? isChromeInt(value) : typeof value === "string";
+
+  return read ? name : null;
+}
+
+/* @invariant
+ * TWO SPELLINGS OF ONE KEY ARE ONE KEY TO CHROME, AND THE AUTHOR IS TOLD
+ * WHICH ONE IT KEEPS.
+ *
+ * Chrome walks a section in sorted key order and folds ASCII case, so of
+ * the spellings whose value it reads the one that sorts last stands and the
+ * others change nothing (the resolver's invariant on parseManifestColors
+ * carries the Chromium 157.0.8103.0 observations). A spelling whose value
+ * Chrome does not read leaves the other standing and is not named here.
+ * ntp_section is the one alias: it yields to any ntp_header that is read.
+ */
+export function chromeThemeSupersededKeys(theme: unknown): ChromeThemeFinding[] {
+  const block = themeBlock(theme);
+  const out: ChromeThemeFinding[] = [];
+
+  for (const section of ["colors", "tints", "images", "properties"]) {
+    const kept = new Map<string, { key: string; alias: boolean }>();
+    const entries = chromeThemeEntries(
+      block[section] as Record<string, unknown> | undefined,
+    ).flatMap(({ key, value }) => {
+      const slot = readSlot(section, key, value);
+
+      return slot === null ? [] : [{ key, slot, alias: slot !== foldChromeThemeKey(key) }];
+    });
+
+    for (const { key, slot, alias } of entries) {
+      const earlier = kept.get(slot);
+
+      if (!earlier || !alias || earlier.alias) kept.set(slot, { key, alias });
+    }
+
+    for (const { key, slot } of entries) {
+      const keeper = kept.get(slot)?.key;
+
+      if (keeper === undefined || keeper === key) continue;
+
+      const path = `theme.${section}.${key}`;
+
+      out.push({
+        code: "key-superseded",
+        severity: "warning",
+        path,
+        slot: `${section}.${key}`,
+        message: `Chromium reads ${path} and theme.${section}.${keeper} as one key and keeps theme.${section}.${keeper}, so ${path} changes nothing; keep one spelling`,
+      });
+    }
+  }
+
+  return out;
+}
+
 export function chromeThemeManifestFindings(
   manifest: unknown,
 ): ChromeThemeFinding[] {
@@ -550,5 +649,6 @@ export function chromeThemeManifestFindings(
     ...chromeThemeIgnoredKeys(root.theme).filter(
       ({ slot }) => !refused.has(slot),
     ),
+    ...chromeThemeSupersededKeys(root.theme),
   ];
 }
