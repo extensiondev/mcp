@@ -11,12 +11,12 @@ import {
   isMemberLogin,
   loginDriftSentence,
   memberLabel,
-  pinnedProject,
   memberProjects,
   type CredentialSelector,
   type StoredCredentials,
 } from "../lib/credentials";
 import { consoleBase, consoleProjectUrl } from "../lib/console-urls";
+import { coversProject, defaultProjectRef } from "../lib/path-project";
 import { envelope } from "../lib/envelope";
 import { AUTH_LOCAL } from "./auth-local";
 import { readTokenClaims, type ResolvedCredential } from "../lib/credential-source";
@@ -140,18 +140,6 @@ function elsewhereNote(local: AuthLocal, server: string): { note: string; logins
 
 function storedLogins(local: AuthLocal, target: string, now: number): LoginRow[] {
   return loginRows(local, now).map((row) => ({ ...row, active: row.active && row.server === target }));
-}
-
-/* @invariant ACTIVE IS THE LOGIN AN UNNAMED TOKEN-SCOPED CALL SENDS (ledger
- * 1936). The flag followed the store's newest login while the hint followed
- * the binding rule, so a walk read an active login beside "none of them is
- * the default". Both now read the binding rule: the pinned project, this
- * process's kept login, or the only live project, else no login is active.
- */
-function rowCovers(row: LoginRow, ref: string): boolean {
-  const wanted = ref.toLowerCase();
-
-  return [row.project, ...(row.projects ?? [])].some((p) => (wanted.includes("/") ? p.toLowerCase() === wanted : p.toLowerCase().endsWith(`/${wanted}`)));
 }
 
 function liveLogins(rows: LoginRow[]): { logins: LoginRow[]; expiredLogins: number } {
@@ -313,10 +301,9 @@ export async function readIdentityWith(local: AuthLocal, deps?: {
   const stored = wanted ? [] : storedLogins(local, target, now);
   const rowsHere = liveLogins(stored).logins.filter((l) => l.server === target);
   const liveHere = rowsHere.flatMap((l) => l.projects ?? [l.project]);
-  const kept = local.keptLogin?.(api) ?? "";
-  const settled = hosted || envTokenSet || Boolean(pinnedProject()) || Boolean(kept) || liveHere.length === 1;
-  const defaultRef = hosted || envTokenSet ? null : settled ? pinnedProject() || kept || String(liveHere[0]) : "";
-  const { logins, expiredLogins } = liveLogins(defaultRef === null ? stored : stored.map((row) => ({ ...row, active: row.server === target && rowCovers(row, defaultRef) })));
+  const defaultRef = hosted || envTokenSet ? null : defaultProjectRef(liveHere, local.keptLogin?.(api) ?? null);
+  const settled = defaultRef !== "";
+  const { logins, expiredLogins } = liveLogins(defaultRef === null ? stored : stored.map((row) => ({ ...row, active: row.server === target && coversProject([row.project, ...(row.projects ?? [])], defaultRef) })));
   const coverSaid = liveHere.length === rowsHere.length ? "" : ` covering ${liveHere.length} projects`;
   const defaultSaid = settled
     ? `the one above is the default for token-scoped tools on ${target}, each of them takes \`project\` to use another`

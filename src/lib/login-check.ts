@@ -9,7 +9,9 @@
 import { envToken } from "./credential-scope";
 import { readTokenClaims } from "./credential-source";
 import { credentialStoreProblem, isMemberLogin, listCredentials } from "./credentials";
+import { targetServer } from "./credential-server";
 import { localMoment } from "./device-wait";
+import { coversProject, defaultProjectRef, serverLogins } from "./path-project";
 import { gatedToolPointer } from "./tool-policy";
 
 export interface LoginCheck {
@@ -42,7 +44,20 @@ export function loginCheck(now = Date.now()): LoginCheck {
   const tokenSentence = token ? ` EXTENSION_DEV_TOKEN is set${claims ? ` and belongs to ${claims.workspace}/${claims.project}` : ", but its claims could not be read"}; platform tools send it.` : "";
 
   if (live.length) {
-    const active = live.find((login) => login.active) ?? live[0]!;
+    const server = targetServer();
+    const here = live.filter((login) => login.server === server);
+    const refOf = (login: (typeof logins)[number]) => `${login.workspaceSlug}/${login.projectSlug}`;
+    const defaultRef = token ? "" : defaultProjectRef(here.map(refOf), serverLogins().kept);
+    const chosen = defaultRef ? here.find((login) => coversProject([refOf(login)], defaultRef)) : undefined;
+
+    if (!token && here.length && !chosen) {
+      const rows = new Set(here.map((login) => login.key)).size;
+      const covered = rows === here.length ? "" : ` covering ${here.length} projects`;
+
+      return { check: "login", status: "info", detail: `Signed in to extension.dev with ${rows} live login${rows === 1 ? "" : "s"}${covered} on ${server}; none of them is the default there, so a token-scoped tool has to name \`project\`, or a projectPath whose project is one of them, and a call that names neither is refused.` };
+    }
+
+    const active = chosen ?? live.find((login) => login.active) ?? live[0]!;
     const others = live.length - 1;
 
     return {

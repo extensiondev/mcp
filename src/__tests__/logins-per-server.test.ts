@@ -17,6 +17,7 @@ import {
 } from "../lib/credentials";
 import { loginCheck } from "../lib/login-check";
 import { persistTokenResponse } from "../lib/login-flow";
+import { keepLogin, releaseStore } from "../lib/session-login";
 import { clearLocalCredentials } from "../tools/logout";
 import * as auth from "../tools/auth";
 
@@ -260,5 +261,21 @@ describe("the doctor's login check", () => {
     expect(signedIn.status).toBe("info");
     expect(signedIn.detail).toMatch(/^Signed in to extension\.dev as open-source-demo\/alpha on https:\/\/www\.extension\.dev, until /);
     expect(signedIn.remediation).toBeUndefined();
+  });
+
+  it("names the login an unnamed call sends, or says none is the default (ledger 1939)", () => {
+    writeCredentials(login("alpha", PROD));
+    writeCredentials(login("beta", PROD));
+    releaseStore(credentialsPath());
+
+    expect(loginCheck().detail).toBe(`Signed in to extension.dev with 2 live logins on ${PROD}; none of them is the default there, so a token-scoped tool has to name \`project\`, or a projectPath whose project is one of them, and a call that names neither is refused.`);
+
+    process.env.EXTENSION_DEV_PROJECT = "open-source-demo/alpha";
+    expect(loginCheck().detail).toMatch(/^Signed in to extension\.dev as open-source-demo\/alpha on /);
+    delete process.env.EXTENSION_DEV_PROJECT;
+
+    keepLogin(credentialsPath(), PROD, listCredentials().find((entry) => entry.projectSlug === "alpha")!.key);
+
+    expect(loginCheck().detail).toMatch(/^Signed in to extension\.dev as open-source-demo\/alpha on https:\/\/www\.extension\.dev, until .+\. 1 more live login is stored\.$/);
   });
 });

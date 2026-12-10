@@ -11,7 +11,7 @@ import path from "node:path";
 
 import { requestCredential } from "./credential-scope";
 import { serverOf, targetServer } from "./credential-server";
-import { aliasTarget, credentialsPath, liveAt, loginEntries, readCredentialStore, storeKey, type StoredCredentials } from "./credentials";
+import { aliasTarget, credentialsPath, liveAt, loginEntries, pinnedProject, readCredentialStore, storeKey, type StoredCredentials } from "./credentials";
 import { keptLogin } from "./session-login";
 
 export interface PathIdentity {
@@ -207,4 +207,20 @@ export function serverLogins(api?: string): ServerLogins {
     kept: kept ? refOf(kept) : null,
     expired: stored.filter(([, entry]) => !liveAt(entry)).map(([, entry]) => refOf(entry)),
   };
+}
+
+/* @invariant ONE RULE NAMES THE DEFAULT LOGIN (ledgers 1936, 1939). A call
+ * that names no project sends the pinned project, this process's kept login,
+ * or the only live project on its server, else it is refused as ambiguous.
+ * extension_auth_read and extension_doctor read the default from here, so
+ * neither names the store's newest login as the one a call sends.
+ */
+export function defaultProjectRef(live: string[], kept: string | null): string {
+  return pinnedProject() || kept || (live.length === 1 ? String(live[0]) : "");
+}
+
+export function coversProject(projects: string[], ref: string): boolean {
+  const wanted = ref.toLowerCase();
+
+  return projects.some((p) => (wanted.includes("/") ? p.toLowerCase() === wanted : p.toLowerCase().endsWith(`/${wanted}`)));
 }
