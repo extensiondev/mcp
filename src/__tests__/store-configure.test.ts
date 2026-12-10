@@ -31,7 +31,7 @@ function approvalRequired(scope: Record<string, string>, fingerprint = actionFin
 describe("extension_submit configure-store changes a store's settings as a plain call under the owner's token and never takes a credential", () => {
   const platform = useProjectRoutes("extdev-store-configure-");
 
-  it("hashes firstSubmitted last, the bytes the platform hashes, and refuses it off Edge or as anything but a boolean", async () => {
+  it("hashes firstSubmitted last, the bytes the platform hashes, and takes it on Edge and Chrome only, as a boolean", async () => {
     const { createHash } = await import("node:crypto");
     const platformBytes = JSON.stringify({ store: "edge", settings: { publishAfter: true, firstSubmitted: true } });
 
@@ -40,7 +40,12 @@ describe("extension_submit configure-store changes a store's settings as a plain
     );
 
     expect(readStoreSettingsChange("edge", { firstSubmitted: false })).toEqual({ patch: { firstSubmitted: false }, requested: { firstSubmitted: false } });
-    expect(readStoreSettingsChange("chrome", { firstSubmitted: true })).toEqual({ problem: '"firstSubmitted" is an edge store setting; chrome does not have it.' });
+    expect(readStoreSettingsChange("chrome", { firstSubmitted: true })).toEqual({ patch: { firstSubmitted: true }, requested: { firstSubmitted: true } });
+    expect(readStoreSettingsChange("chrome", { firstSubmitted: false })).toEqual({ patch: { firstSubmitted: false }, requested: { firstSubmitted: false } });
+    expect(readStoreSettingsChange("chrome", { firstSubmitted: "yes" })).toEqual({ problem: "storeSettings.firstSubmitted must be true or false." });
+    expect(requestedLines("chrome", { firstSubmitted: true })).toEqual(["chrome.firstSubmitted: true"]);
+    expect(submitCheckRefused({ action: "configure-store", store: "chrome", storeSettings: { firstSubmitted: true } })).toContain("plain write");
+    expect(readStoreSettingsChange("firefox", { firstSubmitted: true })).toEqual({ problem: '"firstSubmitted" is an edge or chrome store setting; firefox does not have it.' });
     expect(readStoreSettingsChange("chrome", { edgeProductId: "12345678-1234-1234-1234-123456789abc" })).toEqual({ problem: '"edgeProductId" is a store setting for edge; chrome does not have it.' });
     expect(readStoreSettingsChange("edge", { firstSubmitted: "yes" })).toEqual({ problem: "storeSettings.firstSubmitted must be true or false." });
   });

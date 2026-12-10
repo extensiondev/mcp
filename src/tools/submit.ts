@@ -144,7 +144,7 @@ export const schema = {
           },
           firstSubmitted: {
             type: "boolean",
-            description: "Edge: submitted once in Partner Center.",
+            description: "Edge, Chrome: first submitted by hand.",
           },
           storeUrl: {
             type: "string",

@@ -209,8 +209,8 @@ function readStoreSettingsRow(store: StoreSettingsStore, raw: Row): StoreSetting
     return { problem: `"bundleId" is a safari store setting; ${store} does not have it.` };
   }
 
-  if (store !== "edge" && "firstSubmitted" in raw) {
-    return { problem: `"firstSubmitted" is an edge store setting; ${store} does not have it.` };
+  if (store !== "edge" && store !== "chrome" && "firstSubmitted" in raw) {
+    return { problem: `"firstSubmitted" is an edge or chrome store setting; ${store} does not have it.` };
   }
 
   if (store !== "chrome" && "dashboardPasted" in raw) {
@@ -321,11 +321,11 @@ function readStoreSettingsRow(store: StoreSettingsStore, raw: Row): StoreSetting
     requested.enabled = raw.enabled;
   }
 
-  /* @invariant THE EDGE FIRST-SUBMISSION WORD IS THE OWNER'S, SENT AS IS.
-   * `firstSubmitted: true` says the product was submitted once in Partner
-   * Center (the console card's "Submitted once in Partner Center" switch);
-   * the platform stamps the time itself and `false` withdraws it. A plain
-   * owner write through the same store config route, never a date from here.
+  /* @invariant THE FIRST-SUBMISSION WORD IS THE OWNER'S, SENT AS IS.
+   * `firstSubmitted: true` says the Edge or Chrome item was first submitted
+   * by hand in its dashboard (ledger 1933 for Chrome); the platform stamps
+   * the time itself and `false` withdraws it. A plain owner write through
+   * the same store config route, never a date from here.
    */
   if ("firstSubmitted" in raw) {
     if (typeof raw.firstSubmitted !== "boolean") return { problem: "storeSettings.firstSubmitted must be true or false." };
