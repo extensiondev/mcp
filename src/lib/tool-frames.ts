@@ -58,25 +58,35 @@ const COMPOSED_REFUSAL_CODES = new Set([
   "E_SERVER_STALE",
 ]);
 
-function approvalStep(text: string): boolean {
+function connectStep(parsed: Envelope): boolean {
+  const url = parsed.value && typeof parsed.value === "object" ? (parsed.value as { connectUrl?: unknown }).connectUrl : "";
+
+  return parsed.status === "installation-required" && typeof url === "string" && Boolean(url.trim());
+}
+
+function linkStep(text: string): boolean {
   try {
     const parsed: unknown = JSON.parse(text);
 
-    return isEnvelope(parsed) && parsed.ok === false && Boolean(approvalStepLink(parsed));
+    return isEnvelope(parsed) && parsed.ok === false && (Boolean(approvalStepLink(parsed)) || connectStep(parsed));
   } catch {
     return false;
   }
 }
 
-/* @invariant AN APPROVAL STEP WITH A LINK IS NOT SENT AS isError, AND ITS
- * ENVELOPE IS NOT CHANGED BY A BYTE (ledger 1927). Every other ok:false
- * envelope is marked isError: true. A host shows isError as a failed call
- * and skips the tool's view, while "a person approves at this link, then
- * call again" is the normal path of every act that needs an approval. The
- * envelope keeps ok:false, its status, error, hint and value, so a caller
- * that branches on ok still reads "not done". An approval-required answer
- * with no value.approvalUrl could not request the approval and stays
- * isError. Code in this server that asks whether a frame was refused reads
+/* @invariant A STEP IS NOT A FAILED CALL (ledger 1927). An answer that is a
+ * normal next step, one a person completes at a link or the agent by
+ * calling again, is not sent as isError; an act that failed is. The steps
+ * are an approval asked or already granted (approval-required with
+ * value.approvalUrl), an approval replaced by a newer one (approval-rejected
+ * named ApprovalReplaced, with the newer link) and a GitHub App to connect
+ * (installation-required with value.connectUrl). Every other ok:false
+ * envelope is marked isError: true, among them a real rejection (declined,
+ * revoked, expired or any other approval-rejected) and a step with no link.
+ * A host shows isError as a failed call and skips the tool's view. The
+ * envelope is not changed by a byte: it keeps ok:false, its status, error,
+ * hint and value, so a caller that branches on ok still reads "not done".
+ * Code in this server that asks whether a frame was refused reads
  * frameRefused, never the flag alone.
  */
 export function toolResultFrame(answer: string, untrusted = false): ToolFrame {
@@ -92,7 +102,7 @@ export function toolResultFrame(answer: string, untrusted = false): ToolFrame {
     refused = false;
   }
 
-  const failed = refused && !approvalStep(result);
+  const failed = refused && !linkStep(result);
 
   return {
     content: [
@@ -149,7 +159,7 @@ export function frameText(frame: ToolFrame): string {
 }
 
 export function frameRefused(frame: ToolFrame): boolean {
-  return frame.isError === true || approvalStep(frameText(frame));
+  return frame.isError === true || linkStep(frameText(frame));
 }
 
 /* @invariant A REFUSAL CARRIES AN IMAGE ONLY WHEN ITS BUILDER SAID THE

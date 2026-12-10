@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { createServer, toolResultFrame } from "../index";
 import { frameRefused, framedWithImages, refusedFrame, withStructuredContent } from "../lib/tool-frames";
 import { attachAnswerImage } from "../lib/answer-images";
+import { nextCallSentence } from "../lib/approval-gate";
+import { block } from "../lib/approval-verify";
 import { listCredentials } from "../lib/credentials";
 import { envelope } from "../lib/envelope";
 import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
@@ -54,30 +56,67 @@ describe("toolResultFrame maps the envelope verdict onto the transport flag", ()
       ? envelope({ ok, command: "extension_analyze", status, value })
       : envelope({ ok, command: "extension_analyze", status, value, error: { code: "E_APPROVAL_REQUIRED", name: "ApprovalRequired", message: "A human must approve it first." }, hint: "Approve at the link, then call again." });
 
-  it("1927: sends an approval step that carries its link without isError, and changes nothing else in the answer", () => {
-    const text = asked({ approvalId: "ap_1", approvalUrl: LINK });
+  const granted = envelope({
+    ok: false,
+    command: "extension_submit",
+    status: "approval-required",
+    value: { action: "extension_submit", description: "Submit build 93ea0f1.", approvalId: "ap_1", approvalUrl: LINK },
+    error: { code: "E_APPROVAL_REQUIRED", name: "ApprovalAlreadyGranted", message: `Approval ap_1 for this exact act is already approved and unspent, and this call did not carry it, so nothing was executed. Call ${nextCallSentence({ command: "extension_submit" }, "ap_1")} to run it.` },
+    hint: `Approval ap_1 stands approved; ${nextCallSentence({ command: "extension_submit" }, "ap_1")} runs it. Do not request a fresh approval.`,
+  });
+  const replaced = (approvalUrl?: string, name = "ApprovalReplaced") =>
+    block("extension_submit", "approval-rejected", "E_APPROVAL_REJECTED", name, `Approval ap_0 was replaced by ap_1, so nothing was executed. A person approves the current one at ${approvalUrl}; then call again with the same arguments and approvalId ap_1.`, { action: "extension_submit", approvalId: "ap_0", replacedBy: "ap_1", ...(approvalUrl ? { approvalUrl } : {}) }, `Call again with approvalId ap_1 once ${approvalUrl} is approved; do not request another approval while it waits.`).envelope;
+  const CONNECT = `${WORLD_API}/connect/github?next=project-create`;
+  const connect = (connectUrl?: string) =>
+    envelope({
+      ok: false,
+      command: "extension_project_create",
+      status: "installation-required",
+      error: { code: "E_PLATFORM", name: "InstallationRequired", message: "The extension.dev GitHub App is not installed on octocat." },
+      ...(connectUrl ? { value: { connectUrl } } : {}),
+      hint: connectUrl ? `Open ${connectUrl} to connect the extension.dev GitHub App, then start a new extension_project_create call (this device code is spent). Nothing was created.` : "Connect the extension.dev GitHub App to the approving account, then start a new extension_project_create call (this device code is spent). Nothing was created.",
+    });
+  const steps: Array<[string, string, Record<string, unknown>]> = [
+    ["approval asked", asked({ approvalId: "ap_1", approvalUrl: LINK }), { status: "approval-required", error: { code: "E_APPROVAL_REQUIRED" }, hint: "Approve at the link, then call again.", value: { approvalUrl: LINK } }],
+    ["ApprovalAlreadyGranted", granted, { status: "approval-required", error: { name: "ApprovalAlreadyGranted" }, hint: expect.stringContaining("extension_submit with the same arguments and approvalId ap_1 runs it"), value: { approvalId: "ap_1", approvalUrl: LINK } }],
+    ["ApprovalReplaced with the current link", replaced(LINK), { status: "approval-rejected", error: { name: "ApprovalReplaced" }, hint: expect.stringContaining("approvalId ap_1"), value: { approvalUrl: LINK } }],
+    ["installation-required with connectUrl", connect(CONNECT), { status: "installation-required", error: { name: "InstallationRequired" }, hint: expect.stringContaining(CONNECT), value: { connectUrl: CONNECT } }],
+  ];
+
+  it.each(steps)("1927: sends the step %s without isError, and changes nothing else in the answer", (_, text, shape) => {
     const frame = toolResultFrame(text);
     const body = JSON.parse(text);
 
     expect(frame).toEqual({ content: [{ type: "text", text }] });
-    expect(body).toMatchObject({ ok: false, status: "approval-required", error: { code: "E_APPROVAL_REQUIRED" }, hint: "Approve at the link, then call again.", value: { approvalUrl: LINK } });
-    expect(withStructuredContent(frame, "extension_analyze").structuredContent).toEqual(body);
+    expect(body).toMatchObject({ ok: false, ...shape });
+    expect(withStructuredContent(frame, body.command).structuredContent).toEqual(body);
     expect(toolResultFrame(text, true).isError).toBeUndefined();
     expect(frameRefused(frame)).toBe(true);
   });
 
-  it("1927: keeps isError on an approval that has no link, on every other ok:false status that names one, and leaves ok:true alone", () => {
-    const flagged = [asked({ approvalId: "ap_1" }), asked({}), asked({ approvalUrl: "  " }), asked({ approvalUrl: 7 }), asked({ approvalUrl: LINK }, "approval-rejected"), asked({ approvalUrl: LINK }, "approval-expired")];
+  it("1927: keeps isError on a step with no link, on a real rejection, on every other ok:false status that names a link, and leaves ok:true alone", () => {
+    const flagged = [
+      asked({ approvalId: "ap_1" }),
+      asked({}),
+      asked({ approvalUrl: "  " }),
+      asked({ approvalUrl: 7 }),
+      asked({ approvalUrl: LINK }, "approval-rejected"),
+      asked({ approvalUrl: LINK }, "approval-expired"),
+      replaced(),
+      replaced(LINK, "ApprovalUnverifiable"),
+      connect(),
+      connect("  "),
+    ];
 
     expect(flagged.map((text) => toolResultFrame(text).isError)).toEqual(flagged.map(() => true));
     expect(toolResultFrame(asked({ approvalId: "ap_1", approvalUrl: LINK }, "approval-pending", true))).not.toHaveProperty("isError");
   });
 
-  it("1927: an approval step still counts as not done where the server asks: an image attached before it is dropped, as on any refusal", async () => {
+  it("1927: a step still counts as not done where the server asks: an image attached before it is dropped, as on any refusal", async () => {
     const png = Buffer.from("png");
     const withImage = (text: string) => framedWithImages(async () => toolResultFrame(attachAnswerImage(png) ? text : ""));
 
-    expect(await withImage(asked({ approvalId: "ap_1", approvalUrl: LINK }))).not.toHaveProperty("images");
+    for (const [name, text] of steps) expect(await withImage(text), name).not.toHaveProperty("images");
     expect(await withImage(asked({ approvalId: "ap_1" }))).not.toHaveProperty("images");
     expect((await withImage(asked({ approvalUrl: LINK }, "approval-pending", true))).images).toHaveLength(1);
   });
