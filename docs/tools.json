@@ -7,7 +7,7 @@
       "name": "extension_analyze",
       "tier": "see",
       "group": "extras",
-      "description": "Analyze what extension_build wrote to dist/{browser}. Answers total and shippable sizes, entry points, permissions, reviewRisks and storeReadiness; extension_builds_read and extension_builds_act cover builds on extension.dev. A dev build gets a note to run extension_build first.",
+      "description": "Analyze what extension_build wrote for {browser}. Answers total and shippable sizes, entry points, permissions, reviewRisks and storeReadiness; extension_builds_read and extension_builds_act cover builds on extension.dev. A dev build gets a note to run extension_build first.",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras",
       "samplePrompt": "What is in the built extension and is anything too big for the store?",
       "readOnly": true,

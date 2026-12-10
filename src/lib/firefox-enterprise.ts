@@ -6,12 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import fs from "node:fs";
-import path from "node:path";
-
-import { engineManifestView } from "./engine-manifest-view";
-import { sourceManifestFiles, sourceManifestLabel } from "./project-manifest-resolver";
-import { engineProjectRoot } from "./session-paths";
+import { storeManifestRead } from "./project-manifest";
 import { isRow, text } from "./row";
 import { dropTrailing } from "./linear-text";
 import { ruleCalendarDate } from "./time-rule";
@@ -85,34 +80,15 @@ export function dataCollectionLines(manifest: Row): string[] {
   ];
 }
 
-function readJson(file: string): Row | null {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
-
-    return isRow(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
 export interface FirefoxManifestRead {
   manifest: Row;
   from: string;
 }
 
 export function firefoxManifestOf(projectPath: string): FirefoxManifestRead | null {
-  const root = engineProjectRoot(projectPath);
-  const built = readJson(path.join(root, "dist", "firefox", "manifest.json"));
-  if (built) return { manifest: built, from: "the built dist/firefox/manifest.json" };
+  const read = storeManifestRead(projectPath, "firefox");
 
-  const sources: Array<[string, string]> = sourceManifestFiles(root).map((file) => [file, `the source ${sourceManifestLabel(root, file)}`]);
-
-  for (const [file, from] of sources) {
-    const manifest = readJson(file);
-    if (manifest) return { manifest: engineManifestView(manifest, "firefox"), from };
-  }
-
-  return null;
+  return read ? { manifest: read.manifest, from: read.from } : null;
 }
 
 export interface EnterpriseChannelView {

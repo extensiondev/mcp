@@ -158,20 +158,23 @@ function realFolder(folder: string): string {
  * the folder it writes is, holds or sits inside a served one, whichever
  * browser the session runs. A session whose contract names no folder, or
  * belongs to another process, counts as serving dist/<browser> as well.
- * A build without outDir that would be refused goes to build/<browser>
- * instead and says so, unless that folder is served too or the engine
- * predates --out-dir, so run then build costs no refused call (ledger 1871).
+ * While any live session holds a folder in dist/, whichever browser it runs,
+ * a build without outDir goes to build/<browser> with its zip in build/ and
+ * says so once, so every browser's build and zip share one root while it
+ * runs (ledgers 1871, 1937). It stays in dist/ only when that folder is
+ * served too or the engine predates --out-dir; it is refused then only if
+ * dist/<browser> itself is served.
  */
-function sessionsServing(projectPath: string, output: string): Array<{ browser: string; pid: number }> {
+function sessionsServing(projectPath: string, output: string): Array<{ browser: string; pid: number; folder: string }> {
   const target = realFolder(output);
 
   return liveProjectSessions(projectPath).flatMap(({ browser, pid }) => {
     const contract = readReadyContract(projectPath, browser);
     const named = typeof contract?.distPath === "string" && contract.distPath ? [contract.distPath] : [];
     const usual = named.length > 0 && contract?.pid === pid ? [] : [path.join(engineProjectRoot(projectPath), "dist", engineBrowserName(browser))];
-    const overlaps = [...named, ...usual].some((folder) => within(target, realFolder(folder)) || within(realFolder(folder), target));
+    const folder = [...named, ...usual].find((served) => within(target, realFolder(served)) || within(realFolder(served), target));
 
-    return overlaps ? [{ browser, pid }] : [];
+    return folder ? [{ browser, pid, folder }] : [];
   });
 }
 
@@ -181,10 +184,12 @@ function liveSessionsWho(serving: Array<{ pid: number }>): string {
   return pids.length === 1 ? `A live dev session (pid ${pids[0]})` : `Live dev sessions (pids ${pids.join(", ")})`;
 }
 
-function sideBuildNote(serving: Array<{ pid: number }>, output: string, browser: string, zip: boolean, kept: string[]): string {
+function sideBuildNote(projectPath: string, holders: Array<{ pid: number; folder: string }>, name: string, zip: boolean, kept: string[]): string {
   const stay = kept.length ? `; the ${kept.join(", ")} build${kept.length === 1 ? "" : "s"} already in dist/ stay${kept.length === 1 ? "s" : ""} there` : "";
+  const served = [...new Set(holders.map(({ folder }) => path.relative(engineProjectRoot(projectPath), folder).split(path.sep).join("/")))].join(", ");
+  const one = holders.length === 1;
 
-  return `${liveSessionsWho(serving)} ${serving.length === 1 ? "serves" : "serve"} ${output}, so this build went to ${SIDE_OUT_DIR}/${browser}${zip ? ` and its zip to ${SIDE_OUT_DIR}/` : ""} instead (as outDir "${SIDE_OUT_DIR}"), leaving the session untouched${stay}.`;
+  return `${liveSessionsWho(holders)} ${one ? "serves" : "serve"} ${served}, so this build went to ${SIDE_OUT_DIR}/${name}${zip ? ` and its zip to ${SIDE_OUT_DIR}/` : ""} instead (as outDir "${SIDE_OUT_DIR}"), leaving the session${one ? "" : "s"} untouched; every browser builds to ${SIDE_OUT_DIR}/ while ${one ? "it runs" : "they run"}${stay}.`;
 }
 
 function builtFoldersIn(root: string, skip: (folder: string) => boolean): string[] {
@@ -199,11 +204,10 @@ function builtFoldersIn(root: string, skip: (folder: string) => boolean): string
   }
 }
 
-/* @invariant ONE RELEASE, TWO FOLDERS, BOTH NAMED. While a live session
- * serves dist/<other>, that browser builds into build/<other> (ledger 1871)
- * and the rest still build into dist/. A dist/ build names where a sibling
- * went for a live session, and a build/ build names the dist/ builds it left,
- * so builds for several browsers answer every folder (ledger 1898).
+/* @invariant ONE RELEASE, TWO FOLDERS, BOTH NAMED. A build that stays in
+ * dist/ beside a live session (an engine before --out-dir, or build/<browser>
+ * served) names where a sibling went to build/, and a build/ build names the
+ * dist/ builds it left, so every folder is answered (ledgers 1898, 1937).
  */
 function sideBuildsElsewhere(projectPath: string, browser: string, sideDir: string): string[] {
   return liveProjectSessions(projectPath)
@@ -981,8 +985,10 @@ export async function handler(args: {
   const outputPath = path.join(outDir ?? path.join(engineProjectRoot(args.projectPath), "dist"), engineBrowserName(browser));
   const serving = sessionsServing(args.projectPath, outputPath);
   const served = path.relative(engineProjectRoot(args.projectPath), outputPath).split(path.sep).join("/");
+  const distFolder = path.join(engineProjectRoot(args.projectPath), "dist");
   const sideDir = outDir ? null : resolveBuildOutDir(args.projectPath, SIDE_OUT_DIR);
-  const sideFree = serving.length > 0 && sideDir !== null && sessionsServing(args.projectPath, path.join(sideDir, engineBrowserName(browser))).length === 0;
+  const holders = sideDir ? sessionsServing(args.projectPath, distFolder) : [];
+  const sideFree = holders.length > 0 && sideDir !== null && sessionsServing(args.projectPath, path.join(sideDir, engineBrowserName(browser))).length === 0;
   const engineTooOld = sideFree ? (await outDirEngineRefusal(args.projectPath)) !== null : false;
 
   if (serving.length > 0 && (!sideFree || engineTooOld)) {
@@ -991,8 +997,7 @@ export async function handler(args: {
     return devSessionOwnsOutputRefusal(serving, served, args, start, checked?.state === "ran" ? checked.preflight.warnings : [], engineTooOld);
   }
 
-  const distFolder = path.join(engineProjectRoot(args.projectPath), "dist");
-  const sideNote = serving.length > 0 && sideDir ? sideBuildNote(serving, served, browser, args.zip === true, builtFoldersIn(distFolder, (folder) => folder === outputPath || sessionsServing(args.projectPath, folder).length > 0)) : null;
+  const sideNote = sideFree && !engineTooOld && sideDir ? sideBuildNote(args.projectPath, holders, engineBrowserName(browser), args.zip === true, builtFoldersIn(distFolder, (folder) => folder === outputPath || sessionsServing(args.projectPath, folder).length > 0)) : null;
   const elsewhere = sideNote || !sideDir ? [] : sideBuildsElsewhere(args.projectPath, browser, sideDir);
   if (sideNote) outDir = sideDir;
 

@@ -206,7 +206,7 @@ function iconBesideManifest(projectPath: string, manifestFile: string): { icon: 
 }
 
 export function iconFromDist(projectPath: string, store: ListingStore, dir: string | null): { icon: ListingImage } | { missing: string } {
-  if (!dir) return { missing: `no built dist/${store}/manifest.json; build it with extension_build first` };
+  if (!dir) return { missing: `no production ${store} build; build it with extension_build first` };
 
   return iconBesideManifest(projectPath, path.join(dir, "manifest.json"));
 }

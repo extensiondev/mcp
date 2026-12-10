@@ -110,18 +110,9 @@ function readJson(file: string): Row | null {
 }
 
 function manifestRead(projectPath: string): ManifestRead | null {
-  const root = engineProjectRoot(projectPath);
-  const candidates: Array<[string, string]> = [
-    [path.join(root, "dist", "safari", "manifest.json"), "the built dist/safari/manifest.json"],
-    ...sourceManifestFiles(root).map((file): [string, string] => [file, `the source ${sourceManifestLabel(root, file)}`]),
-  ];
+  const read = storeManifestRead(projectPath, "safari");
 
-  for (const [file, from] of candidates) {
-    const manifest = readJson(file);
-    if (manifest) return { manifest, dir: path.dirname(file), from };
-  }
-
-  return null;
+  return read ? { manifest: read.manifest, dir: path.dirname(read.file), from: read.from } : null;
 }
 
 function localized(value: string, read: ManifestRead): string | null {

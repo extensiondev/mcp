@@ -6,7 +6,7 @@ Generated from the schemas the server registers (`src/index.ts`); do not edit by
 
 ## extension_analyze
 
-Analyze what extension_build wrote to dist/{browser}. Answers total and shippable sizes, entry points, permissions, reviewRisks and storeReadiness; extension_builds_read and extension_builds_act cover builds on extension.dev. A dev build gets a note to run extension_build first.
+Analyze what extension_build wrote for {browser}. Answers total and shippable sizes, entry points, permissions, reviewRisks and storeReadiness; extension_builds_read and extension_builds_act cover builds on extension.dev. A dev build gets a note to run extension_build first.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |

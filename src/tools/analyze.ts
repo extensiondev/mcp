@@ -14,6 +14,7 @@ import { envelope } from "../lib/envelope";
 import { engineBrowserName } from "../lib/browser-family";
 import { readBuildType } from "../lib/build-type";
 import { reviewCoverageNotes, reviewRiskWarnings, reviewRisksReport, storeMdLine, wasmGrantLine } from "../lib/store-review";
+import { productionBuildDir } from "../lib/project-manifest";
 import { engineProjectRoot, sourceManifestPath, statedProjectRoot, storeMdPath, storeMdRepositoryNote } from "../lib/session-paths";
 import { specialFolderEntrypoints, specialFolderSettings } from "../lib/special-folder-entries";
 import { manifestByBrowser } from "../lib/manifest-by-browser";
@@ -30,7 +31,7 @@ const COMMAND = "extension_analyze";
 export const schema = {
   name: "extension_analyze",
   description:
-    "Analyze what extension_build wrote to dist/{browser}. Answers total and shippable sizes, entry points, permissions, reviewRisks and storeReadiness; extension_builds_read and extension_builds_act cover builds on extension.dev. A dev build gets a note to run extension_build first.",
+    "Analyze what extension_build wrote for {browser}. Answers total and shippable sizes, entry points, permissions, reviewRisks and storeReadiness; extension_builds_read and extension_builds_act cover builds on extension.dev. A dev build gets a note to run extension_build first.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -152,7 +153,7 @@ export async function handler(args: {
     return envelope({ ok: false, command: COMMAND, status: "unknown-browser", error: { code: "E_BAD_REQUEST", message }, hint });
   }
 
-  const distPath = path.join(engineProjectRoot(args.projectPath), "dist", engineBrowserName(browser));
+  const distPath = productionBuildDir(args.projectPath, browser) ?? path.join(engineProjectRoot(args.projectPath), "dist", engineBrowserName(browser));
 
   if (!fs.existsSync(distPath)) {
     return envelope({

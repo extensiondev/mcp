@@ -65,6 +65,8 @@ const build = await import("../tools/build");
 const dev = await import("../tools/dev");
 const start = await import("../tools/start");
 const { buildSummaryPath } = await import("../lib/session-paths");
+const { firefoxManifestOf } = await import("../lib/firefox-enterprise");
+const { storeManifestRead } = await import("../lib/project-manifest");
 const { installRecordPath, installStoppedPath, installerUnder, isInstallCommand, runningInstall, takeInstallTurn } = await import("../lib/project-install");
 const { processStartedAt, procfs } = await import("../lib/process-identity");
 const { descendantPids } = await import("../lib/exec");
@@ -550,7 +552,7 @@ describe("402: extension_build never writes over a live dev session's dist", () 
     expect(result.value.outputPath).toBe(built);
     expect(cliCalls).toHaveLength(1);
     expect(cliCalls[0][cliCalls[0].indexOf("--out-dir") + 1]).toBe(path.join(dir, "build"));
-    expect(result.warnings).toContain(`A live dev session (pid ${process.pid}) serves dist/chrome, so this build went to build/chrome and its zip to build/ instead (as outDir "build"), leaving the session untouched.`);
+    expect(result.warnings).toContain(`A live dev session (pid ${process.pid}) serves dist/chrome, so this build went to build/chrome and its zip to build/ instead (as outDir "build"), leaving the session untouched; every browser builds to build/ while it runs.`);
     expect(fs.existsSync(path.join(dir, "dist", "chrome", "manifest.json"))).toBe(false);
   });
 
@@ -583,17 +585,57 @@ describe("402: extension_build never writes over a live dev session's dist", () 
     expect(result.warnings.join(" ")).not.toContain("src/images/icon-128.png");
   });
 
+  function engineWritingOutDir(dir: string): void {
+    cliWithOptions = async (args) => {
+      const browser = browserFromCliArgs(args);
+      const root = args.includes("--out-dir") ? args[args.indexOf("--out-dir") + 1]! : path.join(dir, "dist");
+      const built = path.join(root, browser);
+      const zip = path.join(root, `f-1.0.0-${browser}.zip`);
+      fs.cpSync(path.join(dir, "src"), built, { recursive: true });
+      fs.writeFileSync(zip, "PK");
+      fs.mkdirSync(path.dirname(buildSummaryPath(dir, browser)), { recursive: true });
+      fs.writeFileSync(buildSummaryPath(dir, browser), JSON.stringify(buildSummary(browser, { buildType: "production", output_path: built })));
+      const summary = buildSummary(browser, { output_path: built, zip_artifacts: [{ kind: "dist", path: zip, size: 2 }] });
+
+      return { code: 0, stdout: `${JSON.stringify({ schema: 1, ok: true, command: "build", status: "built", value: { projectPath: dir, browsers: [browser], mode: "production", summaries: [summary] }, error: null, warnings: [] })}\n`, stderr: "" };
+    };
+  }
+
+  it.each([
+    ["chrome", "build"],
+    ["firefox", "build"],
+    [null, "dist"],
+  ])("1937: with a live %s session, chrome and firefox builds and zips all go to %s/, and the store readers find them there", async (session, root) => {
+    const dir = project({ manifest_version: 3, name: "F", version: "1.0.0" });
+    if (session) writeReadyContract(dir, session, process.pid);
+
+    engineWritingOutDir(dir);
+
+    for (const browser of ["chrome", "firefox"]) {
+      const result = JSON.parse(await build.handler({ projectPath: dir, browser, zip: true }));
+      const moved = result.warnings.filter((line: string) => line.startsWith("A live dev session"));
+
+      expect(result).toMatchObject({ ok: true, value: { outputPath: path.join(dir, root, browser), zipPath: path.join(dir, root, `f-1.0.0-${browser}.zip`) } });
+      expect(moved).toEqual(session ? [`A live dev session (pid ${process.pid}) serves dist/${session}, so this build went to build/${browser} and its zip to build/ instead (as outDir "build"), leaving the session untouched; every browser builds to build/ while it runs.`] : []);
+    }
+
+    expect(cliCalls.map((call) => call.includes("--out-dir"))).toEqual([Boolean(session), Boolean(session)]);
+    expect(firefoxManifestOf(dir)?.from).toBe(`the built ${root}/firefox/manifest.json`);
+    expect(storeManifestRead(dir, "chrome")?.from).toBe(`the built ${root}/chrome/manifest.json`);
+    expect(fs.existsSync(path.join(dir, session ? "dist" : "build", "firefox"))).toBe(false);
+  });
+
   it("1898: a dist/ build names the sibling a live session sent to build/, and the build/ build names the dist/ builds it left", async () => {
     const dir = project({ manifest_version: 3, name: "F", version: "1.0.0" });
     writeReadyContract(dir, "chrome", process.pid);
+    writeReadyContract(dir, "firefox", process.pid, "build/firefox");
     fs.mkdirSync(path.join(dir, "build", "chrome"), { recursive: true });
     fs.writeFileSync(path.join(dir, "build", "chrome", "manifest.json"), "{}");
     fs.writeFileSync(path.join(dir, "build", "f-1.0.0-chrome.zip"), "PK");
 
     const firefox = JSON.parse(await build.handler({ projectPath: dir, browser: "firefox" }));
 
-    expect(firefox).toMatchObject({ ok: true, status: "built" });
-    expect(path.isAbsolute(firefox.value.outputPath)).toBe(true);
+    expect(firefox).toMatchObject({ ok: true, status: "built", value: { outputPath: path.join(dir, "dist", "firefox") } });
     expect(firefox.warnings).toContain(`The chrome build is in build/chrome and its zip is build/f-1.0.0-chrome.zip, not dist/: A live dev session (pid ${process.pid}) serves dist/chrome, so chrome builds go to build/ while it runs.`);
 
     const quiet = project({ manifest_version: 3, name: "F", version: "1.0.0" });
@@ -608,7 +650,7 @@ describe("402: extension_build never writes over a live dev session's dist", () 
 
     const chrome = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" }));
 
-    expect(chrome.warnings).toContain(`A live dev session (pid ${process.pid}) serves dist/chrome, so this build went to build/chrome instead (as outDir "build"), leaving the session untouched; the firefox build already in dist/ stays there.`);
+    expect(chrome.warnings).toContain(`A live dev session (pid ${process.pid}) serves dist/chrome, so this build went to build/chrome instead (as outDir "build"), leaving the session untouched; every browser builds to build/ while it runs; the firefox build already in dist/ stays there.`);
   });
 
   it("1871: refuses when build/<browser> is served too, naming the stop and the same build with this call's arguments", async () => {
@@ -693,18 +735,6 @@ describe("402: extension_build never writes over a live dev session's dist", () 
     writeReadyContract(dir, "chrome", 999999);
 
     const result = JSON.parse(await build.handler({ projectPath: dir }));
-
-    expect(result.ok).toBe(true);
-    expect(result.warnings.join(" ")).not.toContain("dev session");
-  });
-
-  it("stays quiet when the live session holds a different browser's dist", async () => {
-    const dir = project({ manifest_version: 3, name: "F", version: "1.0.0" });
-    writeReadyContract(dir, "firefox", process.pid);
-
-    const result = JSON.parse(
-      await build.handler({ projectPath: dir, browser: "chrome" }),
-    );
 
     expect(result.ok).toBe(true);
     expect(result.warnings.join(" ")).not.toContain("dev session");

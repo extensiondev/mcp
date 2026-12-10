@@ -15,6 +15,7 @@ import { engineBrowserName } from "../lib/browser-family";
 import { realPathInside } from "../lib/manifest-path";
 import { uploadPreview } from "../lib/preview-upload";
 import { liveProjectSessions } from "../lib/session-browser";
+import { productionBuildDir } from "../lib/project-manifest";
 import { engineProjectRoot } from "../lib/session-paths";
 import { startLocalBuildServer, type LocalBuildServer } from "../lib/local-build-server";
 import { readSharedPreviews, recordSharedPreview } from "../lib/share-record";
@@ -134,7 +135,7 @@ export const PREVIEW_WEB_LOCAL: PreviewWebLocal = {
   distDirOf: (args, browser) =>
     args.distPath
       ? path.resolve(args.distPath)
-      : path.join(engineProjectRoot(args.projectPath), "dist", engineBrowserName(browser)),
+      : productionBuildDir(args.projectPath, browser) ?? path.join(engineProjectRoot(args.projectPath), "dist", engineBrowserName(browser)),
   distOutsideProject: (args) =>
     Boolean(args.distPath) &&
     fs.existsSync(path.resolve(args.distPath as string)) &&
