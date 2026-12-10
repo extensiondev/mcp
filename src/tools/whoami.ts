@@ -142,6 +142,18 @@ function storedLogins(local: AuthLocal, target: string, now: number): LoginRow[]
   return loginRows(local, now).map((row) => ({ ...row, active: row.active && row.server === target }));
 }
 
+/* @invariant ACTIVE IS THE LOGIN AN UNNAMED TOKEN-SCOPED CALL SENDS (ledger
+ * 1936). The flag followed the store's newest login while the hint followed
+ * the binding rule, so a walk read an active login beside "none of them is
+ * the default". Both now read the binding rule: the pinned project, this
+ * process's kept login, or the only live project, else no login is active.
+ */
+function rowCovers(row: LoginRow, ref: string): boolean {
+  const wanted = ref.toLowerCase();
+
+  return [row.project, ...(row.projects ?? [])].some((p) => (wanted.includes("/") ? p.toLowerCase() === wanted : p.toLowerCase().endsWith(`/${wanted}`)));
+}
+
 function liveLogins(rows: LoginRow[]): { logins: LoginRow[]; expiredLogins: number } {
   const logins = rows.filter((row) => !row.expired);
 
@@ -299,14 +311,18 @@ export async function readIdentityWith(local: AuthLocal, deps?: {
       ? `The server resolves this token to ${check.login}, not to the ${expectedLogin} the stored file claims; the file's slugs are stale or were edited. Log in again to refresh them.`
       : null;
   const stored = wanted ? [] : storedLogins(local, target, now);
-  const { logins, expiredLogins } = liveLogins(stored);
-  const liveHere = logins.filter((l) => l.server === target && !l.expired).flatMap((l) => l.projects ?? [l.project]);
-  const settled = hosted || envTokenSet || Boolean(pinnedProject()) || Boolean(local.keptLogin?.(api)) || liveHere.length === 1;
+  const rowsHere = liveLogins(stored).logins.filter((l) => l.server === target);
+  const liveHere = rowsHere.flatMap((l) => l.projects ?? [l.project]);
+  const kept = local.keptLogin?.(api) ?? "";
+  const settled = hosted || envTokenSet || Boolean(pinnedProject()) || Boolean(kept) || liveHere.length === 1;
+  const defaultRef = hosted || envTokenSet ? null : settled ? pinnedProject() || kept || String(liveHere[0]) : "";
+  const { logins, expiredLogins } = liveLogins(defaultRef === null ? stored : stored.map((row) => ({ ...row, active: row.server === target && rowCovers(row, defaultRef) })));
+  const coverSaid = liveHere.length === rowsHere.length ? "" : ` covering ${liveHere.length} projects`;
   const defaultSaid = settled
     ? `the one above is the default for token-scoped tools on ${target}, each of them takes \`project\` to use another`
     : liveHere.length === 0
       ? `every login for ${target} has expired, so a token-scoped tool there is refused until extension_auth_login (action: login) signs in again`
-      : `none of them is the default on ${target}: ${liveHere.length} are live there, so a token-scoped tool has to name \`project\`, or a projectPath whose project is one of them, and a call that names neither is refused`;
+      : `none of them is the default on ${target}, the one above included, so none is marked active: with ${rowsHere.length} live logins${coverSaid} there, a token-scoped tool has to name \`project\`, or a projectPath whose project is one of them, and a call that names neither is refused`;
   const loginsNote =
     stored.length > 1
       ? `${stored.length} logins are stored on this machine: ${logins.length} live, listed under logins${expiredLogins ? `, and ${expiredLogins} expired, counted under expiredLogins (pass project to read one and get its renew call)` : ""}; ${defaultSaid}, and a login minted on another server is used only when a call targets that server.`

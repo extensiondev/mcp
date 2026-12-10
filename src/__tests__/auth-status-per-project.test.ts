@@ -8,7 +8,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { writeCredentials } from "../lib/credentials";
+import { credentialsPath, writeCredentials } from "../lib/credentials";
+import { releaseStore } from "../lib/session-login";
 import { attachTrack } from "../lib/track-url";
 import { handler as auth } from "../tools/auth";
 import { API, useProjectRoutes, type Call } from "./fixtures/project-routes";
@@ -157,13 +158,14 @@ describe("extension_auth status honors project like every token-scoped tool", ()
         kind: "member",
         projects: [`${WORKSPACE}/visionario`, `${WORKSPACE}/pii-shield`],
         server: API,
-        active: true,
+        active: false,
         expiresAt: new Date(MEMBER_EXPIRES * 1000).toISOString(),
         expired: false,
       },
     ]);
 
     expect(out.hint).toContain("as a member");
+    expect(out.hint).toContain("none is marked active: with 2 live logins covering 3 projects there");
     expect(out.warnings.join(" ")).not.toContain("stale");
 
     const named = await status({ project: `${WORKSPACE}/pii-shield` });
@@ -215,5 +217,34 @@ describe("extension_auth status honors project like every token-scoped tool", ()
     expect(out.value.tokenCheck.verdict).toBe("refused");
     expect(platform.sent("GET", "/api/cli/whoami").map((call) => call.auth)).toEqual([`Bearer ${LEON}`]);
     carriesNoToken(out);
+  });
+
+  it("counts live logins in one unit and marks active only the login an unnamed tool sends, as the hint says (ledger 1936)", async () => {
+    if (process.platform === "win32") return;
+
+    writeCredentials(entry("pii-shield", PII, NOW + 3600, "https://www.extension.dev"));
+    writeCredentials(entry("widget", "widget.token.sig", NOW - 60, API));
+    writeCredentials({ ...entry("*", MEMBER, MEMBER_EXPIRES, API), kind: "member", projectSlugs: ["visionario", "pii-shield"] });
+    writeCredentials(entry("leon", LEON, LEON_EXPIRES, API, LEON_ID));
+    platform.routes["GET /api/cli/whoami"] = whoamiByToken;
+
+    const kept = await status({});
+    const keptActive = kept.value.logins.filter((login: { active: boolean }) => login.active);
+
+    expect(kept.hint).toContain(`4 logins are stored on this machine: ${kept.value.logins.length} live`);
+    expect(kept.hint).toContain("the one above is the default for token-scoped tools");
+    expect(keptActive.map((login: { project: string }) => login.project)).toEqual([`${WORKSPACE}/${kept.value.projectSlug}`]);
+
+    releaseStore(credentialsPath());
+    const fresh = await status({});
+
+    expect(fresh.value.logins.map((login: { project: string; active: boolean }) => [login.project, login.active])).toEqual([
+      [`${WORKSPACE}/pii-shield`, false],
+      [`${WORKSPACE}/*`, false],
+      [`${WORKSPACE}/leon`, false],
+    ]);
+
+    expect(fresh.hint).toContain(`4 logins are stored on this machine: ${fresh.value.logins.length} live`);
+    expect(fresh.hint).toContain(`none of them is the default on ${API}, the one above included, so none is marked active: with 2 live logins covering 3 projects there, a token-scoped tool has to name \`project\``);
   });
 });

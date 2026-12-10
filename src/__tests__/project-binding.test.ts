@@ -374,7 +374,7 @@ describe("ledger 940: an expired login is no choice", () => {
     const out = await identity();
 
     expect(out.hint).not.toContain("the one above is the default");
-    expect(out.hint).toContain("none of them is the default on http://localhost:3100: 2 are live there, so a token-scoped tool has to name `project`");
+    expect(out.hint).toContain("none of them is the default on http://localhost:3100, the one above included, so none is marked active: with 2 live logins there, a token-scoped tool has to name `project`");
     expect((await call("extension_builds", { limit: 3, api: API })).error.code).toBe("E_PROJECT_AMBIGUOUS");
   });
 });
