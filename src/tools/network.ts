@@ -46,7 +46,7 @@ export const schema = {
       url: { type: "string", description: "add: URL or glob (* ?)." },
       status: { type: "number", default: 200, description: "add: status." },
       body: { type: "string", description: "add: response text." },
-      json: { description: "add: JSON answer; not with body." },
+      json: { type: ["string", "number", "boolean", "object", "array", "null"], description: "add: JSON answer; not with body." },
       contentType: { type: "string", description: "add: default by body or json." },
       delayMs: { type: "integer", maximum: MAX_DELAY_MS, description: "add: ms to wait first." },
       passThrough: { type: "boolean", description: "add: delay, then the real server." },

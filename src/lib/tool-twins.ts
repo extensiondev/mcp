@@ -61,8 +61,8 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Write extension storage",
     annotations: writes({ destructiveHint: true }),
-    description: "Write extension storage without eval: set, remove or clear keys. Answers the area read back; extension_storage_read reads. Needs the control channel (on by default).",
-    params: { action: { description: "set: one key; remove: key(s); clear: all, with confirm." }, key: { description: "Key, or keys to remove." }, area: { enum: ["local", "sync", "session"], description: "local (this device), sync (the browser account) or session (until restart)." } },
+    description: "Write extension storage without eval. Answers the area read back; extension_storage_read reads. Needs the control channel (on by default).",
+    params: { action: { description: "set: one key; remove: key(s); clear: all." }, key: { description: "Key, or keys to remove." }, area: { enum: ["local", "sync", "session"], description: "local (this device), sync (the browser account) or session (until restart)." } },
   },
   {
     name: "extension_network_read",
@@ -83,8 +83,8 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Stub or fail network requests",
     annotations: writes({ destructiveHint: true }),
-    description: "Stub, delay or fail requests in a Chromium session, or clear the rules. Answers the rules in force; extension_network_read lists requests. add: Chromium only.",
-    params: { action: { description: "add: install a rule; clear: one rule by ruleId, or all with confirm." } },
+    description: "Stub, delay or fail requests, or clear the rules. Answers the rules in force; extension_network_read lists requests. add: Chromium only.",
+    params: { action: { description: "add: install a rule; clear: remove rules." } },
   },
   {
     name: "extension_shares_read",

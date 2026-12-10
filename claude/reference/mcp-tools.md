@@ -395,17 +395,17 @@ Read a Chromium session's requests (status, type, timing) or its stub rules. Ans
 
 ## extension_network_stub
 
-Stub, delay or fail requests in a Chromium session, or clear the rules. Answers the rules in force; extension_network_read lists requests. add: Chromium only.
+Stub, delay or fail requests, or clear the rules. Answers the rules in force; extension_network_read lists requests. add: Chromium only.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of an extension_dev, extension_start or hand-run CLI session. |
-| `action` | "add" \| "clear" | no | `"add"` | add: install a rule; clear: one rule by ruleId, or all with confirm. |
+| `action` | "add" \| "clear" | no | `"add"` | add: install a rule; clear: remove rules. |
 | `method` | string | no |  | add: default ANY. |
 | `url` | string | no |  | add: URL or glob (* ?). |
 | `status` | number | no | `200` | add: status. |
 | `body` | string | no |  | add: response text. |
-| `json` | any | no |  | add: JSON answer; not with body. |
+| `json` | string \| number \| boolean \| object \| array \| null | no |  | add: JSON answer; not with body. |
 | `contentType` | string | no |  | add: default by body or json. |
 | `delayMs` | integer | no |  | add: ms to wait first. |
 | `passThrough` | boolean | no |  | add: delay, then the real server. |
@@ -668,16 +668,16 @@ Read extension storage without eval. Answers a key's value, or the whole area as
 
 ## extension_storage_write
 
-Write extension storage without eval: set, remove or clear keys. Answers the area read back; extension_storage_read reads. Needs the control channel (on by default).
+Write extension storage without eval. Answers the area read back; extension_storage_read reads. Needs the control channel (on by default).
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of an extension_dev, extension_start or hand-run CLI session. |
-| `action` | "set" \| "remove" \| "clear" | no | `"set"` | set: one key; remove: key(s); clear: all, with confirm. |
+| `action` | "set" \| "remove" \| "clear" | no | `"set"` | set: one key; remove: key(s); clear: all. |
 | `area` | "local" \| "sync" \| "session" | no | `"local"` | local (this device), sync (the browser account) or session (until restart). |
 | `key` | string \| array | no |  | Key, or keys to remove. |
 | `confirm` | boolean | no |  | clear needs true. |
-| `value` | any | no |  | Value to set; for null or "" use valueJson. |
+| `value` | string \| number \| boolean \| object \| array \| null | no |  | Value to set; null or "": use valueJson. |
 | `valueJson` | string | no |  | Value as JSON text; not with value. |
 | `observe` | boolean \| string | no | `false` | true adds value.observation (settled controls, text); a surface name picks one. |
 | `browser` | string | no |  | Session browser if several run. |

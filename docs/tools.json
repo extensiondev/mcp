@@ -1677,7 +1677,7 @@
       "name": "extension_network_stub",
       "tier": "test",
       "group": "extras",
-      "description": "Stub, delay or fail requests in a Chromium session, or clear the rules. Answers the rules in force; extension_network_read lists requests. add: Chromium only.",
+      "description": "Stub, delay or fail requests, or clear the rules. Answers the rules in force; extension_network_read lists requests. add: Chromium only.",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras; a live dev or start session on a Chromium browser",
       "samplePrompt": "Make the API answer 500 and show me what the popup renders",
       "readOnly": false,
@@ -1697,7 +1697,7 @@
           "type": "\"add\" | \"clear\"",
           "required": false,
           "default": "add",
-          "description": "add: install a rule; clear: one rule by ruleId, or all with confirm."
+          "description": "add: install a rule; clear: remove rules."
         },
         {
           "name": "method",
@@ -1726,7 +1726,7 @@
         },
         {
           "name": "json",
-          "type": "any",
+          "type": "string | number | boolean | object | array | null",
           "required": false,
           "description": "add: JSON answer; not with body."
         },
@@ -2984,7 +2984,7 @@
       "name": "extension_storage_write",
       "tier": "act",
       "group": "extras",
-      "description": "Write extension storage without eval: set, remove or clear keys. Answers the area read back; extension_storage_read reads. Needs the control channel (on by default).",
+      "description": "Write extension storage without eval. Answers the area read back; extension_storage_read reads. Needs the control channel (on by default).",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras; a dev session, which carries control unless started with allowControl: false",
       "samplePrompt": "Set settings.theme to dark in chrome.storage.local",
       "readOnly": false,
@@ -3004,7 +3004,7 @@
           "type": "\"set\" | \"remove\" | \"clear\"",
           "required": false,
           "default": "set",
-          "description": "set: one key; remove: key(s); clear: all, with confirm."
+          "description": "set: one key; remove: key(s); clear: all."
         },
         {
           "name": "area",
@@ -3027,9 +3027,9 @@
         },
         {
           "name": "value",
-          "type": "any",
+          "type": "string | number | boolean | object | array | null",
           "required": false,
-          "description": "Value to set; for null or \"\" use valueJson."
+          "description": "Value to set; null or \"\": use valueJson."
         },
         {
           "name": "valueJson",

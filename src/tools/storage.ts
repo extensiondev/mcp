@@ -52,8 +52,9 @@ export const schema = {
       },
       confirm: { type: "boolean", description: "clear needs true." },
       value: {
+        type: ["string", "number", "boolean", "object", "array", "null"],
         description:
-          "Value to set; for null or \"\" use valueJson.",
+          "Value to set; null or \"\": use valueJson.",
       },
       valueJson: {
         type: "string",

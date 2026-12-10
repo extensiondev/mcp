@@ -20,7 +20,7 @@ export interface InputIssue {
   fix?: string;
 }
 
-export const ENFORCED_TYPES = ["string", "number", "integer", "boolean", "array", "object"] as const;
+export const ENFORCED_TYPES = ["string", "number", "integer", "boolean", "array", "object", "null"] as const;
 
 export const ENFORCED_KEYWORDS = ["type", "enum", "pattern", "minimum", "maximum", "items", "properties", "required"] as const;
 
@@ -70,6 +70,7 @@ const TYPE_WORDS: Record<string, string> = {
   boolean: "true or false",
   array: "an array",
   object: "an object",
+  null: "null",
 };
 
 /* @invariant A REFUSED ARGUMENT IS ANSWERED WITH WHAT TO PASS INSTEAD, READ

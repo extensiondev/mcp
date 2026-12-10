@@ -106,8 +106,14 @@ describe.each(ERAS)("the tool list fits a session's budget on a $era client at r
         .filter(([, schema]) => typeof schema.description !== "string" || schema.description.trim() === "")
         .map(([path]) => path),
     );
+    const untyped = listed.flatMap((tool) =>
+      properties(tool.inputSchema as Schema, tool.name)
+        .filter(([, schema]) => !["type", "enum", "const", "anyOf", "oneOf", "$ref"].some((key) => key in schema))
+        .map(([path]) => path),
+    );
 
     expect(missing).toEqual([]);
+    expect(untyped).toEqual([]);
   });
 
   it("keeps every enum on the arguments that had one", () => {
