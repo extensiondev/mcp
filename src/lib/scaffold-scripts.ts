@@ -16,6 +16,7 @@ export interface ScaffoldScript {
   run: string;
   command: string;
   browser: string;
+  browserNamed: boolean;
   writes: string | null;
 }
 
@@ -61,6 +62,14 @@ function readScripts(projectPath: string): Array<[string, string]> {
   }
 }
 
+export function defaultBrowserWords(scripts: ScaffoldScript[], toolBrowser: string): string {
+  const flagless = scripts.some((script) => script.writes && !script.browserNamed);
+
+  return flagless
+    ? `${toolBrowser} (default for extension_dev and extension_build, dist/${toolBrowser}; a script with no --browser builds ${ENGINE_FLAGLESS_BROWSER})`
+    : `${toolBrowser} (default: extension_dev and extension_build write dist/${toolBrowser} unless you pass browser)`;
+}
+
 export function scaffoldScripts(projectPath: string, packageManager: string): ScaffoldScript[] {
   const out: ScaffoldScript[] = [];
 
@@ -72,13 +81,14 @@ export function scaffoldScripts(projectPath: string, packageManager: string): Sc
     const verb = parts[at]!;
     const next = parts[at + 1];
     const target = next && !next.startsWith("-") ? unquoted(next) : ".";
-    const browser = browserFlag(parts.slice(at + 1)) ?? ENGINE_FLAGLESS_BROWSER;
+    const named = browserFlag(parts.slice(at + 1));
+    const browser = named ?? ENGINE_FLAGLESS_BROWSER;
     const root = engineProjectRoot(path.resolve(projectPath, target));
     const writes = VERBS_THAT_WRITE_DIST.has(verb)
       ? path.relative(projectPath, path.join(root, "dist", browser)).split(path.sep).join("/")
       : null;
 
-    out.push({ name, run: `${packageManager} run ${name}`, command, browser, writes });
+    out.push({ name, run: `${packageManager} run ${name}`, command, browser, browserNamed: named !== null, writes });
   }
 
   return out;

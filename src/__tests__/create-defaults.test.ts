@@ -179,6 +179,7 @@ describe("extension_create defaultsApplied", () => {
     expect(result.value.defaultsApplied.packageManager).toContain("auto-detected");
     expect(result.value.defaultsApplied.browser).toContain("chrome");
     expect(result.value.defaultsApplied.browser).toContain("default");
+    expect(result.value.defaultsApplied.browser).not.toContain("chromium");
     expect(result.value.scripts).toEqual({});
   });
 
@@ -196,6 +197,10 @@ describe("extension_create defaultsApplied", () => {
       "build:firefox": "dist/firefox",
       "build:edge": "dist/edge",
     });
+
+    expect(result.value.defaultsApplied.browser).toBe(
+      "chrome (default for extension_dev and extension_build, dist/chrome; a script with no --browser builds chromium)",
+    );
 
     expect(result.value.nextSteps.join(" ")).not.toContain("bun run dev");
     expect(result.value.manualAlternative).toContain("bun run dev");

@@ -18,7 +18,7 @@ import { DEFAULT_TEMPLATE, pinnedTemplateCommit, templateCatalogUrl } from "../l
 import { envelope } from "../lib/envelope";
 import { inputValidationError } from "../lib/validate-input";
 import { shellPath } from "../lib/shell-words";
-import { scaffoldScripts } from "../lib/scaffold-scripts";
+import { defaultBrowserWords, scaffoldScripts } from "../lib/scaffold-scripts";
 import { withStoreCategoryExample } from "../lib/store-categories";
 import { STORE_MD_FILENAME } from "../lib/store-md";
 import { withOwnerRowsUnanswered } from "../lib/store-md-owner-rows";
@@ -340,9 +340,8 @@ export async function handler(args: {
     (result as { packageManager?: string }).packageManager ||
     (result.depsInstalled ? detectPackageManager(result.projectPath) : "npm");
   const runDev = `${packageManager} run dev`;
-  const scripts = Object.fromEntries(
-    scaffoldScripts(result.projectPath, packageManager).flatMap((script) => (script.writes ? [[script.name, script.writes]] : [])),
-  );
+  const scriptRows = scaffoldScripts(result.projectPath, packageManager);
+  const scripts = Object.fromEntries(scriptRows.flatMap((script) => (script.writes ? [[script.name, script.writes]] : [])));
   settleTemplateStoreMd(result.projectPath);
   const reviewerNoteToolchain = await writeScaffoldToolchainNote(result.projectPath, packageManager);
   const mcpConfigSentence = projectMcpConfigSentence(
@@ -417,7 +416,7 @@ export async function handler(args: {
             }
           : {}),
         packageManager: `${packageManager} (auto-detected)`,
-        browser: "chrome (default: extension_dev and extension_build write dist/chrome unless you pass browser)",
+        browser: defaultBrowserWords(scriptRows, "chrome"),
         gitInit,
       },
       scripts,
