@@ -129,7 +129,7 @@ describe("extension_stop all: true asks before it crosses projects", () => {
       `This would stop 2 sessions across 2 projects: ${leon}: firefox pid ${firefox} (dev); ${rebeccat}: chrome pid ${chrome} (start). Say stop again with confirm: true to end them all, or name projectPath to stop one project.`,
     );
 
-    expect(result.value.trackUrl).toMatch(/^https?:\/\//);
+    expect(result.value.trackUrl).toBeUndefined();
     expect(result.hint).toContain("Nothing was stopped");
     expect(isAlive(firefox)).toBe(true);
     expect(isAlive(chrome)).toBe(true);
@@ -147,7 +147,7 @@ describe("extension_stop all: true asks before it crosses projects", () => {
     expect(result.status).toBe("stopped-all");
     expect(result.ok).toBe(true);
     expect(stoppedPids(result).sort()).toEqual([firefox, chrome].sort());
-    expect(result.value.trackUrl).toMatch(/^https?:\/\//);
+    expect(result.value.trackUrl).toBeUndefined();
     expect(await gone(firefox)).toBe(true);
     expect(await gone(chrome)).toBe(true);
     expect(listSessions()).toHaveLength(0);

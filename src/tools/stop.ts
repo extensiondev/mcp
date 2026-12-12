@@ -53,7 +53,6 @@ import { dropNetworkStubs } from "../lib/network-stubs";
 import { describeGroups, groupByProject, onlyLiveSession, startedByThisServer } from "../lib/only-live-session";
 import { killWindowsTree } from "../lib/exec";
 import { describeGuidedWindows, readGuidedWindows, stopGuidedWindow, type GuidedWindowOutcome, type GuidedWindowRead } from "../lib/guided-windows";
-import { trackUrl } from "../lib/track-url";
 import { ruleDuration } from "../lib/time-rule";
 import { outcomeClock } from "../lib/outcome-clock";
 
@@ -818,8 +817,6 @@ export async function handler(args: {
   confirm?: boolean;
   includeOtherServers?: boolean;
 }): Promise<string> {
-  const consolePage = trackUrl("console", {});
-
   if (args.all) {
     const scope = args.projectPath ? path.resolve(args.projectPath) : null;
     const inScope = (projectPath: string): boolean => scope === null || path.resolve(projectPath) === scope;
@@ -909,7 +906,6 @@ export async function handler(args: {
           foreign: skippedForeign,
           ...(reapedRecords.length ? { reaped: reapedRecords } : {}),
           sayToPerson: `This would stop ${total}: ${listed}.${strangersNote} Say stop again with ${again} to end ${candidates.size + windows.length === 1 ? "it" : "them all"}, or name projectPath to stop one project.`,
-          trackUrl: consolePage,
         },
         warnings: [
           markersRead.unreadable ? `Session markers could not be fully read: ${markersRead.unreadable}; a session recorded there may still be running.` : null,
@@ -956,7 +952,7 @@ export async function handler(args: {
         })),
         command: schema.name,
         status: unreadNotes.length ? "nothing-found-unreadable" : "nothing-to-stop",
-        value: { stopped: [], ...(skippedForeign.length ? { skippedForeign } : {}), ...(reapedRecords.length ? { reaped: reapedRecords } : {}), trackUrl: consolePage },
+        value: { stopped: [], ...(skippedForeign.length ? { skippedForeign } : {}), ...(reapedRecords.length ? { reaped: reapedRecords } : {}) },
         warnings: [...unreadNotes, skippedWindowsNote, describeReaped(reapedRecords)],
         hint: unreadNotes.length
           ? "warnings names what could not be read. Fix that and call extension_stop with all: true again, or pass projectPath to stop one project's session from its own folder. No sessions registered in this server and nothing readable on disk, but part of the record could not be read, so nothing is known to be stopped."
@@ -985,7 +981,6 @@ export async function handler(args: {
         ...(windowOutcomes.length ? { guidedWindows: windowOutcomes } : {}),
         ...(carriers.length ? { carriersSwept: carriers } : {}),
         ...(reapedRecords.length ? { reaped: reapedRecords } : {}),
-        trackUrl: consolePage,
       },
       warnings: [
         describeReaped(reapedRecords),
@@ -1023,7 +1018,7 @@ export async function handler(args: {
           code: "E_NO_SESSION",
           message: "No live session is known to this server, so there is nothing to stop without a projectPath.",
         },
-        value: { sessions: [], ...(windows.length ? { guidedWindows: windows.map(listedWindow) } : {}), trackUrl: consolePage },
+        value: { sessions: [], ...(windows.length ? { guidedWindows: windows.map(listedWindow) } : {}) },
         warnings: [unreadable, windows.length ? `This server still has open: ${describeGuidedWindows(windows)}; all: true closes it.` : null],
         hint: "Nothing was stopped. Pass the projectPath used with extension_dev or extension_start to stop a session this server did not record; all: true covers every session recorded on this machine and asks for confirm: true before ending one this server did not start.",
       });
@@ -1038,7 +1033,7 @@ export async function handler(args: {
           code: "E_BAD_REQUEST",
           message: `projectPath is required because sessions for ${only.sessions.length} projects are live: ${describeGroups(only.sessions)}.`,
         },
-        value: { sessions: only.sessions, trackUrl: consolePage },
+        value: { sessions: only.sessions },
         warnings: [unreadable],
         hint: `Nothing was stopped. Call extension_stop again with projectPath set to one of: ${only.sessions.map((g) => g.projectPath).join(", ")}; or pass all: true with confirm: true to end them all.`,
       });
@@ -1063,7 +1058,7 @@ export async function handler(args: {
         code: "E_BAD_REQUEST",
         message: `Nothing was stopped: this server did not start a ${browser} session in ${projectPath}, so ending one there takes its projectPath. Live: ${describeGroups(found)}.`,
       },
-      value: { sessions: found, trackUrl: consolePage },
+      value: { sessions: found },
       warnings: unreadWarnings,
       hint: `Nothing was stopped. If that session is the one to end, call extension_stop again with projectPath: ${JSON.stringify(projectPath)} and browser: "${browser}".`,
     });
@@ -1080,7 +1075,7 @@ export async function handler(args: {
         : outcome.stopped
           ? "stopped"
           : "still-alive",
-    value: { ...outcome, trackUrl: consolePage },
+    value: { ...outcome },
     warnings: [...unreadWarnings, outcome.stopped ? null : outcome.detail],
   });
 }

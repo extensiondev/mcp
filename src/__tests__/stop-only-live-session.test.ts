@@ -147,7 +147,7 @@ describe("extension_stop with no projectPath stops the only live session (ledger
     expect(result.error.code).toBe("E_NO_SESSION");
     expect(result.value.sessions).toEqual([]);
     expect(result.hint).toContain("Nothing was stopped");
-    expect(result.value.trackUrl).toMatch(/^https?:\/\//);
+    expect(result.value.trackUrl).toBeUndefined();
   });
 
   it.each([
@@ -173,6 +173,7 @@ describe("extension_stop with no projectPath stops the only live session (ledger
 
     expect(named.status).toBe("stopped");
     expect(named.value.pid).toBe(pid);
+    expect(named.value.trackUrl).toBeUndefined();
     expect(await waitGone(pid)).toBe(true);
   }, 20_000);
 
