@@ -1931,7 +1931,9 @@ async function evaluateOnce(
  * is the evaluated view's own console or target actor and the extension's
  * background, asked once, counts no such view open, the eval answers that the
  * view closed and no result came back. Any other missing actor, a failed
- * count or a view still counted keeps the engine's answer.
+ * count or a view still counted keeps the engine's answer. From Extension.js
+ * 4.4.6 the engine detects the close itself and answers E_TARGET_CLOSED,
+ * which answers the same closed view with no count.
  */
 const OWN_ACTOR_GONE = /\bNo such actor for ID: ?\S*?\b(?:consoleActor|windowGlobalTarget|frameTarget|browsingContextTarget)\d+\b/;
 
@@ -1965,13 +1967,26 @@ async function viewClosedUnderEval(raw: string, args: ActArgs & { expression: st
   if (!context || args.targetId || args.url || !isGeckoFamily(browser) || !EXTENSION_PAGE_CONTEXTS.includes(context)) return raw;
 
   const frame = parseFrameObject(raw);
-  if (frame?.ok !== false || !OWN_ACTOR_GONE.test(String(frame.error?.message ?? ""))) return raw;
-
-  const document = surfaceDocument(args.projectPath, browser, context);
-  if (!document) return raw;
+  if (frame?.ok !== false) return raw;
 
   const view = context.replace("-", " ");
   const copies = ran.copies;
+
+  if (frame.error?.code === "E_TARGET_CLOSED") {
+    if (copies && ran.popupUrl === null) {
+      const what = context === "popup" ? "tab copy of the popup document" : `tab showing the ${view} document`;
+      const url: Record<string, string> = copies.tabs.length === 1 ? { url: String(copies.tabs[0].url ?? "") } : {};
+
+      return closedUnderEval(what, "the engine reports the document gone", { kind: "tab", ...url });
+    }
+
+    return closedUnderEval(view, "the engine reports the document gone", ran.popupUrl ? { kind: "popup", url: ran.popupUrl } : undefined);
+  }
+
+  if (!OWN_ACTOR_GONE.test(String(frame.error?.message ?? ""))) return raw;
+
+  const document = surfaceDocument(args.projectPath, browser, context);
+  if (!document) return raw;
 
   if (copies && ran.popupUrl === null) {
     const left = await geckoTabCopiesNow(copies);

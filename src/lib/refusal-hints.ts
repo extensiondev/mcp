@@ -133,6 +133,7 @@ export const REFUSAL_HINTS: Record<ErrorCode, string> = {
   E_SURFACE_DID_NOT_OPEN: "Call extension_open again with asTab: true, which renders the surface in a tab.",
   E_SURFACE_NOT_CAPTURABLE: 'Capture this surface on a Chromium or Firefox session, or a web page here with context: "page".',
   E_TAB_NOT_FOUND: "Pass a tab id from extension_dom_snapshot with listTabs: true, or omit tab to use the active tab.",
+  E_TARGET_CLOSED: "The view closed while the expression ran, often by the expression itself, so its result is unknown. Nothing is wrong with the session; open the view again with extension_open to run more.",
   E_TARGET_NOT_FOUND: "extension_dom_snapshot with listTargets: true lists what is open; extension_open opens the page or surface first.",
   E_TARGET_STALE: 'The page changed since the read that made the handle. Read the element again with extension_element_read action: "wait", then call {command} with the handle it answers.',
   E_TEAM_UNKNOWN_TO_XCODE: "Sign in to that Apple team in Xcode (Settings, Accounts), or pass a team Xcode already lists.",

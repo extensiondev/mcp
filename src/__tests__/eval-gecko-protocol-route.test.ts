@@ -818,6 +818,23 @@ describe("1846: a Firefox view that closes under its own eval", () => {
     expect(calls[1].expression).toContain('getViews({ type: "popup" })');
   });
 
+  it("answers that the popup closed on the engine's own E_TARGET_CLOSED, with no count", async () => {
+    respond = () =>
+      envelope({
+        ok: false,
+        command: "extension_eval",
+        status: "failed",
+        error: { code: "E_TARGET_CLOSED", name: "TargetClosed", message: "The popup closed while the expression was running, so its result is unknown", engine: "firefox" },
+      });
+
+    const result = JSON.parse(await evalTool.handler({ projectPath: project(MV3), browser: "firefox", context: "popup", expression: "window.close()" }));
+
+    expect(result.ok).toBe(true);
+    expect(result.value).toMatchObject({ result: null, closed: true });
+    expect(result.hint).toContain("The popup closed while the expression ran");
+    expect(calls.map((call) => contextOf(call.cli))).toEqual(["popup"]);
+  });
+
   it("keeps E_CONTROL_UNAVAILABLE while the popup is still counted, or when another actor is the one gone", async () => {
     expect(JSON.parse(await closing("consoleActor37", 1)).error.code).toBe("E_CONTROL_UNAVAILABLE");
 
