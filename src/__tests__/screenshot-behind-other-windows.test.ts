@@ -301,7 +301,7 @@ describe("extension_screenshot captures the shown tab of a window behind other w
     expect(result.status).toBe("capture-timeout");
     expect(result.hint).toContain("toolbar popup the person opened");
     expect(result.hint).not.toContain("foreground: true");
-    expect(result.hint).toContain("Do not reopen it with extension_open");
+    expect(result.hint).toContain('extension_open {surface: "popup"} reopens it with Chrome\'s own toolbar click');
     expect(evaluated("chrome.tabs.create")).toHaveLength(0);
   }, 30_000);
 
