@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { tools } from "../index";
+import { LIVE_SESSION_CLAUSE } from "../lib/live-session-words";
 import { listedTools } from "../lib/tool-dispatch";
 import { DEFAULT_SERVER_OPTIONS, FEATURE_GROUPS, TOOL_POLICY, TOOL_TITLES, toolTitle } from "../lib/tool-policy";
 import { TOOL_RENAMES, TOOL_TWINS } from "../lib/tool-twins";
@@ -25,6 +26,10 @@ import { TOOL_RENAMES, TOOL_TWINS } from "../lib/tool-twins";
  * re-score of 2026-12-03 graded extension_build B and extension_preview_web
  * 3.5 for naming no sibling to run with and leaving defaults unsaid, so 1106
  * raised build, preview_web and start once more for that, under the cap.
+ * Ledger 1965 raised every tool that needs a live session once, on
+ * 2026-12-12, for the one clause that says so and names extension_dev, so a
+ * cold first call is not spent on a refusal; inspect, eval and open were cut
+ * to stay under the cap.
  */
 const CEILINGS: Record<string, number> = {
   extension_feature_plan: 380,
@@ -32,7 +37,7 @@ const CEILINGS: Record<string, number> = {
   extension_approvals: 250,
   extension_approvals_read: 170,
   extension_approvals_revoke: 140,
-  extension_assert: 350,
+  extension_assert: 380,
   extension_auth: 400,
   extension_auth_login: 230,
   extension_auth_read: 190,
@@ -48,17 +53,17 @@ const CEILINGS: Record<string, number> = {
   extension_dev: 370,
   extension_docs_search: 280,
   extension_doctor: 290,
-  extension_dom_snapshot: 340,
-  extension_element: 350,
-  extension_element_act: 320,
-  extension_element_read: 200,
+  extension_dom_snapshot: 380,
+  extension_element: 400,
+  extension_element_act: 350,
+  extension_element_read: 250,
   extension_eval: 400,
   extension_inspect: 400,
-  extension_installed_read: 210,
+  extension_installed_read: 240,
   extension_logs_read: 390,
   extension_manifest_validate: 290,
-  extension_network: 260,
-  extension_network_read: 200,
+  extension_network: 270,
+  extension_network_read: 210,
   extension_network_stub: 210,
   extension_open: 400,
   extension_preview_web: 400,
@@ -66,15 +71,15 @@ const CEILINGS: Record<string, number> = {
   extension_publish: 400,
   extension_release_promote: 400,
   extension_release_read: 310,
-  extension_reload: 300,
-  extension_screenshot: 240,
+  extension_reload: 330,
+  extension_screenshot: 290,
   extension_shares: 310,
   extension_shares_manage: 290,
   extension_shares_read: 190,
   extension_start: 400,
   extension_stop: 310,
-  extension_storage: 320,
-  extension_storage_read: 250,
+  extension_storage: 360,
+  extension_storage_read: 260,
   extension_storage_write: 260,
   extension_submit: 500,
   extension_submit_check: 340,
@@ -117,6 +122,21 @@ describe("tool descriptions only get shorter", () => {
 });
 
 describe("a description reads the same wherever a directory renders it", () => {
+  it("1965: says a running session is needed, and how to start one, on exactly the tools the policy marks as needing one", () => {
+    const needsSession = (name: string): boolean => {
+      const policy = TOOL_POLICY[name];
+
+      return Boolean(policy?.liveSession || (policy?.actsAs && TOOL_POLICY[policy.actsAs.tool]?.liveSession));
+    };
+
+    const saying = (name: string): boolean => tools.find((tool) => tool.schema.name === name)!.schema.description.includes(LIVE_SESSION_CLAUSE);
+    const names = tools.map((tool) => tool.schema.name);
+
+    expect(names.filter((name) => needsSession(name) && !saying(name))).toEqual([]);
+    expect(names.filter((name) => !needsSession(name) && saying(name))).toEqual([]);
+    expect(names.filter(needsSession)).toEqual(expect.arrayContaining(["extension_storage_read", "extension_element_read", "extension_dom_snapshot"]));
+  });
+
   it("routes build, preview and open to the session that runs them in the list a default server answers", () => {
     const said = Object.fromEntries(listedTools(tools, DEFAULT_SERVER_OPTIONS).map((tool) => [tool.name, tool.description]));
 

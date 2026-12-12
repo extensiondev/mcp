@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { LIVE_SESSION_CLAUSE } from "../lib/live-session-words";
 import { CALL_TIMEOUT, SESSION_BROWSER, SESSION_PROJECT_PATH } from "../lib/common-schema";
 import { envelope } from "../lib/envelope";
 import { evalReachable } from "../lib/eval-reach";
@@ -117,7 +118,7 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 export const schema = {
   name: COMMAND,
   description:
-    "Take a .png of one surface, page or targetId in a live session, opening a closed surface or url (opened: true). Answers the picture inline (to 2.75 MB), its path, pixel size; extension_dom_snapshot reads it as text. Safari: pages only.",
+    `Take a .png of one surface, page or targetId in a live session, opening a closed surface or url (opened: true). Answers the picture inline (to 2.75 MB), its path, pixel size; extension_dom_snapshot reads it as text. Safari: pages only. ${LIVE_SESSION_CLAUSE}`,
   inputSchema: {
     type: "object" as const,
     properties: {

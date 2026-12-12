@@ -18,6 +18,7 @@ import {
   type ActArgs,
   addWarning,
 } from "../lib/act";
+import { LIVE_SESSION_CLAUSE } from "../lib/live-session-words";
 import { envelope } from "../lib/envelope";
 import { evalReachable } from "../lib/eval-reach";
 import { parseFrameObject } from "../lib/frame-json";
@@ -92,7 +93,7 @@ const READ_LESS_OFF_CHROMIUM = 'pass a smaller maxBytes, or include: ["summary"]
 export const schema = {
   name: "extension_dom_snapshot",
   description:
-    "Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or visible interactive elements with selectors; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history.",
+    `Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or visible interactive elements with selectors; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. ${LIVE_SESSION_CLAUSE}`,
   inputSchema: {
     type: "object" as const,
     properties: {

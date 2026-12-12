@@ -43,9 +43,12 @@ import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-c
  * answer unlisted; the default list fell from 24 tools to 19 with it.
  * Ledger 1143 raised it to 95,900 on 2026-11-25 for offset on
  * extension_templates_read, the only way to read the rows past a list cut at
- * the 40,000 character answer cap. */
+ * the 40,000 character answer cap. Ledger 1965 raised it to 96,450 on
+ * 2026-12-12 for the clause every live-session tool now carries, which says
+ * a running session is needed and that extension_dev starts one, so the
+ * first call of a take is not spent on E_SESSION_NOT_FOUND. */
 const PER_TOOL = 6_000;
-const WHOLE_LIST = 95_900;
+const WHOLE_LIST = 96_450;
 
 type Listed = Awaited<ReturnType<EraConnection["client"]["listTools"]>>["tools"][number];
 

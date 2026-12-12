@@ -6,6 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { LIVE_SESSION_CLAUSE } from "../lib/live-session-words";
 import { isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
 import { CDP_PORT_MISSING_HINT, resolveCdpPort } from "../lib/cdp-port";
 import { SESSION_BROWSER, SESSION_PROJECT_PATH } from "../lib/common-schema";
@@ -32,7 +33,7 @@ import { ambiguousSessionRefusal, resolveSessionBrowser } from "../lib/session-b
 export const schema = {
   name: "extension_network",
   description:
-    "Stub, slow or fail requests in a Chromium session, list or clear the rules, or read the requests seen. Answers the rules and requests with status and timing. Rules last until extension_stop. Firefox: list, clear only.",
+    `Stub, slow or fail requests in a Chromium session, list or clear the rules, or read the requests seen. Answers the rules and requests with status and timing. Rules last until extension_stop. Firefox: list, clear only. ${LIVE_SESSION_CLAUSE}`,
   inputSchema: {
     type: "object" as const,
     properties: {

@@ -13,6 +13,7 @@ import {
   SESSION_BROWSER,
   SESSION_PROJECT_PATH,
 } from "../lib/common-schema";
+import { LIVE_SESSION_CLAUSE } from "../lib/live-session-words";
 import { CDPClient } from "../lib/cdp";
 import { envelope } from "../lib/envelope";
 import { noSessionEnvelope } from "../lib/production-receipt";
@@ -35,7 +36,7 @@ import { listSafariExtensions } from "../lib/safari-enable-read";
 export const schema = {
   name: "extension_installed_read",
   description:
-    "List the extensions installed in a running session's browser. Answers id, name and version per row, ownExtension:true on the project's own; extension_doctor diagnoses a failing session.",
+    `List the extensions installed in a running session's browser. Answers id, name and version per row, ownExtension:true on the project's own; extension_doctor diagnoses a failing session. ${LIVE_SESSION_CLAUSE}`,
   inputSchema: {
     type: "object" as const,
     properties: {

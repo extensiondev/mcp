@@ -4,6 +4,7 @@
 
 ### Changes
 
+- Ledger 1965. Every tool that reads or acts on a live session says so in its description: "Needs a running session; extension_dev starts one." The list is the one the dispatcher already keeps (the tools marked as needing a live session, and their read and write twins), so `extension_storage_read`, `extension_element_read` and the rest no longer cost a cold first call an `E_SESSION_NOT_FOUND` and a retry. The tools still never start a browser on their own. To make room, `extension_inspect`, `extension_eval` and `extension_open` say a few things more briefly, and the tool list ceiling moves from 95,900 to 96,450 characters.
 - Ledger 1964. `extension_open` (a surface as a tab, or an extension-relative url) and `extension_dom_snapshot {context: "devtools"}` with no dev session for the project and browser refuse with `E_NO_SESSION` and the hint that names `extension_dev`, where they answered `E_NO_EXTENSION_ID` about a ready contract with no CDP port and sent the agent through a retry and `extension_doctor` first. Every no-session answer for a project with no ready contract now drops the CDP port sentence the same way. A session that runs but whose targets lack the extension still answers `E_NO_EXTENSION_ID`.
 
 ## 12.3.1

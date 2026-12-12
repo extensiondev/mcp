@@ -14,6 +14,7 @@ import {
   SESSION_BROWSER,
   SESSION_PROJECT_PATH,
 } from "../lib/common-schema";
+import { LIVE_SESSION_CLAUSE } from "../lib/live-session-words";
 import { actFrameJson, addWarning, patchValue, runActVerb, type ActArgs } from "../lib/act";
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
 import { resolveExtensionId, surfaceDocument } from "./open";
@@ -30,7 +31,7 @@ import { removeStorageKeys, type StorageErase } from "../lib/storage-erase";
 export const schema = {
   name: "extension_storage",
   description:
-    "Read or write the extension's storage (chrome.storage or browser.storage) from its background, with no eval. Answers a key's value or the whole area; a write reads back in value.readBack. extension_eval would need allowEval for the same. Needs the session's control channel (on by default in extension_dev).",
+    `Read or write the extension's storage (chrome.storage or browser.storage) from its background, with no eval. Answers a key's value or the whole area; a write reads back in value.readBack. extension_eval would need allowEval for the same. Needs the session's control channel (on by default in extension_dev). ${LIVE_SESSION_CLAUSE}`,
   inputSchema: {
     type: "object" as const,
     properties: {

@@ -6,6 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { LIVE_SESSION_CLAUSE } from "./live-session-words";
 import { BUILDS_ACT_TOOL, movedActHint } from "./builds-split";
 import { oneItemPerCall } from "./bulk-delete";
 import { PROJECT_PATH, START_UNLISTED_BROWSERS } from "./common-schema";
@@ -51,7 +52,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Read extension storage",
     annotations: reads(true),
-    description: "Read extension storage without eval. Answers a key's value, or the whole area as value.items beside value.area; extension_storage_write sets, removes or clears. Needs the control channel (on by default).",
+    description: `Read extension storage without eval. Answers a key's value, or the whole area as value.items beside value.area; extension_storage_write sets, removes or clears. Needs the control channel (on by default). ${LIVE_SESSION_CLAUSE}`,
     params: { action: { description: "get: a key, or the whole area with no key." }, key: { type: "string", description: "Key to read." } },
   },
   {
@@ -61,7 +62,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Write extension storage",
     annotations: writes({ destructiveHint: true, openWorldHint: true }),
-    description: "Write extension storage without eval. Answers the area read back; extension_storage_read reads. Needs the control channel (on by default).",
+    description: `Write extension storage without eval. Answers the area read back; extension_storage_read reads. Needs the control channel (on by default). ${LIVE_SESSION_CLAUSE}`,
     params: { action: { description: "set: one key; remove: key(s); clear: all." }, key: { description: "Key, or keys to remove." }, area: { enum: ["local", "sync", "session"], description: "local (this device), sync (the browser account) or session (until restart)." } },
   },
   {
@@ -72,7 +73,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Read network requests",
     annotations: reads(true),
-    description: "Read a Chromium session's requests (status, type, timing) or its stub rules. Answers the requests seen; extension_network_stub adds rules. Firefox: list only.",
+    description: `Read a Chromium session's requests (status, type, timing) or its stub rules. Answers the requests seen; extension_network_stub adds rules. Firefox: list only. ${LIVE_SESSION_CLAUSE}`,
     params: { action: { description: "list: the rules; requests: the requests seen." }, url: { description: "requests: only URLs containing this." } },
   },
   {
@@ -83,7 +84,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Stub or fail network requests",
     annotations: writes({ destructiveHint: true, openWorldHint: true }),
-    description: "Stub, delay or fail requests, or clear the rules. Answers the rules in force; extension_network_read lists requests. add: Chromium only.",
+    description: `Stub, delay or fail requests, or clear the rules. Answers the rules in force; extension_network_read lists requests. add: Chromium only. ${LIVE_SESSION_CLAUSE}`,
     params: { action: { description: "add: install a rule; clear: remove rules." } },
   },
   {
@@ -237,7 +238,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "local",
     title: "Read an element",
     annotations: reads(true),
-    description: "Read one element's text by CSS selector, or wait until it is visible, in a surface or page. Answers the text or the wait's outcome; extension_element_act clicks, fills and types. Chromium only.",
+    description: `Read one element's text by CSS selector, or wait until it is visible, in a surface or page. Answers the text or the wait's outcome; extension_element_act clicks, fills and types. Chromium only. ${LIVE_SESSION_CLAUSE}`,
     params: { action: { description: "text: the element's text; wait: until it is visible." }, selector: { description: "CSS selector of exactly one element." } },
   },
   {
@@ -247,7 +248,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "local",
     title: "Act on an element",
     annotations: writes({ destructiveHint: true, openWorldHint: true }),
-    description: "Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, without code or allowEval. Answers the element's state after; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only.",
+    description: `Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, without code or allowEval. Answers the element's state after; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only. ${LIVE_SESSION_CLAUSE}`,
     params: { action: { description: "click (a real mouse press) and fill; move, press, release, type, key and scroll send trusted input." }, timeout: { description: "Timeout ms (default 10000, max 30000)." } },
   },
 ];

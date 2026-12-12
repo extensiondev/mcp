@@ -10,6 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import fs from "node:fs";
 import path from "node:path";
 
+import { LIVE_SESSION_CLAUSE } from "../lib/live-session-words";
 import { cutAt } from "../lib/linear-text";
 import {
   CALL_TIMEOUT,
@@ -1474,7 +1475,7 @@ async function confirmSurfaceTarget(
 export const schema = {
   name: "extension_open",
   description:
-    "Open what a user opens in a running session: a surface, a url, a toolbar click, or a replayed menu item or shortcut (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url reuses a blank or new tab page, else a background tab; answers target.targetId for extension_screenshot. extension_reload reloads, extension_wait waits, extension_stop ends.",
+    `Open a surface, a url, a toolbar click, or a replayed menu item or shortcut. It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url reuses a blank or new tab page, else a background tab; answers target.targetId for extension_screenshot. extension_reload reloads, extension_wait waits, extension_stop ends. ${LIVE_SESSION_CLAUSE}`,
   inputSchema: {
     type: "object" as const,
     properties: {

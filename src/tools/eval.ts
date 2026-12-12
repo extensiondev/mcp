@@ -29,6 +29,7 @@ import {
   addWarning,
   type ActArgs,
 } from "../lib/act";
+import { LIVE_SESSION_CLAUSE } from "../lib/live-session-words";
 import { envelope } from "../lib/envelope";
 import { noSessionEnvelope, readSessionReceipt } from "../lib/production-receipt";
 import { EVAL_UNTIL_PROPERTY, evalUntilTruthy, pollTimeoutWithin, type EvalUntil } from "../lib/eval-until";
@@ -143,7 +144,7 @@ const pageRef = (t: { targetId: string; url: string }): TargetRef => ({ targetId
 export const schema = {
   name: "extension_eval",
   description:
-    "Evaluate JavaScript in an extension's background, surface, content script, page or targetId. Answers the value; extension_element_act acts, extension_dom_snapshot, extension_inspect and extension_logs_read read without code. Needs allowEval:true at launch (by hand: --allow-eval), the debug port included; a user gesture on Chromium only. Safari: pages only; extension_logs_read reads the background.",
+    `Evaluate JavaScript in a background, surface, content script, page or targetId. Answers the value; extension_element_act acts, extension_dom_snapshot and extension_inspect only read. Needs allowEval:true (by hand: --allow-eval), the debug port included; a user gesture on Chromium only. Safari: pages only; extension_logs_read reads the background. ${LIVE_SESSION_CLAUSE}`,
   inputSchema: {
     type: "object" as const,
     properties: {

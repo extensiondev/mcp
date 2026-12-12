@@ -47,7 +47,7 @@ Revoke an approval granted by mistake on extension.dev (owner token). Answers th
 
 ## extension_assert
 
-Run a test stage on an extension_dev or extension_start session: pass, fail, not ready (a precondition) or inconclusive per expectation, in one call; extension_dom_snapshot and extension_logs_read answer raw state instead. Debug-port checks: extension_start allowControl:true; content-script-injected and console-errors-empty: extension_dev only.
+Run a test stage on an extension_dev or extension_start session: pass, fail, not ready (a precondition) or inconclusive per expectation; extension_dom_snapshot and extension_logs_read answer raw state. Debug-port checks: extension_start allowControl:true; content-script-injected and console-errors-empty: extension_dev only. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -239,7 +239,7 @@ Diagnose a dev session leg by leg, each with its remediation. Answers each check
 
 ## extension_dom_snapshot
 
-Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or visible interactive elements with selectors; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history.
+Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or visible interactive elements with selectors; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -259,7 +259,7 @@ Take a DOM snapshot of one open extension surface or targetId, or list what is o
 
 ## extension_element_act
 
-Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, without code or allowEval. Answers the element's state after; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only.
+Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, without code or allowEval. Answers the element's state after; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -285,7 +285,7 @@ Click or fill one element by CSS selector, or send trusted mouse and key input t
 
 ## extension_element_read
 
-Read one element's text by CSS selector, or wait until it is visible, in a surface or page. Answers the text or the wait's outcome; extension_element_act clicks, fills and types. Chromium only.
+Read one element's text by CSS selector, or wait until it is visible, in a surface or page. Answers the text or the wait's outcome; extension_element_act clicks, fills and types. Chromium only. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -300,7 +300,7 @@ Read one element's text by CSS selector, or wait until it is visible, in a surfa
 
 ## extension_eval
 
-Evaluate JavaScript in an extension's background, surface, content script, page or targetId. Answers the value; extension_element_act acts, extension_dom_snapshot, extension_inspect and extension_logs_read read without code. Needs allowEval:true at launch (by hand: --allow-eval), the debug port included; a user gesture on Chromium only. Safari: pages only; extension_logs_read reads the background.
+Evaluate JavaScript in a background, surface, content script, page or targetId. Answers the value; extension_element_act acts, extension_dom_snapshot and extension_inspect only read. Needs allowEval:true (by hand: --allow-eval), the debug port included; a user gesture on Chromium only. Safari: pages only; extension_logs_read reads the background. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -327,7 +327,7 @@ Plan the surface before adding an options page, a popup, a side panel, a content
 
 ## extension_inspect
 
-Inspect a web page or targetId in a running session, opening url in a new tab if none shows it. Answers html, dom, console and CSS selector counts, closed shadow roots; extension_dom_snapshot reads an extension surface, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Firefox: agent bridge; deepDom, and surface probe or dom_snapshot, need allowEval.
+Inspect a web page or targetId, opening url in a new tab if none shows it. Answers html, dom, console and selector counts, closed shadow roots; extension_dom_snapshot reads a surface, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Firefox: agent bridge; deepDom and surface probes need allowEval. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -342,7 +342,7 @@ Inspect a web page or targetId in a running session, opening url in a new tab if
 
 ## extension_installed_read
 
-List the extensions installed in a running session's browser. Answers id, name and version per row, ownExtension:true on the project's own; extension_doctor diagnoses a failing session.
+List the extensions installed in a running session's browser. Answers id, name and version per row, ownExtension:true on the project's own; extension_doctor diagnoses a failing session. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -383,7 +383,7 @@ Validate manifest.json against each browser: per-browser errors, permissions the
 
 ## extension_network_read
 
-Read a Chromium session's requests (status, type, timing) or its stub rules. Answers the requests seen; extension_network_stub adds rules. Firefox: list only.
+Read a Chromium session's requests (status, type, timing) or its stub rules. Answers the requests seen; extension_network_stub adds rules. Firefox: list only. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -395,7 +395,7 @@ Read a Chromium session's requests (status, type, timing) or its stub rules. Ans
 
 ## extension_network_stub
 
-Stub, delay or fail requests, or clear the rules. Answers the rules in force; extension_network_read lists requests. add: Chromium only.
+Stub, delay or fail requests, or clear the rules. Answers the rules in force; extension_network_read lists requests. add: Chromium only. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -416,7 +416,7 @@ Stub, delay or fail requests, or clear the rules. Answers the rules in force; ex
 
 ## extension_open
 
-Open what a user opens in a running session: a surface, a url, a toolbar click, or a replayed menu item or shortcut (no user gesture). It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url reuses a blank or new tab page, else a background tab; answers target.targetId for extension_screenshot. extension_reload reloads, extension_wait waits, extension_stop ends.
+Open a surface, a url, a toolbar click, or a replayed menu item or shortcut. It launches nothing; extension_dev or extension_start do (by hand: --allow-control). A url reuses a blank or new tab page, else a background tab; answers target.targetId for extension_screenshot. extension_reload reloads, extension_wait waits, extension_stop ends. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -549,7 +549,7 @@ Read a project's channels, builds, stores, history, rollout and listings on exte
 
 ## extension_reload
 
-Reload a running session's background or one tab over the control channel (allowControl); answers once it is back. extension_wait waits for the rebuild after an edit; extension_dev and extension_start launch, extension_open opens a surface, extension_stop ends the session.
+Reload a running session's background or one tab over the control channel (allowControl); answers once it is back. extension_wait waits for the rebuild after an edit; extension_dev and extension_start launch, extension_open opens a surface, extension_stop ends the session. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -562,7 +562,7 @@ Reload a running session's background or one tab over the control channel (allow
 
 ## extension_screenshot
 
-Take a .png of one surface, page or targetId in a live session, opening a closed surface or url (opened: true). Answers the picture inline (to 2.75 MB), its path, pixel size; extension_dom_snapshot reads it as text. Safari: pages only.
+Take a .png of one surface, page or targetId in a live session, opening a closed surface or url (opened: true). Answers the picture inline (to 2.75 MB), its path, pixel size; extension_dom_snapshot reads it as text. Safari: pages only. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -654,7 +654,7 @@ Stop a dev or start session and its browser. Answers the server and browser pid 
 
 ## extension_storage_read
 
-Read extension storage without eval. Answers a key's value, or the whole area as value.items beside value.area; extension_storage_write sets, removes or clears. Needs the control channel (on by default).
+Read extension storage without eval. Answers a key's value, or the whole area as value.items beside value.area; extension_storage_write sets, removes or clears. Needs the control channel (on by default). Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -668,7 +668,7 @@ Read extension storage without eval. Answers a key's value, or the whole area as
 
 ## extension_storage_write
 
-Write extension storage without eval. Answers the area read back; extension_storage_read reads. Needs the control channel (on by default).
+Write extension storage without eval. Answers the area read back; extension_storage_read reads. Needs the control channel (on by default). Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |

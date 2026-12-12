@@ -10,13 +10,14 @@ import {
   SESSION_BROWSER,
   SESSION_PROJECT_PATH,
 } from "../lib/common-schema";
+import { LIVE_SESSION_CLAUSE } from "../lib/live-session-words";
 import { HTML_DEFAULT_MAX_BYTES } from "../lib/html-cap";
 import { TARGET_ID_PROPERTY } from "../lib/target-pick";
 
 export const schema = {
   name: "extension_inspect",
   description:
-    "Inspect a web page or targetId in a running session, opening url in a new tab if none shows it. Answers html, dom, console and CSS selector counts, closed shadow roots; extension_dom_snapshot reads an extension surface, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Firefox: agent bridge; deepDom, and surface probe or dom_snapshot, need allowEval.",
+    `Inspect a web page or targetId, opening url in a new tab if none shows it. Answers html, dom, console and selector counts, closed shadow roots; extension_dom_snapshot reads a surface, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Firefox: agent bridge; deepDom and surface probes need allowEval. ${LIVE_SESSION_CLAUSE}`,
   inputSchema: {
     type: "object" as const,
     properties: {
