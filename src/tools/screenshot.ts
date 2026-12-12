@@ -1632,7 +1632,7 @@ export async function handler(args: Args): Promise<string> {
 
   const timeoutMs = args.timeout ?? DEFAULT_TIMEOUT_MS;
 
-  const opening = surfaceOpening(COMMAND, { ...args, browser, context }, (surface, family) => isGeckoFamily(family) && surface !== "side-panel");
+  const opening = surfaceOpening(COMMAND, { ...args, browser, context }, (surface, family) => isGeckoFamily(family) && surface !== "side-panel", true);
 
   if (WEBKIT_FAMILY.has(browser)) return onWebKit(args, browser, context, timeoutMs);
   if (isGeckoFamily(browser)) return readOpeningIfClosed(() => capturedOpeningUrl(args, browser, context, (a) => onGecko(a, browser, context, timeoutMs)), opening);

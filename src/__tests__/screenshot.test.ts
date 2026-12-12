@@ -282,31 +282,35 @@ describe("extension_screenshot on Chromium captures the page over CDP", () => {
     );
   });
 
-  it("518: opens a closed sidebar the way extension_open does, captures it and says opened: true", async () => {
-    let targets: Array<{ id: string; type: string; url: string }> = [];
-    const { dir, id } = await chromeSession((extensionId) => (targets = [{ id: "P1", type: "page", url: `chrome-extension://${extensionId}/action/index.html` }]));
+  it.each([
+    ["a closed sidebar the way extension_open does", "side-panel", "sidebar/index.html", false, undefined, 'surface: "side-panel" does'],
+    ["a closed popup with Chrome's toolbar click, so it is the real popup", "popup", "action/index.html", false, "toolbar-popup", 'surface: "popup" does'],
+    ["the popup's tab copy when the toolbar click does not land, saying why", "popup", "action/index.html", true, "tab", 'surface: "popup", asTab: true does'],
+  ])("518: opens %s, captures it and says opened: true", async (_name, context, document, clickMisses, renderedAs, openedWords) => {
+    const targets: Array<{ id: string; type: string; url: string }> = [];
+    const { dir, id } = await chromeSession(() => targets);
+    const url = `chrome-extension://${id}/${document}`;
+    const call = { projectPath: dir, browser: "chrome", surface: context, timeout: undefined };
 
-    opens.answer = () => {
-      targets.push({ id: "S1", type: "page", url: `chrome-extension://${id}/sidebar/index.html` });
+    opens.answer = (args) => {
+      if (clickMisses && !args.asTab) return openRefusal("popup-did-not-open", "E_SURFACE_DID_NOT_OPEN", "its window did not have the focus.");
 
-      return JSON.stringify({ ok: true, command: "extension_open", status: "ok", value: { surface: "side-panel", opened: true } });
+      targets.push({ id: "S1", type: "page", url });
+
+      return JSON.stringify({ ok: true, command: "extension_open", status: "ok", value: args.asTab ? { renderedAsTab: { surface: context } } : { gesture: context === "popup" ? "simulated-toolbar-click" : null } });
     };
 
-    const out = await run({ projectPath: dir, browser: "chrome", context: "side-panel" });
+    const out = await run({ projectPath: dir, browser: "chrome", context });
+    const said = (text: string) => out.warnings.join(" ").includes(text);
 
-    expect(opens.calls).toEqual([{ projectPath: dir, browser: "chrome", surface: "side-panel", timeout: undefined }]);
-    expect(out.ok).toBe(true);
-    expect(out.value.opened).toBe(true);
-    expect(out.value.url).toBe(`chrome-extension://${id}/sidebar/index.html`);
-    expect(out.warnings.join(" ")).toContain('opened it the way extension_open surface: "side-panel" does');
+    expect(opens.calls).toEqual(clickMisses ? [call, { ...call, asTab: true }] : [call]);
+    expect([out.ok, out.value.opened, out.value.url, out.value.renderedAs]).toEqual([true, true, url, renderedAs]);
+    expect([said(`opened it the way extension_open ${openedWords}`), said('surface: "action"'), said("The toolbar click did not open the popup (extension_open answered popup-did-not-open: its window")]).toEqual([true, false, clickMisses]);
   });
 
   it("518: refuses with the open's own reason when the closed sidebar does not open, writing nothing", async () => {
-    const { dir, chrome } = await chromeSession((extensionId) => [
-      { id: "P1", type: "page", url: `chrome-extension://${extensionId}/action/index.html` },
-    ]);
-    opens.answer = () =>
-      openRefusal("surface-did-not-open", "E_SURFACE_DID_NOT_OPEN", "The engine reported the sidebar as opened, but no document for it appeared within 3s.", "Retry with asTab: true to render the surface document in a tab instead.");
+    const { dir, chrome } = await chromeSession((extensionId) => [{ id: "P1", type: "page", url: `chrome-extension://${extensionId}/action/index.html` }]);
+    opens.answer = () => openRefusal("surface-did-not-open", "E_SURFACE_DID_NOT_OPEN", "The engine reported the sidebar as opened, but no document for it appeared within 3s.", "Retry with asTab: true to render the surface document in a tab instead.");
 
     const out = await run({ projectPath: dir, browser: "chrome", context: "side-panel" });
 
@@ -332,10 +336,7 @@ describe("extension_screenshot on Chromium captures the page over CDP", () => {
   });
 
   it("asks which page when several web pages are open and no url names one", async () => {
-    const { dir } = await chromeSession(() => [
-      { id: "W1", type: "page", url: "https://example.com/" },
-      { id: "W2", type: "page", url: "https://example.org/" },
-    ]);
+    const { dir } = await chromeSession(() => [{ id: "W1", type: "page", url: "https://example.com/" }, { id: "W2", type: "page", url: "https://example.org/" }]);
 
     const out = await run({ projectPath: dir, browser: "chrome" });
 

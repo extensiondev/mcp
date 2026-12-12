@@ -47,6 +47,7 @@ export function surfaceOpening(
   command: string,
   args: ReaderArgs,
   asTab: (surface: string, browser: string) => boolean = () => false,
+  clicksToolbar = false,
 ): OpenRequest | null {
   const surface = args.context;
   if (!surface || !OPENABLE_SURFACES.includes(surface) || args.targetId) return null;
@@ -60,14 +61,18 @@ export function surfaceOpening(
     browser,
     surface,
     timeout: args.timeout,
-    ...(asTab(surface, browser) || readsCopy(surface, browser) ? { asTab: true } : {}),
+    ...(asTab(surface, browser) || (!clicksToolbar && readsCopy(surface, browser)) ? { asTab: true } : {}),
   };
 }
 
-/* @invariant A READ NEVER CLICKS THE TOOLBAR. extension_open with surface
- * "popup" clicks by default on Chromium, which can grant activeTab. A read or
- * an assert that finds the popup closed renders the tab copy instead and
- * says so. */
+/* @invariant A READ NEVER CLICKS THE TOOLBAR, EXCEPT A SCREENSHOT.
+ * extension_open with surface "popup" clicks by default on Chromium, which
+ * can grant activeTab. An eval, inspect, snapshot or assert that finds the
+ * popup closed renders the tab copy instead and says so. A screenshot of a
+ * closed popup sends the click the way extension_open does, since a tab copy
+ * is not the picture asked for and the real one then took a second call
+ * (ledger 1958); where the click is refused or does not land, it captures
+ * the tab copy and says why. */
 export function readsCopy(surface: string, browser: string): boolean {
   return surface === "popup" && isChromiumFamily(browser);
 }
@@ -166,7 +171,7 @@ function stillClosedHint(request: OpenRequest, answer: Record<string, any>): str
  * activeTab grant. Either way the answer names the honest route: the
  * person's click on the toolbar button, then the same read.
  */
-function popupRendering(request: OpenRequest, answer: Record<string, any>, access: HostAccess | null): { as: "tab" | "toolbar-popup"; words: string } {
+function popupRendering(request: OpenRequest, answer: Record<string, any>, access: HostAccess | null, clickTried: boolean): { as: "tab" | "toolbar-popup"; words: string } {
   const value = answer.value && typeof answer.value === "object" ? answer.value : {};
   const grant = access ? (access.covered ? "" : ` ${earlierGrantWords(request.projectPath, request.browser, access.unless)}`) : " It holds no activeTab grant either, which only the person's click gives.";
   const tail = "then read it again with the same call: a popup that is already open is read as it is, never reopened.";
@@ -179,8 +184,12 @@ function popupRendering(request: OpenRequest, answer: Record<string, any>, acces
 
     return {
       as: "tab",
-      words: `This popup was rendered as a tab${where}, not in the real toolbar popup, so it is not the real popup context: in it, tabs.query({active: true, currentWindow: true}) answers this tab itself or another extension's page (such as the dev helper's welcome tab, which it cannot read), not the page the person is on.${grant} ${asPerson}`,
+      words: `This popup was rendered as a tab${where}, not in the real toolbar popup, so it is not the real popup context: in it, tabs.query({active: true, currentWindow: true}) answers this tab itself or another extension's page (such as the dev helper's welcome tab, which it cannot read), not the page the person is on.${grant}${clickTried ? "" : ` ${asPerson}`}`,
     };
+  }
+
+  if (value.gesture === "simulated-toolbar-click") {
+    return { as: "toolbar-popup", words: "It was opened by Chrome's own toolbar click, which this call sent, so this is the real toolbar popup at its own size." };
   }
 
   return {
@@ -239,7 +248,21 @@ export async function readOpeningIfClosed(read: () => Promise<string>, request: 
   const refused = parseFrameObject(first);
   if (!surfaceClosed(refused)) return first;
 
-  const open = await openClosedSurface(request);
+  const clickTried = request.surface === "popup" && !request.asTab && readsCopy(request.surface, request.browser);
+  let opening = request;
+  let open = await openClosedSurface(request);
+  let clickMissed: string | null = null;
+
+  if (!open.opened && clickTried) {
+    const copy = await openClosedSurface({ ...request, asTab: true });
+
+    if (copy.opened) {
+      clickMissed = `The toolbar click did not open the popup (${openFailedSentence(open.answer)}), so this call captured the tab copy instead. For the real popup, call extension_open surface: "popup" with foreground: true, which raises the window first, or ask the person to click the toolbar button; then read it again with the same call.`;
+      opening = { ...request, asTab: true };
+      open = copy;
+    }
+  }
+
   if (!open.opened) return openFailedRefusal(request, refused, open.answer);
 
   const second = await readAfterOpen(read, loading);
@@ -260,21 +283,22 @@ export async function readOpeningIfClosed(read: () => Promise<string>, request: 
     addWarning(frame, warning);
   }
 
-  const opened = `The ${request.surface.replace("-", " ")} was closed, so this call opened it the way ${openCall(request)} does, then read it; value.opened says so${wrapped ? " and value.result holds what the read answered" : ""}.`;
+  const opened = `The ${request.surface.replace("-", " ")} was closed, so this call opened it the way ${openCall(opening)} does, then read it; value.opened says so${wrapped ? " and value.result holds what the read answered" : ""}.`;
 
   if (popup) {
     const access = declaresActiveTab(request.projectPath, request.browser) ? await activePageAccess(request.projectPath, request.browser) : null;
-    const rendering = popupRendering(request, open.answer, access);
+    const rendering = popupRendering(opening, open.answer, access, clickTried);
     patchValue(frame, { renderedAs: rendering.as });
 
     if (rendering.as === "tab" && Array.isArray(frame.warnings)) frame.warnings = frame.warnings.filter((w: unknown) => w !== POPUP_TAB_COPY);
 
     addWarning(frame, `${opened} ${rendering.words}`);
+    if (clickMissed) addWarning(frame, clickMissed);
   } else {
     addWarning(frame, opened);
   }
 
-  if (surfaceClosed(frame)) frame.hint = stillClosedHint(request, open.answer);
+  if (surfaceClosed(frame)) frame.hint = stillClosedHint(opening, open.answer);
 
   return actFrameJson(frame);
 }
