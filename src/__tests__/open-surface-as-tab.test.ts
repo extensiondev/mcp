@@ -376,6 +376,25 @@ describe("open surface asTab", () => {
     expect(navigations).toEqual([]);
   });
 
+  it("1964: refuses E_NO_SESSION naming extension_dev when no session runs, never a missing extension id", async () => {
+    const p = project({ manifest_version: 3, name: "F", action: { default_popup: "popup.html" } }, { withReady: false });
+
+    fs.rmSync(path.join(p.dir, "src"), { recursive: true, force: true });
+    fs.mkdirSync(path.join(p.dir, "dist", "chrome"), { recursive: true });
+    fs.writeFileSync(path.join(p.dir, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "F", action: { default_popup: "popup.html" } }));
+    cdpPort = null;
+
+    for (const args of [{ surface: "popup", asTab: true }, { surface: "popup", observe: true }, { url: "popup.html" }]) {
+      const result = JSON.parse(await open.handler({ projectPath: p.dir, ...args }));
+
+      expect(result).toMatchObject({ ok: false, status: "no-session", error: { code: "E_NO_SESSION" } });
+      expect(result.hint).toContain("Start one with extension_dev");
+      expect(JSON.stringify(result)).not.toMatch(/ready contract|CDP port|E_NO_EXTENSION_ID/);
+    }
+
+    expect(navigations).toEqual([]);
+  });
+
   it("prefers the built manifest over src", async () => {
     const p = project({
       manifest_version: 3,

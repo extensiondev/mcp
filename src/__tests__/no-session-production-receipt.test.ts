@@ -206,16 +206,18 @@ describe("the no-session answer reads the start receipt before choosing its word
     expect(words.hint).toMatch(/extension_start with allowControl: true/);
   });
 
-  it("keeps the dev wording byte for byte on a dev contract and with no contract", () => {
+  it("keeps the dev wording byte for byte on a dev contract, and with no contract drops the CDP port words for the plain no-session answer", () => {
     const withDev = tmpProject();
     writeContract(withDev, "chrome", "dev", { status: "starting", pid: process.pid });
     const empty = tmpProject();
+    const OWN = { message: "No chrome session is known for this project, so there is nothing to evaluate in.", hint: "Call extension_dev with allowEval: true." };
 
     expect(noSessionWords(withDev, "chrome", DEV)).toEqual(DEV);
-    expect(noSessionWords(empty, "chrome", { ...DEV, hint: CDP_PORT_MISSING_HINT })).toEqual({ ...DEV, hint: CDP_PORT_MISSING_HINT });
+    expect(noSessionWords(empty, "chrome", OWN)).toEqual(OWN);
+    expect(noSessionWords(empty, "chrome", { message: "No live chrome session.", hint: CDP_PORT_MISSING_HINT }, "so nothing opens")).toEqual({ message: "No chrome dev session runs for this project, so nothing opens." });
 
     const envelope = JSON.parse(noSessionEnvelope({ command: "extension_open", projectPath: empty, browser: "chrome", need: "so nothing opens", dev: DEV, name: "NoSession" }));
-    expect(envelope.error).toEqual({ code: "E_NO_SESSION", name: "NoSession", message: DEV.message, retry: "no" });
+    expect(envelope.error).toEqual({ code: "E_NO_SESSION", name: "NoSession", message: "No chrome dev session runs for this project, so nothing opens.", retry: "no" });
     expect(envelope.hint).toBe(REFUSAL_HINTS.E_NO_SESSION);
   });
 

@@ -6,6 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { CDP_PORT_MISSING_HINT, resolveCdpPort } from "./cdp-port";
 import { envelope } from "./envelope";
 import { contractErrorList } from "./wait-modes";
 import { contractPidState } from "./contract-pids";
@@ -121,7 +122,16 @@ export function noSessionWords(
 
   if (receipt.kind === "dev") return devWithoutDebugPort(receipt.path, receipt.contract, projectPath, browser, need) ?? dev;
 
-  return dev;
+  return `${dev.message} ${dev.hint ?? ""}`.includes(CDP_PORT_MISSING_HINT) ? noSessionAtAll(browser, need) : dev;
+}
+
+/* @invariant WITH NO READY CONTRACT THE ANSWER NEVER TALKS ABOUT ONE. The
+ * CDP port sentence reads a contract that lacks its port, and a project with
+ * no contract at all has no session, so its answer is the plain no-session
+ * words and the E_NO_SESSION refusal hint naming extension_dev (ledger 1964).
+ */
+function noSessionAtAll(browser: string, need: string): NoSessionWords {
+  return { message: `No ${browser} dev session runs for this project, ${need}.` };
 }
 
 function devWithoutDebugPort(path: string, contract: ReadyContract, projectPath: string, browser: string, need: string): NoSessionWords | null {
@@ -160,6 +170,20 @@ export function noSessionEnvelope(input: {
     },
     ...(words.hint ? { hint: words.hint } : {}),
   });
+}
+
+/* @invariant NO SESSION IS ANSWERED AS NO SESSION, NEVER AS A MISSING
+ * EXTENSION ID. With no ready contract for the project and browser there is
+ * no session whose targets could name the extension, and an
+ * E_NO_EXTENSION_ID answer about a ready contract and a CDP port sent a model
+ * through a retry and extension_doctor before extension_dev (ledger 1964).
+ * A session that exists keeps its own E_NO_EXTENSION_ID answer.
+ */
+export async function noSessionBeforeExtensionId(command: string, projectPath: string, browser: string, need: string): Promise<string | null> {
+  if (readSessionReceipt(projectPath, browser).kind !== "none") return null;
+  if (await resolveCdpPort(projectPath, browser).catch(() => null)) return null;
+
+  return noSessionEnvelope({ command, projectPath, browser, name: "NoSession", need, dev: noSessionAtAll(browser, need) });
 }
 
 export function productionSessionContext(projectPath: string, browser: string): string | null {

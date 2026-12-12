@@ -51,7 +51,7 @@ import { withNavigatedTabForward } from "../lib/tab-foreground-by-id";
 import { menuItemNeedsAction, replayActionClick, replayMenuItem } from "./open-menu-item";
 import { CDPClient } from "../lib/cdp";
 import { resolveCdpPort, resolveRdpPort, rdpPortMissingReason, CDP_PORT_MISSING_HINT } from "../lib/cdp-port";
-import { noSessionEnvelope } from "../lib/production-receipt";
+import { noSessionBeforeExtensionId, noSessionEnvelope } from "../lib/production-receipt";
 import { rdpListTabs, type RdpTab } from "../lib/rdp";
 import {
   isChromiumFamily,
@@ -1203,9 +1203,13 @@ async function openSurfaceAsTab(
     extensionId = await resolveExtensionId(projectPath, browser);
 
     if (!extensionId) {
+      const command = schema.name;
+      const none = await noSessionBeforeExtensionId(command, projectPath, browser, `so the ${surface} cannot be opened as a tab`);
+      if (none) return none;
+
       return envelope({
         ok: false,
-        command: schema.name,
+        command,
         status: "no-extension-id",
         error: {
           code: "E_NO_EXTENSION_ID",
@@ -1785,6 +1789,9 @@ async function resolveExtensionDocumentUrl(
   if (isChromiumFamily(browser)) {
     const extensionId = await resolveExtensionId(projectPath, browser);
     if (extensionId) return `chrome-extension://${extensionId}/${doc}`;
+
+    const none = await noSessionBeforeExtensionId(schema.name, projectPath, browser, `so "${relative}" cannot be opened`);
+    if (none) return { refusal: none };
 
     return {
       refusal: envelope({

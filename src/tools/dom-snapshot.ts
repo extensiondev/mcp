@@ -21,7 +21,7 @@ import {
 import { envelope } from "../lib/envelope";
 import { evalReachable } from "../lib/eval-reach";
 import { parseFrameObject } from "../lib/frame-json";
-import { noSessionEnvelope } from "../lib/production-receipt";
+import { noSessionBeforeExtensionId, noSessionEnvelope } from "../lib/production-receipt";
 import {
   ambiguousSessionRefusal,
   resolveSessionBrowser,
@@ -463,6 +463,9 @@ async function snapshotDevtoolsPanel(args: SnapshotArgs, consoleCount?: number):
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
   const document = surfaceDocument(args.projectPath, browser, "devtools");
   const extensionId = document ? await resolveExtensionId(args.projectPath, browser) : null;
+  const none = document && !extensionId ? await noSessionBeforeExtensionId(schema.name, args.projectPath, browser, "so the DevTools panel has no browser to read") : null;
+
+  if (none) return none;
 
   if (!document || !extensionId) {
     return envelope({

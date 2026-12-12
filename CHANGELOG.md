@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- Ledger 1964. `extension_open` (a surface as a tab, or an extension-relative url) and `extension_dom_snapshot {context: "devtools"}` with no dev session for the project and browser refuse with `E_NO_SESSION` and the hint that names `extension_dev`, where they answered `E_NO_EXTENSION_ID` about a ready contract with no CDP port and sent the agent through a retry and `extension_doctor` first. Every no-session answer for a project with no ready contract now drops the CDP port sentence the same way. A session that runs but whose targets lack the extension still answers `E_NO_EXTENSION_ID`.
+
 ## 12.3.1
 
 ### Changes
