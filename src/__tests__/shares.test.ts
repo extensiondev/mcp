@@ -101,6 +101,30 @@ describe("extension_shares", () => {
     expect(JSON.stringify([listed, revoked])).not.toContain("share.sig");
   });
 
+  it("revokes several of a share sign-in's own shares in one call, one DELETE each, and refuses a list with a non-share before sending", async () => {
+    const first = `gen_${"a".repeat(64)}`;
+    const second = `gen_${"b".repeat(64)}`;
+    delete process.env.EXTENSION_DEV_TOKEN;
+    writeShareSignIn("https://www.extension.dev", { token: "share.sig", expiresAt: Math.floor(Date.now() / 1000) + 3600, tokenKind: "share", login: "stranger" });
+    const sent: string[] = [];
+    global.fetch = (async (input: string, init?: RequestInit) => {
+      const id = new URL(String(input)).pathname.split("/").pop();
+      sent.push(`${init?.method ?? "GET"} ${new URL(String(input)).pathname}`);
+
+      return new Response(JSON.stringify({ artifactId: id, revoked: true, revokedAt: "2026-12-12T23:00:00.000Z", files: "deleted" }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const refused = JSON.parse(await handler({ action: "revoke", links: [first, "https://acme.extension.dev/alpha?share=Qm9vazEyMzQ"] }));
+
+    expect(refused).toMatchObject({ ok: false, status: "bad-request" });
+    expect(sent).toEqual([]);
+
+    const out = JSON.parse(await handler({ action: "revoke", links: [first, `https://preview.extension.dev/?preview=${second}`, first] }));
+
+    expect(out).toMatchObject({ ok: true, status: "revoked", value: { signIn: "share", revoked: 2, failed: 0 } });
+    expect(sent).toEqual([`DELETE /api/artifacts/${first}`, `DELETE /api/artifacts/${second}`]);
+  });
+
   it("extends with the share sign-in by PATCH, with no approval, and says the expiry and the room left (ruling 2026-12-10)", async () => {
     const MINE = `gen_${"b".repeat(32)}`;
     delete process.env.EXTENSION_DEV_TOKEN;

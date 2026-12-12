@@ -89,7 +89,7 @@ export const TOOL_TWINS: ToolTwin[] = [
   },
   {
     name: "extension_shares_read",
-    drop: ["tokenId", "artifactId", "url", "approvalId", "buildId", "browser", "expiresInDays"],
+    drop: ["tokenId", "links", "artifactId", "url", "approvalId", "buildId", "browser", "expiresInDays"],
     of: "extension_shares",
     actions: ["list"],
     group: "platform",
@@ -106,8 +106,8 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "platform",
     title: "Manage share links",
     annotations: writes({ destructiveHint: true, openWorldHint: true }),
-    description: "Create or extend an emulator preview link, or revoke a preview or build link; extension_shares_read lists them, extension_publish and extension_preview_web make them. Hosted creates, extends and revokes may need approval (extension_approvals_request).",
-    params: { action: { description: "create: share a build; extend: add days; revoke: for good." }, kind: { description: "revoke: build-link (extension_publish), preview (emulator) or both." } },
+    description: "Create or extend an emulator preview link, or revoke a preview or build link; extension_shares_read lists them, extension_publish and extension_preview_web make them. Hosted acts may need approval (extension_approvals_request).",
+    params: { action: { description: "create: share a build; extend: add days; revoke: for good." }, kind: { description: "revoke: build-link, preview or both." } },
   },
   {
     name: "extension_approvals_read",

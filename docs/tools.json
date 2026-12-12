@@ -2577,7 +2577,7 @@
       "name": "extension_shares_manage",
       "tier": "platform",
       "group": "platform",
-      "description": "Create or extend an emulator preview link, or revoke a preview or build link; extension_shares_read lists them, extension_publish and extension_preview_web make them. Hosted creates, extends and revokes may need approval (extension_approvals_request).",
+      "description": "Create or extend an emulator preview link, or revoke a preview or build link; extension_shares_read lists them, extension_publish and extension_preview_web make them. Hosted acts may need approval (extension_approvals_request).",
       "gate": "the server started with --features=local,platform, and a login; a revoke waits for a workspace member's approval",
       "samplePrompt": "Revoke the oldest link I shared",
       "readOnly": false,
@@ -2597,13 +2597,19 @@
           "type": "\"build-link\" | \"preview\" | \"both\"",
           "required": false,
           "default": "both",
-          "description": "revoke: build-link (extension_publish), preview (emulator) or both."
+          "description": "revoke: build-link, preview or both."
         },
         {
           "name": "tokenId",
           "type": "string",
           "required": false,
           "description": "revoke: a build link's tokenId."
+        },
+        {
+          "name": "links",
+          "type": "array of string",
+          "required": false,
+          "description": "revoke: several, ids or URLs."
         },
         {
           "name": "action",

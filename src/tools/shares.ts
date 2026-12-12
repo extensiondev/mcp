@@ -34,6 +34,11 @@ export const schema = {
         type: "string",
         description: "revoke: a build link's tokenId.",
       },
+      links: {
+        type: "array",
+        items: { type: "string" },
+        description: "revoke: several, ids or URLs.",
+      },
       action: {
         type: "string",
         enum: ["list", "create", "extend", "revoke"],
@@ -134,6 +139,8 @@ async function bySignIn(args: SharesCreateArgs, token: string): Promise<string> 
     return envelope({ ok: true, command: schema.name, status: "extended", value: { signIn: "share", ...extended.data }, hint: `${artifactId} is extended. ${shareExpirySentence(extended.data.expiresAt, extended.data.maxExpiresInDays)}` });
   }
 
+  if (action === "revoke" && Array.isArray(args.links) && args.links.length) return revokeSignedInLinks(args, token, api);
+
   if (action === "revoke") {
     const artifactId = parseArtifactRef(String(args.artifactId ?? args.url ?? ""));
 
@@ -167,6 +174,38 @@ async function bySignIn(args: SharesCreateArgs, token: string): Promise<string> 
     value: { signIn: "share", shares: listed.data.artifacts, count: listed.data.count, truncated: listed.data.truncated },
     hint: "These are the shares made with this machine's share sign-in; extension_shares_manage (action: revoke, artifactId) pulls one back.",
   });
+}
+
+/* @invariant A SHARE SIGN-IN REVOKES SEVERAL OF ITS SHARES IN ONE CALL
+ * (ledger 1966). links names them; each is read as a share id before
+ * anything is sent, then each gets its own DELETE under the person's own
+ * token, which needs no approval. A build link is a project's, so a share
+ * sign-in names none, and an entry that is not a share refuses the call.
+ */
+async function revokeSignedInLinks(args: SharesCreateArgs, token: string, api: string | undefined): Promise<string> {
+  const refs = (args.links as unknown[]).map((ref) => String(ref ?? "").trim()).filter(Boolean);
+  const unread = refs.filter((ref) => !parseArtifactRef(ref));
+
+  if (unread.length) {
+    return envelope({ ok: false, command: schema.name, status: "bad-request", error: { code: "E_BAD_REQUEST", message: `A share sign-in revokes only its own shares, and no share id could be read out of ${unread.map((ref) => JSON.stringify(ref)).join(", ")}. Nothing was sent.` }, value: { signIn: "share", links: refs } });
+  }
+
+  const results = [];
+
+  for (const artifactId of [...new Set(refs.map((ref) => parseArtifactRef(ref) as string))]) {
+    const revoked = await revokeArtifact({ artifactId, token, ref: null, ...(api ? { api } : {}) });
+
+    if (!revoked.ok && revoked.error.status === 401) clearShareSignIn(api);
+
+    results.push(revoked.ok ? { artifactId, revoked: revoked.data.revoked === true } : { artifactId, revoked: false, error: revoked.error.message });
+  }
+
+  const done = results.filter((row) => row.revoked).map((row) => row.artifactId);
+  const value = { signIn: "share", revoked: done.length, failed: results.length - done.length, links: results };
+
+  if (!done.length) return envelope({ ok: false, command: schema.name, status: "revoke-failed", error: { code: "E_PLATFORM", message: "No share was revoked; each link's error is in value.links." }, value });
+
+  return envelope({ ok: true, command: schema.name, status: done.length === results.length ? "revoked" : "revoke-partial", value, hint: `${done.join(", ")} ${done.length === 1 ? "is" : "are"} revoked for good; ${done.length === 1 ? "its link and zip no longer open" : "their links and zips no longer open"}.` });
 }
 
 export function sharesBySignIn(args: SharesCreateArgs): string | null {
