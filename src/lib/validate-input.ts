@@ -187,6 +187,31 @@ function otherHomeIssues(schema: ObjectSchema, args: Record<string, unknown>): I
   return issues;
 }
 
+/* @invariant A LIST SENT AS THE TEXT OF A JSON ARRAY IS TAKEN AS THAT
+ * ARRAY (ledger 1967). A client whose cached tool list predates an array
+ * input has no schema for it and sends the list as a string, such as
+ * links: '["gen_a","gen_b"]'. A top-level input that takes an array and not
+ * a string is parsed when its string reads as a JSON array, and the items
+ * are then checked as any array's are. Any other string is refused, and the
+ * refusal says the client's tool list may be stale and that reconnecting
+ * the connector refreshes it.
+ */
+const STALE_LIST_SENTENCE = "A client whose tool list predates this input sends it as a string; reconnecting the connector refreshes the tool list.";
+
+function listFromText(value: unknown, schema: PropertySchema | undefined): unknown {
+  const types = schema?.type === undefined ? [] : Array.isArray(schema.type) ? schema.type : [schema.type];
+
+  if (typeof value !== "string" || !types.includes("array") || types.includes("string") || !value.trim().startsWith("[")) return value;
+
+  try {
+    const parsed: unknown = JSON.parse(value);
+
+    return Array.isArray(parsed) ? parsed : value;
+  } catch {
+    return value;
+  }
+}
+
 function checkValue(
   path: string,
   value: unknown,
@@ -200,10 +225,12 @@ function checkValue(
       : [schema.type];
 
   if (allowed.length > 0 && !allowed.some((type) => matchesType(type, value))) {
+    const stale = allowed.includes("array") && typeof value === "string" ? ` ${STALE_LIST_SENTENCE}` : "";
+
     issues.push({
       path,
       message: `expected ${allowed.join(" or ")}, got ${describeValue(value, allowed)}`,
-      fix: `Pass ${path} as ${expectation(schema)}.`,
+      fix: `Pass ${path} as ${expectation(schema)}.${stale}`,
     });
 
     return;
@@ -444,7 +471,7 @@ export function normalizeArgAliases(
   }
 
   for (const [key, prop] of Object.entries(props)) {
-    if (out[key] !== undefined) out[key] = canonicalEnumValue(out[key], prop);
+    if (out[key] !== undefined) out[key] = canonicalEnumValue(listFromText(out[key], prop), prop);
   }
 
   return eachPath(out, schema, "", homeExpanded) as Record<string, unknown>;

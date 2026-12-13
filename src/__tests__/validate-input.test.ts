@@ -267,6 +267,18 @@ describe("validateToolInput", () => {
 });
 
 describe("normalizeArgAliases", () => {
+  it("takes a list sent as the text of a JSON array as that array, and says a stale tool list may be why when it cannot", () => {
+    const schema = { type: "object", properties: { links: { type: "array", items: { type: "string" } }, url: { type: "string" } } };
+
+    expect(normalizeArgAliases(schema, { links: '["gen_a", "gen_b"]', url: '["kept"]' })).toEqual({ links: ["gen_a", "gen_b"], url: '["kept"]' });
+    expect(validateToolInput(schema, normalizeArgAliases(schema, { links: '["gen_a", 2]' }))).toMatchObject([{ path: "links[1]" }]);
+
+    const [refused] = validateToolInput(schema, normalizeArgAliases(schema, { links: "gen_a, gen_b" }));
+
+    expect(refused).toMatchObject({ path: "links", message: "expected array, got string" });
+    expect(refused?.fix).toContain("reconnecting the connector refreshes the tool list");
+  });
+
   it("1160: takes sidebar as the side-panel surface on every tool that names one", () => {
     const named = tools.filter((tool) => JSON.stringify(tool.schema.inputSchema).includes('"side-panel"'));
     expect(named.map((tool) => tool.schema.name)).toEqual(expect.arrayContaining(["extension_open", "extension_eval", "extension_dom_snapshot", "extension_screenshot"]));
