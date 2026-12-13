@@ -21,7 +21,7 @@ const CATALOG_SCHEMA = "templates-catalog/v1";
 
 export const DEFAULT_TEMPLATE = "typescript";
 
-export const PINNED_COMMIT = "c750d6dc2d2d753e7500699ac9e53dea14920793";
+export const PINNED_COMMIT = "893ebfc33926d8703c92409da5f57e23d9b34229";
 
 const CHANNEL_CACHE_TTL_MS = 5 * 60 * 1000;
 
