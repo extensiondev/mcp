@@ -183,19 +183,15 @@ describe("the docs say what the code does", () => {
   });
 
   it("gives every registered tool a tier, a gate and a sample prompt, and names no retired tool", () => {
-    const registered = tools.map((t) => t.schema.name).sort();
-
-    expect(Object.keys(TOOL_DOCS).sort()).toEqual(registered);
+    expect(Object.keys(TOOL_DOCS).sort()).toEqual(tools.map((t) => t.schema.name).sort());
 
     for (const [name, meta] of Object.entries(TOOL_DOCS)) {
       expect(meta.samplePrompt.trim().length, `${name} sample prompt`).toBeGreaterThan(10);
       expect(meta.gate.trim().length, `${name} gate`).toBeGreaterThan(0);
       expect(runsOnPlatform(name), `${name} tier vs the lane that answers it`).toBe(meta.tier === "platform");
       if (TOOL_POLICY[name]?.group !== "local") expect(meta.gate, `${name} gate names its group`).toContain(TOOL_POLICY[name]!.group);
+      if (name === "extension_release_read") expect(meta.samplePrompt, "1974: a channel question, not a submission one").toMatch(/^(?!.*submi).*channel/i);
     }
-
-    expect(TOOL_DOCS.extension_release_read.samplePrompt, "1974: release_read's prompt asks a channel question, not a submission one").toMatch(/channel/i);
-    expect(TOOL_DOCS.extension_release_read.samplePrompt).not.toMatch(/submi/i);
   });
 
   it("validates every example call in the docs against the current schemas", () => {

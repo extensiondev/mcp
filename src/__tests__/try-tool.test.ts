@@ -189,11 +189,13 @@ describe("extension_try runs only the published build the person asked for, and 
     writeCredentials({ version: 1, token: "member-token", workspaceSlug: "acme", projectSlug: "notes", expiresAt: Math.floor(Date.now() / 1000) + 3600, api: "https://www.extension.dev" });
     const sent: string[] = [];
     const plain = global.fetch;
+
     global.fetch = (async (url: string, init?: RequestInit) => {
       sent.push(new Headers(init?.headers).get("authorization") ?? "");
 
       return plain(url);
     }) as unknown as typeof fetch;
+
     routes["/acme/notes/_extension-dev/builds/index.json"] = () => Response.json({ error: "unauthorized", reason: "missing-token" }, { status: 401 });
     setServerOptions({ ...DEFAULT_SERVER_OPTIONS, project: "demo/newtab" });
 
