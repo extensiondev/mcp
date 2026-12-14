@@ -29,7 +29,7 @@ export const schema = {
       },
       settings: {
         type: "object",
-        description: "configure-project: changed fields only (displayName, description, url, supportUrl, branch, rootDirectory, workspaceRoot, buildPullRequests, ignoredBranches, runWhatsNew, runExtensionExecutables, pullRequestComments, commitComments, autoCreateGitHubRelease, liveChannel); displayName renames the project.",
+        description: "configure-project: changed fields (displayName, description, url, supportUrl, branch, rootDirectory, workspaceRoot, buildPullRequests, ignoredBranches, runWhatsNew, runExtensionExecutables, pullRequestComments, commitComments, autoCreateGitHubRelease, liveChannel); displayName renames the project.",
       },
       slug: {
         type: "string",
@@ -37,7 +37,7 @@ export const schema = {
       },
       variables: {
         type: "array",
-        description: "set-environment: build variables to add or change.",
+        description: "set-environment: build variables to set.",
         items: {
           type: "object",
           properties: {

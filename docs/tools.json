@@ -3547,7 +3547,7 @@
           "name": "settings",
           "type": "object",
           "required": false,
-          "description": "configure-project: changed fields only (displayName, description, url, supportUrl, branch, rootDirectory, workspaceRoot, buildPullRequests, ignoredBranches, runWhatsNew, runExtensionExecutables, pullRequestComments, commitComments, autoCreateGitHubRelease, liveChannel); displayName renames the project."
+          "description": "configure-project: changed fields (displayName, description, url, supportUrl, branch, rootDirectory, workspaceRoot, buildPullRequests, ignoredBranches, runWhatsNew, runExtensionExecutables, pullRequestComments, commitComments, autoCreateGitHubRelease, liveChannel); displayName renames the project."
         },
         {
           "name": "slug",
@@ -3559,7 +3559,7 @@
           "name": "variables",
           "type": "array of object",
           "required": false,
-          "description": "set-environment: build variables to add or change."
+          "description": "set-environment: build variables to set."
         },
         {
           "name": "remove",
