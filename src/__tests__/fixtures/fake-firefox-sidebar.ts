@@ -15,6 +15,7 @@ import { askedEvaluateText } from "./rdp-evaluate-text";
 
 export const SIDEBAR_ADDON_ID = "sidebar@extension.js";
 export const SIDEBAR_URL = "moz-extension://abc/sidebar/index.html";
+export const POPUP_URL = "moz-extension://abc/popup/index.html";
 
 type Packet = Record<string, unknown>;
 
@@ -27,7 +28,15 @@ export type FakeFirefoxSidebar = {
   close: () => Promise<void>;
 };
 
-export async function fakeFirefoxSidebar(options: { open?: boolean; clickTogglesSidebar?: boolean } = {}): Promise<FakeFirefoxSidebar> {
+export type FakeFirefoxOptions = {
+  open?: boolean;
+  clickTogglesSidebar?: boolean;
+  toolbarPopup?: number;
+  frames?: Buffer[];
+  loadingReads?: number;
+};
+
+export async function fakeFirefoxSidebar(options: FakeFirefoxOptions = {}): Promise<FakeFirefoxSidebar> {
   const panel = {
     currentURI: { spec: options.open ? SIDEBAR_URL : "about:blank" },
     browsingContext: { id: 77 },
@@ -54,13 +63,22 @@ export async function fakeFirefoxSidebar(options: { open?: boolean; clickToggles
       if (w === win) show();
     },
   };
+  const views =
+    options.toolbarPopup === undefined
+      ? null
+      : new Set([{ viewType: "popup", unloaded: false, isTopContext: true, xulBrowser: { browsingContext: { id: options.toolbarPopup }, currentURI: { spec: POPUP_URL } } }]);
+  let loadingReads = options.loadingReads ?? 0;
   const context = vm.createContext({
+    BrowsingContext: {
+      get: (id: number) => ({ id, webProgress: { isLoadingDocument: loadingReads-- > 0 } }),
+    },
     WebExtensionPolicy: {
-      getByID: (id: string) => (id === SIDEBAR_ADDON_ID ? { extension: { id } } : null),
+      getByID: (id: string) => (id === SIDEBAR_ADDON_ID ? { extension: { id, ...(views ? { views } : {}) } } : null),
       getByHostname: () => null,
     },
     ChromeUtils: {
       importESModule: () => ({
+        setTimeout: (resolve: () => void) => setImmediate(resolve),
         ExtensionParent: {
           apiManager: {
             global: {
@@ -97,7 +115,9 @@ export async function fakeFirefoxSidebar(options: { open?: boolean; clickToggles
           send({ from: "root", screenshotActor: "screenshot1" });
         } else if (packet.type === "capture") {
           state.captures.push(packet.args as Record<string, unknown>);
-          send({ from: "screenshot1", value: { data: `data:image/png;base64,${solidPng(360, 700).toString("base64")}`, messages: [] } });
+          const frames = options.frames ?? [];
+          const png = frames.length ? frames[Math.min(state.captures.length, frames.length) - 1]! : solidPng(360, 700);
+          send({ from: "screenshot1", value: { data: `data:image/png;base64,${png.toString("base64")}`, messages: [] } });
         } else if (packet.type === "evaluateJSAsync") {
           const resultID = `r${nextResult++}`;
           send({ from: "console0", resultID });

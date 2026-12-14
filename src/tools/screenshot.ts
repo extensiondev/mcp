@@ -24,6 +24,8 @@ import { evaluateOnExtensionPage, readExtensionPageTargets } from "../lib/cdp-ex
 import { extensionPageKind } from "../lib/extension-page-kind";
 import { rdpListTabs, type RdpTab } from "../lib/rdp";
 import { captureGeckoSidebarPanel } from "../lib/gecko-sidebar-capture";
+import { captureGeckoSettled, settledNote } from "../lib/gecko-settled-capture";
+import { geckoToolbarPopupView } from "../lib/gecko-toolbar-click";
 import { geckoDocumentTab, geckoExtensionTabsByUrl, isExtensionUrl } from "../lib/extension-surfaces";
 import { panelPairOf, readSurfaceTargets, wantedWords } from "../lib/surface-targets";
 import {
@@ -1406,7 +1408,9 @@ async function onChromium(args: Args, browser: string, asked: string, timeoutMs:
   return captured(args, browser, context, outcome, target.url, "cdp", [warning, copyNote, behindNote, cutNote, hiddenTabSentence(hiddenTab), ...themeCaptureNotes(args.projectPath, browser, target.url)], target.targetId, behindWindow, hiddenTab, capturedIn, size);
 }
 
-async function onGecko(args: Args, browser: string, context: string, timeoutMs: number): Promise<string> {
+const GECKO_TOOLBAR_POPUP_NOTE = "Captured the real toolbar popup that was already open, found in Firefox's parent process over the debugger protocol, not a tab copy of its document; it was not reopened.";
+
+async function onGecko(args: Args, browser: string, context: string, timeoutMs: number, settle = false): Promise<string> {
   const resolved = await resolveRdpPort(args.projectPath, browser, { waitMs: Math.min(timeoutMs, 5_000), graceMs: 1_000 });
   if (!resolved?.port) return refuse("no-session", "E_NO_SESSION", `No live ${browser} session with a debugger server (RDP) for this project, so there is no browser to ask for pixels. Start extension_dev and extension_wait for ready.`, rdpPortMissingHint(resolved));
 
@@ -1442,6 +1446,19 @@ async function onGecko(args: Args, browser: string, context: string, timeoutMs: 
     const doc = surfaceDocumentOrRefusal(args, browser, context);
     if ("refusal" in doc) return doc.refusal;
 
+    const toolbarPopup = context === "popup" && !storeChoiceOf(args) ? await geckoToolbarPopupView(args.projectPath, browser, resolved.port, timeoutMs) : null;
+
+    if (toolbarPopup) {
+      const outcome = await captureRdpTab(resolved.port, toolbarPopup.browsingContextId, args, timeoutMs);
+      const answer = captured(args, browser, context, outcome, toolbarPopup.url ?? doc.document, "rdp", [GECKO_TOOLBAR_POPUP_NOTE], undefined, undefined, undefined, capturedIn);
+      const frame = parseFrameObject(answer);
+      if (frame?.ok !== true) return answer;
+
+      patchValue(frame, { renderedAs: "toolbar-popup" });
+
+      return actFrameJson(frame);
+    }
+
     const panel = context === "side-panel" ? await captureGeckoSidebarPanel(args.projectPath, browser, resolved.port, args, timeoutMs) : null;
     if (panel && "outcome" in panel) return captured(args, browser, context, panel.outcome, panel.url, "rdp", [panel.note], undefined, undefined, undefined, capturedIn);
 
@@ -1474,8 +1491,9 @@ async function onGecko(args: Args, browser: string, context: string, timeoutMs: 
     return capturedForStores(args, browser, context, "gecko", shoot, String(tab.url ?? ""), "rdp", [pickWarning, cropNote], geckoTabRef(tab).targetId);
   }
 
-  const outcome = await captureRdpTab(resolved.port, contextId, args, timeoutMs);
-  const warnings = [pickWarning, args.width || args.height ? cropNote : null];
+  const settled = settle && context !== "page" ? await captureGeckoSettled(resolved.port, contextId, args, timeoutMs) : null;
+  const outcome = settled ? settled.outcome : await captureRdpTab(resolved.port, contextId, args, timeoutMs);
+  const warnings = [pickWarning, args.width || args.height ? cropNote : null, settled ? settledNote(context, settled, timeoutMs) : null];
 
   return captured(args, browser, context, outcome, String(tab.url ?? ""), "rdp", warnings, geckoTabRef(tab).targetId, undefined, undefined, capturedIn);
 }
@@ -1636,7 +1654,7 @@ export async function handler(args: Args): Promise<string> {
   const opening = surfaceOpening(COMMAND, { ...args, browser, context }, (surface, family) => isGeckoFamily(family) && surface !== "side-panel", true);
 
   if (WEBKIT_FAMILY.has(browser)) return onWebKit(args, browser, context, timeoutMs);
-  if (isGeckoFamily(browser)) return readOpeningIfClosed(() => capturedOpeningUrl(args, browser, context, (a) => onGecko(a, browser, context, timeoutMs)), opening);
+  if (isGeckoFamily(browser)) return readOpeningIfClosed((afterOpen) => capturedOpeningUrl(args, browser, context, (a) => onGecko(a, browser, context, timeoutMs, afterOpen === true)), opening);
   if (isChromiumFamily(browser)) return readOpeningIfClosed(() => capturedOpeningUrl(args, browser, context, (a) => onChromium(a, browser, context, timeoutMs)), opening);
 
   return refuse("unsupported-browser", "E_UNSUPPORTED_BROWSER", `${browser} is neither a Chromium, a Gecko nor a WebKit browser, so this tool has no protocol to ask it for pixels.`);

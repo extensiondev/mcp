@@ -14,9 +14,12 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 
 import { envelope } from "../lib/envelope";
 import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
+import { captureGeckoSettled, QUIET_GAP_MS } from "../lib/gecko-settled-capture";
+import { outcomeClock } from "../lib/outcome-clock";
 import { readyContractPath } from "../lib/session-paths";
 import { actFailure, actVerbAnswer, attachedDevContract } from "./fixtures/engine-answers";
-import { fakeFirefoxSidebar, SIDEBAR_ADDON_ID, SIDEBAR_URL, type FakeFirefoxSidebar } from "./fixtures/fake-firefox-sidebar";
+import { noisePng } from "./fixtures/png";
+import { fakeFirefoxSidebar, POPUP_URL, SIDEBAR_ADDON_ID, SIDEBAR_URL, type FakeFirefoxSidebar } from "./fixtures/fake-firefox-sidebar";
 
 import type * as ActModule from "../lib/act";
 
@@ -88,6 +91,7 @@ async function firefox(options: Parameters<typeof fakeFirefoxSidebar>[0] = {}): 
 }
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   calls.length = 0;
   engineOpen = gestureRefusal;
   open.renderedGeckoSurfaces.clear();
@@ -138,6 +142,40 @@ describe("extension_screenshot context sidebar on Firefox captures the open pane
     expect(fake.captures).toHaveLength(1);
     expect(out.warnings.join("\n")).toMatch(/opened the real panel through the browser's own sidebar controller/);
     expect(out.warnings.join("\n")).toContain('The side panel was closed, so this call opened it the way extension_open surface: "side-panel" does, then read it');
+  }, 20_000);
+});
+
+describe("extension_screenshot context popup on Firefox captures the open toolbar popup", () => {
+  it("captures the popup view's own browsing context before any tab copy is made", async () => {
+    const fake = await firefox({ toolbarPopup: 88 });
+    const dir = project({ ...MV2, browser_action: { default_popup: "popup/index.html" } }, fake.port);
+
+    const out = JSON.parse(await screenshot.handler({ projectPath: dir, browser: "firefox", context: "popup", timeout: 15000 }));
+
+    expect(out.ok).toBe(true);
+    expect(fake.captures).toEqual([expect.objectContaining({ browsingContextID: 88 })]);
+    expect(out.value).toMatchObject({ context: "popup", url: POPUP_URL, transport: "rdp", renderedAs: "toolbar-popup" });
+    expect(out.value.opened).toBeUndefined();
+    expect(calls.map((cli) => cli[0])).not.toContain("open");
+  }, 20_000);
+});
+
+describe("a surface a call opened on Firefox is captured once it settles", () => {
+  it("waits out the load, then takes pictures until two match, answering the settled one", async () => {
+    const firstPaint = noisePng(320, 240, 1);
+    const fromStorage = noisePng(320, 240, 2);
+    const fake = await firefox({ frames: [firstPaint, fromStorage], loadingReads: 2 });
+    let now = 0;
+    vi.spyOn(outcomeClock, "now").mockImplementation(() => now);
+    const sleep = vi.spyOn(outcomeClock, "sleep").mockImplementation(async (ms) => {
+      now += ms;
+    });
+
+    const settled = await captureGeckoSettled(fake.port, 100, {}, 15000);
+
+    expect(settled).toMatchObject({ loaded: true, quiet: true, pictures: 3, waitedMs: 2 * QUIET_GAP_MS });
+    expect(settled.outcome.ok && settled.outcome.png.equals(fromStorage)).toBe(true);
+    expect(sleep).toHaveBeenCalledTimes(2);
   }, 20_000);
 });
 

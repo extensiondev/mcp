@@ -241,7 +241,7 @@ async function readAfterOpen(read: () => Promise<string>, loading?: StillLoading
   return actFrameJson(frame);
 }
 
-export async function readOpeningIfClosed(read: () => Promise<string>, request: OpenRequest | null, loading?: StillLoading): Promise<string> {
+export async function readOpeningIfClosed(read: (afterOpen?: boolean) => Promise<string>, request: OpenRequest | null, loading?: StillLoading): Promise<string> {
   const first = await read();
   if (!request) return first;
 
@@ -265,7 +265,7 @@ export async function readOpeningIfClosed(read: () => Promise<string>, request: 
 
   if (!open.opened) return openFailedRefusal(request, refused, open.answer);
 
-  const second = await readAfterOpen(read, loading);
+  const second = await readAfterOpen(() => read(true), loading);
   const frame = parseFrameObject(second);
   if (!frame) return second;
 

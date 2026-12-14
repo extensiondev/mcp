@@ -177,6 +177,54 @@ export async function geckoPopupViewsAt(
   }
 }
 
+export type GeckoToolbarPopup = { browsingContextId: number; url: string | null };
+
+function toolbarPopupViewExpression(identity: GeckoAddonIdentity): string {
+  return `(() => {
+  const policy = ${addonPolicyExpression(identity)};
+  const extension = policy && policy.extension;
+  const views = extension && extension.views;
+  if (!views || typeof views[Symbol.iterator] !== "function") return { outcome: "none" };
+  for (const view of views) {
+    if (!view || view.viewType !== "popup" || view.unloaded || view.isTopContext === false) continue;
+    const browser = view.xulBrowser;
+    const context = browser && browser.browsingContext;
+    if (!context) continue;
+    return { outcome: "found", browsingContextId: context.id, url: browser.currentURI ? browser.currentURI.spec : null };
+  }
+  return { outcome: "none" };
+})()`;
+}
+
+/* @invariant AN OPEN FIREFOX TOOLBAR POPUP IS FOUND BEFORE A TAB COPY IS
+ * MADE (ledger 1986). The debugger tab list never shows a toolbar popup, so
+ * extension_screenshot {context: "popup"} took the open popup for closed and
+ * opened a tab copy of it. Firefox's parent process holds the popup view
+ * with the browser element it renders in, whose browsing context the
+ * screenshot actor captures as it does the sidebar panel's. A lookup that
+ * cannot be read finds nothing and the tab route answers as before.
+ */
+export async function geckoToolbarPopupView(
+  projectPath: string,
+  browser: string,
+  port: number,
+  timeout?: number,
+): Promise<GeckoToolbarPopup | null> {
+  const identity = await geckoAddonIdentity(projectPath, browser, timeout);
+  if (!identity) return null;
+
+  try {
+    const outcome = await rdpEvaluateInParentProcess(port, { expression: toolbarPopupViewExpression(identity), timeoutMs: 5_000 });
+    const value = (outcome.ok ? outcome.value : null) as { outcome?: unknown; browsingContextId?: unknown; url?: unknown } | null;
+
+    return value?.outcome === "found" && typeof value.browsingContextId === "number"
+      ? { browsingContextId: value.browsingContextId, url: typeof value.url === "string" ? value.url : null }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function clickGeckoToolbarButton(
   tool: string,
   projectPath: string,

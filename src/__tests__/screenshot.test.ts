@@ -178,10 +178,7 @@ async function fakeChrome(targets: Array<{ id: string; type: string; url: string
   return state;
 }
 
-interface FakeFirefox {
-  port: number;
-  captures: Array<Record<string, unknown>>;
-}
+type FakeFirefox = { port: number; captures: Array<Record<string, unknown>> };
 
 async function fakeFirefox(tabs: Array<{ url: string; selected?: boolean }>): Promise<FakeFirefox> {
   const state: FakeFirefox = { port: 0, captures: [] };
@@ -192,6 +189,8 @@ async function fakeFirefox(tabs: Array<{ url: string; selected?: boolean }>): Pr
       for (const packet of decoder.push(Buffer.from(chunk))) {
         if (packet.type === "getRoot") {
           socket.write(encodeRdpPacket({ from: "root", screenshotActor: "server1.conn1.screenshotActor7" }));
+        } else if (packet.type === "getProcess") {
+          socket.write(encodeRdpPacket({ from: "root", error: "noSuchActor", message: "devtools.chrome.enabled is off in this profile" }));
         } else if (packet.type === "listTabs") {
           socket.write(
             encodeRdpPacket({
@@ -413,7 +412,7 @@ describe("extension_screenshot on Firefox captures the tab over the debugger pro
     expect(opens.calls).toEqual([{ projectPath: dir, browser: "firefox", surface: "options", timeout: undefined, asTab: true }]);
     expect(out.ok).toBe(true);
     expect(out.value).toMatchObject({ opened: true, transport: "rdp", url: `moz-extension://${GECKO_UUID}/options/index.html` });
-    expect(firefox.captures).toHaveLength(1);
+    expect(firefox.captures).toHaveLength(2);
   });
 });
 
