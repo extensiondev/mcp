@@ -193,6 +193,18 @@ describe("extension_start opens the control channel on a production run", () => 
     expect(hint).not.toMatch(/extension_dom_snapshot attach|pass allowControl:true/);
   });
 
+  it("1984: names extension_eval among the verbs a Firefox build with no background refuses", async () => {
+    const project = tmpProject();
+    const built = path.join(project, "dist", "firefox");
+    fs.mkdirSync(built, { recursive: true });
+    fs.writeFileSync(path.join(built, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "x", version: "1", action: { default_popup: "popup.html" }, content_scripts: [{ matches: ["<all_urls>"], js: ["content.js"] }] }));
+
+    const { hint } = JSON.parse(await start.handler({ wait: false, projectPath: project, browser: "firefox", build: false, allowEval: true }));
+
+    expect(hint).toContain("extension_reload, extension_eval and extension_dom_snapshot by tab, url or context are refused for the whole session");
+    expect(hint).toContain("extension_open with url, extension_assert and extension_screenshot work over the debug port");
+  });
+
   it("names the controlled copy's own id beside the plain build's, rewrites a startingUrl that used the plain id, and says what the copy does not inherit", async () => {
     const project = tmpProject();
     const plainId = registeredExtensionId(path.join(project, "dist", "chrome"));

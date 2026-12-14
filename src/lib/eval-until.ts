@@ -9,6 +9,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { envelope, type EnvelopeError } from "./envelope";
+import { retryVerdict } from "./retry";
 import { ruleDuration } from "./time-rule";
 
 export interface EvalUntil {
@@ -61,6 +62,41 @@ function errorCode(error: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
+/* @invariant A POLL THAT NO RETRY CHANGES ENDS THE WAIT (ledger 1984). On
+ * 2026-12-14 a Firefox extension_start session of a build with no background
+ * answered every poll E_CONTROL_UNAVAILABLE, retry "no", "no retry changes
+ * that", and until polled it for 25 seconds, then answered E_WAIT_TIMEOUT with
+ * a hint to call again. A retry "no" refusal ends the wait on that poll and is
+ * the answer. Two kinds stay polled, because their "no" is about one call and
+ * a later poll can see something else: the expression's own throw or a tab
+ * that is not there yet (the page is still changing), and a control channel
+ * whose executor has not connected yet, unless the engine says that no retry
+ * changes it.
+ */
+const PAGE_STILL_CHANGING_CODES = new Set([
+  "E_EVAL",
+  "E_TIMEOUT",
+  "E_TARGET_NOT_FOUND",
+  "E_NO_MATCHING_TARGET",
+  "E_TARGET_CLOSED",
+  "E_PAGE_NOT_SCRIPTABLE",
+  "E_PAGE_PAUSED",
+]);
+
+const CHANNEL_CODES = new Set(["E_CONTROL_UNAVAILABLE", "E_CONTROL_DENIED", "E_NO_CONTROL_CHANNEL", "E_NOT_ATTACHED"]);
+
+const NO_RETRY_SAID = /\bno retry changes that\b/;
+
+function noRetryChangesIt(error: unknown, command: string): boolean {
+  const said = error as { code?: unknown; retry?: unknown; message?: unknown } | null | undefined;
+  if (!said || retryVerdict(said, command) !== "no") return false;
+
+  const code = errorCode(error) ?? "";
+  if (PAGE_STILL_CHANGING_CODES.has(code) || NO_SESSION_CODES.has(code)) return false;
+
+  return CHANNEL_CODES.has(code) ? NO_RETRY_SAID.test(String(said.message ?? "")) : true;
+}
+
 function clamp(value: unknown, fallback: number, min: number, max: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
 
@@ -105,7 +141,7 @@ export async function evalUntilTruthy(
   while (polls === 0 || Date.now() - start < budgetMs) {
     polls += 1;
     const raw = await evaluate(pollTimeoutWithin(undefined, budgetMs - (Date.now() - start)));
-    let frame: { ok: boolean; status: string; value?: unknown; error?: unknown; warnings?: string[] };
+    let frame: { ok: boolean; status: string; value?: unknown; error?: unknown; warnings?: string[]; hint?: unknown };
 
     try {
       frame = JSON.parse(raw);
@@ -132,6 +168,18 @@ export async function evalUntilTruthy(
       }
     } else {
       lastError = frame.error ?? null;
+
+      if (noRetryChangesIt(frame.error, command)) {
+        return envelope({
+          ok: false,
+          command,
+          status: frame.status,
+          error: frame.error as EnvelopeError,
+          value: { polls, budgetMs, intervalMs, elapsedMs: Date.now() - start },
+          warnings,
+          hint: `The wait ended on poll ${polls}: this refusal says no retry changes it, so polling stopped. ${typeof frame.hint === "string" && frame.hint ? frame.hint : `Fix what error.message names, then call ${command} again.`}`,
+        });
+      }
 
       if (TERMINAL_EVAL_STATUSES.has(frame.status) || (NO_SESSION_CODES.has(errorCode(frame.error) ?? "") && !sessionKnown())) {
         return envelope({

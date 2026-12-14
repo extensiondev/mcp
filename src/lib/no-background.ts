@@ -53,11 +53,17 @@ const THEME_STEP = "extension_theme_verify reads the theme's colors and extensio
 export function noBackgroundWords(browser: string, kind: NoBackground): string {
   if (kind === "theme") return `A theme runs no code, so nothing in it can connect to the control channel and waiting does not change that. ${THEME_STEP}`;
 
-  const reads = isGeckoFamily(browser)
+  const refused = isGeckoFamily(browser)
+    ? "extension_storage_read, extension_storage_write, extension_reload, extension_eval and extension_dom_snapshot by tab, url or context"
+    : "extension_storage_read, extension_storage_write, extension_reload and extension_dom_snapshot by tab, url or context";
+
+  return `This build has no background, so nothing in it can connect to the control channel: ${refused} are refused for the whole session, and waiting does not change that. ${debugPortReads(browser)} work over the debug port. For the refused verbs, use ${devStep(browser)}.`;
+}
+
+function debugPortReads(browser: string): string {
+  return isGeckoFamily(browser)
     ? "extension_open with url, extension_assert and extension_screenshot"
     : "extension_open, extension_inspect, extension_assert, extension_screenshot and extension_dom_snapshot by targetId (listTargets: true lists them)";
-
-  return `This build has no background, so nothing in it can connect to the control channel: extension_storage_read, extension_storage_write, extension_reload and extension_dom_snapshot by tab, url or context are refused for the whole session, and waiting does not change that. ${reads} work over the debug port. For the refused verbs, use ${devStep(browser)}.`;
 }
 
 export function noBackgroundProof(kind: NoBackground): string {
@@ -75,5 +81,5 @@ export function noBackgroundStep(command: string, browser: string, kind: NoBackg
     return "Call extension_dom_snapshot with listTargets: true, then again with the targetId of the page to read: that read goes over the debug port and needs no background.";
   }
 
-  return `Call ${devStep(browser)}. Then call ${command} again.`;
+  return `${debugPortReads(browser)} work over the debug port with no background. For ${command}, call ${devStep(browser)}. Then call ${command} again.`;
 }

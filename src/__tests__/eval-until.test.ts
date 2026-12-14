@@ -52,6 +52,7 @@ vi.mock("../lib/cdp-port", async (importOriginal) => {
 const { handler } = await import("../tools/eval");
 const { registerSession, removeSession, removeSessionMarker } = await import("../lib/process-manager");
 const { createServer } = await import("../index");
+const { withSessionContext } = await import("../lib/act");
 
 let dir: string;
 
@@ -268,6 +269,66 @@ describe("extension_eval until with no session", () => {
       removeSession(dir, "firefox", process.pid);
       removeSessionMarker(dir, "firefox", process.pid);
     }
+  });
+});
+
+describe("1984: extension_eval until on a refusal no retry changes", () => {
+  const executorAbsent = (message: string): string => {
+    const said = withSessionContext(message, dir, "extension_eval", "E_CONTROL_UNAVAILABLE", "firefox");
+    const frame = evalRefusal({ code: "E_CONTROL_UNAVAILABLE", name: "Unavailable", engine: "firefox", message: said.message });
+
+    return actVerbAnswer(said.hint ? { ...frame, hint: said.hint } : frame, "extension_eval");
+  };
+
+  const noBackground = () =>
+    executorAbsent(
+      "no executor connected: the build this session loaded has no background this browser runs, so nothing in it dials the control channel and no retry changes that. Declare background.service_worker (Chromium) or background.scripts (Firefox) in the manifest, build again and restart extension start",
+    );
+  const neverConnected = () =>
+    executorAbsent("no executor connected: no extension background page has connected since this dev session started; retry in a few seconds");
+  const popupAndContentScript = { manifest_version: 3, name: "F", action: { default_popup: "popup.html" }, content_scripts: [{ matches: ["<all_urls>"], js: ["content.js"] }] };
+
+  it("answers the no-background refusal on the first poll and names what works on a Firefox start session", async () => {
+    project("firefox", popupAndContentScript);
+    engine.answers = [noBackground()];
+
+    const result = JSON.parse(
+      await handler({
+        projectPath: dir,
+        browser: "firefox",
+        context: "page",
+        url: "https://www.youtube.com/",
+        expression: "1",
+        until: { timeoutMs: 3000, intervalMs: 100 },
+      }),
+    );
+
+    expect(engine.calls).toHaveLength(1);
+    expect(result.ok).toBe(false);
+    expect(result.error.code).toBe("E_CONTROL_UNAVAILABLE");
+    expect(result.error.retry).toBe("no");
+    expect(result.value.polls).toBe(1);
+    expect(result.hint).toMatch(/^The wait ended on poll 1: this refusal says no retry changes it/);
+    expect(result.hint).toContain("extension_assert and extension_screenshot work over the debug port");
+    expect(result.hint).toContain('extension_dev with browser: "firefox" and replace: true');
+  });
+
+  it("keeps polling an executor that has not connected yet", async () => {
+    project("firefox", { manifest_version: 3, name: "F", background: { scripts: ["bg.js"] } });
+    engine.answers = [neverConnected(), answer(true)];
+
+    const result = JSON.parse(
+      await handler({
+        projectPath: dir,
+        browser: "firefox",
+        context: "background",
+        expression: "globalThis.ready",
+        until: { timeoutMs: 5000, intervalMs: 100 },
+      }),
+    );
+
+    expect(result.status).toBe("condition-met");
+    expect(result.value.polls).toBe(2);
   });
 });
 
