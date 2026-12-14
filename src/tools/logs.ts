@@ -45,6 +45,7 @@ import {
   readyContractPath,
   sessionPathHint,
   engineProjectRoot,
+  sessionArtifactsRootDir,
 } from "../lib/session-paths";
 import { ruleDuration } from "../lib/time-rule";
 
@@ -56,7 +57,9 @@ const TOOL = "extension_logs_read";
  * ready contract and no logs.ndjson the project has no session, and a
  * no-log-file answer with an older-layout hint sent the agent through four
  * shell reads of the project before it called extension_dev (ledger 1971).
- * A session that exists but has written no file keeps no-log-file.
+ * A session that exists but has written no file keeps no-log-file, and so
+ * does a project whose dist holds another engine layout's session folder,
+ * where the older-layout sentence is the true one.
  */
 
 /* @invariant A since CURSOR PAGES FORWARD; NO CURSOR READS THE NEWEST.
@@ -676,6 +679,16 @@ async function readFromStream(
   });
 }
 
+function otherSessionLayout(projectPath: string): boolean {
+  const root = sessionArtifactsRootDir(projectPath);
+
+  try {
+    return fs.readdirSync(path.dirname(root)).some((entry) => entry.startsWith("extension-js") && entry !== path.basename(root));
+  } catch {
+    return false;
+  }
+}
+
 export async function handler(args: LogsArgs): Promise<string> {
   const ambiguous = ambiguousSessionRefusal(TOOL, args.projectPath, args.browser);
   if (ambiguous) return ambiguous;
@@ -686,7 +699,7 @@ export async function handler(args: LogsArgs): Promise<string> {
 
   if (starting) return sessionStartingEnvelope(TOOL, args.projectPath, starting);
 
-  if (!fs.existsSync(logsPath(args.projectPath, browser))) {
+  if (!fs.existsSync(logsPath(args.projectPath, browser)) && !fs.existsSync(readyContractPath(args.projectPath, browser)) && !otherSessionLayout(args.projectPath)) {
     const noSession = noSessionWithoutReceipt(TOOL, args.projectPath, browser, "so nothing has logged yet");
     if (noSession) return noSession;
   }
