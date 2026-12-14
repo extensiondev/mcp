@@ -2353,7 +2353,7 @@
       "group": "platform",
       "description": "Read a project's channels, builds, stores, history, rollout and listings on extension.dev, read-only; with stores, waitSeconds waits for a review or signing change. Answers the sections include names; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.",
       "gate": "the server started with --features=local,platform, and a login",
-      "samplePrompt": "Was the last Chrome submission approved?",
+      "samplePrompt": "Which build is live on each release channel?",
       "readOnly": true,
       "destructive": false,
       "idempotent": true,

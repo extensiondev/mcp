@@ -193,6 +193,9 @@ describe("the docs say what the code does", () => {
       expect(runsOnPlatform(name), `${name} tier vs the lane that answers it`).toBe(meta.tier === "platform");
       if (TOOL_POLICY[name]?.group !== "local") expect(meta.gate, `${name} gate names its group`).toContain(TOOL_POLICY[name]!.group);
     }
+
+    expect(TOOL_DOCS.extension_release_read.samplePrompt, "1974: release_read's prompt asks a channel question, not a submission one").toMatch(/channel/i);
+    expect(TOOL_DOCS.extension_release_read.samplePrompt).not.toMatch(/submi/i);
   });
 
   it("validates every example call in the docs against the current schemas", () => {
