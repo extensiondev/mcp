@@ -556,6 +556,21 @@ export function disabledToolEnvelope(
   return null;
 }
 
+/* @invariant A PIN KEEPS THE SERVER TO ONE PROJECT'S DATA, NOT OFF PUBLIC
+ * BUILDS. extension_try on another workspace's public project was refused
+ * as project-pinned, though running a public build reads nothing of any
+ * workspace (ledger 1972). The tools named here pass the pin for another
+ * project and read it with no stored login, so only what is public to
+ * everyone answers; a private project answers not-public naming the pin.
+ */
+const PUBLIC_UNDER_PIN: ReadonlySet<string> = new Set(["extension_try"]);
+
+export function pinnedElsewhere(project: string): string {
+  const pinned = activeServerOptions.project ? pinnedProject() || activeServerOptions.project : "";
+
+  return pinned && !sameProject(project, pinned) ? pinned : "";
+}
+
 export function pinProjectArgs(
   name: string,
   args: Args,
@@ -605,6 +620,8 @@ export function pinProjectArgs(
   }
 
   const named = typeof args.project === "string" ? args.project : "";
+
+  if (named && !isPinned(named) && PUBLIC_UNDER_PIN.has(name)) return { args };
 
   if (named && !isPinned(named)) {
     return {

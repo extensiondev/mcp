@@ -9,7 +9,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { isProjectRef } from "../lib/credentials";
+import { PROJECT_PIN_ENV, isProjectRef } from "../lib/credentials";
+import { pinnedElsewhere } from "../lib/tool-policy";
 import { composedRefusal } from "../lib/composed-refusal";
 import { compareVersions, resolvedEngineFacts } from "../lib/engine-version";
 import { envelope, okOrRefusal } from "../lib/envelope";
@@ -115,8 +116,22 @@ function closeCall(project: string): string {
   return `extension_try {project: "${project}", action: "close"}`;
 }
 
-function refusalEnvelope(refusal: TryRefusal, project: string, part: string, value: Record<string, unknown>, buildId?: string): string {
+function refusalEnvelope(refusal: TryRefusal, project: string, part: string, value: Record<string, unknown>, buildId?: string, pin = ""): string {
   const what = buildId ? `${part} of build ${buildId}` : part;
+
+  if (refusal.kind === "not-public" && pin) {
+    return composedRefusal({
+      ok: false,
+      command: COMMAND,
+      status: "not-public",
+      error: {
+        code: "E_AUTH_REQUIRED",
+        message: `${project} is not open to everyone on extension.dev (its ${part} answered ${Number(refusal.httpStatus) || "a refusal"}), and this server is pinned to ${pin}, so it tries another project only when that project is public and reads it with no login. Nothing was downloaded.`,
+      },
+      value: { project: value.project, browser: value.browser, pinned: pin },
+      hint: `Try ${project} through an MCP server configured without --project, or with --project ${project} (or ${PROJECT_PIN_ENV}).`,
+    });
+  }
 
   if (refusal.kind === "not-public") {
     const [workspace = "", slug = ""] = project.split("/");
@@ -260,9 +275,10 @@ export async function handler(args: Args): Promise<string> {
 
   const [workspaceSlug = "", projectSlug = ""] = project.split("/");
   const ref: ProjectRef = { workspace: workspaceSlug, project: projectSlug };
-  const index = await readTryBuilds(ref);
+  const pin = pinnedElsewhere(project);
+  const index = await readTryBuilds(ref, fetch, Boolean(pin));
 
-  if (!index.ok) return refusalEnvelope(index.refusal, project, "build list", { project, browser });
+  if (!index.ok) return refusalEnvelope(index.refusal, project, "build list", { project, browser }, undefined, pin);
 
   const pick = pickTryBuild(index.items, browser, args.version);
 
@@ -301,12 +317,12 @@ export async function handler(args: Args): Promise<string> {
     );
   }
 
-  const download = await downloadTryPackage(ref, buildId, browser);
+  const download = await downloadTryPackage(ref, buildId, browser, fetch, Boolean(pin));
 
   if (!download.ok) {
     if (download.tooLarge) return refuse("too-large", "E_BAD_REQUEST", `The ${browser} package of build ${buildId} is larger than this tool downloads. Nothing was kept.`, "Install it from its page instead.", value);
 
-    return refusalEnvelope(download.refusal, project, `${browser} package`, value, buildId);
+    return refusalEnvelope(download.refusal, project, `${browser} package`, value, buildId, pin);
   }
 
   const packageFacts = { packageBytes: download.bytes.length, sha256: download.integrity.sha256, integrity: download.integrity.verdict };

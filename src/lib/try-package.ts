@@ -109,8 +109,9 @@ function refusalOf(read: RegistryFetchRefusal): TryRefusal {
 export async function readTryBuilds(
   ref: ProjectRef,
   fetchImpl: typeof fetch = fetch,
+  anonymous = false,
 ): Promise<{ ok: true; items: BuildIndexItem[] } | { ok: false; refusal: TryRefusal }> {
-  const read = await fetchRegistryJson(registryFileUrl(ref, "builds/index.json"), fetchImpl, { ref });
+  const read = await fetchRegistryJson(registryFileUrl(ref, "builds/index.json"), fetchImpl, { ref: anonymous ? null : ref });
 
   if (!read.ok) return { ok: false, refusal: refusalOf(read) };
 
@@ -175,14 +176,15 @@ export async function downloadTryPackage(
   sha: string,
   browser: string,
   fetchImpl: typeof fetch = fetch,
+  anonymous = false,
 ): Promise<
   | { ok: true; bytes: Buffer; record: IntegrityRecord | null; integrity: IntegrityVerdict }
   | { ok: false; refusal: TryRefusal; tooLarge?: boolean }
 > {
   const file = `${browser}.zip`;
   const [download, report] = await Promise.all([
-    fetchRegistryBytes(buildFileUrl(ref, sha, file), { ref, maxBytes: TRY_MAX_PACKAGE_BYTES, fetchImpl }),
-    fetchRegistryJson(buildFileUrl(ref, sha, `artifact-integrity/${encodeURIComponent(browser)}.json`), fetchImpl, { ref }),
+    fetchRegistryBytes(buildFileUrl(ref, sha, file), { ref: anonymous ? null : ref, maxBytes: TRY_MAX_PACKAGE_BYTES, fetchImpl }),
+    fetchRegistryJson(buildFileUrl(ref, sha, `artifact-integrity/${encodeURIComponent(browser)}.json`), fetchImpl, { ref: anonymous ? null : ref }),
   ]);
 
   if (!download.ok) {

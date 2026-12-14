@@ -161,6 +161,12 @@ describe("pinProjectArgs", () => {
     ).toEqual({ args: { project: "x/y" } });
   });
 
+  it("1972: lets extension_try name another project, which it reads with no login", () => {
+    expect(pinProjectArgs("extension_try", { project: "other/public" }, schema, pinned)).toEqual({
+      args: { project: "other/public" },
+    });
+  });
+
   it("refuses another project through a real server call", async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await createServer(pinned).connect(serverTransport);

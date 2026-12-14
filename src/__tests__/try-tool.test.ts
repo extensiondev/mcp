@@ -10,6 +10,7 @@ import { namesRegistryOrToken } from "../lib/package-address";
 import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 import { readTryPermissions } from "../lib/try-permissions";
 import { openTryRun } from "../lib/try-runs";
+import { DEFAULT_SERVER_OPTIONS, setServerOptions } from "../lib/tool-policy";
 import { handler } from "../tools/try";
 import { storedZip } from "./fixtures/stored-zip";
 
@@ -182,6 +183,30 @@ describe("extension_try runs only the published build the person asked for, and 
     expect(answer.error.message).toContain("The login for acme/notes expired");
     expect(raw).not.toContain("expired-token");
     expect(fetched.filter((p) => p.startsWith("/api/"))).toEqual([]);
+  });
+
+  it("1972: on a server pinned to another project reads with no stored login and names the pin when the project is private", async () => {
+    writeCredentials({ version: 1, token: "member-token", workspaceSlug: "acme", projectSlug: "notes", expiresAt: Math.floor(Date.now() / 1000) + 3600, api: "https://www.extension.dev" });
+    const sent: string[] = [];
+    const plain = global.fetch;
+    global.fetch = (async (url: string, init?: RequestInit) => {
+      sent.push(new Headers(init?.headers).get("authorization") ?? "");
+
+      return plain(url);
+    }) as unknown as typeof fetch;
+    routes["/acme/notes/_extension-dev/builds/index.json"] = () => Response.json({ error: "unauthorized", reason: "missing-token" }, { status: 401 });
+    setServerOptions({ ...DEFAULT_SERVER_OPTIONS, project: "demo/newtab" });
+
+    try {
+      const answer = JSON.parse(await handler({ project: PROJECT }));
+
+      expect(answer).toMatchObject({ ok: false, status: "not-public", error: { code: "E_AUTH_REQUIRED" }, value: { pinned: "demo/newtab" } });
+      expect(answer.error.message).toContain("pinned to demo/newtab");
+      expect(sent.filter(Boolean)).toEqual([]);
+      expect(fetched.filter((p) => p.startsWith("/api/"))).toEqual([]);
+    } finally {
+      setServerOptions(DEFAULT_SERVER_OPTIONS);
+    }
   });
 
   it("leaves the publisher's version string out of a package refused as not public", async () => {

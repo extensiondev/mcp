@@ -346,7 +346,7 @@ export async function fetchRegistryJson<T = unknown>(
 
 export async function fetchRegistryBytes(
   url: string,
-  options: { ref: ProjectRef; api?: string; maxBytes: number; fetchImpl?: typeof fetch },
+  options: { ref: ProjectRef | null; api?: string; maxBytes: number; fetchImpl?: typeof fetch },
 ): Promise<{ ok: true; bytes: Buffer } | RegistryFetchRefusal> {
   const read = await fetchRegistry(url, options.fetchImpl ?? fetch, options);
   if (!read.ok) return read;
