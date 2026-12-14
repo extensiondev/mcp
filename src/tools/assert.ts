@@ -62,6 +62,9 @@ import {
 } from "../lib/verdict";
 import { readLogEvents,
   browserEventBelongsTo,
+  errorAuthor,
+  errorEventText,
+  type ErrorAuthor,
   isBrowserChannelEvent,
   makeFilter,
   readLogDropped,
@@ -1611,24 +1614,27 @@ function assertConsoleErrorsEmpty(
   });
   const errorEvents = allErrorEvents.filter((event) => browserEventBelongsTo(event, guestIds));
   const foreignErrors = allErrorEvents.length - errorEvents.length;
-  const errors = errorEvents.map((event) => {
-    const ev = event as { messageParts?: unknown[]; message?: unknown; errorName?: unknown; stack?: unknown };
-    const parts = Array.isArray(ev.messageParts) ? ev.messageParts : null;
-    let text = parts
-      ? parts.map((part) => (typeof part === "string" ? part : JSON.stringify(part))).join(" ")
-      : typeof ev.message === "string"
-        ? ev.message
-        : "";
-    if (!text && typeof ev.errorName === "string") text = ev.errorName;
-
-    text = text.replace(/\s+/g, " ").trim();
-
-    return text || "(error event with no message text)";
-  });
   const ignored = clause.ignore ?? [];
-  const kept = errors.filter(
-    (message) => !ignored.some((needle) => message.includes(needle)),
-  );
+  const byAuthor: Record<ErrorAuthor, string[]> = { extension: [], page: [], unattributed: [] };
+  let ignoredCount = 0;
+
+  for (const event of errorEvents) {
+    const message = errorEventText(event).replace(/\s+/g, " ").trim() || "(error event with no message text)";
+    if (ignored.some((needle) => message.includes(needle))) ignoredCount += 1;
+    else byAuthor[errorAuthor(event)].push(message);
+  }
+
+  const kept = byAuthor.extension;
+  const pageErrors = byAuthor.page;
+  const unattributed = byAuthor.unattributed;
+  const quoted = (list: string[]) => `${list
+    .slice(0, 5)
+    .map((message) => `"${message}"`)
+    .join("; ")}${list.length > 5 ? ` and ${list.length - 5} more` : ""}`;
+  const pageEvidence = {
+    ...(pageErrors.length ? { pageErrors: pageErrors.slice(0, 20) } : {}),
+    ...(unattributed.length ? { unattributedErrors: unattributed.slice(0, 20) } : {}),
+  };
   const scope = clause.context?.length
     ? ` in context(s) ${clause.context.join(", ")}`
     : "";
@@ -1637,11 +1643,18 @@ function assertConsoleErrorsEmpty(
     return failCheck(
       id,
       subject,
-      `${kept.length} error-level log event(s)${scope} in run ${runId || "(unnamed)"}: ${kept
-        .slice(0, 5)
-        .map((message) => `"${message}"`)
-        .join("; ")}${kept.length > 5 ? ` and ${kept.length - 5} more` : ""}.`,
-      { errors: kept.slice(0, 20), runId },
+      `${kept.length} error-level log event(s)${scope} in run ${runId || "(unnamed)"}: ${quoted(kept)}.`,
+      { errors: kept.slice(0, 20), runId, ...pageEvidence },
+    );
+  }
+
+  if (unattributed.length > 0) {
+    return inconclusiveCheck(
+      id,
+      subject,
+      `No error-level log event${scope} in run ${runId || "(unnamed)"} is the extension's, but ${unattributed.length} error(s) the browser raised on a page the content script runs in carry no stack or source file to tell the page's from the content script's: ${quoted(unattributed)}. This check fails only on an error it can attribute to the extension.`,
+      `If the content script does not cause ${unattributed.length === 1 ? "it" : "them"} (a ResizeObserver loop notice needs a ResizeObserver; YouTube raises one on its own), assert again with ignore naming ${unattributed.length === 1 ? "it" : "them"}, such as ignore: ["${unattributed[0]!.slice(0, 40).replace(/["\\]/g, "")}"]; extension_logs_read {level: "error", context: "content"} lists ${unattributed.length === 1 ? "it" : "them"} with the page url.`,
+      { runId, ...pageEvidence },
     );
   }
 
@@ -1661,11 +1674,13 @@ function assertConsoleErrorsEmpty(
     id,
     subject,
     `No error-level log event${scope} among ${all.length} event(s) in run ${runId || "(unnamed)"}${
-      ignored.length && errors.length
-        ? `, and ${errors.length} matched an ignore entry and were not counted`
+      ignoredCount
+        ? `, and ${ignoredCount} matched an ignore entry and were not counted`
         : ""
-    }${foreignErrors ? `; ${foreignErrors} browser-relayed error(s) from other origins were not counted` : ""}.`,
-    { events: all.length, ignored: errors.length - kept.length, foreignErrors, runId },
+    }${foreignErrors ? `; ${foreignErrors} browser-relayed error(s) from other origins were not counted` : ""}${
+      pageErrors.length ? `; ${pageErrors.length} error(s) the host page threw, by their stack or source file, were not counted: ${quoted(pageErrors)}` : ""
+    }.`,
+    { events: all.length, ignored: ignoredCount, foreignErrors, runId, ...pageEvidence },
   );
 }
 

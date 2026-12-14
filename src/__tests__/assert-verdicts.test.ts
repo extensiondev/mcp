@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 import { logsPath, readyContractPath } from "../lib/session-paths";
-import { logHeader } from "./fixtures/engine-answers";
+import { logEvent, logHeader } from "./fixtures/engine-answers";
 
 const GUEST_ID = "abcdefghijklmnopabcdefghijklmnop";
 const COMPANION_ID = "kgdaecdpfkikjncaalnmmnjjfpofkcbl";
@@ -995,6 +995,42 @@ describe("console-errors-empty", () => {
       ignore: ["ResizeObserver"],
     });
     expect(ignored.check.outcome).toBe("pass");
+  });
+
+  describe("never fails the extension for an error the host page raised", () => {
+    const PAGE = "https://www.youtube.com/results?search_query=extensions";
+    const relayed = (text: string, url = PAGE) => logEvent("content", "error", [text], { runId: "run-1", url, tabId: 1, frameId: 0 });
+
+    it("is inconclusive on a ResizeObserver loop notice with no stack, listing it apart and naming ignore", async () => {
+      liveSession();
+      writeLogs([logHeader("run-1"), relayed("ResizeObserver loop completed with undelivered notifications.")]);
+
+      const { check } = await assertOnce({ assert: "console-errors-empty" });
+
+      expect(check.outcome).toBe("inconclusive");
+      expect(check.evidence.unattributedErrors).toEqual(["ResizeObserver loop completed with undelivered notifications."]);
+      expect(check.settledBy).toContain('ignore: ["ResizeObserver loop');
+    });
+
+    it("passes over an error whose stack names only the page's scripts, and lists it", async () => {
+      liveSession();
+      writeLogs([logHeader("run-1"), relayed("Uncaught TypeError: a is null\n@https://www.youtube.com/s/desktop/base.js:12:7")]);
+
+      const { check } = await assertOnce({ assert: "console-errors-empty" });
+
+      expect(check.outcome).toBe("pass");
+      expect(check.evidence.pageErrors).toHaveLength(1);
+      expect(check.detail).toContain("host page threw");
+    });
+
+    it("still fails on an error thrown in the content script's own file", async () => {
+      liveSession();
+      writeLogs([logHeader("run-1"), relayed("TypeError: x is undefined\n@moz-extension://1e5c8097-57a9-4052-bd54-d5d37a7086de/content_scripts/content-0.js:3:5")]);
+
+      const { check } = await assertOnce({ assert: "console-errors-empty" });
+
+      expect(check.outcome).toBe("fail");
+    });
   });
 
   it("scopes to the contexts it was given", async () => {

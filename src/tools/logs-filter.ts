@@ -121,3 +121,55 @@ export function browserEventBelongsTo(event: unknown, guestIds: string[]): boole
 
   return guestIds.some((id) => url.startsWith(`chrome-extension://${id}/`));
 }
+
+export function errorEventText(event: unknown): string {
+  const ev = (event ?? {}) as { messageParts?: unknown[]; message?: unknown; errorName?: unknown };
+  const parts = Array.isArray(ev.messageParts) ? ev.messageParts : null;
+  let text = parts
+    ? parts.map((part) => (typeof part === "string" ? part : JSON.stringify(part))).join(" ")
+    : typeof ev.message === "string"
+      ? ev.message
+      : "";
+  if (!text.trim() && typeof ev.errorName === "string") text = ev.errorName;
+
+  return text;
+}
+
+export type ErrorAuthor = "extension" | "page" | "unattributed";
+
+const EXTENSION_ORIGIN = /\b(?:chrome|moz|safari-web|ms-browser)-extension:\/\//i;
+const SCRIPT_URL = /\b(?:https?|file|blob):\/\/\S+/i;
+const WINDOW_NOTICES = [/^ResizeObserver loop (?:completed with undelivered notifications|limit exceeded)/i, /^Script error\.?$/i];
+
+/* @invariant A CONTENT-CONTEXT ERROR COUNTS AGAINST THE EXTENSION ONLY WHEN
+ * IT CAN BE TOLD APART FROM THE PAGE'S OWN (ledger 1987). The engine's
+ * content relay listens for window error events, and a content script shares
+ * its window with the page, so YouTube's own "ResizeObserver loop completed
+ * with undelivered notifications" reached the log as context "content" and
+ * console-errors-empty failed the extension for it. An error whose text or
+ * source names an extension origin is the extension's; one whose stack
+ * frames or uncaught-error source name only web scripts is the page's; a
+ * window notice the browser raises with no stack and no source (a
+ * ResizeObserver loop, a cross-origin "Script error.") is unattributed.
+ * Anything else in the content context came through the content script's
+ * own console, which the page cannot reach, and stays the extension's.
+ */
+export function errorAuthor(event: unknown): ErrorAuthor {
+  const record = (event ?? {}) as { context?: unknown; url?: unknown };
+  if (record.context !== "content") return "extension";
+
+  const text = errorEventText(event);
+  const url = typeof record.url === "string" ? record.url : "";
+  if (EXTENSION_ORIGIN.test(text) || EXTENSION_ORIGIN.test(url)) return "extension";
+
+  const [head = "", ...rest] = text.split(/\r?\n|\\n/);
+  const frames = rest.filter((line) => SCRIPT_URL.test(line));
+  if (frames.length) return "page";
+
+  const first = head.trim();
+  if (WINDOW_NOTICES.some((notice) => notice.test(first))) return "unattributed";
+  if (/^Uncaught\b/.test(first) && SCRIPT_URL.test(url)) return "page";
+
+  return "extension";
+}
+
