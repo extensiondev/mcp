@@ -134,6 +134,12 @@ function noSessionAtAll(browser: string, need: string): NoSessionWords {
   return { message: `No ${browser} dev session runs for this project, ${need}.` };
 }
 
+export function noSessionWithoutReceipt(command: string, projectPath: string, browser: string, need: string): string | null {
+  if (readSessionReceipt(projectPath, browser).kind !== "none") return null;
+
+  return noSessionEnvelope({ command, projectPath, browser, name: "NoSession", need, dev: noSessionAtAll(browser, need) });
+}
+
 function devWithoutDebugPort(path: string, contract: ReadyContract, projectPath: string, browser: string, need: string): NoSessionWords | null {
   if (contract.status !== "ready") return null;
   if (contractPidState(projectPath, browser, contract, "engine") === "dead") return null;

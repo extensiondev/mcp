@@ -14,6 +14,7 @@ import {
   writeEngineDist,
 } from "./fixtures/engine-answers";
 import { CDPClient } from "../lib/cdp";
+import { writeModernContract } from "./fixtures/ready-contract";
 import { specialFolderEntrypoints, specialFolderSettings } from "../lib/special-folder-entries";
 
 import type * as ExecModule from "../lib/exec";
@@ -839,8 +840,9 @@ describe("build reports what the production artifact lost", () => {
 });
 
 describe("logs reports failure rather than empty success", () => {
-  it("errors when there is no log file at all", async () => {
+  it("errors when a session has written no log file at all", async () => {
     const project = tmpProject();
+    writeModernContract(project, "chrome", { pid: process.pid });
 
     const result = JSON.parse(await logs.handler({ projectPath: project }));
 

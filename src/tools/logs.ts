@@ -31,6 +31,7 @@ import { readDevtoolsPanelConsole } from "../lib/devtools-panel-console";
 import { parseFrameObject } from "../lib/frame-json";
 import { contractPidState } from "../lib/contract-pids";
 import { sessionStartingEnvelope, startingSession } from "../lib/session-starting";
+import { noSessionWithoutReceipt } from "../lib/production-receipt";
 import { WASM_GRANT, WASM_POLICY_BLOCK } from "../lib/wasm-policy";
 import { safariSilentLogReason } from "../lib/safari-session-notes";
 import {
@@ -50,6 +51,13 @@ import { ruleDuration } from "../lib/time-rule";
 export { schema } from "./logs-schema";
 
 const TOOL = "extension_logs_read";
+
+/* @invariant NO SESSION AND NO LOG FILE IS ANSWERED AS NO SESSION. With no
+ * ready contract and no logs.ndjson the project has no session, and a
+ * no-log-file answer with an older-layout hint sent the agent through four
+ * shell reads of the project before it called extension_dev (ledger 1971).
+ * A session that exists but has written no file keeps no-log-file.
+ */
 
 /* @invariant A since CURSOR PAGES FORWARD; NO CURSOR READS THE NEWEST.
  * since: 0 with limit: 40 answered the newest 40 events and nextSince after
@@ -677,6 +685,11 @@ export async function handler(args: LogsArgs): Promise<string> {
   const starting = fs.existsSync(logsPath(args.projectPath, browser)) ? null : startingSession(args.projectPath, browser);
 
   if (starting) return sessionStartingEnvelope(TOOL, args.projectPath, starting);
+
+  if (!fs.existsSync(logsPath(args.projectPath, browser))) {
+    const noSession = noSessionWithoutReceipt(TOOL, args.projectPath, browser, "so nothing has logged yet");
+    if (noSession) return noSession;
+  }
 
   if (WEBKIT_FAMILY.has(browser) && !fs.existsSync(logsPath(args.projectPath, browser))) {
     return envelope({

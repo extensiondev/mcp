@@ -374,17 +374,6 @@ describe("inspect handler", () => {
 });
 
 describe("logs handler", () => {
-  it("returns error when no logs file exists (one-shot)", async () => {
-    const result = await logs.handler({
-      projectPath: "/tmp/nonexistent-project-logs",
-    });
-    const parsed = JSON.parse(result);
-    expect(parsed.ok).toBe(false);
-    expect(parsed.status).toBe("no-log-file");
-    expect(parsed.error.code).toBe("E_LOGS_MISSING");
-    expect(parsed.error.message).toContain("No logs found");
-  });
-
   it("reads, filters, and caps events from logs.ndjson", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "extjs-logs-"));
     const dir = path.join(root, "dist", "extension-js", "chrome");

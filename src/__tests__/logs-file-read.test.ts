@@ -172,6 +172,27 @@ describe("extension_logs_read says when the file it read is not the whole run", 
   });
 });
 
+describe("1971: extension_logs_read with no session answers no-session", () => {
+  it("answers no-session with the start-a-session hint, and keeps no-log-file for a session with no file", async () => {
+    const bare = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-logs-no-session-"));
+
+    try {
+      const out = JSON.parse(await handler({ projectPath: bare, browser: "chrome" } as never));
+
+      expect(out.status).toBe("no-session");
+      expect(out.error.code).toBe("E_NO_SESSION");
+      expect(out.hint).toContain("extension_dev");
+      expect(JSON.stringify(out)).not.toContain("older Extension.js");
+    } finally {
+      fs.rmSync(bare, { recursive: true, force: true });
+    }
+
+    const withSession = await read();
+
+    expect(withSession.status).toBe("no-log-file");
+  });
+});
+
 describe("1768: context devtools reads an open DevTools panel's console", () => {
   beforeEach(() => {
     devtools.document = "devtools/index.html";
