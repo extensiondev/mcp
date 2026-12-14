@@ -76,14 +76,25 @@ describe("toolResultFrame maps the envelope verdict onto the transport flag", ()
       ...(connectUrl ? { value: { connectUrl } } : {}),
       hint: connectUrl ? `Open ${connectUrl} to connect the extension.dev GitHub App, then start a new extension_project_create call (this device code is spent). Nothing was created.` : "Connect the extension.dev GitHub App to the approving account, then start a new extension_project_create call (this device code is spent). Nothing was created.",
     });
+  const CREATE = { tool: "extension_project_create", args: { project: "acme/<name>" } };
+  const refusedWith = (code: string, nextStep?: unknown) =>
+    envelope({
+      ok: false,
+      command: "extension_builds",
+      status: code === "E_NO_PROJECT_YET" ? "no-project-yet" : "no-session",
+      error: { code, message: "This connection is signed in but covers no project yet." },
+      ...(nextStep === undefined ? {} : { value: { covers: 0, nextStep } }),
+      hint: 'Call extension_project_create with project "acme/<name>", then call extension_builds again.',
+    });
   const steps: Array<[string, string, Record<string, unknown>]> = [
     ["approval asked", asked({ approvalId: "ap_1", approvalUrl: LINK }), { status: "approval-required", error: { code: "E_APPROVAL_REQUIRED" }, hint: "Approve at the link, then call again.", value: { approvalUrl: LINK } }],
     ["ApprovalAlreadyGranted", granted, { status: "approval-required", error: { name: "ApprovalAlreadyGranted" }, hint: expect.stringContaining("extension_submit with the same arguments and approvalId ap_1 runs it"), value: { approvalId: "ap_1", approvalUrl: LINK } }],
     ["ApprovalReplaced with the current link", replaced(LINK), { status: "approval-rejected", error: { name: "ApprovalReplaced" }, hint: expect.stringContaining("approvalId ap_1"), value: { approvalUrl: LINK } }],
     ["installation-required with connectUrl", connect(CONNECT), { status: "installation-required", error: { name: "InstallationRequired" }, hint: expect.stringContaining(CONNECT), value: { connectUrl: CONNECT } }],
+    ["E_NO_PROJECT_YET with the create as nextStep", refusedWith("E_NO_PROJECT_YET", CREATE), { status: "no-project-yet", error: { code: "E_NO_PROJECT_YET" }, value: { nextStep: CREATE } }],
   ];
 
-  it.each(steps)("1927: sends the step %s without isError, and changes nothing else in the answer", (_, text, shape) => {
+  it.each(steps)("1927, 1980: sends the step %s without isError, and changes nothing else in the answer", (_, text, shape) => {
     const frame = toolResultFrame(text);
     const body = JSON.parse(text);
 
@@ -94,7 +105,7 @@ describe("toolResultFrame maps the envelope verdict onto the transport flag", ()
     expect(frameRefused(frame)).toBe(true);
   });
 
-  it("1927: keeps isError on a step with no link, on a real rejection, on every other ok:false status that names a link, and leaves ok:true alone", () => {
+  it("1927, 1980: keeps isError on a step with no link or next call, on E_NO_SESSION, on a real rejection, on every other ok:false status that names a link, and leaves ok:true alone", () => {
     const flagged = [
       asked({ approvalId: "ap_1" }),
       asked({}),
@@ -106,6 +117,10 @@ describe("toolResultFrame maps the envelope verdict onto the transport flag", ()
       replaced(LINK, "ApprovalUnverifiable"),
       connect(),
       connect("  "),
+      refusedWith("E_NO_PROJECT_YET"),
+      refusedWith("E_NO_PROJECT_YET", null),
+      refusedWith("E_NO_PROJECT_YET", { tool: " " }),
+      refusedWith("E_NO_SESSION", CREATE),
     ];
 
     expect(flagged.map((text) => toolResultFrame(text).isError)).toEqual(flagged.map(() => true));

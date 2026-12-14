@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- Ledger 1980. An `E_NO_PROJECT_YET` refusal whose `value.nextStep` names the call to make next (the first answer a new account gets on any project tool, finished by `extension_project_create`) goes out without `isError`, as an approval step does since ledger 1927. The envelope is unchanged and keeps `ok: false`, so a caller that branches on `ok` still reads "not done", but a client no longer counts the expected first-run state as a failed call. `E_NO_SESSION`, an `E_NO_PROJECT_YET` with no next call, and every other refusal keep `isError: true`.
+
 ## 12.3.2
 
 ### Changes

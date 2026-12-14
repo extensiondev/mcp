@@ -64,11 +64,18 @@ function connectStep(parsed: Envelope): boolean {
   return parsed.status === "installation-required" && typeof url === "string" && Boolean(url.trim());
 }
 
-function linkStep(text: string): boolean {
+function firstProjectStep(parsed: Envelope): boolean {
+  const next = parsed.value && typeof parsed.value === "object" ? (parsed.value as { nextStep?: unknown }).nextStep : null;
+  const tool = next && typeof next === "object" ? (next as { tool?: unknown }).tool : "";
+
+  return parsed.error?.code === "E_NO_PROJECT_YET" && typeof tool === "string" && Boolean(tool.trim());
+}
+
+function stepAnswer(text: string): boolean {
   try {
     const parsed: unknown = JSON.parse(text);
 
-    return isEnvelope(parsed) && parsed.ok === false && (Boolean(approvalStepLink(parsed)) || connectStep(parsed));
+    return isEnvelope(parsed) && parsed.ok === false && (Boolean(approvalStepLink(parsed)) || connectStep(parsed) || firstProjectStep(parsed));
   } catch {
     return false;
   }
@@ -79,10 +86,13 @@ function linkStep(text: string): boolean {
  * calling again, is not sent as isError; an act that failed is. The steps
  * are an approval asked or already granted (approval-required with
  * value.approvalUrl), an approval replaced by a newer one (approval-rejected
- * named ApprovalReplaced, with the newer link) and a GitHub App to connect
- * (installation-required with value.connectUrl). Every other ok:false
+ * named ApprovalReplaced, with the newer link), a GitHub App to connect
+ * (installation-required with value.connectUrl) and a first project to
+ * create (E_NO_PROJECT_YET whose value.nextStep names the tool to call, the
+ * first answer of every new account, ledger 1980). Every other ok:false
  * envelope is marked isError: true, among them a real rejection (declined,
- * revoked, expired or any other approval-rejected) and a step with no link.
+ * revoked, expired or any other approval-rejected), E_NO_SESSION, and a
+ * step with no link or no next call.
  * A host shows isError as a failed call and skips the tool's view. The
  * envelope is not changed by a byte: it keeps ok:false, its status, error,
  * hint and value, so a caller that branches on ok still reads "not done".
@@ -102,7 +112,7 @@ export function toolResultFrame(answer: string, untrusted = false): ToolFrame {
     refused = false;
   }
 
-  const failed = refused && !linkStep(result);
+  const failed = refused && !stepAnswer(result);
 
   return {
     content: [
@@ -159,7 +169,7 @@ export function frameText(frame: ToolFrame): string {
 }
 
 export function frameRefused(frame: ToolFrame): boolean {
-  return frame.isError === true || linkStep(frameText(frame));
+  return frame.isError === true || stepAnswer(frameText(frame));
 }
 
 /* @invariant A REFUSAL CARRIES AN IMAGE ONLY WHEN ITS BUILDER SAID THE
