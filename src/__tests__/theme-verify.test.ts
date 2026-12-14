@@ -236,6 +236,17 @@ describe("D1 fabrication candidate is advisory, not a false failure", () => {
   });
 });
 
+describe("text contrast: every text pair Chrome paints is read against the 4.5:1 WCAG minimum", () => {
+  it("answers the ratio of a derived pair that passes, and warns on a set and a derived pair under it with the key and a value that passes", async () => {
+    const dark = (colors: Record<string, number[]>) => verify({ manifest: { name: "t", version: "1", manifest_version: 3, theme: { colors: { frame: [0, 0, 0], toolbar: [0, 0, 0], ...colors } } } });
+    const [clean, low, fixed] = await Promise.all([dark({}), dark({ toolbar_text: [60, 64, 67], ntp_background: [0, 0, 0] }), dark({ toolbar_text: [114, 117, 119], ntp_background: [0, 0, 0], ntp_link: [85, 119, 160] })]);
+
+    expect([clean.status, clean.value.legs.chromePaints.contrast.minimum, clean.value.legs.chromePaints.contrast.pairs[0]]).toEqual(["headless-clean", 4.5, { part: "toolbar text on the toolbar", key: "toolbar_text", source: "derived", text: "#727577", background: "#000000", ratio: 4.52 }]);
+    expect([low.ok, low.status, low.value.summary.byClass.contrast, low.value.findings.map((f: { key: string; detail: string }) => `${f.key}: ${f.detail}`)]).toEqual([true, "low-contrast", 2, ["colors.toolbar_text: Toolbar text on the toolbar: #3c4043 on #000000 is 2.00:1, under the 4.5:1 WCAG text minimum; the manifest sets colors.toolbar_text. Set colors.toolbar_text to [114,117,119] (4.52:1) or another color that reaches 4.5:1.", "colors.ntp_link: New tab page links on its background: #063774 on #000000 is 1.80:1, under the 4.5:1 WCAG text minimum; Chrome derives colors.ntp_link (the manifest does not set it). Set colors.ntp_link to [85,119,160] (4.53:1) or another color that reaches 4.5:1."]]);
+    expect([fixed.status, fixed.value.findings]).toEqual(["headless-clean", []]);
+  });
+});
+
 describe("D3 parity gap: image-derived colors the resolver cannot model", () => {
   it("warns that real Chrome may paint image-derived colors differently", async () => {
     const r = await verify({ manifest: { ...CLEAN, theme: { colors: { frame: [1, 1, 1] }, images: { theme_frame: "images/frame.png" } } } });
@@ -417,7 +428,8 @@ describe("appliedColors: the colors a live Chromium session applied, read from c
     const r = await verify({ manifest: { ...CLEAN, theme: { colors: ALL_KEYS } } });
     const leg = r.value.legs.chromePaints.appliedColors;
 
-    expect(r.status).toBe("headless-clean");
+    expect(r.status).toBe("low-contrast");
+    expect(r.value.findings.map((f: { key: string }) => f.key)).toEqual(["colors.tab_background_text", "colors.tab_background_text_inactive"]);
     expect(leg).toMatchObject({ status: "pass", chromium: "Chrome/156.0.8078.4", notReadable: [] });
     expect(leg.colors.map((row: { status: string }) => row.status)).toEqual(Array(19).fill("pass"));
     expect(leg.colors.find((row: { part: string }) => row.part === "active tab")).toEqual({ key: "toolbar", part: "active tab", cssVar: "tab-background-active-frame-active", status: "pass", expected: "#c8d2dcff", applied: "#c8d2dcff" });

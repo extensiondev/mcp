@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { PIXELS_NEED_A_PERSON, readAppliedColors } from "../lib/theme-applied-colors";
+import { contrastFindingDetail, contrastFindingRows, themeTextContrast } from "../lib/theme-contrast";
 import {
   resolveChromeTheme,
   type ChromeThemeManifestTheme,
@@ -67,7 +68,7 @@ export const schema = {
 };
 
 type Severity = "error" | "warn" | "info";
-type DivergenceClass = "D1" | "D3" | "D4";
+type DivergenceClass = "D1" | "D3" | "D4" | "contrast";
 
 interface Finding {
   class: DivergenceClass;
@@ -321,6 +322,10 @@ export async function handler(args: {
     }
   }
 
+  const contrast = themeTextContrast(theme, resolved);
+
+  findings.push(...contrastFindingRows(contrast).map((row): Finding => ({ class: "contrast", severity: "warn", leg: "chrome-paints", key: `colors.${row.key}`, detail: contrastFindingDetail(row, contrast.minimum) })));
+
   for (const caveat of resolved.caveats) {
     findings.push({
       class: "D3",
@@ -347,12 +352,14 @@ export async function handler(args: {
   }
 
   const hasError = grammarErrors.length > 0;
-  const hasWarn = findings.some((f) => f.severity === "warn");
-  const verdict: "invalid" | "diverged" | "headless-clean" | "headless-partial" = hasError
+  const hasWarn = findings.some((f) => f.severity === "warn" && f.class !== "contrast");
+  const verdict: "invalid" | "diverged" | "low-contrast" | "headless-clean" | "headless-partial" = hasError
     ? "invalid"
     : hasWarn
       ? "diverged"
-      : resolved.caveats.length
+      : findings.some((f) => f.class === "contrast")
+        ? "low-contrast"
+        : resolved.caveats.length
         ? "headless-partial"
         : "headless-clean";
 
@@ -393,6 +400,7 @@ export async function handler(args: {
           D1: findings.filter((f) => f.class === "D1").length,
           D3: findings.filter((f) => f.class === "D3").length,
           D4: findings.filter((f) => f.class === "D4").length,
+          contrast: findings.filter((f) => f.class === "contrast").length,
         },
       },
       legs: {
@@ -421,6 +429,7 @@ export async function handler(args: {
               `Headless proxy: the colors this resolver derives from the manifest, transcribed from Chromium main as fetched on 2026-07-04 (not a live Chrome read)${resolved.caveats.length ? "; the caveats name what it does not model" : ""}.`,
             resolved,
           },
+          contrast,
           appliedColors,
           realPaint: { status: "needs-attended", how: attended[1].how },
         },
