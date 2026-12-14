@@ -59,7 +59,7 @@ import {
   webdriverSessionEndedMessage,
   type WebDriverSessionInfo,
 } from "../lib/webdriver";
-import { manifestCandidates } from "../lib/project-manifest";
+import { manifestCandidates, readBuiltManifest } from "../lib/project-manifest";
 import {
   resolveCdpPort,
   resolveRdpPort,
@@ -894,7 +894,48 @@ function cspRefusedFrame(parsed: Record<string, any> | null): boolean {
   return code === "E_EVAL" && CSP_EVAL_REFUSAL.test(String(parsed.error?.message ?? ""));
 }
 
-function cspRefusalHint(context: string | undefined, browser: string): string {
+/* @invariant A CONTENT-WORLD EVAL REFUSAL NAMES THE POLICY THE BUILD
+ * CARRIES (ledger 1988). The engine evaluates a content eval with eval()
+ * inside scripting.executeScript in the ISOLATED world, which the extension's
+ * own policy governs, and its refusal says "by the extension's
+ * content_security_policy" whether or not the manifest sets one. On
+ * 2026-12-14 a Firefox MV3 build with no content_security_policy key read as
+ * if its author had locked eval out. MV3 accepts no policy that allows eval
+ * of a string, so on Firefox, which has no debug-port route into the content
+ * world, every MV3 content eval is refused. The answer names the manifest's
+ * policy when the built manifest the session loaded sets one, and the
+ * browser's MV3 default when it does not.
+ */
+const ENGINE_BLAMES_THE_EXTENSION = /by the extension's content_security_policy/;
+
+function declaredPolicy(projectPath: string, browser: string): string | null {
+  const policy = readBuiltManifest(projectPath, browser)?.manifest.content_security_policy;
+
+  if (typeof policy === "string") return policy.trim() || null;
+  if (!policy || typeof policy !== "object" || Array.isArray(policy)) return null;
+
+  const set = Object.entries(policy as Record<string, unknown>)
+    .filter((entry): entry is [string, string] => typeof entry[1] === "string" && entry[1].trim() !== "")
+    .map(([key, value]) => `${key}: ${value.trim()}`);
+
+  return set.length ? set.join("; ") : null;
+}
+
+function contentWorldPolicy(projectPath: string, browser: string): { phrase: string; sentence: string } {
+  const declared = declaredPolicy(projectPath, browser);
+  if (declared) return { phrase: `by the extension's content_security_policy (${declared})`, sentence: `The extension's content_security_policy (${declared})` };
+
+  const engine = isGeckoFamily(browser) ? "Firefox" : "Chromium";
+  const version = isGeckoFamily(browser) ? geckoManifestVersion(projectPath, browser) : chromiumManifestVersion(projectPath, browser);
+  const named = version === 3 ? `${engine}'s default Manifest V3 policy` : `${engine}'s default extension policy`;
+
+  return {
+    phrase: `by ${named} (the manifest sets no content_security_policy)`,
+    sentence: `${named[0].toUpperCase()}${named.slice(1)}, since the manifest sets no content_security_policy,`,
+  };
+}
+
+function cspRefusalHint(context: string | undefined, browser: string, projectPath: string): string {
   if (context === "page") {
     return (
       "This page's own Content-Security-Policy forbids eval, so the in-page executor cannot run any expression in it; this is the site's policy, not a fault in the expression. " +
@@ -903,12 +944,19 @@ function cspRefusalHint(context: string | undefined, browser: string): string {
   }
 
   if (context === "content") {
+    const policy = contentWorldPolicy(projectPath, browser);
+    const firefoxMv3 = isGeckoFamily(browser) && geckoManifestVersion(projectPath, browser) === 3;
+
     return (
-      `The extension's content_security_policy forbids eval in its content-script world through the in-page executor, so no string runs there that way; this is the extension's policy, not a fault in the expression. ${ 
+      `${policy.sentence} forbids eval of a string in the extension's content-script world, so the in-page executor runs no expression there; this is not a fault in the expression. ${
+        firefoxMv3
+          ? `On Firefox MV3 no manifest policy can allow it, so context: "content" is refused on every Firefox MV3 session. `
+          : ""
+      }${
       isChromiumFamily(browser)
         ? "On Chromium, pass url naming a tab where the content script has run: that tab's isolated world is then evaluated over the debug port, which the policy does not govern. With a url, this answer means no tab matching it holds this extension's isolated world yet (the content script has not run there, or the session has no debug port); open or reload a matching page with extension_open and retry. "
-        : "" 
-      }Evaluate the page itself with context: "page" and a url, or read the DOM the content script sees with extension_dom_snapshot or extension_inspect.`
+        : ""
+      }Call extension_eval with context: "page" and the same url instead: it reads the same DOM the content script sees, in the page's own world, without the content script's globals. extension_dom_snapshot and extension_inspect read that DOM with no eval.`
     );
   }
 
@@ -919,12 +967,16 @@ function cspRefusalHint(context: string | undefined, browser: string): string {
   );
 }
 
-function explainCspRefusal(raw: string, context: string | undefined, browser: string): string | null {
+function explainCspRefusal(raw: string, context: string | undefined, browser: string, projectPath: string): string | null {
   const parsed = parseFrameObject(raw);
   if (!parsed || !cspRefusedFrame(parsed)) return null;
 
   parsed.error.name = "CspBlocksEval";
-  parsed.hint = cspRefusalHint(context, browser);
+  parsed.hint = cspRefusalHint(context, browser, projectPath);
+
+  if (context === "content" && typeof parsed.error.message === "string") {
+    parsed.error.message = parsed.error.message.replace(ENGINE_BLAMES_THE_EXTENSION, contentWorldPolicy(projectPath, browser).phrase);
+  }
 
   return actFrameJson(parsed);
 }
@@ -975,7 +1027,7 @@ async function evaluatePastSurfaceCsp(
   const direct = await run(protocolExpression(args.expression));
   const frame = parseFrameObject(direct);
   if (!frame) return direct;
-  if (cspRefusedFrame(frame)) return explainCspRefusal(direct, context, browser) ?? direct;
+  if (cspRefusedFrame(frame)) return explainCspRefusal(direct, context, browser, args.projectPath) ?? direct;
 
   if (frame.ok === true && frame.value === undefined) {
     frame.value = null;
@@ -2319,7 +2371,7 @@ async function evaluateRouted(
       return notOneExpression(undefined, args.expression);
     }
 
-    const cspRefusal = explainCspRefusal(raw, context, browser);
+    const cspRefusal = explainCspRefusal(raw, context, browser, args.projectPath);
     if (cspRefusal !== null) return cspRefusal;
 
     const trustedTypes = parseFrameObject(raw);

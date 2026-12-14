@@ -78,7 +78,8 @@ import { safariEnableFrame, type SafariEnableValue } from "../lib/safari-enable-
 import { droppedRuntimePages } from "../lib/dropped-runtime-pages";
 import { declaredToolbarButton } from "../lib/gecko-toolbar-click";
 import { declaresSidePanel } from "../lib/side-panel-click";
-import { engineBrowserName, isChromiumFamily } from "../lib/browser-family";
+import { engineBrowserName, isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
+import { geckoManifestVersion } from "../lib/gecko-no-scripting";
 import { teamUnknownToXcodeRefusal } from "../lib/xcode-teams";
 import { safariStartingUrlWarning } from "../lib/safari-session-notes";
 import {
@@ -146,6 +147,12 @@ export const schema = {
     required: ["projectPath"],
   },
 };
+
+function firefoxMv3ContentEvalNote(projectPath: string, browser: string): string {
+  if (!isGeckoFamily(browser) || geckoManifestVersion(projectPath, browser) !== 3) return "";
+
+  return ' (context "content" is refused on Firefox MV3, whose policy forbids eval of a string in the content-script world; context "page" with the same url reads the same DOM)';
+}
 
 export async function handler(
   args: {
@@ -553,7 +560,7 @@ export async function handler(
     },
     unlocked: allowControl
       ? args.allowEval
-        ? `${controlVerbs}, eval`
+        ? `${controlVerbs}, eval${firefoxMv3ContentEvalNote(args.projectPath, browser)}`
         : controlVerbs
       : "none (read-only: logs, inspect, wait, doctor)",
   };

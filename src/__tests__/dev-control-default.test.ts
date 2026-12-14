@@ -81,6 +81,7 @@ afterEach(() => {
   for (const dir of tmpDirs.splice(0)) {
     try {
       removeSession(dir, "chrome");
+      removeSession(dir, "firefox");
     } catch {
     }
 
@@ -145,6 +146,18 @@ describe("extension_dev carries the control channel unless asked not to", () => 
       allowEval: true,
       unlocked: "storage, reload, open, dom_snapshot, eval",
     });
+  }, 15_000);
+
+  it("1988: says up front that a Firefox MV3 session refuses a content eval and that page reads the same DOM", async () => {
+    const project = tmpProject();
+    fs.writeFileSync(path.join(project, "package.json"), "{}");
+    fs.writeFileSync(path.join(project, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "P", version: "1.0.0", content_scripts: [{ matches: ["<all_urls>"], js: ["content.js"] }] }));
+
+    const result = JSON.parse(await dev.handler({ wait: false, projectPath: project, browser: "firefox", allowEval: true }));
+
+    expect(result.value.capabilities.unlocked).toBe(
+      'storage, reload, open, dom_snapshot, eval (context "content" is refused on Firefox MV3, whose policy forbids eval of a string in the content-script world; context "page" with the same url reads the same DOM)',
+    );
   }, 15_000);
 
   it("hands the engine the polyfill choice either way and nothing when unset, since 4.1.40 leaves it off unless asked", async () => {

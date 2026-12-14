@@ -707,6 +707,40 @@ describe("the refusals that stay refusals read true", () => {
     expect(rdpCalls).toHaveLength(0);
   });
 
+  const contentWorldRefusal = () =>
+    actVerbAnswer(
+      evalRefusal({
+        code: "E_CSP_BLOCKS_EVAL",
+        name: "Unsupported",
+        engine: "firefox",
+        message:
+          "eval of a string is blocked in the ISOLATED (content) world by the extension's content_security_policy. Use --context page (runs in the page's MAIN world). Original: call to eval() blocked by CSP",
+      }),
+      "extension_eval",
+    );
+
+  it.each([
+    ["sets no policy", {}, "by Firefox's default Manifest V3 policy (the manifest sets no content_security_policy)"],
+    [
+      "sets its own policy",
+      { content_security_policy: { extension_pages: "script-src 'self'" } },
+      "by the extension's content_security_policy (extension_pages: script-src 'self')",
+    ],
+  ])("1988: names the policy a Firefox MV3 content eval met when the manifest %s, and sends it to context page", async (_case, policy, named) => {
+    const dir = project({ ...MV3, content_scripts: [{ matches: ["<all_urls>"], js: ["content.js"] }], ...policy });
+    respond = () => contentWorldRefusal();
+
+    const result = JSON.parse(
+      await evalTool.handler({ projectPath: dir, browser: "firefox", context: "content", url: "https://www.youtube.com/", expression: "1" }),
+    );
+
+    expect(result.error.code).toBe("E_CSP_BLOCKS_EVAL");
+    expect(result.error.message).toContain(`blocked in the ISOLATED (content) world ${named}.`);
+    expect(result.hint).toContain('context: "content" is refused on every Firefox MV3 session');
+    expect(result.hint).toContain('context: "page" and the same url instead: it reads the same DOM the content script sees');
+    expect(result.hint).not.toContain("this is the extension's policy");
+  });
+
   it("names a statement list sent to a policy-locked background instead of a control-channel failure", async () => {
     const dir = project(MV3);
     respond = () =>
