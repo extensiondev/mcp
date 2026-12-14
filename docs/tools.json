@@ -3553,7 +3553,7 @@
           "name": "repo",
           "type": "string",
           "required": false,
-          "description": "configure-project: owner/name; all its projects, written on confirm."
+          "description": "configure-project: each project of owner/name; written on confirm."
         },
         {
           "name": "slug",

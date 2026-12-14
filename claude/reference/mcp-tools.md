@@ -794,7 +794,7 @@ Change a project's settings, visibility or build environment. configure-project 
 | `action` | "set-visibility" \| "configure-project" \| "rename-slug" \| "set-environment" | no | `"set-visibility"` | The change to make. |
 | `visibility` | "private" \| "public" | no |  | private: plain call under the owner's own token; public: approve page. |
 | `settings` | object | no |  | configure-project: changed fields (displayName, description, url, supportUrl, branch, rootDirectory, workspaceRoot, buildPullRequests, ignoredBranches, runWhatsNew, runExtensionExecutables, pullRequestComments, commitComments, autoCreateGitHubRelease, liveChannel); displayName renames the project. |
-| `repo` | string | no |  | configure-project: owner/name; all its projects, written on confirm. |
+| `repo` | string | no |  | configure-project: each project of owner/name; written on confirm. |
 | `slug` | string | no |  | rename-slug: the new slug. |
 | `variables` | array of object | no |  | set-environment: build variables to set. |
 | `remove` | array of object | no |  | set-environment: build variables to delete; more than one takes confirm. |

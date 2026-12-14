@@ -33,7 +33,7 @@ export const schema = {
       },
       repo: {
         type: "string",
-        description: "configure-project: owner/name; all its projects, written on confirm.",
+        description: "configure-project: each project of owner/name; written on confirm.",
       },
       slug: {
         type: "string",
