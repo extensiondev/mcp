@@ -11,6 +11,7 @@ import {
   type ChromeThemeManifestTheme,
   type ResolvedChromeTheme,
 } from "./vendor/chrome-theme/chrome-theme-resolve";
+import { readFirefoxAppliedColors } from "./theme-applied-firefox";
 import { findThemeSession, readAppliedThemeSheet, THEME_COLORS_URL } from "./theme-session";
 import { chromeThemeColorKeyInfo, chromeThemeEntries } from "./vendor/chrome-theme/chrome-theme-reference";
 
@@ -194,7 +195,7 @@ export function compareAppliedColors(
   };
 }
 
-export async function readAppliedColors(theme: ChromeThemeManifestTheme, manifestPath: string | undefined, sentBack: boolean) {
+export async function readAppliedColors(theme: ChromeThemeManifestTheme, manifestPath: string | undefined, sentBack: boolean, firefoxColors: Record<string, unknown> = {}) {
   if (sentBack) {
     return {
       status: "not-run" as const,
@@ -207,15 +208,29 @@ export async function readAppliedColors(theme: ChromeThemeManifestTheme, manifes
   if (session.kind === "none") {
     return {
       status: "no-session" as const,
-      detail: `No live Chromium session runs this theme${manifestPath ? " in or above the manifest's folder" : ""}. Call extension_start on the theme's project in a Chromium browser and call again with manifestPath; this leg then reads the colors Chrome applied from ${THEME_COLORS_URL}.`,
+      detail: `No live Chromium or Firefox session runs this theme${manifestPath ? " in or above the manifest's folder" : ""}. Call extension_start on the theme's project in a Chromium browser or in Firefox and call again with manifestPath; this leg then reads the colors Chrome applied from ${THEME_COLORS_URL}, or the colors Firefox wrote on its window.`,
     };
   }
 
   if (session.kind === "other-engine") {
     return {
-      status: "chromium-only" as const,
+      status: "chromium-or-firefox-only" as const,
       browser: session.browser,
-      detail: `This leg reads Chromium only (${THEME_COLORS_URL}), and the session for ${session.projectPath} runs ${session.browser}. Call extension_start on the project in Chrome, Chromium or Edge to read the colors applied.`,
+      detail: `This leg reads Chromium (${THEME_COLORS_URL}) and Firefox only, and the session for ${session.projectPath} runs ${session.browser}. Call extension_start on the project in Chrome, Chromium, Edge or Firefox to read the colors applied.`,
+    };
+  }
+
+  if (session.kind === "gecko") {
+    const firefox = await readFirefoxAppliedColors(session.projectPath, session.browser, firefoxColors);
+
+    if (!firefox.ok) {
+      return { status: "unreadable" as const, browser: session.browser, detail: `Could not read the colors Firefox applied: ${firefox.reason}.` };
+    }
+
+    return {
+      ...firefox.read,
+      source: "the browser window's root style",
+      detail: `Read from the live ${session.browser} session for ${session.projectPath}. Each key's expected value is the manifest's firefox theme color as Firefox parses it, applied is the CSS variable Firefox wrote on its browser window; Firefox's variable names can change between releases, so a key it did not write reads as unset.`,
     };
   }
 

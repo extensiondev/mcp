@@ -8,7 +8,7 @@
 
 import path from "node:path";
 
-import { isChromiumFamily } from "./browser-family";
+import { isChromiumFamily, isGeckoFamily } from "./browser-family";
 import { CDPClient } from "./cdp";
 import { resolveCdpPort } from "./cdp-port";
 import { ENGINE_4_4_4, sessionEngineAtLeast } from "./engine-version";
@@ -89,13 +89,17 @@ export function newTabNoteFor(projectPath: string, browser: string, ...urls: Arr
 export type ThemeSessionFound =
   | { kind: "none" }
   | { kind: "other-engine"; projectPath: string; browser: string }
-  | { kind: "chromium"; projectPath: string; browser: string };
+  | { kind: "chromium"; projectPath: string; browser: string }
+  | { kind: "gecko"; projectPath: string; browser: string };
 
 function sessionIn(projectPath: string): ThemeSessionFound {
   const sessions = liveProjectSessions(projectPath);
   const chromium = sessions.find((session) => isChromiumFamily(session.browser));
 
+  const gecko = sessions.find((session) => isGeckoFamily(session.browser));
+
   if (chromium) return { kind: "chromium", projectPath, browser: chromium.browser };
+  if (gecko) return { kind: "gecko", projectPath, browser: gecko.browser };
   if (sessions.length) return { kind: "other-engine", projectPath, browser: sessions[0]!.browser };
 
   return { kind: "none" };
@@ -123,7 +127,7 @@ export function findThemeSession(manifestPath: string | undefined): ThemeSession
 
   const found = sessionIn(only.projectPath);
 
-  return found.kind === "chromium" && !projectIsTheme(found.projectPath, found.browser) ? { kind: "none" } : found;
+  return (found.kind === "chromium" || found.kind === "gecko") && !projectIsTheme(found.projectPath, found.browser) ? { kind: "none" } : found;
 }
 
 export async function readAppliedThemeSheet(

@@ -107,6 +107,7 @@ function isFabricationBlack(value: unknown): boolean {
 }
 
 function coerceInput(raw: unknown): {
+  source: Record<string, unknown>;
   manifest: Record<string, unknown>;
   theme: ChromeThemeManifestTheme | null;
 } {
@@ -117,12 +118,8 @@ function coerceInput(raw: unknown): {
   }
 
   const obj = raw as Record<string, unknown>;
-  const manifest = engineManifestView(
-    obj.manifest && typeof obj.manifest === "object"
-      ? (obj.manifest as Record<string, unknown>)
-      : obj,
-    "chrome",
-  );
+  const source = obj.manifest && typeof obj.manifest === "object" ? (obj.manifest as Record<string, unknown>) : obj;
+  const manifest = engineManifestView(source, "chrome");
   const themeBlock =
     manifest.theme && typeof manifest.theme === "object"
       ? (manifest.theme as ChromeThemeManifestTheme)
@@ -131,7 +128,7 @@ function coerceInput(raw: unknown): {
         ? (manifest as unknown as ChromeThemeManifestTheme)
         : null;
 
-  return { manifest, theme: themeBlock };
+  return { source, manifest, theme: themeBlock };
 }
 
 export async function handler(args: {
@@ -335,7 +332,8 @@ export async function handler(args: {
     });
   }
 
-  const appliedColors = await readAppliedColors(theme, args.manifestPath, sendBack !== null);
+  const firefoxTheme = engineManifestView(coerced.source, "firefox").theme as { colors?: Record<string, unknown> } | undefined;
+  const appliedColors = await readAppliedColors(theme, args.manifestPath, sendBack !== null, firefoxTheme?.colors ?? {});
 
   const appliedRead = "colors" in appliedColors ? appliedColors : null;
 
@@ -347,7 +345,9 @@ export async function handler(args: {
       severity: "warn",
       leg: "chrome-paints",
       key: `colors.${row.key}`,
-      detail: `${appliedRead.chromium} applied ${row.applied} to the ${row.part} (--color-${row.cssVar}), but the manifest's colors.${row.key} is ${row.expected}.`,
+      detail: "chromium" in appliedRead
+        ? `${appliedRead.chromium} applied ${row.applied} to the ${row.part} (--color-${row.cssVar}), but the manifest's colors.${row.key} is ${row.expected}.`
+        : `${appliedRead.firefox} applied ${row.applied} to the ${row.part} (${row.cssVar}), but the manifest's Firefox theme colors.${row.key} is ${row.expected}.`,
     });
   }
 

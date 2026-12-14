@@ -9,6 +9,8 @@ import { parseThemeColorsCss } from "../lib/theme-applied-colors";
 import { handler } from "../tools/theme-verify";
 import { storedZip } from "./fixtures/stored-zip";
 
+vi.mock("../lib/rdp", async (importOriginal) => ({ ...(await importOriginal<object>()), rdpEvaluateInParentProcess: vi.fn() }));
+vi.mock("../lib/cdp-port", async (importOriginal) => ({ ...(await importOriginal<object>()), resolveRdpPort: vi.fn(async () => ({ port: 6000 })) }));
 vi.mock("../lib/theme-session", async (importOriginal) => ({ ...(await importOriginal<object>()), findThemeSession: vi.fn(() => ({ kind: "none" })), readAppliedThemeSheet: vi.fn() }));
 
 const SHEET_156 = fs.readFileSync(path.join(__dirname, "fixtures", "theme-colors-chrome-156.css"), "utf8");
@@ -63,7 +65,7 @@ describe("happy path is honest about what it did NOT verify", () => {
     expect(r.value.legs.chromePaints.realPaint.how).toMatch(/^Colors read from Chrome prove the colors only\. A person still has to look for what no color read proves: the theme's images \(theme_frame, .*its tints, and the layout/);
     expect(r.value.legs.chromePaints.appliedColors).toEqual({
       status: "no-session",
-      detail: "No live Chromium session runs this theme. Call extension_start on the theme's project in a Chromium browser and call again with manifestPath; this leg then reads the colors Chrome applied from chrome://theme/colors.css?sets=ui,chrome.",
+      detail: "No live Chromium or Firefox session runs this theme. Call extension_start on the theme's project in a Chromium browser or in Firefox and call again with manifestPath; this leg then reads the colors Chrome applied from chrome://theme/colors.css?sets=ui,chrome, or the colors Firefox wrote on its window.",
     });
 
     expect(r.value.legs.chromePaints.realPaint.how).toContain("Before Extension.js 4.4.4 the new tab page");
@@ -101,6 +103,15 @@ describe("happy path is honest about what it did NOT verify", () => {
     const r = await verify({ manifest: CLEAN });
     expect(r.value.legs.manifestSays.status).toBe("verified");
     expect(r.value.legs.manifestSays.declared.colors).toEqual(["frame", "toolbar"]);
+  });
+
+  it("reads every text pair Chrome paints against the 4.5:1 WCAG minimum: answers the ratio of a derived pair that passes, and warns on a set and a derived pair under it with the key and a value that passes", async () => {
+    const dark = (colors: Record<string, number[]>) => verify({ manifest: { name: "t", version: "1", manifest_version: 3, theme: { colors: { frame: [0, 0, 0], toolbar: [0, 0, 0], ...colors } } } });
+    const [clean, low, fixed] = await Promise.all([dark({}), dark({ toolbar_text: [60, 64, 67], ntp_background: [0, 0, 0] }), dark({ toolbar_text: [114, 117, 119], ntp_background: [0, 0, 0], ntp_link: [85, 119, 160] })]);
+
+    expect([clean.status, clean.value.legs.chromePaints.contrast.minimum, clean.value.legs.chromePaints.contrast.pairs[0]]).toEqual(["headless-clean", 4.5, { part: "toolbar text on the toolbar", key: "toolbar_text", source: "derived", text: "#727577", background: "#000000", ratio: 4.52 }]);
+    expect([low.ok, low.status, low.value.summary.byClass.contrast, low.value.findings.map((f: { key: string; detail: string }) => `${f.key}: ${f.detail}`)]).toEqual([true, "low-contrast", 2, ["colors.toolbar_text: Toolbar text on the toolbar: #3c4043 on #000000 is 2.00:1, under the 4.5:1 WCAG text minimum; the manifest sets colors.toolbar_text. Set colors.toolbar_text to [114,117,119] (4.52:1) or another color that reaches 4.5:1.", "colors.ntp_link: New tab page links on its background: #063774 on #000000 is 1.80:1, under the 4.5:1 WCAG text minimum; Chrome derives colors.ntp_link (the manifest does not set it). Set colors.ntp_link to [85,119,160] (4.53:1) or another color that reaches 4.5:1."]]);
+    expect([fixed.status, fixed.value.findings]).toEqual(["headless-clean", []]);
   });
 });
 
@@ -233,17 +244,6 @@ describe("D1 fabrication candidate is advisory, not a false failure", () => {
   it("does not cry fabrication over a required frame set to black", async () => {
     const r = await verify({ manifest: { manifest_version: 3, name: "Dark", version: "1.0", theme: { colors: { frame: [0, 0, 0] } } } });
     expect(r.value.findings.some((f: { class: string }) => f.class === "D1")).toBe(false);
-  });
-});
-
-describe("text contrast: every text pair Chrome paints is read against the 4.5:1 WCAG minimum", () => {
-  it("answers the ratio of a derived pair that passes, and warns on a set and a derived pair under it with the key and a value that passes", async () => {
-    const dark = (colors: Record<string, number[]>) => verify({ manifest: { name: "t", version: "1", manifest_version: 3, theme: { colors: { frame: [0, 0, 0], toolbar: [0, 0, 0], ...colors } } } });
-    const [clean, low, fixed] = await Promise.all([dark({}), dark({ toolbar_text: [60, 64, 67], ntp_background: [0, 0, 0] }), dark({ toolbar_text: [114, 117, 119], ntp_background: [0, 0, 0], ntp_link: [85, 119, 160] })]);
-
-    expect([clean.status, clean.value.legs.chromePaints.contrast.minimum, clean.value.legs.chromePaints.contrast.pairs[0]]).toEqual(["headless-clean", 4.5, { part: "toolbar text on the toolbar", key: "toolbar_text", source: "derived", text: "#727577", background: "#000000", ratio: 4.52 }]);
-    expect([low.ok, low.status, low.value.summary.byClass.contrast, low.value.findings.map((f: { key: string; detail: string }) => `${f.key}: ${f.detail}`)]).toEqual([true, "low-contrast", 2, ["colors.toolbar_text: Toolbar text on the toolbar: #3c4043 on #000000 is 2.00:1, under the 4.5:1 WCAG text minimum; the manifest sets colors.toolbar_text. Set colors.toolbar_text to [114,117,119] (4.52:1) or another color that reaches 4.5:1.", "colors.ntp_link: New tab page links on its background: #063774 on #000000 is 1.80:1, under the 4.5:1 WCAG text minimum; Chrome derives colors.ntp_link (the manifest does not set it). Set colors.ntp_link to [85,119,160] (4.53:1) or another color that reaches 4.5:1."]]);
-    expect([fixed.status, fixed.value.findings]).toEqual(["headless-clean", []]);
   });
 });
 
@@ -476,12 +476,12 @@ describe("appliedColors: the colors a live Chromium session applied, read from c
     expect(await read("Chrome/156.0.8078.4")).toMatchObject({ part: "omnibox suggestions", cssVar: "omnibox-results-background", status: "fail", applied: "#ffffffff" });
   });
 
-  it("answers that it reads Chromium only when the theme's session runs Firefox, and reads nothing", async () => {
-    vi.mocked(findThemeSession).mockReturnValueOnce({ kind: "other-engine", projectPath: "/work/dark-theme", browser: "firefox" });
-    const r = await verify({ manifest: CLEAN });
+  it("compares the colors Firefox wrote on its window with firefox:theme, and reads nothing in Safari", async () => {
+    vi.mocked(findThemeSession).mockReturnValueOnce({ kind: "gecko", projectPath: "/work/dark-theme", browser: "firefox" }).mockReturnValueOnce({ kind: "other-engine", projectPath: "/work/dark-theme", browser: "safari" });
+    vi.mocked((await import("../lib/rdp")).rdpEvaluateInParentProcess).mockResolvedValueOnce({ ok: true, value: { outcome: "read", firefox: "Firefox/162.0", rows: [{ key: "frame", applied: [10, 20, 30, 255], expected: [10, 20, 30, 128] }, { key: "toolbar", applied: [18, 52, 86, 255], expected: [18, 52, 87, 255] }] } });
+    const run = () => verify({ manifest: { ...CLEAN, "firefox:theme": { colors: { frame: [10, 20, 30, 0.5], toolbar: "#123457", ntp_background: [9, 9, 9] } } } });
+    const [{ status, value }, safari] = [await run(), await run()];
 
-    expect(r.value.legs.chromePaints.appliedColors).toMatchObject({ status: "chromium-only", browser: "firefox" });
-    expect(r.value.legs.chromePaints.appliedColors.detail).toMatch(/^This leg reads Chromium only/);
-    expect(readAppliedThemeSheet).not.toHaveBeenCalled();
+    expect([status, value.legs.chromePaints.appliedColors.colors.map((row: { key: string; status: string; expected: string; applied: string }) => `${row.key} ${row.status} ${row.expected} ${row.applied}`), value.legs.chromePaints.appliedColors.notReadable.map((row: { key: string }) => row.key), value.findings.filter((f: { class: string }) => f.class === "D3").map((f: { detail: string }) => f.detail), safari.value.legs.chromePaints.appliedColors.status, vi.mocked(readAppliedThemeSheet).mock.calls.length]).toEqual(["diverged", ["frame pass #0a141eff #0a141eff", "toolbar fail #123457ff #123456ff"], ["ntp_background"], ["Firefox/162.0 applied #123456ff to the toolbar (--toolbar-background-color), but the manifest's Firefox theme colors.toolbar is #123457ff."], "chromium-or-firefox-only", 0]);
   });
 });
