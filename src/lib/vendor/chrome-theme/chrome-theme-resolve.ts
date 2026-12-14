@@ -26,6 +26,7 @@ import {
   getResultingPaintColor,
   hslShift,
   isColorGrayscale,
+  isDarkChromium,
   makeHslShiftValid,
   parseHexColor,
   relativeLuminance,
@@ -646,4 +647,33 @@ export function omniboxFocusInk(
     selection: toHexColor(selection),
     selectionText: toHexColor(getColorWithMaxContrast(selection)),
   };
+}
+
+/* @invariant
+ * A HOVERED, UNFOCUSED OMNIBOX BLENDS ITS REST FILL TOWARD THE HOVER COLOR
+ * OVER 200 MS; A FOCUSED ONE NEVER DOES. SOURCE-READ at
+ * refs/tags/157.0.8103.0: RefreshBackground tweens kColorLocationBarBackground
+ * to kColorLocationBarBackgroundHovered by the hover animation
+ * (location_bar_view.cc:1401-1414), whose slide is 200 ms (:524), and
+ * OnOmniboxHovered shows it only while the omnibox lacks focus (:2125-2133).
+ * Without a custom theme the hovered fill is GetResultingPaintColor of
+ * kColorSysStateHoverBrightBlendProtection over the rest fill
+ * (chrome_color_mixer.cc:128-132), Neutral99 at 0x29 dark and Neutral10 at
+ * 0x0F light (sys_color_mixer.cc:307-309), 0xF9,0xFA,0xFC and 0x1F,0x1F,0x1F
+ * (ref_color_mixer.cc:120, :142). Under a custom theme it is
+ * kColorToolbarBackgroundSubtleEmphasisHovered, BlendTowardMaxContrast of the
+ * rest fill at 0x0A (omnibox_color_mixer.cc:287-288). With the caret visible
+ * the bar takes kColorOmniboxResultsBackground instead (:1415-1419), which
+ * is kColorSysBase (omnibox_color_mixer.cc:96), Neutral25 0x36,0x38,0x40
+ * dark and Neutral100 light (sys_color_mixer.cc:246, ref_color_mixer.cc:106,
+ * :164), the default themes' toolbar, so a keyboard focus with no panel open
+ * fills the bar as the zero input panel does and never keeps the rest fill.
+ */
+export function omniboxHoverFill(field: string, chromiumDefault: boolean): string {
+  const rest = parseHexColor(field);
+  if (!chromiumDefault) {
+    return toHexColor(alphaBlend(getColorWithMaxContrast(rest), rest, 0x0a / 255));
+  }
+  const protection = isDarkChromium(rest) ? rgba(0xf9, 0xfa, 0xfc, 0x29) : rgba(0x1f, 0x1f, 0x1f, 0x0f);
+  return toHexColor(getResultingPaintColor(protection, rest));
 }
