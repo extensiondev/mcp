@@ -31,6 +31,10 @@ export const schema = {
         type: "object",
         description: "configure-project: changed fields (displayName, description, url, supportUrl, branch, rootDirectory, workspaceRoot, buildPullRequests, ignoredBranches, runWhatsNew, runExtensionExecutables, pullRequestComments, commitComments, autoCreateGitHubRelease, liveChannel); displayName renames the project.",
       },
+      repo: {
+        type: "string",
+        description: "configure-project: owner/name; all its projects, written on confirm.",
+      },
       slug: {
         type: "string",
         description: "rename-slug: the new slug.",

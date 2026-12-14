@@ -132,7 +132,7 @@ export const TOOL_TWINS: ToolTwin[] = [
   },
   {
     name: "extension_workspace_read",
-    drop: ["visibility", "settings", "slug", "variables", "remove", "confirm", "approvalId"],
+    drop: ["visibility", "settings", "repo", "slug", "variables", "remove", "confirm", "approvalId"],
     of: "extension_workspace",
     actions: ["info", "projects", "usage", "settings"],
     group: "platform",
@@ -150,7 +150,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     title: "Configure a project",
     annotations: writes({ destructiveHint: true, openWorldHint: true }),
     description: "Change a project's settings, visibility or build environment. configure-project sets displayName; rename-slug renames a project, old URLs redirect; workspace slugs are fixed. Public visibility or liveChannel and rename-slug need approval. extension_workspace_read reads.",
-    params: { action: { description: "configure-project: project fields; rename-slug: a new slug; set-visibility: private or public; set-environment: build variables." }, project: { description: "Stored login; the project to change." } },
+    params: { action: { description: "The change to make." }, confirm: { description: "true deletes several items or writes a repo." }, project: { description: "Stored login; the project to change." } },
   },
   {
     name: "extension_auth_read",

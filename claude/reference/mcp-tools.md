@@ -791,13 +791,14 @@ Change a project's settings, visibility or build environment. configure-project 
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `action` | "set-visibility" \| "configure-project" \| "rename-slug" \| "set-environment" | no | `"set-visibility"` | configure-project: project fields; rename-slug: a new slug; set-visibility: private or public; set-environment: build variables. |
+| `action` | "set-visibility" \| "configure-project" \| "rename-slug" \| "set-environment" | no | `"set-visibility"` | The change to make. |
 | `visibility` | "private" \| "public" | no |  | private: plain call under the owner's own token; public: approve page. |
 | `settings` | object | no |  | configure-project: changed fields (displayName, description, url, supportUrl, branch, rootDirectory, workspaceRoot, buildPullRequests, ignoredBranches, runWhatsNew, runExtensionExecutables, pullRequestComments, commitComments, autoCreateGitHubRelease, liveChannel); displayName renames the project. |
+| `repo` | string | no |  | configure-project: owner/name; all its projects, written on confirm. |
 | `slug` | string | no |  | rename-slug: the new slug. |
 | `variables` | array of object | no |  | set-environment: build variables to set. |
 | `remove` | array of object | no |  | set-environment: build variables to delete; more than one takes confirm. |
-| `confirm` | boolean | no | `false` | true allows deleting several items in one call. |
+| `confirm` | boolean | no | `false` | true deletes several items or writes a repo. |
 | `approvalId` | string | no |  | For set-visibility public and rename-slug. |
 | `workspace` | string | no |  | Slug. |
 | `project` | string | no |  | Stored login; the project to change. |

@@ -3535,7 +3535,7 @@
           "type": "\"set-visibility\" | \"configure-project\" | \"rename-slug\" | \"set-environment\"",
           "required": false,
           "default": "set-visibility",
-          "description": "configure-project: project fields; rename-slug: a new slug; set-visibility: private or public; set-environment: build variables."
+          "description": "The change to make."
         },
         {
           "name": "visibility",
@@ -3548,6 +3548,12 @@
           "type": "object",
           "required": false,
           "description": "configure-project: changed fields (displayName, description, url, supportUrl, branch, rootDirectory, workspaceRoot, buildPullRequests, ignoredBranches, runWhatsNew, runExtensionExecutables, pullRequestComments, commitComments, autoCreateGitHubRelease, liveChannel); displayName renames the project."
+        },
+        {
+          "name": "repo",
+          "type": "string",
+          "required": false,
+          "description": "configure-project: owner/name; all its projects, written on confirm."
         },
         {
           "name": "slug",
@@ -3572,7 +3578,7 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "true allows deleting several items in one call."
+          "description": "true deletes several items or writes a repo."
         },
         {
           "name": "approvalId",
