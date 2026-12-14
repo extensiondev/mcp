@@ -409,6 +409,16 @@ describe("extension_start opens the control channel on a production run", () => 
     expect(words.hint).toMatch(/This run asked for the control channel \(allowControl: true in this server's session registry\)/);
   });
 
+  it("starts a theme without the control channel it has nothing to attach to, and says so", async () => {
+    const project = tmpProject();
+    fs.writeFileSync(path.join(project, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "T", version: "1.0", theme: { colors: { frame: [10, 20, 30] } } }));
+
+    const result = JSON.parse(await start.handler({ wait: false, projectPath: project, browser: "firefox", allowEval: true }));
+    removeSession(project, "firefox");
+
+    expect([spawnedArgs[0].filter((arg) => arg.startsWith("--allow")), result.warnings]).toEqual([[], expect.arrayContaining([expect.stringMatching(/^This project is a browser theme, .*so it started without allowControl and allowEval: the controlled build adds content_security_policy, which Firefox refuses in a theme\. extension_theme_verify reads the colors the browser applied without control\.$/)])]);
+  });
+
   it("keeps extension_dev as the proof on an engine older than 4.1.34, and says which engine that is", async () => {
     const project = tmpProject();
     writeContract(project, { command: "start", status: "starting", distPath: path.join(project, "dist", "chrome"), toolchainVersion: "4.1.33" });

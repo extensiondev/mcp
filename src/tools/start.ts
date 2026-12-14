@@ -53,6 +53,10 @@ import {
 } from "../lib/launch-flags";
 import { geckoSocketLaunch } from "../lib/gecko-socket-process";
 import { reportProgress } from "../lib/call-progress";
+import { projectIsTheme } from "../lib/theme-session";
+
+const THEME_STARTS_WITHOUT_CONTROL = (askedEval: boolean) =>
+  `This project is a browser theme, which has no background or pages for the control channel to attach to, so it started without ${askedEval ? "allowControl and allowEval" : "allowControl"}: the controlled build adds content_security_policy, which Firefox refuses in a theme. extension_theme_verify reads the colors the browser applied without control.`;
 
 export const schema = {
   name: "extension_start",
@@ -216,8 +220,10 @@ export async function handler(
   if (args.port !== undefined) cliArgs.push("--port", String(args.port));
   if (args.noBrowser) cliArgs.push("--no-browser");
 
-  const allowEval = Boolean(args.allowEval);
-  const allowControl = Boolean(args.allowControl) || allowEval;
+  const askedControl = Boolean(args.allowControl) || Boolean(args.allowEval);
+  const themeWithoutControl = askedControl && projectIsTheme(args.projectPath, browser);
+  const allowEval = Boolean(args.allowEval) && !themeWithoutControl;
+  const allowControl = askedControl && !themeWithoutControl;
 
   if (allowControl) cliArgs.push("--allow-control");
   if (allowEval) cliArgs.push("--allow-eval");
@@ -310,6 +316,7 @@ export async function handler(
     noBrowser: Boolean(args.noBrowser),
   });
   if (socketWarning) boot.warnings.push(socketWarning);
+  if (themeWithoutControl) boot.warnings.push(THEME_STARTS_WITHOUT_CONTROL(Boolean(args.allowEval)));
 
   const cleanOutput = boot.evidenceTail;
   const session = { projectPath: args.projectPath, browser, pid };
