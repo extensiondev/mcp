@@ -17,7 +17,7 @@ const OVERRIDE_PAGE_ASK = /\b(history|bookmarks?)\b/i;
 
 function noMatchHint(query: string): string {
   const theme = THEME_ASK.test(query)
-    ? `No template makes a browser theme: a theme is a manifest.json with a theme key and no code. The theme editor at ${mcpOrigins().themes} makes one, exports it and creates its extension.dev project; extension_theme_verify reads the colors a theme manifest paints. `
+    ? `No theme template is in the catalog yet: a "theme" template (a manifest.json with chromium:theme and firefox:theme keys, icons, no code) is coming, and extension_create {template: "theme"} will make one in one call. Until it is listed, the theme editor at ${mcpOrigins().themes} makes one, exports it and creates its extension.dev project; extension_theme_verify reads the colors a theme manifest paints. `
     : "";
 
   return `${theme}No template matches "${query}". Call extension_templates_read without query for the whole catalog.`;

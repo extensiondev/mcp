@@ -24,7 +24,8 @@ import { STORE_MD_FILENAME } from "../lib/store-md";
 import { withOwnerRowsUnanswered } from "../lib/store-md-owner-rows";
 import { STORE_MD_DRAFT_SENTENCE } from "../lib/store-md-words";
 import { detectPackageManager, noLockfileNote, writeScaffoldToolchainNote } from "../lib/store-md-toolchain";
-import { FEATURES_ENV, serverOptionsInUse, toolListed } from "../lib/tool-policy";
+import { FEATURES_ENV, gatedToolPointer, serverOptionsInUse, toolListed } from "../lib/tool-policy";
+import { engineManifestView } from "../lib/engine-manifest-view";
 import { projectMcpConfigPath, projectMcpConfigSentence, settleProjectMcpConfig } from "../lib/project-mcp-config";
 import { reportProgress } from "../lib/call-progress";
 import { foldIntoFirstCommit } from "../lib/scaffold-first-commit";
@@ -82,7 +83,21 @@ function scaffoldEnginePin(projectPath: string): string | null {
   }
 }
 
-function settleTemplateStoreMd(projectPath: string): void {
+function isThemeManifest(manifestPath: string): boolean {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as Record<string, unknown>;
+
+    return ["chrome", "firefox"].some((browser) => {
+      const theme = engineManifestView(manifest, browser).theme;
+
+      return Boolean(theme) && typeof theme === "object";
+    });
+  } catch {
+    return false;
+  }
+}
+
+function settleTemplateStoreMd(projectPath: string, theme: boolean): void {
   const file = path.join(projectPath, STORE_MD_FILENAME);
 
   let content: string;
@@ -93,7 +108,8 @@ function settleTemplateStoreMd(projectPath: string): void {
     return;
   }
 
-  const next = withOwnerRowsUnanswered(withStoreCategoryExample(content));
+  const categorized = withStoreCategoryExample(content);
+  const next = theme ? categorized : withOwnerRowsUnanswered(categorized);
   if (next !== content) fs.writeFileSync(file, next);
 }
 
@@ -342,7 +358,8 @@ export async function handler(args: {
   const runDev = `${packageManager} run dev`;
   const scriptRows = scaffoldScripts(result.projectPath, packageManager);
   const scripts = Object.fromEntries(scriptRows.flatMap((script) => (script.writes ? [[script.name, script.writes]] : [])));
-  settleTemplateStoreMd(result.projectPath);
+  const theme = isThemeManifest(manifestPath);
+  settleTemplateStoreMd(result.projectPath, theme);
   const reviewerNoteToolchain = await writeScaffoldToolchainNote(result.projectPath, packageManager);
   const mcpConfigSentence = projectMcpConfigSentence(
     settleProjectMcpConfig({
@@ -430,7 +447,9 @@ export async function handler(args: {
           ? []
           : [`Dependencies were not installed: run \`${packageManager} install\` in ${result.projectPath} first.`]),
         openStep,
-        "After an edit, call extension_manifest_validate, and build with extension_build (browser: \"firefox\" for Firefox), not a package script: value.scripts names the folder each script writes.",
+        theme
+          ? `This is a theme: no code, permissions or data to declare, so leave those STORE.md answers at none. ${gatedToolPointer("extension_theme_verify", { listed: `After an edit, call extension_theme_verify (manifestPath: ${manifestPath}) for the colors Chromium paints.`, does: "reads the colors Chromium paints from a theme manifest", instead: `After an edit, call extension_manifest_validate (manifestPath: ${manifestPath}).` })} Build with extension_build (browser: "firefox" for Firefox).`
+          : "After an edit, call extension_manifest_validate, and build with extension_build (browser: \"firefox\" for Firefox), not a package script: value.scripts names the folder each script writes.",
         ...(sayToPerson ? ["Say value.sayToPerson to the person as it is, once."] : []),
         ...(result.depsInstalled && reviewerNoteToolchain && !reviewerNoteToolchain.lockfile ? [noLockfileNote(packageManager)] : []),
         toolListed("extension_project_create")

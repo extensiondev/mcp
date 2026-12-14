@@ -20,6 +20,7 @@ let refSeen: string | undefined;
 let withStoreMd = false;
 let depsLeftOut = false;
 let withLockfile = false;
+let themeManifest: Record<string, unknown> | null = null;
 
 const SAMPLE_STORE_MD = `# Store metadata
 
@@ -59,7 +60,7 @@ vi.mock("extension-create", () => ({
     const monorepo = opts.template.includes("monorepo");
     const manifestDir = monorepo ? path.join(scaffoldTarget, "packages", "extension", "src") : scaffoldTarget;
     fs.mkdirSync(manifestDir, { recursive: true });
-    fs.writeFileSync(path.join(manifestDir, "manifest.json"), "{}");
+    fs.writeFileSync(path.join(manifestDir, "manifest.json"), JSON.stringify(themeManifest ?? {}));
     if (withGit) fs.mkdirSync(path.join(scaffoldTarget, ".git"));
     if (withStoreMd) fs.writeFileSync(path.join(scaffoldTarget, "STORE.md"), SAMPLE_STORE_MD);
     if (withLockfile) fs.writeFileSync(path.join(scaffoldTarget, "bun.lock"), "{}");
@@ -137,6 +138,7 @@ afterEach(() => {
   withStoreMd = false;
   depsLeftOut = false;
   withLockfile = false;
+  themeManifest = null;
 
   for (const dir of tmpDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -293,6 +295,31 @@ describe("extension_create defaultsApplied", () => {
       expect(read.listing.categories).toEqual([category]);
       expect(read.unread.categories).toBeUndefined();
     }
+  });
+
+  it("a theme-shaped template keeps its STORE.md's none answers for remote code and data collection, and points edits at extension_theme_verify", async () => {
+    withStoreMd = true;
+    themeManifest = {
+      manifest_version: 3,
+      name: "theme",
+      version: "0.0.1",
+      icons: { "48": "images/icon.png" },
+      "chromium:theme": { colors: { frame: [0, 0, 0], toolbar: [20, 20, 20] } },
+      "firefox:theme": { colors: { frame: [0, 0, 0], tab_background_text: [255, 255, 255] } },
+    };
+
+    setServerOptions({ features: ["local", "platform", "extras"], noShip: false });
+    scaffoldTarget = path.join(tmpDir(), "probe");
+
+    const result = JSON.parse(await create.handler({ projectName: "probe", template: "theme" }));
+    const storeMd = fs.readFileSync(path.join(scaffoldTarget, "STORE.md"), "utf8");
+    const steps = result.value.nextSteps.join("\n");
+
+    expect(storeMd).toMatch(/^- Firefox data collection: none$/m);
+    expect(storeMd).toMatch(/^Remote code: none\./m);
+    expect(storeMd).not.toContain("TODO (owner)");
+    expect(steps).toContain(`call extension_theme_verify (manifestPath: ${path.join(scaffoldTarget, "manifest.json")})`);
+    expect(steps).not.toContain("extension_manifest_validate");
   });
 
   it("answers no reviewerNoteToolchain when the scaffold wrote no STORE.md", async () => {

@@ -4,6 +4,7 @@
 
 ### Changes
 
+- Ledger 1982. `extension_templates_read {query: "theme"}` with no match now says no theme template is in the catalog yet, that a `theme` template (a manifest with `chromium:theme` and `firefox:theme`, icons and no code) is coming and that `extension_create {template: "theme"}` will make one in one call, and names the theme editor as the path until it is listed. `extension_create` on a template whose manifest is a theme keeps the template's STORE.md answers of none for remote code and Firefox data collection, which a theme has none of, where it rewrote them to owner TODO rows, and its next step for an edit names `extension_theme_verify` with the manifest path (or `extension_manifest_validate` when the extras tools are off) in place of the extension manifest check.
 - Ledger 1980. An `E_NO_PROJECT_YET` refusal whose `value.nextStep` names the call to make next (the first answer a new account gets on any project tool, finished by `extension_project_create`) goes out without `isError`, as an approval step does since ledger 1927. The envelope is unchanged and keeps `ok: false`, so a caller that branches on `ok` still reads "not done", but a client no longer counts the expected first-run state as a failed call. `E_NO_SESSION`, an `E_NO_PROJECT_YET` with no next call, and every other refusal keep `isError: true`.
 
 ## 12.3.2

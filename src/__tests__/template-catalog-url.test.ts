@@ -174,14 +174,17 @@ describe("extension_templates_read list emission", () => {
     }
   });
 
-  it("1452: a query no template matches says so, and a theme ask names the theme editor", async () => {
+  it("a query no template matches says so, and a theme ask says none is listed yet, names the coming one-call create and today's theme editor", async () => {
     const kept = ROWS.splice(0);
 
     try {
       const theme = JSON.parse(await searchTemplates({ query: "browser theme colors" }));
 
       expect(theme.value.count).toBe(0);
-      expect(theme.hint).toMatch(/^No template makes a browser theme: a theme is a manifest\.json with a theme key and no code\. The theme editor at https:\/\/themes\.extension\.dev /);
+      expect(theme.hint).toMatch(/^No theme template is in the catalog yet: /);
+      expect(theme.hint).toContain('extension_create {template: "theme"} will make one in one call');
+      expect(theme.hint).toContain("chromium:theme and firefox:theme");
+      expect(theme.hint).toContain("Until it is listed, the theme editor at https://themes.extension.dev makes one");
       expect(theme.hint).toContain('No template matches "browser theme colors".');
 
       const other = JSON.parse(await searchTemplates({ query: "weather radar" }));
