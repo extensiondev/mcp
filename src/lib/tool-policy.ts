@@ -565,6 +565,15 @@ export function disabledToolEnvelope(
  */
 const PUBLIC_UNDER_PIN: ReadonlySet<string> = new Set(["extension_try"]);
 
+/* @invariant A PINNED SERVER'S FIRST REFUSAL OF A LOGIN NAMES THE CALL THAT
+ * PASSES. A workspace login on a pinned server had the pin filled in beside
+ * it and answered bad-request, then projects: "*" answered project-pinned,
+ * and neither named the pinned project's own login (ledger 1973). A
+ * workspace on a login or logout is refused before the pin is filled in,
+ * with the pinned project and the exact call in hint and value.nextStep.
+ */
+const AUTH_TOOLS: ReadonlySet<string> = new Set(["extension_auth", "extension_auth_login"]);
+
 export function pinnedElsewhere(project: string): string {
   const pinned = activeServerOptions.project ? pinnedProject() || activeServerOptions.project : "";
 
@@ -582,6 +591,27 @@ export function pinProjectArgs(
 
   const api = typeof args.api === "string" ? args.api : undefined;
   const isPinned = (entry: string): boolean => sameProject(entry, pinned) || sameStoredProject(api, entry, pinned);
+  const auth = AUTH_TOOLS.has(name);
+  const action = auth && args.action === "logout" ? "logout" : "login";
+  const passing = auth ? `extension_auth_login {action: "${action}", project: "${pinned}"}` : `${name} with project: "${pinned}"`;
+  const reading = args.action === "status" || (name === "extension_auth" && args.action === undefined);
+  const workspace = auth && !reading && typeof args.workspace === "string" ? args.workspace.trim() : "";
+
+  if (workspace) {
+    return {
+      refused: envelope({
+        ok: false,
+        command: name,
+        status: "project-pinned",
+        error: {
+          code: "E_TOOL_DISABLED",
+          message: `This server is pinned to ${pinned}, so it signs in to that project only, and was asked to ${action === "logout" ? "clear" : "sign in to"} every project of workspace ${workspace}.`,
+        },
+        value: { pinned, named: [`${workspace}/*`], nextStep: { tool: "extension_auth_login", args: { action, project: pinned } } },
+        hint: `Call ${passing}. Every project of ${workspace} needs an MCP server configured without --project (or ${PROJECT_PIN_ENV}).`,
+      }),
+    };
+  }
 
   if (args.projects !== undefined && args.projects !== null) {
     const entries = Array.isArray(args.projects) ? args.projects : [args.projects];
@@ -610,8 +640,8 @@ export function pinProjectArgs(
               shown.length ? shown.join(", ") : "no project"
             }.`,
           },
-          value: { pinned, named: shown },
-          hint: `A pinned server takes a batch only when every entry is ${pinned}. Work on other projects through an MCP server configured without --project, or with its own --project (or ${PROJECT_PIN_ENV}).`,
+          value: { pinned, named: shown, nextStep: auth ? { tool: "extension_auth_login", args: { action, project: pinned } } : { tool: name, args: { project: pinned } } },
+          hint: `A pinned server takes a batch only when every entry is ${pinned}: call ${passing}. Work on other projects through an MCP server configured without --project, or with its own --project (or ${PROJECT_PIN_ENV}).`,
         }),
       };
     }

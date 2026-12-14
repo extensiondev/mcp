@@ -167,6 +167,22 @@ describe("pinProjectArgs", () => {
     });
   });
 
+  it("1973: refuses a workspace login on the first call, naming the pinned project and the call that passes", async () => {
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await createServer(pinned).connect(serverTransport);
+    const client = new Client({ name: "pin-probe", version: "0.0.0" });
+    await client.connect(clientTransport);
+
+    for (const args of [{ workspace: "acme" }, { projects: "*" }]) {
+      const result = await client.callTool({ name: "extension_auth_login", arguments: { action: "login", ...args } });
+      const body = JSON.parse((result.content as Array<{ text: string }>)[0].text);
+
+      expect(body.status).toBe("project-pinned");
+      expect(body.value.nextStep).toEqual({ tool: "extension_auth_login", args: { action: "login", project: "acme/app" } });
+      expect(body.hint).toContain('extension_auth_login {action: "login", project: "acme/app"}');
+    }
+  });
+
   it("refuses another project through a real server call", async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await createServer(pinned).connect(serverTransport);
