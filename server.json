@@ -18,13 +18,13 @@
       ]
     }
   ],
-  "version": "12.3.1",
+  "version": "12.3.2",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@extension.dev/mcp",
-      "version": "12.3.1",
+      "version": "12.3.2",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
