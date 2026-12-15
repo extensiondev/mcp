@@ -20,9 +20,13 @@ export interface SourcePlan {
   files: number;
   name: string;
   version: string;
-  permissions: string[];
-  hostPermissions: string[];
+  grants: PlanGrant[];
   paths: string[];
+}
+
+export interface PlanGrant {
+  label: string;
+  values: string[];
 }
 
 export type InlineSource = { ok: true; zip: Buffer; bytes: number; files: number; plan: SourcePlan } | { ok: false; message: string };
@@ -31,21 +35,106 @@ const PLAN_PATHS = 20;
 
 const sha1 = (text: string | Buffer) => createHash("sha1").update(text).digest("hex");
 
-function textList(value: unknown): string[] {
-  const items = Array.isArray(value) ? value : [];
+const GRANT_KINDS: ReadonlyArray<readonly [string, string]> = [
+  ["permissions", "Permissions"],
+  ["host_permissions", "Host permissions"],
+  ["optional_permissions", "Optional permissions"],
+  ["optional_host_permissions", "Optional host permissions"],
+  ["content_scripts", "Content scripts run on"],
+  ["externally_connectable", "Externally connectable from"],
+  ["web_accessible_resources", "Web accessible resources reachable from"],
+];
 
-  return [...new Set(items.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean))].sort();
+const GRANT_SCOPES: ReadonlyArray<readonly [string, string]> = [["", ""], ["chromium", "Chromium"], ["firefox", "Firefox"], ["edge", "Edge"]];
+
+const GRANT_KEYS = new Set(GRANT_KINDS.map(([key]) => key));
+
+const PRINTED_SCOPES = new Set(GRANT_SCOPES.map(([scope]) => scope).filter(Boolean));
+
+const strings = (value: unknown): string[] | null =>
+  value === undefined ? [] : Array.isArray(value) && value.every((item) => typeof item === "string") ? (value as string[]) : null;
+
+function matchesOf(entries: unknown, bareMeansEverySite: boolean): string[] | null {
+  if (entries === undefined) return [];
+  if (!Array.isArray(entries)) return null;
+
+  const found: string[] = [];
+
+  for (const entry of entries) {
+    if (typeof entry === "string" && bareMeansEverySite) {
+      found.push("<all_urls>");
+      continue;
+    }
+
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+
+    const matches = strings((entry as { matches?: unknown }).matches);
+
+    if (!matches) return null;
+
+    found.push(...matches);
+  }
+
+  return found;
 }
+
+function grantValues(kind: string, value: unknown): string[] | null {
+  if (kind === "content_scripts") return matchesOf(value, false);
+  if (kind === "web_accessible_resources") return matchesOf(value, true);
+
+  if (kind === "externally_connectable") {
+    if (value === undefined) return [];
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+
+    return strings((value as { matches?: unknown }).matches);
+  }
+
+  return strings(value);
+}
+
+/* @invariant THE PAGE PRINTS EVERYTHING THE MANIFEST GRANTS, OR THERE IS NO
+ * PLAN (ledger 1993, seams re-review G2 as the hosted owner revised it). Each
+ * kind of access, from the plain key and from each browser-prefixed key the
+ * build merges for chromium, firefox or edge, is one labeled group; nothing
+ * is cut, and a key the page cannot print (a granting key under another
+ * prefix, or a value that is not a list of strings) means no plan at all.
+ * A prefixed key that grants nothing, such as a browser's theme, is fine.
+ * www runs the same reading in its create-plan.ts, byte for byte.
+ */
+export function planGrants(manifest: Record<string, unknown>): PlanGrant[] | null {
+  for (const key of Object.keys(manifest)) {
+    const prefixed = /^([a-z]+):(.+)$/.exec(key);
+
+    if (prefixed && GRANT_KEYS.has(prefixed[2]!) && !PRINTED_SCOPES.has(prefixed[1]!)) return null;
+  }
+
+  const grants: PlanGrant[] = [];
+
+  for (const [scope, scopeName] of GRANT_SCOPES) {
+    for (const [kind, label] of GRANT_KINDS) {
+      const raw = grantValues(kind, manifest[scope ? `${scope}:${kind}` : kind]);
+
+      if (!raw) return null;
+
+      const values = [...new Set(raw.map((item) => item.trim()).filter(Boolean))].sort();
+
+      if (values.length) grants.push({ label: scopeName ? `${scopeName} ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label, values });
+    }
+  }
+
+  return grants;
+}
+
 
 /* @invariant THE PLAN IS WWW'S OWN, BYTE FOR BYTE (ledger 1993). The tree is
  * the git tree sha www's source door answers for the same files, and the
  * digest hashes it with every word the approval page prints about them, as
  * www's create-plan.ts does; a shared vector pins both sides. A digest that
  * differs is refused by the create door, never accepted for other files.
- * No list is cut: every permission and host goes into the digest, and www
+ * No list is cut: every value the page prints goes into the digest, and www
  * refuses at the start a list too long for its page to print.
  */
-export function sourcePlanOf(files: ReadonlyArray<{ path: string; data: Buffer }>): SourcePlan {
+export function sourcePlanOf(files: ReadonlyArray<{ path: string; data: Buffer }>): SourcePlan | null {
   const sorted = [...files].sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
   const tree = createHash("sha1");
 
@@ -61,17 +150,20 @@ export function sourcePlanOf(files: ReadonlyArray<{ path: string; data: Buffer }
     manifest = {};
   }
 
+  const grants = planGrants(manifest);
+
+  if (!grants) return null;
+
   const plan = {
     tree: tree.digest("hex"),
     files: sorted.length,
     name: String(manifest.name ?? "").trim(),
     version: String(manifest.version ?? "").trim(),
-    permissions: textList(manifest.permissions),
-    hostPermissions: textList(manifest.host_permissions),
+    grants,
     paths: sorted.map((file) => file.path).slice(0, PLAN_PATHS),
   };
   const digest = createHash("sha256")
-    .update(JSON.stringify([plan.tree, plan.files, plan.name, plan.version, plan.permissions, plan.hostPermissions, plan.paths]))
+    .update(JSON.stringify([plan.tree, plan.files, plan.name, plan.version, plan.grants.map((grant) => [grant.label, grant.values]), plan.paths]))
     .digest("hex");
 
   return { ...plan, digest };
@@ -126,5 +218,11 @@ export function inlineSourceArchive(input: unknown): InlineSource {
     return { ok: false, message: `files zips to ${zip.length} bytes, over the ${SOURCE_ARCHIVE_MAX_BYTES} byte limit of an uploaded source.` };
   }
 
-  return { ok: true, zip, bytes: zip.length, files: packed.length, plan: sourcePlanOf(packed) };
+  const plan = sourcePlanOf(packed);
+
+  if (!plan) {
+    return { ok: false, message: "files' manifest grants access the approval page cannot print: a permission, host or match list that is not a list of strings, or one under a browser prefix other than chromium, firefox or edge." };
+  }
+
+  return { ok: true, zip, bytes: zip.length, files: packed.length, plan };
 }

@@ -614,7 +614,7 @@ describe("extension_project_create", () => {
   });
 
   it("1993: names the files and the preview link on the one approval start, with www's digest, and answers the call that spends the link", async () => {
-    const manifest = JSON.stringify({ manifest_version: 3, name: "Solar Dark", version: "1.0.0", permissions: ["storage"], host_permissions: ["https://*/*"], theme: { colors: { frame: "#101010" } } });
+    const manifest = JSON.stringify({ manifest_version: 3, name: "Solar Dark", version: "1.0.0", permissions: ["storage"], host_permissions: ["https://*/*"], "chromium:theme": { colors: { frame: "#101010" } }, "firefox:theme": { colors: { frame: "#101010" } }, "chromium:host_permissions": ["<all_urls>"], optional_permissions: ["tabs"], content_scripts: [{ matches: ["https://example.com/*"], js: ["c.js"] }], externally_connectable: { matches: ["https://app.example.com/*"] }, web_accessible_resources: [{ resources: ["a.png"], matches: ["*://*/*"] }] });
     const files = [{ path: "manifest.json", content: manifest }, { path: "images/a.png", content: Buffer.from([137, 80, 78, 71]).toString("base64"), encoding: "base64" }];
     const sentence = "A preview link to this project's preview channel: it opens this first build now, and any later build sent to preview after it. Anyone with the link can open it until no later than December 22, 2026 at 12:25 UTC, and the project stays private.";
     const share = { made: true, approvalId: "apr_shared", channel: "preview", ttlHours: 168, openUntil: "2026-12-22T12:25:00.000Z", sentence };
@@ -625,7 +625,7 @@ describe("extension_project_create", () => {
     const start = JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/device/code"))!.init!.body));
 
     expect(start.then).toEqual({ share: {} });
-    expect(start.source).toEqual({ tree: "b6548e742626874f61d43449283ec06e8921c98e", files: 2, name: "Solar Dark", version: "1.0.0", permissions: ["storage"], hostPermissions: ["https://*/*"], paths: ["images/a.png", "manifest.json"], digest: "19c7431cdabea7d5ec67bda5e521878428fe2afec19a68c25ed89a062fd0b00c" });
+    expect(start.source).toEqual({ tree: "1e210b37235d74e14067b16775090f1eee84f94c", files: 2, name: "Solar Dark", version: "1.0.0", grants: [{ label: "Permissions", values: ["storage"] }, { label: "Host permissions", values: ["https://*/*"] }, { label: "Optional permissions", values: ["tabs"] }, { label: "Content scripts run on", values: ["https://example.com/*"] }, { label: "Externally connectable from", values: ["https://app.example.com/*"] }, { label: "Web accessible resources reachable from", values: ["*://*/*"] }, { label: "Chromium host permissions", values: ["<all_urls>"] }], paths: ["images/a.png", "manifest.json"], digest: "0f4d3d74ec516a0ada6953f6e5cc4fc751856503a2864c5b1fcb88cb12408b64" });
 
     const made = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: { status: 200, body: { ...CREATED.body, share, shareApprovalId: "apr_shared" } } });
     vi.stubGlobal("fetch", made.fn);
@@ -641,8 +641,34 @@ describe("extension_project_create", () => {
     const hosts = [...Array.from({ length: 50 }, (_, i) => `*://a${String(i).padStart(2, "0")}.example.com/*`), "https://*/*"];
     const plan = sourcePlanOf([{ path: "manifest.json", data: Buffer.from(JSON.stringify({ manifest_version: 3, name: "Solar", version: "1.0.0", host_permissions: hosts })) }]);
 
-    expect(plan.hostPermissions).toHaveLength(51);
-    expect(plan.hostPermissions).toContain("https://*/*");
+    expect(plan!.grants).toEqual([{ label: "Host permissions", values: [...hosts].sort() }]);
+  });
+
+  it.each([
+    ["a theme under each browser prefix, which grants nothing", { "chromium:theme": { colors: {} }, "firefox:theme": { colors: {} } }, []],
+    ["a host list under a browser prefix", { "chromium:host_permissions": ["<all_urls>"] }, [{ label: "Chromium host permissions", values: ["<all_urls>"] }]],
+    ["optional permissions", { optional_permissions: ["tabs"] }, [{ label: "Optional permissions", values: ["tabs"] }]],
+    ["optional host permissions", { optional_host_permissions: ["*://*/*"] }, [{ label: "Optional host permissions", values: ["*://*/*"] }]],
+    ["content scripts", { content_scripts: [{ matches: ["https://a.example/*"], js: ["c.js"] }] }, [{ label: "Content scripts run on", values: ["https://a.example/*"] }]],
+    ["externally connectable pages", { externally_connectable: { matches: ["https://b.example/*"] } }, [{ label: "Externally connectable from", values: ["https://b.example/*"] }]],
+    ["web accessible resources", { web_accessible_resources: [{ resources: ["x.png"], matches: ["https://c.example/*"] }] }, [{ label: "Web accessible resources reachable from", values: ["https://c.example/*"] }]],
+  ])("1993: reads %s into the plan as www does", (_name, extra, grants) => {
+    const plan = sourcePlanOf([{ path: "manifest.json", data: Buffer.from(JSON.stringify({ manifest_version: 3, name: "Solar", version: "1.0.0", ...extra })) }]);
+
+    expect(plan!.grants).toEqual(grants);
+  });
+
+  it("1993: refuses files whose manifest grants access the page cannot print, before anything is sent", async () => {
+    const fn = vi.fn();
+    vi.stubGlobal("fetch", fn);
+
+    for (const extra of [{ "safari:permissions": ["tabs"] }, { permissions: ["tabs", 7] }, { content_scripts: [{ matches: "<all_urls>" }] }]) {
+      const files = [{ path: "manifest.json", content: JSON.stringify({ manifest_version: 3, name: "Solar", version: "1.0.0", ...extra }) }];
+
+      expect(JSON.parse(await handler({ project: "acme/ghost-app", files })).error.code).toBe("E_BAD_REQUEST");
+    }
+
+    expect(fn).not.toHaveBeenCalled();
   });
 
   it("creates from a template with no upload and no repository, leaving the description to the template, and refuses a template beside another source", async () => {
