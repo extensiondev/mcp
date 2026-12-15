@@ -62,7 +62,7 @@ function round2(value: number): number {
   return Math.floor(value * 100) / 100;
 }
 
-function passingText(text: RgbaColor, background: RgbaColor): RgbaColor {
+export function passingText(text: RgbaColor, background: RgbaColor): RgbaColor {
   const blended = blendForMinContrast(text, background).color;
 
   if (contrastRatio(blended, background) >= MINIMUM_READABLE_CONTRAST_RATIO) return blended;

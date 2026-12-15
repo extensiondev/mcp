@@ -22,6 +22,7 @@ import {
   isValidChromeVersion,
 } from "../lib/vendor/chrome-theme/chrome-theme-validate";
 import { engineManifestView } from "../lib/engine-manifest-view";
+import { CONVERTED_AT_BUILD, chromeBuildColors, firefoxOnlyAnswer, themeBrowserPlan, unconvertedColorLines, withFirefoxAnswer } from "../lib/firefox-theme-verify";
 import { readManifestFile } from "../lib/manifest-path";
 import { mergeSentBackTheme, readThemeEditorLink, readThemeSendBack, type SentBackFile } from "../lib/theme-editor-link";
 
@@ -32,36 +33,16 @@ const SEND_BACK_CODES = { "bad-request": "E_BAD_REQUEST", "not-found": "E_PLATFO
 export const schema = {
   name: "extension_theme_verify",
   description:
-    "Verify a Chrome theme manifest, not an extension's. Answers the colors Chrome paints, the keys it drops, the colors a live Chromium session applied and what a person checks; extension_manifest_validate covers extension manifests.",
+    "Verify a Chrome or Firefox theme manifest. Answers the colors the browser paints, the keys it drops, colors a live session applied and what a person checks; extension_manifest_validate covers extension manifests.",
   inputSchema: {
     type: "object" as const,
     properties: {
-      manifest: {
-        type: "object",
-        description:
-          "Theme manifest object; or manifestPath.",
-      },
-      manifestPath: {
-        type: "string",
-        description:
-          "Path to a theme manifest.json.",
-      },
-      themeEditorUrl: {
-        type: "string",
-        description:
-          "share.themeEditorUrl from extension_preview_web share:true; the check left for a person then names it.",
-      },
-      sendBack: {
-        type: "string",
-        description:
-          "The theme editor's send-back link (source=themes) or gen_ id: verifies the theme merged into manifest (pass manifest too, to keep its name and version) and answers the files to write.",
-      },
-      takeIcons: {
-        type: "boolean",
-        default: false,
-        description:
-          "sendBack: true takes the theme's icons over the project's; ask the person first.",
-      },
+      manifest: { type: "object", description: "Theme manifest object; or manifestPath." },
+      manifestPath: { type: "string", description: "Path to a theme manifest.json." },
+      browser: { type: "string", enum: ["chrome", "firefox"], description: "Default: from the manifest." },
+      themeEditorUrl: { type: "string", description: "share.themeEditorUrl from extension_preview_web share:true; named in the check left for a person." },
+      sendBack: { type: "string", description: "Theme editor send-back link or gen_ id: verifies it merged into manifest (pass it to keep name, version); answers files to write." },
+      takeIcons: { type: "boolean", default: false, description: "Takes the sent-back theme's icons; ask the person first." },
     },
     required: [],
   },
@@ -110,6 +91,7 @@ function coerceInput(raw: unknown): {
   source: Record<string, unknown>;
   manifest: Record<string, unknown>;
   theme: ChromeThemeManifestTheme | null;
+  built: Record<string, readonly number[]>;
 } {
   if (!raw || typeof raw !== "object") {
     throw new Error(
@@ -128,7 +110,7 @@ function coerceInput(raw: unknown): {
         ? (manifest as unknown as ChromeThemeManifestTheme)
         : null;
 
-  return { source, manifest, theme: themeBlock };
+  return { source, manifest, ...chromeBuildColors(themeBlock) };
 }
 
 export async function handler(args: {
@@ -137,6 +119,7 @@ export async function handler(args: {
   themeEditorUrl?: string;
   sendBack?: string;
   takeIcons?: boolean;
+  browser?: string;
 }): Promise<string> {
   let raw: unknown;
   const editor = readThemeEditorLink(args.themeEditorUrl);
@@ -239,6 +222,10 @@ export async function handler(args: {
     });
   }
 
+  const plan = themeBrowserPlan(coerced.source, args.browser);
+
+  if (!plan.chrome) return envelope(await firefoxOnlyAnswer(plan, (colors) => readAppliedColors(coerced.theme ?? {}, args.manifestPath, sendBack !== null, colors), sendBack ? { sendBack } : {}));
+
   const manifest = coerced.manifest;
 
   if (coerced.theme === null) {
@@ -288,6 +275,7 @@ export async function handler(args: {
   const refusals = chromeThemeRefusals(theme);
   const refused = new Set([...refusals.colors, ...refusals.tints, ...refusals.images].map(({ slot }) => slot));
 
+  grammarErrors.push(...unconvertedColorLines(declaredColors));
   grammarErrors.push(...chromeThemeRefusalLines(theme));
 
   const ignoredKeys = chromeThemeIgnoredKeys(theme);
@@ -383,7 +371,7 @@ export async function handler(args: {
     },
   ];
 
-  return envelope({
+  const chromeAnswer = {
     ...okOrRefusal(verdict !== "invalid", () => ({
       code: "E_BAD_MANIFEST",
       message: `The theme manifest is not one Chrome loads: ${grammarErrors.join("; ")}.`,
@@ -421,6 +409,7 @@ export async function handler(args: {
             images: Object.keys(declaredImages),
             properties: Object.keys(declaredProps),
           },
+          ...(Object.keys(coerced.built).length ? { convertedAtBuild: { detail: CONVERTED_AT_BUILD, colors: coerced.built } } : {}),
         },
         chromePaints: {
           resolver: {
@@ -447,5 +436,7 @@ export async function handler(args: {
       attended,
       ...(sendBack ? { sendBack } : {}),
     },
-  });
+  };
+
+  return envelope(withFirefoxAnswer(chromeAnswer, plan));
 }

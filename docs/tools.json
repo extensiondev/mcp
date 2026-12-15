@@ -3374,7 +3374,7 @@
       "name": "extension_theme_verify",
       "tier": "see",
       "group": "extras",
-      "description": "Verify a Chrome theme manifest, not an extension's. Answers the colors Chrome paints, the keys it drops, the colors a live Chromium session applied and what a person checks; extension_manifest_validate covers extension manifests.",
+      "description": "Verify a Chrome or Firefox theme manifest. Answers the colors the browser paints, the keys it drops, colors a live session applied and what a person checks; extension_manifest_validate covers extension manifests.",
       "gate": "the server started with extras in --features, as in --features=local,platform,extras",
       "samplePrompt": "Does this theme manifest paint the colors it declares?",
       "readOnly": true,
@@ -3396,23 +3396,29 @@
           "description": "Path to a theme manifest.json."
         },
         {
+          "name": "browser",
+          "type": "\"chrome\" | \"firefox\"",
+          "required": false,
+          "description": "Default: from the manifest."
+        },
+        {
           "name": "themeEditorUrl",
           "type": "string",
           "required": false,
-          "description": "share.themeEditorUrl from extension_preview_web share:true; the check left for a person then names it."
+          "description": "share.themeEditorUrl from extension_preview_web share:true; named in the check left for a person."
         },
         {
           "name": "sendBack",
           "type": "string",
           "required": false,
-          "description": "The theme editor's send-back link (source=themes) or gen_ id: verifies the theme merged into manifest (pass manifest too, to keep its name and version) and answers the files to write."
+          "description": "Theme editor send-back link or gen_ id: verifies it merged into manifest (pass it to keep name, version); answers files to write."
         },
         {
           "name": "takeIcons",
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "sendBack: true takes the theme's icons over the project's; ask the person first."
+          "description": "Takes the sent-back theme's icons; ask the person first."
         }
       ]
     },

@@ -200,16 +200,14 @@ describe("leg [4] D4 acceptance gap: keys Chrome silently discards", () => {
 describe("924: a value Chromium refuses fails the theme, it is not a key Chromium drops", () => {
   const HEX = { frame: "#1b263b", toolbar: "#415a77" };
 
-  it("answers invalid for hex colors, with the array to write, and lists none of them as discarded", async () => {
-    const r = await verify({ manifest: { ...CLEAN, theme: { colors: HEX } } });
+  it("1998: reads a shared theme's hex colors as the Extension.js build writes them for Chromium, and answers invalid for a string the build cannot convert, with the array to write", async () => {
+    const brand = { ...CLEAN, theme: { colors: { frame: "#0f172a", toolbar: "#1e293b", toolbar_text: "#475569", tab_text: "#f8fafc", ntp_background: "#0f172a", ntp_text: "#f8fafc" } } };
+    const [r, refused] = await Promise.all([verify({ manifest: brand, browser: "chrome" }), verify({ manifest: { ...CLEAN, theme: { colors: { frame: "#1b263b80", toolbar: [65, 90, 119] } } }, browser: "chrome" })]);
 
-    expect(r.ok).toBe(false);
-    expect(r.status).toBe("invalid");
-    expect(r.error.code).toBe("E_BAD_MANIFEST");
-    expect(r.error.message).toContain('Chromium refuses to load this theme ("Invalid value for theme colors - colors must be integers")');
-    expect(r.error.message).toContain("theme.colors.frame as [27, 38, 59] and theme.colors.toolbar as [65, 90, 119]");
-    expect(r.value.legs.chromeAccepts.discarded).toEqual([]);
-    expect(r.value.summary.errors).toBe(1);
+    expect([r.ok, r.status, r.value.legs.manifestSays.convertedAtBuild.detail.startsWith("Hex converted at build, as Extension.js does"), r.value.legs.manifestSays.convertedAtBuild.colors.frame, JSON.stringify(r).includes("refuses to load"), r.value.legs.chromePaints.contrast.pairs[0]]).toEqual([true, "low-contrast", true, [15, 23, 42], false, { part: "toolbar text on the toolbar", key: "toolbar_text", source: "set", text: "#475569", background: "#1e293b", ratio: 1.93, suggest: [134, 144, 157] }]);
+    expect([refused.ok, refused.status, refused.error.code, refused.value.legs.chromeAccepts.discarded, refused.value.summary.errors]).toEqual([false, "invalid", "E_BAD_MANIFEST", [], 2]);
+    expect(refused.error.message).toContain('theme.colors.frame "#1b263b80" is not a color the Extension.js build converts for Chromium (#rgb, #rrggbb, rgb(r, g, b) or a CSS color name), so the build stops on it and Chrome loads no other string; Chromium refuses to load this theme ("Invalid value for theme colors - colors must be integers")');
+    expect(refused.error.message).toContain("theme.colors.frame as [27, 38, 59, 0.5]");
   });
 
   it("answers invalid for a tint that is not three numbers", async () => {
@@ -220,13 +218,15 @@ describe("924: a value Chromium refuses fails the theme, it is not a key Chromiu
     expect(r.value.legs.chromeAccepts.discarded).toEqual([]);
   });
 
-  it("reads the theme Chromium gets from an Extension.js manifest: chromium:theme, not firefox:theme", async () => {
-    const { theme: _omit, ...bare } = CLEAN;
-    const r = await verify({ manifest: { ...bare, "chromium:theme": CLEAN.theme, "firefox:theme": { colors: HEX } } });
+  it("1998: answers a valid Firefox theme valid with the contrast of the pairs Firefox paints, refuses a color Firefox cannot read in Firefox's words, and picks Firefox for firefox:theme, Firefox keys and CSS strings", async () => {
+    const FIREFOX = { manifest_version: 2, name: "t", version: "1", theme: { colors: { frame: "#000000", tab_background_text: "#ffffff" } } };
+    const { theme: _omit, ...bare } = FIREFOX;
+    const [shared, low, refused, ...picked] = await Promise.all([FIREFOX, { ...bare, theme: { colors: { frame: "navy", tab_background_text: "rgb(255 255 255)", popup: "hsl(0 0% 100%)", popup_text: "#eee" } } }, { ...FIREFOX, browser: "firefox", theme: { colors: { frame: "notacolor", toolbar: [300, 0, 0] } } }, { ...bare, "firefox:theme": FIREFOX.theme }, { ...bare, "chromium:theme": CLEAN.theme }, { ...bare, "chromium:theme": CLEAN.theme, "firefox:theme": { colors: HEX } }, CLEAN].map(({ browser, ...manifest }: Record<string, unknown>) => verify({ manifest, browser })));
 
-    expect(r.ok).toBe(true);
-    expect(r.status).toBe("headless-clean");
-    expect(r.value.legs.manifestSays.declared.colors).toEqual(["frame", "toolbar"]);
+    expect([shared.ok, shared.status, shared.value.firefox.legs.firefoxPaints.contrast]).toEqual([true, "headless-clean", { minimum: 4.5, pairs: [{ part: "background tab text on the frame", key: "tab_background_text", text: "#ffffff", background: "#000000", ratio: 21 }] }]);
+    expect([low.ok, low.status, low.value.browser, low.value.findings.map((f: { key: string; detail: string }) => `${f.key}: ${f.detail}`)]).toEqual([true, "low-contrast", "firefox", ['colors.popup_text: Panel text on the panels: #eeeeee on #ffffff is 1.16:1, under the 4.5:1 WCAG text minimum. Set colors.popup_text to "#767678" (4.53:1) or another color that reaches 4.5:1.']]);
+    expect([refused.ok, refused.status, refused.error.code, refused.error.message]).toEqual([false, "invalid", "E_BAD_MANIFEST", `The theme manifest is not one Firefox applies: ${[["frame", '"notacolor"'], ["toolbar", "[300,0,0]"]].map(([key, value]) => `theme.colors.${key} ${value} is not a color Firefox reads: write a CSS color string (hex such as "#1a2b3c", rgb(), hsl() or a named color such as "navy") or [r, g, b] with whole numbers 0-255 and an optional alpha 0-1`).join("; ")}.`]);
+    expect(picked.map((r) => [r.value.browser ?? "chrome", Boolean(r.value.firefox), r.status, r.value.legs.manifestSays.declared.colors])).toEqual([["firefox", false, "headless-clean", ["frame", "tab_background_text"]], ["chrome", false, "headless-clean", ["frame", "toolbar"]], ["chrome", true, "headless-clean", ["frame", "toolbar"]], ["chrome", false, "headless-clean", ["frame", "toolbar"]]]);
   });
 });
 

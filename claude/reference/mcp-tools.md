@@ -750,15 +750,16 @@ Browse the template catalog or read a template's files. Answers slugs with surfa
 
 ## extension_theme_verify
 
-Verify a Chrome theme manifest, not an extension's. Answers the colors Chrome paints, the keys it drops, the colors a live Chromium session applied and what a person checks; extension_manifest_validate covers extension manifests.
+Verify a Chrome or Firefox theme manifest. Answers the colors the browser paints, the keys it drops, colors a live session applied and what a person checks; extension_manifest_validate covers extension manifests.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `manifest` | object | no |  | Theme manifest object; or manifestPath. |
 | `manifestPath` | string | no |  | Path to a theme manifest.json. |
-| `themeEditorUrl` | string | no |  | share.themeEditorUrl from extension_preview_web share:true; the check left for a person then names it. |
-| `sendBack` | string | no |  | The theme editor's send-back link (source=themes) or gen_ id: verifies the theme merged into manifest (pass manifest too, to keep its name and version) and answers the files to write. |
-| `takeIcons` | boolean | no | `false` | sendBack: true takes the theme's icons over the project's; ask the person first. |
+| `browser` | "chrome" \| "firefox" | no |  | Default: from the manifest. |
+| `themeEditorUrl` | string | no |  | share.themeEditorUrl from extension_preview_web share:true; named in the check left for a person. |
+| `sendBack` | string | no |  | Theme editor send-back link or gen_ id: verifies it merged into manifest (pass it to keep name, version); answers files to write. |
+| `takeIcons` | boolean | no | `false` | Takes the sent-back theme's icons; ask the person first. |
 
 ## extension_try
 
