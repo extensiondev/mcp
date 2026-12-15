@@ -27,6 +27,7 @@ vi.mock("../lib/templates-cache", () => ({
   listTemplatesWithSource: async (filters?: { surface?: string; query?: string }) => ({
     templates: filters?.query ? [] : ROWS.filter((row) => !filters?.surface || row.surfaces.includes(filters.surface)),
     source: "live",
+    total: ROWS.length,
   }),
 }));
 
@@ -107,6 +108,28 @@ describe("extension_templates_read list emission", () => {
       const only = JSON.parse(await searchTemplates({ surface: "background", surfaceMatch: "only" }));
       expect(only.value.templates.map((t: { slug: string }) => t.slug)).toEqual(["pages"]);
       expect(only.value.count).toBe(1);
+    } finally {
+      ROWS.splice(1);
+    }
+  });
+
+  it("a filtered list names the catalog total and the filter it applied, and an unfiltered list carries neither", async () => {
+    ROWS.push({ ...ROWS[0]!, slug: "sidebar-react", surfaces: ["sidebar"] }, { ...ROWS[0]!, slug: "action-react", surfaces: ["action"] });
+
+    try {
+      const filtered = JSON.parse(await searchTemplates({ surface: "sidebar" }));
+
+      expect(filtered.value.count).toBe(1);
+      expect(filtered.value.catalogTotal).toBe(3);
+      expect(filtered.value.filter).toEqual({ surface: "sidebar" });
+      expect(filtered.hint).toMatch(/^1 of 3 templates in the catalog have the sidebar surface\./);
+
+      const whole = JSON.parse(await searchTemplates({}));
+
+      expect(whole.value.count).toBe(3);
+      expect(whole.value.catalogTotal).toBeUndefined();
+      expect(whole.value.filter).toBeUndefined();
+      expect(whole.hint).toBeUndefined();
     } finally {
       ROWS.splice(1);
     }

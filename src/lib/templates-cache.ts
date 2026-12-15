@@ -157,12 +157,13 @@ export interface TemplateFilters {
 
 export async function listTemplatesWithSource(
   filters?: TemplateFilters,
-): Promise<{ templates: TemplateMeta[]; source: TemplatesSource; note?: string }> {
+): Promise<{ templates: TemplateMeta[]; source: TemplatesSource; total: number; note?: string }> {
   const read = await fetchTemplatesMetaWithSource();
 
   return {
     templates: applyTemplateFilters(read.meta.templates, filters),
     source: read.source,
+    total: read.meta.templates.length,
     ...(read.note ? { note: read.note } : {}),
   };
 }

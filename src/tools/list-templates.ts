@@ -34,6 +34,37 @@ function overrideHint(query: string, nearest: Array<{ slug: string }>): string {
   return `No template matches "${query}". The nearest is ${nearest[0]!.slug} (value.nearest): a newtab template, and the History and Bookmarks overrides use the same manifest key. Create from it, then rename chrome_url_overrides.newtab to history or bookmarks under the chromium: prefix, since only Chromium browsers override those two pages.`;
 }
 
+interface AppliedFilter {
+  surface?: string;
+  surfaceMatch?: string;
+  framework?: string;
+  tags?: string[];
+  featured?: true;
+  query?: string;
+}
+
+function appliedFilter(args: { surface?: string; surfaceMatch?: string; framework?: string; tags?: string[]; featured?: boolean }, query: string): AppliedFilter {
+  return {
+    ...(args.surface ? { surface: args.surface, ...(args.surfaceMatch ? { surfaceMatch: args.surfaceMatch } : {}) } : {}),
+    ...(args.framework !== undefined ? { framework: args.framework } : {}),
+    ...(args.tags?.length ? { tags: args.tags } : {}),
+    ...(args.featured ? { featured: true as const } : {}),
+    ...(query ? { query } : {}),
+  };
+}
+
+function filterLine(count: number, total: number, filter: AppliedFilter): string {
+  const parts = [
+    ...(filter.surface ? [`have ${filter.surfaceMatch === "only" ? "only " : ""}the ${filter.surface} surface`] : []),
+    ...(filter.framework !== undefined ? [filter.framework ? `use ${filter.framework}` : "use no UI framework"] : []),
+    ...(filter.tags ? [`carry the tag ${filter.tags.join(" or ")}`] : []),
+    ...(filter.featured ? ["are featured"] : []),
+    ...(filter.query ? [`match "${filter.query}"`] : []),
+  ];
+
+  return `${count} of ${total} templates in the catalog ${parts.join(" and ")}. value.filter names the filter; extension_templates_read without it lists all ${total}.`;
+}
+
 export async function searchTemplates(args: {
   surface?: string;
   surfaceMatch?: string;
@@ -51,6 +82,9 @@ export async function searchTemplates(args: {
       ? read.templates.filter((t) => t.surfaces.length === 1 && t.surfaces[0] === args.surface)
       : read.templates;
   const query = String(args.query ?? "").trim();
+  const filter = appliedFilter(args, query);
+  const filtered = Object.keys(filter).length > 0;
+  const scope = filtered ? { catalogTotal: read.total, filter } : {};
   const overrideAsk = templates.length === 0 && OVERRIDE_PAGE_ASK.test(query) ? await nearestOverrideTemplates(args.framework) : null;
   const include = Array.isArray(args.include) ? args.include : [];
   const withUrls = include.includes("urls");
@@ -68,7 +102,7 @@ export async function searchTemplates(args: {
 
   const offset = Math.min(Math.max(0, Math.floor(Number(args.offset) || 0)), results.length);
   const page: typeof results = [];
-  let size = JSON.stringify({ count: results.length, offset, source, default: DEFAULT_TEMPLATE, nextOffset: results.length, templates: [] }).length;
+  let size = JSON.stringify({ count: results.length, ...scope, offset, source, default: DEFAULT_TEMPLATE, nextOffset: results.length, templates: [] }).length;
 
   for (const row of results.slice(offset)) {
     const rowSize = JSON.stringify(row).length + 1;
@@ -87,6 +121,7 @@ export async function searchTemplates(args: {
     status: source === "live" || source === "cache" ? "listed" : "listed-from-fallback",
     value: {
       count: results.length,
+      ...scope,
       ...(offset > 0 || cut ? { offset } : {}),
       source,
       default: DEFAULT_TEMPLATE,
@@ -95,11 +130,12 @@ export async function searchTemplates(args: {
       ...(overrideAsk?.length ? { nearest: overrideAsk } : {}),
     },
     warnings: note ? [note] : [],
+    ...(filtered && results.length > 0 && !cut ? { hint: filterLine(results.length, read.total, filter) } : {}),
     ...(results.length === 0 && query ? { hint: overrideAsk?.length ? overrideHint(query, overrideAsk) : noMatchHint(query) } : {}),
     ...(cut
       ? {
           truncated: true,
-          hint: `${page.length} of ${results.length} templates fit in one answer (rows ${offset + 1} to ${nextOffset}). Call extension_templates_read again with the same arguments and offset: ${nextOffset} for the rest, or narrow with query, surface, framework or fewer include fields.`,
+          hint: `${filtered ? `${filterLine(results.length, read.total, filter)} ` : ""}${page.length} of ${results.length} templates fit in one answer (rows ${offset + 1} to ${nextOffset}). Call extension_templates_read again with the same arguments and offset: ${nextOffset} for the rest, or narrow with query, surface, framework or fewer include fields.`,
         }
       : {}),
   });
