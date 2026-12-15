@@ -674,7 +674,7 @@ describe("extension_project_create", () => {
     ];
 
     for (const tree of cases) {
-      const files = Object.entries(tree).map(([path, content]) => ({ path, content }));
+      const files = Object.entries(tree).map(([file, content]) => ({ path: file, content }));
       const { fn, calls } = createFetch({ token: [{ status: 400, body: { error: "authorization_pending" } }] });
       vi.stubGlobal("fetch", fn);
 

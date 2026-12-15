@@ -285,6 +285,9 @@ type CreateSource =
 
 const TEMPLATE_SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
+const SHARE_NEEDS_ITS_OWN_APPROVAL =
+  "No preview link rode this approval: one approval covers a link only for a project whose files are the extension itself, with no build code or package files, and this one is not. Once the first build succeeds, ask for the link with its own approval: extension_publish with channel 'preview' answers the approval page to open.";
+
 /* @invariant A LINK THE CREATE PAGE APPROVED IS MADE BY ITS OWN CALL, ONCE
  * THE FIRST BUILD SUCCEEDS. The answer carries the approval id the platform
  * recorded and the one call that spends it, with the lifetime the page
@@ -321,9 +324,6 @@ function createPlanOf(source: CreateSource | null, shareLink: boolean): { plan?:
 
   return { plan: { source: { ...source.plan }, ...(shareLink ? { then: { share: {} } } : {}) } };
 }
-
-const SHARE_NEEDS_ITS_OWN_APPROVAL =
-  "No preview link rode this approval: one approval covers a link only for a project whose files are the extension itself, with no build code or package files, and this one is not. Once the first build succeeds, ask for the link with its own approval: extension_publish with channel 'preview' answers the approval page to open.";
 
 function linkUnplanned(source: CreateSource, shareLink: boolean): boolean {
   return shareLink && !(source.kind === "upload" && source.plan);

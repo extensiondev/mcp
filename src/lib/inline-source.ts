@@ -152,12 +152,14 @@ const scopedLabel = (scope: string, label: string) => (scope ? `${SCOPE_NAMES[sc
  */
 export function planGrants(manifest: Record<string, unknown>): PlanGrant[] | null {
   const groups = new Map<string, Set<string>>();
+
   const add = (scope: string, label: string, value: string) => {
     const text = value.trim();
     const name = scopedLabel(scope, label);
 
     if (!text) return;
     if (!groups.has(name)) groups.set(name, new Set());
+
     groups.get(name)!.add(text);
   };
 
