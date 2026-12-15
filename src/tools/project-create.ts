@@ -885,6 +885,9 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
   if (!poll.ok && poll.reason === "expired") {
     await kernelHook("approvalState")().forgetPendingCreate(apiBase, project);
     forgetCodeExpiry(deviceCode);
+    const found = await local.findProjectByStoredLogin({ apiBase, project, command: COMMAND });
+
+    if (found) return createdByRead(found, source, apiBase, local, "the code this call was sent was already spent by its approval");
 
     return startFlow(true);
   }
@@ -1872,7 +1875,7 @@ function uploadFailed(
   });
 }
 
-function createdByRead(found: ProjectFoundByRead, source: CreateSource, apiBase: string, local: ProjectCreateLocal): string {
+function createdByRead(found: ProjectFoundByRead, source: CreateSource, apiBase: string, local: ProjectCreateLocal, said = "the platform still answers this grant's request as creating"): string {
   const ref = `${found.workspaceSlug}/${found.projectSlug}`;
   local.rememberCreatedProject(apiBase, ref);
   const consoleUrl = consoleProjectUrl({ workspace: found.workspaceSlug, project: found.projectSlug }, "", apiBase);
@@ -1900,7 +1903,7 @@ function createdByRead(found: ProjectFoundByRead, source: CreateSource, apiBase:
         `extension_release_read (include: ['releases'], project: '${ref}') until a build is listed, then extension_publish`,
       ],
     },
-    hint: `Project ${ref} exists: the platform still answers this grant's request as creating, but a read with the stored login for ${found.readWith} finds the project, so the create landed and nothing was sent again. No token came with that read, so one more approval is needed: extension_auth_login (action: login, project: '${ref}') to mint the project token. The provisioning grant is no longer kept on this machine. ${madeSentence(links)}`,
+    hint: `Project ${ref} exists: ${said}, but a read with the stored login for ${found.readWith} finds the project, so the create landed and nothing was sent again. No token came with that read, so one more approval is needed: extension_auth_login (action: login, project: '${ref}') to mint the project token. The provisioning grant is no longer kept on this machine. ${madeSentence(links)}`,
     warnings: [`The platform did not say whether a first build was dispatched for ${ref}; its Builds page in the console shows it.`],
   });
 }

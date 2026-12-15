@@ -1113,6 +1113,19 @@ describe("extension_project_create", () => {
     expect(pendingCreate(API, "acme/ghost-app")?.userCode).toBe("WXYZ-9876");
   });
 
+  it("answers created with no new code when the code it resumes was spent and the project reads as existing", async () => {
+    const { writeCredentials } = await import("../lib/credentials");
+    writeCredentials({ version: 1, token: "ghost.sig", workspaceSlug: "acme", projectSlug: "ghost-app", expiresAt: FUTURE + 3600, api: API });
+    const { fn, calls } = createFetch({ token: [{ status: 400, body: { error: "expired_token", error_description: "This device code was already redeemed." } }] });
+    vi.stubGlobal("fetch", vi.fn(async (url: any, init?: RequestInit) => (String(url).endsWith("/api/cli/whoami") ? jsonResponse({ login: "acme/ghost-app", projectId: "prj_ghost", workspaceSlug: "acme", projectSlug: "ghost-app" }) : fn(url, init))));
+
+    const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
+
+    expect(calls.filter((c) => c.url.endsWith("/api/cli/device/code"))).toEqual([]);
+    expect(out).toMatchObject({ ok: true, status: "created", value: { workspaceSlug: "acme", projectSlug: "ghost-app", projectId: "prj_ghost", confirmedBy: "project-read" } });
+    expect(out.hint).toContain("Project acme/ghost-app exists: the code this call was sent was already spent by its approval");
+  });
+
   it("relays the server's closed-lane message verbatim", async () => {
     const serverSentence =
       "extension.dev is not open to the public yet. Project creation will be available when the platform opens.";
