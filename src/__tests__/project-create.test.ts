@@ -699,6 +699,14 @@ describe("extension_project_create", () => {
       { "manifest.json": JSON.stringify({ ...ok, name: "__MSG_n__", default_locale: "en" }) },
       { "manifest.json": JSON.stringify({ ...ok, name: "__MSG_n__", default_locale: "en" }), "_locales/en/messages.json": JSON.stringify({ other: { message: "x" } }) },
       { "manifest.json": JSON.stringify(ok), "app.ts": "x" },
+      { "manifest.json": JSON.stringify(ok), "babel.config.json": "{}" },
+      { "manifest.json": JSON.stringify(ok), "lib/.x/a.js": "x" },
+      { "manifest.json": JSON.stringify({ ...ok, update_url: "https://u.example/x.xml" }) },
+      { "manifest.json": '{"manifest_version":3,"name":"Solar","version":"1.0.0","host_permissions":["\\u0024EXTENSION_PUBLIC_H"]}' },
+      { "manifest.json": JSON.stringify({ ...ok, name: "__MSG_n__", default_locale: "en" }), "_locales/en/messages.json": JSON.stringify({ n: { message: "Solar $ADMIN$" } }) },
+      { "manifest.json": JSON.stringify({ ...ok, name: "__MSG_a-b__", default_locale: "en" }), "_locales/en/messages.json": JSON.stringify({ n: { message: "Solar" } }) },
+      { "manifest.json": JSON.stringify({ ...ok, "chromium:name": "Other" }) },
+      { "manifest.json": JSON.stringify({ ...ok, applications: { gecko: { update_url: "https://u.example/x.json" } } }) },
     ];
 
     for (const tree of cases) {

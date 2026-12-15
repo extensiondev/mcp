@@ -192,7 +192,7 @@ export function planGrants(manifest: Record<string, unknown>): PlanGrant[] | nul
   );
 }
 
-const BUILD_FILES = new Set(["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lockb", "bun.lock", ".npmrc", "deno.json", "deno.jsonc", "tsconfig.json", "jsconfig.json"]);
+const BUILD_FILES = new Set(["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lockb", "bun.lock", ".npmrc", "deno.json", "deno.jsonc", "tsconfig.json", "jsconfig.json", "extension-js-control.json"]);
 
 const CONFIG_FILE = /\.config\.[cm]?[jt]s$|^\.(?:postcss|babel)rc/;
 
@@ -212,12 +212,15 @@ function allowedPlanFile(path: string): boolean {
   return !segments.some((segment) => segment.startsWith(".")) && !/\.config\./i.test(name) && PLAN_FILE.test(name);
 }
 
+const PREFIXED_IDENTITY = new Set(["name", "version", "default_locale", "key", "update_url"]);
+
 function updatesOrKeys(manifest: Record<string, unknown>): boolean {
   return Object.entries(manifest).some(([key, value]) => {
+    const prefixed = key.includes(":");
     const base = key.slice(key.indexOf(":") + 1);
-    const gecko = base === "browser_specific_settings" && value && typeof value === "object" ? (value as { gecko?: { update_url?: unknown } }).gecko : undefined;
+    const gecko = (base === "browser_specific_settings" || base === "applications") && value && typeof value === "object" ? (value as { gecko?: { update_url?: unknown } }).gecko : undefined;
 
-    return base === "key" || base === "update_url" || (gecko !== undefined && gecko !== null && typeof gecko === "object" && gecko.update_url !== undefined);
+    return base === "key" || base === "update_url" || (prefixed && PREFIXED_IDENTITY.has(base)) || (gecko !== undefined && gecko !== null && typeof gecko === "object" && gecko.update_url !== undefined);
   });
 }
 
@@ -228,8 +231,9 @@ function updatesOrKeys(manifest: Record<string, unknown>): boolean {
  * plan: a package manifest, a lockfile, an npm, deno, TypeScript or
  * extension.config, a postcss, babel or tailwind config, a file outside the
  * allowlist, a second manifest.json, a manifest with no numeric
- * manifest_version, `$EXTENSION_` in the manifest's text, or a `key` or
- * update URL. Such a project still creates, under the plain create approval.
+ * manifest_version, `$EXTENSION_` in the manifest's text or in its parsed
+ * values (a JSON escape cannot hide it), a `key` or update URL, or a
+ * browser-prefixed name, version, default_locale, key or update URL. Such a project still creates, under the plain create approval.
  */
 export function planableFiles(paths: readonly string[], manifest: Record<string, unknown>, manifestText: string): boolean {
   const names = paths.map((path) => path.slice(path.lastIndexOf("/") + 1));
@@ -240,6 +244,7 @@ export function planableFiles(paths: readonly string[], manifest: Record<string,
     paths.every(allowedPlanFile) &&
     typeof manifest.manifest_version === "number" &&
     !manifestText.includes("$EXTENSION_") &&
+    !JSON.stringify(manifest).includes("$EXTENSION_") &&
     !updatesOrKeys(manifest)
   );
 }
@@ -247,7 +252,8 @@ export function planableFiles(paths: readonly string[], manifest: Record<string,
 /* @invariant THE PAGE PRINTS THE NAME A PERSON WILL SEE (ledger 1993, P1).
  * A `__MSG_x__` name is read from the default locale's messages beside the
  * manifest and printed with the key it came from; a missing locale file or
- * message means no plan, never a raw key on the page.
+ * message, a message with a "$" (a placeholder the engine fills) or a key
+ * left unresolved means no plan, never a raw key on the page.
  */
 export function resolvedPlanName(manifest: Record<string, unknown>, readText: (path: string) => string | null, manifestDir: string): { name: string; nameKey: string } | null {
   const raw = String(manifest.name ?? "").trim();
@@ -273,7 +279,7 @@ export function resolvedPlanName(manifest: Record<string, unknown>, readText: (p
   const name = raw.replace(/__MSG_(\w+)__/g, (_whole, key: string) => {
     const found = Object.entries(messages).find(([entry]) => entry.toLowerCase() === key.toLowerCase())?.[1] as { message?: unknown } | undefined;
 
-    if (typeof found?.message !== "string") {
+    if (typeof found?.message !== "string" || found.message.includes("$")) {
       missing = true;
 
       return "";
@@ -282,7 +288,7 @@ export function resolvedPlanName(manifest: Record<string, unknown>, readText: (p
     return found.message;
   });
 
-  return missing ? null : { name: name.trim(), nameKey: raw };
+  return missing || name.includes("__MSG_") ? null : { name: name.trim(), nameKey: raw };
 }
 
 /* @invariant THE PLAN IS WWW'S OWN, BYTE FOR BYTE (ledger 1993). The tree is
