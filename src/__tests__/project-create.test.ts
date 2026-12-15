@@ -14,6 +14,7 @@ import { installLocalKernelHooks } from "../lib/local-kernel-hooks";
 import { pendingCreate } from "../lib/pending-creates";
 import { actionFingerprint } from "../lib/approval-gate";
 import { collectSourceFiles } from "../lib/source-archive";
+import { sourcePlanOf } from "../lib/inline-source";
 import { attachTrack } from "../lib/track-url";
 import { readZipEntry, readZipEntryNames } from "../lib/zip-entries";
 import { projectLimitAnswer, workspaceFullAtApprovalAnswer, workspacePlanAnswer } from "./fixtures/platform-answers";
@@ -615,7 +616,8 @@ describe("extension_project_create", () => {
   it("1993: names the files and the preview link on the one approval start, with www's digest, and answers the call that spends the link", async () => {
     const manifest = JSON.stringify({ manifest_version: 3, name: "Solar Dark", version: "1.0.0", permissions: ["storage"], host_permissions: ["https://*/*"], theme: { colors: { frame: "#101010" } } });
     const files = [{ path: "manifest.json", content: manifest }, { path: "images/a.png", content: Buffer.from([137, 80, 78, 71]).toString("base64"), encoding: "base64" }];
-    const share = { made: true, approvalId: "apr_shared", channel: "preview", ttlHours: 168, openUntil: "2026-12-22T12:25:00.000Z" };
+    const sentence = "A preview link to this project's preview channel: it opens this first build now, and any later build sent to preview after it. Anyone with the link can open it until no later than December 22, 2026 at 12:25 UTC, and the project stays private.";
+    const share = { made: true, approvalId: "apr_shared", channel: "preview", ttlHours: 168, openUntil: "2026-12-22T12:25:00.000Z", sentence };
     const { fn, calls } = createFetch({ token: [{ status: 400, body: { error: "authorization_pending" } }], source: UPLOADED, create: { status: 200, body: { ...CREATED.body, share, shareApprovalId: "apr_shared" } } });
     vi.stubGlobal("fetch", fn);
 
@@ -631,8 +633,16 @@ describe("extension_project_create", () => {
 
     expect(out.value.share).toEqual(share);
     expect(out.value.nextSteps).toContain("extension_publish (project: 'acme/ghost-app', channel: 'preview', ttlHours: 168, approvalId: 'apr_shared') once the first build succeeds");
-    expect(out.hint).toContain("Anyone with the link can open the preview until 2026-12-22T12:25:00.000Z at the latest, and the project stays private.");
+    expect(out.hint).toContain(`The same approval covered this: ${sentence}`);
     expect(JSON.parse(await handler({ project: "acme/ghost-app", template: "javascript", shareLink: true, newWorkspace: true })).error.code).toBe("E_BAD_REQUEST");
+  });
+
+  it("1993: carries every host a manifest declares into the plan, never cut to fit a page", () => {
+    const hosts = [...Array.from({ length: 50 }, (_, i) => `*://a${String(i).padStart(2, "0")}.example.com/*`), "https://*/*"];
+    const plan = sourcePlanOf([{ path: "manifest.json", data: Buffer.from(JSON.stringify({ manifest_version: 3, name: "Solar", version: "1.0.0", host_permissions: hosts })) }]);
+
+    expect(plan.hostPermissions).toHaveLength(51);
+    expect(plan.hostPermissions).toContain("https://*/*");
   });
 
   it("creates from a template with no upload and no repository, leaving the description to the template, and refuses a template beside another source", async () => {

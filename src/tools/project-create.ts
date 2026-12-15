@@ -304,7 +304,7 @@ function sharedOnCreate(data: Record<string, unknown>, ref: string): { value: Re
   return {
     value: { share },
     step,
-    sentence: ` The same approval covered a preview link: ${step}. Anyone with the link can open the preview until ${String(share.openUntil)} at the latest, and the project stays private.`,
+    sentence: ` The same approval covered this: ${typeof share.sentence === "string" ? share.sentence : `A preview link to this project's ${String(share.channel)} channel, open until no later than ${String(share.openUntil)}.`} To make it: ${step}.`,
   };
 }
 

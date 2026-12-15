@@ -28,17 +28,13 @@ export interface SourcePlan {
 export type InlineSource = { ok: true; zip: Buffer; bytes: number; files: number; plan: SourcePlan } | { ok: false; message: string };
 
 const PLAN_PATHS = 20;
-const PLAN_LIST = 50;
-const PLAN_TEXT = 200;
 
 const sha1 = (text: string | Buffer) => createHash("sha1").update(text).digest("hex");
 
 function textList(value: unknown): string[] {
   const items = Array.isArray(value) ? value : [];
 
-  return [...new Set(items.filter((item): item is string => typeof item === "string").map((item) => item.trim().slice(0, PLAN_TEXT)).filter(Boolean))]
-    .sort()
-    .slice(0, PLAN_LIST);
+  return [...new Set(items.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean))].sort();
 }
 
 /* @invariant THE PLAN IS WWW'S OWN, BYTE FOR BYTE (ledger 1993). The tree is
@@ -46,6 +42,8 @@ function textList(value: unknown): string[] {
  * digest hashes it with every word the approval page prints about them, as
  * www's create-plan.ts does; a shared vector pins both sides. A digest that
  * differs is refused by the create door, never accepted for other files.
+ * No list is cut: every permission and host goes into the digest, and www
+ * refuses at the start a list too long for its page to print.
  */
 export function sourcePlanOf(files: ReadonlyArray<{ path: string; data: Buffer }>): SourcePlan {
   const sorted = [...files].sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
@@ -66,8 +64,8 @@ export function sourcePlanOf(files: ReadonlyArray<{ path: string; data: Buffer }
   const plan = {
     tree: tree.digest("hex"),
     files: sorted.length,
-    name: String(manifest.name ?? "").trim().slice(0, PLAN_TEXT),
-    version: String(manifest.version ?? "").trim().slice(0, PLAN_TEXT),
+    name: String(manifest.name ?? "").trim(),
+    version: String(manifest.version ?? "").trim(),
     permissions: textList(manifest.permissions),
     hostPermissions: textList(manifest.host_permissions),
     paths: sorted.map((file) => file.path).slice(0, PLAN_PATHS),
