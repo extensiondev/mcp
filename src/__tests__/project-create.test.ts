@@ -578,6 +578,40 @@ describe("extension_project_create", () => {
     expect(fn.mock.calls.some(([url]) => String(url).endsWith("/api/cli/projects/source"))).toBe(false);
   });
 
+  it("1993: starts a project as the files sent, uploading only them with no template, and refuses files beside another source or with no manifest before any network call", async () => {
+    const { fn, calls } = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: CREATED });
+    vi.stubGlobal("fetch", fn);
+    const manifest = JSON.stringify({ manifest_version: 3, name: "Solar Dark", version: "1.0.0", theme: { colors: { frame: "#101010" } } });
+    const files = [{ path: "manifest.json", content: manifest }, { path: "images/a.png", content: Buffer.from([137, 80, 78, 71]).toString("base64"), encoding: "base64" }];
+
+    const out = JSON.parse(await handler({ project: "acme/ghost-app", files, deviceCode: "dev-code" }));
+
+    const zipFile = path.join(tmp, "inline.zip");
+    fs.writeFileSync(zipFile, Buffer.from(calls.find((c) => c.url.endsWith("/api/cli/projects/source"))!.init!.body as Uint8Array));
+    const body = JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/projects/create"))!.init!.body));
+
+    expect(readZipEntryNames(zipFile).names.sort()).toEqual(["images/a.png", "manifest.json"]);
+    expect(body.source).toMatchObject({ uploadId: "upl_1" });
+    expect(body.template).toBeUndefined();
+    expect(out).toMatchObject({ ok: true, status: "created", value: { source: "upload" } });
+    expect(out.value.projectPath).toBeUndefined();
+    expect(out.hint).toContain("created from the upload of the files sent");
+
+    fn.mockClear();
+
+    for (const refused of [
+      { files, template: "javascript" },
+      { files, rootDirectory: "src" },
+      { files: [{ path: "README.md", content: "x" }] },
+      { files: [{ path: "../manifest.json", content: manifest }] },
+      { files: [] },
+    ]) {
+      expect(JSON.parse(await handler({ project: "acme/ghost-app", ...refused })).error.code).toBe("E_BAD_REQUEST");
+    }
+
+    expect(fn).not.toHaveBeenCalled();
+  });
+
   it("creates from a template with no upload and no repository, leaving the description to the template, and refuses a template beside another source", async () => {
     const { fn, calls } = createFetch({ token: [{ status: 200, body: grantBody }], create: CREATED });
     vi.stubGlobal("fetch", fn);

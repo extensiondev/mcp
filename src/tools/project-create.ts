@@ -39,6 +39,7 @@ import {
   type SourceUploadOutcome,
 } from "../lib/project-source-upload";
 import { formatBytes } from "../lib/format-bytes";
+import { inlineSourceArchive } from "../lib/inline-source";
 import { PROJECT_LIMIT_CODE, projectLimitCounts, projectLimitRefusal, type ProjectRoom } from "../lib/project-room";
 import { SOURCE_SKIPPED_EXTENSIONS, SOURCE_SKIPPED_FOLDERS } from "../lib/source-archive-words";
 import { consoleBase, consoleProjectUrl } from "../lib/registry";
@@ -130,7 +131,7 @@ export const schema = {
       },
       template: {
         type: "string",
-        description: "A slug extension_templates_read lists, such as 'javascript', copied into the new project on extension.dev with no GitHub repository. Instead of repo.",
+        description: "A slug extension_templates_read lists, such as 'javascript', copied into the project with no GitHub repository.",
       },
       projectPath: {
         type: "string",
@@ -142,7 +143,7 @@ export const schema = {
       },
       rootDirectory: {
         type: "string",
-        description: "Folder inside repo or projectPath to build, e.g. 'packages/extension' of a workspace.",
+        description: "Folder inside repo or projectPath to build, e.g. 'packages/extension'.",
       },
       workspaceRoot: {
         type: "string",
@@ -158,7 +159,7 @@ export const schema = {
       },
       displayName: {
         type: "string",
-        description: "Human name, only when the person named the project; omitted, the first build's manifest name. Rename later with extension_workspace_configure configure-project.",
+        description: "Human name, only when the person named it; omitted, the manifest name. Rename later with extension_workspace_configure configure-project.",
       },
       description: {
         type: "string",
@@ -166,7 +167,7 @@ export const schema = {
       },
       installCommand: {
         type: "string",
-        description: "Install command; omitted, read from the project.",
+        description: "Omitted, read from the project.",
       },
       buildCommand: {
         type: "string",
@@ -187,10 +188,15 @@ export const schema = {
         type: "object",
         description: "Per-browser outputDirectory overrides.",
       },
+      files: {
+        type: "array",
+        items: { type: "object" },
+        description: "Instead of a source: its [{path, content, encoding}].",
+      },
       projects: {
         type: "array",
         items: { type: "object" },
-        description: `Instead of project and its source: 1 to ${DEFAULT_CREATE_PROJECTS_PER_APPROVAL} (max ${MAX_BATCH_PROJECTS}) { project, repo (and rootDirectory, workspaceRoot, ref) or projectPath } of one workspace, up to ${DEFAULT_CREATE_PROJECTS_PER_APPROVAL} per approval and at most ${PLATFORM_CREATES_PER_HOUR} per hour, never split silently.`,
+        description: `Instead of project and its source: 1 to ${DEFAULT_CREATE_PROJECTS_PER_APPROVAL} (max ${MAX_BATCH_PROJECTS}) { project, repo (and rootDirectory, workspaceRoot, ref) or projectPath } of one workspace, up to ${DEFAULT_CREATE_PROJECTS_PER_APPROVAL} per approval, at most ${PLATFORM_CREATES_PER_HOUR} per hour, never split silently.`,
       },
       deviceCode: {
         type: "string",
@@ -213,11 +219,11 @@ export const schema = {
       },
       newWorkspace: {
         type: "boolean",
-        description: "The workspace in project is new: one approval creates it, owned by the approver, with the project.",
+        description: "The workspace in project is new: one approval creates it, owned by the approver.",
       },
       workspaceName: {
         type: "string",
-        description: "With newWorkspace: its human name, shown on the approval page (default the slug).",
+        description: "With newWorkspace: its human name on the approval page (default the slug).",
       },
       api: API_BASE,
     },
@@ -271,7 +277,7 @@ function reseedClosed(message: string, api: string, project: string): string {
 type CreateSource =
   | { kind: "template"; template: string }
   | { kind: "github"; repo: string }
-  | { kind: "upload"; root: string; rootDirectory: string; defaulted: boolean; zip: Buffer; bytes: number; files: number; leftOut: { secrets: string[] }; generated?: GeneratedManifest };
+  | { kind: "upload"; root: string; rootDirectory: string; defaulted: boolean; zip: Buffer; bytes: number; files: number; leftOut: { secrets: string[] }; generated?: GeneratedManifest; inline?: boolean };
 
 const TEMPLATE_SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
@@ -460,6 +466,7 @@ export type ProjectCreateArgs = {
   workspaceRoot?: string;
   ref?: string;
   projectPath?: string;
+  files?: unknown;
   projects?: unknown;
   installationId?: string;
   displayName?: string;
@@ -610,6 +617,14 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
     );
   }
 
+  const inline = args.files === undefined || args.files === null ? null : inlineSourceArchive(args.files);
+
+  if (inline && (template || repo || projectPathArg || String(args.rootDirectory || "").trim())) {
+    return fail("BadRequest", "Pass one source: files is the whole source, so leave out template, repo, projectPath and rootDirectory.", "bad-request", "E_BAD_REQUEST");
+  }
+
+  if (inline && !inline.ok) return fail("BadRequest", `${inline.message} Nothing was sent.`, "bad-request", "E_BAD_REQUEST");
+
   if (template && !TEMPLATE_SLUG.test(template)) {
     return fail(
       "BadRequest",
@@ -654,7 +669,9 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
   if (!ref.ok) return fail("RefInvalid", `${REF_INVALID}, such as 'main', 'v1.2.0' or a 40-character sha.`, "bad-request", "E_BAD_REQUEST");
   if (ref.ref && !repo) return fail("RefWithUpload", `${REF_WITH_UPLOAD}.`, "bad-request", "E_BAD_REQUEST");
 
-  let source: CreateSource | null = template ? { kind: "template", template } : repo ? { kind: "github", repo } : null;
+  let source: CreateSource | null = inline?.ok
+    ? { kind: "upload", root: "", rootDirectory: "", defaulted: false, zip: inline.zip, bytes: inline.bytes, files: inline.files, leftOut: { secrets: [] }, inline: true }
+    : template ? { kind: "template", template } : repo ? { kind: "github", repo } : null;
 
   if (!source) {
     const root = local.uploadRoot(projectPathArg);
@@ -672,7 +689,7 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
   const newWorkspace = args.newWorkspace === true;
   const workspaceName = String(args.workspaceName || "").trim();
 
-  if (source?.kind === "upload" && !resumeDeviceCode && !newWorkspace) {
+  if (source?.kind === "upload" && !source.inline && !resumeDeviceCode && !newWorkspace) {
     const replaced = await replaceWithStoredLogin({ apiBase, project, args, source, callStartedAt }, local);
     if (replaced !== null) return replaced;
   }
@@ -975,7 +992,7 @@ async function finishFromPoll(
       }
     }
 
-    if (stored && ctx.source.kind === "upload") {
+    if (stored && ctx.source.kind === "upload" && !ctx.source.inline) {
       const replaced = await replaceWithStoredLogin({ apiBase: ctx.apiBase, project: ctx.project, args: ctx.args, source: ctx.source, callStartedAt: ctx.callStartedAt }, local);
       if (replaced !== null) return replaced;
     }
@@ -1626,7 +1643,7 @@ async function sendCreate(
         : `extension_release_read (include: ['releases'], project: '${ref}') until a build is listed`;
   const uploadWords =
     ctx.source.kind === "upload"
-      ? `the upload of ${ctx.source.root} (${uploaded?.files ?? ctx.source.files} files, ${formatBytes(uploaded?.bytes ?? ctx.source.bytes)} zipped), nothing was pushed${ctx.source.generated ? `; ${ctx.source.generated.framework} (${ctx.source.generated.evidence}) was recognized, and its build generates the manifest.json` : ""}`
+      ? `the upload of ${ctx.source.inline ? "the files sent" : ctx.source.root} (${uploaded?.files ?? ctx.source.files} files, ${formatBytes(uploaded?.bytes ?? ctx.source.bytes)} zipped), nothing was pushed${ctx.source.generated ? `; ${ctx.source.generated.framework} (${ctx.source.generated.evidence}) was recognized, and its build generates the manifest.json` : ""}`
       : ctx.source.kind === "template"
         ? `the ${ctx.source.template} template, kept on extension.dev with no GitHub repository`
         : "";
@@ -1664,7 +1681,7 @@ async function sendCreate(
         ? { sourceRepo: ctx.source.repo, ...(data.ref && typeof data.ref === "object" ? { ref: data.ref } : {}), installDirectory }
         : ctx.source.kind === "template"
           ? { template: ctx.source.template }
-          : { projectPath: ctx.source.root, uploaded: uploaded ?? { bytes: ctx.source.bytes, files: ctx.source.files }, leftOut: ctx.source.leftOut }),
+          : { ...(ctx.source.inline ? {} : { projectPath: ctx.source.root }), uploaded: uploaded ?? { bytes: ctx.source.bytes, files: ctx.source.files }, leftOut: ctx.source.leftOut }),
       ...(reseeded ? { reseeded: true, files: reseedFiles, ...(replaceApproval ? { approval: replaceApproval } : {}) } : {}),
       outcome: recordedOutcome(reseeded ? "reseeded" : data.replayed === true ? "created-earlier" : "created"),
       ...(data.stored && typeof data.stored === "object" ? { stored: data.stored } : {}),
@@ -1809,7 +1826,7 @@ function createdByRead(found: ProjectFoundByRead, source: CreateSource, apiBase:
       projectId: found.projectId,
       consoleUrl,
       source: source.kind,
-      ...(source.kind === "github" ? { sourceRepo: source.repo } : source.kind === "template" ? { template: source.template } : { projectPath: source.root }),
+      ...(source.kind === "github" ? { sourceRepo: source.repo } : source.kind === "template" ? { template: source.template } : source.inline ? {} : { projectPath: source.root }),
       confirmedBy: "project-read",
       outcome: recordedOutcome("created"),
       links,

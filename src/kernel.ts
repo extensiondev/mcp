@@ -104,6 +104,7 @@ export { PUBLISH_BROWSERS_WORDS, PUBLISH_STORES, REFUNDED_SAY, REFUNDED_STEP, ba
 export type { PublishStore } from "./lib/ship-act";
 export { SOURCE_SKIPPED_EXTENSIONS, SOURCE_SKIPPED_FOLDERS } from "./lib/source-archive-words";
 export { formatBytes, formatBytes as megabytes } from "./lib/format-bytes";
+export { inlineSourceArchive } from "./lib/inline-source";
 export { PROJECT_LIMIT_CODE, PROJECT_LIMIT_STATUS, projectLimitCounts, projectLimitRefusal, readProjectRoom } from "./lib/project-room";
 export type { ProjectLimitStage, ProjectRoom } from "./lib/project-room";
 export type { SourceArchive } from "./lib/source-archive";
