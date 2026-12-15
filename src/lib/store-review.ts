@@ -456,7 +456,7 @@ function notesLackBuildLine(root: string): boolean {
   }
 }
 
-function listFiles(dir: string, base = ""): Array<{ path: string }> {
+export function listFiles(dir: string, base = ""): Array<{ path: string }> {
   let entries: fs.Dirent[];
 
   try {

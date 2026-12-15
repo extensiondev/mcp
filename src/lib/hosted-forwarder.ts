@@ -49,6 +49,7 @@ import { serverVersion } from "./producer-version";
 import { TOOL_POLICY } from "./tool-policy";
 import { reportProgress } from "./call-progress";
 import { ruleDuration } from "./time-rule";
+import { withReviewRisks } from "./review-summary-risks";
 
 import { version as packageVersion } from "../../package.json";
 
@@ -163,7 +164,7 @@ const SUBMIT_RULE: ForwardRule = {
 
     return guidedConnectStore(args) ? { ...shaped, waitSeconds: 0 } : shaped;
   },
-  answered: (args, body) => withStoreMdSource(withStoreMdSource(withStoreMdSource(withProjectRoot(body, args.projectPath), storeMdSourceNote(args)), folderNote(args, body)), firefoxDeclarationNote(args)),
+  answered: (args, body) => withReviewRisks(withStoreMdSource(withStoreMdSource(withStoreMdSource(withProjectRoot(body, args.projectPath), storeMdSourceNote(args)), folderNote(args, body)), firefoxDeclarationNote(args)), text(args.projectPath)),
   settled: withUploadFolderVerdict,
 };
 

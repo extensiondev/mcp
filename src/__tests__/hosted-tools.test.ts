@@ -123,6 +123,32 @@ describe("the forwarder", () => {
     expect(lane()).toHaveLength(1);
   });
 
+  it("puts the local dist's review risks between each store's review wait and its preflight in a dry run's summary, and nothing for a development build", async () => {
+    const WAIT = 'Chrome Web Store says "Review takes a few days." (developer.chrome.com, read 2026-12-14).';
+    const dist = (manifest: Record<string, unknown>) => fs.writeFileSync(path.join(tmp, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "x", version: "1.0.0", icons: { "128": "128.png" }, ...manifest }));
+
+    const dryRun = () => {
+      const rows = ["chrome", "edge"].map((store) => ({ store, reviewWait: WAIT, say: `${WAIT} Preflight for ${store}: passed.` }));
+
+      return JSON.parse(envelopeOf({ ok: true, command: "extension_submit", status: "preflight", value: { dryRun: true, reviewSummary: rows }, hint: `${rows.map((row) => row.say).join(" ")} Ready.` }));
+    };
+
+    const ask = async () => JSON.parse(await forwardCall("extension_submit", { action: "submit", browsers: ["chrome", "edge"], buildSha: "b4187328", dryRun: true, projectPath: tmp }, async () => "local", FORWARDING));
+    stubLane([dryRun(), dryRun(), dryRun()]);
+    fs.mkdirSync(path.join(tmp, "dist", "chrome"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "dist", "chrome", "128.png"), "png");
+    dist({ host_permissions: ["<all_urls>"] });
+    const risky = await ask();
+
+    expect(risky.hint).toMatch(/^Chrome Web Store says .+ Review risks in the local dist\/chrome: The extension asks for access to every website .+\. Preflight for chrome: passed\. Chrome Web Store says .+\. Preflight for edge: passed\. Ready\.$/);
+    expect(risky.value.reviewSummary[0].risks).toMatch(/^Review risks in the local dist\/chrome: /);
+    expect(risky.value.reviewSummary[1]).toEqual(dryRun().value.reviewSummary[1]);
+    dist({});
+    expect((await ask()).hint).toBe(`${WAIT} The local dist/chrome shows no review risk. Preflight for chrome: passed. ${WAIT} Preflight for edge: passed. Ready.`);
+    fs.writeFileSync(path.join(tmp, "dist", "chrome", "extension-js-control.json"), JSON.stringify({ buildType: "development" }));
+    expect((await ask()).hint).toBe(dryRun().hint);
+  });
+
   it("926: sends the lane where STORE.md was read as a path under the label, and reads a lane answer that names it back as the file on this machine", async () => {
     const bare = path.join(tmp, "bare");
     const repo = path.join(tmp, "repo");
