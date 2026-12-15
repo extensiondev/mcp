@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 12.3.3
 
 ### Changes
+
+- Ledger 1993. `extension_project_create` takes `files` (`[{path, content, encoding}]`, the project's whole source, 4 MB zipped at most), so a project starts as those files with no template build to throw away and no separate source-write approval.
+- Ledger 1993. With `files` and `shareLink: true`, the one approval page names the create, the files (name, version and every grant the manifest declares, per browser) and the preview link with its latest close time, and one Deny refuses them all. A plan is offered only for a project whose files are the extension itself (no package files, lockfiles, config files, dotfiles, build settings or build-time placeholders); any other project still creates under the plain approval and its link asks for its own.
+- `extension_project_create` resumed with a device code that has lapsed answers a fresh approval link for the same create in the same call, with the plan carried over, instead of an expired refusal. If the code was already spent and the project exists, it answers `created` with no new code.
 
 - Store review guidance. A dry-run `extension_submit` and the approval-required answer before a real submit lead with one summary per target store under `value.reviewSummary`: the store's own dated review wait, quoted from extension.dev's review guidance with its source and the day it was read, then the store's preflight. When `projectPath` holds a production build in `dist/<store>`, this server adds the review risks `extension_build` and `extension_analyze` already report for that build between the two, or says the dist shows none; a store with no dist or a development build gets no line. While a store review is pending, `extension_release_read` and `extension_submission_read {action: "status"}` say the console's day line, such as "Day 3 of a typical 7 business days (learn.microsoft.com, read 2026-12-14)" or "Day 3. Chrome Web Store publishes no typical review time (developer.chrome.com, read 2026-12-14)". The kernel exports `reviewWaitDay` and `reviewDayNumber`, a mirror of the counter in the platform contracts, which counts day 1 as the submission day in UTC and skips Saturday and Sunday for a store that counts business days. When the guidance cannot be read, the answers say "no review guidance was read" and name no time. No answer promises a date. The tool descriptions do not change.
 
