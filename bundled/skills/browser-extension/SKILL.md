@@ -1,8 +1,8 @@
 ---
 name: browser-extension
-description: Builds, runs, debugs, tests, migrates and ships Chrome, Firefox, Edge and Safari extensions on extension.dev. Load it before writing or editing any extension file and before running, loading, opening or inspecting one in a browser or reporting what it did (scripts that ran, storage, logs), even for a small task or with the extension.dev MCP connected. Use it when asked to build, create, make, fix, change, run or check a browser extension or add-on, or move one to Manifest V3 or off another framework or build setup, or the ask mentions a WebExtension, manifest.json, a service worker, background or content script, popup, side panel, options page, new tab page or DevTools panel, chrome.* or browser.* APIs, the Chrome Web Store, Edge Add-ons, Firefox Add-ons (AMO) or the App Store, a store rejection, a privacy policy or permission justification, or why one does not load, inject or update, even if it never names extension.dev or Extension.js. Also Brave, Opera, Zen and other Chromium or Gecko browsers.
+description: Builds, runs, debugs, tests, migrates and ships Chrome, Firefox, Edge and Safari extensions on extension.dev. Load it before writing or editing any extension file and before running, loading, opening or inspecting one in a browser or reporting what it did (scripts that ran, storage, logs), even for a small task or with extension.dev connected. Use it when asked to build, create, make, fix, change, run or check a browser extension or add-on, or move one to Manifest V3 or off another framework or build setup, or the ask mentions a WebExtension, manifest.json, a service worker, background or content script, popup, side panel, options page, new tab page or DevTools panel, chrome.* or browser.* APIs, the Chrome Web Store, Edge Add-ons, Firefox Add-ons (AMO) or the App Store, a store rejection, a privacy policy or permission justification, or why one does not load, inject or update, even if it never names extension.dev or Extension.js. Also Brave, Opera, Zen and other Chromium or Gecko browsers.
 license: Apache-2.0
-compatibility: Needs extension.dev MCP connected, or Node.js 22.12 or later with npx, and network access.
+compatibility: Needs extension.dev connected, or Node.js 22.12 or later with npx, and network access.
 metadata:
   author: Cezar Augusto
   version: "2.0.2"
@@ -17,7 +17,7 @@ verify in a live browser, build per browser and publish.
 
 Prefer its two companions over guessing:
 
-- **extension.dev MCP** (`@extension.dev/mcp`): scaffolding, building, live
+- **extension.dev** (`@extension.dev/mcp`): scaffolding, building, live
   inspection, screenshots, logs, storage, assertions (`extension_assert`),
   docs lookup (`extension_docs_search`, free, no login; run it before
   answering from memory on anything version-specific), publishing, project
@@ -257,11 +257,11 @@ feedback. Close the loop, do not theorize:
 
 | Question | Tool |
 | --- | --- |
+| Is a session up, or did my edit land? | Live tools say "Needs a running session": MCP `extension_dev` starts one (no read launches one); `extension_wait` (`for: "rebuild"` after an edit) or ready.json |
 | Is what I just claimed true? | MCP `extension_assert`, one verdict per expectation |
 | Did my content script inject? | `extension inspect --context content --url <test-page-url> --include html` (session with `--allow-control`), look for `[data-extension-root]`; or MCP `extension_dom_snapshot` or `extension_inspect` |
 | What does the popup or page look like? | MCP `extension_screenshot` after `extension_open`; `store` for store sizes; never script `screencapture` or Playwright |
 | What is erroring, and where? | `dev --logs info` (all contexts) or MCP `extension_logs_read` |
-| Is the dev session ready, or did my edit land? | `--wait` / ready.json, or MCP `extension_wait` (`for: "rebuild"` after an edit, instead of sleeping) |
 | Is the page in the state I expect yet? | MCP `extension_eval` with `until: {timeoutMs}` |
 | Click, fill or type the way a person would? | MCP `extension_element_act` (trusted input, Chromium), then `extension_element_read` |
 | What does it render when the API fails? | MCP `extension_network_stub` (`extras`), then `extension_network_read` |
@@ -289,8 +289,8 @@ Never collapse the three into pass/fail. An empty expectation list is
 inconclusive too. Detail is in
 [references/debugging.md](references/debugging.md).
 
-Run `extension_doctor` first whenever an act tool errors. It
-names the broken leg; read a `skip` as blocked, not as a pass.
+`extension_doctor` names the broken leg; read a `skip` as blocked,
+not as a pass.
 
 ## What people actually ask
 
@@ -319,7 +319,7 @@ person `npm run dev` when a tool does the job.
 
 ## Reference files
 
-Read the one that matches the task; skip the rest.
+Read only the one that matches.
 
 | File | Read when |
 | --- | --- |
@@ -327,7 +327,7 @@ Read the one that matches the task; skip the rest.
 | [references/project-structure.md](references/project-structure.md) | Creating or reorganizing project files, HTML/mount patterns, config |
 | [references/cross-browser.md](references/cross-browser.md) | Anything touching Firefox, manifest prefixes, API namespace choices |
 | [references/api-gotchas.md](references/api-gotchas.md) | Service worker, permissions, tabs, messaging, or runtime API bugs |
-| [references/debugging.md](references/debugging.md) | The extension misbehaves and you need eyes on the live browser |
+| [references/debugging.md](references/debugging.md) | The extension misbehaves and you need eyes on the live browser, or a package audit |
 | [references/publishing.md](references/publishing.md) | Building zips, store accounts and credentials, listings, publishing, a store release and its approvals |
 | [references/store-md.md](references/store-md.md) | Creating or updating STORE.md, drafting a listing, store metadata, screenshots, reviewer notes, rejections |
 | [references/migrating.md](references/migrating.md) | Bringing an existing webpack, Vite, gulp or pug extension under the engine |

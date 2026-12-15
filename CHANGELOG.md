@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- Ledger 1998. `extension_theme_verify` verifies Firefox themes by Firefox's rules (CSS color strings, Firefox color keys, contrast on the pairs Firefox paints) and takes `browser: "chrome" | "firefox"`, detected from `firefox:theme` or the colors when omitted. Hex colors in a shared `theme` key are read as the Extension.js build converts them for Chromium, so a source that builds is never answered as refused.
+
+- The product is named extension.dev. The server's title (`serverInfo.title`), the registry and Glama listings, the README and the install guide say "extension.dev" where they said "extension.dev MCP". The package `@extension.dev/mcp`, the hosted server at `mcp.extension.dev` and the server names `extension-dev` and `extension-dev-hosted` stay as they are, and the tool list is unchanged.
+
 ## 12.3.3
 
 ### Changes

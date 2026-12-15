@@ -144,7 +144,7 @@ describe("extension_docs_search", () => {
   });
 
   it("1452: a docs snippet that quotes an extras tool as code reaches the default server as the page wrote it", async () => {
-    const snippet = "- [extension.dev MCP](/tools/mcp) for `extension_theme_verify`, listed with the `extras` group";
+    const snippet = "- [extension.dev](/tools/mcp) for `extension_theme_verify`, listed with the `extras` group";
     respond(200, { query: "theme", results: [{ title: "platform/themes/index > Next", url: "https://docs.extension.dev/themes", snippet, score: 27 }] });
     const text = await handler({ query: "theme" });
 

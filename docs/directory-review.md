@@ -161,7 +161,7 @@ stored login existed and nothing was sent to the lane.
   client to use this server."}`. A `GET /mcp` with no token answers that same 401, so the 405 is
   seen only once signed in.
 - The protected resource document also answers `bearer_methods_supported: ["header"]`,
-  `resource_name: "extension.dev MCP"` and
+  `resource_name: "extension.dev"` and
   `resource_documentation: "https://docs.extension.dev/tools/mcp"`; the authorization server
   document also answers a `revocation_endpoint` and
   `authorization_response_iss_parameter_supported: true`.

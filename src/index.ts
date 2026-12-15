@@ -215,7 +215,7 @@ export function serverInstructions(
 
 export const SERVER_INSTRUCTIONS = serverInstructions(DEFAULT_SERVER_OPTIONS);
 
-export const SERVER_TITLE = "extension.dev MCP";
+export const SERVER_TITLE = "extension.dev";
 
 export function createServer(
   options: ServerOptions = DEFAULT_SERVER_OPTIONS,

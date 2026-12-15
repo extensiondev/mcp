@@ -9,13 +9,13 @@
 
 [![Version][npm-version-image]][npm-version-url] [![Downloads][npm-downloads-image]][npm-downloads-url] [![Hosted server][hosted-image]][hosted-url] [![Glama][glama-image]][glama-url]
 
-# extension.dev MCP
+# extension.dev
 
 > Build, run, debug, test and ship Chrome, Firefox, Edge and Safari extensions from your AI agent.
 
 <img alt="Chrome, Edge, Firefox and Safari" align="right" src="https://raw.githubusercontent.com/extensiondev/mcp/main/docs/browsers.svg" width="34%" />
 
-extension.dev MCP is the MCP server for building browser extensions in Claude Code, Grok Build, VS Code, Codex, Antigravity and any MCP client. Your agent creates an extension, runs it, proves it works and ships it to four stores.
+extension.dev is the MCP server for building browser extensions in Claude Code, Grok Build, VS Code, Codex, Antigravity and any MCP client. Your agent creates an extension, runs it, proves it works and ships it to four stores.
 
 [Documentation](https://docs.extension.dev/tools/mcp) · [Tools](#tools) · [Skill](https://www.npmjs.com/package/@extension.dev/skill) · [Changelog](CHANGELOG.md) · [Troubleshooting](#troubleshooting) · [Discord](https://discord.gg/BRqbPDfPxb)
 

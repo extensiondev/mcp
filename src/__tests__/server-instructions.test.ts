@@ -25,7 +25,7 @@ describe.each(ERAS)("a $era client is handed the instructions, the one field a s
   it("opens at its revision and reads the server's instructions, capabilities and identity from the opening answer", async () => {
     const { client, answered } = await connected(era);
     const opening = answered(opens)!;
-    const identity = { name: "extension-dev", title: "extension.dev MCP", version: pkg.version };
+    const identity = { name: "extension-dev", title: "extension.dev", version: pkg.version };
 
     expect([client.getProtocolEra(), client.getNegotiatedProtocolVersion()]).toEqual([era, revision]);
     expect(client.getInstructions()).toBe(SERVER_INSTRUCTIONS);

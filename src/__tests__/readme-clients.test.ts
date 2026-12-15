@@ -79,7 +79,7 @@ describe("the README tables state what the repository's own data says", () => {
     const title = lines.findIndex((line) => line.startsWith("# "));
     const badges = lines.slice(0, title).reverse().find((line) => line.startsWith("[!["))!;
 
-    expect(lines[title]).toBe("# extension.dev MCP");
+    expect(lines[title]).toBe("# extension.dev");
     expect(badges).toBe("[![Version][npm-version-image]][npm-version-url] [![Downloads][npm-downloads-image]][npm-downloads-url] [![Hosted server][hosted-image]][hosted-url] [![Glama][glama-image]][glama-url]");
     expect(readme).toContain("[glama-url]: https://glama.ai/mcp/servers/extensiondev/mcp\n");
     expect(readme).toContain(`[hosted-image]: https://img.shields.io/badge/Hosted_server-${encodeURIComponent(new URL(server.remotes[0]!.url).host + new URL(server.remotes[0]!.url).pathname)}-`);

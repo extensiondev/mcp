@@ -416,7 +416,7 @@ describe("the docs say what the code does", () => {
   });
 
   it.each(ERAS)("carries one display name and one first line in every field a person reads, the identity a $era client is told too, and leaves the identifiers alone", async ({ era }) => {
-    const NAME = "extension.dev MCP";
+    const NAME = "extension.dev";
     const LINE = "Build, run, debug, test and ship Chrome, Firefox, Edge and Safari extensions from your AI agent.";
     const FIRST = `${NAME} is the MCP server for building browser extensions.`;
     const server = require("../../server.json") as { name: string; title: string; description: string };
