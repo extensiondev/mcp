@@ -631,6 +631,20 @@ function exchangeRefusal(command: string, api: string, project: string | null, r
     return refusal(command, "hosted-off", "E_PLATFORM", `extension.dev has not opened the hosted lane yet${said}.`, `Try again later. ${LOCAL_TOOLS_STILL_WORK}`, { hosted: true });
   }
 
+  if (refused.status === 404 && refused.code === "PROJECT_NOT_FOUND") {
+    const named = project ? `${project} no longer exists` : "The project of this login no longer exists";
+    const logout = `extension_auth_login {action: "logout"${project ? `, project: "${project}"` : ""}}`;
+
+    return envelope({
+      ok: false,
+      command,
+      status: "project-not-found",
+      error: { code: "E_AUTH_DENIED", message: `${named} on ${api}${said}, so the stored login for it is stale. Calling again answers the same.`, retry: "no" },
+      hint: `Drop the stale login with ${logout}. To work on that project again, create it with extension_project_create and log in to it.`,
+      value: { hosted: true, platformCode: refused.code, ...(project ? { project } : {}), staleLogin: true },
+    });
+  }
+
   if (refused.status === 401 || refused.status === 403) {
     const login = `extension_auth_login (action: login${project ? `, project: "${project}"` : ""})`;
 

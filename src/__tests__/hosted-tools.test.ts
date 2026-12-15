@@ -533,6 +533,22 @@ describe("the forwarder", () => {
     expect(lane().map((hit) => hit.headers.authorization)).toEqual(["Bearer forward-1", "Bearer forward-1", "Bearer forward-1", "Bearer forward-2"]);
   });
 
+  it("answers a login whose project was deleted as stale, never to retry, and names the logout that drops it", async () => {
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", async (input: unknown) => {
+      seen.push(String(input));
+
+      return new Response(JSON.stringify({ code: "PROJECT_NOT_FOUND", message: "The project for this token was not found." }), { status: 404 });
+    });
+
+    const out = JSON.parse(await forwardCall("extension_shares", { action: "list", project: "acme/web" }, async () => "local", FORWARDING));
+
+    expect(out).toMatchObject({ ok: false, status: "project-not-found", error: { retry: "no" }, value: { project: "acme/web", staleLogin: true } });
+    expect(out.error.message).not.toMatch(/just now/);
+    expect(out.hint).toContain('extension_auth_login {action: "logout", project: "acme/web"}');
+    expect(seen.every((url) => url.endsWith("/api/cli/forward/exchange"))).toBe(true);
+  });
+
   const WEB_LOGIN = "web.device.login";
   const DOCS_LOGIN = "docs.device.login";
   const DOCS_EXPIRES = Math.floor(Date.now() / 1000) + 2 * 24 * 3600;
