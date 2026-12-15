@@ -149,7 +149,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "platform",
     title: "Configure a project",
     annotations: writes({ destructiveHint: true, openWorldHint: true }),
-    description: "Change or delete a project: settings, visibility, environment. configure-project sets displayName; rename-slug renames, old URLs redirect; workspace slugs are fixed. Approval: delete-project, rename-slug, public visibility or liveChannel. extension_workspace_read reads.",
+    description: "Change a project's settings, visibility, environment. configure-project sets displayName; rename-slug renames, old URLs redirect; workspace slugs are fixed. Approval: rename-slug, public visibility or liveChannel; console: delete-project. extension_workspace_read reads.",
     params: { action: { description: "The change to make." }, confirm: { description: "true deletes several items or writes a repo." }, project: { description: "The project to change." } },
   },
   {

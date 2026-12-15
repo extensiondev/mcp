@@ -790,7 +790,7 @@ Wait for a session to be ready, or for the next rebuild. Needed only after wait:
 
 ## extension_workspace_configure
 
-Change or delete a project: settings, visibility, environment. configure-project sets displayName; rename-slug renames, old URLs redirect; workspace slugs are fixed. Approval: delete-project, rename-slug, public visibility or liveChannel. extension_workspace_read reads.
+Change a project's settings, visibility, environment. configure-project sets displayName; rename-slug renames, old URLs redirect; workspace slugs are fixed. Approval: rename-slug, public visibility or liveChannel; console: delete-project. extension_workspace_read reads.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -802,7 +802,7 @@ Change or delete a project: settings, visibility, environment. configure-project
 | `variables` | array of object | no |  | set-environment: build variables to set. |
 | `remove` | array of object | no |  | set-environment: variables to delete; two or more take confirm. |
 | `confirm` | boolean | no | `false` | true deletes several items or writes a repo. |
-| `approvalId` | string | no |  | set-visibility public, rename-slug, delete-project. |
+| `approvalId` | string | no |  | set-visibility public and rename-slug. |
 | `workspace` | string | no |  | Slug. |
 | `project` | string | no |  | The project to change. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |

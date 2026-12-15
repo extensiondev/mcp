@@ -3539,8 +3539,8 @@
       "name": "extension_workspace_configure",
       "tier": "platform",
       "group": "platform",
-      "description": "Change or delete a project: settings, visibility, environment. configure-project sets displayName; rename-slug renames, old URLs redirect; workspace slugs are fixed. Approval: delete-project, rename-slug, public visibility or liveChannel. extension_workspace_read reads.",
-      "gate": "the server started with --features=local,platform, and a login of any project in the workspace; settings and set-visibility need that project's own login; a public visibility needs a workspace owner's approval, and so do a slug rename and a project delete",
+      "description": "Change a project's settings, visibility, environment. configure-project sets displayName; rename-slug renames, old URLs redirect; workspace slugs are fixed. Approval: rename-slug, public visibility or liveChannel; console: delete-project. extension_workspace_read reads.",
+      "gate": "the server started with --features=local,platform, and a login of any project in the workspace; settings and set-visibility need that project's own login; a public visibility needs a workspace owner's approval, and so does a slug rename; a project delete is a console act",
       "samplePrompt": "Make the newtab project public",
       "readOnly": false,
       "destructive": true,
@@ -3602,7 +3602,7 @@
           "name": "approvalId",
           "type": "string",
           "required": false,
-          "description": "set-visibility public, rename-slug, delete-project."
+          "description": "set-visibility public and rename-slug."
         },
         {
           "name": "workspace",
@@ -3686,7 +3686,7 @@
       "tier": "platform",
       "group": "platform",
       "description": "Read the extension.dev workspace. Answers the sections asked; extension_workspace_configure changes settings, visibility and environment.",
-      "gate": "the server started with --features=local,platform, and a login of any project in the workspace; settings and set-visibility need that project's own login; a public visibility needs a workspace owner's approval, and so do a slug rename and a project delete",
+      "gate": "the server started with --features=local,platform, and a login of any project in the workspace; settings and set-visibility need that project's own login; a public visibility needs a workspace owner's approval, and so does a slug rename; a project delete is a console act",
       "samplePrompt": "How many builds has my workspace used this month, and which projects failed their last build?",
       "readOnly": true,
       "destructive": false,
