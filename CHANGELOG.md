@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- Ledger 2000. A call under the stored login of a project that was deleted answers `project-not-found`, not to retry, naming the login as stale and `extension_auth_login {action: "logout", project}` as the step that drops it, instead of a platform outage.
+
 ## 12.3.4
 
 ### Changes
