@@ -1082,27 +1082,35 @@ describe("extension_project_create", () => {
     await handler(baseArgs);
     expect(pendingCreate(API, "acme/ghost-app")).not.toBeNull();
 
-    const expired = createFetch({ token: [{ status: 400, body: { error: "expired_token", message: "The device code has expired." } }] });
-    vi.stubGlobal("fetch", expired.fn);
+    const denied = createFetch({ token: [{ status: 403, body: { error: "access_denied", message: "Denied." } }] });
+    vi.stubGlobal("fetch", denied.fn);
     const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
-    expect(out.status).toBe("create-expired");
+    expect(out.status).toBe("create-denied");
     expect(pendingCreate(API, "acme/ghost-app")).toBeNull();
   });
 
-  it("says why an approved code can still read as expired and how to restart", async () => {
-    const { fn } = createFetch({
-      token: [{ status: 400, body: { error: "expired_token", message: "The device code has expired." } }],
+  it("answers a fresh approval link for the same create and plan when the code it resumes has lapsed", async () => {
+    const manifest = JSON.stringify({ manifest_version: 3, name: "Solar Dark", version: "1.0.0", permissions: ["storage"] });
+    const files = [{ path: "manifest.json", content: manifest }];
+    const first = createFetch({ token: [{ status: 400, body: { error: "authorization_pending" } }] });
+    vi.stubGlobal("fetch", first.fn);
+    await handler({ project: "acme/ghost-app", files, shareLink: true, waitSeconds: 0 });
+    const startOf = (calls: typeof first.calls) => calls.filter((c) => c.url.endsWith("/api/cli/device/code")).map((c) => JSON.parse(String(c.init!.body)));
+
+    const renewed = createFetch({
+      code: { status: 200, body: { device_code: "fresh-code", user_code: "WXYZ-9876", verification_uri: "https://extension.dev/device", verification_uri_complete: "https://extension.dev/device?code=WXYZ-9876", interval: 30, expires_in: 900 } },
+      token: [{ status: 400, body: { error: "expired_token", error_description: "This device code was already redeemed. Start the flow again." } }, { status: 400, body: { error: "authorization_pending" } }],
     });
-    vi.stubGlobal("fetch", fn);
-    const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
-    expect(out.status).toBe("create-expired");
-    expect(out.error.code).toBe("E_AUTH_EXPIRED");
-    expect(out.error.message).toContain("15m from the first call");
-    expect(out.error.message).toContain("no project was created");
-    expect(out.error.message).toContain("without the old deviceCode");
-    expect(out.hint).toContain("call extension_project_create again without deviceCode and the same arguments");
-    expect(out.hint).not.toContain("extension_auth_login");
-    expect(out.error.hint).toBeUndefined();
+    vi.stubGlobal("fetch", renewed.fn);
+    const out = JSON.parse(await handler({ project: "acme/ghost-app", files, shareLink: true, deviceCode: "dev-code" }));
+
+    expect(startOf(renewed.calls)).toEqual(startOf(first.calls));
+    expect(startOf(renewed.calls)[0]).toMatchObject({ project: "acme/ghost-app", intent: "create", then: { share: {} }, source: { name: "Solar Dark", files: 1 } });
+    expect(out).toMatchObject({ ok: true, status: "authorization-pending", error: null, value: { deviceCode: "fresh-code", userCode: "WXYZ-9876", verificationUriComplete: "https://extension.dev/device?code=WXYZ-9876", expiresInSeconds: 900, replacedExpiredCode: true } });
+    expect(out.hint).toMatch(/^Open https:\/\/extension\.dev\/device\?code=WXYZ-9876 /);
+    expect(out.hint).toContain("The code expires at");
+    expect(out.hint).not.toMatch(/extension_auth_login|without deviceCode/);
+    expect(pendingCreate(API, "acme/ghost-app")?.userCode).toBe("WXYZ-9876");
   });
 
   it("relays the server's closed-lane message verbatim", async () => {
@@ -1382,21 +1390,6 @@ describe("extension_project_create", () => {
     expect(out.status).toBe("lane-closed");
     expect(out.error.message).toMatch(/closed on this host/);
     expect(out.hint).not.toMatch(/this workspace is not on it/);
-  });
-
-  it("relays the platform's own sentence for an unknown or redeemed device code", async () => {
-    const { fn } = createFetch({
-      token: [
-        {
-          status: 400,
-          body: { error: "expired_token", error_description: "This device code was already redeemed. Start the flow again." },
-        },
-      ],
-    });
-    vi.stubGlobal("fetch", fn);
-    const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
-    expect(out.status).toBe("create-expired");
-    expect(out.error.message).toMatch(/already redeemed/);
   });
 
   it("refuses a grant scoped to a different project and creates nothing", async () => {

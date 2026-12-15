@@ -458,7 +458,7 @@ async function pendingEnvelope(start: {
   expiresIn: number;
   lifetime?: DeviceLifetime;
   createOpenTo?: string;
-}, pendingFor: { apiBase: string; project: string; newWorkspace?: boolean; ref?: string; install?: { rootDirectory: string; workspaceRoot: string } }, waitSeconds: unknown): Promise<string> {
+}, pendingFor: { apiBase: string; project: string; newWorkspace?: boolean; ref?: string; install?: { rootDirectory: string; workspaceRoot: string }; renewed?: boolean }, waitSeconds: unknown): Promise<string> {
   const complete = String(start.verificationUriComplete || "").trim();
   const hasCompleteLink =
     complete.length > 0 && complete !== start.verificationUri;
@@ -478,11 +478,12 @@ async function pendingEnvelope(start: {
   const message = hasCompleteLink
     ? `Open ${complete} and approve ${what} (code ${start.userCode} is pre-filled). If the page asks for a code, enter ${start.userCode} at ${start.verificationUri}.${owner} ${deadlineSentence(expiresAt)}`
     : `Open ${start.verificationUri}, enter code ${start.userCode} and approve ${what}.${owner} ${deadlineSentence(expiresAt)}`;
+  const lapsed = pendingFor.renewed ? " The code this call was sent had lapsed, so this new one replaces it; nothing was made with the old one." : "";
   const installWarning = pendingFor.install ? installDirectoryWarning(pendingFor.install) : null;
   const installs = pendingFor.install?.rootDirectory ? ` Its dependencies will install in ${installDirectoryWords(installDirectoryOf(pendingFor.install))}.` : "";
   const signsIn = ` Approving also signs this machine in to the project for ${createSignInWords(start)}.`;
   const invitedOnly = start.createOpenTo === "invited" ? INVITED_ONLY : "";
-  const said = `${invitedOnly}${message}${built}${installs}${signsIn}${REFUSABLE_PAGE}`;
+  const said = `${invitedOnly}${message}${lapsed}${built}${installs}${signsIn}${REFUSABLE_PAGE}`;
   const asked = deviceWait({ waitSeconds, fallbackMs: 0 });
   const warnings = [...(asked.waiting ? [firstCallWaitWarning("extension_project_create", asked.bound)] : []), ...(installWarning ? [installWarning] : [])];
 
@@ -497,6 +498,7 @@ async function pendingEnvelope(start: {
       deviceCode: start.deviceCode,
       expiresAt,
       expiresInSeconds: start.expiresIn,
+      ...(pendingFor.renewed ? { replacedExpiredCode: true } : {}),
       ...(start.createOpenTo ? { createOpenTo: start.createOpenTo } : {}),
       ...(pendingFor.ref ? { ref: pendingFor.ref } : {}),
       ...(pendingFor.install ? { installDirectory: installDirectoryOf(pendingFor.install) } : {}),
@@ -774,7 +776,7 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
     }
   }
 
-  let config;
+  let config: Awaited<ReturnType<typeof fetchLoginConfig>>;
 
   try {
     config = await fetchLoginConfig(apiBase);
@@ -787,16 +789,13 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
     );
   }
 
-  let deviceCode = String(args.deviceCode || "").trim();
-  let interval = 5;
-  let budgetMs = RESUME_POLL_MS;
+  const deviceCode = String(args.deviceCode || "").trim();
   const expiresAt = deviceCode
     ? ((await kernelHook("approvalState")().pendingCreate(apiBase, project))?.expiresAt ?? codeExpiresAt(deviceCode))
     : null;
   const wait = deviceWait({ waitSeconds: args.waitSeconds, expiresAt, fallbackMs: RESUME_POLL_MS });
-  budgetMs = wait.budgetMs;
 
-  if (!deviceCode) {
+  const startFlow = async (renewed: boolean): Promise<string> => {
     let start: DeviceCodeStart;
 
     try {
@@ -844,20 +843,17 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
 
     if (refusal || !source) return refusal ?? sourceRequired(apiBase, local);
 
-    deviceCode = start.deviceCode;
-    interval = start.interval;
-    budgetMs = FIRST_CALL_BUDGET_MS;
     const early = await pollDeviceGrant({
       apiBase,
       path: config.deviceTokenUrl,
       project,
-      deviceCode,
-      interval,
-      budgetMs,
+      deviceCode: start.deviceCode,
+      interval: start.interval,
+      budgetMs: FIRST_CALL_BUDGET_MS,
     });
 
     if (!early.ok && early.reason === "pending") {
-      return pendingEnvelope(start, { apiBase, project, newWorkspace, ref: ref.ref, ...(repo ? { install: { rootDirectory: root.rootDirectory, workspaceRoot: workspaceRoot.workspaceRoot } } : {}) }, args.waitSeconds);
+      return pendingEnvelope(start, { apiBase, project, newWorkspace, ref: ref.ref, ...(repo ? { install: { rootDirectory: root.rootDirectory, workspaceRoot: workspaceRoot.workspaceRoot } } : {}), renewed }, args.waitSeconds);
     }
 
     return finishFromPoll(early, {
@@ -866,12 +862,14 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
       args,
       source,
       verificationUri: config.verificationUri,
-      deviceCode,
+      deviceCode: start.deviceCode,
       callStartedAt,
       wait: deviceWait({ waitSeconds: undefined, fallbackMs: FIRST_CALL_BUDGET_MS }),
       expiresAt: codeExpiryFromStart(start.expiresIn),
     }, local);
-  }
+  };
+
+  if (!deviceCode) return startFlow(false);
 
   if (refusal || !source) return refusal ?? sourceRequired(apiBase, local);
 
@@ -880,9 +878,16 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
     path: config.deviceTokenUrl,
     project,
     deviceCode,
-    interval,
-    budgetMs,
+    interval: 5,
+    budgetMs: wait.budgetMs,
   });
+
+  if (!poll.ok && poll.reason === "expired") {
+    await kernelHook("approvalState")().forgetPendingCreate(apiBase, project);
+    forgetCodeExpiry(deviceCode);
+
+    return startFlow(true);
+  }
 
   return finishFromPoll(poll, {
     apiBase,
