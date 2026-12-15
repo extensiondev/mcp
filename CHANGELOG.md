@@ -4,6 +4,8 @@
 
 ### Changes
 
+- Ledger 1999. `extension_workspace_configure {action: "delete-project", project}` deletes a project after a workspace owner approves that one project on the approve page; `extension_approvals_request` can ask for it first. The page names the project, its builds, channels, releases, source, build links and logins, and the live share links it made under its current and former names, revoked with it, so cleanup is one approval. If any of those links cannot be revoked, the platform deletes nothing and answers `SHARES_NOT_REVOKED`. A project a store still holds (a submission pending, uploaded, in review, approved or published, or one a store approved or lists) is refused before anything is asked and again before anything is deleted, with the stores named and the console page where a person can delete it. The platform's approval table moves `extension_project.delete` from console to approval. The tool list grows by the one action; the configure tool's words were cut to pay for it.
+
 - Ledger 2000. A call under the stored login of a project that was deleted answers `project-not-found`, not to retry, naming the login as stale and `extension_auth_login {action: "logout", project}` as the step that drops it, instead of a platform outage.
 
 ## 12.3.4

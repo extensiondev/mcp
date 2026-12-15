@@ -392,7 +392,7 @@ export async function platformApiGet<T = unknown>(
   api: Pick<ProjectApi, "base" | "token" | "command"> & { ref?: CredentialRef | null },
   path: string,
   query?: Record<string, string | number | undefined>,
-  send?: { method: "POST" | "PUT" | "PATCH"; body: unknown },
+  send?: { method: "POST" | "PUT" | "PATCH" | "DELETE"; body: unknown },
 ): Promise<ProjectApiRead<T>> {
   const search = new URLSearchParams();
 

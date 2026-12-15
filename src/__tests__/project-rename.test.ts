@@ -25,7 +25,7 @@ describe("an existing project is renamed through extension_workspace_configure c
   it("1760: says once in the configure tool that rename-slug moves a project and a workspace's address is fixed", () => {
     const configure = TOOL_TWINS.find((twin) => twin.name === "extension_workspace_configure")?.description ?? "";
 
-    expect(configure).toContain("rename-slug renames a project, old URLs redirect; workspace slugs are fixed.");
+    expect(configure).toContain("rename-slug renames, old URLs redirect; workspace slugs are fixed.");
     expect(configure.match(/fixed/g)).toHaveLength(1);
   });
 });

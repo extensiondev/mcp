@@ -3539,8 +3539,8 @@
       "name": "extension_workspace_configure",
       "tier": "platform",
       "group": "platform",
-      "description": "Change a project's settings, visibility or build environment. configure-project sets displayName; rename-slug renames a project, old URLs redirect; workspace slugs are fixed. Public visibility or liveChannel and rename-slug need approval. extension_workspace_read reads.",
-      "gate": "the server started with --features=local,platform, and a login of any project in the workspace; settings and set-visibility need that project's own login; a public visibility needs a workspace owner's approval, and so does a slug rename",
+      "description": "Change or delete a project: settings, visibility, environment. configure-project sets displayName; rename-slug renames, old URLs redirect; workspace slugs are fixed. Approval: delete-project, rename-slug, public visibility or liveChannel. extension_workspace_read reads.",
+      "gate": "the server started with --features=local,platform, and a login of any project in the workspace; settings and set-visibility need that project's own login; a public visibility needs a workspace owner's approval, and so do a slug rename and a project delete",
       "samplePrompt": "Make the newtab project public",
       "readOnly": false,
       "destructive": true,
@@ -3550,7 +3550,7 @@
       "inputs": [
         {
           "name": "action",
-          "type": "\"set-visibility\" | \"configure-project\" | \"rename-slug\" | \"set-environment\"",
+          "type": "\"set-visibility\" | \"configure-project\" | \"rename-slug\" | \"set-environment\" | \"delete-project\"",
           "required": false,
           "default": "set-visibility",
           "description": "The change to make."
@@ -3589,7 +3589,7 @@
           "name": "remove",
           "type": "array of object",
           "required": false,
-          "description": "set-environment: build variables to delete; more than one takes confirm."
+          "description": "set-environment: variables to delete; two or more take confirm."
         },
         {
           "name": "confirm",
@@ -3602,7 +3602,7 @@
           "name": "approvalId",
           "type": "string",
           "required": false,
-          "description": "For set-visibility public and rename-slug."
+          "description": "set-visibility public, rename-slug, delete-project."
         },
         {
           "name": "workspace",
@@ -3614,7 +3614,7 @@
           "name": "project",
           "type": "string",
           "required": false,
-          "description": "Stored login; the project to change."
+          "description": "The project to change."
         },
         {
           "name": "api",
@@ -3686,7 +3686,7 @@
       "tier": "platform",
       "group": "platform",
       "description": "Read the extension.dev workspace. Answers the sections asked; extension_workspace_configure changes settings, visibility and environment.",
-      "gate": "the server started with --features=local,platform, and a login of any project in the workspace; settings and set-visibility need that project's own login; a public visibility needs a workspace owner's approval, and so does a slug rename",
+      "gate": "the server started with --features=local,platform, and a login of any project in the workspace; settings and set-visibility need that project's own login; a public visibility needs a workspace owner's approval, and so do a slug rename and a project delete",
       "samplePrompt": "How many builds has my workspace used this month, and which projects failed their last build?",
       "readOnly": true,
       "destructive": false,

@@ -790,21 +790,21 @@ Wait for a session to be ready, or for the next rebuild. Needed only after wait:
 
 ## extension_workspace_configure
 
-Change a project's settings, visibility or build environment. configure-project sets displayName; rename-slug renames a project, old URLs redirect; workspace slugs are fixed. Public visibility or liveChannel and rename-slug need approval. extension_workspace_read reads.
+Change or delete a project: settings, visibility, environment. configure-project sets displayName; rename-slug renames, old URLs redirect; workspace slugs are fixed. Approval: delete-project, rename-slug, public visibility or liveChannel. extension_workspace_read reads.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `action` | "set-visibility" \| "configure-project" \| "rename-slug" \| "set-environment" | no | `"set-visibility"` | The change to make. |
+| `action` | "set-visibility" \| "configure-project" \| "rename-slug" \| "set-environment" \| "delete-project" | no | `"set-visibility"` | The change to make. |
 | `visibility` | "private" \| "public" | no |  | private: plain call under the owner's own token; public: approve page. |
 | `settings` | object | no |  | configure-project: changed fields (displayName, description, url, supportUrl, branch, rootDirectory, workspaceRoot, buildPullRequests, ignoredBranches, runWhatsNew, runExtensionExecutables, pullRequestComments, commitComments, autoCreateGitHubRelease, liveChannel); displayName renames the project. |
 | `repo` | string | no |  | configure-project: each project of owner/name; written on confirm. |
 | `slug` | string | no |  | rename-slug: the new slug. |
 | `variables` | array of object | no |  | set-environment: build variables to set. |
-| `remove` | array of object | no |  | set-environment: build variables to delete; more than one takes confirm. |
+| `remove` | array of object | no |  | set-environment: variables to delete; two or more take confirm. |
 | `confirm` | boolean | no | `false` | true deletes several items or writes a repo. |
-| `approvalId` | string | no |  | For set-visibility public and rename-slug. |
+| `approvalId` | string | no |  | set-visibility public, rename-slug, delete-project. |
 | `workspace` | string | no |  | Slug. |
-| `project` | string | no |  | Stored login; the project to change. |
+| `project` | string | no |  | The project to change. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 
 ## extension_workspace_create

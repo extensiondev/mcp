@@ -18,9 +18,9 @@ export const schema = {
     properties: {
       action: {
         type: "string",
-        enum: ["info", "projects", "usage", "settings", "set-visibility", "configure-project", "rename-slug", "set-environment"],
+        enum: ["info", "projects", "usage", "settings", "set-visibility", "configure-project", "rename-slug", "set-environment", "delete-project"],
         default: "info",
-        description: "set-*, configure-project and rename-slug write.",
+        description: "set-*, configure-project, rename-slug and delete-project write.",
       },
       visibility: {
         type: "string",
@@ -72,7 +72,7 @@ export const schema = {
       },
       remove: {
         type: "array",
-        description: "set-environment: build variables to delete; more than one takes confirm.",
+        description: "set-environment: variables to delete; two or more take confirm.",
         items: {
           type: "object",
           properties: {
@@ -92,7 +92,7 @@ export const schema = {
       confirm: CONFIRM_INPUT,
       approvalId: {
         type: "string",
-        description: "For set-visibility public and rename-slug.",
+        description: "set-visibility public, rename-slug, delete-project.",
       },
       include: {
         type: "array",

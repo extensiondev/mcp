@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { handler as workspace, schema } from "../tools/workspace";
 import * as workspaceTool from "../tools/workspace";
+import { approvalsRequestRefused } from "../lib/approvals-request";
 import { forwardable } from "../lib/hosted-forwarder";
 import { forwardOf, useForwardLane } from "./fixtures/forward-lane";
 import { TOOL_POLICY } from "../lib/tool-policy";
@@ -239,6 +240,11 @@ describe("extension_workspace reads a workspace with any project login it holds"
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     });
 
-    expect(schema.inputSchema.properties.action.enum).toEqual(["info", "projects", "usage", "settings", "set-visibility", "configure-project", "rename-slug", "set-environment"]);
+    expect(schema.inputSchema.properties.action.enum).toEqual(["info", "projects", "usage", "settings", "set-visibility", "configure-project", "rename-slug", "set-environment", "delete-project"]);
+  });
+
+  it("offers delete-project as an act that waits on an approval page, so extension_approvals_request asks for it", () => {
+    expect(approvalsRequestRefused({ act: "extension_workspace_configure", args: { action: "delete-project", project: "acme/web" } })).toBeNull();
+    expect(approvalsRequestRefused({ act: "extension_workspace_configure", args: { action: "set-environment" } })).toContain("runs without an approval page");
   });
 });
