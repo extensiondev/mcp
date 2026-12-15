@@ -147,6 +147,7 @@ export function buildCreateBody(args: {
   outputDirectory?: string;
   browsers?: string[];
   outputDirectories?: Record<string, unknown>;
+  asFiles?: boolean;
 }): Record<string, unknown> {
   const installCommand = String(args.installCommand || "").trim();
   const buildCommand = String(args.buildCommand || "").trim();
@@ -199,9 +200,9 @@ export function buildCreateBody(args: {
 
   const browser = (name: string) => ({
     enabled: wanted.has(name),
-    installCommand,
-    buildCommand: buildCommand.replaceAll("<browser>", name),
-    outputDirectory: outputFor(name),
+    installCommand: args.asFiles ? "" : installCommand,
+    buildCommand: args.asFiles ? "" : buildCommand.replaceAll("<browser>", name),
+    outputDirectory: args.asFiles ? "" : outputFor(name),
   });
 
   return {

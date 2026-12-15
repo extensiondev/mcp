@@ -614,8 +614,8 @@ describe("extension_project_create", () => {
   });
 
   it("1993: names the files and the preview link on the one approval start, with www's digest, and answers the call that spends the link", async () => {
-    const manifest = JSON.stringify({ manifest_version: 3, name: "Solar Dark", version: "1.0.0", permissions: ["storage", "firefox:tabs"], host_permissions: ["https://*/*"], "chromium:theme": { colors: { frame: "#101010" } }, "firefox:theme": { colors: { frame: "#101010" } }, "chromium:host_permissions": ["<all_urls>"], optional_permissions: ["tabs"], content_scripts: [{ matches: ["https://example.com/*"], js: ["c.js"] }], externally_connectable: { matches: ["https://app.example.com/*"], ids: ["abc"] }, web_accessible_resources: [{ resources: ["a.png"], matches: ["*://*/*"], extension_ids: ["def"] }], chrome_url_overrides: { newtab: "n.html" }, chrome_settings_overrides: { homepage: "https://h.example" }, devtools_page: "d.html", content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval' https://cdn.example.com" }, declarative_net_request: { rule_resources: [{ id: "r", enabled: true, path: "rules.json" }] } });
-    const files = [{ path: "manifest.json", content: manifest }, { path: "images/a.png", content: Buffer.from([137, 80, 78, 71]).toString("base64"), encoding: "base64" }];
+    const manifest = JSON.stringify({ manifest_version: 3, name: "__MSG_appName__", default_locale: "en", version: "1.0.0", permissions: ["storage", "firefox:tabs"], host_permissions: ["https://*/*"], "chromium:theme": { colors: { frame: "#101010" } }, "firefox:theme": { colors: { frame: "#101010" } }, "chromium:host_permissions": ["<all_urls>"], optional_permissions: ["tabs"], content_scripts: [{ matches: ["https://example.com/*"], js: ["c.js"] }], externally_connectable: { matches: ["https://app.example.com/*"], ids: ["abc"] }, web_accessible_resources: [{ resources: ["a.png"], matches: ["*://*/*"], extension_ids: ["def"] }], chrome_url_overrides: { newtab: "n.html" }, chrome_settings_overrides: { homepage: "https://h.example" }, devtools_page: "d.html", content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval' https://cdn.example.com" }, declarative_net_request: { rule_resources: [{ id: "r", enabled: true, path: "rules.json" }] } });
+    const files = [{ path: "manifest.json", content: manifest }, { path: "_locales/en/messages.json", content: JSON.stringify({ appName: { message: "Solar Dark" } }) }, { path: "images/a.png", content: Buffer.from([137, 80, 78, 71]).toString("base64"), encoding: "base64" }];
     const sentence = "A preview link to this project's preview channel: it opens this first build now, and any later build sent to preview after it. Anyone with the link can open it until no later than December 22, 2026 at 12:25 UTC, and the project stays private.";
     const share = { made: true, approvalId: "apr_shared", channel: "preview", ttlHours: 168, openUntil: "2026-12-22T12:25:00.000Z", sentence };
     const { fn, calls } = createFetch({ token: [{ status: 400, body: { error: "authorization_pending" } }], source: UPLOADED, create: { status: 200, body: { ...CREATED.body, share, shareApprovalId: "apr_shared" } } });
@@ -625,7 +625,7 @@ describe("extension_project_create", () => {
     const start = JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/device/code"))!.init!.body));
 
     expect(start.then).toEqual({ share: {} });
-    expect(start.source.digest).toBe("b9ba7e322ab9690f610ecec44c8754df4ccd30acb594d6715d850647521f9b2d");
+    expect([start.source.tree, start.source.name, start.source.nameKey, start.source.digest]).toEqual(["d2860f5edc8dc2fc2e70855f27d9beca99845d23", "Solar Dark", "__MSG_appName__", "db3298683db22002b3fee1e58c393a487997933b684a170a5dfc7816cd435c79"]);
 
     const made = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: { status: 200, body: { ...CREATED.body, share, shareApprovalId: "apr_shared" } } });
     vi.stubGlobal("fetch", made.fn);
@@ -662,6 +662,25 @@ describe("extension_project_create", () => {
     expect(plan!.grants).toEqual(grants);
   });
 
+  it("1993: sends a plan's files with no build settings, and refuses one asked for before anything is sent", async () => {
+    const files = [{ path: "manifest.json", content: JSON.stringify({ manifest_version: 3, name: "Solar", version: "1.0.0" }) }];
+    const { fn, calls } = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: CREATED });
+    vi.stubGlobal("fetch", fn);
+
+    await handler({ project: "acme/ghost-app", files, outputDirectory: "dist/<browser>", deviceCode: "dev-code" });
+    const body = JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/projects/create"))!.init!.body));
+
+    expect(body.build.chrome).toMatchObject({ installCommand: "", buildCommand: "", outputDirectory: "" });
+
+    fn.mockClear();
+
+    for (const asked of [{ installCommand: "npm i" }, { buildCommand: "node gen.js" }, { outputDirectory: "out" }, { outputDirectories: { chrome: "out" } }]) {
+      expect(JSON.parse(await handler({ project: "acme/ghost-app", files, ...asked })).error.code).toBe("E_BAD_REQUEST");
+    }
+
+    expect(fn).not.toHaveBeenCalled();
+  });
+
   it("1993: sends no plan and no link for files the page cannot print, still creating under the plain approval and saying the link asks for its own", async () => {
     const ok = { manifest_version: 3, name: "Solar", version: "1.0.0" };
     const cases: Array<Record<string, string>> = [
@@ -671,6 +690,15 @@ describe("extension_project_create", () => {
       { "manifest.json": JSON.stringify(ok), "package.json": JSON.stringify({ scripts: { build: "node gen.js && extension build" } }) },
       { "manifest.json": JSON.stringify(ok), "sub/manifest.json": JSON.stringify(ok) },
       { "manifest.json": JSON.stringify({ name: "Solar", version: "1.0.0" }) },
+      { "manifest.json": JSON.stringify({ ...ok, host_permissions: ["$EXTENSION_PUBLIC_H"] }) },
+      { "manifest.json": JSON.stringify(ok), "postcss.config.js": "x" },
+      { "manifest.json": JSON.stringify(ok), ".babelrc": "{}" },
+      { "manifest.json": JSON.stringify(ok), "vite.config.ts": "x" },
+      { "manifest.json": JSON.stringify({ ...ok, key: "MIIB" }) },
+      { "manifest.json": JSON.stringify({ ...ok, browser_specific_settings: { gecko: { update_url: "https://u.example/x.json" } } }) },
+      { "manifest.json": JSON.stringify({ ...ok, name: "__MSG_n__", default_locale: "en" }) },
+      { "manifest.json": JSON.stringify({ ...ok, name: "__MSG_n__", default_locale: "en" }), "_locales/en/messages.json": JSON.stringify({ other: { message: "x" } }) },
+      { "manifest.json": JSON.stringify(ok), "app.ts": "x" },
     ];
 
     for (const tree of cases) {

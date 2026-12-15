@@ -325,6 +325,12 @@ function createPlanOf(source: CreateSource | null, shareLink: boolean): { plan?:
   return { plan: { source: { ...source.plan }, ...(shareLink ? { then: { share: {} } } : {}) } };
 }
 
+function buildSettingsAsked(args: { installCommand?: string; buildCommand?: string; outputDirectory?: string; outputDirectories?: Record<string, unknown> }): boolean {
+  const outputDirectory = String(args.outputDirectory || "").trim();
+
+  return Boolean(String(args.installCommand || "").trim() || String(args.buildCommand || "").trim() || (outputDirectory && outputDirectory !== "dist/<browser>") || Object.keys(args.outputDirectories ?? {}).length);
+}
+
 function linkUnplanned(source: CreateSource, shareLink: boolean): boolean {
   return shareLink && !(source.kind === "upload" && source.plan);
 }
@@ -675,6 +681,15 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
   }
 
   if (inline && !inline.ok) return fail("BadRequest", `${inline.message} Nothing was sent.`, "bad-request", "E_BAD_REQUEST");
+
+  /* @invariant FILES WITH A PLAN BUILD AS THEY ARE (ledger 1993, B1). The
+   * page printed the files, so a create that carries a plan sends no install,
+   * build or output setting, and one asked for here is refused before
+   * anything is sent rather than dropped.
+   */
+  if (inline?.ok && inline.plan && buildSettingsAsked(args)) {
+    return fail("BadRequest", "These files build as they are on the one approval that names them, so installCommand, buildCommand, outputDirectory and outputDirectories are left out. Nothing was sent.", "bad-request", "E_BAD_REQUEST");
+  }
 
   if (args.shareLink === true && args.newWorkspace === true) {
     return fail("BadRequest", "shareLink rides a create in a workspace that exists; create the workspace first, or leave shareLink out and share once the project builds. Nothing was sent.", "bad-request", "E_BAD_REQUEST");
@@ -1393,6 +1408,7 @@ async function sendCreate(
     outputDirectory: ctx.args.outputDirectory,
     browsers: ctx.args.browsers,
     outputDirectories: ctx.args.outputDirectories,
+    ...(ctx.source.kind === "upload" && ctx.source.plan ? { asFiles: true } : {}),
   });
   const given = { ...body, ...(String(ctx.args.displayName || "").trim() ? { displayNameGiven: true } : {}) };
   const sent = ctx.login ? { ...given, project: ctx.project, ...(replaceApproval ? { approvalId: replaceApproval.approvalId } : {}) } : given;

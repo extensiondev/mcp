@@ -19,6 +19,7 @@ export interface SourcePlan {
   tree: string;
   files: number;
   name: string;
+  nameKey: string;
   version: string;
   grants: PlanGrant[];
   paths: string[];
@@ -191,23 +192,97 @@ export function planGrants(manifest: Record<string, unknown>): PlanGrant[] | nul
   );
 }
 
-const BUILD_FILES = new Set(["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lockb", "bun.lock", ".npmrc", "deno.json", "deno.jsonc"]);
+const BUILD_FILES = new Set(["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lockb", "bun.lock", ".npmrc", "deno.json", "deno.jsonc", "tsconfig.json", "jsconfig.json"]);
+
+const CONFIG_FILE = /\.config\.[cm]?[jt]s$|^\.(?:postcss|babel)rc/;
+
+const PLAN_FILE = /\.(?:html|css|js|mjs|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|otf|json|md|txt)$/i;
+
+/* @invariant A PLAN'S FILES ARE ONLY WHAT A BROWSER LOADS AS IT IS (ledger
+ * 1993, option A, the hosted owner's allowlist). Every file must be a page,
+ * a stylesheet, a script, an image, a font, a JSON data or rule file, a
+ * locale's messages or a note; a dotfile, a `*.config.*` file, TypeScript,
+ * JSX and framework components are refused, so nothing in the archive can
+ * run as build or engine code and rewrite what the page printed.
+ */
+function allowedPlanFile(path: string): boolean {
+  const segments = path.split("/");
+  const name = segments[segments.length - 1]!;
+
+  return !segments.some((segment) => segment.startsWith(".")) && !/\.config\./i.test(name) && PLAN_FILE.test(name);
+}
+
+function updatesOrKeys(manifest: Record<string, unknown>): boolean {
+  return Object.entries(manifest).some(([key, value]) => {
+    const base = key.slice(key.indexOf(":") + 1);
+    const gecko = base === "browser_specific_settings" && value && typeof value === "object" ? (value as { gecko?: { update_url?: unknown } }).gecko : undefined;
+
+    return base === "key" || base === "update_url" || (gecko !== undefined && gecko !== null && typeof gecko === "object" && gecko.update_url !== undefined);
+  });
+}
 
 /* @invariant A PLAN COVERS ONLY A PROJECT WHOSE FILES ARE THE EXTENSION
- * (ledger 1993, option A). Build code can rewrite the manifest the page
- * printed, so an archive carrying a package manifest, a lockfile, an npm or
- * deno config or an extension.config has no plan, nor does one with a second
- * manifest.json anywhere in it or a manifest with no numeric manifest_version.
- * Such a project still creates, under the plain create approval.
+ * (ledger 1993, option A). Build code, a build-time placeholder or an engine
+ * config can rewrite the manifest the page printed, and a key or an update
+ * URL changes what the extension is beyond the page, so none of them has a
+ * plan: a package manifest, a lockfile, an npm, deno, TypeScript or
+ * extension.config, a postcss, babel or tailwind config, a file outside the
+ * allowlist, a second manifest.json, a manifest with no numeric
+ * manifest_version, `$EXTENSION_` in the manifest's text, or a `key` or
+ * update URL. Such a project still creates, under the plain create approval.
  */
-export function planableFiles(paths: readonly string[], manifest: Record<string, unknown>): boolean {
+export function planableFiles(paths: readonly string[], manifest: Record<string, unknown>, manifestText: string): boolean {
   const names = paths.map((path) => path.slice(path.lastIndexOf("/") + 1));
 
   return (
     names.filter((name) => name === "manifest.json").length === 1 &&
-    !names.some((name) => BUILD_FILES.has(name) || name.startsWith("extension.config.")) &&
-    typeof manifest.manifest_version === "number"
+    !names.some((name) => BUILD_FILES.has(name) || name.startsWith("extension.config.") || CONFIG_FILE.test(name)) &&
+    paths.every(allowedPlanFile) &&
+    typeof manifest.manifest_version === "number" &&
+    !manifestText.includes("$EXTENSION_") &&
+    !updatesOrKeys(manifest)
   );
+}
+
+/* @invariant THE PAGE PRINTS THE NAME A PERSON WILL SEE (ledger 1993, P1).
+ * A `__MSG_x__` name is read from the default locale's messages beside the
+ * manifest and printed with the key it came from; a missing locale file or
+ * message means no plan, never a raw key on the page.
+ */
+export function resolvedPlanName(manifest: Record<string, unknown>, readText: (path: string) => string | null, manifestDir: string): { name: string; nameKey: string } | null {
+  const raw = String(manifest.name ?? "").trim();
+
+  if (!raw.includes("__MSG_")) return { name: raw, nameKey: "" };
+
+  const locale = typeof manifest.default_locale === "string" ? manifest.default_locale.trim() : "";
+  const text = locale && !locale.includes("/") ? readText(`${manifestDir}_locales/${locale}/messages.json`) : null;
+  let messages: Record<string, unknown> = {};
+
+  try {
+    const parsed: unknown = JSON.parse(text ?? "null");
+
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+
+    messages = parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+
+  let missing = false;
+
+  const name = raw.replace(/__MSG_(\w+)__/g, (_whole, key: string) => {
+    const found = Object.entries(messages).find(([entry]) => entry.toLowerCase() === key.toLowerCase())?.[1] as { message?: unknown } | undefined;
+
+    if (typeof found?.message !== "string") {
+      missing = true;
+
+      return "";
+    }
+
+    return found.message;
+  });
+
+  return missing ? null : { name: name.trim(), nameKey: raw };
 }
 
 /* @invariant THE PLAN IS WWW'S OWN, BYTE FOR BYTE (ledger 1993). The tree is
@@ -225,29 +300,34 @@ export function sourcePlanOf(files: ReadonlyArray<{ path: string; data: Buffer }
   for (const file of sorted) tree.update(`${file.path}\u0000${sha1(Buffer.concat([Buffer.from(`blob ${file.data.length}\0`), file.data]))}\n`);
 
   const manifestFile = MANIFESTS.map((name) => sorted.find((file) => file.path === name)).find(Boolean);
+  const manifestText = manifestFile ? manifestFile.data.toString("utf8") : "{}";
   let manifest: Record<string, unknown> = {};
 
   try {
-    const parsed: unknown = JSON.parse(manifestFile ? manifestFile.data.toString("utf8") : "{}");
+    const parsed: unknown = JSON.parse(manifestText);
     manifest = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
   } catch {
     manifest = {};
   }
 
-  const grants = planableFiles(sorted.map((file) => file.path), manifest) ? planGrants(manifest) : null;
+  const readText = (path: string) => sorted.find((file) => file.path === path)?.data.toString("utf8") ?? null;
+  const manifestDir = manifestFile ? manifestFile.path.slice(0, manifestFile.path.lastIndexOf("/") + 1) : "";
+  const named = resolvedPlanName(manifest, readText, manifestDir);
+  const grants = planableFiles(sorted.map((file) => file.path), manifest, manifestText) && named ? planGrants(manifest) : null;
 
-  if (!grants) return null;
+  if (!grants || !named) return null;
 
   const plan = {
     tree: tree.digest("hex"),
     files: sorted.length,
-    name: String(manifest.name ?? "").trim(),
+    name: named.name,
+    nameKey: named.nameKey,
     version: String(manifest.version ?? "").trim(),
     grants,
     paths: sorted.map((file) => file.path).slice(0, PLAN_PATHS),
   };
   const digest = createHash("sha256")
-    .update(JSON.stringify([plan.tree, plan.files, plan.name, plan.version, plan.grants.map((grant) => [grant.label, grant.values]), plan.paths]))
+    .update(JSON.stringify([plan.tree, plan.files, plan.name, plan.nameKey, plan.version, plan.grants.map((grant) => [grant.label, grant.values]), plan.paths]))
     .digest("hex");
 
   return { ...plan, digest };
