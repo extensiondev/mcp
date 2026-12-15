@@ -300,3 +300,102 @@ export function reviewSentence(review: ReviewView): string {
 
   return `review ${review.status}${detail ? ` (${detail})` : ""}`;
 }
+
+export type ReviewDayUnit = "calendar" | "business";
+
+export type ReviewWaitBasis = "published" | "measured" | "none";
+
+export interface ReviewWaitDay {
+  day: number;
+  typicalDays: number | null;
+  dayUnit: ReviewDayUnit;
+  basis: ReviewWaitBasis;
+  overdue: boolean;
+  text: string;
+}
+
+export interface ReviewWaitGuidance {
+  store: "chrome" | "firefox" | "edge" | "safari";
+  published: { maxDays: number | null; sourceUrl: string; readOn: string; dayUnit: ReviewDayUnit };
+  measured: { shown: true; sampleSize: number; medianDays: number; from: string; to: string } | { shown: false; sampleSize: number };
+}
+
+const REVIEW_STORE_NAMES: Record<ReviewWaitGuidance["store"], string> = {
+  chrome: "Chrome Web Store",
+  firefox: "Firefox Add-ons",
+  edge: "Microsoft Edge Add-ons",
+  safari: "Apple App Review",
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const utcDay = (value: Date) => Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate());
+
+function businessDaysBetween(startDay: number, endDay: number): number {
+  let count = 0;
+
+  for (let at = startDay; at <= endDay; at += DAY_MS) {
+    const weekday = new Date(at).getUTCDay();
+
+    if (weekday !== 0 && weekday !== 6) count += 1;
+  }
+
+  return count;
+}
+
+function guidanceHost(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+/* @invariant THIS IS A MIRROR OF reviewDayNumber AND reviewWaitDay IN
+ * @extensiondev/contracts/registry/stores/review-guidance, THE COUNTER THE
+ * CONSOLE AND THE HOSTED SERVER SHOW. The published package takes no
+ * workspace dependency on the contracts, so the counter is copied here; the
+ * hosted suite compares the two on the same cases, and this package's own
+ * test pins the console's exact lines. Day 1 is the day of submission in
+ * UTC, a business day skips Saturday and Sunday, and with no published or
+ * shown measured number the line says the store publishes none.
+ */
+export function reviewDayNumber(submittedAt: Date, now: Date, unit: ReviewDayUnit): number {
+  const startDay = utcDay(submittedAt);
+  const endDay = Math.max(startDay, utcDay(now));
+
+  if (unit === "business") return Math.max(1, businessDaysBetween(startDay, endDay));
+
+  return Math.round((endDay - startDay) / DAY_MS) + 1;
+}
+
+const unitWords = (count: number, unit: ReviewDayUnit) => `${count} ${unit === "business" ? "business " : ""}${count === 1 ? "day" : "days"}`;
+
+export function reviewWaitDay(entry: ReviewWaitGuidance, submittedAt: Date, now: Date): ReviewWaitDay {
+  const { published, measured } = entry;
+  const name = REVIEW_STORE_NAMES[entry.store];
+  const source = `${guidanceHost(published.sourceUrl)}, read ${published.readOn}`;
+
+  if (published.maxDays !== null) {
+    const day = reviewDayNumber(submittedAt, now, published.dayUnit);
+
+    return { day, typicalDays: published.maxDays, dayUnit: published.dayUnit, basis: "published", overdue: day > published.maxDays, text: `Day ${day} of a typical ${unitWords(published.maxDays, published.dayUnit)} (${source})` };
+  }
+
+  if (measured.shown) {
+    const day = reviewDayNumber(submittedAt, now, "calendar");
+
+    return {
+      day,
+      typicalDays: measured.medianDays,
+      dayUnit: "calendar",
+      basis: "measured",
+      overdue: day > measured.medianDays,
+      text: `Day ${day} of a typical ${unitWords(measured.medianDays, "calendar")} (median of ${measured.sampleSize} extension.dev submissions, ${measured.from} to ${measured.to})`,
+    };
+  }
+
+  const day = reviewDayNumber(submittedAt, now, published.dayUnit);
+
+  return { day, typicalDays: null, dayUnit: published.dayUnit, basis: "none", overdue: false, text: `Day ${day}. ${name} publishes no typical review time (${source})` };
+}

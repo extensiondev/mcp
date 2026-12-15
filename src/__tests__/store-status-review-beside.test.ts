@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { reviewBesideSubmission, reviewSentence, reviewStatusOf, storeReviewLine } from "../lib/review-beside-submission";
+import { reviewBesideSubmission, reviewDayNumber, reviewSentence, reviewStatusOf, reviewWaitDay, storeReviewLine, type ReviewWaitGuidance } from "../lib/review-beside-submission";
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
   return {
@@ -211,5 +211,18 @@ describe("an upload that entered no review never rewrites the store's review lin
   it("answers no line, never pending, when nothing the store answered is on record", () => {
     expect(storeReviewLine({ store: "safari", row: OLDER_ROW, latest: DRAFT, earlier: [] })).toBeUndefined();
     expect(storeReviewLine({ store: "chrome", row: OLDER_ROW, latest: undefined, earlier: [] })).toBeUndefined();
+  });
+});
+
+describe("reviewWaitDay says the console's day line, word for word", () => {
+  const edge: ReviewWaitGuidance = { store: "edge", published: { maxDays: 7, sourceUrl: "https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/publish-extension", readOn: "2026-12-14", dayUnit: "business" }, measured: { shown: false, sampleSize: 0 } };
+  const chrome: ReviewWaitGuidance = { store: "chrome", published: { maxDays: null, sourceUrl: "https://developer.chrome.com/docs/webstore/review-process", readOn: "2026-12-14", dayUnit: "calendar" }, measured: { shown: false, sampleSize: 3 } };
+  const at = (iso: string) => new Date(iso);
+
+  it("counts Edge in business days across a weekend and Chrome in calendar days with no typical time", () => {
+    expect(reviewWaitDay(edge, at("2026-12-10T09:00:00Z"), at("2026-12-14T12:00:00Z"))).toEqual({ day: 3, typicalDays: 7, dayUnit: "business", basis: "published", overdue: false, text: "Day 3 of a typical 7 business days (learn.microsoft.com, read 2026-12-14)" });
+    expect(reviewWaitDay(edge, at("2026-12-07T09:00:00Z"), at("2026-12-15T12:00:00Z")).text).toBe("Day 7 of a typical 7 business days (learn.microsoft.com, read 2026-12-14)");
+    expect(reviewWaitDay(chrome, at("2026-12-12T22:00:00Z"), at("2026-12-14T01:00:00Z")).text).toBe("Day 3. Chrome Web Store publishes no typical review time (developer.chrome.com, read 2026-12-14)");
+    expect(reviewDayNumber(at("2026-12-12T10:00:00Z"), at("2026-12-13T10:00:00Z"), "business")).toBe(1);
   });
 });
