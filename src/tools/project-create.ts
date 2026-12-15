@@ -13,7 +13,7 @@ import { wwwImportPath } from "@extension.dev/urls/paths";
 import { linksOf, madeSentence, recordedOutcome, WAIT_SECONDS_MAX } from "../lib/act-outcome";
 import { createRequestDeadline, readBackOnce, RESUME_POLL_MS } from "../lib/call-budget";
 import { API_BASE } from "../lib/common-schema";
-import { CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, type DeviceCodeStart, type DeviceLifetime } from "../lib/device-flow";
+import { CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, type DeviceCodeStart, type DeviceCreatePlan, type DeviceLifetime } from "../lib/device-flow";
 import { laneClosedByServer } from "../lib/credential-source";
 import { envelope, isEnvelope, reframed, type ErrorCode } from "../lib/envelope";
 import { kernelHook, optionalKernelHook } from "../lib/kernel-hooks";
@@ -39,7 +39,7 @@ import {
   type SourceUploadOutcome,
 } from "../lib/project-source-upload";
 import { formatBytes } from "../lib/format-bytes";
-import { inlineSourceArchive } from "../lib/inline-source";
+import { inlineSourceArchive, type SourcePlan } from "../lib/inline-source";
 import { PROJECT_LIMIT_CODE, projectLimitCounts, projectLimitRefusal, type ProjectRoom } from "../lib/project-room";
 import { SOURCE_SKIPPED_EXTENSIONS, SOURCE_SKIPPED_FOLDERS } from "../lib/source-archive-words";
 import { consoleBase, consoleProjectUrl } from "../lib/registry";
@@ -147,11 +147,11 @@ export const schema = {
       },
       workspaceRoot: {
         type: "string",
-        description: "With repo: where dependencies install, '.' for the repo root; default rootDirectory.",
+        description: "With repo: where dependencies install ('.' repo root); default rootDirectory.",
       },
       ref: {
         type: "string",
-        description: "With repo: branch, tag or full commit sha; default the default branch.",
+        description: "With repo: branch, tag or full sha; default the default branch.",
       },
       installationId: {
         type: "string",
@@ -159,7 +159,7 @@ export const schema = {
       },
       displayName: {
         type: "string",
-        description: "Human name, only when the person named it; omitted, the manifest name. Rename later with extension_workspace_configure configure-project.",
+        description: "Only if the person named it; else the manifest name. Rename later with extension_workspace_configure configure-project.",
       },
       description: {
         type: "string",
@@ -186,12 +186,16 @@ export const schema = {
       },
       outputDirectories: {
         type: "object",
-        description: "Per-browser outputDirectory overrides.",
+        description: "Per-browser output overrides.",
+      },
+      shareLink: {
+        type: "boolean",
+        description: "Plus a preview link.",
       },
       files: {
         type: "array",
         items: { type: "object" },
-        description: "Instead of a source: its [{path, content, encoding}].",
+        description: "Instead of a source: [{path, content, encoding}].",
       },
       projects: {
         type: "array",
@@ -200,7 +204,7 @@ export const schema = {
       },
       deviceCode: {
         type: "string",
-        description: "Resume token; reuse re-reads the outcome.",
+        description: "Resume token; re-reads the outcome.",
       },
       waitSeconds: {
         type: "number",
@@ -211,7 +215,7 @@ export const schema = {
       login: {
         type: "boolean",
         default: true,
-        description: "Store the minted login.",
+        description: "Store the login.",
       },
       approvalId: {
         type: "string",
@@ -219,11 +223,11 @@ export const schema = {
       },
       newWorkspace: {
         type: "boolean",
-        description: "The workspace in project is new: one approval creates it, owned by the approver.",
+        description: "project's workspace is new: one approval creates it, owned by the approver.",
       },
       workspaceName: {
         type: "string",
-        description: "With newWorkspace: its human name on the approval page (default the slug).",
+        description: "With newWorkspace: its name on the approval page (default the slug).",
       },
       api: API_BASE,
     },
@@ -277,9 +281,47 @@ function reseedClosed(message: string, api: string, project: string): string {
 type CreateSource =
   | { kind: "template"; template: string }
   | { kind: "github"; repo: string }
-  | { kind: "upload"; root: string; rootDirectory: string; defaulted: boolean; zip: Buffer; bytes: number; files: number; leftOut: { secrets: string[] }; generated?: GeneratedManifest; inline?: boolean };
+  | { kind: "upload"; root: string; rootDirectory: string; defaulted: boolean; zip: Buffer; bytes: number; files: number; leftOut: { secrets: string[] }; generated?: GeneratedManifest; inline?: boolean; plan?: SourcePlan };
 
 const TEMPLATE_SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/;
+
+/* @invariant A LINK THE CREATE PAGE APPROVED IS MADE BY ITS OWN CALL, ONCE
+ * THE FIRST BUILD SUCCEEDS. The answer carries the approval id the platform
+ * recorded and the one call that spends it, with the lifetime the page
+ * printed; a link the platform refused is said as refused, never retried.
+ */
+function sharedOnCreate(data: Record<string, unknown>, ref: string): { value: Record<string, unknown>; step: string | null; sentence: string } {
+  const share = data.share && typeof data.share === "object" ? (data.share as Record<string, unknown>) : null;
+
+  if (!share) return { value: {}, step: null, sentence: "" };
+
+  if (share.made !== true || typeof share.approvalId !== "string") {
+    return { value: { share }, step: null, sentence: ` The preview link the approval named was not made: ${String(share.message || share.code || "the platform recorded no approval for it")}` };
+  }
+
+  const step = `extension_publish (project: '${ref}', channel: '${String(share.channel)}', ttlHours: ${Number(share.ttlHours)}, approvalId: '${share.approvalId}') once the first build succeeds`;
+
+  return {
+    value: { share },
+    step,
+    sentence: ` The same approval covered a preview link: ${step}. Anyone with the link can open the preview until ${String(share.openUntil)} at the latest, and the project stays private.`,
+  };
+}
+
+/* @invariant ONE APPROVAL PAGE NAMES EVERY ACT OF THE ASK (ledger 1993). The
+ * files a create sends inline and the preview link it asks for ride the
+ * device start, so the page prints them beside the create and the grant
+ * signs them: the create door then takes only those files, and the link is
+ * approved once, for the project this create makes.
+ */
+function createPlanOf(source: CreateSource | null, shareLink: boolean): { plan?: DeviceCreatePlan } {
+  const plan: DeviceCreatePlan = {
+    ...(source?.kind === "upload" && source.plan ? { source: { ...source.plan } } : {}),
+    ...(shareLink ? { then: { share: {} } } : {}),
+  };
+
+  return plan.source || plan.then ? { plan } : {};
+}
 
 function sourceRequired(apiBase: string, local: ProjectCreateLocal): string {
   const cwd = local.cwd();
@@ -467,6 +509,7 @@ export type ProjectCreateArgs = {
   ref?: string;
   projectPath?: string;
   files?: unknown;
+  shareLink?: unknown;
   projects?: unknown;
   installationId?: string;
   displayName?: string;
@@ -625,6 +668,10 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
 
   if (inline && !inline.ok) return fail("BadRequest", `${inline.message} Nothing was sent.`, "bad-request", "E_BAD_REQUEST");
 
+  if (args.shareLink === true && args.newWorkspace === true) {
+    return fail("BadRequest", "shareLink rides a create in a workspace that exists; create the workspace first, or leave shareLink out and share once the project builds. Nothing was sent.", "bad-request", "E_BAD_REQUEST");
+  }
+
   if (template && !TEMPLATE_SLUG.test(template)) {
     return fail(
       "BadRequest",
@@ -670,7 +717,7 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
   if (ref.ref && !repo) return fail("RefWithUpload", `${REF_WITH_UPLOAD}.`, "bad-request", "E_BAD_REQUEST");
 
   let source: CreateSource | null = inline?.ok
-    ? { kind: "upload", root: "", rootDirectory: "", defaulted: false, zip: inline.zip, bytes: inline.bytes, files: inline.files, leftOut: { secrets: [] }, inline: true }
+    ? { kind: "upload", root: "", rootDirectory: "", defaulted: false, zip: inline.zip, bytes: inline.bytes, files: inline.files, leftOut: { secrets: [] }, inline: true, plan: inline.plan }
     : template ? { kind: "template", template } : repo ? { kind: "github", repo } : null;
 
   if (!source) {
@@ -754,6 +801,7 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
         ...(newWorkspace ? { workspace: project.split("/")[0], ...(workspaceName ? { workspaceName } : {}) } : {}),
         intent: newWorkspace ? "create-workspace-and-project" : "create",
         lifetime: CREATE_LOGIN_LIFETIME,
+        ...(newWorkspace ? {} : createPlanOf(source, args.shareLink === true)),
       });
     } catch (err: any) {
       const message = err?.message || "Could not start the device flow.";
@@ -1628,6 +1676,7 @@ async function sendCreate(
     login: wantsCreateLogin(ctx.args.login),
   });
   const ref = `${finalWorkspace}/${finalProject}`;
+  const shared = sharedOnCreate(data, ref);
   const signedIn = login.login.stored || login.login.held === true;
   const planAfter = !allowanceBefore && login.login.stored
     ? await local.readWorkspaceBuildAllowance({ apiBase: ctx.apiBase, workspace: finalWorkspace, command: COMMAND })
@@ -1689,14 +1738,16 @@ async function sendCreate(
       login: login.login,
       firstBuild: { ...firstBuildValue(firstBuild), ...(firstBuild.state === "dispatched" ? { spent: 1 } : {}) },
       ...(allowance ? { allowance } : {}),
+      ...shared.value,
       nextSteps: [
         ...(signedIn ? [] : [`extension_auth_login (action: login, project: '${ref}')`]),
         buildStep,
+        ...(shared.step ? [shared.step] : []),
       ],
     },
     hint: `${opening}${installDirectory ? ` Its builds install dependencies in ${installDirectoryWords(installDirectory)}.` : ""} ${reseeded ? reseedBuildSentence(firstBuild, ref, buildsPageUrl) : firstBuildSentence(firstBuild, buildsPageUrl)} ${login.sentence} ${ctx.login ? `It ran under the stored login for ${ref}${replaceApproval ? replaceApprovalSentence(replaceApproval) : ""}; no provisioning grant was asked for, and the files` : "The provisioning grant is spent and not kept on this machine; the other files"} this tool leaves are its install id (install.json) and a note that ${ref} exists on this server (created-projects.json), so extension_auth_login does not doubt it. Next: ${
       signedIn ? "" : `extension_auth_login (action: login, project: '${ref}') to mint the project token, then `
-    }${buildStep}. ${madeSentence(links)}`,
+    }${buildStep}. ${madeSentence(links)}${shared.sentence}`,
     warnings: [
       ...readPlatformNotes(data),
       ...(installWarning ? [installWarning] : []),

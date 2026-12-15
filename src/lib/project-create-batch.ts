@@ -13,7 +13,7 @@ import { firstBuildValue, readFirstBuild, withheldBecause } from "./first-build"
 import { WAIT_SECONDS_MAX } from "./outcome-clock";
 import { answerDeadline, RESUME_POLL_MS, START_WORK_WITHIN_MS } from "./call-budget";
 import { scratchShelf } from "./call-memory";
-import { CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, type DeviceCodeStart, type DeviceIntent, type DeviceLifetime } from "./device-flow";
+import { CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, type DeviceCodeStart, type DeviceCreatePlan, type DeviceIntent, type DeviceLifetime } from "./device-flow";
 import { codeExpiryFromStart, localClock, localMoment, secondsLeft } from "./device-wait";
 import { envelope, type ErrorCode, type RetryVerdict } from "./envelope";
 import { kernelHook } from "./kernel-hooks";
@@ -68,7 +68,7 @@ const BROWSERS = ["chrome", "edge", "firefox"];
 const SINGLE_ONLY_KEYS = ["project", "repo", "rootDirectory", "workspaceRoot", "ref", "displayName", "description"];
 
 export interface BatchCreateLocal {
-  requestDeviceCode(args: { apiBase: string; path: string; project?: string; projects?: string[]; workspace?: string; workspaceName?: string; intent?: DeviceIntent; lifetime?: DeviceLifetime }): Promise<DeviceCodeStart>;
+  requestDeviceCode(args: { apiBase: string; path: string; project?: string; projects?: string[]; workspace?: string; workspaceName?: string; intent?: DeviceIntent; lifetime?: DeviceLifetime; plan?: DeviceCreatePlan }): Promise<DeviceCodeStart>;
   identityHeaders(tool: string): Record<string, string>;
   writeCredentialBatch(batch: StoredCredentials[]): string | null;
 }

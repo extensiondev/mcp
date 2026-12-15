@@ -6,13 +6,78 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { createHash } from "node:crypto";
+
 import { SOURCE_ARCHIVE_MAX_BYTES, zipFiles } from "./source-archive";
 
 export const INLINE_FILES_MAX = 500;
 
 const MANIFESTS = ["manifest.json", "src/manifest.json"];
 
-export type InlineSource = { ok: true; zip: Buffer; bytes: number; files: number } | { ok: false; message: string };
+export interface SourcePlan {
+  digest: string;
+  tree: string;
+  files: number;
+  name: string;
+  version: string;
+  permissions: string[];
+  hostPermissions: string[];
+  paths: string[];
+}
+
+export type InlineSource = { ok: true; zip: Buffer; bytes: number; files: number; plan: SourcePlan } | { ok: false; message: string };
+
+const PLAN_PATHS = 20;
+const PLAN_LIST = 50;
+const PLAN_TEXT = 200;
+
+const sha1 = (text: string | Buffer) => createHash("sha1").update(text).digest("hex");
+
+function textList(value: unknown): string[] {
+  const items = Array.isArray(value) ? value : [];
+
+  return [...new Set(items.filter((item): item is string => typeof item === "string").map((item) => item.trim().slice(0, PLAN_TEXT)).filter(Boolean))]
+    .sort()
+    .slice(0, PLAN_LIST);
+}
+
+/* @invariant THE PLAN IS WWW'S OWN, BYTE FOR BYTE (ledger 1993). The tree is
+ * the git tree sha www's source door answers for the same files, and the
+ * digest hashes it with every word the approval page prints about them, as
+ * www's create-plan.ts does; a shared vector pins both sides. A digest that
+ * differs is refused by the create door, never accepted for other files.
+ */
+export function sourcePlanOf(files: ReadonlyArray<{ path: string; data: Buffer }>): SourcePlan {
+  const sorted = [...files].sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+  const tree = createHash("sha1");
+
+  for (const file of sorted) tree.update(`${file.path}\u0000${sha1(Buffer.concat([Buffer.from(`blob ${file.data.length}\0`), file.data]))}\n`);
+
+  const manifestFile = MANIFESTS.map((name) => sorted.find((file) => file.path === name)).find(Boolean);
+  let manifest: Record<string, unknown> = {};
+
+  try {
+    const parsed: unknown = JSON.parse(manifestFile ? manifestFile.data.toString("utf8") : "{}");
+    manifest = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    manifest = {};
+  }
+
+  const plan = {
+    tree: tree.digest("hex"),
+    files: sorted.length,
+    name: String(manifest.name ?? "").trim().slice(0, PLAN_TEXT),
+    version: String(manifest.version ?? "").trim().slice(0, PLAN_TEXT),
+    permissions: textList(manifest.permissions),
+    hostPermissions: textList(manifest.host_permissions),
+    paths: sorted.map((file) => file.path).slice(0, PLAN_PATHS),
+  };
+  const digest = createHash("sha256")
+    .update(JSON.stringify([plan.tree, plan.files, plan.name, plan.version, plan.permissions, plan.hostPermissions, plan.paths]))
+    .digest("hex");
+
+  return { ...plan, digest };
+}
 
 function cleanPath(value: unknown): string | null {
   const raw = typeof value === "string" ? value.trim().replace(/^\.?\/+/, "") : "";
@@ -63,5 +128,5 @@ export function inlineSourceArchive(input: unknown): InlineSource {
     return { ok: false, message: `files zips to ${zip.length} bytes, over the ${SOURCE_ARCHIVE_MAX_BYTES} byte limit of an uploaded source.` };
   }
 
-  return { ok: true, zip, bytes: zip.length, files: packed.length };
+  return { ok: true, zip, bytes: zip.length, files: packed.length, plan: sourcePlanOf(packed) };
 }

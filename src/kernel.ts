@@ -52,7 +52,7 @@ export { deferWarning } from "./lib/deferred-warnings";
 export { bothGrants, CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, requestDeviceCode, WORKSPACE_AND_PROJECT_KIND } from "./lib/device-flow";
 export { answerRefused, pairGrantsOf, pairIntentUnknown, pairLaneClosed, pairRefusal, pairStartInvalid, spendWorkspaceGrant, twoApprovalsAnswer, withWorkspaceMade, workspaceUnsureAnswer } from "./lib/workspace-and-project";
 export type { PairGrants, WorkspaceSpend } from "./lib/workspace-and-project";
-export type { DeviceCodeStart, DeviceIntent, DeviceLifetime } from "./lib/device-flow";
+export type { DeviceCodeStart, DeviceCreatePlan, DeviceIntent, DeviceLifetime } from "./lib/device-flow";
 export { DEVICE_WAIT_MAX_SECONDS, codeExpiresAt, callerLane, codeDeadlineSentence, codeExpiryFromStart, createDeniedHint, deviceWait, deviceWaitDescription, expiredHint, expiredSentence, firstCallWaitWarning, forgetCodeExpiry, localClock, localMoment, readerClock, rememberCodeExpiry, resumeWaitSentence, waitRanOutSentence, waitValue } from "./lib/device-wait";
 export type { DeviceWait } from "./lib/device-wait";
 export { LOGIN_LIFETIMES, readLoginLifetime } from "./lib/login-lifetime";

@@ -612,6 +612,29 @@ describe("extension_project_create", () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
+  it("1993: names the files and the preview link on the one approval start, with www's digest, and answers the call that spends the link", async () => {
+    const manifest = JSON.stringify({ manifest_version: 3, name: "Solar Dark", version: "1.0.0", permissions: ["storage"], host_permissions: ["https://*/*"], theme: { colors: { frame: "#101010" } } });
+    const files = [{ path: "manifest.json", content: manifest }, { path: "images/a.png", content: Buffer.from([137, 80, 78, 71]).toString("base64"), encoding: "base64" }];
+    const share = { made: true, approvalId: "apr_shared", channel: "preview", ttlHours: 168, openUntil: "2026-12-22T12:25:00.000Z" };
+    const { fn, calls } = createFetch({ token: [{ status: 400, body: { error: "authorization_pending" } }], source: UPLOADED, create: { status: 200, body: { ...CREATED.body, share, shareApprovalId: "apr_shared" } } });
+    vi.stubGlobal("fetch", fn);
+
+    await handler({ project: "acme/ghost-app", files, shareLink: true, waitSeconds: 0 });
+    const start = JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/device/code"))!.init!.body));
+
+    expect(start.then).toEqual({ share: {} });
+    expect(start.source).toEqual({ tree: "b6548e742626874f61d43449283ec06e8921c98e", files: 2, name: "Solar Dark", version: "1.0.0", permissions: ["storage"], hostPermissions: ["https://*/*"], paths: ["images/a.png", "manifest.json"], digest: "19c7431cdabea7d5ec67bda5e521878428fe2afec19a68c25ed89a062fd0b00c" });
+
+    const made = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: { status: 200, body: { ...CREATED.body, share, shareApprovalId: "apr_shared" } } });
+    vi.stubGlobal("fetch", made.fn);
+    const out = JSON.parse(await handler({ project: "acme/ghost-app", files, shareLink: true, deviceCode: "dev-code" }));
+
+    expect(out.value.share).toEqual(share);
+    expect(out.value.nextSteps).toContain("extension_publish (project: 'acme/ghost-app', channel: 'preview', ttlHours: 168, approvalId: 'apr_shared') once the first build succeeds");
+    expect(out.hint).toContain("Anyone with the link can open the preview until 2026-12-22T12:25:00.000Z at the latest, and the project stays private.");
+    expect(JSON.parse(await handler({ project: "acme/ghost-app", template: "javascript", shareLink: true, newWorkspace: true })).error.code).toBe("E_BAD_REQUEST");
+  });
+
   it("creates from a template with no upload and no repository, leaving the description to the template, and refuses a template beside another source", async () => {
     const { fn, calls } = createFetch({ token: [{ status: 200, body: grantBody }], create: CREATED });
     vi.stubGlobal("fetch", fn);

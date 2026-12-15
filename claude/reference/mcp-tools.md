@@ -471,24 +471,25 @@ Create an extension.dev project from a folder (projectPath, uploaded, no push) o
 | `projectPath` | string | no |  | Folder holding manifest.json, uploaded as is (absolute or relative to the server cwd; default: the cwd when it holds manifest.json or extension.config.*). node_modules, dist, .git, .extension-dev, .zip, .crx, .xpi, .env*, key files and .gitignore entries stay out; 4 MB zipped at most. On an uploaded project with a login, re-seeds and rebuilds after an approval; extension_builds_act rebuild skips the upload. |
 | `repo` | string | no |  | GitHub '{owner}/{repo}' the platform reads the source from, never writes to; instead of projectPath. |
 | `rootDirectory` | string | no |  | Folder inside repo or projectPath to build, e.g. 'packages/extension'. |
-| `workspaceRoot` | string | no |  | With repo: where dependencies install, '.' for the repo root; default rootDirectory. |
-| `ref` | string | no |  | With repo: branch, tag or full commit sha; default the default branch. |
+| `workspaceRoot` | string | no |  | With repo: where dependencies install ('.' repo root); default rootDirectory. |
+| `ref` | string | no |  | With repo: branch, tag or full sha; default the default branch. |
 | `installationId` | string | no |  | Omit; the platform finds it or answers a connect link. |
-| `displayName` | string | no |  | Human name, only when the person named it; omitted, the manifest name. Rename later with extension_workspace_configure configure-project. |
+| `displayName` | string | no |  | Only if the person named it; else the manifest name. Rename later with extension_workspace_configure configure-project. |
 | `description` | string | no |  | Short description. |
 | `installCommand` | string | no |  | Omitted, read from the project. |
 | `buildCommand` | string | no |  | Run as it is per browser (does not add --browser); `<browser>` substituted. Left out, the platform reads it from the project. |
 | `outputDirectory` | string | no | `"dist/<browser>"` | Build output; `<browser>` substituted. |
 | `browsers` | array of "chrome" \| "edge" \| "firefox" | no | `["chrome"]` | Browsers to build. |
-| `outputDirectories` | object | no |  | Per-browser outputDirectory overrides. |
-| `files` | array of object | no |  | Instead of a source: its [{path, content, encoding}]. |
+| `outputDirectories` | object | no |  | Per-browser output overrides. |
+| `shareLink` | boolean | no |  | Plus a preview link. |
+| `files` | array of object | no |  | Instead of a source: [{path, content, encoding}]. |
 | `projects` | array of object | no |  | Instead of project and its source: 1 to 10 (max 20) { project, repo (and rootDirectory, workspaceRoot, ref) or projectPath } of one workspace, up to 10 per approval, at most 10 per hour, never split silently. |
-| `deviceCode` | string | no |  | Resume token; reuse re-reads the outcome. |
+| `deviceCode` | string | no |  | Resume token; re-reads the outcome. |
 | `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at 2m. |
-| `login` | boolean | no | `true` | Store the minted login. |
+| `login` | boolean | no | `true` | Store the login. |
 | `approvalId` | string | no |  | Re-seed approval. |
-| `newWorkspace` | boolean | no |  | The workspace in project is new: one approval creates it, owned by the approver. |
-| `workspaceName` | string | no |  | With newWorkspace: its human name on the approval page (default the slug). |
+| `newWorkspace` | boolean | no |  | project's workspace is new: one approval creates it, owned by the approver. |
+| `workspaceName` | string | no |  | With newWorkspace: its name on the approval page (default the slug). |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 
 ## extension_publish

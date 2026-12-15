@@ -119,6 +119,11 @@ function deviceFetch(impl: FetchImpl): FetchImpl {
   return ((input: Parameters<FetchImpl>[0], init?: RequestInit) => bearerFetch(input, init, impl)) as FetchImpl;
 }
 
+export interface DeviceCreatePlan {
+  source?: Record<string, unknown>;
+  then?: { share: Record<string, unknown> };
+}
+
 export async function requestDeviceCode(args: {
   apiBase: string;
   path: string;
@@ -129,6 +134,7 @@ export async function requestDeviceCode(args: {
   clientName?: string;
   intent?: DeviceIntent;
   lifetime?: DeviceLifetime;
+  plan?: DeviceCreatePlan;
   fetchImpl?: FetchImpl;
 }): Promise<DeviceCodeStart> {
   const doFetch = deviceFetch(args.fetchImpl ?? fetch);
@@ -146,6 +152,8 @@ export async function requestDeviceCode(args: {
       clientName: args.clientName ?? "extension-mcp",
       ...(args.intent ? { intent: args.intent } : {}),
       ...(sentLifetime ? { lifetime: sentLifetime } : {}),
+      ...(args.plan?.source ? { source: args.plan.source } : {}),
+      ...(args.plan?.then ? { then: args.plan.then } : {}),
     }),
   });
   const text = await res.text();

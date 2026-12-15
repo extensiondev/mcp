@@ -2054,13 +2054,13 @@
           "name": "workspaceRoot",
           "type": "string",
           "required": false,
-          "description": "With repo: where dependencies install, '.' for the repo root; default rootDirectory."
+          "description": "With repo: where dependencies install ('.' repo root); default rootDirectory."
         },
         {
           "name": "ref",
           "type": "string",
           "required": false,
-          "description": "With repo: branch, tag or full commit sha; default the default branch."
+          "description": "With repo: branch, tag or full sha; default the default branch."
         },
         {
           "name": "installationId",
@@ -2072,7 +2072,7 @@
           "name": "displayName",
           "type": "string",
           "required": false,
-          "description": "Human name, only when the person named it; omitted, the manifest name. Rename later with extension_workspace_configure configure-project."
+          "description": "Only if the person named it; else the manifest name. Rename later with extension_workspace_configure configure-project."
         },
         {
           "name": "description",
@@ -2112,13 +2112,19 @@
           "name": "outputDirectories",
           "type": "object",
           "required": false,
-          "description": "Per-browser outputDirectory overrides."
+          "description": "Per-browser output overrides."
+        },
+        {
+          "name": "shareLink",
+          "type": "boolean",
+          "required": false,
+          "description": "Plus a preview link."
         },
         {
           "name": "files",
           "type": "array of object",
           "required": false,
-          "description": "Instead of a source: its [{path, content, encoding}]."
+          "description": "Instead of a source: [{path, content, encoding}]."
         },
         {
           "name": "projects",
@@ -2130,7 +2136,7 @@
           "name": "deviceCode",
           "type": "string",
           "required": false,
-          "description": "Resume token; reuse re-reads the outcome."
+          "description": "Resume token; re-reads the outcome."
         },
         {
           "name": "waitSeconds",
@@ -2143,7 +2149,7 @@
           "type": "boolean",
           "required": false,
           "default": true,
-          "description": "Store the minted login."
+          "description": "Store the login."
         },
         {
           "name": "approvalId",
@@ -2155,13 +2161,13 @@
           "name": "newWorkspace",
           "type": "boolean",
           "required": false,
-          "description": "The workspace in project is new: one approval creates it, owned by the approver."
+          "description": "project's workspace is new: one approval creates it, owned by the approver."
         },
         {
           "name": "workspaceName",
           "type": "string",
           "required": false,
-          "description": "With newWorkspace: its human name on the approval page (default the slug)."
+          "description": "With newWorkspace: its name on the approval page (default the slug)."
         },
         {
           "name": "api",
