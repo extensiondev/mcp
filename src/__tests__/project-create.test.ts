@@ -614,7 +614,7 @@ describe("extension_project_create", () => {
   });
 
   it("1993: names the files and the preview link on the one approval start, with www's digest, and answers the call that spends the link", async () => {
-    const manifest = JSON.stringify({ manifest_version: 3, name: "Solar Dark", version: "1.0.0", permissions: ["storage"], host_permissions: ["https://*/*"], "chromium:theme": { colors: { frame: "#101010" } }, "firefox:theme": { colors: { frame: "#101010" } }, "chromium:host_permissions": ["<all_urls>"], optional_permissions: ["tabs"], content_scripts: [{ matches: ["https://example.com/*"], js: ["c.js"] }], externally_connectable: { matches: ["https://app.example.com/*"] }, web_accessible_resources: [{ resources: ["a.png"], matches: ["*://*/*"] }] });
+    const manifest = JSON.stringify({ manifest_version: 3, name: "Solar Dark", version: "1.0.0", permissions: ["storage", "firefox:tabs"], host_permissions: ["https://*/*"], "chromium:theme": { colors: { frame: "#101010" } }, "firefox:theme": { colors: { frame: "#101010" } }, "chromium:host_permissions": ["<all_urls>"], optional_permissions: ["tabs"], content_scripts: [{ matches: ["https://example.com/*"], js: ["c.js"] }], externally_connectable: { matches: ["https://app.example.com/*"], ids: ["abc"] }, web_accessible_resources: [{ resources: ["a.png"], matches: ["*://*/*"], extension_ids: ["def"] }], chrome_url_overrides: { newtab: "n.html" }, chrome_settings_overrides: { homepage: "https://h.example" }, devtools_page: "d.html", content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval' https://cdn.example.com" }, declarative_net_request: { rule_resources: [{ id: "r", enabled: true, path: "rules.json" }] } });
     const files = [{ path: "manifest.json", content: manifest }, { path: "images/a.png", content: Buffer.from([137, 80, 78, 71]).toString("base64"), encoding: "base64" }];
     const sentence = "A preview link to this project's preview channel: it opens this first build now, and any later build sent to preview after it. Anyone with the link can open it until no later than December 22, 2026 at 12:25 UTC, and the project stays private.";
     const share = { made: true, approvalId: "apr_shared", channel: "preview", ttlHours: 168, openUntil: "2026-12-22T12:25:00.000Z", sentence };
@@ -625,7 +625,7 @@ describe("extension_project_create", () => {
     const start = JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/device/code"))!.init!.body));
 
     expect(start.then).toEqual({ share: {} });
-    expect(start.source).toEqual({ tree: "1e210b37235d74e14067b16775090f1eee84f94c", files: 2, name: "Solar Dark", version: "1.0.0", grants: [{ label: "Permissions", values: ["storage"] }, { label: "Host permissions", values: ["https://*/*"] }, { label: "Optional permissions", values: ["tabs"] }, { label: "Content scripts run on", values: ["https://example.com/*"] }, { label: "Externally connectable from", values: ["https://app.example.com/*"] }, { label: "Web accessible resources reachable from", values: ["*://*/*"] }, { label: "Chromium host permissions", values: ["<all_urls>"] }], paths: ["images/a.png", "manifest.json"], digest: "0f4d3d74ec516a0ada6953f6e5cc4fc751856503a2864c5b1fcb88cb12408b64" });
+    expect(start.source.digest).toBe("b9ba7e322ab9690f610ecec44c8754df4ccd30acb594d6715d850647521f9b2d");
 
     const made = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: { status: 200, body: { ...CREATED.body, share, shareApprovalId: "apr_shared" } } });
     vi.stubGlobal("fetch", made.fn);
@@ -652,23 +652,45 @@ describe("extension_project_create", () => {
     ["content scripts", { content_scripts: [{ matches: ["https://a.example/*"], js: ["c.js"] }] }, [{ label: "Content scripts run on", values: ["https://a.example/*"] }]],
     ["externally connectable pages", { externally_connectable: { matches: ["https://b.example/*"] } }, [{ label: "Externally connectable from", values: ["https://b.example/*"] }]],
     ["web accessible resources", { web_accessible_resources: [{ resources: ["x.png"], matches: ["https://c.example/*"] }] }, [{ label: "Web accessible resources reachable from", values: ["https://c.example/*"] }]],
+    ["a browser-prefixed list item", { permissions: ["chromium:debugger"] }, [{ label: "Chromium permissions", values: ["debugger"] }]],
+    ["the extensions allowed to connect", { externally_connectable: { ids: ["abc"] } }, [{ label: "Externally connectable from extensions", values: ["abc"] }]],
+    ["page and settings overrides", { chrome_url_overrides: { history: "h.html" }, chrome_settings_overrides: { homepage: "x" } }, [{ label: "Replaces", values: ["the history page"] }, { label: "Changes", values: ["the homepage"] }]],
+    ["a devtools page, a loosened policy and rule files", { devtools_page: "d.html", content_security_policy: "script-src 'self' 'unsafe-eval'", declarative_net_request: { rule_resources: [{ path: "r.json" }] } }, [{ label: "Adds a devtools page", values: ["d.html"] }, { label: "Loosens script rules", values: ["'unsafe-eval'"] }, { label: "Blocks or rewrites requests with rule files", values: ["r.json"] }]],
   ])("1993: reads %s into the plan as www does", (_name, extra, grants) => {
     const plan = sourcePlanOf([{ path: "manifest.json", data: Buffer.from(JSON.stringify({ manifest_version: 3, name: "Solar", version: "1.0.0", ...extra })) }]);
 
     expect(plan!.grants).toEqual(grants);
   });
 
-  it("1993: refuses files whose manifest grants access the page cannot print, before anything is sent", async () => {
-    const fn = vi.fn();
-    vi.stubGlobal("fetch", fn);
+  it("1993: sends no plan and no link for files the page cannot print, still creating under the plain approval and saying the link asks for its own", async () => {
+    const ok = { manifest_version: 3, name: "Solar", version: "1.0.0" };
+    const cases: Array<Record<string, string>> = [
+      { "manifest.json": JSON.stringify({ ...ok, "safari:permissions": ["tabs"] }) },
+      { "manifest.json": JSON.stringify({ ...ok, host_permissions: ["chrome:<all_urls>"] }) },
+      { "manifest.json": JSON.stringify({ ...ok, content_scripts: [{ matches: ["https://a.example/*"], "chromium:matches": ["<all_urls>"] }] }) },
+      { "manifest.json": JSON.stringify(ok), "package.json": JSON.stringify({ scripts: { build: "node gen.js && extension build" } }) },
+      { "manifest.json": JSON.stringify(ok), "sub/manifest.json": JSON.stringify(ok) },
+      { "manifest.json": JSON.stringify({ name: "Solar", version: "1.0.0" }) },
+    ];
 
-    for (const extra of [{ "safari:permissions": ["tabs"] }, { permissions: ["tabs", 7] }, { content_scripts: [{ matches: "<all_urls>" }] }]) {
-      const files = [{ path: "manifest.json", content: JSON.stringify({ manifest_version: 3, name: "Solar", version: "1.0.0", ...extra }) }];
+    for (const tree of cases) {
+      const files = Object.entries(tree).map(([path, content]) => ({ path, content }));
+      const { fn, calls } = createFetch({ token: [{ status: 400, body: { error: "authorization_pending" } }] });
+      vi.stubGlobal("fetch", fn);
 
-      expect(JSON.parse(await handler({ project: "acme/ghost-app", files })).error.code).toBe("E_BAD_REQUEST");
+      expect(JSON.parse(await handler({ project: "acme/ghost-app", files, shareLink: true, waitSeconds: 0 })).ok).toBe(true);
+
+      const start = JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/device/code"))!.init!.body));
+
+      expect(start).not.toHaveProperty("source");
+      expect(start).not.toHaveProperty("then");
     }
 
-    expect(fn).not.toHaveBeenCalled();
+    const made = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: CREATED });
+    vi.stubGlobal("fetch", made.fn);
+    const out = JSON.parse(await handler({ project: "acme/ghost-app", files: [{ path: "manifest.json", content: JSON.stringify(ok) }, { path: "package.json", content: "{}" }], shareLink: true, deviceCode: "dev-code" }));
+
+    expect(out).toMatchObject({ ok: true, status: "created", value: { share: { planned: false, code: "SHARE_NEEDS_ITS_OWN_APPROVAL" } } });
   });
 
   it("creates from a template with no upload and no repository, leaving the description to the template, and refuses a template beside another source", async () => {

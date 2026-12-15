@@ -290,8 +290,10 @@ const TEMPLATE_SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/;
  * recorded and the one call that spends it, with the lifetime the page
  * printed; a link the platform refused is said as refused, never retried.
  */
-function sharedOnCreate(data: Record<string, unknown>, ref: string): { value: Record<string, unknown>; step: string | null; sentence: string } {
+function sharedOnCreate(data: Record<string, unknown>, ref: string, unplanned = false): { value: Record<string, unknown>; step: string | null; sentence: string } {
   const share = data.share && typeof data.share === "object" ? (data.share as Record<string, unknown>) : null;
+
+  if (!share && unplanned) return { value: { share: { planned: false, code: "SHARE_NEEDS_ITS_OWN_APPROVAL", message: SHARE_NEEDS_ITS_OWN_APPROVAL } }, step: null, sentence: ` ${SHARE_NEEDS_ITS_OWN_APPROVAL}` };
 
   if (!share) return { value: {}, step: null, sentence: "" };
 
@@ -315,12 +317,16 @@ function sharedOnCreate(data: Record<string, unknown>, ref: string): { value: Re
  * approved once, for the project this create makes.
  */
 function createPlanOf(source: CreateSource | null, shareLink: boolean): { plan?: DeviceCreatePlan } {
-  const plan: DeviceCreatePlan = {
-    ...(source?.kind === "upload" && source.plan ? { source: { ...source.plan } } : {}),
-    ...(shareLink ? { then: { share: {} } } : {}),
-  };
+  if (source?.kind !== "upload" || !source.plan) return {};
 
-  return plan.source || plan.then ? { plan } : {};
+  return { plan: { source: { ...source.plan }, ...(shareLink ? { then: { share: {} } } : {}) } };
+}
+
+const SHARE_NEEDS_ITS_OWN_APPROVAL =
+  "No preview link rode this approval: one approval covers a link only for a project whose files are the extension itself, with no build code or package files, and this one is not. Once the first build succeeds, ask for the link with its own approval: extension_publish with channel 'preview' answers the approval page to open.";
+
+function linkUnplanned(source: CreateSource, shareLink: boolean): boolean {
+  return shareLink && !(source.kind === "upload" && source.plan);
 }
 
 function sourceRequired(apiBase: string, local: ProjectCreateLocal): string {
@@ -717,7 +723,7 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
   if (ref.ref && !repo) return fail("RefWithUpload", `${REF_WITH_UPLOAD}.`, "bad-request", "E_BAD_REQUEST");
 
   let source: CreateSource | null = inline?.ok
-    ? { kind: "upload", root: "", rootDirectory: "", defaulted: false, zip: inline.zip, bytes: inline.bytes, files: inline.files, leftOut: { secrets: [] }, inline: true, plan: inline.plan }
+    ? { kind: "upload", root: "", rootDirectory: "", defaulted: false, zip: inline.zip, bytes: inline.bytes, files: inline.files, leftOut: { secrets: [] }, inline: true, ...(inline.plan ? { plan: inline.plan } : {}) }
     : template ? { kind: "template", template } : repo ? { kind: "github", repo } : null;
 
   if (!source) {
@@ -1166,6 +1172,7 @@ function replaceApprovalSentence(approval: ReplaceApproval): string {
 }
 
 type CreateArgs = {
+  shareLink?: unknown;
   template?: string;
   repo?: string;
   rootDirectory?: string;
@@ -1676,7 +1683,7 @@ async function sendCreate(
     login: wantsCreateLogin(ctx.args.login),
   });
   const ref = `${finalWorkspace}/${finalProject}`;
-  const shared = sharedOnCreate(data, ref);
+  const shared = sharedOnCreate(data, ref, linkUnplanned(ctx.source, ctx.args.shareLink === true));
   const signedIn = login.login.stored || login.login.held === true;
   const planAfter = !allowanceBefore && login.login.stored
     ? await local.readWorkspaceBuildAllowance({ apiBase: ctx.apiBase, workspace: finalWorkspace, command: COMMAND })

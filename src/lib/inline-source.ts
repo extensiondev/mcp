@@ -29,102 +29,184 @@ export interface PlanGrant {
   values: string[];
 }
 
-export type InlineSource = { ok: true; zip: Buffer; bytes: number; files: number; plan: SourcePlan } | { ok: false; message: string };
+export type InlineSource = { ok: true; zip: Buffer; bytes: number; files: number; plan: SourcePlan | null } | { ok: false; message: string };
 
 const PLAN_PATHS = 20;
 
 const sha1 = (text: string | Buffer) => createHash("sha1").update(text).digest("hex");
 
-const GRANT_KINDS: ReadonlyArray<readonly [string, string]> = [
-  ["permissions", "Permissions"],
-  ["host_permissions", "Host permissions"],
-  ["optional_permissions", "Optional permissions"],
-  ["optional_host_permissions", "Optional host permissions"],
-  ["content_scripts", "Content scripts run on"],
-  ["externally_connectable", "Externally connectable from"],
-  ["web_accessible_resources", "Web accessible resources reachable from"],
-];
+const PLAN_SCOPES = ["chromium", "firefox", "edge"] as const;
 
-const GRANT_SCOPES: ReadonlyArray<readonly [string, string]> = [["", ""], ["chromium", "Chromium"], ["firefox", "Firefox"], ["edge", "Edge"]];
+const SCOPE_NAMES: Readonly<Record<string, string>> = { chromium: "Chromium", firefox: "Firefox", edge: "Edge" };
 
-const GRANT_KEYS = new Set(GRANT_KINDS.map(([key]) => key));
+const ITEM_PREFIX = /^([A-Za-z][\w-]*):(?!\/\/)([\s\S]*)$/;
 
-const PRINTED_SCOPES = new Set(GRANT_SCOPES.map(([scope]) => scope).filter(Boolean));
+type ScopedItems = Array<[string, string]>;
 
-const strings = (value: unknown): string[] | null =>
-  value === undefined ? [] : Array.isArray(value) && value.every((item) => typeof item === "string") ? (value as string[]) : null;
+const isEntry = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === "object" && !Array.isArray(value) && Object.keys(value as object).every((key) => !key.includes(":"));
 
-function matchesOf(entries: unknown, bareMeansEverySite: boolean): string[] | null {
-  if (entries === undefined) return [];
-  if (!Array.isArray(entries)) return null;
+function listItems(value: unknown, scoped: boolean): ScopedItems | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) return null;
 
-  const found: string[] = [];
+  const items: ScopedItems = [];
 
-  for (const entry of entries) {
-    if (typeof entry === "string" && bareMeansEverySite) {
-      found.push("<all_urls>");
+  for (const item of value as string[]) {
+    const prefixed = ITEM_PREFIX.exec(item);
+
+    if (!prefixed) {
+      items.push(["", item]);
       continue;
     }
 
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+    if (scoped || !(PLAN_SCOPES as readonly string[]).includes(prefixed[1]!)) return null;
 
-    const matches = strings((entry as { matches?: unknown }).matches);
-
-    if (!matches) return null;
-
-    found.push(...matches);
+    items.push([prefixed[1]!, prefixed[2]!]);
   }
 
-  return found;
+  return items;
 }
 
-function grantValues(kind: string, value: unknown): string[] | null {
-  if (kind === "content_scripts") return matchesOf(value, false);
-  if (kind === "web_accessible_resources") return matchesOf(value, true);
+function entriesOf(value: unknown, readEntry: (entry: Record<string, unknown>) => ScopedItems | null, bare?: string): ScopedItems | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) return null;
 
-  if (kind === "externally_connectable") {
-    if (value === undefined) return [];
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const items: ScopedItems = [];
 
-    return strings((value as { matches?: unknown }).matches);
+  for (const entry of value) {
+    if (typeof entry === "string" && bare !== undefined) {
+      items.push(["", bare]);
+      continue;
+    }
+
+    if (!isEntry(entry)) return null;
+
+    const read = readEntry(entry);
+
+    if (!read) return null;
+
+    items.push(...read);
   }
 
-  return strings(value);
+  return items;
 }
+
+function namedKeys(value: unknown, names: Readonly<Record<string, string>>): ScopedItems | null {
+  if (value === undefined) return [];
+  if (!isEntry(value) || !Object.keys(value).every((key) => key in names)) return null;
+
+  return Object.keys(value).map((key) => ["", names[key]!]);
+}
+
+const LOOSE_SOURCE = /^'(?:unsafe-eval|wasm-unsafe-eval)'$|^(?:https?|wss?):|^\*|^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(?:\/|$)/i;
+
+function looseSources(value: unknown): ScopedItems | null {
+  if (value === undefined) return [];
+
+  const policies = typeof value === "string" ? [value] : isEntry(value) && Object.values(value).every((item) => typeof item === "string") ? (Object.values(value) as string[]) : null;
+
+  if (!policies) return null;
+
+  return policies.flatMap((policy) => policy.split(/[\s;]+/).filter((token) => LOOSE_SOURCE.test(token)).map((token): [string, string] => ["", token]));
+}
+
+function ruleFiles(value: unknown): ScopedItems | null {
+  if (value === undefined) return [];
+  if (!isEntry(value)) return null;
+
+  return entriesOf(value.rule_resources, (entry) => (typeof entry.path === "string" ? [["", entry.path]] : null));
+}
+
+const GRANT_KINDS: ReadonlyArray<{ key: string; label: string; read: (value: unknown, scoped: boolean) => ScopedItems | null }> = [
+  { key: "permissions", label: "Permissions", read: listItems },
+  { key: "host_permissions", label: "Host permissions", read: listItems },
+  { key: "optional_permissions", label: "Optional permissions", read: listItems },
+  { key: "optional_host_permissions", label: "Optional host permissions", read: listItems },
+  { key: "content_scripts", label: "Content scripts run on", read: (value, scoped) => entriesOf(value, (entry) => listItems(entry.matches, scoped)) },
+  { key: "externally_connectable", label: "Externally connectable from", read: (value, scoped) => (value === undefined ? [] : isEntry(value) ? listItems(value.matches, scoped) : null) },
+  { key: "externally_connectable", label: "Externally connectable from extensions", read: (value, scoped) => (value === undefined ? [] : isEntry(value) ? listItems(value.ids, scoped) : null) },
+  { key: "web_accessible_resources", label: "Web accessible resources reachable from", read: (value, scoped) => entriesOf(value, (entry) => listItems(entry.matches, scoped), "<all_urls>") },
+  { key: "web_accessible_resources", label: "Web accessible resources reachable from extensions", read: (value, scoped) => entriesOf(value, (entry) => listItems(entry.extension_ids, scoped), "") },
+  { key: "chrome_url_overrides", label: "Replaces", read: (value) => namedKeys(value, { newtab: "the new tab page", history: "the history page", bookmarks: "the bookmarks page" }) },
+  { key: "chrome_settings_overrides", label: "Changes", read: (value) => namedKeys(value, { homepage: "the homepage", search_provider: "the search engine", startup_pages: "the startup pages" }) },
+  { key: "devtools_page", label: "Adds a devtools page", read: (value) => (value === undefined ? [] : typeof value === "string" ? [["", value]] : null) },
+  { key: "content_security_policy", label: "Loosens script rules", read: looseSources },
+  { key: "declarative_net_request", label: "Blocks or rewrites requests with rule files", read: ruleFiles },
+];
+
+const GRANT_KEYS = new Set(GRANT_KINDS.map((kind) => kind.key));
+
+const scopedLabel = (scope: string, label: string) => (scope ? `${SCOPE_NAMES[scope]} ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label);
 
 /* @invariant THE PAGE PRINTS EVERYTHING THE MANIFEST GRANTS, OR THERE IS NO
- * PLAN (ledger 1993, seams re-review G2 as the hosted owner revised it). Each
- * kind of access, from the plain key and from each browser-prefixed key the
- * build merges for chromium, firefox or edge, is one labeled group; nothing
- * is cut, and a key the page cannot print (a granting key under another
- * prefix, or a value that is not a list of strings) means no plan at all.
- * A prefixed key that grants nothing, such as a browser's theme, is fine.
- * www runs the same reading in its create-plan.ts, byte for byte.
+ * PLAN (ledger 1993, option A). Every kind of access, from the plain key, from
+ * a chromium, firefox or edge prefixed key, and from a list item carrying one
+ * of those prefixes, lands in its browser's labeled group with the prefix
+ * stripped; nothing is cut. Anything the page could not print as the person
+ * would read it means no plan at all: a granting key or item under another
+ * prefix, any key with a colon inside an entry object, a value of the wrong
+ * shape, or an override the page has no words for. A prefixed key that grants
+ * nothing, such as a browser's theme, is fine. www's create-plan.ts runs
+ * the same reading, byte for byte.
  */
 export function planGrants(manifest: Record<string, unknown>): PlanGrant[] | null {
+  const groups = new Map<string, Set<string>>();
+  const add = (scope: string, label: string, value: string) => {
+    const text = value.trim();
+    const name = scopedLabel(scope, label);
+
+    if (!text) return;
+    if (!groups.has(name)) groups.set(name, new Set());
+    groups.get(name)!.add(text);
+  };
+
   for (const key of Object.keys(manifest)) {
-    const prefixed = /^([a-z]+):(.+)$/.exec(key);
+    const prefixed = /^([^:]+):([\s\S]+)$/.exec(key);
+    const base = prefixed ? prefixed[2]! : key;
 
-    if (prefixed && GRANT_KEYS.has(prefixed[2]!) && !PRINTED_SCOPES.has(prefixed[1]!)) return null;
-  }
+    if (!GRANT_KEYS.has(base)) continue;
 
-  const grants: PlanGrant[] = [];
+    const scope = prefixed ? prefixed[1]! : "";
 
-  for (const [scope, scopeName] of GRANT_SCOPES) {
-    for (const [kind, label] of GRANT_KINDS) {
-      const raw = grantValues(kind, manifest[scope ? `${scope}:${kind}` : kind]);
+    if (scope && !(PLAN_SCOPES as readonly string[]).includes(scope)) return null;
 
-      if (!raw) return null;
+    for (const kind of GRANT_KINDS.filter((candidate) => candidate.key === base)) {
+      const items = kind.read(manifest[key], Boolean(scope));
 
-      const values = [...new Set(raw.map((item) => item.trim()).filter(Boolean))].sort();
+      if (!items) return null;
 
-      if (values.length) grants.push({ label: scopeName ? `${scopeName} ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label, values });
+      for (const [itemScope, value] of items) add(itemScope || scope, kind.label, value);
     }
   }
 
-  return grants;
+  return ["", ...PLAN_SCOPES].flatMap((scope) =>
+    GRANT_KINDS.flatMap((kind) => {
+      const values = groups.get(scopedLabel(scope, kind.label));
+
+      return values?.size ? [{ label: scopedLabel(scope, kind.label), values: [...values].sort() }] : [];
+    }),
+  );
 }
 
+const BUILD_FILES = new Set(["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lockb", "bun.lock", ".npmrc", "deno.json", "deno.jsonc"]);
+
+/* @invariant A PLAN COVERS ONLY A PROJECT WHOSE FILES ARE THE EXTENSION
+ * (ledger 1993, option A). Build code can rewrite the manifest the page
+ * printed, so an archive carrying a package manifest, a lockfile, an npm or
+ * deno config or an extension.config has no plan, nor does one with a second
+ * manifest.json anywhere in it or a manifest with no numeric manifest_version.
+ * Such a project still creates, under the plain create approval.
+ */
+export function planableFiles(paths: readonly string[], manifest: Record<string, unknown>): boolean {
+  const names = paths.map((path) => path.slice(path.lastIndexOf("/") + 1));
+
+  return (
+    names.filter((name) => name === "manifest.json").length === 1 &&
+    !names.some((name) => BUILD_FILES.has(name) || name.startsWith("extension.config.")) &&
+    typeof manifest.manifest_version === "number"
+  );
+}
 
 /* @invariant THE PLAN IS WWW'S OWN, BYTE FOR BYTE (ledger 1993). The tree is
  * the git tree sha www's source door answers for the same files, and the
@@ -150,7 +232,7 @@ export function sourcePlanOf(files: ReadonlyArray<{ path: string; data: Buffer }
     manifest = {};
   }
 
-  const grants = planGrants(manifest);
+  const grants = planableFiles(sorted.map((file) => file.path), manifest) ? planGrants(manifest) : null;
 
   if (!grants) return null;
 
@@ -218,11 +300,5 @@ export function inlineSourceArchive(input: unknown): InlineSource {
     return { ok: false, message: `files zips to ${zip.length} bytes, over the ${SOURCE_ARCHIVE_MAX_BYTES} byte limit of an uploaded source.` };
   }
 
-  const plan = sourcePlanOf(packed);
-
-  if (!plan) {
-    return { ok: false, message: "files' manifest grants access the approval page cannot print: a permission, host or match list that is not a list of strings, or one under a browser prefix other than chromium, firefox or edge." };
-  }
-
-  return { ok: true, zip, bytes: zip.length, files: packed.length, plan };
+  return { ok: true, zip, bytes: zip.length, files: packed.length, plan: sourcePlanOf(packed) };
 }
