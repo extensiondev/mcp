@@ -2214,7 +2214,7 @@ describe("extension_project_create", () => {
     const local: ProjectCreateLocal = {
       cwd: vi.fn(() => "/fake/cwd"),
       uploadRoot: vi.fn(() => "/fake/ghost"),
-      readUploadSource: vi.fn(() => ({ kind: "archive" as const, archive: { ok: true as const, zip: Buffer.from("zip"), bytes: 3, files: 2, entries: [], leftOut: { secrets: [] } } })),
+      readUploadSource: vi.fn(() => ({ kind: "archive" as const, archive: { ok: true as const, zip: Buffer.from("zip"), bytes: 3, files: 2, entries: [], leftOut: { secrets: [] }, contents: [{ path: "manifest.json", data: Buffer.from(JSON.stringify({ manifest_version: 3, name: "Ghost", version: "1.0.0" })) }, { path: "package.json", data: Buffer.from(JSON.stringify({ scripts: { build: "extension build" } })) }] } })),
       requestDeviceCode: vi.fn(async () => ({ deviceCode: "dev-code", userCode: "ABCD-1234", verificationUri: "https://extension.dev/device", interval: 0, expiresIn: 900 })),
       identityHeaders: vi.fn(() => ({})),
       heldCreateGrant: vi.fn(() => null),
@@ -2252,7 +2252,8 @@ describe("extension_project_create", () => {
     expect(local.uploadRoot).toHaveBeenCalledWith("ghost");
     expect(local.readUploadSource).toHaveBeenCalledWith("/fake/ghost");
     expect(local.requestDeviceCode).toHaveBeenCalledTimes(1);
-    expect(local.requestDeviceCode).toHaveBeenCalledWith(expect.objectContaining({ intent: "create", upload: true }));
+    expect(local.requestDeviceCode).toHaveBeenCalledWith(expect.objectContaining({ intent: "create", upload: { digest: expect.stringMatching(/^[a-f0-9]{64}$/), files: 2, bytes: expect.any(Number), name: "Ghost", version: "1.0.0" } }));
+    expect(local.requestDeviceCode).not.toHaveBeenCalledWith(expect.objectContaining({ plan: expect.anything() }));
     expect(local.holdCreateGrant).toHaveBeenCalledTimes(1);
     expect(local.releaseCreateGrant).toHaveBeenCalledTimes(1);
     expect(local.rememberCreatedProject).toHaveBeenCalledWith(API, "acme/ghost-app");

@@ -138,7 +138,7 @@ export async function requestDeviceCode(args: {
   template?: string;
   repo?: string;
   boundRepo?: string;
-  upload?: boolean;
+  upload?: { digest: string; files: number; bytes: number; name?: string; version?: string };
   fetchImpl?: FetchImpl;
 }): Promise<DeviceCodeStart> {
   const doFetch = deviceFetch(args.fetchImpl ?? fetch);
@@ -161,7 +161,7 @@ export async function requestDeviceCode(args: {
       ...(args.template ? { template: args.template } : {}),
       ...(args.repo ? { repo: args.repo } : {}),
       ...(args.boundRepo ? { boundRepo: args.boundRepo } : {}),
-      ...(args.upload ? { upload: true } : {}),
+      ...(args.upload ? { upload: args.upload } : {}),
     }),
   });
   const text = await res.text();

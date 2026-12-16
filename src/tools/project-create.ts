@@ -39,7 +39,7 @@ import {
   type SourceUploadOutcome,
 } from "../lib/project-source-upload";
 import { formatBytes } from "../lib/format-bytes";
-import { inlineSourceArchive, sourcePlanOf, type SourcePlan } from "../lib/inline-source";
+import { inlineSourceArchive, sourcePlanOf, uploadSummaryOf, type SourcePlan } from "../lib/inline-source";
 import { PROJECT_LIMIT_CODE, projectLimitCounts, projectLimitRefusal, type ProjectRoom } from "../lib/project-room";
 import { SOURCE_SKIPPED_EXTENSIONS, SOURCE_SKIPPED_FOLDERS } from "../lib/source-archive-words";
 import { consoleBase, consoleProjectUrl } from "../lib/registry";
@@ -739,7 +739,7 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
   if (ref.ref && !repo) return fail("RefWithUpload", `${REF_WITH_UPLOAD}.`, "bad-request", "E_BAD_REQUEST");
 
   let source: CreateSource | null = inline?.ok
-    ? { kind: "upload", root: "", rootDirectory: "", defaulted: false, zip: inline.zip, bytes: inline.bytes, files: inline.files, leftOut: { secrets: [] }, inline: true, ...(inline.plan ? { plan: inline.plan } : {}) }
+    ? { kind: "upload", root: "", rootDirectory: "", defaulted: false, zip: inline.zip, bytes: inline.bytes, files: inline.files, leftOut: { secrets: [] }, inline: true, contents: inline.contents, ...(inline.plan ? { plan: inline.plan } : {}) }
     : template ? { kind: "template", template } : repo ? { kind: "github", repo } : null;
 
   if (!source) {
@@ -835,7 +835,7 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
         lifetime: CREATE_LOGIN_LIFETIME,
         ...(repo ? (installationId ? { boundRepo: repo } : { repo }) : {}),
         ...(source?.kind === "template" ? { template: source.template } : {}),
-        ...(source?.kind === "upload" && (newWorkspace || !source.plan) ? { upload: true } : {}),
+        ...(source?.kind === "upload" && (newWorkspace || !source.plan) && source.contents ? { upload: uploadSummaryOf(source.contents) } : {}),
         ...(newWorkspace ? {} : createPlanOf(source, args.shareLink === true)),
       });
     } catch (err: any) {

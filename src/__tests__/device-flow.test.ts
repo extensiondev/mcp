@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { withRequestCredential } from "../lib/credential-scope";
 import { pollDeviceGrant, requestDeviceCode } from "../lib/device-flow";
+import { uploadSummaryOf } from "../lib/inline-source";
 
 function answer(body: unknown, status = 200): Response {
   return new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
@@ -189,6 +190,17 @@ describe("a device start made for a hosted caller names that caller", () => {
 });
 
 describe("requestDeviceCode names a create's source at the start (MCP ledger 2033)", () => {
+  it("sums a folder as www's uploadDigest does, leaving out the entries its archive reader skips", () => {
+    const summary = uploadSummaryOf([
+      { path: "manifest.json", data: Buffer.from("{}") },
+      { path: "a.txt", data: Buffer.from("a") },
+      { path: ".DS_Store", data: Buffer.from("x") },
+      { path: "__MACOSX/a", data: Buffer.from("y") },
+    ]);
+
+    expect(summary).toEqual({ digest: "02cb1cd3ce53de7a725c48d6928f4f7ffaf0bb50b725fcfae61b25b140369d8d", files: 2, bytes: 3 });
+  });
+
   it("sends the template, the repository, a repository bound past the coverage lookup and an upload, each only when named", async () => {
     const bodies: Array<Record<string, unknown>> = [];
     const fetchImpl = async (_input: unknown, init?: RequestInit) => {
@@ -196,20 +208,20 @@ describe("requestDeviceCode names a create's source at the start (MCP ledger 203
 
       return answer({ device_code: "d", user_code: "U" });
     };
-    const start = (named: { template?: string; repo?: string; boundRepo?: string; upload?: boolean }) =>
+    const start = (named: { template?: string; repo?: string; boundRepo?: string; upload?: { digest: string; files: number; bytes: number } }) =>
       requestDeviceCode({ apiBase: "http://localhost:3100", path: "/api/cli/device/code", project: "acme/widget", intent: "create", fetchImpl, ...named });
 
     await start({ template: "javascript" });
     await start({ repo: "acme/widget" });
     await start({ boundRepo: "acme/widget" });
-    await start({ upload: true });
+    await start({ upload: { digest: "d".repeat(64), files: 1, bytes: 10 } });
     await start({});
 
     expect(bodies.map(({ template, repo, boundRepo, upload }) => ({ template, repo, boundRepo, upload }))).toEqual([
       { template: "javascript", repo: undefined, boundRepo: undefined, upload: undefined },
       { template: undefined, repo: "acme/widget", boundRepo: undefined, upload: undefined },
       { template: undefined, repo: undefined, boundRepo: "acme/widget", upload: undefined },
-      { template: undefined, repo: undefined, boundRepo: undefined, upload: true },
+      { template: undefined, repo: undefined, boundRepo: undefined, upload: { digest: "d".repeat(64), files: 1, bytes: 10 } },
       { template: undefined, repo: undefined, boundRepo: undefined, upload: undefined },
     ]);
   });
