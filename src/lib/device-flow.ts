@@ -139,6 +139,7 @@ export async function requestDeviceCode(args: {
   repo?: string;
   boundRepo?: string;
   upload?: { digest: string; files: number; bytes: number; name?: string; version?: string; root?: string };
+  sources?: Record<string, unknown>;
   fetchImpl?: FetchImpl;
 }): Promise<DeviceCodeStart> {
   const doFetch = deviceFetch(args.fetchImpl ?? fetch);
@@ -162,6 +163,7 @@ export async function requestDeviceCode(args: {
       ...(args.repo ? { repo: args.repo } : {}),
       ...(args.boundRepo ? { boundRepo: args.boundRepo } : {}),
       ...(args.upload ? { upload: args.upload } : {}),
+      ...(args.sources ? { sources: args.sources } : {}),
     }),
   });
   const text = await res.text();

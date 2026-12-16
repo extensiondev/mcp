@@ -32,6 +32,7 @@ import { generatedManifestWords, type GeneratedManifest } from "./project-manife
 import { consoleBase, consoleProjectUrl } from "./registry";
 import { bearerFetch } from "./platform-fetch";
 import { ruleDuration } from "./time-rule";
+import { uploadSummaryOf, type UploadSummary } from "./inline-source";
 
 
 const COMMAND = "extension_project_create";
@@ -68,7 +69,7 @@ const BROWSERS = ["chrome", "edge", "firefox"];
 const SINGLE_ONLY_KEYS = ["project", "repo", "rootDirectory", "workspaceRoot", "ref", "displayName", "description"];
 
 export interface BatchCreateLocal {
-  requestDeviceCode(args: { apiBase: string; path: string; project?: string; projects?: string[]; workspace?: string; workspaceName?: string; intent?: DeviceIntent; lifetime?: DeviceLifetime; plan?: DeviceCreatePlan; template?: string; repo?: string; boundRepo?: string; upload?: { digest: string; files: number; bytes: number; name?: string; version?: string; root?: string } }): Promise<DeviceCodeStart>;
+  requestDeviceCode(args: { apiBase: string; path: string; project?: string; projects?: string[]; workspace?: string; workspaceName?: string; intent?: DeviceIntent; lifetime?: DeviceLifetime; plan?: DeviceCreatePlan; template?: string; repo?: string; boundRepo?: string; upload?: { digest: string; files: number; bytes: number; name?: string; version?: string; root?: string }; sources?: Record<string, { repo: string } | { upload: UploadSummary }> }): Promise<DeviceCodeStart>;
   identityHeaders(tool: string): Record<string, string>;
   writeCredentialBatch(batch: StoredCredentials[]): string | null;
 }
@@ -79,6 +80,31 @@ export interface BatchUpload {
   bytes: number;
   files: number;
   generated?: GeneratedManifest;
+  contents?: Array<{ path: string; data: Buffer }>;
+}
+
+type BatchStartSource = { repo: string } | { upload: UploadSummary };
+
+/* @invariant A CREATE BATCH NAMES EVERY PROJECT'S SOURCE AT ITS START (MCP
+ * ledger 2037). Each listed slug goes with its repository or its folder
+ * upload's summary, the digest of the files it zips, so the page lists each
+ * project with its source and the grant signs it per project; a folder whose
+ * files could not be read for a summary stops the batch before any start.
+ */
+function batchStartSources(entries: readonly BatchEntry[]): Record<string, BatchStartSource> | null {
+  const sources: Record<string, BatchStartSource> = {};
+
+  for (const entry of entries) {
+    if (entry.upload) {
+      if (!entry.upload.contents) return null;
+
+      sources[entry.slug] = { upload: uploadSummaryOf(entry.upload.contents) };
+    } else {
+      sources[entry.slug] = { repo: entry.repo };
+    }
+  }
+
+  return sources;
 }
 
 export type PrepareBatchUpload = (projectPath: string) => { ok: true; upload: BatchUpload } | { ok: false; answer: string };
@@ -1216,12 +1242,17 @@ export async function createProjectBatch(args: BatchCreateArgs, local: BatchCrea
 
   if (!deviceCode) {
     try {
+      const sources = batchStartSources(parsed.entries);
+
+      if (!sources) return fail("BadRequest", "A folder in the list could not be read for the summary its approval page prints, so nothing was started.", "bad-request", "E_BAD_REQUEST");
+
       start = await local.requestDeviceCode({
         apiBase,
         path: config.deviceCodeUrl,
         projects: refs,
         intent: "create",
         lifetime: CREATE_LOGIN_LIFETIME,
+        sources,
       });
     } catch (err: any) {
       const serverCode = String(err?.serverCode || "");
