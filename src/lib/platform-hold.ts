@@ -70,7 +70,7 @@ const SPENT_MONTH_CODES = new Set([ALLOWANCE_REFUSAL_CODE, "BUILD_QUOTA_EXHAUSTE
 
 const PLAN_BOUNDARY_CODES: Record<string, string> = {
   MACOS_RUNNER_NOT_INCLUDED: "Safari builds and App Store submissions are not included on this workspace's plan",
-  MACOS_NOTARIZATION_NOT_INCLUDED: "notarizing macOS executables is not included on this workspace's plan",
+  MACOS_NOTARIZATION_NOT_INCLUDED: "notarizing macOS launchers is not included on this workspace's plan",
 };
 
 export const PRICED_REFUSAL_CODES = new Set(["BUILD_ENV_MISMATCH", "UNSTAMPED_BUILD_BLOCKED"]);
