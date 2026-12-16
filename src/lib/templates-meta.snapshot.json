@@ -2,9 +2,9 @@
   "schema": "templates-catalog/v1",
   "source": {
     "repo": "extension-js/templates",
-    "commit": "10070b848a7c381ff9b4bd95892d78ead45c8e6a"
+    "commit": "68a7258bb770177c6a8a0f2fa22d5e52b7120747"
   },
-  "generatedAt": "2026-12-14T12:10:42.735Z",
+  "generatedAt": "2026-12-16T13:53:12.835Z",
   "workspace": "extension-dev",
   "templates": [
     {
@@ -85,14 +85,14 @@
       ],
       "screenshot": "examples/action/screenshot.png",
       "icon": "examples/action/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/action",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/action",
       "project": {
         "workspace": "extension-dev",
         "slug": "action",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/action/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/action/",
         "files": {}
       },
       "downloads": {
@@ -258,14 +258,14 @@
       ],
       "screenshot": "examples/action-locales/screenshot.png",
       "icon": "examples/action-locales/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/action-locales",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/action-locales",
       "project": {
         "workspace": "extension-dev",
         "slug": "action-locales",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/action-locales/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/action-locales/",
         "files": {}
       },
       "downloads": {
@@ -317,12 +317,16 @@
               "sha256": "b7f9627a46064a8b510aae48a81454a20510ebf0eb32ab9c34c7d9e4b8ad94d9"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3393459,
+              "sha256": "d52dbdc89d9e5dcba3b5c0700bfd798354d181e253757b9f3ec70232d02311ba"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3733087,
               "sha256": "cf19320c8b73eb958ff85e0a3a2ea3b7c383749041abd5d3ec699b89c1cee66e"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -333,12 +337,16 @@
               "sha256": "fb235f32d7a3b434accfb451fd7f4581ca01043afd6c6799123638e975018209"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3441560,
+              "sha256": "6e9a4812a9369f135d000626e864ba59c356fb8e1a8f7a23031c210f2ad794ba"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3731254,
               "sha256": "7b308404039ba7bdd6e049fe3aef253995ae0f73d4ee1c18f2f8480450fe0847"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -423,14 +431,14 @@
       ],
       "screenshot": "examples/action-preact/screenshot.png",
       "icon": "examples/action-preact/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/action-preact",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/action-preact",
       "project": {
         "workspace": "extension-dev",
         "slug": "action-preact",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/action-preact/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/action-preact/",
         "files": {}
       },
       "downloads": {
@@ -534,14 +542,14 @@
       ],
       "screenshot": "examples/action-react/screenshot.png",
       "icon": "examples/action-react/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/action-react",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/action-react",
       "project": {
         "workspace": "extension-dev",
         "slug": "action-react",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/action-react/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/action-react/",
         "files": {}
       },
       "downloads": {
@@ -645,14 +653,14 @@
       ],
       "screenshot": "examples/action-svelte/screenshot.png",
       "icon": "examples/action-svelte/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/action-svelte",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/action-svelte",
       "project": {
         "workspace": "extension-dev",
         "slug": "action-svelte",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/action-svelte/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/action-svelte/",
         "files": {}
       },
       "downloads": {
@@ -764,14 +772,14 @@
       ],
       "screenshot": "examples/action-typescript-pdf/screenshot.png",
       "icon": "examples/action-typescript-pdf/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/action-typescript-pdf",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/action-typescript-pdf",
       "project": {
         "workspace": "extension-dev",
         "slug": "action-typescript-pdf",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/action-typescript-pdf/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/action-typescript-pdf/",
         "files": {}
       },
       "downloads": {
@@ -876,14 +884,14 @@
       ],
       "screenshot": "examples/action-vue/screenshot.png",
       "icon": "examples/action-vue/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/action-vue",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/action-vue",
       "project": {
         "workspace": "extension-dev",
         "slug": "action-vue",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/action-vue/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/action-vue/",
         "files": {}
       },
       "downloads": {
@@ -1018,33 +1026,33 @@
       ],
       "screenshot": "examples/ai-chatgpt/screenshot.png",
       "icon": "examples/ai-chatgpt/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/ai-chatgpt",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/ai-chatgpt",
       "project": {
         "workspace": "extension-dev",
         "slug": "ai-chatgpt",
-        "buildId": "10070b8"
+        "buildId": "68a7258"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/ai-chatgpt/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/ai-chatgpt/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/ai-chatgpt/builds/10070b8/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/ai-chatgpt/builds/10070b8/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/ai-chatgpt/builds/10070b8/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/ai-chatgpt/builds/68a7258/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ai-chatgpt/builds/68a7258/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ai-chatgpt/builds/68a7258/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "85d83a4b6e60eccf30a392cc2dfdaea2193f1c0c6e0ac0412c70919c3f26d524",
-          "size": 164111
+          "sha256": "b089987008dd0f3b37272cf6bb36bafd8e5d94968eeecfa81956d37b89a305fd",
+          "size": 164107
         },
         "edge": {
-          "sha256": "6ce020b7d1c26bfebc8e699f0fad4078cd32c529d4cbcfcc100c2ac73af8a494",
-          "size": 164982
+          "sha256": "3e5224fbc59e082d64df667350e50462eada28be378b06ff36df9c73f32528c7",
+          "size": 164979
         },
         "firefox": {
-          "sha256": "36bc244ae1c68840c6a73a866ed149e8ed62953dbc4e8d86c30a06cf10aea5ac",
-          "size": 164792
+          "sha256": "bca05a0122d5b9d8040d527fa95177c12adf5f222b27f1c8d4b39a73d5fbed24",
+          "size": 164786
         }
       },
       "executables": [
@@ -1053,18 +1061,18 @@
           "files": [
             {
               "name": "chrome-extension-linux.tar.gz",
-              "bytes": 1992531,
-              "sha256": "d59ba7203599a1677c4d6d32e73b0cc379dc9d5f2ada3683b0d2fafa87f24a04"
+              "bytes": 1992544,
+              "sha256": "d54486980bf35cbf909ef640750dcb95670d8070a047c678b63a842ff151ec2b"
             },
             {
               "name": "chrome-extension-macos.app.tar.gz",
-              "bytes": 3403577,
-              "sha256": "39aedd127bed6245a03f2e6da3559648074386bb6a1aa8c94d68f16e0e33b031"
+              "bytes": 3403568,
+              "sha256": "e94beeb86056166b4c3908012a239b5ede1dd2de40f3f99d048d258411c242d4"
             },
             {
               "name": "chrome-extension-windows.exe",
-              "bytes": 3852673,
-              "sha256": "3ba54032494854240413bb190ace1877ceff1de046958ac340d76145ab7ed108"
+              "bytes": 3852665,
+              "sha256": "b6725683c6612607f6e67e4cb801ed3b76e5248e58bf617e01c03aab53cbb1f7"
             }
           ]
         },
@@ -1073,18 +1081,18 @@
           "files": [
             {
               "name": "edge-extension-linux.tar.gz",
-              "bytes": 1993129,
-              "sha256": "9797c09c1064d3c19f92d65437b86bde685140d32629791efbeb74fdaa83c91f"
+              "bytes": 1993107,
+              "sha256": "4d13c2dad337cd1788e52d6e73af59050d73cb93aca2eaa7415f1be8eba0d224"
             },
             {
               "name": "edge-extension-macos.app.tar.gz",
-              "bytes": 3403577,
-              "sha256": "2df92f6ba134328b828d8d5da69558671885d1a063793d6ee02cb21a553f7f3b"
+              "bytes": 3403558,
+              "sha256": "56016f825f5efc58e7b9f8229ccf93d7470431de301728749ffc08aa872cc614"
             },
             {
               "name": "edge-extension-windows.exe",
-              "bytes": 3853221,
-              "sha256": "47d9b600f7ea692af354e1fc343a51ac5e8cd1e58789dc9a28e5bae14203157b"
+              "bytes": 3853204,
+              "sha256": "4f8e99c7069c4cc8dd60602c39ffdb4885c2ba559cc442fc01ebd661e894583c"
             }
           ]
         },
@@ -1093,18 +1101,18 @@
           "files": [
             {
               "name": "firefox-extension-linux.tar.gz",
-              "bytes": 1993089,
-              "sha256": "e7c673f069c523ad9d11c888f1d284c73292cc6b797ffe3d03f23a33f83a1bc7"
+              "bytes": 1993077,
+              "sha256": "bd107fddc1e6ec62f78a7c02175e1a5aae706454569241156a7be6fb76e79e05"
             },
             {
               "name": "firefox-extension-macos.app.tar.gz",
-              "bytes": 3571321,
-              "sha256": "bc7ce1c3e0534974066d3a0ce8222d25fb3dbc5786401f072a8b33a1fa42a62f"
+              "bytes": 3571312,
+              "sha256": "dc47d4a6ddb89b66896065a2ffdce26a68f7b3f9e713d2ac32953420742c6b87"
             },
             {
               "name": "firefox-extension-windows.exe",
-              "bytes": 3850998,
-              "sha256": "dabb32d6f2cc275fd2e3cd56c4bb5b512df02149dfc13e727911782c6854f203"
+              "bytes": 3850974,
+              "sha256": "c34492a71c21a8c649f914d9cc4dcddaa144ab2fbedbb7c0b0e7a2c3224e0bcf"
             }
           ]
         }
@@ -1221,33 +1229,33 @@
       ],
       "screenshot": "examples/ai-claude/screenshot.png",
       "icon": "examples/ai-claude/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/ai-claude",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/ai-claude",
       "project": {
         "workspace": "extension-dev",
         "slug": "ai-claude",
-        "buildId": "10070b8"
+        "buildId": "68a7258"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/ai-claude/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/ai-claude/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/ai-claude/builds/10070b8/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/ai-claude/builds/10070b8/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/ai-claude/builds/10070b8/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/ai-claude/builds/68a7258/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ai-claude/builds/68a7258/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ai-claude/builds/68a7258/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "9c2f75559cb5dee6ed5c837c572307814bd5ce36ced44d6639bf1c18a1a05a01",
-          "size": 190508
+          "sha256": "728a1f1f16e7ec0940a16bc24dcfed1ab37f8fba5c7e410874c330cd08faa97e",
+          "size": 190502
         },
         "edge": {
-          "sha256": "1cc5cd909ac3db64af3b0d6dd1e935bd0955569aa66236e90cb9180bcc51aa99",
-          "size": 191281
+          "sha256": "c39e8d47db4026ac70ffb99d54f655f980baef8892d549050079d86324e2804e",
+          "size": 191276
         },
         "firefox": {
-          "sha256": "651d982f257f9544194ac32bf0a442637011222ba010f4e03adc750100a630e1",
-          "size": 191137
+          "sha256": "2173093f11f0167fcce7f93a2a1d8675fa2f6e94772b98048366a8ef51420e5b",
+          "size": 191134
         }
       },
       "executables": [
@@ -1256,18 +1264,18 @@
           "files": [
             {
               "name": "chrome-extension-linux.tar.gz",
-              "bytes": 2026933,
-              "sha256": "c8e360b37972cf3680e44984689a58eb4eb55b718104e2f99b3e923fdd2520aa"
+              "bytes": 2026923,
+              "sha256": "c8ce74abd6474088a316661bb9e0ddd506df816bb11636438550e38f47074a00"
             },
             {
               "name": "chrome-extension-macos.app.tar.gz",
-              "bytes": 3598789,
-              "sha256": "df95906f6ff20565765c09b9b299b844f5b25ceed118a14c4ce4caa29d57dad6"
+              "bytes": 3598763,
+              "sha256": "5cb1222ec17ca47afb6881b0078d9eb861f0dd26b010a7b78ded5e7d536c2d43"
             },
             {
               "name": "chrome-extension-windows.exe",
-              "bytes": 3879355,
-              "sha256": "f63a53bc7941d4e7c7dd6879fc167541b7e6c25266d9a80d49583e010ccf38a2"
+              "bytes": 3879325,
+              "sha256": "26f8978489c129e947ccbfeffea3d1d6f814c5f805b6b31984adc08ae31b842f"
             }
           ]
         },
@@ -1276,18 +1284,18 @@
           "files": [
             {
               "name": "edge-extension-linux.tar.gz",
-              "bytes": 2027455,
-              "sha256": "078d280dafff3166ef972c1ab1c117345afc113ec2b673a52194b5b886b8f9d8"
+              "bytes": 2027327,
+              "sha256": "ca091bcccdf7eafe4a61101121ef9241dfbfe270a6b62127bfa18e06771539f7"
             },
             {
               "name": "edge-extension-macos.app.tar.gz",
-              "bytes": 3598773,
-              "sha256": "fc8bb4c0d45e289396cdf0f42e3609f2c15e5e3ccd5aa06a10241a74954a1f06"
+              "bytes": 3598754,
+              "sha256": "ab60787883f570f9fcadbed99288b650dce97783485485225dfeb57cfadcb1ff"
             },
             {
               "name": "edge-extension-windows.exe",
-              "bytes": 3879870,
-              "sha256": "45fcc765182976ab271f47b6d7274a70c09845cdb50be3529a362a7266b6007f"
+              "bytes": 3879847,
+              "sha256": "dcc7176b2151db9e3b5ea4aef62f25e57a8a8fdfd5d7a5f9e1f9eae6a0a4724f"
             }
           ]
         },
@@ -1296,18 +1304,18 @@
           "files": [
             {
               "name": "firefox-extension-linux.tar.gz",
-              "bytes": 2027373,
-              "sha256": "008380af7d2dbfc5204e533bfa86ac5e38da07a1da6e3287cc174ccfbb74ed43"
+              "bytes": 2027413,
+              "sha256": "1bee00829d3cc7f9d38af3a0a557c85be76c3be5c459389d1807443b0234fc79"
             },
             {
               "name": "firefox-extension-macos.app.tar.gz",
-              "bytes": 3793712,
-              "sha256": "619039424d1afe9aa2561f9b3f2024d3dccffc5c41a13448adb2b255bbf9971b"
+              "bytes": 3793738,
+              "sha256": "c344f837cf9f4ffa720e29c62d09a9f2d3ad64f410eef8c7d0a97561aa5f449a"
             },
             {
               "name": "firefox-extension-windows.exe",
-              "bytes": 3877957,
-              "sha256": "d246aff9ea67ba600256762276f8c4088493603883a8012370d60880a4ce565c"
+              "bytes": 3877948,
+              "sha256": "3257be1d815f9f6821071db5e9a40049f27cbc84675aa2cd0969399307e3b54d"
             }
           ]
         }
@@ -1424,14 +1432,14 @@
       ],
       "screenshot": "examples/ai-gemini/screenshot.png",
       "icon": "examples/ai-gemini/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/ai-gemini",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/ai-gemini",
       "project": {
         "workspace": "extension-dev",
         "slug": "ai-gemini",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/ai-gemini/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/ai-gemini/",
         "files": {}
       },
       "downloads": {
@@ -1463,12 +1471,16 @@
               "sha256": "ed83de2d01b7978ef37443bbdeac9355f17c9c9715c8be17ce4abd71307e146f"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3664581,
+              "sha256": "ce620a687352d90111fef7e3d050f5eafe9d5f390d16039425ebdbd9c08b3d8c"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3960719,
               "sha256": "3d48cf95d1377ef695ef2938a90ecac3c46942c81649b4417bee5393b7cb756d"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -1479,12 +1491,16 @@
               "sha256": "3e8f84689ca6bd5ae2563200884aecca53abb890d48d264d976d7568da16932a"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3664569,
+              "sha256": "7097c885993e3b232e79b142bcbcf4fd4714b5142a172460fd2d4fb0490adc25"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3961317,
               "sha256": "62e330308ccb812249f1762083551062e42d44d6c57e9ea66d5cc8758513db3d"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -1495,12 +1511,16 @@
               "sha256": "59922c30f88d3bd47245bf4786e274aa60358e0807468d8968fdea02bd68dbb0"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3940515,
+              "sha256": "34794d58278a190f497a58621a38de708c43fa37a84f34dedaca6d9200de0512"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3958978,
               "sha256": "608be4631ee53a9764867e1a91a1024690c7f0616bc7cf0eb0c19a9df58537f7"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -1615,14 +1635,14 @@
       ],
       "screenshot": "examples/ai-perplexity/screenshot.png",
       "icon": "examples/ai-perplexity/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/ai-perplexity",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/ai-perplexity",
       "project": {
         "workspace": "extension-dev",
         "slug": "ai-perplexity",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/ai-perplexity/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/ai-perplexity/",
         "files": {}
       },
       "downloads": {
@@ -1654,12 +1674,16 @@
               "sha256": "6a3cb7f1324e2ea5988d06fe546c673bbaddbf0809d5779b569a8b76d69d3b35"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3377748,
+              "sha256": "6f0f2e2e141a4315ca1f7e983c868b19609bcb7e60b05820b18c660c8a53b011"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3874035,
               "sha256": "a871ba9b10528760854f876f7c59d511cbe41bb69f489af51f217c9f7e219e29"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -1670,12 +1694,16 @@
               "sha256": "f7c47936b8a61823bbb8d51c37172408a46960b247191e6648b0809f454b31af"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3377732,
+              "sha256": "425e49de178470d7097ab74b1d313965cc98ef2e2f3aa0f46d84864bd62f2a02"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3874577,
               "sha256": "9599a3d1b61ec8f380d2456ed6ce32b68d0cb4b3703272a7c25f9965f9a98171"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -1686,12 +1714,16 @@
               "sha256": "42f628a7ce66b3da673d8d3cdf0da086eb5b97dc8a3a0d2ddc5029406475b39c"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3567630,
+              "sha256": "8e0537389b793ec57e673f416601586c80ea23bccdfd419741a61fe2899b2817"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3872618,
               "sha256": "c1b5549cf14e8badb1faf8a049a74f6bd34924b02a51fbd471c6915ae9ba3ea7"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -1784,14 +1816,14 @@
       ],
       "screenshot": "examples/content/screenshot.png",
       "icon": "examples/content/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content",
       "project": {
         "workspace": "extension-dev",
         "slug": "content",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content/",
         "files": {}
       },
       "downloads": {
@@ -1823,12 +1855,16 @@
               "sha256": "a7f2d46cbe4ddab0c2b0240da7a70c3f695b6cdc6b7bb8fd1bab0466994a42d8"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3393451,
+              "sha256": "cbd3e127f8a48aed7d4353c8d843a05afc0292146d065b833cb36e27a071a4e8"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3738664,
               "sha256": "720f4b8745a3584a0a507fffb38d25f6be5ea07405272bb051acc2db33abd58f"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -1839,12 +1875,16 @@
               "sha256": "071f984196028e8dfd0c1801011e97fbb5f1da6e0dcbacda168179dd778d09e7"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3393447,
+              "sha256": "24e558bb7b078319da3effa5eb0dce3cece025232b8cc829bfc0b776f4161033"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3738363,
               "sha256": "0cc416e57ecd256885f10a1170068b6ce10b7407d207cbeb45ef2a81161811ab"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -1855,12 +1895,16 @@
               "sha256": "32b230ac83ce90fd7f42dc7bc327bc384342610104cf0e4a0666a732247a4eb7"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3446828,
+              "sha256": "e85b4af3aeb0c38b832131d8bd9346a3b0a0be98c15ec9e9c810cb7be27d83f9"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3736445,
               "sha256": "dd67885a0f376d4f22d7b3990e755264bd77f9cd0ab70d708b10b33338a605a1"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -1943,14 +1987,14 @@
       ],
       "screenshot": "examples/content-css-modules/screenshot.png",
       "icon": "examples/content-css-modules/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-css-modules",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-css-modules",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-css-modules",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-css-modules/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-css-modules/",
         "files": {}
       },
       "downloads": {
@@ -2128,14 +2172,14 @@
       ],
       "screenshot": "examples/content-custom-font/screenshot.png",
       "icon": "examples/content-custom-font/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-custom-font",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-custom-font",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-custom-font",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-custom-font/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-custom-font/",
         "files": {}
       },
       "downloads": {
@@ -2301,14 +2345,14 @@
       ],
       "screenshot": "examples/content-env/screenshot.png",
       "icon": "examples/content-env/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-env",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-env",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-env",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-env/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-env/",
         "files": {}
       },
       "downloads": {
@@ -2340,12 +2384,16 @@
               "sha256": "6d571fecec41d5d918a0a8ff1a216ec340585bfe7ff776f7e1f63188c9eab04f"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3340553,
+              "sha256": "604f001248a864956cdc56ca90afc3e7739fa58dfa3d76daf10af0b3648763bb"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3700275,
               "sha256": "cff1099ea4b5cb241425bce6d578d9fcc6bbca17386e7829adc9483ffd16349c"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -2356,12 +2404,16 @@
               "sha256": "62a104b538ac7b0caaaa861f6983c7274ce2c30e3c55a86e9a8b20530ae9efb1"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3340545,
+              "sha256": "bef14eb9042a3a8dfa0faa29b0348c1175fe66e121680bf46b3ad3418807dc58"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3699997,
               "sha256": "607c56f6d82664e720e9f9689761aa73907996434e54a9bfe59fc529a14cf2d0"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -2372,12 +2424,16 @@
               "sha256": "4d2e5cc27c9b8fbb59d57e008b094fe366615994631b734b78ea1fe8dd09f4bf"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3355961,
+              "sha256": "7abc67432f7b3e1ba9574284ef5d4ebc1e0c223189b18c28ef4a736d542b9b43"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3698404,
               "sha256": "a243630c7d3557ff63cec5ddfa8ff0e6c05e95b83531338f3c83174434b6b7f4"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -2469,14 +2525,14 @@
       ],
       "screenshot": "examples/content-less/screenshot.png",
       "icon": "examples/content-less/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-less",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-less",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-less",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-less/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-less/",
         "files": {}
       },
       "downloads": {
@@ -2649,14 +2705,14 @@
       ],
       "screenshot": "examples/content-less-modules/screenshot.png",
       "icon": "examples/content-less-modules/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-less-modules",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-less-modules",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-less-modules",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-less-modules/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-less-modules/",
         "files": {}
       },
       "downloads": {
@@ -2728,12 +2784,16 @@
               "sha256": "ceca991c23faa0eb623f0b14ca84c75bc5756eb77fbf29a8081bed6828d2d0a1"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3575108,
+              "sha256": "65cba69e76249a368719bb58e1696ce5835086ce4933ae8bbb7ffeab4db4d5d3"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3738268,
               "sha256": "163146086bc301a7d426cd3db0671087ef7db9bab5336a0821a91d89b270cadf"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -2836,14 +2896,14 @@
       ],
       "screenshot": "examples/content-main-world/screenshot.png",
       "icon": "examples/content-main-world/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-main-world",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-main-world",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-main-world",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-main-world/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-main-world/",
         "files": {}
       },
       "downloads": {
@@ -2915,12 +2975,16 @@
               "sha256": "30f312207980fba407e62ad3da6c8cc044153f2c33a36a14b6d0b784892f4555"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3449483,
+              "sha256": "4e5f3722b6f7db2487fe858eee5d191dd439968cf8a7b76dd8d3a785547bd555"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3739103,
               "sha256": "40349fc3097e47cf2edc0da1cacaa30fe7d865b4db588dae8e555784cca9610e"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -3011,14 +3075,14 @@
       ],
       "screenshot": "examples/content-multi-one-entry/screenshot.png",
       "icon": "examples/content-multi-one-entry/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-multi-one-entry",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-multi-one-entry",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-multi-one-entry",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-multi-one-entry/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-multi-one-entry/",
         "files": {}
       },
       "downloads": {
@@ -3050,12 +3114,16 @@
               "sha256": "51cecf423f4d3319bb96d6d67964e322da4af311dc75c4240c04cbd388b8975c"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3393501,
+              "sha256": "2e920cee28ee2f517eac1796db60720735393949884a949d4f5261bd2f9ade41"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3735575,
               "sha256": "f037292212121850bd47a7a7038a0420f43e1a995f1fc5ef67520ed3ee8e5a35"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -3066,12 +3134,16 @@
               "sha256": "ef64cc2986dafb50ec80e6a3944c400589d8bd8b79e532e7bd4ca104c8cdd414"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3393474,
+              "sha256": "9f3886e888165ff7b22dbe267d8f95910124697cfacadca909953925d8a448ac"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3735279,
               "sha256": "0c769888431cc85d25a7fff4c4866fbe654a208a5b307eecde4169b3e51004d2"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -3082,12 +3154,16 @@
               "sha256": "45f4c456a8749851725883f4730133f083927291a097f43512b8a80de4f9a0bb"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3444368,
+              "sha256": "6908ac9cc4a327f85bc2dc0fa8b14c0df6db3b3a7f04aa7a78d55dcb43bdb9dc"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3733994,
               "sha256": "cdb375308a2d33d0a6f44f7076f9adcde8e529e618754c820595cddf59485d81"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -3178,14 +3254,14 @@
       ],
       "screenshot": "examples/content-multi-three-entries/screenshot.png",
       "icon": "examples/content-multi-three-entries/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-multi-three-entries",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-multi-three-entries",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-multi-three-entries",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-multi-three-entries/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-multi-three-entries/",
         "files": {}
       },
       "downloads": {
@@ -3257,12 +3333,16 @@
               "sha256": "2e68e4cc63cf4de8a4062d9c4c8bb2476ffd91fe460dc5c07fed5c60f1870b94"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3450298,
+              "sha256": "7472387742a1917a55706a1eea1bdd292bae80212b34ded4870346878435331f"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3739926,
               "sha256": "ca064419056f3518b04df50fab26fc8ba688931e9afc978c4119d6a86a8b895e"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -3362,14 +3442,14 @@
       ],
       "screenshot": "examples/content-preact/screenshot.png",
       "icon": "examples/content-preact/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-preact",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-preact",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-preact",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-preact/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-preact/",
         "files": {}
       },
       "downloads": {
@@ -3401,12 +3481,16 @@
               "sha256": "b011aa6270b7effabcea56aac7126086a7860f7eef37c28802dd29f60bfe5aee"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3701942,
+              "sha256": "f6e984a414fdc9b62d9998edc4ace3547e0f4f715dbda12f714b635d2af589ba"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 4255192,
               "sha256": "6f70564aa462c2eeac5b8e036f7185ed60c8a7e9fd8245f76f9425ebb05d429f"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -3417,12 +3501,16 @@
               "sha256": "8ed5403baf8dcb11d990c76d46ccd5751f9352f4e7221cdc13497a6ed78e85b1"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3701939,
+              "sha256": "bf563c80b3378336cc0ebd1e6896ea30cdaf7bb5e5242168ca19b0d6dd21040f"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 4254929,
               "sha256": "16dc389a9879672c3b19d7aea1cb1862f0e66a92091705691cb5e447d7f8dd8e"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -3433,12 +3521,16 @@
               "sha256": "ce205babcd51ed6916336fa57d5b7a6d8f0c373743b922ef86e39de11ba0a99f"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 4271437,
+              "sha256": "f83f03d64f7a9f1581c24f5beb3e8ab071844a1cdc4ca6ff9f6843ba00e763ef"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 4252529,
               "sha256": "3ccc2b033f2d6a4e01168041b75f2741d4ee3c5e9a7ce4704089f3e1517c12a6"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -3539,14 +3631,14 @@
       ],
       "screenshot": "examples/content-react/screenshot.png",
       "icon": "examples/content-react/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-react",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-react",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-react",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-react/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-react/",
         "files": {}
       },
       "downloads": {
@@ -3578,12 +3670,16 @@
               "sha256": "89291432e062a3649a987288f5f455eba09db5eb0cb84a82269222efc7ced1a1"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3870203,
+              "sha256": "a14fd771d4741dc76bb581e2004d9f28b7db3614e2b6f7afa135ea3081001553"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 4367489,
               "sha256": "a2bc822f4db8b78680bf71acc5a15c0f81c8239fd16f87f781daaeecfa6d999c"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -3594,12 +3690,16 @@
               "sha256": "351d863c54b67130bce0b2f93fd2020b67d9faa9254fbcc57dcf87c8f51577da"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3870204,
+              "sha256": "fbf9baa9d9835504b8bf1251bf1bdf6d2c1510ff52bd4108802172b1b4d20c24"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 4367192,
               "sha256": "8512e3499b91d5ec9446ec873eb64b9f98539f58879a518703c04bd2b68ea807"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -3610,12 +3710,16 @@
               "sha256": "1c3f037a71f87a6300eb36736fae674242ecfd165592888e2b590e3fd50aaf0b"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 4551936,
+              "sha256": "21b8774e9102992d8008679880ad3f29018e403bf71a23d10473fe26bb7229da"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 4364481,
               "sha256": "42eeb4c863e5b26273db95b4b8f0ce7efbc0946a0db2b4d1bd5bbae67313815d"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -3707,14 +3811,14 @@
       ],
       "screenshot": "examples/content-sass/screenshot.png",
       "icon": "examples/content-sass/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-sass",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-sass",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-sass",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-sass/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-sass/",
         "files": {}
       },
       "downloads": {
@@ -3746,12 +3850,16 @@
               "sha256": "d94fbc196f37cb1d0bac9201aeac4243d47d72a4355916bd23840b5607723e89"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3747733,
+              "sha256": "45fdeb6bcfde055e3422949068e441ecb7f50aedd0f95ed3ab5958cd6d910506"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3723557,
               "sha256": "0083cffe49721f78bac5d1cff36f48d30b725c36e2c693ddae44cf836d734e88"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -3762,12 +3870,16 @@
               "sha256": "2d8df76a39c378592fc3a37da4e8daa35114f41204139add5e1d841bd8d38a3a"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3747738,
+              "sha256": "4824c49bd58b3f517c8eb4b77dd4e969b0e32b42670e0ec7690ad9da7d485419"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3723262,
               "sha256": "6d898ad3f3a252328ceb57ce02a1fa893bbebbdb39d1b201a532221be75d5fe6"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -3778,12 +3890,16 @@
               "sha256": "eb557b9412bc536497432802c5fde6f8041e34dc1bd876f83895814b96f40034"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3785736,
+              "sha256": "c348c1c324d02c642d635ce4e1f1c4eed945bea622578cec3fe28c6098f20920"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3721017,
               "sha256": "4afc01a14b721df614152997bde6958d6c3a2fad08017b7ef8fb028b3aa843b6"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -3878,14 +3994,14 @@
       ],
       "screenshot": "examples/content-sass-modules/screenshot.png",
       "icon": "examples/content-sass-modules/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-sass-modules",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-sass-modules",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-sass-modules",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-sass-modules/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-sass-modules/",
         "files": {}
       },
       "downloads": {
@@ -3917,12 +4033,16 @@
               "sha256": "8ae3ead34818d26d89a3b70f9ed1735f77cab7794c9fd49386e02183c2cd2dd5"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3747757,
+              "sha256": "b5a4c891921fcc066acb28fbffa82ee84d85ea80e062a8725701cee9a46bbade"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3723787,
               "sha256": "b3dea26c4a3449e1415df8146a22f665abb1ebcf0650f075c0843a92bd70c529"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -3933,12 +4053,16 @@
               "sha256": "26b758d0f484530ab327947c2b746e50f9ae38c3bab866519eb5cffff4c28f85"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3747751,
+              "sha256": "a5f2f9a0d93d52ccc2a9397e5c0df13bb739935aee270b7d320438a20747df33"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3723484,
               "sha256": "fba413ca6babac69b3eb9cbf15b9ce96d1ec0904cbd235e6937852d0a7f3fdbc"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -3949,12 +4073,16 @@
               "sha256": "ac4db6eb640f1271d0628f14b531609db6e911c2e1c115937eef5ce6e7d4974a"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3785990,
+              "sha256": "244542e28dbc1d6cbf2c48119917250c8cf3e10f75733c931772ee1444e26264"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3721260,
               "sha256": "f65c801c29cbf740cd7a691129a2cb4b713e069344f59cd5de3afaaaf3240c56"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -4056,14 +4184,14 @@
       ],
       "screenshot": "examples/content-svelte/screenshot.png",
       "icon": "examples/content-svelte/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-svelte",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-svelte",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-svelte",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-svelte/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-svelte/",
         "files": {}
       },
       "downloads": {
@@ -4095,12 +4223,16 @@
               "sha256": "25c6d86c7e23c0183054e6eb1bfe0e6c93884089711849bad220446265bfc632"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3521634,
+              "sha256": "cee00ae21dc4299fd83e989b6b5842a58089a8e1ec60c1484fd9d5cee28ec5e1"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 4365444,
               "sha256": "d50eb391947e0222d8a9af109658babfdf1ba343d1a2bfab60ea906a2e5b5bab"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -4111,12 +4243,16 @@
               "sha256": "02980c4ad5462777c71313c381e3889ed262f371ee8ef37af0e15ff1394bac6c"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3521643,
+              "sha256": "f20828d005fa6c53df7912ae2d779756ae3a04b3146bd9d29b01eec87f0fd99f"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 4365144,
               "sha256": "c3b865b0fd09d9988e99c0db535de644003daff252fbf5f1f94a5cc424e7e880"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -4127,12 +4263,16 @@
               "sha256": "9fdbce26ac4717b19e5d3bae0d8fc5e08da8d98b806b0045c38053d0ae504d6c"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 4201541,
+              "sha256": "7b3dc92ca7fee7ad018bfbd310562854a18c208520c29c5060099b0fcd73a3e4"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 4362767,
               "sha256": "87080c70f915af4a00d58cb786544ded0ad2af2abf132fb503d3a23dd03cc012"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -4226,14 +4366,14 @@
       ],
       "screenshot": "examples/content-typescript/screenshot.png",
       "icon": "examples/content-typescript/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-typescript",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-typescript",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-typescript",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-typescript/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-typescript/",
         "files": {}
       },
       "downloads": {
@@ -4265,12 +4405,16 @@
               "sha256": "bfa83e043fe570a432504b16a761298d1b09854583a93cd410637b03bf65c347"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3338224,
+              "sha256": "a69eda274a60687a22159d701d1506246e4894c06a1aa787a2b365a8a335f840"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3721901,
               "sha256": "57df54ecbf898ca8b0dc6b794eeb144a33920840eba24d0ab133acf33fee6144"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -4281,12 +4425,16 @@
               "sha256": "8a05877a31b169af6a27ff2089bd57020a3ac22dbb47c661cdd9d0ac76210417"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3338228,
+              "sha256": "0a06451758eda199754ea1312a4567afda23d1d8f8543be4080fa7b4f34425f8"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3721601,
               "sha256": "d99407f96536040dd2082af22e57168a0806111c68b64e38fe813890ba93647f"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -4297,12 +4445,16 @@
               "sha256": "11814224edb5a3f5a2f7e1a7f021ebc7be5bbbdd9644a7e4a79e1f6175851f6b"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3374596,
+              "sha256": "af80cd82365e71a2c45a853f66b14705a1cf1da6e2916fa33a01c98482c05782"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3719672,
               "sha256": "d25712fc37a973e47f6babafd176587fab7b5e75e1ebb946630a8fc61d8e65ff"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -4404,14 +4556,14 @@
       ],
       "screenshot": "examples/content-vue/screenshot.png",
       "icon": "examples/content-vue/src/images/logo.svg",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-vue",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-vue",
       "project": {
         "workspace": "extension-dev",
         "slug": "content-vue",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/content-vue/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/content-vue/",
         "files": {}
       },
       "downloads": {
@@ -4443,12 +4595,16 @@
               "sha256": "7bfcce3e3e4e2b0a966439c85168724012a7304882198eb86e1a5299a94716fb"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3428828,
+              "sha256": "814af67c549f7c05e731e21c95f66b20fbd44a83c46dda725fdb1a0dddacf6f3"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 4234225,
               "sha256": "1b0d77c7dc65960cf7198c01dc3260834ffc4c45ccfa0974b1c53d4916058b2d"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -4459,12 +4615,16 @@
               "sha256": "1ce1f915f4537a612720f36e10051927a554231bc38898ade9ef341cf3d5da84"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3428814,
+              "sha256": "bfe61cb82396f54ce6cce46d4aa4558b304aaa5e7e57c8d4cd2b08348532f2d2"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 4233923,
               "sha256": "f741e3b81eceb57101710b94db97250b938324ebc1c62f0c5667680d7fe0ac9f"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -4475,12 +4635,16 @@
               "sha256": "2b4994cc8ae05f2f8b1656f4d346ac4551341f5f7dcef6da7b5905a22cf8a809"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3977601,
+              "sha256": "44aa3a62219281d93d68e73354cd64ed488f9cb366fe7f533e2b8e2c1ca07378"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 4231650,
               "sha256": "8c45d2bf71597274b292fd5a3e951e79ad2267623620f1217c574df8bbaacea2"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -4560,14 +4724,14 @@
       ],
       "screenshot": "examples/devtools/screenshot.png",
       "icon": "examples/devtools/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/devtools",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/devtools",
       "project": {
         "workspace": "extension-dev",
         "slug": "devtools",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/devtools/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/devtools/",
         "files": {}
       },
       "downloads": {
@@ -4599,12 +4763,16 @@
               "sha256": "b7c2cdc17ecd5d0b94b906919004bd165ba08d108c7c0649a9b5b512752d7433"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3393476,
+              "sha256": "535424980f930d95836b1054904db08a6715d8bacdd4547bcc6316cf567d3e71"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3732663,
               "sha256": "17051bdd2bcc3766a54be61d5cd5438a60963230014b588965e7305ef55385b4"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -4615,12 +4783,16 @@
               "sha256": "a51308d554115f6641e59333859cd145d4325113066d911b1109d5b1dc5f7bbe"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3393465,
+              "sha256": "b816d11dbbb38ac3e8a0b8bee5f17124ed42d4bdc740e766ae95df26398ce672"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3732375,
               "sha256": "db18d40c8d669e5442cf678350e641507b40a502574938d2fd0e8066c82f8c58"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -4631,12 +4803,16 @@
               "sha256": "a615dfc5d6cb6fb2aa04502977d1715d723d80c53a6a181aa8b226f2467cd397"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3441196,
+              "sha256": "7f90a198970e0a2aaae794c746afaf293b244158e6b6eb842276ec647c41000c"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3730884,
               "sha256": "42ef75783a21a59a9d33b547ec60bbc4325bec5950c9c3d6f2a8090a28afe209"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -4719,14 +4895,14 @@
       ],
       "screenshot": "examples/devtools-preact/screenshot.png",
       "icon": "examples/devtools-preact/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/devtools-preact",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/devtools-preact",
       "project": {
         "workspace": "extension-dev",
         "slug": "devtools-preact",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/devtools-preact/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/devtools-preact/",
         "files": {}
       },
       "downloads": {
@@ -4758,12 +4934,16 @@
               "sha256": "5b351374ca3452dd783a7bd47bd4b3e79b5a0b4ca205b54be7d0e066762f1241"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3801784,
+              "sha256": "89e798327bf358ee38deb1b212102aeaf35bbf73a4052bc2aaed491d58a079ec"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3766270,
               "sha256": "9deb480148237be0b8e44832a9b5d8b239945bcb0e4f88e58bfa67ffe0e39e57"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -4774,12 +4954,16 @@
               "sha256": "ac8f2f4441588794ba2f9ffe30031cdfb3a4e33344fe885da7fe10f310a48023"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3801771,
+              "sha256": "4a333c0456b5f59030eee7fe717ac9d7543ae34ec6670210f0d9266a125a5b05"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3765974,
               "sha256": "99c53b4a72c3e5515cfb5d983bebaec7c8d848e09e3dc86d7d23df8a261e962b"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -4790,12 +4974,16 @@
               "sha256": "d85a18c817090fef519cc6ab39451e54d946942d98248bcc8b5a2c85b163fef0"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3882988,
+              "sha256": "20654531e1a0ce126d5c5b63dd30ef865feedb12881210a41e4a25ab3116ba60"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3764269,
               "sha256": "38f5caa223ce6c080266e26bc9253baf0be888af8ae9d3dfe2f01412f956ba0d"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -4878,14 +5066,14 @@
       ],
       "screenshot": "examples/devtools-react/screenshot.png",
       "icon": "examples/devtools-react/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/devtools-react",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/devtools-react",
       "project": {
         "workspace": "extension-dev",
         "slug": "devtools-react",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/devtools-react/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/devtools-react/",
         "files": {}
       },
       "downloads": {
@@ -4917,12 +5105,16 @@
               "sha256": "6b4621e05c7aae3ccefcfd7d2a91dada1a18bac7a6826569729034ab3905ce94"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 4105581,
+              "sha256": "97269fcadc3d5e2735ff70319a239f348c0f4500c7e3a8ee813cfa8ce545eb5a"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3829242,
               "sha256": "d9dfa75e58459a8f12bde0a17967b45bc2ee2798a2b2ed4d3927c378548499f5"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -4933,12 +5125,16 @@
               "sha256": "16da5a8710c2ea1f2a238d0667777dacc70f75f0c372dce9e6d5e3904956b3d6"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 4105576,
+              "sha256": "52d8ca5b276c5f292b9dbbed72c8146bcae63275a36e93a066f9528c991c0448"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3828945,
               "sha256": "40907e31b757b792fdebb13b0d7c518fb9a41ac1b53dbc193f2a59b32b5c83e1"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -4949,12 +5145,16 @@
               "sha256": "2cb5c984f3732bd093153c257c2bdd0d3e3e59d0603807029de8631fb2c28abd"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 4249867,
+              "sha256": "73978b7cf534ae6e234b7e41920599f14551cadd2d84d0339058b0c5641d889e"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3827224,
               "sha256": "8dcee03fa93f8c80e2e347e56184d3b4625d3591ca9a4ee4ec8e3c9a9b3cb2b9"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -5038,14 +5238,14 @@
       ],
       "screenshot": "examples/devtools-svelte/screenshot.png",
       "icon": "examples/devtools-svelte/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/devtools-svelte",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/devtools-svelte",
       "project": {
         "workspace": "extension-dev",
         "slug": "devtools-svelte",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/devtools-svelte/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/devtools-svelte/",
         "files": {}
       },
       "downloads": {
@@ -5077,12 +5277,16 @@
               "sha256": "e544b1e87a9bad214ea9ffa65dc31c069a6dc86ec95e4be4c5db440b8cb26a25"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3630758,
+              "sha256": "1c7da867861ebf045433542b887759bfc25ef03477b600da3ed4a1df61a0c55c"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3795996,
               "sha256": "a70917a5d19fe35097973b6ad239ac5a11fc2b4ca1735d5bd49cca13ac0252f6"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -5093,12 +5297,16 @@
               "sha256": "86017f1320d8b508d833b275a5fb7a9f52f83e90a8230aea2b16a0c9ff0d85d7"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3630753,
+              "sha256": "031708b4e3641fd419eb9f1f2806448ac4879b09a535c0f9422552b774f5e128"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3795699,
               "sha256": "094e87c97bdcc73d8226bc22ca3515feaf86ef1f684d833e65d2eff6213f5aa4"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -5109,12 +5317,16 @@
               "sha256": "e8a9b0a3d2496e429b0388ae473316d3cbd0eb9cff4b521584ecc224a7455f37"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3741725,
+              "sha256": "9b058c038476650b7842771e6084db5a4d506c4157980664b30075798bf3eea5"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3794044,
               "sha256": "3759d270d5dca8d95c2a73b4bd5f17bcd8789b8dcfc9899c32b8065c90e518d5"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -5195,14 +5407,14 @@
       ],
       "screenshot": "examples/devtools-typescript/screenshot.png",
       "icon": "examples/devtools-typescript/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/devtools-typescript",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/devtools-typescript",
       "project": {
         "workspace": "extension-dev",
         "slug": "devtools-typescript",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/devtools-typescript/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/devtools-typescript/",
         "files": {}
       },
       "downloads": {
@@ -5234,12 +5446,16 @@
               "sha256": "dcf11b781e01f96f23b16993e431dfac77efc34faa0451869ca6581180fac861"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3361558,
+              "sha256": "e7f58d80b17e9e709f4755cb638f795eaf14d3ecb6a069c59d02189b79651744"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3718700,
               "sha256": "18935612a4faff9380b56dd75a8a4118ee8d20f4d027c8de4f3859cb7cecac1a"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -5250,12 +5466,16 @@
               "sha256": "2dae122b0b6ec03db1be8610b2b47b46f91f2c2ceb77571b1e7ee32773ba0c76"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3361552,
+              "sha256": "4cf5a1b47b603892ebee7c4f6c44b65bf6c576c2b32d6bcd615717b9ef35f0e6"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3718410,
               "sha256": "8ae1dc759c8703bd6d19bce715ce2a4bfe1166049ed3dfc5ac2040d81f856ad1"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -5266,12 +5486,16 @@
               "sha256": "25ca2c23058ca9dba30e3b0fc20a5da2a9168686e55060fc434fd0f27ab3c933"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3395185,
+              "sha256": "122cbc51c40d57d184737b29216a16b225b62468bc554d5febc27f822240ebe4"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3716636,
               "sha256": "a9879b0ae2ba03e0dff6b0feb235ea060a3881434c7d7452916bb328d3dc860d"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -5354,14 +5578,14 @@
       ],
       "screenshot": "examples/devtools-typescript-sqlite/screenshot.png",
       "icon": "examples/devtools-typescript-sqlite/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/devtools-typescript-sqlite",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/devtools-typescript-sqlite",
       "project": {
         "workspace": "extension-dev",
         "slug": "devtools-typescript-sqlite",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/devtools-typescript-sqlite/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/devtools-typescript-sqlite/",
         "files": {}
       },
       "downloads": {
@@ -5464,14 +5688,14 @@
       ],
       "screenshot": "examples/devtools-vue/screenshot.png",
       "icon": "examples/devtools-vue/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/devtools-vue",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/devtools-vue",
       "project": {
         "workspace": "extension-dev",
         "slug": "devtools-vue",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/devtools-vue/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/devtools-vue/",
         "files": {}
       },
       "downloads": {
@@ -5503,12 +5727,16 @@
               "sha256": "d06f65649b47f062f8e0f1380fb85b969c37e94f15747890fd0211af2550d7fa"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3428850,
+              "sha256": "d54400a3aaaf240bd2d08f18cd7e7a927ff144413409374ce2fcf208e843dc4a"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3755801,
               "sha256": "0debbb6e14c22a847577687db728acb3ea316f792d97163b3cabffedcb8763dd"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -5519,12 +5747,16 @@
               "sha256": "7a31b2145fd6d78983ef5c18ddbb60881393dfd98ef19e43b67aa5061a217a64"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3428850,
+              "sha256": "fd57d9094fb5e96666206254c3626c5bd7242d6887cc6d0a50742508a3a9534e"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3755505,
               "sha256": "4082022fa42b60278a3e2b984ab0db5aaa13d2682f2c68d9160a95c6651737fa"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -5535,12 +5767,16 @@
               "sha256": "39b4eade37d2ca9939e84d1e67d942c126d28b8f8955f432bedff6d4050261df"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3499629,
+              "sha256": "0444ee5df562dc9703209431d5116ec93ca0fcc22a54bc38b81a9014110e8b40"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3753706,
               "sha256": "4b1a7158dee1503cfd8aa2a7c3d60669c3add8da3da89d9183a89ac32bd3d658"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -5606,14 +5842,14 @@
       ],
       "screenshot": "examples/init/screenshot.png",
       "icon": "examples/init/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/init",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/init",
       "project": {
         "workspace": "extension-dev",
         "slug": "init",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/init/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/init/",
         "files": {}
       },
       "downloads": {
@@ -5645,12 +5881,16 @@
               "sha256": "73f557bdb87f859566120d7cd2218a05e22b175b24a184f39b349b52fd7afeee"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3838207,
+              "sha256": "a8837de4c8999048ad864ee39d3638fb8c5908c6b3c3619cf80b180f232a32b7"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3721444,
               "sha256": "f2d8afb66054be1fbcff0e612d2f2aa389a586fcdd484dd22c375f2ef1ee9c02"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -5661,12 +5901,16 @@
               "sha256": "3dec56d8baf6b033fe8f76d7bb42dfd62652666d66313bc0377d6f93268bae00"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3838129,
+              "sha256": "3bf73286361319936ed8d7ad52c26da8691508f1a9c39be991b7dc5694ee8c57"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3721149,
               "sha256": "2623b70a89fd060861f030b760ccf2191257e458448478dbae3839764cc20894"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -5677,12 +5921,16 @@
               "sha256": "a0a2334bd94d47e2b19b877e92c63e28b5d00c8f6528dc5ac1e7f091cdbf7d68"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3875292,
+              "sha256": "e17b08bc922d6da3f3b5998581e6fcf23edf91efb69d175cc3d20686fecc6d68"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3719960,
               "sha256": "7bfcb32e849c4531056d5109bf2e61821da3fe63c7e621894538841f9da31fb1"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -5777,14 +6025,14 @@
       ],
       "screenshot": "examples/javascript/screenshot.png",
       "icon": "examples/javascript/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/javascript",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/javascript",
       "project": {
         "workspace": "extension-dev",
         "slug": "javascript",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/javascript/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/javascript/",
         "files": {}
       },
       "downloads": {
@@ -5816,12 +6064,16 @@
               "sha256": "1f7a04bc0f54e1123f557461e31a2d30d3574e8041a328ee18eb586c6cdeb2a3"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3396234,
+              "sha256": "ca1449c24d7732bffe11366495cc604cbeac3eb089e0d796a0d57c77813c1a0b"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3712885,
               "sha256": "c4af853e9b0a7c939e6aa9b2689e6cb2f883ab5b3fa9960265c3b3e5e497b751"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -5832,12 +6084,16 @@
               "sha256": "5c585ebd857ae4eb8461a7dbfd4e18a482d6b1dcd322b949b7413bf489b6b639"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3396229,
+              "sha256": "0f97668fbfbca677fe89c452b457062cb194c2600afbacdf2859a757e91df990"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3712588,
               "sha256": "da5233e38bf9456c5f27e7538775925f868f69a8f6a2413ab6aff4bec4d1f5c8"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -5848,12 +6104,16 @@
               "sha256": "fd9d5affb7a80f2502a07bebfdff87e43ffab6b6991d0980c909f3241b450bc3"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3423518,
+              "sha256": "fff11d584b9affe7c26aed6a6e1f893349c8e4faf6f8d3d810bca225dff126a9"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3710400,
               "sha256": "8bb03f11f8f2e31d33dd5ea870f504380996286ec1b79c94797a8bd8a6b77a11"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -5934,14 +6194,14 @@
       ],
       "screenshot": "examples/newtab/screenshot.png",
       "icon": "examples/newtab/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab/",
         "files": {}
       },
       "downloads": {
@@ -5973,12 +6233,16 @@
               "sha256": "9527d5ef7327cad03403a99e7c2308e21ad6eed10fdf65acfc3e60a5ded30dfc"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3393457,
+              "sha256": "956dac4ff40bf1e9adc71c430b50b71db5d8e89a32c5e9213c24dd27864e8341"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3732541,
               "sha256": "a8986f0562abbdcb9c533e8394ab801e0dc5633a4779f35c79540ac2b74327f9"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -5989,12 +6253,16 @@
               "sha256": "41abd5d270b73939d3e4d0534f2ee559243430b39296f32c695528066410db24"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3393454,
+              "sha256": "abc2ea78b7e7836fbbf8ef08d31b27d1dfa83b8900fa9fcb6ca561bf513178f9"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3732233,
               "sha256": "8c1f97930af3d7f681a2d23d653a55d5318b18745e9ae7d121f6fafb4f7bd6c9"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -6005,12 +6273,16 @@
               "sha256": "efaf2f2aa00583040c49d000b2c9eeea79a8c55ddf2fc8e0abff35daf9fe48db"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3441063,
+              "sha256": "7abb8a6323284184a751c139f5a56fa46740d6e12dd4eb3f0c0b9af41d96811e"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3730780,
               "sha256": "003162ac310a26fc369583d5f30bbe61ed5fca371b8f4b95b18bf0fc84f8f957"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -6107,14 +6379,14 @@
       ],
       "screenshot": "examples/newtab-browser-flags/screenshot.png",
       "icon": "examples/newtab-browser-flags/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-browser-flags",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-browser-flags",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-browser-flags",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-browser-flags/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-browser-flags/",
         "files": {}
       },
       "downloads": {
@@ -6146,12 +6418,16 @@
               "sha256": "99bfabe613863447b913491c88433af10c02b0693a30cfdf602e603224186868"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3393466,
+              "sha256": "4f43de7d30c2b6ac97378641696d6e687326c8bc321a707efe6f239e33d5f861"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3735628,
               "sha256": "3a9848b4af879552ec898ed1ea9c350130a76368210e85a32b1b17301296263a"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -6162,12 +6438,16 @@
               "sha256": "4b572e6453543161384a7281bcf8ed0010ea0748cbac8c32cfca8fa65fc69d7a"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3393466,
+              "sha256": "22794202c014bacc312f8384677d667724f2ca403f892e0c6f63a827d7f14ba9"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3735337,
               "sha256": "8848348bdfe5a886e44a0fed0c129f3328581409322554197c76246ea5b154df"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -6178,12 +6458,16 @@
               "sha256": "726ba8872788c2f0781d8c903453cb32df77a04429ccaf65414edb61abf15039"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3443584,
+              "sha256": "adf677b21be043ff14a452217ff71316e3f3921c254b07a63e08953fa7502c25"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3733250,
               "sha256": "23649a84164f28d2abab9f4d04a1d71838060badc8e0516dab61d0a82c36f405"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -6267,14 +6551,14 @@
       ],
       "screenshot": "examples/newtab-config-eslint/screenshot.png",
       "icon": "examples/newtab-config-eslint/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-config-eslint",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-config-eslint",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-config-eslint",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-config-eslint/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-config-eslint/",
         "files": {}
       },
       "downloads": {
@@ -6306,12 +6590,16 @@
               "sha256": "5e50abff3a135bca4f3c5c7ea3df2c3ee761a24fd41fe6571f40bdda7096b28f"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3516571,
+              "sha256": "adc62c8d7b9782060ce6149a6cdb3e243ac5cdec4a9837abeaac48614816dd7d"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3746489,
               "sha256": "0196bb6e90ba8f422c17cf204a9950da9e19096bfe58bcbc6149dfbef61f8deb"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -6322,12 +6610,16 @@
               "sha256": "01491a7dd4751e0b84077e82796eee339a3167c092be190aa89549e24f97f38e"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3516559,
+              "sha256": "4792abd0b556c67b987f582dd3a2c1245ae9e643233825fd8217fd824626aa49"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3746194,
               "sha256": "f6dbf20c7cd16f1cd43ba3e1f5f8eac264532d4767c0dd37287da7441a9d011b"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -6338,12 +6630,16 @@
               "sha256": "9cc0c2e46917565b3484ae4110280bd183489e9db035acd1cce25a01664360f4"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3577795,
+              "sha256": "ea52984cdaf63fb9f2297cf29d504cdddc604a1b83260d095b427db0f4bd0d23"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3744326,
               "sha256": "2e3c68a3413c572dae70e5bd45a50cac307381fe7ee59e47ef5efc3b07a1ea23"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -6427,14 +6723,14 @@
       ],
       "screenshot": "examples/newtab-config-prettier/screenshot.png",
       "icon": "examples/newtab-config-prettier/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-config-prettier",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-config-prettier",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-config-prettier",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-config-prettier/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-config-prettier/",
         "files": {}
       },
       "downloads": {
@@ -6466,12 +6762,16 @@
               "sha256": "c6607b6802545cb2e8ed73e2c762f5d90c093d49e241e05f7a8a09790e893058"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3617300,
+              "sha256": "8e451ff16009497c2151127999950d5a9c99254a961527b3420433efe57902c7"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3748918,
               "sha256": "0bd965620f8043ee80992962f2b699ec2c999eb587c0d0934cc335eb05c95921"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -6482,12 +6782,16 @@
               "sha256": "df8f7c86e5aecf9a7a27b05bec48678b3988c944c577fee6fbdce1dd771ce51c"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3617284,
+              "sha256": "46d0dccb521f79c85a348e6b84c554efb7c87e1748c59bfd27abd53b88148ebe"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3748638,
               "sha256": "da856172706cf4f910bcce4d1c03132796d72fc26305ccd2de0ee93dd5a60ea8"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -6498,12 +6802,16 @@
               "sha256": "79b47cce720c02f74a8fc3448fb290acf0a60cfc0b0f6a4bffa6adc4b6fce729"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3681505,
+              "sha256": "cd5a54624db7a48b0f617aa050dff1b5003b7ca30c96a52afa070404262c9504"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3747261,
               "sha256": "7526acaea7a0486cff33e439fa7cd0a00b0c933179e530b817755f06629f0995"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -6586,14 +6894,14 @@
       ],
       "screenshot": "examples/newtab-config-stylelint/screenshot.png",
       "icon": "examples/newtab-config-stylelint/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-config-stylelint",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-config-stylelint",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-config-stylelint",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-config-stylelint/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-config-stylelint/",
         "files": {}
       },
       "downloads": {
@@ -6625,12 +6933,16 @@
               "sha256": "6002021cf2a9226b198253ab9e985ec11a0f3cf811f14641ca4be4932e8d60c3"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3372360,
+              "sha256": "c664c0c7d296fa039f3fbd36b4a94fcb9867348d2c74fc74cca84012f54da007"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3709969,
               "sha256": "ba063919fd303a3f48cb92be36dfdf797832756790a72616048771002fd68118"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -6641,12 +6953,16 @@
               "sha256": "07520cecf977af0405deca967f2a9fdbd09b041af40c7444b88469fff8db972d"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3372344,
+              "sha256": "0efebfbcb0a6bcc44238dc12ed9d21056d8e42a6ea36e375611f2604227c48a3"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3709669,
               "sha256": "172dc9f67a4a105e12050a092f8c9600e99d85468a8476b1c0ba1fb938eded0f"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -6657,12 +6973,16 @@
               "sha256": "b4c577e0c6e86a635c40421cb7d0c5fa188ba1c64089dfedb713f353e941c54b"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3397241,
+              "sha256": "c936c4f53dce61486eac73bf93ef9534374fba139b37db06274b9c46970c9e2b"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3708086,
               "sha256": "96cefbc55a643b9eeb17c1e8984c9c8c0f1112e40bec989112c53fbf3042435c"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -6745,14 +7065,14 @@
       ],
       "screenshot": "examples/newtab-crypto/screenshot.png",
       "icon": "examples/newtab-crypto/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-crypto",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-crypto",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-crypto",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-crypto/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-crypto/",
         "files": {}
       },
       "downloads": {
@@ -6784,12 +7104,16 @@
               "sha256": "ad38bba32ec68f8e3046c19c81e76e63a14d6f34e009a7c123c68caf02aef7e9"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3393444,
+              "sha256": "8ba50b8db56ae5dbc4ba31122518bbb5cd8e5b28ee094c972307fd80be8c3239"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3733327,
               "sha256": "4db2c298c7799da06d6f87af9601f8e39fa47e5cc468f0586cf31d9140f151e6"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -6800,12 +7124,16 @@
               "sha256": "9c458c0ac2133397d1a1e61a1b6431535e2b712c0f1322ff845df335567a39fe"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3393438,
+              "sha256": "67f26b4208b781b1b2128ba3a21a2b8298764d73e3f915d32fee66f1740cf2c9"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3733029,
               "sha256": "3ac1949afcd8cf550073f5c3593896095973fd4242a3c782c9d0779890f4682c"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -6816,12 +7144,16 @@
               "sha256": "dae366a818421a7bc76e416f595b055203c950bef9b7199f2ca52aadb4795559"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3441887,
+              "sha256": "100d36619feee455284991597594a17a25d3429a2cb5f793a7b59f62787516f3"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3731573,
               "sha256": "07a6b9b5c922c0b590dbfc6c3df115d9dd251d58ab1af414c434be754010ba50"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -6905,14 +7237,14 @@
       ],
       "screenshot": "examples/newtab-env/screenshot.png",
       "icon": "examples/newtab-env/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-env",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-env",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-env",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-env/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-env/",
         "files": {}
       },
       "downloads": {
@@ -6944,12 +7276,16 @@
               "sha256": "f5019db868a2c3fb21f9789d77e03433870deef7d4f5b85d4494bd2a4ffa3176"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3340571,
+              "sha256": "505bc72f4d6147a67f064b495e32a8c6c59a33f0ac8bf6adbfdf6b403d790d24"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3698924,
               "sha256": "5e079313b42dceb95bb696c2d4dd7d7c6294d901649517b42813c3a6e369d684"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -6960,12 +7296,16 @@
               "sha256": "4ae68ab82c1725f8c68da99c0e7922261b7e8b5fc2482ff652bbf3acd971cfd5"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3340568,
+              "sha256": "6ee28f8c7983089594f937a3e74d30c6e23f29159e6c396c2f14146a273319cb"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3698621,
               "sha256": "7f0cfb029edb9829672166d70978945a1b5af77378a244f71f2d59af2cd78bea"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -6976,12 +7316,16 @@
               "sha256": "c15fbc5388f84eeaf3d30f9efb39aa5ac451495ba33993ac48f163137cff3d63"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3354403,
+              "sha256": "c6b74ac4bd107a9e9a53bb8e19df25a9dfdbb319c49108daf79b6e025a3c3ee8"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3696803,
               "sha256": "439ea89ba01543e34d4659bc5a7750470009136de998285ff6e551196e9e561f"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -7063,14 +7407,14 @@
       ],
       "screenshot": "examples/newtab-less/screenshot.png",
       "icon": "examples/newtab-less/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-less",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-less",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-less",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-less/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-less/",
         "files": {}
       },
       "downloads": {
@@ -7102,12 +7446,16 @@
               "sha256": "e459a2ea99c3910ab3163966efaaff07cfdf899536e82527a71402742d534a51"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3517724,
+              "sha256": "3294347ff3c058c5b1d3175804090f06b0c7ad856184d1b2bfc95379826ebc26"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3811698,
               "sha256": "e99a969a63458b84bad0f2ca63b17ab15c6e7dbc4449858c32618d6a26ed649d"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -7118,12 +7466,16 @@
               "sha256": "ceaf7df9461e657a6fa806363bc5d61e03cc318bcc3025451858efd42015dc20"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3517704,
+              "sha256": "d0419600f1e36bda2dc461bfce7e6bf66e7bcbde651461ddadf8754bf8efe2e7"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3811394,
               "sha256": "89719f67ea6bf1d5b3c761d794ab3d4a5c5b07d1c9987599f9a8bcbc64894fc2"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -7134,12 +7486,16 @@
               "sha256": "bd501ac325d6fc674a4ebee10eae35c5334bf708e67372dc5f0910478865be98"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3644577,
+              "sha256": "5c430047e4b999458a7960041316a13374c4490f7637255092090ca30d6985a6"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3809856,
               "sha256": "678d37328540d396c548a1789e03a6d6eb6ddfb81df6cf2e14b7ad844ff097d6"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -7223,14 +7579,14 @@
       ],
       "screenshot": "examples/newtab-preact/screenshot.png",
       "icon": "examples/newtab-preact/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-preact",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-preact",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-preact",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-preact/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-preact/",
         "files": {}
       },
       "downloads": {
@@ -7262,12 +7618,16 @@
               "sha256": "72db836a25c34d6e3292a4fc83b03352050b045647d3386d748420a226fcfb5b"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3701953,
+              "sha256": "93efd2103c63eddaae197f63859b3386f9fe9f321efc78268b7425adac596af5"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3765852,
               "sha256": "ae952383fe16097a6bf94fdf3b22119083c64498bd3e0f956711a8719acb2c5f"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -7278,12 +7638,16 @@
               "sha256": "0e1f88b18bc953a522aa2d5fae30442a98e7e585a0e86c20e7e226a28a3e295d"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3701928,
+              "sha256": "04e7af9b7b6aa4a1144176883d111196e84f5c842743ff60d5d6f0bd436dfece"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3765559,
               "sha256": "79b7cffa8d3beea76bd038bb10412f1c9d265220cb90aa529e78034644af31f8"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -7294,12 +7658,16 @@
               "sha256": "6c00431e510403b9a70ead2c111ac77b78f5ecdde5e8b5b8489661df4be485b6"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3782488,
+              "sha256": "600059b5d1451e06aa524ca6c56799f31c08afdf663caeb4cdd868b678377f8a"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3763581,
               "sha256": "9fdd2cbf45058e2090a1813cfdbd725ba3803bd01eba234b1d5e47b8a7037102"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -7384,14 +7752,14 @@
       ],
       "screenshot": "examples/newtab-preact-router/screenshot.png",
       "icon": "examples/newtab-preact-router/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-preact-router",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-preact-router",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-preact-router",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-preact-router/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-preact-router/",
         "files": {}
       },
       "downloads": {
@@ -7494,14 +7862,14 @@
       ],
       "screenshot": "examples/newtab-react/screenshot.png",
       "icon": "examples/newtab-react/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-react",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-react",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-react",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-react/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-react/",
         "files": {}
       },
       "downloads": {
@@ -7533,12 +7901,16 @@
               "sha256": "1cdb6339c5bd4144cae68dce7e3910144be5250176e3f5429261a8bac3ff3735"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3870212,
+              "sha256": "0610fa05ecba9907ea0da7782594fa7b8b77da247b62aea526a5fc5013c9cfd7"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3767738,
               "sha256": "4249cd696d1b73373e43ed0eff909283bba3cc3ef47147a58371badc896cf3df"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -7549,12 +7921,16 @@
               "sha256": "2dd9894ecc02a069b6c591486d26ea535b3c527f70bb0a0b52345b296ccdd889"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3870234,
+              "sha256": "debffe6a7a7c32b8790a58566cb6ff4ddcbf4f8ea30b8d4d93208fb28f4eb445"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3767440,
               "sha256": "188363b3e3efb3548315092c115ace93c6cfead4cd2b683c5611a020500d2e3b"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -7565,12 +7941,16 @@
               "sha256": "31036dfd91211c602e94abca5dd3dda6febe177a127cece8c3e612f36c9764f0"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3952907,
+              "sha256": "3ae1f915fa2a143295411699c88ed9da53280ecf7a468b18de7d37bc35a4ece2"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3765583,
               "sha256": "124f55cfca7fa88e68db397647577a04e8ed131bd6bcf754aa6ce220349a9729"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -7655,14 +8035,14 @@
       ],
       "screenshot": "examples/newtab-react-router/screenshot.png",
       "icon": "examples/newtab-react-router/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-react-router",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-react-router",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-react-router",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-react-router/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-react-router/",
         "files": {}
       },
       "downloads": {
@@ -7694,12 +8074,16 @@
               "sha256": "28acf9da802d0d0f68ec2b7cf760a3591002fa51ef464973a784097f22845ef7"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3870231,
+              "sha256": "49da1af33e09b43b3c54508895efd729bf7a85062801a726f5e4bad9f81a3fed"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3776028,
               "sha256": "3fd0afa2377c9488a4af9e3b156f8f37460bd27bd2e49a674cfce6899f6548e8"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -7710,12 +8094,16 @@
               "sha256": "e8a3fdd55ea984cd6dd9e464b425cf817ef27390b8bd57232ecd705a3445ff76"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3870244,
+              "sha256": "0aec0a92152f5933c404f32c40c357ff9d5a65c8248e32ad624f436888d32363"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3775714,
               "sha256": "4400d35254715e78ab462839679dbe891fafcd37d36a7632de793efea036a58e"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -7726,12 +8114,16 @@
               "sha256": "ec9b24cfd7885fdc75702c045441220f6b256f2c215c6e48817c99d075621502"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3961139,
+              "sha256": "94d29ff90bf23a108e9b3eccc269712d7ceb3df8ee750033c3ad5adaa5807945"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3773812,
               "sha256": "87d69730e3947abbd7dd94918923bd72f79a2ed2bf76fb9e249b7017293f120c"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -7813,14 +8205,14 @@
       ],
       "screenshot": "examples/newtab-sass/screenshot.png",
       "icon": "examples/newtab-sass/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-sass",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-sass",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-sass",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-sass/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-sass/",
         "files": {}
       },
       "downloads": {
@@ -7852,12 +8244,16 @@
               "sha256": "8ce5c9295cbd09a82af276f17837a008eea8668f353a5fa5043016f5818ea263"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3716731,
+              "sha256": "26a10f11d4891cbbea1c655c723c45b80c469fb5ee43ad13e59636281884949b"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3846673,
               "sha256": "ce74ea94a14bcb7c89abbcece8ccc8ae62c3e90b1d033974176c18013ba46051"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -7868,12 +8264,16 @@
               "sha256": "88da988b5229cbfe212fd9a0a6db8fdeaeef63a77551b80dbd9dcd6c0c761f25"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3716715,
+              "sha256": "5e1b05b4ca3adab40d10013aebf0952f468baeddd0742c90ed7cb13405598e66"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3846371,
               "sha256": "fd7ee3be930ee0a81cd4e510d6236fa9294f651ea3270f794efff7f8dc0a9118"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -7884,12 +8284,16 @@
               "sha256": "e33a4afafd87bf26d315d8746d28419ba165446e84d4e4e08dd7fdfe071a4357"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3878339,
+              "sha256": "87aa1339249ac0fd6f711e856da1fbe3c83e2436e0257633aa906e7ccd706166"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3844658,
               "sha256": "1ea48893b5b693a5b063ffa463a7d6ab82d61b306c28210492bd7dd9f9cb548a"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -7973,14 +8377,14 @@
       ],
       "screenshot": "examples/newtab-svelte/screenshot.png",
       "icon": "examples/newtab-svelte/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-svelte",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-svelte",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-svelte",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-svelte/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-svelte/",
         "files": {}
       },
       "downloads": {
@@ -8012,12 +8416,16 @@
               "sha256": "cedee06fa3d846ec9000dd12e6b677264640dd2e82d57f4503629fc660111e7f"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3521644,
+              "sha256": "e86fb70fac37135db64a88041ad95a47a08c5b6f80f560677fbdae7c06d38185"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3800761,
               "sha256": "6694f249c96bf209d8a7e406a6872a20334b3b17013c6bdd2b1281128a835586"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -8028,12 +8436,16 @@
               "sha256": "2cc0b1b52112d23d3bd9ec2e84c9efba2716f9533664a6df71e64782e73aa308"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3521646,
+              "sha256": "54cbcca8e6dddc13aad5549130f6887369ef75e2d4dacf9cfb6a2dd6b36a8ae9"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3800473,
               "sha256": "c0383e8665db8f7053bee310275cfb5e5982c96b7b066d0c857efdb1ae4e2c5e"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -8044,12 +8456,16 @@
               "sha256": "dead3e0e5b96fb24e5e63394974bdacb9af7f923da57055a8c739a55e431c9d8"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3637060,
+              "sha256": "a1f522fa5c20f68f5cf13b262549af87b022d6c0ac3bfa5e162ca35aab44c838"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3798590,
               "sha256": "549d4b685363b3bf9e37013a1a3bb85a72d17551acab38a3bcdbb0cb443c0910"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -8138,14 +8554,14 @@
       ],
       "screenshot": "examples/newtab-svelte-router/screenshot.png",
       "icon": "examples/newtab-svelte-router/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-svelte-router",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-svelte-router",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-svelte-router",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-svelte-router/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-svelte-router/",
         "files": {}
       },
       "downloads": {
@@ -8246,14 +8662,14 @@
       ],
       "screenshot": "examples/newtab-typescript/screenshot.png",
       "icon": "examples/newtab-typescript/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-typescript",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-typescript",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-typescript",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-typescript/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-typescript/",
         "files": {}
       },
       "downloads": {
@@ -8285,12 +8701,16 @@
               "sha256": "7134db4952bb851cd46cadd85a842866c817be7f5ec78a793bb13d8a1937f509"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3338224,
+              "sha256": "e29ca3bc49143d2cfced016b8b63b6e435781ca717da36f171749f81b0b63403"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3716129,
               "sha256": "a4ab3a79427a61e5bbe8fb380d1008c2a7a3149b90caedbe5f9678de4e570f9e"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -8301,12 +8721,16 @@
               "sha256": "37a0f33665ce5f2ae07925928be046f563b80d2d6926a2e6c9a3bc94918a5bfd"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3338204,
+              "sha256": "106cf769d2b7342f11151ae679da39042bcffc1e90de4ce23084a5d844a6da85"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3715832,
               "sha256": "4bf63b237926a92ee2a4779c3a96e9a47f10126ade84a37a4215e9617bcc581e"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -8317,12 +8741,16 @@
               "sha256": "76c129f40b6e54d434de40d0a484680a39458a94b879345a7c7ada2a79ddacd4"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3369249,
+              "sha256": "8cd662d4456f27092065798473282762513461ecec95f5feb7ece050c50a584a"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3714217,
               "sha256": "2467c05e5956b266b9f3d043ea231d15b31840684639c5847b92a65ddd2858a6"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -8405,14 +8833,14 @@
       ],
       "screenshot": "examples/newtab-typescript-sqlite/screenshot.png",
       "icon": "examples/newtab-typescript-sqlite/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-typescript-sqlite",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-typescript-sqlite",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-typescript-sqlite",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-typescript-sqlite/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-typescript-sqlite/",
         "files": {}
       },
       "downloads": {
@@ -8513,14 +8941,14 @@
       ],
       "screenshot": "examples/newtab-typescript-webp/screenshot.png",
       "icon": "examples/newtab-typescript-webp/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-typescript-webp",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-typescript-webp",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-typescript-webp",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-typescript-webp/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-typescript-webp/",
         "files": {}
       },
       "downloads": {
@@ -8624,14 +9052,14 @@
       ],
       "screenshot": "examples/newtab-vue/screenshot.png",
       "icon": "examples/newtab-vue/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-vue",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-vue",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-vue",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-vue/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-vue/",
         "files": {}
       },
       "downloads": {
@@ -8663,12 +9091,16 @@
               "sha256": "cddbd8e6b9f244fb2675ac1bad3041826f9cd04083130c64eb9f1dff752d4007"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3443092,
+              "sha256": "697bc215452b67ed4d865a9ae5d31c50ed35145c53afddcd407a3248c6e8cfbc"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3758984,
               "sha256": "6feaa3a72ce278073bd5a0ecf8b55a1dc4cfc69827e3794b597511bc8f3b777c"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -8679,12 +9111,16 @@
               "sha256": "0525b7f11be6fd0500cd365b101f4a2fd50b54612161e3760182f756d4073ba2"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3443078,
+              "sha256": "f537e9ce9d892de9b74e4c3f58e149f3ed887537512c682eacc7dd59e45b01ad"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3758681,
               "sha256": "295b0e67e7a106ba66d598318ae5e9fefa530d11e4f668aa362f515945f1892b"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -8695,12 +9131,16 @@
               "sha256": "2e6729112300012b68b35dbd7d306e2f45c95a624b83edf5ac3b6b706503cf43"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3517203,
+              "sha256": "4c30866472662b6c030cc1d4c5a8cdd738f5b2ae465ce1025fd4234c42c24526"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3757027,
               "sha256": "5e48188c45fb65a2bc10f99ec053f0f204c439d0347dd47730715c052b023839"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -8788,14 +9228,14 @@
       ],
       "screenshot": "examples/newtab-vue-router/screenshot.png",
       "icon": "examples/newtab-vue-router/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-vue-router",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-vue-router",
       "project": {
         "workspace": "extension-dev",
         "slug": "newtab-vue-router",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/newtab-vue-router/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/newtab-vue-router/",
         "files": {}
       },
       "downloads": {
@@ -8912,14 +9352,14 @@
       ],
       "screenshot": "examples/playwright/screenshot.png",
       "icon": "examples/playwright/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/playwright",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/playwright",
       "project": {
         "workspace": "extension-dev",
         "slug": "playwright",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/playwright/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/playwright/",
         "files": {}
       },
       "downloads": {
@@ -8951,12 +9391,16 @@
               "sha256": "56ccee1d17aaed8ef7571a678ecccc65b0516e30c528d7687a69ba9b5b89ed0e"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3570694,
+              "sha256": "9869123f60a7388708e2c618a79d2aafdc38efe9e76b940c3c6941735cfc596d"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3868569,
               "sha256": "de5bd7c126d46593c2c62a75b96294a4af7dc50489daa13845f3d6b44b68078e"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -8967,12 +9411,16 @@
               "sha256": "fbc31a989dc8769cb29d98872ea70fefb7a53a858b4e5d62fa148137b166bb4c"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3570678,
+              "sha256": "05d8e4bc5722ff801c94d12bfcca5e08ada365dbabd077dac7ab199613deeca8"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3868269,
               "sha256": "4d17f07e41eb90f35d3e0ca239c8e0f31e1a31551f5e15b1ab5dc6de44c86a42"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -8983,12 +9431,16 @@
               "sha256": "65580d06606b1b55a973feb371ceb6f743e5272f9767841e1848b227560c9eac"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3753991,
+              "sha256": "3600749f87a1988e61a8217f685f0a5006f0a556426a39702ea957caa327b365"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3866038,
               "sha256": "32b03c16ca9fed05f3458de25cc14c239e2f33e1fbe6bbeac4658e4e69496b23"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -9085,14 +9537,14 @@
       ],
       "screenshot": "examples/preact/screenshot.png",
       "icon": "examples/preact/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/preact",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/preact",
       "project": {
         "workspace": "extension-dev",
         "slug": "preact",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/preact/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/preact/",
         "files": {}
       },
       "downloads": {
@@ -9124,12 +9576,16 @@
               "sha256": "c9f414d595a3419ad856398fb775a50b0a842a85a53c92af9e4837043a749864"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3701945,
+              "sha256": "d571a8b2cc0fbde42c4dc4dd4bb00f493a69fa9661666d5eca7d0a53010b8544"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3781281,
               "sha256": "e7358a038a9786965b140755bb8e7125e80888ac667c09f1cd783f36e36ee270"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -9140,12 +9596,16 @@
               "sha256": "8c75cfa3dd9c5dd3d0ad2e17dbe4b07dca3e1ae4bc03dabe1a2ae7f580fe4e89"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3701948,
+              "sha256": "4923b8303f5ccd982779d8f0f14ddc0b63418da9c95d228ff89e9a8537593bcd"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3780974,
               "sha256": "545d5c93cc2bd9dd0d9707bae81df2ed6f51e54bb621b9759be80b2c57dedbc7"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -9156,12 +9616,16 @@
               "sha256": "e41232b23a6ba96cb8ec2d30ad364667f0563f558e6a4c2c7a25393ec77e5296"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3797520,
+              "sha256": "8f3e851e06e6c5e6834bb34fe967f740df46410d390008df13ed423ae9e53bc9"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3778628,
               "sha256": "5b22f15a88537b831f75507e397533509321b7f9409dcbb0878e678ed850de1c"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -9257,14 +9721,14 @@
       ],
       "screenshot": "examples/react/screenshot.png",
       "icon": "examples/react/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/react",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/react",
       "project": {
         "workspace": "extension-dev",
         "slug": "react",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/react/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/react/",
         "files": {}
       },
       "downloads": {
@@ -9296,12 +9760,16 @@
               "sha256": "fc174ec5759b8fbec68fdf6fd1ad07c68c9df013054530c70813e524eefa9dcd"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3870207,
+              "sha256": "afce17c6c8dd4d30c152e41aa71ab138d29643caa48637c81f0dff7a7e2cebb0"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3818164,
               "sha256": "2e3720591c3067de4cafb4a9ba4a27dd9e279e763c1fc6ddd5979df9aeb2eb15"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -9312,12 +9780,16 @@
               "sha256": "9bd74e331f4572801295bbf2b969148753f9dbcf73b8917a3536474acce0c285"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3870191,
+              "sha256": "6e0827b6f37a1413e365259a19eb731e1a03540681b3d19aecdd34116cf4cd65"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3817865,
               "sha256": "6d740d0af7342c7a91e2b7b15349f0892fe7b23582a62e8ba0a292dd70f13042"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -9328,12 +9800,16 @@
               "sha256": "10f16e4be48cbc66ad1bd58634a9cdc9c1ff5fa10afe68d18f5b568fb65c2727"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 4002399,
+              "sha256": "287d032f31d26edb667d440db41c33079f4cf4eadb6a67f38a691a164ec4676a"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3815169,
               "sha256": "5e3fe0cfad5c35341bab62b4604b2ea17cc34c65ec99fb07e8eb727b45228212"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -9423,14 +9899,14 @@
       ],
       "screenshot": "examples/sidebar/screenshot.png",
       "icon": "examples/sidebar/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/sidebar",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/sidebar",
       "project": {
         "workspace": "extension-dev",
         "slug": "sidebar",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/sidebar/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/sidebar/",
         "files": {}
       },
       "downloads": {
@@ -9462,12 +9938,16 @@
               "sha256": "8814fb6069e3cd48e14e73938a7dc6a54797ee4a1adc81db663ccd5888b1129e"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3393451,
+              "sha256": "3cf3a20429158ebab86c9a83f9e6109897aeece270264a2ec5e04353c7a87bfc"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3736347,
               "sha256": "8787111489073aee08cc0d969315e9bb1da3dd605c7ee2323dfe0818ce399370"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -9478,12 +9958,16 @@
               "sha256": "71bb4adbdce3933c53a75754a8a6ccb19c64e42ba63676cf9c511e21f734fc2a"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3393461,
+              "sha256": "9cd2b0f0a1bc98c24b9f4a5e7cf7ac863f2a78200441949afbd16fd5e778cad5"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3736054,
               "sha256": "df073d894aada4dd018ba9b3bc5597909d66367de2a78f0fa4c31dcba735902c"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -9494,12 +9978,16 @@
               "sha256": "0541262f2a9982fba5e8d5858c6967abe6e493b67654d95b2dc1e12a5604a9d6"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3444618,
+              "sha256": "e90b75da6d72ee6efc9fe249eca479ad20df8bffa16210d603160166a8e6fef2"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3734231,
               "sha256": "1913604bb8a9c632290386a671a6c072f4b2104e245772e64e20cef59b6f6840"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -9592,14 +10080,14 @@
       ],
       "screenshot": "examples/sidebar-antd/screenshot.png",
       "icon": "examples/sidebar-antd/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/sidebar-antd",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/sidebar-antd",
       "project": {
         "workspace": "extension-dev",
         "slug": "sidebar-antd",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/sidebar-antd/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/sidebar-antd/",
         "files": {}
       },
       "downloads": {
@@ -9631,12 +10119,16 @@
               "sha256": "21fff19205f40a2931f6c77176416faddf2446124ced76fe4716f51d12be0d46"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3610960,
+              "sha256": "619ba4cb67b31f346bc87b6a819463b7149e7a873612b52caf2be8168580c335"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3982782,
               "sha256": "d79d9f23822092e7556cb9d3419f10d1d0c592d4091db40822adb2cbb7b1bb08"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -9647,12 +10139,16 @@
               "sha256": "8813fd31e0dfcb78a3b80b0bd2f16771c1488feb0f4282431724cba4bf9fe510"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3610942,
+              "sha256": "bb8df5a70a68201c2454785a6fb179c879805a9cdce227dd22754f58c4d9fb68"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3985627,
               "sha256": "670ef525558d1ffec6d7b7fd344dbea4f52768b074a4142a9f726670c13849ad"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -9663,12 +10159,16 @@
               "sha256": "684d9f5232cb945e6de9ecd51ee4c9e30b1032b3780d4bea7196a32e6dd5ecf3"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3911550,
+              "sha256": "aefb0d74e378f9d62105b782fb8133eaaefc2d9374a85ce7a1116c92d1840429"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3983495,
               "sha256": "4025b523b375aaba23abd3b7f0510ef0a442812846a25229e20da9f0d36103d2"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -9763,14 +10263,14 @@
       ],
       "screenshot": "examples/sidebar-monorepo-nx/screenshot.png",
       "icon": "examples/sidebar-monorepo-nx/packages/extension/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/sidebar-monorepo-nx",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/sidebar-monorepo-nx",
       "project": {
         "workspace": "extension-dev",
         "slug": "sidebar-monorepo-nx",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/sidebar-monorepo-nx/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/sidebar-monorepo-nx/",
         "files": {}
       },
       "downloads": {
@@ -9802,12 +10302,16 @@
               "sha256": "d4ec4eeb1b723cb1d368e7b54602d74f63d7040f6bb2211ae7ee78480c2a301d"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3349304,
+              "sha256": "14505127a1fb1bf51275f08355464f57adfa2f6816cccb564cf97b27ba184bcc"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3717823,
               "sha256": "130c0d1c088aaa307139a6e50b9b88e5ce47174d1caf866c0e87f30ff840b77c"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -9818,12 +10322,16 @@
               "sha256": "dc074cd2c712d067019fe0385940916cb3917e1bd49beb9c07062fc8b0bc354b"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3349305,
+              "sha256": "6b233c6102c3fc85642c2c4e138c656281889b1f3d1324664f87fabfee6c5a9e"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3717810,
               "sha256": "0baac8628c49bc9652b45f67260603e214ff86676d5999ed4d718f2f0ca0ec23"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -9834,12 +10342,16 @@
               "sha256": "1ac9d436ed804bbf46fa98e649d6645c52b8778fa597f21219d49b343c4984f3"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3382317,
+              "sha256": "040c4ea41d3f12ad0603fa006c32e0e57f34aa274cd5e63bea14b6553e8cbc9c"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3715984,
               "sha256": "4a584d2f59e98a6bd540de43f88425e79d7837d691848e581e2de04c5b0e2934"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -9934,14 +10446,14 @@
       ],
       "screenshot": "examples/sidebar-monorepo-turborepo/screenshot.png",
       "icon": "examples/sidebar-monorepo-turborepo/packages/extension/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/sidebar-monorepo-turborepo",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/sidebar-monorepo-turborepo",
       "project": {
         "workspace": "extension-dev",
         "slug": "sidebar-monorepo-turborepo",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/sidebar-monorepo-turborepo/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/sidebar-monorepo-turborepo/",
         "files": {}
       },
       "downloads": {
@@ -9973,12 +10485,16 @@
               "sha256": "9a0432b0ec0366681d1f93cedd8478db39cbd65076ef10eff8b401d86e0047dd"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3490027,
+              "sha256": "739ed118101a7cc63cd117456b387ae88e0136a7c1b519c678ce6ce688410543"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3735849,
               "sha256": "c748ce595e80c2eb67d4156fce735d70843ed8795f6421c86a2615743df7af73"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -9989,12 +10505,16 @@
               "sha256": "74077a6b9e5b11e036f67c59dff7daf8797bfa592076b7a1683d188860f0b44f"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3490016,
+              "sha256": "2e50c3a9b397c02c17f57d0c460e7afc3f0e38d27c42de5702bf110c9672ea65"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3735838,
               "sha256": "bb7134cebdb86b8a3c3fce46e4d4dc82fedebe656172e3aa0f8a1e91cec560b4"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -10005,12 +10525,16 @@
               "sha256": "eb91fca393ec8a9650a6d0870ffc22410b0807c2e8d0a5469f9de706bd545a58"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3541015,
+              "sha256": "e8e02039797d473dd5cc3acacfdd5b0a79232d6832df70e4c1ba7a1282bfe89d"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3734141,
               "sha256": "009a1e9c4c6bb218e87dbafa136d5906954f96c251824c17bb71d4b74df43fb7"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -10111,14 +10635,14 @@
       ],
       "screenshot": "examples/sidebar-shadcn/screenshot.png",
       "icon": "examples/sidebar-shadcn/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/sidebar-shadcn",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/sidebar-shadcn",
       "project": {
         "workspace": "extension-dev",
         "slug": "sidebar-shadcn",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/sidebar-shadcn/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/sidebar-shadcn/",
         "files": {}
       },
       "downloads": {
@@ -10150,12 +10674,16 @@
               "sha256": "dde9ea6cf673b0bdf5b23d72c9c96ba8108848b6e4f856739788593f0bc39ba0"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3336130,
+              "sha256": "66fb938adea88dc7746fceea10395086b7cd0fef2dd3e360c358d06cfb60b35d"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3825023,
               "sha256": "21180b10ea1a9403fa84a47a49ce94d13b3addafcb4bc0af62c7158f2ac4d363"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -10166,12 +10694,16 @@
               "sha256": "91f9639b293758397789ee4b6722b5082adecdca32eaf3d2347a50a9931fffe9"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3336130,
+              "sha256": "fb18e2daad178509136f3151072a0201e3fadd37f8dab98b6d81dc2e484a6251"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3824718,
               "sha256": "13020a593d1baa2ebfe514ab3c8f4f2bd766952ec7f0ce16696c6cb3f95e7323"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -10182,12 +10714,16 @@
               "sha256": "a21211d0e2c8abe2e98f76f0d1409f177c0f400b0d0136344c425a9acd3028ed"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3462203,
+              "sha256": "f99305c796dade184c60b2b3a087f36b14d845907a9a6ff090330bc6a7850b54"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3808902,
               "sha256": "007d34ded4dd99061a52be583cf6113e8d54dc80e111144418dd0fcfe22507d4"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -10285,14 +10821,14 @@
       ],
       "screenshot": "examples/sidebar-typescript-qrcode/screenshot.png",
       "icon": "examples/sidebar-typescript-qrcode/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/sidebar-typescript-qrcode",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/sidebar-typescript-qrcode",
       "project": {
         "workspace": "extension-dev",
         "slug": "sidebar-typescript-qrcode",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/sidebar-typescript-qrcode/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/sidebar-typescript-qrcode/",
         "files": {}
       },
       "downloads": {
@@ -10397,14 +10933,14 @@
       ],
       "screenshot": "examples/special-folders-pages/screenshot.png",
       "icon": "examples/special-folders-pages/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/special-folders-pages",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/special-folders-pages",
       "project": {
         "workspace": "extension-dev",
         "slug": "special-folders-pages",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/special-folders-pages/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/special-folders-pages/",
         "files": {}
       },
       "downloads": {
@@ -10436,12 +10972,16 @@
               "sha256": "ee437b0ab7dbe0acbe92b1dac2b2611f2afcbe550b4be588d30ba6bc4522cf59"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3393455,
+              "sha256": "3b5a57902fdfad7a3ad230717f395c1bbd5b90e7e186f208533d56599817457f"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3703453,
               "sha256": "09cf4ff5bea903133ae9c8d024598983970e2c3aec3c2dfaffcebc56f612740b"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -10452,12 +10992,16 @@
               "sha256": "ea6a9360514c57e53a9455a8732fd56b6895ab725d8feed458c5386b1d6cf489"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3393451,
+              "sha256": "41c4015d7a532f14cbd90d8bfba13cf7691e49112f578d627572718d1d003ce3"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3703168,
               "sha256": "1e944682851316f130ff51b226b33666a6d80e7075ad6165473cb4868af36929"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -10468,12 +11012,16 @@
               "sha256": "f8e5b1dfc192886a5cec9e0dfea291cc23ce760a322eda5d6f9d8c21a3e2c5cb"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3410771,
+              "sha256": "591ee3d1e270e002709d6ceb8a15a811810474007f38083b955d5f16aef22da0"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3700567,
               "sha256": "581742fb80f92864ae428c95e0596c7907b4716948adf18d17ccea0985f8144a"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -10564,14 +11112,14 @@
       ],
       "screenshot": "examples/special-folders-scripts/screenshot.png",
       "icon": "examples/special-folders-scripts/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/special-folders-scripts",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/special-folders-scripts",
       "project": {
         "workspace": "extension-dev",
         "slug": "special-folders-scripts",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/special-folders-scripts/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/special-folders-scripts/",
         "files": {}
       },
       "downloads": {
@@ -10603,12 +11151,16 @@
               "sha256": "04fc7f0e6c33c933bfeaf96e5737d5a5c37ec3ffeb6360f4741b51266d9257fd"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3393464,
+              "sha256": "aefda11b115781baaac911763db66e9201041b18c22f0f198aef88f8e7374056"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3738774,
               "sha256": "8d294a67b8a8daed7bf435102bd47609178c368c8d1ff4a9c5062147a067a437"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -10619,12 +11171,16 @@
               "sha256": "c9773e405a5e242bc6216fc87e1c89ad517bf1ec83a13e5ec7fc0d7dc5b3ec4d"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3393445,
+              "sha256": "3b4d886355ea403cafe78a8d8c257dd72db6a69c79ba987215efc374827aa35f"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3738488,
               "sha256": "8dcec05a923383716bc8c40ea5d06d4c03478fdeb09f2744b92c52f19c2d93cc"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -10635,12 +11191,16 @@
               "sha256": "bb7206acfc19fc8c059f22249235082766f3e7afc091c1c82882190d03b9eac8"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3447132,
+              "sha256": "65ea518ee7667fba1d80d1f10a6c686b4a16aaa0196ac08d45fdbccd371aa256"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3736755,
               "sha256": "1ac0f7fa24ffcc6883234d6f4313d0e91d3174c038cb2e26a2d3bcf0f0833694"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -10737,14 +11297,14 @@
       ],
       "screenshot": "examples/svelte/screenshot.png",
       "icon": "examples/svelte/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/svelte",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/svelte",
       "project": {
         "workspace": "extension-dev",
         "slug": "svelte",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/svelte/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/svelte/",
         "files": {}
       },
       "downloads": {
@@ -10776,12 +11336,16 @@
               "sha256": "5d046a74cfab16508cf8ec2a3d69f1feaafe148ec365568f36981c91b18f41a6"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3521643,
+              "sha256": "6ff96379fe8bdd3d5b4cf25037c56860cf5e40e5b90b0922059c5baade908ef5"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3826815,
               "sha256": "d76ec83d1570107cdd4c261903332768842921dd472922e4e12e5559ff3c1478"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -10792,12 +11356,16 @@
               "sha256": "ce877a39f8d7b8de32b114c8649dcaac8deb3c51c5295433e52625dbc0909c60"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3521636,
+              "sha256": "c55d757ed81c462209350e1b3328fd45bb1a2bb4ce10b666ee76e64b950437a5"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3826515,
               "sha256": "75dcbd691e4a4e4ba863ebc2008b1284f96cfacfa22e2faa7f6a3baf9ebdfeb0"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -10808,12 +11376,16 @@
               "sha256": "051d379c75159ac0079852670fa1fd75808d26d23aa17f58eaf0b99396da03fb"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3662834,
+              "sha256": "63d86dfefb04ffe31d71954b460e54d1009491a888ea75d28436d375438c5f35"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3824075,
               "sha256": "7fc514b2386b8dd03209b83a026f10fa67ab183b5fa9e8576287201f3d89dfaa"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -10912,14 +11484,14 @@
       ],
       "screenshot": "examples/transformers-js/screenshot.png",
       "icon": "examples/transformers-js/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/transformers-js",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/transformers-js",
       "project": {
         "workspace": "extension-dev",
         "slug": "transformers-js",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/transformers-js/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/transformers-js/",
         "files": {}
       },
       "downloads": {
@@ -10951,12 +11523,16 @@
               "sha256": "6dac0de681a226eb9ac556eb461555cf98c06f4eed4e55ab3988c1b851951bb4"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3742980,
+              "sha256": "6465ee458783b9dedf0fc6eeffc7cbddeae29f14497bdf8fbeb39d073abd7dce"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 9244171,
               "sha256": "6365cf4a821edb417e9fbc43a0df3e8fdf2fb35143de7babfbc32d4b18f980c9"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -10967,12 +11543,16 @@
               "sha256": "be054d8338d8b01086bef5d9e640a1cb45b56870d4350dc4ff690b58d0bfb4b2"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3742986,
+              "sha256": "e0d2a73cceba141e8968862129e1b6bda524003be5f28a76413d1c135345bd15"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 9243865,
               "sha256": "5e1d4e850ac2b1f5fb4ceb6fe35f0fbb9325ca90e865829238fa4228a38613e7"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -10983,12 +11563,16 @@
               "sha256": "43284d56a1b85a0c9eaac99fd08a55d2ed97d03fd49d565a0ae01a770233c9a7"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 9292677,
+              "sha256": "8a8f1001a0ee9dbbc5860013f77fb42dd6aceb9ae1da3631f73a2a2729145743"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 9233277,
               "sha256": "1d7914dda45fc784eda50fca9898f9fe40b33d9308017a5b043771ace96d1295"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -11084,14 +11668,14 @@
       ],
       "screenshot": "examples/typescript/screenshot.png",
       "icon": "examples/typescript/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/typescript",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/typescript",
       "project": {
         "workspace": "extension-dev",
         "slug": "typescript",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/typescript/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/typescript/",
         "files": {}
       },
       "downloads": {
@@ -11123,12 +11707,16 @@
               "sha256": "80c3c8c67fa4a14bdf85ddd30b337b69c23b11c54f3b11e63e74ac2d53280810"
             },
             {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3338219,
+              "sha256": "71f476d749af2400fcf092f65bdc24f3a1333f14ffa9a77ef7334defa7003f5f"
+            },
+            {
               "name": "chrome-extension-windows.exe",
               "bytes": 3722368,
               "sha256": "bd5e3935da8dc7b94d982e3e001117decadb36c9da96345d32fe7a4c2662664a"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
@@ -11139,12 +11727,16 @@
               "sha256": "908bde5a061b20ba55b761088b39ceb9f8cec4f217130bc97fab6e985187f437"
             },
             {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3338221,
+              "sha256": "86fd1ff922794629756e9d0e95ed2c323cbed97cf78208435494884b94933350"
+            },
+            {
               "name": "edge-extension-windows.exe",
               "bytes": 3722075,
               "sha256": "278d2aef1257c12d70e7df05dfe09240ac49b15125241be2023da1ce5c70b75b"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
@@ -11155,12 +11747,16 @@
               "sha256": "077d86ad14fb196a1a4cb47fa6befb93a5d988a08d32d7eab9a524641690341b"
             },
             {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3375145,
+              "sha256": "20cb3220b759a46dff0de723aeedda6b90390ef0fecb7d67519c5098907b7cb9"
+            },
+            {
               "name": "firefox-extension-windows.exe",
               "bytes": 3720162,
               "sha256": "c6e117e8ecbeaabbb83c440a07f6fafe63076cc9a3807b0048318ece2916c889"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     },
@@ -11258,14 +11854,14 @@
       ],
       "screenshot": "examples/vue/screenshot.png",
       "icon": "examples/vue/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/vue",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/vue",
       "project": {
         "workspace": "extension-dev",
         "slug": "vue",
         "buildId": "10070b8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/10070b848a7c381ff9b4bd95892d78ead45c8e6a/examples/vue/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/68a7258bb770177c6a8a0f2fa22d5e52b7120747/examples/vue/",
         "files": {}
       },
       "downloads": {
@@ -11293,48 +11889,60 @@
           "files": [
             {
               "name": "chrome-extension-linux.tar.gz",
-              "bytes": 1897441,
-              "sha256": "a2c9055dc10659bc5f43243d059fc34290bdff2b18d5287b2fe06942bd054525"
+              "bytes": 1897404,
+              "sha256": "f6e4fd1422def808f023f1c17b8a0474413a952814f5aeded16008dea4ca8e10"
+            },
+            {
+              "name": "chrome-extension-macos.app.tar.gz",
+              "bytes": 3428826,
+              "sha256": "72fc2f74c5cc3c6f4ea32626534a40ddc1b34c9f5492cf749387678644f64bf2"
             },
             {
               "name": "chrome-extension-windows.exe",
-              "bytes": 3758762,
-              "sha256": "66bcafbc4b9ac9cf01f38706009aac265b10aa8c36b3208077e0ae3bf3d50700"
+              "bytes": 3758740,
+              "sha256": "1018a758858b86f9ea0ffdc68dd94745d7ab97b15d54a85535b6be01a65b7130"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "edge",
           "files": [
             {
               "name": "edge-extension-linux.tar.gz",
-              "bytes": 1894647,
-              "sha256": "45474b1fe12913b4d4efaceaa499f808042382218e10db1be799006f3c0fdfa8"
+              "bytes": 1894643,
+              "sha256": "4b757c7cf6db2530a9a152b54c21ff913a5ebc48fd486e649276a3ae7ff7c532"
+            },
+            {
+              "name": "edge-extension-macos.app.tar.gz",
+              "bytes": 3428815,
+              "sha256": "b92970d5a632d96cb96838b2209fd3e24cc7bdf0769c328ee4001fb6ea94c141"
             },
             {
               "name": "edge-extension-windows.exe",
-              "bytes": 3758461,
-              "sha256": "92a153a6d074bea3981c47fc90df4e8693532b16807bf6dc94fc34c38115c863"
+              "bytes": 3758446,
+              "sha256": "f889d48e9c67f6178b009f1554421f416dee862833c0ad0fa23d7d36d05fe2f8"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         },
         {
           "browser": "firefox",
           "files": [
             {
               "name": "firefox-extension-linux.tar.gz",
-              "bytes": 1894642,
-              "sha256": "54404e149eb619807d18947d94f8f825f01ea140f8379aa40bf6a20aa516f056"
+              "bytes": 1897138,
+              "sha256": "69cea20c92ca758eb218b1d5a45363b3e4c0796caaa557def9940025399f9f73"
+            },
+            {
+              "name": "firefox-extension-macos.app.tar.gz",
+              "bytes": 3502040,
+              "sha256": "dad99d637001ec575347b45522523ad92f180375ba6fcc2f7b944af00c22c482"
             },
             {
               "name": "firefox-extension-windows.exe",
-              "bytes": 3753628,
-              "sha256": "cece34dadd4964a641d90316a0af982f0768285b6eb7864fecaf1731c4095d18"
+              "bytes": 3756135,
+              "sha256": "baffa1dc3967aedeaa06c90e2e9f586b0c583aea7b81d28858a404ff2a140d46"
             }
-          ],
-          "macosNotarizationPending": true
+          ]
         }
       ]
     }
