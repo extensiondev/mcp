@@ -196,9 +196,12 @@ describe("requestDeviceCode names a create's source at the start (MCP ledger 203
       { path: "a.txt", data: Buffer.from("a") },
       { path: ".DS_Store", data: Buffer.from("x") },
       { path: "__MACOSX/a", data: Buffer.from("y") },
+      { path: "_extension-dev/x", data: Buffer.from("z") },
+      { path: "t/_extension-dev/y", data: Buffer.from("w") },
     ]);
 
-    expect(summary).toEqual({ digest: "02cb1cd3ce53de7a725c48d6928f4f7ffaf0bb50b725fcfae61b25b140369d8d", files: 2, bytes: 3 });
+    expect(summary).toEqual({ digest: "d4c586491a7f2e4cc89b78d21c9b091980caee5525ad0c09b4de76e7fd7aca8f", files: 3, bytes: 4 });
+    expect(uploadSummaryOf([{ path: "packages/ext/manifest.json", data: Buffer.from(JSON.stringify({ name: "Member", version: "2.0.0" })) }, { path: "package.json", data: Buffer.from(JSON.stringify({ name: "root", version: "1.0.0" })) }], "packages/ext")).toMatchObject({ name: "Member", version: "2.0.0", root: "packages/ext" });
   });
 
   it("sends the template, the repository, a repository bound past the coverage lookup and an upload, each only when named", async () => {

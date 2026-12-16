@@ -835,7 +835,7 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
         lifetime: CREATE_LOGIN_LIFETIME,
         ...(repo ? (installationId ? { boundRepo: repo } : { repo }) : {}),
         ...(source?.kind === "template" ? { template: source.template } : {}),
-        ...(source?.kind === "upload" && (newWorkspace || !source.plan) && source.contents ? { upload: uploadSummaryOf(source.contents) } : {}),
+        ...(source?.kind === "upload" && (newWorkspace || !source.plan) && source.contents ? { upload: uploadSummaryOf(source.contents, source.rootDirectory) } : {}),
         ...(newWorkspace ? {} : createPlanOf(source, args.shareLink === true)),
       });
     } catch (err: any) {
