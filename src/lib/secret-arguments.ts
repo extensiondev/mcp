@@ -110,7 +110,8 @@ export function findSecretArguments(args: Record<string, unknown>): SecretHit[] 
  * like a secret (apiKey, clientSecret, password) is refused only on a store
  * tool, where it can be a store key with no shape of its own; on any other
  * tool it is the extension's own setting as often as not, so it is passed
- * on with a warning and never told to rotate. Until 2026-12-16
+ * on with a warning that asks for a rotation only if it is a store or live
+ * key, never a refusal that calls it one. Until 2026-12-16
  * extension_storage_write refused apiKey "sk-test-stub", seeded into a test
  * browser's storage.local, as store key material and asked the person to
  * rotate it in the store (ledger 2030).
