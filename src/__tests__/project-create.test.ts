@@ -1294,6 +1294,16 @@ describe("extension_project_create", () => {
     expect(body.build.firefox.enabled).toBe(false);
   });
 
+  it("leaves the browser choice to the platform on a template create with no browsers, and keeps a narrowed choice", async () => {
+    const open = await createBodyFor({ repo: undefined, template: "javascript" });
+
+    for (const name of ["chrome", "edge", "firefox"]) expect(open.build[name]).not.toHaveProperty("enabled");
+
+    const narrowed = await createBodyFor({ repo: undefined, template: "javascript", browsers: ["firefox"] });
+
+    expect([narrowed.build.chrome.enabled, narrowed.build.edge.enabled, narrowed.build.firefox.enabled]).toEqual([false, false, true]);
+  });
+
   it("names each enabled browser's own output and still no command the caller did not say", async () => {
     const body = await createBodyFor({ browsers: ["chrome", "edge", "firefox"] });
 

@@ -181,8 +181,7 @@ export const schema = {
       browsers: {
         type: "array",
         items: { type: "string", enum: ["chrome", "edge", "firefox"] },
-        default: ["chrome"],
-        description: "Browsers to build.",
+        description: "Browsers to build. Leave it out unless the person narrowed it: the platform then enables every browser the template supports.",
       },
       outputDirectories: {
         type: "object",

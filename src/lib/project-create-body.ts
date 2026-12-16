@@ -198,8 +198,9 @@ export function buildCreateBody(args: {
         : `Browser extension project ${args.projectSlug}.`;
   const description = String(args.description || describedAs).trim();
 
+  const chosen = Array.isArray(args.browsers) && args.browsers.length > 0;
   const browser = (name: string) => ({
-    enabled: wanted.has(name),
+    ...(chosen || source.kind !== "template" ? { enabled: wanted.has(name) } : {}),
     installCommand: args.asFiles ? "" : installCommand,
     buildCommand: args.asFiles ? "" : buildCommand.replaceAll("<browser>", name),
     outputDirectory: args.asFiles ? "" : outputFor(name),

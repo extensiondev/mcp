@@ -2103,10 +2103,7 @@
           "name": "browsers",
           "type": "array of \"chrome\" | \"edge\" | \"firefox\"",
           "required": false,
-          "default": [
-            "chrome"
-          ],
-          "description": "Browsers to build."
+          "description": "Browsers to build. Leave it out unless the person narrowed it: the platform then enables every browser the template supports."
         },
         {
           "name": "outputDirectories",
