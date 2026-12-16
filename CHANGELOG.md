@@ -4,6 +4,7 @@
 
 ### Changes
 
+- Ledger 2030. A tool argument is refused as store key material only when its value has a store credential's shape (a private key block, an AMO JWT issuer or its secret, a Google client secret or token). A field merely named like a secret, such as an extension's own `apiKey` written with `extension_storage_write`, is passed on with a warning that says nothing needs rotating, instead of a refusal that pointed at the store connect page (`src/lib/secret-arguments.ts`, `src/lib/tool-dispatch.ts`).
 - Clients: Claude on the web and desktop is listed first as a hosted-only client, with the extension.dev directory listing and the custom connector steps.
 - Extension.js 4.5.0: extension-create, extension-install and extension-develop move from 4.4.6 to 4.5.0.
 - Ledger 2015. `extension_project_create` no longer advertises `browsers` with a Chrome-only default. A template create that names no browsers leaves the choice to the platform, which enables every browser the template supports; a create that names browsers keeps exactly those. Repository and upload creates are unchanged.

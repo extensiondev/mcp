@@ -30,6 +30,20 @@ const HEX_SECRET = /^[0-9a-f]{64}$/i;
 
 const OWN_REFUSAL = new Set(["storeSettings"]);
 
+const STORE_TOOLS = new Set([
+  "extension_submit",
+  "extension_submit_check",
+  "extension_submission_read",
+  "extension_approvals_request",
+  "extension_publish",
+  "extension_release_promote",
+  "extension_workspace_configure",
+]);
+
+function refusesNamed(tool: string): boolean {
+  return STORE_TOOLS.has(tool);
+}
+
 const MAX_DEPTH = 6;
 
 export interface SecretHit {
@@ -61,7 +75,10 @@ function walk(value: unknown, path: string, depth: number, hits: SecretHit[], he
     const at = path ? `${path}.${key}` : key;
 
     if (names && SECRET_KEY_NAME.test(key) && typeof item === "string" && item.trim()) {
-      hits.push({ path: at, kind: "named-secret", store: null });
+      const shape = SHAPES.find((candidate) => candidate.test.test(item));
+
+      hits.push(shape ? { path: at, kind: shape.kind, store: shape.store } : { path: at, kind: "named-secret", store: null });
+      if (!shape && HEX_SECRET.test(item.trim())) hexPaths.push(at);
       continue;
     }
 
@@ -82,9 +99,21 @@ export function findSecretArguments(args: Record<string, unknown>): SecretHit[] 
   return hits;
 }
 
+/* @invariant ONLY STORE KEY MATERIAL IS REFUSED, AND ONLY IT IS CALLED A
+ * STORE KEY. A value refuses the call when its shape is a store credential:
+ * a private key block (Apple), an AMO JWT issuer and its secret, a Google
+ * client secret or token (Chrome Web Store). A field merely named like a
+ * secret (apiKey, clientSecret, password) is refused only on a store tool,
+ * where it can be an Edge or AMO key with no shape of its own; on any other
+ * tool it is the extension's own setting as often as not, so it is passed
+ * on with a warning and never told to rotate. Until 2026-12-16
+ * extension_storage_write refused apiKey "sk-test-stub", seeded into a test
+ * browser's storage.local, as store key material and asked the person to
+ * rotate it in the store (ledger 2030).
+ */
 export function secretArgumentRefusal(tool: string, args: Record<string, unknown>): string | null {
   const hits = findSecretArguments(args);
-  if (!hits.length) return null;
+  if (!hits.some((hit) => hit.kind !== "named-secret" || refusesNamed(tool))) return null;
 
   const store = hits.find((hit) => hit.store)?.store ?? null;
   const paths = [...new Set(hits.map((hit) => hit.path))];
@@ -113,4 +142,13 @@ export function secretArgumentRefusal(tool: string, args: Record<string, unknown
     },
     hint: say,
   });
+}
+
+export function secretArgumentWarning(tool: string, args: Record<string, unknown>): string | undefined {
+  const hits = findSecretArguments(args);
+  if (!hits.length || refusesNamed(tool) || hits.some((hit) => hit.kind !== "named-secret")) return undefined;
+
+  const paths = [...new Set(hits.map((hit) => `"${hit.path}"`))].join(", ");
+
+  return `${paths} is named like a secret and was passed on as given; it does not read as a store key, so nothing needs rotating. If it is a live key for a real service, use a made-up value here, since a call's arguments pass through the chat.`;
 }

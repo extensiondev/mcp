@@ -42,7 +42,7 @@ import { bindCallProject, stampAnsweredFor } from "./project-binding";
 import { followProjectMove, followSentence, movedAnswer } from "./project-move";
 import { scrubRunAnswer } from "./run-privacy";
 import { inSessionOrder, sessionLaneKey } from "./session-order";
-import { secretArgumentRefusal } from "./secret-arguments";
+import { secretArgumentRefusal, secretArgumentWarning } from "./secret-arguments";
 import { withSessionIdle } from "./session-idle";
 import { sessionStartingAnswer } from "./session-starting";
 import { WAIT_TOOL, describedForListed, frameNotingNoShip, frameWithoutUnlistedTools, schemaForListed } from "./listed-tools";
@@ -365,6 +365,8 @@ export function createToolSurface(setup: ToolHandlerOptions): {
 
     if (secret) return refused(secret);
 
+    const namedSecret = secretArgumentWarning(name, aliasedArgs);
+
     const actsAs = TOOL_POLICY[name]?.actsAs;
 
     if (actsAs) {
@@ -493,7 +495,9 @@ export function createToolSurface(setup: ToolHandlerOptions): {
         ),
       ));
 
-      return toolResultFrame(held ? markStaleLocal(result, stamp.stamp(), held) : stamp.brand(result), untrusted);
+      const warned = namedSecret ? appendWarningsInFence(result, [namedSecret]) : result;
+
+      return toolResultFrame(held ? markStaleLocal(warned, stamp.stamp(), held) : stamp.brand(warned), untrusted);
     } catch (err) {
       const refusedBySystem = argumentFailure(err);
 
