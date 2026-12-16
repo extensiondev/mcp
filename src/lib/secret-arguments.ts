@@ -79,6 +79,7 @@ function walk(value: unknown, path: string, depth: number, hits: SecretHit[], he
 
       hits.push(shape ? { path: at, kind: shape.kind, store: shape.store } : { path: at, kind: "named-secret", store: null });
       if (!shape && HEX_SECRET.test(item.trim())) hexPaths.push(at);
+
       continue;
     }
 
