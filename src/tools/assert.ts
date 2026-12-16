@@ -93,7 +93,7 @@ import { openCall, openClosedSurface, openFailedSentence, readsCopy } from "../l
 import { notReadyCheck } from "../lib/verdict-not-ready";
 import { dropTrailing } from "../lib/linear-text";
 import { canonicalSurfaceName } from "../lib/surface-names";
-import { evaluateOnExtensionPage } from "../lib/cdp-extension-page";
+import { BACKGROUND_TARGET_TYPES, evaluateOnExtensionPage } from "../lib/cdp-extension-page";
 import { tabsWorker } from "../lib/tab-switch-worker";
 import { SPLIT_WORKER_STEP, splitWorkerSentence, splitWorkers } from "../lib/split-worker";
 
@@ -1535,10 +1535,133 @@ async function assertStorageKeyPresent(
   );
 }
 
-function assertConsoleErrorsEmpty(
+const REPLAY_SURFACES: Readonly<Record<string, string>> = {
+  popup: "popup",
+  options: "options",
+  sidebar: "side-panel",
+  newtab: "newtab",
+  history: "history",
+  bookmarks: "bookmarks",
+};
+
+const CONSOLE_ERROR_LEVELS = new Set(["error", "assert"]);
+
+const NOTHING_LOGGED =
+  "A log line is written only when the extension calls console.* or throws, and only extension pages and workers still open are read over the debug port: assert while the surface is open (extension_open) or after loading a page the content script matches.";
+
+interface ReplayedConsole {
+  read: Array<{ context: string; url: string; lines: number; errors: string[] }>;
+  unread: number;
+}
+
+function replayContext(target: CdpTarget, origin: string, docs: Array<[string, string | null]>): string | null {
+  if (BACKGROUND_TARGET_TYPES.has(target.type)) return "background";
+  if (target.type !== "page") return null;
+
+  const file = target.url.slice(origin.length).split(/[?#]/)[0];
+
+  return docs.find(([, doc]) => doc === file)?.[0] ?? "page";
+}
+
+function replayWanted(context: string, contexts: string[] | undefined): boolean {
+  if (!contexts?.length) return true;
+
+  return contexts.includes(context) || (context === "sidebar" && contexts.includes("side-panel"));
+}
+
+/* @invariant A SILENT LOG IS READ BACK FROM THE BROWSER'S OWN CONSOLE
+ * (ledger 2036). The engine writes logs.ndjson only when the extension calls
+ * console.* or throws, so a clean side panel and options page driven through
+ * extension_open, element_act and network_stub left no line and the check
+ * stayed inconclusive, telling the agent to drive what it had driven. With a
+ * live Chromium session and no line in scope, each open extension page and
+ * worker is attached over the debug port and Runtime.enable replays the
+ * console the browser kept for it; errors there fail, a clean replay passes,
+ * and with nothing open the answer names what produces a line.
+ */
+async function replayExtensionConsoles(stage: Stage, contexts: string[] | undefined): Promise<ReplayedConsole | null> {
+  if (!stage.chromium) return null;
+
+  const extensionId = await stage.extensionId();
+  const port = extensionId ? await stage.port() : null;
+  const targets = port === null ? null : await stage.refreshTargets();
+  if (!extensionId || port === null || !targets) return null;
+
+  const origin = `chrome-extension://${extensionId}/`;
+  const docs = Object.entries(REPLAY_SURFACES).map(([context, surface]): [string, string | null] => [context, surfaceDocument(stage.projectPath, stage.browser, surface)]);
+  const wanted = targets.flatMap((target) => {
+    if (!String(target.url ?? "").startsWith(origin)) return [];
+
+    const context = replayContext(target, origin, docs);
+
+    return context && replayWanted(context, contexts) ? [{ target, context }] : [];
+  });
+
+  if (!wanted.length) return null;
+
+  const cdp = new CDPClient();
+  const replayed: ReplayedConsole = { read: [], unread: 0 };
+
+  try {
+    await cdp.connect(await CDPClient.discoverBrowserWsUrl(port));
+
+    for (const { target, context } of wanted) {
+      try {
+        cdp.resetConsole();
+        const sessionId = await cdp.attachToTarget(target.id);
+        await cdp.sendCommand("Runtime.enable", {}, sessionId);
+        const lines = cdp.getConsoleMessages();
+        await cdp.sendCommand("Target.detachFromTarget", { sessionId }).catch(() => undefined);
+        replayed.read.push({
+          context,
+          url: target.url,
+          lines: lines.length,
+          errors: lines.filter((line) => CONSOLE_ERROR_LEVELS.has(line.level)).map((line) => line.text.replace(/\s+/g, " ").trim() || "(error with no message text)"),
+        });
+      } catch {
+        replayed.unread += 1;
+      }
+    }
+  } catch {
+    return null;
+  } finally {
+    cdp.disconnect();
+  }
+
+  return replayed.read.length ? replayed : null;
+}
+
+function replayedVerdict(clause: ConsoleClause, replayed: ReplayedConsole, file: string): CheckResult {
+  const ignored = clause.ignore ?? [];
+  const all = replayed.read.flatMap((page) => page.errors);
+  const kept = all.filter((message) => !ignored.some((needle) => message.includes(needle)));
+  const lines = replayed.read.reduce((sum, page) => sum + page.lines, 0);
+  const contexts = [...new Set(replayed.read.map((page) => page.context))].join(", ");
+  const where = `${replayed.read.length} open extension page(s) and worker(s) (${contexts})`;
+  const unread = replayed.unread ? `; ${replayed.unread} other target(s) did not answer` : "";
+  const evidence = { source: "debug-port", logFile: file, targets: replayed.read.map(({ context, url }) => ({ context, url })), lines };
+
+  if (kept.length > 0) {
+    return failCheck(
+      CONSOLE,
+      clause.subject,
+      `No line in scope reached ${file}, and the console the browser kept for ${where}, read over the debug port, holds ${kept.length} error(s): ${kept.slice(0, 5).map((message) => `"${message}"`).join("; ")}${kept.length > 5 ? ` and ${kept.length - 5} more` : ""}.`,
+      { ...evidence, errors: kept.slice(0, 20) },
+    );
+  }
+
+  return passCheck(
+    CONSOLE,
+    clause.subject,
+    `No line in scope reached ${file}, so the console the browser kept for ${where} was read over the debug port: no error among ${lines} line(s)${all.length ? `, and ${all.length} matched an ignore entry and were not counted` : ""}${unread}. A page closed before this check took its console with it.`,
+    evidence,
+  );
+}
+
+async function assertConsoleErrorsEmpty(
   clause: ConsoleClause,
   stage: Stage,
-): CheckResult {
+): Promise<CheckResult> {
   const id = CONSOLE;
   const subject = clause.subject;
   const file = logsPath(stage.projectPath, stage.browser);
@@ -1554,13 +1677,15 @@ function assertConsoleErrorsEmpty(
 
   if (all.length === 0) {
     const reason = emptyReason(stage.projectPath, stage.browser);
+    const replayed = reason || clause.since !== undefined ? null : await replayExtensionConsoles(stage, clause.context);
+    if (replayed) return replayedVerdict(clause, replayed, file);
 
     return inconclusiveCheck(
       id,
       subject,
       reason ??
-        `No log event has been written to ${file} for this session, so there is no timeline to judge and "no errors" would only mean "nothing happened".`,
-      "Drive the extension first with extension_open, or open a page its content script matches, then assert again.",
+        `No log event has been written to ${file} for this session and no extension page or worker${clause.context?.length ? ` in context ${clause.context.join(", ")}` : ""} is open to read over the debug port, so there is no timeline to judge and "no errors" would only mean "nothing happened".`,
+      reason ? "Start the session with extension_dev and drive it, then assert again." : NOTHING_LOGGED,
       { logFile: file },
     );
   }
@@ -1596,13 +1721,16 @@ function assertConsoleErrorsEmpty(
   const inScope = readLogEvents(stage.projectPath, stage.browser, scopeQuery);
 
   if (inScope.length === 0) {
+    const replayed = clause.since === undefined ? await replayExtensionConsoles(stage, clause.context) : null;
+    if (replayed) return replayedVerdict(clause, replayed, file);
+
     return inconclusiveCheck(
       id,
       subject,
       `No log event matches this clause's scope (${
         clause.context?.length ? `context ${clause.context.join(", ")}` : "all contexts"
       }${clause.since === undefined ? "" : `, after seq ${clause.since}`}) in run ${runId || "(unnamed)"}, so "no errors" there would only mean "nothing happened there".`,
-      "Drive that part of the extension first (open the surface, load the page), then assert again.",
+      NOTHING_LOGGED,
       { logFile: file, runId, events: all.length },
     );
   }

@@ -454,6 +454,66 @@ describe("1711: extension_screenshot store on a popup-only extension makes the f
   });
 });
 
+const PANEL = { id: "PANEL1", type: "page", url: `chrome-extension://${EXTENSION_ID}/sidepanel/index.html` };
+
+async function sidePanelSession(shownWidth: number): Promise<void> {
+  const metrics: Record<string, { width: number; height: number; deviceScaleFactor: number } | null> = {};
+
+  chrome = await startFakeChrome([PAGE, PANEL], (command: FakeCommand) => {
+    const session = String(command.sessionId);
+    const panel = session === `S-${PANEL.id}`;
+
+    if (command.method === "Emulation.setDeviceMetricsOverride") metrics[session] = command.params as (typeof metrics)[string];
+    if (command.method === "Emulation.clearDeviceMetricsOverride") metrics[session] = null;
+    if (command.method === "Page.getLayoutMetrics") return { cssLayoutViewport: { clientWidth: 640, clientHeight: 480 } };
+
+    if (command.method === "Runtime.evaluate") {
+      const expression = String(command.params.expression);
+
+      if (expression.includes("getViews({ type: \"popup\" })")) return { result: { type: "string", value: "unknown" } };
+      if (expression === "innerWidth") return { result: { type: "number", value: shownWidth } };
+
+      return { result: { type: "string", value: "visible" } };
+    }
+
+    if (command.method === "Page.captureScreenshot") {
+      const size = metrics[session];
+      const scale = size?.deviceScaleFactor || 1;
+
+      return { data: boxPng((size?.width ?? 640) * scale, (size?.height ?? 480) * scale, panel ? GREEN : WHITE).toString("base64") };
+    }
+
+    return undefined;
+  });
+
+  vi.stubGlobal("fetch", onlyFakeChromeFetch(() => chrome!.port));
+  const manifest = JSON.stringify({ manifest_version: 3, name: "Chat", version: "1.0.0", side_panel: { default_path: "sidepanel/index.html" } });
+  fs.mkdirSync(path.join(dir, "dist", "chrome"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "dist", "chrome", "manifest.json"), manifest);
+  fs.writeFileSync(path.join(dir, "src", "manifest.json"), manifest);
+  const file = readyContractPath(dir, "chrome");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(readyContract("dev", "chrome", { extensionId: EXTENSION_ID, cdpPort: chrome.port, distPath: path.join(dir, "dist", "chrome") })));
+}
+
+describe("2035: extension_screenshot store with a side panel open docks the panel beside the page", () => {
+  it.each<{ name: string; context?: string; shownWidth: number }>([
+    { name: "context side-panel at the width the session shows", context: "side-panel", shownWidth: 360 },
+    { name: "a page capture, at Chrome's default width when the shown one does not fit", shownWidth: 1280 },
+  ])("$name", async ({ context, shownWidth }) => {
+    await sidePanelSession(shownWidth);
+
+    const out = await run({ projectPath: dir, browser: "chrome", url: "rebeccat", store: "chrome", ...(context ? { context } : {}) });
+    const panelWidth = shownWidth > 640 ? 400 : shownWidth;
+
+    expect(out.ok).toBe(true);
+    expect(out.value.url).toBe(PAGE.url);
+    expect(pngSize(out.value.path)).toEqual({ width: 1280, height: 800 });
+    expect([pixelAt(out.value.path, 1280 - panelWidth - 2, 400), pixelAt(out.value.path, 1280 - panelWidth - 1, 400), pixelAt(out.value.path, 1280 - panelWidth, 400), pixelAt(out.value.path, 1279, 799)]).toEqual([WHITE, [189, 189, 189], GREEN, GREEN]);
+    expect(out.warnings.join("\n")).toContain(`drawn docked on the right of ${PAGE.url} at ${panelWidth} CSS px wide`);
+  });
+});
+
 describe("1819, 1823: a DevTools panel is cut out of a whole capture of the DevTools window, in DIPs, and no clip is sent", () => {
   const FRONT = { id: "FRONT", type: "page", url: "devtools://devtools/bundled/devtools_app.html" };
   const PANEL = { id: "PANEL", type: "iframe", url: `chrome-extension://${EXTENSION_ID}/panel/index.html`, parentId: "FRONT" };

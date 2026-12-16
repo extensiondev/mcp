@@ -71,7 +71,7 @@ import { cropRgb, decodeRgb, encodeRgb, flattenPngAlpha, oneColor, oneColorRgb, 
 import { attachAnswerImage, keepAnswerImagesOnRefusal, tooLargeToInlineSentence } from "../lib/answer-images";
 import { provideSurfaceCapture } from "../lib/surface-capture";
 import { clearsStoreRow, STORE_SCREENSHOT_SPECS, storeSizeSentence } from "../lib/store-screenshot-sizes";
-import { composePopupFrame, frameFill, MIN_STORE_FILL, type FrameFill } from "../lib/store-popup-frame";
+import { composePopupFrame, composeSidePanelFrame, frameFill, MIN_STORE_FILL, SIDE_PANEL_CSS_WIDTH, type FrameFill } from "../lib/store-popup-frame";
 import { formatBytes } from "../lib/format-bytes";
 import {
   browserPageStoreRefusal,
@@ -141,7 +141,7 @@ export const schema = {
         type: "string",
         enum: [...STORE_CHOICES],
         description:
-          "Store listing size, for extension_submit sync-listing; an open toolbar popup is drawn over the url page.",
+          "Store listing size, for extension_submit sync-listing; an open popup or side panel joins the url page.",
       },
       browserCapture: {
         type: "boolean",
@@ -911,7 +911,7 @@ const POPUP_STORE_ROUTE =
   'For a popup, open the real popup on the page it acts on (extension_open {url, foreground: true}, then extension_open {surface: "popup", toolbarClick: true}) and call extension_screenshot {context: "popup", url: "<that page>", store}: the popup is drawn over the page at the store\'s size.';
 
 const SIDE_PANEL_STORE_ROUTE =
-  'A side panel is captured as a whole tab at the store\'s size, and this tool cannot draw it docked beside a page; for the listing, call extension_screenshot {url: "<full url of a page the extension acts on>", store}, which opens that page in a new tab when no tab shows it.';
+  'For a side panel, open the page it acts on (extension_open {url, foreground: true}), open the panel beside it (extension_open {surface: "side-panel"}) and call extension_screenshot {context: "side-panel", url: "<that page>", store}: the panel is drawn docked on the right of the page at the store\'s size.';
 
 const thinStoreRoute = (context: string, popupDocument: boolean): string =>
   popupDocument ? POPUP_STORE_ROUTE : context === "side-panel" ? SIDE_PANEL_STORE_ROUTE : "Capture a view where the extension fills the frame, or a page it acts on, for the listing.";
@@ -1235,7 +1235,21 @@ async function toolbarPopupOpen(port: number, projectPath: string, browser: stri
   return null;
 }
 
-async function pageUnderPopup(port: number, args: Args): Promise<PageTarget | string> {
+const UNDER_POPUP = {
+  what: "toolbar popup",
+  drawn: "drawn over",
+  alone: "a toolbar popup window cannot be laid out at a store's size on its own",
+  hint: 'Open the page the popup acts on with extension_open {url, foreground: true}, open the popup over it with extension_open {surface: "popup", toolbarClick: true}, and retry with url naming that page.',
+};
+
+const BESIDE_PANEL = {
+  what: "side panel",
+  drawn: "sit beside",
+  alone: "a side panel laid out alone at a store's size is stretched to a width no person sees",
+  hint: 'Open the page the panel acts on with extension_open {url, foreground: true}, open the panel beside it with extension_open {surface: "side-panel"}, and retry with url naming that page.',
+};
+
+async function pageUnderPopup(port: number, args: Args, words = UNDER_POPUP): Promise<PageTarget | string> {
   const pages = (await listPageTargets(port).catch(() => [] as PageTarget[])).filter((t) => !isExtensionUrl(t.url));
   const matches = storeTargets(args, args.url ? matchTargetsByUrl(pages, args.url) : pages, (t) => t.url);
   if (typeof matches === "string") return matches;
@@ -1244,8 +1258,8 @@ async function pageUnderPopup(port: number, args: Args): Promise<PageTarget | st
     return refuse(
       "no-target",
       "E_NO_TARGET",
-      `The toolbar popup is open, but ${args.url ? `no open tab matches ${args.url}` : "no web page is open"} for it to be drawn over, so no store frame was made; a toolbar popup window cannot be laid out at a store's size on its own.`,
-      'Open the page the popup acts on with extension_open {url, foreground: true}, open the popup over it with extension_open {surface: "popup", toolbarClick: true}, and retry with url naming that page.',
+      `The ${words.what} is open, but ${args.url ? `no open tab matches ${args.url}` : "no web page is open"} for it to be ${words.drawn}, so no store frame was made; ${words.alone}.`,
+      words.hint,
     );
   }
 
@@ -1258,7 +1272,7 @@ async function pageUnderPopup(port: number, args: Args): Promise<PageTarget | st
     }
   }
 
-  const chosen = chooseTarget(matches, args.url ?? "the page under the popup (pass url to name it)", pageRef, "chromium", { prefer: (t) => shown.has(t.targetId) });
+  const chosen = chooseTarget(matches, args.url ?? `the page ${words === UNDER_POPUP ? "under the popup" : "beside the panel"} (pass url to name it)`, pageRef, "chromium", { prefer: (t) => shown.has(t.targetId) });
 
   return typeof chosen === "string" ? chosen : chosen.target;
 }
@@ -1300,6 +1314,83 @@ async function capturedPopupFrame(args: Args, browser: string, context: string, 
   const note = `The real toolbar popup (${css}) is drawn over ${over.page.url} at its top right, where the toolbar opens it, inside a 1 px gray edge; the page was laid out at the store's size and the popup kept its own size, shrunk only to fit.`;
 
   return capturedForStores(args, browser, context, "chromium", shoot, over.page.url, "cdp", [warning, note], over.page.targetId);
+}
+
+interface PanelBesidePage {
+  panel: PageTarget;
+  page: PageTarget;
+}
+
+function isSidePanelDocument(url: string, document: string | null): boolean {
+  return Boolean(document && url.split(/[?#]/)[0]!.endsWith(`/${document}`));
+}
+
+async function dockedSidePanel(port: number, projectPath: string, browser: string): Promise<PageTarget | null> {
+  const document = surfaceDocument(projectPath, browser, "side-panel");
+  if (!document) return null;
+
+  const extensionId = await resolveExtensionId(projectPath, browser);
+  if (!extensionId) return null;
+
+  const read = await readExtensionPageTargets(port, `chrome-extension://${extensionId}/${document}`);
+  if ("unreadable" in read) return null;
+
+  for (const candidate of read.targets) if (candidate.type === "page" && (await extensionPageKind(port, candidate.targetId, candidate.url)) === "unknown") return candidate;
+
+  return null;
+}
+
+/* @invariant AN OPEN SIDE PANEL IS DRAWN BESIDE THE PAGE IN A STORE FRAME
+ * (ledger 2035). context side-panel with store draws the panel beside the
+ * page named by url, and a page capture with store draws the panel docked
+ * there when one is open, as an open toolbar popup is drawn over it. A panel
+ * open as a tab copy, not docked, is still drawn at the docked width.
+ */
+async function panelBesidePage(port: number, args: Args, browser: string, context: string, target: PageTarget): Promise<PanelBesidePage | string | null> {
+  if (isExtensionUrl(target.url)) {
+    if (context !== "side-panel" && !isSidePanelDocument(target.url, surfaceDocument(args.projectPath, browser, "side-panel"))) return null;
+
+    const page = await pageUnderPopup(port, args, BESIDE_PANEL);
+
+    return typeof page === "string" ? page : { panel: target, page };
+  }
+
+  const panel = await dockedSidePanel(port, args.projectPath, browser);
+
+  return panel ? { panel, page: target } : null;
+}
+
+async function shownPanelWidth(port: number, panel: PageTarget): Promise<number | null> {
+  if ((await extensionPageKind(port, panel.targetId, panel.url)) === "tab") return null;
+
+  const read = await evaluateOnExtensionPage(port, panel.targetId, "innerWidth", 1_500).catch(() => null);
+
+  return read?.ok && typeof read.value === "number" && read.value >= 200 ? Math.round(read.value) : null;
+}
+
+async function capturedPanelFrame(args: Args, browser: string, context: string, port: number, beside: PanelBesidePage, timeoutMs: number, warning: string | null): Promise<string> {
+  const session = { projectPath: args.projectPath, browser };
+  const shown = await shownPanelWidth(port, beside.panel);
+  const width = shown && shown <= 640 ? shown : SIDE_PANEL_CSS_WIDTH;
+
+  const shoot: Shooter = async (preset) => {
+    const height = preset.height ?? 800;
+    const ratio = preset.deviceScaleFactor ?? 1;
+    const panel = (await captureCdpPage(port, beside.panel.targetId, { width, height, deviceScaleFactor: ratio }, timeoutMs, session)).outcome;
+    if (!panel.ok) return panel;
+
+    const page = (await captureCdpPage(port, beside.page.targetId, { width: (preset.width ?? 1280) - width - 1, height, deviceScaleFactor: ratio }, timeoutMs, session)).outcome;
+    if (!page.ok) return page;
+
+    const frame = composeSidePanelFrame(page.png, panel.png, ratio);
+
+    return frame ? { ok: true, png: frame } : { ok: false, message: `the side panel's or the page's image could not be read to draw the panel beside ${beside.page.url}` };
+  };
+
+  const source = shown === width ? "the width the session shows it at" : "Chrome's default width, since no docked panel reported a width that fits the frame";
+  const note = `The real side panel is drawn docked on the right of ${beside.page.url} at ${width} CSS px wide (${source}) and full height, behind a 1 px gray edge; the page was laid out in the rest of the store's width.`;
+
+  return capturedForStores(args, browser, context, "chromium", shoot, beside.page.url, "cdp", [warning, note], beside.page.targetId);
 }
 
 async function onChromium(args: Args, browser: string, asked: string, timeoutMs: number): Promise<string> {
@@ -1383,6 +1474,10 @@ async function onChromium(args: Args, browser: string, asked: string, timeoutMs:
     const over = await popupOverPage(resolved.port, args, browser, target);
     if (typeof over === "string") return over;
     if (over) return capturedPopupFrame(args, browser, context, resolved.port, over, timeoutMs, warning);
+
+    const beside = await panelBesidePage(resolved.port, args, browser, context, target);
+    if (typeof beside === "string") return beside;
+    if (beside) return capturedPanelFrame(args, browser, context, resolved.port, beside, timeoutMs, warning);
 
     const shoot: Shooter = async (size) => (await captureCdpPage(resolved.port, target.targetId, size, timeoutMs, session)).outcome;
     const popupDocument = surfaceDocument(args.projectPath, browser, "popup");

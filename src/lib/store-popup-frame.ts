@@ -139,3 +139,35 @@ export function composePopupFrame(page: Buffer, popup: Buffer, popupRatio: numbe
 
   return { png: encodeRgb(base.width, base.height, out), popup: { x, y, width, height, scaled: shrink < 1 || popupRatio !== pageRatio } };
 }
+
+export const SIDE_PANEL_CSS_WIDTH = 400;
+
+/* @invariant A SIDE PANEL'S STORE FRAME IS THE PAGE WITH THE REAL PANEL
+ * DOCKED ON ITS RIGHT (ledger 2035). Laid out alone at a store's size the
+ * panel stretched to 1280 CSS px, a layout no person ever sees. The page is
+ * laid out in the store's width less the panel and a one CSS px gray edge,
+ * the panel at its own width and the frame's full height, and the two are
+ * set side by side at the same pixel ratio, the way Chrome docks it. Every
+ * pixel but the edge is the browser's own.
+ */
+export function composeSidePanelFrame(page: Buffer, panel: Buffer, ratio: number): Buffer | null {
+  const base = decodeRgb(page);
+  const side = decodeRgb(panel);
+  if (!base || !side || !base.width || !base.height || !side.width || !side.height) return null;
+
+  const edge = Math.max(1, Math.round(ratio));
+  const drawn = side.height === base.height ? side : resize(side, side.width, base.height);
+  const width = base.width + edge + drawn.width;
+  const out = Buffer.alloc(width * base.height * 3);
+
+  for (let row = 0; row < base.height; row++) {
+    const at = row * width * 3;
+    base.rgb.copy(out, at, row * base.width * 3, (row + 1) * base.width * 3);
+
+    for (let col = 0; col < edge; col++) out.set(BORDER, at + (base.width + col) * 3);
+
+    drawn.rgb.copy(out, at + (base.width + edge) * 3, row * drawn.width * 3, (row + 1) * drawn.width * 3);
+  }
+
+  return encodeRgb(width, base.height, out);
+}
