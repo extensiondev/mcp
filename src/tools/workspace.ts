@@ -92,7 +92,7 @@ export const schema = {
       confirm: CONFIRM_INPUT,
       approvalId: {
         type: "string",
-        description: "set-visibility public and rename-slug.",
+        description: "set-visibility public, rename-slug, delete-project.",
       },
       include: {
         type: "array",

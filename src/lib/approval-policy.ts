@@ -33,9 +33,8 @@ export type ApprovalVerdict = "plain" | "approval" | "console";
  * dry run stays plain), a public
  * channel audience (asked at creation or set on an existing channel) and a
  * public project visibility, which opens every build the project ever made,
- * all keep the page; a channel delete and a project delete are a person's
- * acts in the console (the project delete's approval path, ledger 1999,
- * waits on this row until Cezar moves it to approval); a live channel whose recorded audience is public
+ * all keep the page; a channel delete is a person's act in the console; a
+ * project delete keeps the page (ledger 1999); a live channel whose recorded audience is public
  * resolves to the channel-audience row, since it changes what the
  * project's live link serves; a secret environment variable is a console
  * act under its own row. A listing sync is plain while every value in it is
@@ -91,12 +90,12 @@ export const APPROVAL_POLICY = {
   "extension_store.listing-derived": "approval",
   "extension_project.source": "approval",
   "extension_project.slug": "approval",
+  "extension_project.delete": "approval",
   "extension_browsers.captures": "approval",
   "extension_store.mint": "approval",
   "extension_browser.start": "approval",
   "extension_store.disconnect": "console",
   "extension_builds.delete-channel": "console",
-  "extension_project.delete": "console",
   "extension_store.credentials": "console",
   "extension_settings.environment-secret": "console",
 } as const satisfies Record<string, ApprovalVerdict>;

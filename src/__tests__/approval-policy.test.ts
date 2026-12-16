@@ -40,7 +40,7 @@ const RULED_TABLE: Array<[keyof typeof APPROVAL_POLICY, "plain" | "approval" | "
   ["extension_browser.start", "approval"],
   ["extension_store.disconnect", "console"],
   ["extension_builds.delete-channel", "console"],
-  ["extension_project.delete", "console"],
+  ["extension_project.delete", "approval"],
   ["extension_store.credentials", "console"],
   ["extension_settings.environment-secret", "console"],
 ];
