@@ -3152,10 +3152,10 @@
       "inputs": [
         {
           "name": "action",
-          "type": "\"submit\" | \"sync-listing\" | \"cancel\" | \"rollout\" | \"release\" | \"publish\" | \"review\" | \"configure-store\" | \"connect\" | \"first-submission\" | \"mint-signing\" | \"listing-visibility\"",
+          "type": "\"submit\" | \"sync-listing\" | \"patch-listing\" | \"cancel\" | \"rollout\" | \"release\" | \"publish\" | \"review\" | \"configure-store\" | \"connect\" | \"first-submission\" | \"mint-signing\" | \"listing-visibility\"",
           "required": false,
           "default": "submit",
-          "description": "An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): bundle id, certificates and profiles. listing-visibility: hidden."
+          "description": "An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: only the listing fields named. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): bundle id, certificates and profiles. listing-visibility: hidden."
         },
         {
           "name": "project",
@@ -3173,7 +3173,7 @@
           "name": "browsers",
           "type": "array of \"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
           "required": false,
-          "description": "Stores; submit, publish, sync-listing take several under one approval."
+          "description": "Stores; submit, publish, sync-listing and patch-listing take several under one approval."
         },
         {
           "name": "buildSha",
@@ -3216,6 +3216,12 @@
           "type": "string",
           "required": false,
           "description": "sync-listing: a completed build's sha for icons."
+        },
+        {
+          "name": "listing",
+          "type": "object",
+          "required": false,
+          "description": "patch-listing: only the fields that change, e.g. {categories: [\"Themes\"]}."
         },
         {
           "name": "detail",

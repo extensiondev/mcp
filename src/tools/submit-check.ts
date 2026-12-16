@@ -65,6 +65,10 @@ export const schema = {
         type: "string",
         description: "As in extension_submit.",
       },
+      listing: {
+        type: "object",
+        description: "As in extension_submit.",
+      },
       detail: {
         type: ["boolean", "array"],
         items: {

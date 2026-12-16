@@ -26,6 +26,7 @@ export const schema = {
         enum: [
           "submit",
           "sync-listing",
+          "patch-listing",
           "cancel",
           "rollout",
           "release",
@@ -38,7 +39,7 @@ export const schema = {
           "listing-visibility",
         ],
         default: "submit",
-        description: `${SUBMIT_WRITE_SAFETY} submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): bundle id, certificates and profiles. listing-visibility: hidden.`,
+        description: `${SUBMIT_WRITE_SAFETY} submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: only the listing fields named. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): bundle id, certificates and profiles. listing-visibility: hidden.`,
       },
       project: PROJECT_TOKEN_INPUT,
       workspace: {
@@ -51,7 +52,7 @@ export const schema = {
           type: "string",
           enum: ["chrome", "firefox", "edge", "safari"],
         },
-        description: "Stores; submit, publish, sync-listing take several under one approval.",
+        description: "Stores; submit, publish, sync-listing and patch-listing take several under one approval.",
       },
       buildSha: {
         type: "string",
@@ -83,6 +84,10 @@ export const schema = {
       useBuild: {
         type: "string",
         description: "sync-listing: a completed build's sha for icons.",
+      },
+      listing: {
+        type: "object",
+        description: "patch-listing: only the fields that change, e.g. {categories: [\"Themes\"]}.",
       },
       detail: {
         type: ["boolean", "array"],
