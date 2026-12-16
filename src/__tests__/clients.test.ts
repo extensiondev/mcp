@@ -10,7 +10,7 @@ import { resolveServerOptions } from "../lib/tool-policy";
 const project = "acme/app";
 const recipe = (client: ClientId, reach: Reach = "everything") =>
   buildRecipe({ client, reach, project });
-const HOSTED_ONLY: ClientId[] = ["chatgpt", "android-studio"];
+const HOSTED_ONLY: ClientId[] = ["claude", "chatgpt", "android-studio"];
 const REACHES = ["everything", "no-ship", "local"] as const;
 const everythingArgs = ["-y", "@extension.dev/mcp@latest", "--features=local,platform", "--project", "acme/app"];
 const localLines = (built: Recipe) =>
@@ -19,9 +19,9 @@ const entry = (text: string, key = "mcpServers") => JSON.parse(text)[key]["exten
 
 describe("buildRecipe", () => {
   it("lists the first-class clients ahead of the docs-only ones, and gives every client that runs a local server its login line", () => {
-    expect(CLIENTS.filter((c) => c.tier === "first-class").map((c) => c.id)).toEqual(["claude-code", "cursor", "vscode", "codex", "antigravity", "kiro", "chatgpt", "devin", "json"]);
+    expect(CLIENTS.filter((c) => c.tier === "first-class").map((c) => c.id)).toEqual(["claude", "claude-code", "cursor", "vscode", "codex", "antigravity", "kiro", "chatgpt", "devin", "json"]);
     expect(CLIENTS.filter((c) => c.tier === "docs").map((c) => c.id)).toEqual(["goose", "opencode", "amp", "android-studio"]);
-    expect(CLIENTS.findIndex((c) => c.tier === "docs")).toBe(9);
+    expect(CLIENTS.findIndex((c) => c.tier === "docs")).toBe(10);
 
     for (const client of CLIENTS) {
       expect(recipe(client.id).login, client.id).toBe(HOSTED_ONLY.includes(client.id) ? undefined : "npx -y @extension.dev/mcp@latest login --project acme/app");

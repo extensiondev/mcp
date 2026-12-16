@@ -7,6 +7,28 @@
   },
   "clients": [
     {
+      "id": "claude",
+      "label": "Claude",
+      "tier": "first-class",
+      "subtitle": "Hosted server only",
+      "recipes": {
+        "everything": {
+          "client": "claude",
+          "hosted": {
+            "steps": [
+              "Open https://claude.ai/directory/connectors/extension-dev and select Connect, then sign in to extension.dev.",
+              "To add it by hand instead, open Customize, then Connectors, add a custom connector and paste https://mcp.extension.dev/mcp.",
+              "On a Team or Enterprise plan, an owner adds it under Organization settings first."
+            ],
+            "note": "Claude Code adds the server with its own command; see Claude Code."
+          }
+        },
+        "local": {
+          "client": "claude"
+        }
+      }
+    },
+    {
       "id": "claude-code",
       "label": "Claude Code",
       "tier": "first-class",

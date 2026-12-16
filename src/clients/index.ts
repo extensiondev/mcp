@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 export type ClientId =
+  | "claude"
   | "claude-code"
   | "cursor"
   | "vscode"
@@ -33,6 +34,7 @@ export interface ClientInfo {
 }
 
 export const CLIENTS: readonly ClientInfo[] = [
+  { id: "claude", label: "Claude", tier: "first-class", subtitle: "Hosted server only" },
   { id: "claude-code", label: "Claude Code", tier: "first-class" },
   { id: "cursor", label: "Grok Build (formerly Cursor)", tier: "first-class" },
   { id: "vscode", label: "VS Code", tier: "first-class" },
@@ -294,6 +296,7 @@ function localRecipe(input: RecipeInput): Recipe {
         login,
       };
 
+    case "claude":
     case "chatgpt":
     case "android-studio":
       return { client: input.client };
@@ -307,6 +310,14 @@ function hostedRecipes(): Record<ClientId, HostedRecipe> {
   const remote = { url: HOSTED_URL };
 
   return {
+    claude: {
+      steps: [
+        "Open https://claude.ai/directory/connectors/extension-dev and select Connect, then sign in to extension.dev.",
+        `To add it by hand instead, open Customize, then Connectors, add a custom connector and paste ${HOSTED_URL}.`,
+        "On a Team or Enterprise plan, an owner adds it under Organization settings first.",
+      ],
+      note: "Claude Code adds the server with its own command; see Claude Code.",
+    },
     "claude-code": {
       command: `claude mcp add --transport http ${SERVER_NAME} ${HOSTED_URL}`,
       login: `claude mcp login ${SERVER_NAME}`,
