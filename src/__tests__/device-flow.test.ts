@@ -187,3 +187,30 @@ describe("a device start made for a hosted caller names that caller", () => {
     ).rejects.toThrow(/never sent to a redirect/);
   });
 });
+
+describe("requestDeviceCode names a create's source at the start (MCP ledger 2033)", () => {
+  it("sends the template, the repository, a repository bound past the coverage lookup and an upload, each only when named", async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchImpl = async (_input: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+
+      return answer({ device_code: "d", user_code: "U" });
+    };
+    const start = (named: { template?: string; repo?: string; boundRepo?: string; upload?: boolean }) =>
+      requestDeviceCode({ apiBase: "http://localhost:3100", path: "/api/cli/device/code", project: "acme/widget", intent: "create", fetchImpl, ...named });
+
+    await start({ template: "javascript" });
+    await start({ repo: "acme/widget" });
+    await start({ boundRepo: "acme/widget" });
+    await start({ upload: true });
+    await start({});
+
+    expect(bodies.map(({ template, repo, boundRepo, upload }) => ({ template, repo, boundRepo, upload }))).toEqual([
+      { template: "javascript", repo: undefined, boundRepo: undefined, upload: undefined },
+      { template: undefined, repo: "acme/widget", boundRepo: undefined, upload: undefined },
+      { template: undefined, repo: undefined, boundRepo: "acme/widget", upload: undefined },
+      { template: undefined, repo: undefined, boundRepo: undefined, upload: true },
+      { template: undefined, repo: undefined, boundRepo: undefined, upload: undefined },
+    ]);
+  });
+});

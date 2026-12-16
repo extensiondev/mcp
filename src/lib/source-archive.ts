@@ -285,7 +285,7 @@ export interface ArchivedEntry {
 }
 
 export type SourceArchive =
-  | { ok: true; zip: Buffer; bytes: number; files: number; entries: ArchivedEntry[]; leftOut: { secrets: string[] } }
+  | { ok: true; zip: Buffer; bytes: number; files: number; entries: ArchivedEntry[]; leftOut: { secrets: string[] }; contents?: Array<{ path: string; data: Buffer }> }
   | { ok: false; reason: "too-large"; bytes: number; atLeast: boolean; maxBytes: number; files: number; biggest: Array<{ path: string; bytes: number }> }
   | { ok: false; reason: "unreadable"; message: string };
 
@@ -386,6 +386,7 @@ export function buildSourceArchive(root: string, options: { maxBytes?: number } 
   const locals: Buffer[] = [];
   const centrals: Buffer[] = [];
   const entries: ArchivedEntry[] = [];
+  const contents: Array<{ path: string; data: Buffer }> = [];
   let offset = 0;
 
   for (const file of files) {
@@ -404,6 +405,7 @@ export function buildSourceArchive(root: string, options: { maxBytes?: number } 
     locals.push(entry.local, entry.stored);
     centrals.push(entry.central);
     entries.push({ path: file.path, bytes: data.length, zipped: entry.local.length + entry.stored.length });
+    contents.push({ path: file.path, data });
     offset += entry.local.length + entry.stored.length;
   }
 
@@ -419,5 +421,5 @@ export function buildSourceArchive(root: string, options: { maxBytes?: number } 
     return { ok: false, reason: "too-large", bytes, atLeast: entries.length < files.length, maxBytes, files: files.length, biggest };
   }
 
-  return { ok: true, zip: Buffer.concat([...locals, directory, eocd]), bytes, files: entries.length, entries, leftOut };
+  return { ok: true, zip: Buffer.concat([...locals, directory, eocd]), bytes, files: entries.length, entries, leftOut, contents };
 }

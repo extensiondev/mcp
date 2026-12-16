@@ -2252,6 +2252,7 @@ describe("extension_project_create", () => {
     expect(local.uploadRoot).toHaveBeenCalledWith("ghost");
     expect(local.readUploadSource).toHaveBeenCalledWith("/fake/ghost");
     expect(local.requestDeviceCode).toHaveBeenCalledTimes(1);
+    expect(local.requestDeviceCode).toHaveBeenCalledWith(expect.objectContaining({ intent: "create", upload: true }));
     expect(local.holdCreateGrant).toHaveBeenCalledTimes(1);
     expect(local.releaseCreateGrant).toHaveBeenCalledTimes(1);
     expect(local.rememberCreatedProject).toHaveBeenCalledWith(API, "acme/ghost-app");

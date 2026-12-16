@@ -135,6 +135,10 @@ export async function requestDeviceCode(args: {
   intent?: DeviceIntent;
   lifetime?: DeviceLifetime;
   plan?: DeviceCreatePlan;
+  template?: string;
+  repo?: string;
+  boundRepo?: string;
+  upload?: boolean;
   fetchImpl?: FetchImpl;
 }): Promise<DeviceCodeStart> {
   const doFetch = deviceFetch(args.fetchImpl ?? fetch);
@@ -154,6 +158,10 @@ export async function requestDeviceCode(args: {
       ...(sentLifetime ? { lifetime: sentLifetime } : {}),
       ...(args.plan?.source ? { source: args.plan.source } : {}),
       ...(args.plan?.then ? { then: args.plan.then } : {}),
+      ...(args.template ? { template: args.template } : {}),
+      ...(args.repo ? { repo: args.repo } : {}),
+      ...(args.boundRepo ? { boundRepo: args.boundRepo } : {}),
+      ...(args.upload ? { upload: true } : {}),
     }),
   });
   const text = await res.text();
