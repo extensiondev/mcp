@@ -479,7 +479,7 @@ Create an extension.dev project from a folder (projectPath, uploaded, no push) o
 | `installCommand` | string | no |  | Omitted, read from the project. |
 | `buildCommand` | string | no |  | Run as it is per browser (does not add --browser); `<browser>` substituted. Left out, the platform reads it from the project. |
 | `outputDirectory` | string | no | `"dist/<browser>"` | Build output; `<browser>` substituted. |
-| `browsers` | array of "chrome" \| "edge" \| "firefox" | no |  | Browsers to build. Leave it out unless the person narrowed it: the platform then enables every browser the template supports. |
+| `browsers` | array of "chrome" \| "edge" \| "firefox" | no |  | Omit unless the person narrowed it. |
 | `outputDirectories` | object | no |  | Per-browser output overrides. |
 | `shareLink` | boolean | no |  | Plus a preview link. |
 | `files` | array of object | no |  | Instead of a source: [{path, content, encoding}]. |
