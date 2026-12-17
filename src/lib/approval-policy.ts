@@ -84,6 +84,7 @@ export const APPROVAL_POLICY = {
   "extension_release.cut": "approval",
   "extension_release.rollback": "approval",
   "extension_release.notes": "approval",
+  "extension_release.destinations": "approval",
   "extension_shares.revoke": "approval",
   "extension_shares.extend": "approval",
   "extension_shares.public": "approval",
