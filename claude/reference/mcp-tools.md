@@ -513,7 +513,7 @@ Publish and share a build through extension.dev: answers the tester link, a page
 
 ## extension_release_promote
 
-Release a build to a channel, cut a version bump, or roll back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. The Testers channel (preview) needs no promote: it gets each new build unless pinned. The Everyone channel (stable) and others take release builds (production). Stores: extension_submit; status: extension_release_read.
+Release a build to a channel, cut a version bump, or roll back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. The Testers channel (preview) needs no promote: it gets each build unless pinned. The Everyone channel (stable) and others take release builds (production). Stores: extension_submit; extension_release_read answers status.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |

@@ -25,7 +25,7 @@ describe("publish, promote, builds, the share probe and the grant refusal", () =
     expect(buildSha).toMatch(/echoes the sha back/);
     const browsers = (promoteSchema.inputSchema.properties as Record<string, { description: string }>).browsers.description;
     expect(browsers).toMatch(/falls back to chrome alone/);
-    expect(promoteSchema.description).toMatch(/The Testers channel \(preview\) needs no promote: it gets each new build unless pinned\./);
+    expect(promoteSchema.description).toMatch(/The Testers channel \(preview\) needs no promote: it gets each build unless pinned\./);
     expect(promoteSchema.description).toContain("The Everyone channel (stable) and others take release builds (production).");
     expect(promoteSchema.description).not.toMatch(/Preview takes any build/);
   });
