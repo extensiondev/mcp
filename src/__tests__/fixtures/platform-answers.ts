@@ -206,3 +206,21 @@ export const PLATFORM_WRITERS = {
   channelServedRefusal: "www src/app/api/projects/[projectId]/releases/releases-route.preconditions.ts since ac04f338fd, the 409 the approvals mint answers with refusedBeforeApproval when the channel and every promoted browser already hold the build; /api/cli/release/promote answers the same body without refusedBeforeApproval",
   approvalRecord: "www src/app/api/cli/approvals/[approvalId]/route.ts, the record a verify reads, actLine since 8ced27ba6e and no description",
 } as const;
+
+export const AUDIENCE_NEWEST = { version: "1.4.0", buildNumber: 42, sha: "abc1234" };
+export const AUDIENCE_SAFARI_CANDIDATE = { version: "1.3.0", buildNumber: 41, sha: "def5678" };
+
+export function audienceAnswer(overrides: Body = {}): Body {
+  return {
+    newest: AUDIENCE_NEWEST,
+    destinations: [
+      { kind: "channel", id: "stable", has: AUDIENCE_SAFARI_CANDIDATE, audience: "public", nextStep: "update" },
+      { kind: "channel", id: "preview", has: AUDIENCE_NEWEST, audience: "private", nextStep: "none" },
+      { kind: "store", id: "chrome", connected: true, live: { version: "1.4.0" }, inReview: null, candidate: AUDIENCE_NEWEST, nextStep: "none" },
+      { kind: "store", id: "firefox", connected: false, live: null, inReview: null, candidate: AUDIENCE_NEWEST, nextStep: "connect" },
+      { kind: "store", id: "edge", connected: true, live: { version: "1.2.0" }, inReview: { version: "1.3.0", phase: "in-review" }, candidate: AUDIENCE_NEWEST, nextStep: "wait-for-review" },
+      { kind: "store", id: "safari", connected: true, live: { version: "1.2.0" }, inReview: null, candidate: AUDIENCE_SAFARI_CANDIDATE, nextStep: "update" },
+    ],
+    ...overrides,
+  };
+}

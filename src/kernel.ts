@@ -86,6 +86,8 @@ export type { ProjectApi, ProjectApiOpen, ProjectApiRead, ProjectApiRefusal } fr
 export { BATCH_UNSUPPORTED_MESSAGE, DEFAULT_CREATE_PROJECTS_PER_APPROVAL, MAX_BATCH_PROJECTS, PLATFORM_CREATES_PER_HOUR, WORKSPACE_WILDCARD, createCapNote, createRateLimitNote, parseProjectBatch, sameProjectSet } from "./lib/project-batch";
 export { carriesRegistryToken, carriesShareToken, heldRunLine, longHeldLines, nameMismatchNote, publishLinkFields, publishNotes, runCommandsOf, shellUrl, shortenPageShas, spokenDate, unshellUrl } from "./lib/publish-link";
 export type { RunCommand } from "./lib/publish-link";
+export { readAudience } from "./lib/release-audience";
+export type { AudienceScope } from "./lib/release-audience";
 export { localizeExtensionName } from "./lib/publish-localized-name";
 export { buildIndexShapeProblem, channelsShapeProblem, fetchRegistryBytes, fetchRegistryJson, isSuccessfulBuild, parseBuildIndex, parseChannels, registryBase, registryFileUrl, requireShape, resolveProjectRef, userlandProjectUrl } from "./lib/registry";
 export type { ChannelEntry, ProjectRef, RegistryFetchRefusal } from "./lib/registry";

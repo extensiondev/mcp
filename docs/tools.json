@@ -2360,7 +2360,7 @@
       "name": "extension_release_read",
       "tier": "platform",
       "group": "platform",
-      "description": "Read a project's channels, builds, stores, history, rollout and listings on extension.dev, read-only; with stores, waitSeconds waits for a review or signing change. Answers the sections include names; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.",
+      "description": "Read a project's channels, builds, stores, history, rollout and listings on extension.dev, read-only; waitSeconds waits on a store review or signing. Answers the sections include names; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.",
       "gate": "the server started with --features=local,platform, and a login",
       "samplePrompt": "Which build is live on each release channel?",
       "readOnly": true,
@@ -2371,13 +2371,13 @@
       "inputs": [
         {
           "name": "include",
-          "type": "array of \"releases\" | \"stores\" | \"history\" | \"runs\" | \"rollout\" | \"cut\" | \"listing\"",
+          "type": "array of \"releases\" | \"stores\" | \"history\" | \"runs\" | \"rollout\" | \"cut\" | \"listing\" | \"audience\"",
           "required": false,
           "default": [
             "releases",
             "stores"
           ],
-          "description": "releases: channels, builds; stores: submissions, reviews; history, runs: owner only; rollout: Chrome; cut: would a release PR build; listing: listings, gaps."
+          "description": "releases: channels, builds; stores: submissions, reviews; history, runs: owner only; rollout: Chrome; cut: would a release PR build; listing: listings, gaps; audience: who has which build, next step."
         },
         {
           "name": "since",
@@ -2389,19 +2389,19 @@
           "name": "refresh",
           "type": "array of \"chrome\" | \"edge\" | \"firefox\" | \"safari\"",
           "required": false,
-          "description": "stores: re-read these stores now (once per 2m)."
+          "description": "stores: re-read now (once per 2m)."
         },
         {
           "name": "waitSeconds",
           "type": "number",
           "required": false,
-          "description": "stores: seconds to wait for a submission's review or signing state to change, read every 30s (with refresh, the check too), 0 to 600 (omitted: 0); hosted waits at most 45 and warns."
+          "description": "stores: seconds to wait for a review or signing change, read every 30s (with refresh, the check too), 0 to 600 (omitted: 0); hosted waits at most 45 and warns."
         },
         {
           "name": "submissionId",
           "type": "string",
           "required": false,
-          "description": "stores: one submission by id or 8-character prefix."
+          "description": "stores: one submission by id or 8-char prefix."
         },
         {
           "name": "store",

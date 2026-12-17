@@ -19,7 +19,9 @@ import { forgetCarriedMemory } from "../lib/forward-lane-answer";
 import { forwardable } from "../lib/hosted-forwarder";
 import { installPlatformKernelHooks } from "../lib/platform-kernel-hooks";
 import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
+import { readAudience } from "../lib/release-audience";
 import * as releaseStatus from "../tools/release-status";
+import { AUDIENCE_NEWEST, audienceAnswer } from "./fixtures/platform-answers";
 
 installPlatformKernelHooks();
 
@@ -178,5 +180,81 @@ describe("extension_release_read waitSeconds waits for the store's verdict in on
     expect(out).toMatchObject({ ok: true, status: "read" });
     expect(out.value.storeWait).toMatchObject({ changed: true, waitedSeconds: 30 + 40 + 60 });
     expect(lane).toHaveLength(4);
+  });
+});
+
+describe("extension_release_read include audience answers the platform's reconciled rows in one read", () => {
+  let tmp: string;
+  let prevXdg: string | undefined;
+  let asked: string[];
+
+  function serveAudience(answer: () => Response): void {
+    asked = [];
+    vi.stubGlobal("fetch", async (input: unknown) => {
+      const at = String(input);
+      asked.push(at);
+
+      if (at.endsWith("/api/cli/whoami")) return new Response(JSON.stringify({ projectId: "prj_1", workspaceSlug: "cezaraugusto", projectSlug: "rebeccat" }), { status: 200 });
+      if (at.endsWith("/api/projects/prj_1/audience")) return answer();
+
+      return new Response("{}", { status: 404 });
+    });
+  }
+
+  const read = async () => JSON.parse(await readAudience({ project: "cezaraugusto/rebeccat" }));
+
+  beforeEach(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "extdev-release-audience-"));
+    prevXdg = process.env.XDG_CONFIG_HOME;
+    process.env.XDG_CONFIG_HOME = tmp;
+    writeCredentials({ version: 1, token: "claims.sig", workspaceSlug: "cezaraugusto", projectSlug: "rebeccat", projectId: "prj_1", expiresAt: Math.floor(Date.now() / 1000) + 3600, api: "https://www.extension.dev" });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    if (prevXdg === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = prevXdg;
+
+    fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  it("passes every destination on as it came and names one next step per row that needs one", async () => {
+    serveAudience(() => new Response(JSON.stringify(audienceAnswer()), { status: 200 }));
+
+    const out = await read();
+
+    expect(out).toMatchObject({ ok: true, status: "read", value: { workspace: "cezaraugusto", project: "rebeccat", newest: AUDIENCE_NEWEST, destinations: audienceAnswer().destinations } });
+    expect(asked.filter((at) => at.includes("/api/projects/"))).toEqual(["https://www.extension.dev/api/projects/prj_1/audience"]);
+    expect(out.hint).toContain('To move the Everyone channel (stable) from release build 1.3.0 (#41, def5678) to release build 1.4.0 (#42, abc1234), call extension_release_promote {buildId: "abc1234", channel: "stable"}.');
+    expect(out.hint).toContain('To reach Firefox Add-ons, connect it first: extension_submit {action: "connect", store: "firefox"}.');
+    expect(out.hint).toContain('Edge Add-ons is reviewing 1.3.0 (in-review); read it later with extension_submission_read {action: "status", browsers: ["edge"]}.');
+    expect(out.hint).not.toMatch(/Testers channel|Chrome Web Store/);
+  });
+
+  it("sends a store the build it can take, not the newest, when the newest failed its lane", async () => {
+    serveAudience(() => new Response(JSON.stringify(audienceAnswer()), { status: 200 }));
+
+    const out = await read();
+
+    expect(out.hint).toContain('To send release build 1.3.0 (#41, def5678) to the App Store (live: 1.2.0), call extension_submit {buildSha: "def5678", browsers: ["safari"]}; the newer release build 1.4.0 (#42, abc1234) did not build for it.');
+    expect(out.hint).not.toContain('buildSha: "abc1234", browsers: ["safari"]');
+  });
+
+  it("answers an unreadable index as not ok with the Retry-After the platform named", async () => {
+    serveAudience(() => new Response(JSON.stringify({ message: "Build index unreadable", code: "AUDIENCE_UNREADABLE" }), { status: 503, headers: { "retry-after": "30" } }));
+
+    const out = await read();
+
+    expect(out).toMatchObject({ ok: false, status: "unavailable", value: { retryAfterSeconds: 30 }, error: { code: "E_STATUS_UNAVAILABLE", platformCode: "AUDIENCE_UNREADABLE" } });
+    expect(out.hint).toContain('(Retry-After: 30). Read include ["audience"] again in 30s');
+  });
+
+  it("says the platform does not serve the read yet when the route is not deployed", async () => {
+    serveAudience(() => new Response("<html>404</html>", { status: 404 }));
+
+    const out = await read();
+
+    expect(out).toMatchObject({ ok: false, status: "not-served", error: { code: "E_NOT_IMPLEMENTED" } });
+    expect(out.hint).toMatch(/^This platform does not serve the audience read yet;/);
   });
 });

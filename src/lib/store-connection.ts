@@ -106,7 +106,7 @@ const STORE_NAMES: Record<string, string> = {
   safari: "the App Store",
 };
 
-function storeNames(stores: string[]): string {
+export function storeNames(stores: string[]): string {
   const names = stores.map((store) => STORE_NAMES[store] ?? store);
 
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] ?? "the store";

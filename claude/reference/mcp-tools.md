@@ -533,15 +533,15 @@ Release a build to a channel, cut a version bump, or roll back. Each act needs a
 
 ## extension_release_read
 
-Read a project's channels, builds, stores, history, rollout and listings on extension.dev, read-only; with stores, waitSeconds waits for a review or signing change. Answers the sections include names; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.
+Read a project's channels, builds, stores, history, rollout and listings on extension.dev, read-only; waitSeconds waits on a store review or signing. Answers the sections include names; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `include` | array of "releases" \| "stores" \| "history" \| "runs" \| "rollout" \| "cut" \| "listing" | no | `["releases","stores"]` | releases: channels, builds; stores: submissions, reviews; history, runs: owner only; rollout: Chrome; cut: would a release PR build; listing: listings, gaps. |
+| `include` | array of "releases" \| "stores" \| "history" \| "runs" \| "rollout" \| "cut" \| "listing" \| "audience" | no | `["releases","stores"]` | releases: channels, builds; stores: submissions, reviews; history, runs: owner only; rollout: Chrome; cut: would a release PR build; listing: listings, gaps; audience: who has which build, next step. |
 | `since` | string | no |  | runs: earliest ISO date, within 30 days. |
-| `refresh` | array of "chrome" \| "edge" \| "firefox" \| "safari" | no |  | stores: re-read these stores now (once per 2m). |
-| `waitSeconds` | number | no |  | stores: seconds to wait for a submission's review or signing state to change, read every 30s (with refresh, the check too), 0 to 600 (omitted: 0); hosted waits at most 45 and warns. |
-| `submissionId` | string | no |  | stores: one submission by id or 8-character prefix. |
+| `refresh` | array of "chrome" \| "edge" \| "firefox" \| "safari" | no |  | stores: re-read now (once per 2m). |
+| `waitSeconds` | number | no |  | stores: seconds to wait for a review or signing change, read every 30s (with refresh, the check too), 0 to 600 (omitted: 0); hosted waits at most 45 and warns. |
+| `submissionId` | string | no |  | stores: one submission by id or 8-char prefix. |
 | `store` | "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Only this store. |
 | `releaseId` | string | no |  | One release, e.g. chrome-stable. |
 | `workspace` | string | no |  | Workspace slug. |
