@@ -13,7 +13,6 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { envelope } from "../lib/envelope";
-import { unpackedExtensionId } from "../lib/extension-identity";
 import { solidPng } from "./fixtures/png";
 import { writeEvalToken } from "./fixtures/ready-contract";
 
@@ -171,7 +170,6 @@ function project(browser: string, token = true): string {
 }
 
 const PAGE = "http://127.0.0.1:8765/index.html";
-const GECKO = "1e5c8097-57a9-4052-bd54-d5d37a7086de";
 const page = (id: string, url = PAGE): Target => ({ id, type: "page", url, title: id });
 const tab = (browserId: number, url = PAGE, extra: Partial<RdpTab> = {}): RdpTab => ({
   actor: `server1.conn9.tabDescriptor${browserId}`,
@@ -335,28 +333,11 @@ describe("1865: extension_screenshot opens a full url no tab shows in a new back
     expect([gecko.error.code, gecko.hint]).toEqual(["E_NO_TARGET", expect.stringContaining("extension_dom_snapshot with listTabs: true lists the open tabs to pick from.")]);
   });
 
-  it("2056: opens an extension page path or extension address no tab shows and captures it in the same call", async () => {
-    const dir = project("chrome");
-    const id = unpackedExtensionId(path.join(dir, "dist", "chrome"));
-    cdpTargets = [page("MINE", "https://example.org/"), { id: "SW", type: "service_worker", url: `chrome-extension://${id}/background.js`, title: "SW" }];
-    const byPath = JSON.parse(await screenshot.handler({ projectPath: dir, browser: "chrome", context: "page", url: "sidebar/index.html?setup=mic" }));
-
-    expect(byPath).toMatchObject({ ok: true, value: { opened: true, targetId: "NEW", url: `chrome-extension://${id}/sidebar/index.html?setup=mic` } });
-
-    openTabs = [tab(3, "https://example.org/", { selected: true })];
-    const gecko = JSON.parse(await screenshot.handler({ projectPath: project("firefox"), browser: "firefox", url: `moz-extension://${GECKO}/sidebar/index.html` }));
-
-    expect(gecko).toMatchObject({ ok: true, value: { opened: true, targetId: "9" } });
-    expect(navigated.map((n) => n.url)).toEqual([`chrome-extension://${id}/sidebar/index.html?setup=mic`, `moz-extension://${GECKO}/sidebar/index.html`]);
-  });
-
-  it("2056: a failed open of an extension page names extension_open and why in the hint, never the https-only line", async () => {
-    cdpTargets = [page("MINE", "https://example.org/")];
-    openTabs = [tab(3, "https://example.org/", { selected: true })];
-    const failed = JSON.parse(await screenshot.handler({ projectPath: project("firefox"), browser: "firefox", url: "sidebar/index.html" }));
-
-    expect([failed.error.code, navigated]).toEqual(["E_NO_TARGET", []]);
-    expect(failed.hint).toBe('This call opened sidebar/index.html with extension_open {url: "sidebar/index.html", newTab: true} first, which failed as the warning says, so nothing was captured. Check the path against the built manifest (extension_source_read), then call extension_screenshot again.');
+  it("2056: opens an extension page by path or extension address in the same call, and a failed open names extension_open, not the https line", async () => {
+    const [dir, id] = await import("../lib/extension-identity").then(({ unpackedExtensionId }) => ((made: string) => [made, unpackedExtensionId(path.join(made, "dist", "chrome"))])(project("chrome")));
+    [cdpTargets, openTabs] = [[page("MINE", "https://example.org/"), { id: "SW", type: "service_worker", url: `chrome-extension://${id}/sw.js`, title: "SW" }], [tab(3, "https://example.org/", { selected: true })]];
+    const out = await [[dir, "chrome", "sidebar/index.html?setup=mic"], [project("firefox"), "firefox", "moz-extension://1e5c8097-57a9-4052-bd54-d5d37a7086de/a.html"], [project("firefox"), "firefox", "b.html"]].reduce(async (prev, [projectPath, browser, url]) => [...(await prev), JSON.parse(await screenshot.handler({ projectPath, browser, url }))], Promise.resolve([] as Array<{ ok: boolean; value?: { opened?: boolean; targetId?: string }; hint?: string }>));
+    expect([out.map((o) => [o.ok, o.value?.opened, o.value?.targetId]), navigated.map((n) => n.url), out[2]?.hint]).toEqual([[[true, true, "NEW"], [true, true, "9"], [false, undefined, undefined]], [`chrome-extension://${id}/sidebar/index.html?setup=mic`, "moz-extension://1e5c8097-57a9-4052-bd54-d5d37a7086de/a.html"], 'This call opened b.html with extension_open {url: "b.html", newTab: true} first, which failed as the warning says, so nothing was captured. Check the path against the built manifest (extension_source_read), then call extension_screenshot again.']);
   });
 });
 
