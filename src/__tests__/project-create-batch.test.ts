@@ -373,6 +373,7 @@ describe("extension_project_create with projects: refusals before a device code 
       clientName: "extension-mcp",
       intent: "create",
       lifetime: "day",
+      repo: "octo/alpha-src",
     });
   });
 
@@ -434,6 +435,7 @@ describe("extension_project_create with projects: one approval", () => {
       clientName: "extension-mcp",
       intent: "create",
       lifetime: "day",
+      sources: { alpha: { repo: "octo/alpha-src" }, beta: { repo: "octo/beta-src" }, gamma: { repo: "octo/gamma-src" } },
     });
 
     expect(h.to("/api/cli/device/token")[0]?.body).toEqual({

@@ -242,6 +242,7 @@ describe("--project holds a batch to the pinned project, name by name", () => {
       clientName: "extension-mcp",
       intent: "create",
       lifetime: "day",
+      sources: { app: { repo: "octo/app" } },
     });
   });
 
