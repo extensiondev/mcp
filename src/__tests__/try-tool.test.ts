@@ -161,6 +161,7 @@ describe("extension_try runs only the published build the person asked for, and 
     const answer = JSON.parse(raw);
 
     expect(answer).toMatchObject({ ok: false, status: "not-public", error: { code: "E_AUTH_REQUIRED" } });
+    expect(answer.hint).toBe(`This project is private or its builds are not public yet. A member of its workspace reaches it after extension_auth_login {action: "login", project: "${PROJECT}"} on this server; a public project needs nothing.`);
     expect(namesRegistryOrToken(raw)).toEqual([]);
     expect(raw).not.toMatch(/actions\/runs|runId/);
   });

@@ -150,7 +150,7 @@ function refusalEnvelope(refusal: TryRefusal, project: string, part: string, val
         message: `${project} is not open to everyone on extension.dev (its ${part} answered ${Number(refusal.httpStatus) || "a refusal"}), so there is nothing to run without signing in. Nothing was downloaded.`,
       },
       value: { project: value.project, browser: value.browser },
-      hint: "This project is private or its builds are not public yet. A member of its workspace reaches it once this server holds a login for it; a public project needs nothing.",
+      hint: `This project is private or its builds are not public yet. A member of its workspace reaches it after extension_auth_login {action: "login", project: "${project}"} on this server; a public project needs nothing.`,
     });
   }
 
