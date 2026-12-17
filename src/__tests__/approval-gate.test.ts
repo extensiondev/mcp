@@ -55,7 +55,7 @@ function router(
 const GEN_ID = `gen_${"a".repeat(64)}`;
 
 const WRONG_ENV =
-  "This build was produced for Preview, but the Stable channel takes Stable builds. Rebuild this commit for Stable (Builds, Rebuild), then release it. The rebuild spends 1 build from the monthly allowance.";
+  "This is a test build, but the stable channel takes release builds. Rebuild this commit as a release build (Builds, Rebuild), then release it. The rebuild spends 1 build from the monthly allowance.";
 
 describe("the approval gate guards irreversible outward actions and cannot self-approve", () => {
   let prevToken: string | undefined;
