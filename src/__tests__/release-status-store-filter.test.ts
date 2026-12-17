@@ -256,6 +256,24 @@ describe("extension_release_read include audience answers the platform's reconci
     expect(out.hint).toBe('This project has no passing release build yet, only test builds. Make a release build first: extension_builds_act {action: "rebuild", buildEnv: "production"} builds the source the platform holds now; a test build serves the Testers channel and never a store or the Everyone channel.');
   });
 
+  it("names the newest test build to rebuild as a release build when the platform answers it", async () => {
+    const testOnly = audienceAnswer({
+      newest: null,
+      newestTest: { version: "0.1.0", buildNumber: 1, sha: "aaa1111" },
+      destinations: [
+        { kind: "channel", id: "stable", has: null, audience: "public", nextStep: "release-build-needed" },
+        { kind: "channel", id: "preview", has: { buildNumber: 1, sha: "aaa1111" }, audience: "private", nextStep: "none" },
+      ],
+    });
+
+    serveAudience(() => new Response(JSON.stringify(testOnly), { status: 200 }));
+
+    const out = await read();
+
+    expect(out.value.newestTest).toEqual({ version: "0.1.0", buildNumber: 1, sha: "aaa1111" });
+    expect(out.hint).toBe('This project has no passing release build yet, only test builds. Rebuild test build 0.1.0 (#1, aaa1111) as a release build to send it to Everyone and the stores: extension_builds_act {action: "rebuild", buildId: "aaa1111", buildEnv: "production"}.');
+  });
+
   it("answers an unreadable index as not ok with the Retry-After the platform named", async () => {
     serveAudience(() => new Response(JSON.stringify({ message: "Build index unreadable", code: "AUDIENCE_UNREADABLE" }), { status: 503, headers: { "retry-after": "30" } }));
 

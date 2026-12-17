@@ -19,6 +19,9 @@ const DEFAULT_RETRY_SECONDS = 30;
 
 type Row = Record<string, unknown>;
 
+const RELEASE_BUILD_FIRST =
+  'Make a release build first: extension_builds_act {action: "rebuild", buildEnv: "production"} builds the source the platform holds now; a test build serves the Testers channel and never a store or the Everyone channel.';
+
 export interface AudienceScope {
   workspace?: string;
   project?: string;
@@ -32,6 +35,18 @@ function buildPhrase(build: unknown): string {
   const facts = [typeof build.buildNumber === "number" ? `#${build.buildNumber}` : "", text(build.sha)].filter(Boolean).join(", ");
 
   return `release build ${version || "with no version"}${facts ? ` (${facts})` : ""}`;
+}
+
+function testBuildPhrase(build: Row): string {
+  const facts = [typeof build.buildNumber === "number" ? `#${build.buildNumber}` : "", text(build.sha)].filter(Boolean).join(", ");
+
+  return `test build ${text(build.version) || "with no version"}${facts ? ` (${facts})` : ""}`;
+}
+
+function rebuildAsRelease(newestTest: unknown): string {
+  if (!isRow(newestTest) || !text(newestTest.sha)) return RELEASE_BUILD_FIRST;
+
+  return `Rebuild ${testBuildPhrase(newestTest)} as a release build to send it to Everyone and the stores: extension_builds_act {action: "rebuild", buildId: "${text(newestTest.sha)}", buildEnv: "production"}.`;
 }
 
 function versionOf(build: unknown): string {
@@ -72,15 +87,12 @@ function storeStep(row: Row, newest: unknown): string {
   return `To send ${buildPhrase(candidate)} to ${store}${live}, call extension_submit {buildSha: "${text(candidate.sha)}", browsers: ["${id}"]}${newer}.`;
 }
 
-const RELEASE_BUILD_FIRST =
-  'Make a release build first: extension_builds_act {action: "rebuild", buildEnv: "production"} builds the source the platform holds now; a test build serves the Testers channel and never a store or the Everyone channel.';
-
-function audienceHint(newest: unknown, destinations: Row[]): string {
+function audienceHint(newest: unknown, destinations: Row[], newestTest: unknown = null): string {
   if (!isRow(newest)) {
-    const testBuilt = destinations.some((row) => row.kind === "channel" && isRow(row.has));
+    const testBuilt = isRow(newestTest) || destinations.some((row) => row.kind === "channel" && isRow(row.has));
 
     return testBuilt
-      ? `This project has no passing release build yet, only test builds. ${RELEASE_BUILD_FIRST}`
+      ? `This project has no passing release build yet, only test builds. ${rebuildAsRelease(newestTest)}`
       : `This project has no passing release build yet. ${RELEASE_BUILD_FIRST}`;
   }
 
@@ -159,12 +171,13 @@ export async function readAudience(scope: AudienceScope): Promise<string> {
   }
 
   const newest = isRow(read.json.newest) ? read.json.newest : null;
+  const newestTest = isRow(read.json.newestTest) ? read.json.newestTest : null;
 
   return envelope({
     ok: true,
     command: COMMAND,
     status: "read",
-    value: { ...where, newest, destinations },
-    hint: audienceHint(newest, destinations),
+    value: { ...where, newest, ...(newestTest ? { newestTest } : {}), destinations },
+    hint: audienceHint(newest, destinations, newestTest),
   });
 }
