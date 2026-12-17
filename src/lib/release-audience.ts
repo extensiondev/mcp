@@ -46,7 +46,7 @@ function testBuildPhrase(build: Row): string {
 function rebuildAsRelease(newestTest: unknown): string {
   if (!isRow(newestTest) || !text(newestTest.sha)) return RELEASE_BUILD_FIRST;
 
-  return `Rebuild ${testBuildPhrase(newestTest)} as a release build to send it to Everyone and the stores: extension_builds_act {action: "rebuild", buildId: "${text(newestTest.sha)}", buildEnv: "production"}.`;
+  return `Rebuild ${testBuildPhrase(newestTest)} as a release build to send it to Everyone and the stores: extension_builds_act {action: "rebuild", buildId: "${text(newestTest.sha)}", buildEnv: "production"}; if the source changed since that build, the same call without buildId builds the current source.`;
 }
 
 function versionOf(build: unknown): string {

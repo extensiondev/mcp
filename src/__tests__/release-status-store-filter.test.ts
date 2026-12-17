@@ -271,7 +271,7 @@ describe("extension_release_read include audience answers the platform's reconci
     const out = await read();
 
     expect(out.value.newestTest).toEqual({ version: "0.1.0", buildNumber: 1, sha: "aaa1111" });
-    expect(out.hint).toBe('This project has no passing release build yet, only test builds. Rebuild test build 0.1.0 (#1, aaa1111) as a release build to send it to Everyone and the stores: extension_builds_act {action: "rebuild", buildId: "aaa1111", buildEnv: "production"}.');
+    expect(out.hint).toBe('This project has no passing release build yet, only test builds. Rebuild test build 0.1.0 (#1, aaa1111) as a release build to send it to Everyone and the stores: extension_builds_act {action: "rebuild", buildId: "aaa1111", buildEnv: "production"}; if the source changed since that build, the same call without buildId builds the current source.');
   });
 
   it("answers an unreadable index as not ok with the Retry-After the platform named", async () => {
