@@ -1780,7 +1780,7 @@ function withForegroundRefusal(raw: string, projectPath: string, browser: string
   return actFrameJson(frame);
 }
 
-async function resolveExtensionDocumentUrl(
+export async function resolveExtensionDocumentUrl(
   projectPath: string,
   browser: string,
   relative: string,

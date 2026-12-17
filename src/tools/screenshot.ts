@@ -109,7 +109,7 @@ import { parseFrameObject } from "../lib/frame-json";
 import { mcpOrigins } from "../lib/origins";
 import { readBuiltManifest } from "../lib/project-manifest";
 import { NO_FRAME_CAPTURE, newTabNoteFor, projectIsTheme } from "../lib/theme-session";
-import { devtoolsPageUrlOf, navigateToUrl, resolveExtensionId, surfaceDocument, SURFACE_MANIFEST_KEYS } from "./open";
+import { devtoolsPageUrlOf, navigateToUrl, resolveExtensionDocumentUrl, resolveExtensionId, surfaceDocument, SURFACE_MANIFEST_KEYS } from "./open";
 
 import type { ListingStore } from "../lib/store-md-declarations";
 
@@ -1129,6 +1129,9 @@ function surfaceDocumentOrRefusal(args: Args, browser: string, context: string):
   };
 }
 
+const EXTENSION_PAGE_URL = /^(?:chrome|moz)-extension:\/\/[^\s/]+\/\S*$/i;
+const EXTENSION_PAGE_PATH = /^(?![a-z][a-z\d+.-]*:)[^\s*]+\.html?(?:[?#]\S*)?$/i;
+
 type Chosen<T> = { target: T; warning: string | null };
 
 function chooseTarget<T>(
@@ -1144,7 +1147,9 @@ function chooseTarget<T>(
     const lists = family === "gecko" ? "listTabs: true lists the open tabs" : "listTargets: true lists the open pages";
     const hint = /^[a-z][a-z\d+.-]*:|\s/i.test(wanted)
       ? "Open it first with extension_open (url: this address), then retry. extension_dom_snapshot with listTargets: true lists what is open."
-      : `It is matched as part of an open tab's url; a full address with its scheme (https://...) is opened and captured by this same call. extension_dom_snapshot with ${lists} to pick from.`;
+      : EXTENSION_PAGE_PATH.test(wanted)
+        ? `It reads as a page of the extension. Open it first with extension_open {url: "${wanted}", newTab: true}, which resolves the path to the extension, then retry. extension_dom_snapshot with ${lists} to pick from.`
+        : `It is matched as part of an open tab's url; a full address with its scheme (https://...) is opened and captured by this same call. extension_dom_snapshot with ${lists} to pick from.`;
 
     return refuse("no-target", "E_NO_TARGET", `No open page matches ${wanted}, so there is nothing to capture.`, hint);
   }
@@ -1654,27 +1659,42 @@ async function onWebKit(args: Args, browser: string, context: string, timeoutMs:
 
 const FULL_WEB_URL = /^https?:\/\/[^\s*]+$/i;
 
+async function openedInNewTab(projectPath: string, browser: string, url: string, timeout: number | undefined): Promise<string> {
+  if (!EXTENSION_PAGE_PATH.test(url)) return navigateToUrl(projectPath, browser, url, timeout, { newTab: true });
+
+  const absolute = await resolveExtensionDocumentUrl(projectPath, browser, url);
+
+  return typeof absolute === "string" ? navigateToUrl(projectPath, browser, absolute, timeout, { newTab: true }) : absolute.refusal;
+}
+
 /* @invariant A PAGE CAPTURE OF A FULL URL NO TAB SHOWS OPENS IT IN A NEW
  * BACKGROUND TAB, NEVER IN A TAB THAT IS OPEN (ledger 1865). context "page"
  * with url https://... refused E_NO_TARGET and named extension_open {url}
- * as the next call, two calls where extension_inspect makes one. Only a
- * full http(s) url is opened, through the helper extension_open {url,
+ * as the next call, two calls where extension_inspect makes one. A full
+ * http(s) url is opened, through the helper extension_open {url,
  * newTab: true} uses and within its wait; a substring still refuses. No tab
  * that is open is navigated or reused, the answer says opened: true with
  * the new tab's targetId, and the tab stays open. Store captures take the
  * same route: the new tab is an ordinary tab laid out at the store's size.
+ * An extension page takes the same route (ledger 2056): a path ending in
+ * .html, resolved to the extension the way extension_open does, or a full
+ * chrome-extension:// or moz-extension:// address. When that open fails,
+ * the hint names extension_open and why, never the https-only line.
  */
 async function capturedOpeningUrl(args: Args, browser: string, context: string, read: (args: Args) => Promise<string>): Promise<string> {
   const first = await read(args);
-  if (context !== "page" || args.targetId || !args.url || !FULL_WEB_URL.test(args.url)) return first;
+  const url = args.url;
+  const extensionPage = !!url && (EXTENSION_PAGE_URL.test(url) || EXTENSION_PAGE_PATH.test(url));
+  if (context !== "page" || args.targetId || !url || !(FULL_WEB_URL.test(url) || extensionPage)) return first;
 
   const refused = parseFrameObject(first);
   if (refused?.ok !== false || refused.error?.code !== "E_NO_TARGET") return first;
 
-  const open = parseFrameObject(await navigateToUrl(args.projectPath, browser, args.url, args.timeout, { newTab: true }));
+  const open = parseFrameObject(await openedInNewTab(args.projectPath, browser, url, args.timeout));
 
   if (open?.ok !== true) {
-    addWarning(refused, `No open tab showed ${args.url}, and opening it in a new tab failed: ${String(open?.error?.message ?? "extension_open answered no frame")}`);
+    addWarning(refused, `No open tab showed ${url}, and opening it in a new tab failed: ${String(open?.error?.message ?? "extension_open answered no frame")}`);
+    if (extensionPage) refused.hint = `This call opened ${url} with extension_open {url: "${url}", newTab: true} first, which failed as the warning says, so nothing was captured. Check the path against the built manifest (extension_source_read), then call extension_screenshot again.`;
 
     return actFrameJson(refused);
   }
@@ -1685,7 +1705,7 @@ async function capturedOpeningUrl(args: Args, browser: string, context: string, 
   if (!frame) return first;
 
   patchValue(frame, { opened: true });
-  addWarning(frame, `No open tab showed ${args.url}, so this call opened it in a new background tab${targetId ? ` (targetId ${targetId})` : ""} the way extension_open {url, newTab: true} does before capturing; value.opened says so, and the tab stays open.`);
+  addWarning(frame, `No open tab showed ${url}, so this call opened it in a new background tab${targetId ? ` (targetId ${targetId})` : ""} the way extension_open {url, newTab: true} does before capturing; value.opened says so, and the tab stays open.`);
 
   return actFrameJson(frame);
 }
