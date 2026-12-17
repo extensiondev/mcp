@@ -206,11 +206,13 @@ describe("requestDeviceCode names a create's source at the start (MCP ledger 203
 
   it("sends the template, the repository, a repository bound past the coverage lookup and an upload, each only when named", async () => {
     const bodies: Array<Record<string, unknown>> = [];
+
     const fetchImpl = async (_input: unknown, init?: RequestInit) => {
       bodies.push(JSON.parse(String(init?.body)));
 
       return answer({ device_code: "d", user_code: "U" });
     };
+
     const start = (named: { template?: string; repo?: string; boundRepo?: string; upload?: { digest: string; files: number; bytes: number } }) =>
       requestDeviceCode({ apiBase: "http://localhost:3100", path: "/api/cli/device/code", project: "acme/widget", intent: "create", fetchImpl, ...named });
 

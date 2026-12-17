@@ -361,6 +361,7 @@ describe("extension_project_create with projects: refusals before a device code 
       clientName: "extension-mcp",
       intent: "create",
       lifetime: "day",
+      repo: "octo/alpha-src",
     });
   });
 
