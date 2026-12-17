@@ -3127,7 +3127,7 @@
           "name": "detail",
           "type": "boolean | array",
           "required": false,
-          "description": "true or [\"chrome\", \"safari.subtitle\"]: those readiness rows in full."
+          "description": "true or [\"chrome\"]: those readiness rows in full."
         },
         {
           "name": "api",
@@ -3155,7 +3155,7 @@
           "type": "\"submit\" | \"sync-listing\" | \"patch-listing\" | \"cancel\" | \"rollout\" | \"release\" | \"publish\" | \"review\" | \"configure-store\" | \"connect\" | \"first-submission\" | \"mint-signing\" | \"listing-visibility\"",
           "required": false,
           "default": "submit",
-          "description": "An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: only the listing fields named. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): bundle id, certificates and profiles. listing-visibility: hidden."
+          "description": "An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): signing assets. listing-visibility: hidden."
         },
         {
           "name": "project",
@@ -3173,7 +3173,7 @@
           "name": "browsers",
           "type": "array of \"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
           "required": false,
-          "description": "Stores; submit, publish, sync-listing and patch-listing take several under one approval."
+          "description": "Stores; submit, publish, sync-listing take several under one approval."
         },
         {
           "name": "buildSha",
@@ -3215,19 +3215,19 @@
           "name": "useBuild",
           "type": "string",
           "required": false,
-          "description": "sync-listing: a completed build's sha for icons."
+          "description": "sync-listing: build sha for icons."
         },
         {
           "name": "listing",
           "type": "object",
           "required": false,
-          "description": "patch-listing: only the fields that change, e.g. {categories: [\"Themes\"]}."
+          "description": "patch-listing fields."
         },
         {
           "name": "detail",
           "type": "boolean | array",
           "required": false,
-          "description": "true or [\"chrome\", \"safari.subtitle\"]: those readiness rows in full."
+          "description": "true or [\"chrome\"]: those readiness rows in full."
         },
         {
           "name": "api",
@@ -3239,13 +3239,13 @@
           "name": "store",
           "type": "\"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
           "required": false,
-          "description": "cancel, rollout (default chrome), release (safari), configure-store (required)."
+          "description": "cancel, rollout, release, configure-store: the one store."
         },
         {
           "name": "storeSettings",
           "type": "object",
           "required": false,
-          "description": "configure-store: only what changes; a publishing mode asks approval; no credentials; Safari release mode is STORE.md's `- Release:` line; TestFlight contact: betaReviewContactName, Email, Phone."
+          "description": "configure-store: only what changes; a publishing mode asks approval; Safari release mode is STORE.md's `- Release:` line; TestFlight contact: betaReviewContactName, Email, Phone."
         },
         {
           "name": "submissionId",
@@ -3257,13 +3257,13 @@
           "name": "buildNumber",
           "type": "integer",
           "required": false,
-          "description": "Safari publish, release: TestFlight build number (default newest)."
+          "description": "Safari publish, release: build number; default newest."
         },
         {
           "name": "deployPercentage",
           "type": "number",
           "required": false,
-          "description": "rollout: new user share, 1 to 100, above current."
+          "description": "rollout: new user share, 1 to 100."
         },
         {
           "name": "hidden",
@@ -3281,7 +3281,7 @@
           "name": "replace",
           "type": "boolean",
           "required": false,
-          "description": "connect: true replaces a working key; only if asked. first-submission: true refills a stopped or finished Chrome fill."
+          "description": "connect: true replaces a working key. first-submission: true refills a stopped or finished fill."
         },
         {
           "name": "waitSeconds",
