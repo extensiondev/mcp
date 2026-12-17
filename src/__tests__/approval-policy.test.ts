@@ -27,6 +27,7 @@ const RULED_TABLE: Array<[keyof typeof APPROVAL_POLICY, "plain" | "approval" | "
   ["extension_release_promote", "approval"],
   ["extension_release.cut", "approval"],
   ["extension_release.notes", "approval"],
+  ["extension_release.destinations", "approval"],
   ["extension_release.rollback", "approval"],
   ["extension_shares.revoke", "approval"],
   ["extension_shares.extend", "approval"],
