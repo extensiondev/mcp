@@ -26,6 +26,7 @@ export const schema = {
         enum: [
           "submit",
           "sync-listing",
+          "patch-listing",
           "cancel",
           "rollout",
           "release",
@@ -38,7 +39,7 @@ export const schema = {
           "listing-visibility",
         ],
         default: "submit",
-        description: `${SUBMIT_WRITE_SAFETY} submit: buildSha to the stores. sync-listing: listing from STORE.md. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): bundle id, certificates and profiles. listing-visibility: hidden.`,
+        description: `${SUBMIT_WRITE_SAFETY} submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): signing assets. listing-visibility: hidden.`,
       },
       project: PROJECT_TOKEN_INPUT,
       workspace: {
@@ -82,20 +83,24 @@ export const schema = {
       },
       useBuild: {
         type: "string",
-        description: "sync-listing: a completed build's sha for icons.",
+        description: "sync-listing: build sha for icons.",
+      },
+      listing: {
+        type: "object",
+        description: "patch-listing fields.",
       },
       detail: {
         type: ["boolean", "array"],
         items: {
           type: "string",
         },
-        description: "true or [\"chrome\", \"safari.subtitle\"]: those readiness rows in full.",
+        description: "true or [\"chrome\"]: those readiness rows in full.",
       },
       api: API_BASE,
       store: {
         type: "string",
         enum: ["chrome", "firefox", "edge", "safari"],
-        description: "cancel, rollout (default chrome), release (safari), configure-store (required).",
+        description: "cancel, rollout, release, configure-store: the one store.",
       },
       storeSettings: {
         type: "object",
@@ -155,7 +160,7 @@ export const schema = {
             description: "Chrome: dashboard-only fields pasted.",
           },
         },
-        description: "configure-store: only what changes; a publishing mode asks approval; no credentials; Safari release mode is STORE.md's `- Release:` line; TestFlight contact: betaReviewContactName, Email, Phone.",
+        description: "configure-store: only what changes; a publishing mode asks approval; Safari release mode is STORE.md's `- Release:` line; TestFlight contact: betaReviewContactName, Email, Phone.",
       },
       submissionId: {
         type: "string",
@@ -164,11 +169,11 @@ export const schema = {
       buildNumber: {
         type: "integer",
         minimum: 1,
-        description: "Safari publish, release: TestFlight build number (default newest).",
+        description: "Safari publish, release: build number; default newest.",
       },
       deployPercentage: {
         type: "number",
-        description: "rollout: new user share, 1 to 100, above current.",
+        description: "rollout: new user share, 1 to 100.",
       },
       hidden: {
         type: "boolean",
@@ -180,7 +185,7 @@ export const schema = {
       },
       replace: {
         type: "boolean",
-        description: "connect: true replaces a working key; only if asked. first-submission: true refills a stopped or finished Chrome fill.",
+        description: "connect: true replaces a working key. first-submission: true refills a stopped or finished fill.",
       },
       waitSeconds: SUBMIT_WAIT_SECONDS,
     },

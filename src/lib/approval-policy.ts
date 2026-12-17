@@ -41,7 +41,10 @@ export type ApprovalVerdict = "plain" | "approval" | "console";
  * the owner's own copy from STORE.md; a sync whose changes carry a value the
  * platform did not copy verbatim (the App Store subtitle the push takes from
  * the Summary when STORE.md has no `- Subtitle:` line) keeps the page through
- * the listing-derived row, because the owner never wrote that text. A Safari
+ * the listing-derived row, because the owner never wrote that text. A
+ * patch-listing (ledger 2021) names only the fields it changes and keeps the
+ * page under the listing act's own request, so its grant binds those exact
+ * fields and values. A Safari
  * submission mode of review (ledger 324) is the fourth audience exception:
  * under it one version approval also covers the publish act that sends the
  * TestFlight build to Apple's App Review, which cannot be taken back once
@@ -125,6 +128,7 @@ export interface PolicyWrite {
   audience?: string;
   visibility?: string;
   derived?: boolean;
+  patch?: boolean;
 }
 
 const lower = (value: unknown): string => (typeof value === "string" ? value.trim().toLowerCase() : "");
@@ -181,6 +185,8 @@ export function approvalVerdict(act: PolicyAct, write: PolicyWrite = {}): Approv
   if (act === "extension_project.visibility" && publicProjectVisibility(write)) return APPROVAL_POLICY["extension_project.visibility-public"];
 
   if (act === "extension_store.listing" && write.derived === true) return APPROVAL_POLICY["extension_store.listing-derived"];
+
+  if (act === "extension_store.listing" && write.patch === true) return "approval";
 
   return APPROVAL_POLICY[act];
 }
