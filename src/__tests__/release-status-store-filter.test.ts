@@ -240,6 +240,22 @@ describe("extension_release_read include audience answers the platform's reconci
     expect(out.hint).not.toContain('buildSha: "abc1234", browsers: ["safari"]');
   });
 
+  it("asks for a release build first when only test builds exist, since newest counts release builds alone", async () => {
+    const testOnly = audienceAnswer({
+      newest: null,
+      destinations: [
+        { kind: "channel", id: "stable", has: null, audience: "public", nextStep: "none" },
+        { kind: "channel", id: "preview", has: { buildNumber: 1, sha: "aaa1111" }, audience: "private", nextStep: "none" },
+      ],
+    });
+
+    serveAudience(() => new Response(JSON.stringify(testOnly), { status: 200 }));
+
+    const out = await read();
+
+    expect(out.hint).toBe('This project has no passing release build yet, only test builds. Make a release build first: extension_builds_act {action: "rebuild", buildEnv: "production"} builds the source the platform holds now; a test build serves the Testers channel and never a store or the Everyone channel.');
+  });
+
   it("answers an unreadable index as not ok with the Retry-After the platform named", async () => {
     serveAudience(() => new Response(JSON.stringify({ message: "Build index unreadable", code: "AUDIENCE_UNREADABLE" }), { status: 503, headers: { "retry-after": "30" } }));
 

@@ -72,8 +72,19 @@ function storeStep(row: Row, newest: unknown): string {
   return `To send ${buildPhrase(candidate)} to ${store}${live}, call extension_submit {buildSha: "${text(candidate.sha)}", browsers: ["${id}"]}${newer}.`;
 }
 
+const RELEASE_BUILD_FIRST =
+  'Make a release build first: extension_builds_act {action: "rebuild", buildEnv: "production"} builds the source the platform holds now; a test build serves the Testers channel and never a store or the Everyone channel.';
+
 function audienceHint(newest: unknown, destinations: Row[]): string {
-  const lead = isRow(newest) ? `Newest: ${buildPhrase(newest)}.` : "This project has no passing release build yet.";
+  if (!isRow(newest)) {
+    const testBuilt = destinations.some((row) => row.kind === "channel" && isRow(row.has));
+
+    return testBuilt
+      ? `This project has no passing release build yet, only test builds. ${RELEASE_BUILD_FIRST}`
+      : `This project has no passing release build yet. ${RELEASE_BUILD_FIRST}`;
+  }
+
+  const lead = `Newest release build: ${buildPhrase(newest).replace(/^release build /, "")}.`;
   const steps = destinations
     .filter((row) => text(row.nextStep) && text(row.nextStep) !== "none")
     .map((row) => (row.kind === "store" ? storeStep(row, newest) : channelStep(row, newest)));
