@@ -51,6 +51,7 @@ import {
   launchFlagArgs,
   type LaunchFlagArgs,
 } from "../lib/launch-flags";
+import { mediaPermissionFor } from "../lib/media-permission";
 import { geckoSocketLaunch } from "../lib/gecko-socket-process";
 import { reportProgress } from "../lib/call-progress";
 import { projectIsTheme } from "../lib/theme-session";
@@ -540,6 +541,7 @@ export async function handler(
     landing,
     engineExit,
     deadStop,
+    mediaPermission: mediaPermissionFor({ headless: visibility.headless, browser, noBrowser: Boolean(args.noBrowser) }),
     warnings: [
       profileReused && !args.noBrowser
         ? `${reusedProfileNote(freshContract?.profilePath ?? carryover.profilePath, { allowEval })}${settled.copyId && !settled.keyId && !isGeckoFamily(browser) ? ` That carry-over does not reach this controlled copy: its id ${loaded.extensionId ?? settled.copyId} is its own, so its chrome.storage starts empty and it holds no grants from the plain build's runs.` : ""}`

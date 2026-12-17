@@ -62,6 +62,7 @@ import {
   launchFlagArgs,
   type LaunchFlagArgs,
 } from "../lib/launch-flags";
+import { mediaPermissionFor, mediaPermissionHint } from "../lib/media-permission";
 import { geckoSocketLaunch } from "../lib/gecko-socket-process";
 import { declaresDebugger } from "../lib/project-manifest";
 import { firefoxConfigFact } from "../lib/firefox-config-prefs";
@@ -567,6 +568,7 @@ export async function handler(
 
   const boundPort = contractBoundPort(args.projectPath, browser, spawnedAt);
   const hiddenUi = args.noBrowser ? null : hiddenBrowserUi(visibility.headless, browser);
+  const mediaPermission = mediaPermissionFor({ headless: visibility.headless, browser, noBrowser: Boolean(args.noBrowser) });
 
   if ((boundPort !== null && boundPort !== args.port) || profileReused !== carryover.reused) {
     markerWarning = registerSession({
@@ -724,6 +726,7 @@ export async function handler(
       ...(replaced.length > 0 ? { replacedSession: replaced[0] } : {}),
       ...(args.noBrowser || isSafariTarget(browser) ? {} : { headless: visibility.headless }),
       ...(hiddenUi ? { hiddenBrowserUi: hiddenUi } : {}),
+      ...(mediaPermission ? { mediaPermission } : {}),
       idleMinutes,
       ...(signingFrame ? { signing: signingFrame.signing } : {}),
       ...(safariEnable ? { safari: safariEnable.safari } : {}),
@@ -747,7 +750,7 @@ export async function handler(
     ],
     hint: args.noBrowser
       ? "Build-only session (noBrowser: true): no browser will launch, so no runtime will ever attach. extension_wait returns as soon as the first compile lands (compiled: true, browserAttached: false) instead of waiting out its budget; do not wait for a browser. The control verbs (storage/reload/open/dom_snapshot/eval) need a live browser and will not work against this session. When you are done, call extension_stop to shut down the dev server."
-      : `${nextStep} ${readiness?.ready.status === "compiled-not-attached" && !isSafariTarget(browser) ? `${REBUILD_NOT_REACHING_NOTE} ` : ""}${signingFrame?.hints.length ? `${signingFrame.hints.join(" ")} ` : ""}${isSafariTarget(browser) ? "" : `${headlessHint(visibility.headless)} `}${hiddenUi && declaresDebugger(args.projectPath, browser) ? `${hiddenBrowserUiHint(hiddenUi, browser)} ` : ""}${
+      : `${nextStep} ${readiness?.ready.status === "compiled-not-attached" && !isSafariTarget(browser) ? `${REBUILD_NOT_REACHING_NOTE} ` : ""}${signingFrame?.hints.length ? `${signingFrame.hints.join(" ")} ` : ""}${isSafariTarget(browser) ? "" : `${headlessHint(visibility.headless)} `}${mediaPermission ? `${mediaPermissionHint(mediaPermission)} ` : ""}${hiddenUi && declaresDebugger(args.projectPath, browser) ? `${hiddenBrowserUiHint(hiddenUi, browser)} ` : ""}${
         allowControl
           ? controlBound
             ? `Control channel is ON (port ${control.port} per ready.json): ${listedControlTools}${args.allowEval ? "/extension_eval" : ""} will work against this session.${toolbarClickNote}`

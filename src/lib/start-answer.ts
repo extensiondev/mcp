@@ -8,6 +8,7 @@
 
 import { envelope } from "./envelope";
 import { headlessHint } from "./launch-flags";
+import { mediaPermissionHint, type MediaPermission } from "./media-permission";
 import { denoiseCliLog } from "./legacy-stdout";
 import { noBackgroundProof, noBackgroundWords, type NoBackground } from "./no-background";
 import { productionLoadProofLine } from "./production-launch";
@@ -70,6 +71,7 @@ export interface StartFacts {
   landing: StartLanding | null;
   engineExit: EngineExit | null;
   deadStop?: FailedBootStop | null;
+  mediaPermission?: MediaPermission | null;
 }
 
 export interface EngineExit {
@@ -156,6 +158,10 @@ function sessionValue(facts: StartFacts): Record<string, unknown> {
   };
 }
 
+function mediaValue(facts: StartFacts): { mediaPermission?: MediaPermission } {
+  return facts.mediaPermission && !facts.noBrowser ? { mediaPermission: facts.mediaPermission } : {};
+}
+
 function launchSeen(facts: StartFacts): string {
   const { launch } = facts;
 
@@ -166,7 +172,7 @@ function launchSeen(facts: StartFacts): string {
 
 function startedHint(facts: StartFacts, lead: string): string {
   const { launch, browser, projectPath, contract, allowControl, noBrowser, headless } = facts;
-  const visibility = noBrowser ? "" : headlessHint(headless);
+  const visibility = noBrowser ? "" : `${headlessHint(headless)} ${mediaPermissionHint(facts.mediaPermission)}`.trim();
   const proof = facts.noBackground && typeof launch.cdpPort === "number" ? noBackgroundProof(facts.noBackground) : productionLoadProofLine(contract, launch, allowControl, projectPath, browser);
 
   return launch.extensionLoaded === true
@@ -195,13 +201,13 @@ function landedAnswer(facts: StartFacts, frame: WaitFrame): string {
   const lead = loaded
     ? `The build landed and ${facts.browser} loaded the extension within ${elapsed} of the spawn, so no extension_wait is needed.`
     : `The build landed within ${elapsed} of the spawn; the load is not read yet.`;
-  const visibility = facts.noBrowser ? "" : headlessHint(facts.headless);
+  const visibility = facts.noBrowser ? "" : `${headlessHint(facts.headless)} ${mediaPermissionHint(facts.mediaPermission)}`;
 
   return envelope({
     ok: true,
     command: facts.command,
     status: frame.status ?? "build-ready",
-    value: { ...sessionValue(facts), ...value, pid: facts.pid, waited: { ...waitedOut(frame), status: "landed" } },
+    value: { ...sessionValue(facts), ...value, ...mediaValue(facts), pid: facts.pid, waited: { ...waitedOut(frame), status: "landed" } },
     hint: `${lead} ${waitSaid(frame.hint ?? "", facts)} ${bridgeLine(facts)} ${visibility} ${stopLine(facts)}`.replace(/\s+/g, " ").trim(),
     warnings: [...facts.warnings, ...((frame.warnings ?? []) as Array<string | null>)],
   });
@@ -295,6 +301,7 @@ export function startAnswer(facts: StartFacts): string {
       observed: "the engine process was alive 5s after it was spawned",
       ...facts.launch,
       ...(landing ? { waited: waitedOut(landing.frame) } : {}),
+      ...mediaValue(facts),
     },
     hint: startedHint(facts, lead),
     warnings: facts.warnings,

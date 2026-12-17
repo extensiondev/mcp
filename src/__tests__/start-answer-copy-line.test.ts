@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 
+import { MEDIA_SETTINGS_PANE, UNKNOWN_HOST_APP, mediaPermissionFor, responsibleApp, type ProcessReader } from "../lib/media-permission";
 import { startAnswer, type StartFacts } from "../lib/start-answer";
 import { firstLogsRecoveryNote } from "../tools/dev";
 
@@ -78,5 +79,64 @@ describe("ledger 397: extension_dev says firstLogs holds lines from before a rec
   it("says nothing without a recovery", () => {
     expect(firstLogsRecoveryNote({})).toBeNull();
     expect(firstLogsRecoveryNote({ executorRecovery: { outcome: "not-attached", reloadedAt: "x" } })).toBeNull();
+  });
+});
+
+describe("ledger 2059: a headed macOS session names the app that holds the microphone and camera", () => {
+  const chain = (rows: Record<number, [number, string]>): ProcessReader => (pid) =>
+    rows[pid] ? { ppid: rows[pid][0], comm: rows[pid][1] } : null;
+
+  it("walks the parent chain to the outermost app bundle, ahead of a TERM_PROGRAM that names another editor", () => {
+    const readProcess = chain({
+      10: [11, "node"],
+      11: [12, "claude"],
+      12: [13, "/bin/zsh"],
+      13: [14, "Cursor Helper: terminal pty-host"],
+      14: [1, "/Applications/Cursor.app/Contents/MacOS/Cursor"],
+    });
+
+    expect(responsibleApp({ pid: 10, readProcess, env: { TERM_PROGRAM: "vscode" } })).toBe("Cursor");
+    expect(
+      responsibleApp({
+        pid: 10,
+        readProcess: chain({ 10: [1, "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Plugin).app/Contents/MacOS/Code Helper (Plugin)"] }),
+        env: {},
+      }),
+    ).toBe("Visual Studio Code");
+  });
+
+  it("stops after 15 hops or a throwing reader and falls back to the environment, then to a plain description", () => {
+    let reads = 0;
+
+    const endless: ProcessReader = (pid) => {
+      reads++;
+
+      return { ppid: pid + 1, comm: "/bin/zsh" };
+    };
+
+    expect(responsibleApp({ pid: 2, readProcess: endless, env: { TERM_PROGRAM: "Apple_Terminal" } })).toBe("Terminal");
+    expect(reads).toBe(15);
+    expect(responsibleApp({ pid: 2, readProcess: () => { throw new Error("ps gone"); }, env: {} })).toBe(UNKNOWN_HOST_APP);
+  });
+
+  it("answers only for a headed, non-Safari session on macOS", () => {
+    const readProcess = chain({ 10: [1, "/Applications/iTerm.app/Contents/MacOS/iTerm2"] });
+    const on = { pid: 10, readProcess, platform: "darwin" as const };
+
+    expect(mediaPermissionFor({ headless: false, browser: "chrome" }, on)).toEqual({ governedBy: "iTerm", settings: MEDIA_SETTINGS_PANE });
+    expect(mediaPermissionFor({ headless: true, browser: "chrome" }, on)).toBeNull();
+    expect(mediaPermissionFor({ headless: false, browser: "safari" }, on)).toBeNull();
+    expect(mediaPermissionFor({ headless: false, browser: "chrome" }, { ...on, platform: "linux" })).toBeNull();
+  });
+
+  it("extension_start carries the app in value.mediaPermission and one hint sentence", () => {
+    const mediaPermission = { governedBy: "Cursor", settings: MEDIA_SETTINGS_PANE };
+    const started = JSON.parse(startAnswer(facts({ mediaPermission })));
+    const landed = JSON.parse(startAnswer(facts({ mediaPermission, landing: { kind: "landed", frame: { ok: true, status: "ready", value: { elapsedMs: 900 } } } })));
+
+    for (const answer of [started, landed]) {
+      expect(answer.value.mediaPermission).toEqual(mediaPermission);
+      expect(String(answer.hint)).toContain(`microphone and camera access belongs to Cursor, not to the browser, so if the extension needs them, switch it on in ${MEDIA_SETTINGS_PANE}.`);
+    }
   });
 });
