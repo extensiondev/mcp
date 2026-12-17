@@ -124,9 +124,7 @@ describe("extension_screenshot store captures at the store's preset and files it
     expect(pngSize(first.value.path)).toEqual({ width: 1280, height: 800 });
     expect(chrome!.commands.find((c) => c.method === "Emulation.setDeviceMetricsOverride")?.params).toMatchObject({ width: 1280, height: 800, deviceScaleFactor: 1 });
     expect(first.value.files).toEqual([{ store: "chrome", path: first.value.path, width: 1280, height: 800, clears: true }]);
-    expect(first.hint).toBe(
-      `${first.value.path} (1280 x 800 pixels) clears the screenshot row of the Chrome Web Store. One call per view; extension_submit action:"sync-listing" browsers:["chrome"] picks the files up from store/screenshots/chrome/.`,
-    );
+    expect(first.hint).toBe(`${first.value.path} (1280 x 800 pixels) clears the screenshot row of the Chrome Web Store. One call per view; extension_submit action:"sync-listing" browsers:["chrome"] picks the files up from store/screenshots/chrome/.`);
 
     const second = await run({ projectPath: dir, browser: "chrome", url: "rebeccat", store: "chrome" });
 
@@ -141,10 +139,7 @@ describe("extension_screenshot store captures at the store's preset and files it
   });
 
   it("refuses a browser page as a store target and writes nothing, picks a site tab over one, and still captures a browser page without store", async () => {
-    await chromium([
-      { id: "EXT", type: "page", url: "chrome://extensions/" },
-      { id: "BLANK", type: "page", url: "about:blank" },
-    ]);
+    await chromium([{ id: "EXT", type: "page", url: "chrome://extensions/" }, { id: "BLANK", type: "page", url: "about:blank" }]);
 
     const refused = await run({ projectPath: dir, browser: "chrome", store: "chrome" });
 
@@ -324,6 +319,7 @@ describe("extension_screenshot on Safari sizes the window over WebDriver and mea
 
 const EXTENSION_ID = "gilebldjbffpkjnbciipghplepdmpjde";
 const POPUP = { id: "POPUP1", type: "page", url: `chrome-extension://${EXTENSION_ID}/action/index.html` };
+const SIDE = { id: "SIDE1", type: "page", url: `chrome-extension://${EXTENSION_ID}/side/index.html` };
 const WHITE = [255, 255, 255];
 const DARK = [24, 24, 24];
 const GREEN = [20, 160, 90];
@@ -345,37 +341,30 @@ function pixelAt(file: string, x: number, y: number): number[] {
   return [image.rgb[at]!, image.rgb[at + 1]!, image.rgb[at + 2]!];
 }
 
-async function popupSession(kind: "popup-window" | "tab", box = { width: 250, height: 130 }): Promise<void> {
+async function popupSession(kind: "popup-window" | "tab" | "side-panel", box = { width: 250, height: 130 }): Promise<void> {
   let metrics: { width: number; height: number; deviceScaleFactor: number } | null = null;
 
-  chrome = await startFakeChrome([PAGE, POPUP], (command: FakeCommand) => {
-    const popup = command.sessionId === `S-${POPUP.id}`;
+  chrome = await startFakeChrome([PAGE, kind === "side-panel" ? SIDE : POPUP], (command: FakeCommand) => {
+    const popup = command.sessionId === `S-${kind === "side-panel" ? SIDE.id : POPUP.id}`;
 
-    if (command.method === "Emulation.setDeviceMetricsOverride") {
-      if (popup && kind === "popup-window") return { cdpError: "Target does not support metrics override" };
-
-      metrics = command.params as typeof metrics;
-    }
-
+    if (command.method === "Emulation.setDeviceMetricsOverride" && popup && kind === "popup-window") return { cdpError: "Target does not support metrics override" };
+    if (command.method === "Emulation.setDeviceMetricsOverride") metrics = command.params as typeof metrics;
     if (command.method === "Emulation.clearDeviceMetricsOverride") metrics = null;
     if (command.method === "Page.getLayoutMetrics") return { cssLayoutViewport: { clientWidth: 640, clientHeight: 480 } };
 
     if (command.method === "Runtime.evaluate") {
       const expression = String(command.params.expression);
 
-      if (expression.includes("getViews({ type: \"popup\" })")) return { result: { type: "string", value: popup ? kind : "unknown" } };
-      if (expression === "devicePixelRatio") return { result: { type: "number", value: 2 } };
+      if (expression.includes("getViews({ type: \"popup\" })")) return { result: { type: "string", value: popup && kind !== "side-panel" ? kind : "unknown" } };
+      if (expression === "devicePixelRatio" || expression === "innerWidth") return { result: { type: "number", value: expression === "innerWidth" ? box.width : 2 } };
 
       return { result: { type: "string", value: "visible" } };
     }
 
     if (command.method === "Page.captureScreenshot") {
       const scale = metrics?.deviceScaleFactor || 1;
-      const png = popup
-        ? kind === "popup-window"
-          ? boxPng(500, 260, GREEN)
-          : boxPng((metrics?.width ?? 640) * scale, (metrics?.height ?? 480) * scale, DARK, { width: box.width * scale, height: box.height * scale, color: GREEN })
-        : boxPng((metrics?.width ?? 640) * scale, (metrics?.height ?? 480) * scale, WHITE);
+      const [width, height] = [(metrics?.width ?? 640) * scale, (metrics?.height ?? 480) * scale];
+      const png = !popup ? boxPng(width, height, WHITE) : kind === "popup-window" ? boxPng(500, 260, GREEN) : boxPng(width, height, kind === "tab" ? DARK : GREEN, { width: box.width * scale, height: box.height * scale, color: GREEN });
 
       return { data: png.toString("base64") };
     }
@@ -384,7 +373,7 @@ async function popupSession(kind: "popup-window" | "tab", box = { width: 250, he
   });
 
   vi.stubGlobal("fetch", onlyFakeChromeFetch(() => chrome!.port));
-  const manifest = JSON.stringify({ manifest_version: 3, name: "Word Count", version: "1.0.0", action: { default_popup: "action/index.html" } });
+  const manifest = JSON.stringify({ manifest_version: 3, name: "Word Count", version: "1.0.0", ...(kind === "side-panel" ? { side_panel: { default_path: "side/index.html" } } : { action: { default_popup: "action/index.html" } }) });
   fs.mkdirSync(path.join(dir, "dist", "chrome"), { recursive: true });
   fs.writeFileSync(path.join(dir, "dist", "chrome", "manifest.json"), manifest);
   fs.writeFileSync(path.join(dir, "src", "manifest.json"), manifest);
@@ -451,6 +440,16 @@ describe("1711: extension_screenshot store on a popup-only extension makes the f
 
     expect(out).toMatchObject({ ok: true, value: { notWritten: [{ store: "safari", clears: false, fill: 0.083 }] }, hint: expect.stringContaining("Nothing was written for the App Store (2880 x 1800 pixels): the extension fills 8.3% of the frame") });
     expect([out.value.files.map((f: { store: string; clears: boolean }) => [f.store, f.clears]), fs.readdirSync(path.join(dir, "store", "screenshots"))]).toEqual([[["chrome", true], ["edge", true], ["firefox", true]], ["chrome", "edge", "firefox"]]);
+  });
+});
+
+describe("2035: extension_screenshot store with a side panel open docks the panel beside the page", () => {
+  it.each([{ extra: { context: "side-panel" }, shown: 360, drawn: 360 }, { extra: {}, shown: 1280, drawn: 400 }])("a $shown px panel is drawn $drawn px wide on the right", async ({ extra, shown, drawn }) => {
+    await popupSession("side-panel", { width: shown, height: 1 });
+    const out = await run({ projectPath: dir, browser: "chrome", url: "rebeccat", store: "chrome", ...extra });
+
+    expect([out.ok, out.value.url, pngSize(out.value.path), [-2, -1, 0].map((dx) => pixelAt(out.value.path, 1280 - drawn + dx, 400)), pixelAt(out.value.path, 1279, 799)]).toEqual([true, PAGE.url, { width: 1280, height: 800 }, [WHITE, [189, 189, 189], GREEN], GREEN]);
+    expect(out.warnings.join("\n")).toContain(`drawn docked on the right of ${PAGE.url} at ${drawn} CSS px wide`);
   });
 });
 

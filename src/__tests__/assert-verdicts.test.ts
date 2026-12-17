@@ -22,6 +22,7 @@ const live = vi.hoisted(() => ({
   port: 9222 as number | null,
   runtimeIds: {} as Record<string, string | null>,
   tabs: null as null | { active: number; urls: Record<number, string>; stuck: boolean },
+  consoles: {} as Record<string, Array<{ level: string; text: string }>>,
 }));
 
 vi.mock("../lib/cdp", async (importOriginal) => {
@@ -38,6 +39,13 @@ vi.mock("../lib/cdp", async (importOriginal) => {
       return `session-${id}`;
     }
     async enableDomains() {}
+    replayed: Array<{ level: string; text: string; source: string; timestamp: number }> = [];
+    resetConsole() {
+      this.replayed = [];
+    }
+    getConsoleMessages() {
+      return this.replayed;
+    }
     async getRenderEvidence() {
       return live.render;
     }
@@ -52,7 +60,18 @@ vi.mock("../lib/cdp", async (importOriginal) => {
     async evaluate(sessionId: string, expression: string) {
       return expression.includes("chrome.runtime.id") ? live.runtimeIds[sessionId] : undefined;
     }
-    async sendCommand(method: string, params: { expression?: string }) {
+    async sendCommand(method: string, params: { expression?: string }, sessionId?: string) {
+      if (method === "Target.detachFromTarget") return {};
+
+      if (method === "Runtime.enable") {
+        const kept = live.consoles[String(sessionId).replace(/^session-/, "")];
+        if (!kept) throw new Error("this target does not answer in this cell");
+
+        this.replayed.push(...kept.map((line) => ({ ...line, source: "console-api", timestamp: 1 })));
+
+        return {};
+      }
+
       if (method !== "Runtime.evaluate" || !live.tabs) throw new Error(`${method} has no answer in this cell`);
 
       const update = /tabs\.update\((\d+)/.exec(String(params.expression));
@@ -159,6 +178,7 @@ beforeEach(() => {
   live.targets = [];
   live.runtimeIds = {};
   live.tabs = null;
+  live.consoles = {};
   live.render = null;
   live.probeCount = 0;
   live.port = 9222;
@@ -886,6 +906,34 @@ describe("console-errors-empty", () => {
     });
     expect(check.outcome).toBe("inconclusive");
     expect(frame.ok).toBe(false);
+    expect(check.settledBy).toContain("only when the extension calls console.* or throws");
+  });
+
+  describe("2036: reads the consoles of open extension pages over the debug port when no line reached the log", () => {
+    const panel = { id: "panel", type: "page", url: `chrome-extension://${GUEST_ID}/sidepanel.html` };
+    const options = { id: "options", type: "page", url: `chrome-extension://${GUEST_ID}/options.html` };
+    const foreign = { id: "other", type: "page", url: `chrome-extension://${COMPANION_ID}/sidepanel.html` };
+
+    beforeEach(() => {
+      liveSession();
+      writeManifest({ manifest_version: 3, side_panel: { default_path: "sidepanel.html" }, options_page: "options.html" });
+      live.targets = [panel, options, foreign];
+    });
+
+    it("passes a driven side panel and options page whose consoles hold no error", async () => {
+      live.consoles = { panel: [{ level: "log", text: "sent" }], options: [{ level: "warning", text: "slow" }], other: [{ level: "error", text: "not ours" }] };
+      const { check } = await assertOnce({ assert: "console-errors-empty" });
+      expect([check.outcome, check.evidence.targets.map((t: { context: string }) => t.context)]).toEqual(["pass", ["sidebar", "options"]]);
+      expect(check.detail).toContain("no error among 2 line(s)");
+    });
+
+    it("fails on an error the side panel logged, and keeps to the context asked", async () => {
+      live.consoles = { panel: [{ level: "error", text: "fetch failed" }], options: [] };
+      const failed = await assertOnce({ assert: "console-errors-empty" });
+      expect([failed.check.outcome, failed.check.evidence.errors]).toEqual(["fail", ["fetch failed"]]);
+      const scoped = await assertOnce({ assert: "console-errors-empty", context: ["options"] });
+      expect(scoped.check.outcome).toBe("pass");
+    });
   });
 
   it("names the broken session as the reason when there is no build", async () => {
