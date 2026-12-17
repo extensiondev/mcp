@@ -83,6 +83,14 @@ function channelOf(link: PublishLink, fallback: string | null): string {
   return /^latest in (.+)$/.exec(link.pointsAt)?.[1] ?? fallback ?? "release";
 }
 
+const CHANNEL_NAMES: Record<string, string> = { stable: "Everyone", preview: "Testers" };
+
+export function channelPhrase(slug: string): string {
+  const name = CHANNEL_NAMES[slug];
+
+  return name ? `the ${name} channel (${slug})` : `the ${slug} channel`;
+}
+
 export function nameOf(
   data: Record<string, unknown>,
   ref: ProjectRef | null,
@@ -140,7 +148,7 @@ export function pageLine(
   const lead = `Here is ${name} to try: ${link.url}.`;
 
   if (link.kind === "channel")
-    {return `${lead} It always opens the newest ${channelOf(link, fallbackChannel)} build${link.expiresAt ? `, until ${spokenDate(link.expiresAt)}` : ""}.`;}
+    {return `${lead} It always opens the newest build on ${channelPhrase(channelOf(link, fallbackChannel))}${link.expiresAt ? `, until ${spokenDate(link.expiresAt)}` : ""}.`;}
 
   return link.expiresAt
     ? `${lead} It works until ${spokenDate(link.expiresAt)}.`

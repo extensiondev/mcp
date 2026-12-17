@@ -84,6 +84,7 @@ import { namedRefusalOf } from "../lib/named-refusal";
 import { answerRefused, pairGrantsOf, pairIntentUnknown, pairLaneClosed, pairRefusal, pairStartInvalid, spendWorkspaceGrant, twoApprovalsAnswer, withWorkspaceMade, workspaceUnsureAnswer, type PairGrants } from "../lib/workspace-and-project";
 import { ruleDuration } from "../lib/time-rule";
 import { generatedManifestWords } from "../lib/project-manifest-resolver";
+import { channelPhrase } from "../lib/publish-link";
 
 import type { ProjectApi, ProjectApiOpen } from "../lib/project-api";
 import type { SourceArchive } from "../lib/source-archive";
@@ -285,7 +286,7 @@ type CreateSource =
 const TEMPLATE_SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
 const SHARE_NEEDS_ITS_OWN_APPROVAL =
-  "No preview link rode this approval: one approval covers a link only for a project whose files are the extension itself, with no build code or package files, and this one is not. Once the first build succeeds, ask for the link with its own approval: extension_publish with channel 'preview' answers the approval page to open.";
+  "No preview link rode this approval: one approval covers a link only for a project whose files are the extension itself, with no build code or package files, and this one is not. Once the first build succeeds, ask for the link with its own approval: extension_publish with channel 'preview' (the Testers channel) answers the approval page to open.";
 
 /* @invariant A LINK THE CREATE PAGE APPROVED IS MADE BY ITS OWN CALL, ONCE
  * THE FIRST BUILD SUCCEEDS. The answer carries the approval id the platform
@@ -308,7 +309,7 @@ function sharedOnCreate(data: Record<string, unknown>, ref: string, unplanned = 
   return {
     value: { share },
     step,
-    sentence: ` The same approval covered this: ${typeof share.sentence === "string" ? share.sentence : `A preview link to this project's ${String(share.channel)} channel, open until no later than ${String(share.openUntil)}.`} To make it: ${step}.`,
+    sentence: ` The same approval covered this: ${typeof share.sentence === "string" ? share.sentence : `A preview link to ${channelPhrase(String(share.channel))} of this project, open until no later than ${String(share.openUntil)}.`} To make it: ${step}.`,
   };
 }
 

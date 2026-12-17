@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { handler as builds, schema } from "../tools/builds";
 import { schema as actSchema } from "../tools/builds-act";
+import { rebuildTarget } from "../tools/builds-acts";
 import { TOOL_POLICY } from "../lib/tool-policy";
 import { writeCredentials } from "../lib/credentials";
 
@@ -151,5 +152,12 @@ describe("962: extension_builds_act says which commit a rebuild builds", () => {
 
     expect(buildId).toContain("rebuild: the commit to build (default the branch head)");
     expect(buildId).toContain("required for recheck");
+  });
+
+  it("names a build by its display name beside the buildEnv value an agent passes", () => {
+    expect(actSchema.inputSchema.properties.buildEnv.description).toBe("rebuild: staging (default, test build) or production (release build, for stores).");
+    expect(rebuildTarget("production")).toMatchObject({ channel: "stable", sentence: expect.stringContaining("makes a release build (buildEnv production)") });
+    expect(rebuildTarget("production").sentence).toContain("the Everyone channel (stable)");
+    expect(rebuildTarget("")).toMatchObject({ buildEnv: "staging", channel: "preview", isDefault: true, sentence: expect.stringContaining("makes a test build (buildEnv staging, the default) for the Testers channel (preview)") });
   });
 });

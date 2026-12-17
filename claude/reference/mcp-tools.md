@@ -133,7 +133,7 @@ Rebuild, recheck or configure builds on extension.dev, or set up channels; exten
 | --- | --- | --- | --- | --- |
 | `action` | "rebuild" \| "recheck" \| "configure" \| "create-channel" \| "configure-channel" | yes |  | rebuild; recheck: rerun integrity; configure: buildSettings; create-, configure-channel. No delete here: a workspace owner deletes a channel in the console, project settings, Channels. |
 | `buildId` | string | no |  | Commit sha, never the build number. rebuild: the commit to build (default the branch head); required for recheck. |
-| `buildEnv` | "staging" \| "production" | no |  | rebuild: staging (default, Preview) or production (Stable, stores). |
+| `buildEnv` | "staging" \| "production" | no |  | rebuild: staging (default, test build) or production (release build, for stores). |
 | `buildSettings` | object | no |  | configure: per-browser changes, e.g. { firefox: { buildCommand: 'pnpm build' } }. |
 | `approvalId` | string | no |  | Approved approval id. |
 | `channel` | string | no |  | Channel name, max 40 chars. |
@@ -513,14 +513,14 @@ Publish and share a build through extension.dev: answers the tester link, a page
 
 ## extension_release_promote
 
-Release a build to a channel on extension.dev, cut a version-bump PR, or roll one back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. Preview needs no promote: it follows the latest build unless pinned. Stable and others take Stable builds. Stores: extension_submit; extension_release_read answers status.
+Release a build to a channel, cut a version bump, or roll back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. The Testers channel (preview) needs no promote: it gets each new build unless pinned. The Everyone channel (stable) and others take release builds (production). Stores: extension_submit; status: extension_release_read.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `action` | "promote" \| "cut" \| "rollback" \| "notes" | no | `"promote"` | promote: channel to buildId; cut: version bump, as a pull request or, for uploaded source, in the stored source with a build; rollback: previous build; notes: replace a channel's releaseNotes. |
 | `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
 | `buildId` | string | no |  | Build commit sha (7+ characters). |
-| `channel` | string | no |  | Target channel, e.g. stable, preview. |
+| `channel` | string | no |  | Channel slug, e.g. stable (Everyone), preview (Testers). |
 | `level` | "patch" \| "minor" \| "major" | no |  | cut: version bump (default patch). |
 | `sourceChannel` | string | no |  | Channel to promote from (inferred). |
 | `browsers` | array of string | no |  | Browsers; default the build's index, which falls back to chrome alone. |

@@ -28,7 +28,7 @@ export const schema = {
       buildEnv: {
         type: "string",
         enum: ["staging", "production"],
-        description: "rebuild: staging (default, Preview) or production (Stable, stores).",
+        description: "rebuild: staging (default, test build) or production (release build, for stores).",
       },
       buildSettings: {
         type: "object",

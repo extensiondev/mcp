@@ -12,7 +12,7 @@ import { hostedOnly } from "../lib/hosted-only";
 
 export const schema = {
   name: "extension_release_promote",
-  description: "Release a build to a channel on extension.dev, cut a version-bump PR, or roll one back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. Preview needs no promote: it follows the latest build unless pinned. Stable and others take Stable builds. Stores: extension_submit; extension_release_read answers status.",
+  description: "Release a build to a channel, cut a version bump, or roll back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. The Testers channel (preview) needs no promote: it gets each new build unless pinned. The Everyone channel (stable) and others take release builds (production). Stores: extension_submit; status: extension_release_read.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -29,7 +29,7 @@ export const schema = {
       },
       channel: {
         type: "string",
-        description: "Target channel, e.g. stable, preview.",
+        description: "Channel slug, e.g. stable (Everyone), preview (Testers).",
       },
       level: {
         type: "string",

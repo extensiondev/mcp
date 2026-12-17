@@ -41,8 +41,8 @@ export function rebuildTarget(buildEnv: string): RebuildTarget {
     channel: stable ? "stable" : "preview",
     isDefault: !buildEnv,
     sentence: stable
-      ? "This rebuild is for Stable (buildEnv production), the build a store submission or a Stable release takes; buildEnv staging, the default, makes a Preview build."
-      : `This rebuild is for Preview (buildEnv staging${buildEnv ? "" : ", the default"}); a store submission or a Stable release takes a Stable build, which buildEnv production makes, the same choice as the console's Rebuild for Stable.`,
+      ? "This rebuild makes a release build (buildEnv production), the build a store submission or a release to the Everyone channel (stable) takes; buildEnv staging, the default, makes a test build."
+      : `This rebuild makes a test build (buildEnv staging${buildEnv ? "" : ", the default"}) for the Testers channel (preview); a store submission or a release to the Everyone channel (stable) takes a release build, which buildEnv production makes, the same choice the console offers on a rebuild.`,
   };
 }
 
@@ -97,7 +97,7 @@ function refusalHint(code: string, retryAfterSeconds?: number, body?: unknown, b
   if (UNAVAILABLE.has(code)) return `The platform could not confirm this build is within the workspace's allowance, so it refused instead of guessing.${wait || " Try again shortly."}`;
 
   if (code === "BUILD_ENV_SERVED") {
-    return "This commit is what a Stable channel serves, and a Preview rebuild would change the environment recorded for the build that channel points at. Rebuild another commit for Preview, or release a new build to that channel first.";
+    return "A channel that takes release builds (production), such as the Everyone channel (stable), serves this commit, so a test build (staging) of it would change the environment recorded for the build that channel points at. Make the test build from another commit, or release a new build to that channel first.";
   }
 
   if (code === "REBUILD_FORCE_NEEDS_A_PERSON") return "Replacing artifacts a live channel serves is a person's decision: ask a person on the project to replace them from the console, where releasing this commit offers Replace and rebuild.";

@@ -12,7 +12,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { pageShaShortened, publishLinkFields } from "../lib/publish-link";
+import { pageLine, pageShaShortened, publishLinkFields } from "../lib/publish-link";
 import { handler } from "../tools/publish";
 
 const FULL = "F25F2B53548B6510836DE8FA675094F92E33F5FB";
@@ -114,5 +114,13 @@ describe("extension_publish names the build the way the page does and says wheth
 
     expect(said).toContain("makes one channel public with Make public in that channel's menu on the console Releases page");
     expect(said).not.toMatch(/once it ships|ships later/);
+  });
+
+  it("names the Stable and Preview channels by their display names beside the slug in the tester line", () => {
+    const channel = (slug: string) => ({ kind: "channel" as const, url: "https://x.test/c", id: null, expiresAt: null, pointsAt: `latest in ${slug}`, audience: "anyone", scope: null });
+
+    expect(pageLine(channel("stable"), "Leon", null)).toBe("Here is Leon to try: https://x.test/c. It always opens the newest build on the Everyone channel (stable).");
+    expect(pageLine(channel("preview"), "Leon", null)).toContain("the newest build on the Testers channel (preview).");
+    expect(pageLine(channel("beta"), "Leon", null)).toContain("the newest build on the beta channel.");
   });
 });
