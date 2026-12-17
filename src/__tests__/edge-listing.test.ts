@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { edgeListingUrlOf, repairEdgeStoreUrl } from "../lib/edge-listing";
 import { historyEntry, storeConfigView } from "../lib/platform-store-records";
+import { versionNotHigherRecord } from "./fixtures/platform-answers";
 
 const CRX = "beinobilkpkoinfeiljeplnjollkgmbp";
 const LISTING = `https://microsoftedge.microsoft.com/addons/detail/${CRX}`;
@@ -52,5 +53,13 @@ describe("Edge listing links", () => {
     expect(historyEntry({ ...row, uploadSigned: true, uploadSignedSentence: sentence })).toMatchObject({ uploadSigned: true, uploadSignedSentence: sentence });
     expect(historyEntry({ ...row, uploadSigned: false, uploadSignedSentence: sentence })).toEqual({ ...row, uploadSigned: false });
     expect(historyEntry({ ...row, uploadSigned: "a-key", uploadSignedSentence: sentence })).toEqual(row);
+  });
+
+  it("a failed submission a store refused as not higher keeps the platform's refusal facts, and only a failed one", () => {
+    const refusal = { code: "VERSION_NOT_HIGHER", store: "chrome", liveVersion: "1.4.0", triedVersion: "1.3.0" };
+
+    expect(historyEntry(versionNotHigherRecord())).toMatchObject({ id: "sub_9c1e", status: "failed", refusal });
+    expect(historyEntry(versionNotHigherRecord({ status: "published" })).refusal).toBeUndefined();
+    expect(historyEntry(versionNotHigherRecord({ refusal: { code: "SOMETHING_ELSE", store: "chrome" } })).refusal).toBeUndefined();
   });
 });

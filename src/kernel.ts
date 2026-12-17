@@ -155,6 +155,8 @@ export { APPROVALS_REQUEST_TOOL, REQUESTABLE_ACTS, hostToolOf, requestedArgs, ru
 export { schema as approvalsRequestSchema } from "./tools/approvals-request";
 export { ACT_ACTIONS, BUILDS_ACT_TOOL, BUILDS_READ_TOOL, READ_ACTIONS, movedActHint } from "./lib/builds-split";
 export { namedRefusalOf, storeRunNeverStarted } from "./lib/named-refusal";
+export { VERSION_NOT_HIGHER, raiseVersionStep, versionNotHigherAnswer, versionNotHigherHint, versionNotHigherOf } from "./lib/version-not-higher";
+export type { VersionNotHigher } from "./lib/version-not-higher";
 export { localListingOf } from "./lib/store-listing-local";
 export type { ListingFacts, LocalListing, LocalListingRead } from "./lib/store-listing-local";
 export { heldRelease } from "./lib/submit-dry-run";

@@ -240,6 +240,18 @@ describe("extension_release_read include audience answers the platform's reconci
     expect(out.hint).not.toContain('buildSha: "abc1234", browsers: ["safari"]');
   });
 
+  it("names the version to raise to and the cut that raises it when a store's live version is above the newest release build", async () => {
+    const above = (live: string) => ({ kind: "store", id: "chrome", connected: true, live: { version: live }, inReview: null, candidate: AUDIENCE_NEWEST, nextStep: "raise-version" });
+
+    serveAudience(() => new Response(JSON.stringify(audienceAnswer({ destinations: [above("1.5.2")] })), { status: 200 }));
+
+    expect((await read()).hint).toBe('Newest release build: 1.4.0 (#42, abc1234). The Chrome Web Store already has 1.5.2. Raise the version to 1.5.3, then build again. extension_release_promote {action: "cut", version: "1.5.3"} raises it.');
+
+    serveAudience(() => new Response(JSON.stringify(audienceAnswer({ destinations: [above("1.5.2-beta")] })), { status: 200 }));
+
+    expect((await read()).hint).toBe('Newest release build: 1.4.0 (#42, abc1234). The Chrome Web Store already has 1.5.2-beta. Raise the version above 1.5.2-beta, then build again. extension_release_promote {action: "cut", version: "<a version above 1.5.2-beta>"} raises it.');
+  });
+
   it("asks for a release build first when only test builds exist, since newest counts release builds alone", async () => {
     const testOnly = audienceAnswer({
       newest: null,

@@ -9,8 +9,10 @@
 import { repairEdgeStoreUrl } from "./edge-listing";
 import { loginMissing, openProjectApi, projectApiGet } from "./project-api";
 import { storeReviewOfRow } from "./review-beside-submission";
+import { versionNotHigherOf } from "./version-not-higher";
 
 import type { StoreReview } from "./review-beside-submission";
+import type { VersionNotHigher } from "./version-not-higher";
 
 const HISTORY_PER_STORE = 5;
 
@@ -52,6 +54,7 @@ export interface StoreHistoryEntry {
   amoChannel?: "listed" | "unlisted";
   uploadSigned?: boolean;
   uploadSignedSentence?: string;
+  refusal?: VersionNotHigher;
 }
 
 export type PlatformStoreRecords =
@@ -164,6 +167,10 @@ export function historyEntry(raw: Row): StoreHistoryEntry {
   if (statusReadAt) entry.statusReadAt = statusReadAt;
   if (statusWord) entry.statusWord = statusWord;
   if (amoChannel) entry.amoChannel = amoChannel;
+
+  const refusal = entry.status?.toLowerCase() === "failed" ? versionNotHigherOf(raw.refusal) : null;
+
+  if (refusal) entry.refusal = refusal;
 
   if (typeof raw.uploadSigned === "boolean") {
     const sentence = raw.uploadSigned ? str(raw.uploadSignedSentence) : "";

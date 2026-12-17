@@ -193,6 +193,34 @@ export function channelServedRefusal(overrides: Body = {}): Body {
   };
 }
 
+export function versionNotHigherRefusal(overrides: Body = {}): Body {
+  return {
+    ok: false,
+    code: "VERSION_NOT_HIGHER",
+    store: "chrome",
+    liveVersion: "1.4.0",
+    triedVersion: "1.3.0",
+    message: "The Chrome Web Store already has 1.4.0, so nothing was sent. Raise the version to 1.4.1, then build again.",
+    refusedBeforeApproval: true,
+    ...overrides,
+  };
+}
+
+export function versionNotHigherRecord(overrides: Body = {}): Body {
+  return {
+    id: "sub_9c1e",
+    store: "chrome",
+    status: "failed",
+    version: "1.3.0",
+    buildId: "def5678",
+    submittedAt: "2026-12-17T18:00:00.000Z",
+    failureReason: "PKG_INVALID_VERSION_NUMBER: The package must have a larger version in file manifest.json than the published package 1.4.0.",
+    refusal: { code: "VERSION_NOT_HIGHER", store: "chrome", liveVersion: "1.4.0", triedVersion: "1.3.0" },
+    storeUrl: null,
+    ...overrides,
+  };
+}
+
 export const PLATFORM_WRITERS = {
   workspaceFullAtApprovalAnswer: "www src/app/api/cli/device/token/route.ts with workspaceFullRefusal of src/app/api/clone/core/project-cap.ts since 3dc41f216, the 403 a poll reads after the device page refused a full workspace",
   workspacePlanAnswer: "www src/app/api/workspaces/[workspaceSlug]/plan/plan-report.ts, the WorkspacePlanReport a project token of the workspace reads; the counts here are a full Free workspace",
@@ -204,6 +232,8 @@ export const PLATFORM_WRITERS = {
   publishChannelAnswer: "www src/app/api/cli/publish/route.ts with body channel on a private project: a channel:<name> share, link.kind channel, link.serves the channel's builds from exposure.json",
   approvalMintAnswer: "www src/app/api/cli/approvals/route.ts POST since e6ef89507c, 201 mint or 200 standing: description holds only the facts the heading does not state, actLine the heading",
   channelServedRefusal: "www src/app/api/projects/[projectId]/releases/releases-route.preconditions.ts since ac04f338fd, the 409 the approvals mint answers with refusedBeforeApproval when the channel and every promoted browser already hold the build; /api/cli/release/promote answers the same body without refusedBeforeApproval",
+  versionNotHigherRefusal: "www src/app/api/cli/stores/submit/route.ts since 90e55c2c6d, the 409 versionNotHigherRefusal of src/services/stores/version-not-higher.ts answers before any approval is asked for or spent, when a store holds the version or a higher one",
+  versionNotHigherRecord: "www src/app/api/projects/[projectId]/stores/[store]/submissions/helpers.ts mergeStoreSubmissionSources since 90e55c2c6d, a failed record whose store answer versionNotHigherOfAnswer reads as not higher carries refusal; /api/cli/stores/submissions carries the same refusal",
   approvalRecord: "www src/app/api/cli/approvals/[approvalId]/route.ts, the record a verify reads, actLine since 8ced27ba6e and no description",
 } as const;
 

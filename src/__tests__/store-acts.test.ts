@@ -5,7 +5,9 @@ import { VERSION_ACTION, versionScopeFor } from "../lib/approval-lines";
 import { runAsAct } from "../lib/approvals-request";
 import { openShipApi, runShipAct, shipRefusalHint } from "../lib/ship-act";
 import { TOOL_POLICY } from "../lib/tool-policy";
+import { versionNotHigherAnswer } from "../lib/version-not-higher";
 import { handler as status } from "../tools/release-status";
+import { versionNotHigherRefusal } from "./fixtures/platform-answers";
 import { API, PROJECT_ROUTE, useProjectRoutes } from "./fixtures/project-routes";
 
 const SUBMISSION = "sub_7f3a";
@@ -154,5 +156,21 @@ describe("extension_submit withdraws a submission, raises a staged rollout and c
 
     expect(queued).toContain("the queued upload had nowhere to run");
     expect(queued).toContain("the approval went back");
+  });
+
+  it("a submit the platform refuses as not higher than the store's version says no approval was spent, both versions and the cut that raises it", () => {
+    const out = JSON.parse(versionNotHigherAnswer(versionNotHigherRefusal(), { value: { browsers: ["chrome"], buildSha: "def5678" } }) ?? "{}");
+
+    expect(out).toMatchObject({
+      ok: false,
+      command: "extension_submit",
+      status: "version-not-higher",
+      value: { browsers: ["chrome"], buildSha: "def5678", store: "chrome", liveVersion: "1.4.0", triedVersion: "1.3.0", refusedBeforeApproval: true, approvalSpent: false },
+      error: { code: "E_PLATFORM", name: "VersionNotHigher", platformCode: "VERSION_NOT_HIGHER" },
+    });
+
+    expect(out.hint).toBe('No approval was asked for or spent, and nothing was sent; this build carries 1.3.0. The Chrome Web Store already has 1.4.0. Raise the version to 1.4.1, then build again. extension_release_promote {action: "cut", version: "1.4.1"} raises it.');
+
+    expect(versionNotHigherAnswer({ code: "CHANNEL_ALREADY_SERVES_BUILD", store: "chrome" })).toBeNull();
   });
 });

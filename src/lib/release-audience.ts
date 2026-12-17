@@ -12,6 +12,7 @@ import { channelPhrase } from "./publish-link";
 import { resolveProjectRef } from "./registry";
 import { isRow, text } from "./row";
 import { storeNames } from "./store-connection";
+import { raiseVersionStep } from "./version-not-higher";
 
 const COMMAND = "extension_release_read";
 const UNREADABLE_CODE = "AUDIENCE_UNREADABLE";
@@ -76,6 +77,8 @@ function storeStep(row: Row, newest: unknown): string {
 
     return `${store} is reviewing ${text(review.version) || "a submission"}${phase ? ` (${phase})` : ""}; read it later with extension_submission_read {action: "status", browsers: ["${id}"]}.`;
   }
+
+  if (step === "raise-version") return raiseVersionStep(id, isRow(row.live) ? text(row.live.version) || null : null, isRow(row.candidate) ? text(row.candidate.version) || null : null);
 
   const candidate = isRow(row.candidate) ? row.candidate : null;
 
