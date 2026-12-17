@@ -289,6 +289,18 @@ describe("extension_project_create with projects: refusals before a device code 
     expect(h.to("/api/cli/device/code")[0]?.body.projects).toHaveLength(10);
   });
 
+  it("2037: names every listed project's source at the start, one entry per project", async () => {
+    const h = harness({});
+    const listed = entries(3);
+
+    await run({ projects: listed });
+
+    const sources = h.to("/api/cli/device/code")[0]?.body.sources as Record<string, { repo?: string }>;
+
+    expect(Object.keys(sources)).toHaveLength(3);
+    expect(Object.values(sources).every((source) => typeof source.repo === "string" && source.repo.includes("/"))).toBe(true);
+  });
+
   it("takes the create cap from the platform, lower or higher than ten", async () => {
     const low = harness({ batchOnboarding: { createProjectsPerApproval: 3, loginProjectsPerApproval: 20 } });
     const refused = await run({ projects: entries(4) });
@@ -361,6 +373,7 @@ describe("extension_project_create with projects: refusals before a device code 
       clientName: "extension-mcp",
       intent: "create",
       lifetime: "day",
+      repo: "octo/alpha-src",
     });
   });
 
@@ -422,6 +435,7 @@ describe("extension_project_create with projects: one approval", () => {
       clientName: "extension-mcp",
       intent: "create",
       lifetime: "day",
+      sources: { alpha: { repo: "octo/alpha-src" }, beta: { repo: "octo/beta-src" }, gamma: { repo: "octo/gamma-src" } },
     });
 
     expect(h.to("/api/cli/device/token")[0]?.body).toEqual({

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { withRequestCredential } from "../lib/credential-scope";
 import { pollDeviceGrant, requestDeviceCode } from "../lib/device-flow";
+import { uploadSummaryOf } from "../lib/inline-source";
 
 function answer(body: unknown, status = 200): Response {
   return new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
@@ -185,5 +186,48 @@ describe("a device start made for a hosted caller names that caller", () => {
         requestDeviceCode({ apiBase: "https://www.extension.dev", path: "/api/cli/device/code", project: "acme/new", fetchImpl: redirecting }),
       ),
     ).rejects.toThrow(/never sent to a redirect/);
+  });
+});
+
+describe("requestDeviceCode names a create's source at the start (MCP ledger 2033)", () => {
+  it("sums a folder as www's uploadDigest does, leaving out the entries its archive reader skips", () => {
+    const summary = uploadSummaryOf([
+      { path: "manifest.json", data: Buffer.from("{}") },
+      { path: "a.txt", data: Buffer.from("a") },
+      { path: ".DS_Store", data: Buffer.from("x") },
+      { path: "__MACOSX/a", data: Buffer.from("y") },
+      { path: "_extension-dev/x", data: Buffer.from("z") },
+      { path: "t/_extension-dev/y", data: Buffer.from("w") },
+    ]);
+
+    expect(summary).toEqual({ digest: "d4c586491a7f2e4cc89b78d21c9b091980caee5525ad0c09b4de76e7fd7aca8f", files: 3, bytes: 4 });
+    expect(uploadSummaryOf([{ path: "packages/ext/manifest.json", data: Buffer.from(JSON.stringify({ name: "Member", version: "2.0.0" })) }, { path: "package.json", data: Buffer.from(JSON.stringify({ name: "root", version: "1.0.0" })) }], "packages/ext")).toMatchObject({ name: "Member", version: "2.0.0", root: "packages/ext" });
+  });
+
+  it("sends the template, the repository, a repository bound past the coverage lookup and an upload, each only when named", async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+
+    const fetchImpl = async (_input: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+
+      return answer({ device_code: "d", user_code: "U" });
+    };
+
+    const start = (named: { template?: string; repo?: string; boundRepo?: string; upload?: { digest: string; files: number; bytes: number } }) =>
+      requestDeviceCode({ apiBase: "http://localhost:3100", path: "/api/cli/device/code", project: "acme/widget", intent: "create", fetchImpl, ...named });
+
+    await start({ template: "javascript" });
+    await start({ repo: "acme/widget" });
+    await start({ boundRepo: "acme/widget" });
+    await start({ upload: { digest: "d".repeat(64), files: 1, bytes: 10 } });
+    await start({});
+
+    expect(bodies.map(({ template, repo, boundRepo, upload }) => ({ template, repo, boundRepo, upload }))).toEqual([
+      { template: "javascript", repo: undefined, boundRepo: undefined, upload: undefined },
+      { template: undefined, repo: "acme/widget", boundRepo: undefined, upload: undefined },
+      { template: undefined, repo: undefined, boundRepo: "acme/widget", upload: undefined },
+      { template: undefined, repo: undefined, boundRepo: undefined, upload: { digest: "d".repeat(64), files: 1, bytes: 10 } },
+      { template: undefined, repo: undefined, boundRepo: undefined, upload: undefined },
+    ]);
   });
 });

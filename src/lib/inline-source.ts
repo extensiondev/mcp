@@ -30,7 +30,55 @@ export interface PlanGrant {
   values: string[];
 }
 
-export type InlineSource = { ok: true; zip: Buffer; bytes: number; files: number; plan: SourcePlan | null } | { ok: false; message: string };
+export type InlineSource = { ok: true; zip: Buffer; bytes: number; files: number; plan: SourcePlan | null; contents: Array<{ path: string; data: Buffer }> } | { ok: false; message: string };
+
+export interface UploadSummary {
+  digest: string;
+  files: number;
+  bytes: number;
+  name?: string;
+  version?: string;
+  root?: string;
+}
+
+const UPLOAD_SKIPPED_ENTRIES = new Set([".DS_Store", "Thumbs.db"]);
+
+const PRINTABLE = /^[\x20-\x7e]{1,100}$/;
+
+/* @invariant A FOLDER THE PAGE CANNOT LIST IS BOUND TO ITS BYTES (ledger
+ * 2033). The digest is the sha256 of every path and the sha256 of its bytes,
+ * sorted by path, with the entries every reader skips and the top
+ * `_extension-dev/` folder left out, the
+ * same digest www's uploadDigest computes over the archive these files zip
+ * to; a shared vector pins both sides. The start sends it with the file
+ * count, the size and the manifest's name and version for the page to print,
+ * the grant signs it, and both doors refuse an archive that hashes to
+ * anything else.
+ */
+export function uploadSummaryOf(contents: ReadonlyArray<{ path: string; data: Buffer }>, root = ""): UploadSummary {
+  const files = contents
+    .filter((file) => !file.path.endsWith("/") && !file.path.startsWith("__MACOSX/") && !file.path.startsWith("_extension-dev/") && !UPLOAD_SKIPPED_ENTRIES.has(file.path.split("/").pop() ?? ""))
+    .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+  const hash = createHash("sha256");
+
+  for (const file of files) hash.update(`${file.path}\u0000${createHash("sha256").update(file.data).digest("hex")}\n`);
+
+  const base = root ? `${root}/` : "";
+  const named = ["manifest.json", "src/manifest.json", "package.json"].map((path) => files.find((file) => file.path === `${base}${path}`)).find(Boolean);
+  let manifest: Record<string, unknown> = {};
+
+  try {
+    const parsed: unknown = named ? JSON.parse(named.data.toString("utf8")) : {};
+    manifest = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    manifest = {};
+  }
+
+  const name = typeof manifest.name === "string" && PRINTABLE.test(manifest.name) ? manifest.name : "";
+  const version = typeof manifest.version === "string" && PRINTABLE.test(manifest.version) ? manifest.version : "";
+
+  return { digest: hash.digest("hex"), files: files.length, bytes: files.reduce((sum, file) => sum + file.data.length, 0), ...(name ? { name } : {}), ...(version ? { version } : {}), ...(root ? { root } : {}) };
+}
 
 const PLAN_PATHS = 20;
 
@@ -388,5 +436,5 @@ export function inlineSourceArchive(input: unknown): InlineSource {
     return { ok: false, message: `files zips to ${zip.length} bytes, over the ${SOURCE_ARCHIVE_MAX_BYTES} byte limit of an uploaded source.` };
   }
 
-  return { ok: true, zip, bytes: zip.length, files: packed.length, plan: sourcePlanOf(packed) };
+  return { ok: true, zip, bytes: zip.length, files: packed.length, plan: sourcePlanOf(packed), contents: packed };
 }

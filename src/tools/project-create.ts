@@ -39,7 +39,7 @@ import {
   type SourceUploadOutcome,
 } from "../lib/project-source-upload";
 import { formatBytes } from "../lib/format-bytes";
-import { inlineSourceArchive, type SourcePlan } from "../lib/inline-source";
+import { inlineSourceArchive, sourcePlanOf, uploadSummaryOf, type SourcePlan } from "../lib/inline-source";
 import { PROJECT_LIMIT_CODE, projectLimitCounts, projectLimitRefusal, type ProjectRoom } from "../lib/project-room";
 import { SOURCE_SKIPPED_EXTENSIONS, SOURCE_SKIPPED_FOLDERS } from "../lib/source-archive-words";
 import { consoleBase, consoleProjectUrl } from "../lib/registry";
@@ -280,7 +280,7 @@ function reseedClosed(message: string, api: string, project: string): string {
 type CreateSource =
   | { kind: "template"; template: string }
   | { kind: "github"; repo: string }
-  | { kind: "upload"; root: string; rootDirectory: string; defaulted: boolean; zip: Buffer; bytes: number; files: number; leftOut: { secrets: string[] }; generated?: GeneratedManifest; inline?: boolean; plan?: SourcePlan };
+  | { kind: "upload"; root: string; rootDirectory: string; defaulted: boolean; zip: Buffer; bytes: number; files: number; leftOut: { secrets: string[] }; generated?: GeneratedManifest; inline?: boolean; plan?: SourcePlan; contents?: Array<{ path: string; data: Buffer }> };
 
 const TEMPLATE_SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
@@ -436,7 +436,7 @@ function prepareUpload(root: string, defaulted: boolean, local: ProjectCreateLoc
     };
   }
 
-  return { ok: true, source: { kind: "upload", root, rootDirectory: read.rootDirectory, defaulted, zip: archive.zip, bytes: archive.bytes, files: archive.files, leftOut: archive.leftOut, ...(read.generated ? { generated: read.generated } : {}) } };
+  return { ok: true, source: { kind: "upload", root, rootDirectory: read.rootDirectory, defaulted, zip: archive.zip, bytes: archive.bytes, files: archive.files, leftOut: archive.leftOut, ...(read.generated ? { generated: read.generated } : {}), ...(archive.contents ? { contents: archive.contents } : {}) } };
 }
 
 /* @invariant THE CODE'S DEADLINE IS PART OF THE ASK. The device code lives
@@ -739,7 +739,7 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
   if (ref.ref && !repo) return fail("RefWithUpload", `${REF_WITH_UPLOAD}.`, "bad-request", "E_BAD_REQUEST");
 
   let source: CreateSource | null = inline?.ok
-    ? { kind: "upload", root: "", rootDirectory: "", defaulted: false, zip: inline.zip, bytes: inline.bytes, files: inline.files, leftOut: { secrets: [] }, inline: true, ...(inline.plan ? { plan: inline.plan } : {}) }
+    ? { kind: "upload", root: "", rootDirectory: "", defaulted: false, zip: inline.zip, bytes: inline.bytes, files: inline.files, leftOut: { secrets: [] }, inline: true, contents: inline.contents, ...(inline.plan ? { plan: inline.plan } : {}) }
     : template ? { kind: "template", template } : repo ? { kind: "github", repo } : null;
 
   if (!source) {
@@ -761,6 +761,19 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
   if (source?.kind === "upload" && !source.inline && !resumeDeviceCode && !newWorkspace) {
     const replaced = await replaceWithStoredLogin({ apiBase, project, args, source, callStartedAt }, local);
     if (replaced !== null) return replaced;
+  }
+
+  /* @invariant A FOLDER UPLOAD NAMES ITS FILES AT THE START WHEN THE PAGE
+   * CAN PRINT THEM (MCP ledger 2033). A folder of an extension's own files,
+   * built from its root as it is, goes to the start as the same files plan
+   * an inline create sends, so the grant signs their digest; a folder the
+   * page cannot print (a workspace member, a generated manifest, a framework
+   * project, or one with build settings) names its source as an upload.
+   */
+  if (source?.kind === "upload" && !source.inline && source.contents && !source.rootDirectory && !source.generated && !newWorkspace && !buildSettingsAsked(args)) {
+    const plan = sourcePlanOf(source.contents);
+
+    if (plan) source = { ...source, plan };
   }
 
   const held = await local.heldCreateGrant(apiBase, resumeDeviceCode, project);
@@ -820,6 +833,9 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
         ...(newWorkspace ? { workspace: project.split("/")[0], ...(workspaceName ? { workspaceName } : {}) } : {}),
         intent: newWorkspace ? "create-workspace-and-project" : "create",
         lifetime: CREATE_LOGIN_LIFETIME,
+        ...(repo ? (installationId ? { boundRepo: repo } : { repo }) : {}),
+        ...(source?.kind === "template" ? { template: source.template } : {}),
+        ...(source?.kind === "upload" && (newWorkspace || !source.plan) && source.contents ? { upload: uploadSummaryOf(source.contents, source.rootDirectory) } : {}),
         ...(newWorkspace ? {} : createPlanOf(source, args.shareLink === true)),
       });
     } catch (err: any) {
