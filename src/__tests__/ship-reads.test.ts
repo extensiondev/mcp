@@ -8,7 +8,7 @@ describe("extension_release_read reads the latest release runs, the Chrome rollo
   const platform = useProjectRoutes("extdev-ship-reads-");
 
   it("offers runs, rollout and cut as sections", () => {
-    expect(schema.inputSchema.properties.include.items.enum).toEqual(["releases", "stores", "history", "runs", "rollout", "cut", "listing"]);
+    expect(schema.inputSchema.properties.include.items.enum).toEqual(["releases", "stores", "history", "runs", "rollout", "cut", "listing", "audience"]);
   });
 });
 
