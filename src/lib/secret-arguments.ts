@@ -9,7 +9,7 @@
 import { CONNECT_STORE_NAMES, type ConnectStore } from "./connect-stores";
 import { envelope } from "./envelope";
 
-export type SecretKind = "private-key" | "amo-jwt-issuer" | "amo-jwt-secret" | "google-client-secret" | "google-token" | "named-secret";
+export type SecretKind = "private-key" | "amo-jwt-issuer" | "amo-jwt-secret" | "google-client-secret" | "google-token" | "azure-client-secret" | "named-secret";
 
 interface Shape {
   kind: SecretKind;
@@ -22,6 +22,7 @@ const SHAPES: Shape[] = [
   { kind: "amo-jwt-issuer", store: "firefox", test: /\buser:\d+:\d+\b/ },
   { kind: "google-client-secret", store: "chrome", test: /\bGOCSPX-[A-Za-z0-9_-]{10,}/ },
   { kind: "google-token", store: "chrome", test: /\bya29\.[A-Za-z0-9_-]{20,}|\b1\/\/0[A-Za-z0-9_-]{20,}/ },
+  { kind: "azure-client-secret", store: "edge", test: /[A-Za-z0-9_~.]{3}\dQ~[A-Za-z0-9_~.-]{31,34}/ },
 ];
 
 const SECRET_KEY_NAME = /^(?:jwt_?secret|api_?secret|client_?secret|api_?key|private_?key|refresh_?token|access_?token|password|secret|asc_?key_?p8|p8)$/i;
@@ -29,6 +30,20 @@ const SECRET_KEY_NAME = /^(?:jwt_?secret|api_?secret|client_?secret|api_?key|pri
 const HEX_SECRET = /^[0-9a-f]{64}$/i;
 
 const OWN_REFUSAL = new Set(["storeSettings"]);
+
+const STORE_TOOLS = new Set([
+  "extension_submit",
+  "extension_submit_check",
+  "extension_submission_read",
+  "extension_approvals_request",
+  "extension_publish",
+  "extension_release_promote",
+  "extension_workspace_configure",
+]);
+
+function refusesNamed(tool: string): boolean {
+  return STORE_TOOLS.has(tool);
+}
 
 const MAX_DEPTH = 6;
 
@@ -61,7 +76,12 @@ function walk(value: unknown, path: string, depth: number, hits: SecretHit[], he
     const at = path ? `${path}.${key}` : key;
 
     if (names && SECRET_KEY_NAME.test(key) && typeof item === "string" && item.trim()) {
-      hits.push({ path: at, kind: "named-secret", store: null });
+      const shape = SHAPES.find((candidate) => candidate.test.test(item));
+
+      if (shape) hits.push({ path: at, kind: shape.kind, store: shape.store });
+      else if (HEX_SECRET.test(item.trim())) hits.push({ path: at, kind: "amo-jwt-secret", store: "firefox" });
+      else hits.push({ path: at, kind: "named-secret", store: null });
+
       continue;
     }
 
@@ -82,9 +102,23 @@ export function findSecretArguments(args: Record<string, unknown>): SecretHit[] 
   return hits;
 }
 
+/* @invariant ONLY STORE KEY MATERIAL IS REFUSED, AND ONLY IT IS CALLED A
+ * STORE KEY. A value refuses the call when its shape is a store credential:
+ * a private key block (Apple), an AMO JWT issuer and its secret (a lone
+ * 64-hex value under a secret's name too), a Google client secret or token
+ * (Chrome Web Store), an Azure client secret (Edge). A field merely named
+ * like a secret (apiKey, clientSecret, password) is refused only on a store
+ * tool, where it can be a store key with no shape of its own; on any other
+ * tool it is the extension's own setting as often as not, so it is passed
+ * on with a warning that asks for a rotation only if it is a store or live
+ * key, never a refusal that calls it one. Until 2026-12-16
+ * extension_storage_write refused apiKey "sk-test-stub", seeded into a test
+ * browser's storage.local, as store key material and asked the person to
+ * rotate it in the store (ledger 2030).
+ */
 export function secretArgumentRefusal(tool: string, args: Record<string, unknown>): string | null {
   const hits = findSecretArguments(args);
-  if (!hits.length) return null;
+  if (!hits.some((hit) => hit.kind !== "named-secret" || refusesNamed(tool))) return null;
 
   const store = hits.find((hit) => hit.store)?.store ?? null;
   const paths = [...new Set(hits.map((hit) => hit.path))];
@@ -113,4 +147,13 @@ export function secretArgumentRefusal(tool: string, args: Record<string, unknown
     },
     hint: say,
   });
+}
+
+export function secretArgumentWarning(tool: string, args: Record<string, unknown>): string | undefined {
+  const hits = findSecretArguments(args);
+  if (!hits.length || refusesNamed(tool) || hits.some((hit) => hit.kind !== "named-secret")) return undefined;
+
+  const paths = [...new Set(hits.map((hit) => `"${hit.path}"`))].join(", ");
+
+  return `${paths} is named like a secret and was passed on as given. If this is a store key or a live key, rotate it; store keys belong on the connect page.`;
 }
