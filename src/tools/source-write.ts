@@ -135,13 +135,21 @@ export async function handler(args: SourceWriteArgs): Promise<string> {
   const bytes = Buffer.byteLength(JSON.stringify(body));
 
   if (bytes > SOURCE_WRITE_MAX_BYTES) {
+    const largest = change.files
+      .map((file) => ({ path: file.path, bytes: Buffer.byteLength(file.content) }))
+      .sort((a, b) => b.bytes - a.bytes || a.path.localeCompare(b.path, "en"))
+      .slice(0, 5);
+
     return envelope({
       ok: false,
       command: SOURCE_WRITE_COMMAND,
       status: "source-too-large",
-      value: { project, bytes, limitBytes: SOURCE_WRITE_MAX_BYTES },
-      error: { code: "E_BAD_REQUEST", message: `The stored source after this write is ${bytes} bytes as sent, binary files as base64, over the 4 MB (${SOURCE_WRITE_MAX_BYTES} bytes) a write carries. Nothing was written.` },
-      hint: "Re-seed a larger project from its folder with extension_project_create and projectPath, which uploads it zipped.",
+      value: { project, bytes, limitBytes: SOURCE_WRITE_MAX_BYTES, largest },
+      error: {
+        code: "E_BAD_REQUEST",
+        message: `This write sends ${bytes} bytes, binary files as base64, over the 4 MB (${SOURCE_WRITE_MAX_BYTES} bytes) one write carries. Each write sends the whole stored tree, unchanged files included, in one request, and extension.dev takes no write in parts under one approval, so splitting the change into smaller writes does not get under it. Nothing was written and no approval was asked for.`,
+      },
+      hint: `Biggest files as sent: ${largest.map((file) => `${file.path} ${file.bytes} bytes`).join(", ")}. The tree has to shrink by ${bytes - SOURCE_WRITE_MAX_BYTES} bytes: remove or shrink those files, or re-seed the project from its folder with extension_project_create {projectPath}, which uploads it zipped (4 MB zipped at most) and starts one build.`,
     });
   }
 
