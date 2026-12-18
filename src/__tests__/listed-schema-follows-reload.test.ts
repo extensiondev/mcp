@@ -23,8 +23,8 @@ const REBUILT = "2026-10-30T16:25:11.000Z";
 const REBUILT_AGAIN = "2026-10-30T17:08:44.000Z";
 
 const REBUILT_SUBMIT = {
-  name: "extension_submit",
-  description: "rebuilt extension_submit",
+  name: "extension_send_to_store",
+  description: "rebuilt extension_send_to_store",
   inputSchema: { type: "object", properties: { action: { type: "string", enum: ["submit", "release"] }, buildNumber: { type: "integer" } } },
 };
 
@@ -102,8 +102,8 @@ describe.each(ERAS)("the tool schema a $era client lists is the one the answerin
     writeBuild(file, fixtureBuild(true), BUILT);
     const { changed, listed, call } = await connect(file, era);
 
-    const loadedSubmit = await listed("extension_submit");
-    expect((loadedSubmit?.inputSchema.properties as Record<string, { enum?: string[] }>).action.enum).toEqual(SUBMIT_ACTIONS.filter((action) => action !== "preflight" && action !== "status"));
+    const loadedSubmit = await listed("extension_send_to_store");
+    expect((loadedSubmit?.inputSchema.properties as Record<string, { enum?: string[] }>).action.enum).toEqual(SUBMIT_ACTIONS.filter((action) => !["preflight", "status", "cancel"].includes(action)));
 
     writeBuild(file, fixtureBuild(true), REBUILT);
 
@@ -121,7 +121,7 @@ describe.each(ERAS)("the tool schema a $era client lists is the one the answerin
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(changed).toEqual(["tools/list_changed"]);
 
-    const rebuiltSubmit = await listed("extension_submit");
+    const rebuiltSubmit = await listed("extension_send_to_store");
     expect(rebuiltSubmit?.description).toBe(REBUILT_SUBMIT.description);
     expect(rebuiltSubmit?.inputSchema).toEqual(REBUILT_SUBMIT.inputSchema);
     expect((await listed("extension_dev"))?.description).toBe(REBUILT_DEV.description);
@@ -149,7 +149,7 @@ describe.each(ERAS)("the tool schema a $era client lists is the one the answerin
     const { changed, listed, call } = await connect(file, era);
     writeBuild(file, fixtureBuild(true), REBUILT);
 
-    expect((await listed("extension_submit"))?.description).toBe(REBUILT_SUBMIT.description);
+    expect((await listed("extension_send_to_store"))?.description).toBe(REBUILT_SUBMIT.description);
 
     const out = await call();
     expect(out.value.server).toBeUndefined();
@@ -167,7 +167,7 @@ describe.each(ERAS)("the tool schema a $era client lists is the one the answerin
     const { listed, listedNames } = await connect(file, era);
     writeBuild(file, fixtureBuild(true, false), REBUILT);
 
-    expect((await listed("extension_submit"))?.description).toBe(REBUILT_SUBMIT.description);
+    expect((await listed("extension_send_to_store"))?.description).toBe(REBUILT_SUBMIT.description);
     expect((await listed("extension_dev"))?.description).toBe(describedForListed(tools.find((tool) => tool.schema.name === "extension_dev")!.schema.description, OPTIONS));
     expect(await listedNames()).not.toContain(ADDED_TOOL.name);
   });
@@ -180,7 +180,7 @@ describe.each(ERAS)("the tool schema a $era client lists is the one the answerin
     const { listed } = await connect(file, era);
     writeBuild(file, fixtureBuild(false), REBUILT);
 
-    expect((await listed("extension_submit"))?.description).toBe(tools.find((tool) => tool.schema.name === "extension_submit")?.schema.description);
+    expect((await listed("extension_send_to_store"))?.description).toBe(tools.find((tool) => tool.schema.name === "extension_send_to_store")?.schema.description);
   });
 
   it(listChanged === "unsolicited" ? "sends a list change unsolicited, and has no listen stream to open" : "sends no list change until the client opens a subscriptions/listen stream, and the next rebuild's change on that stream", async () => {
@@ -219,7 +219,7 @@ describe("a rebuilt build hands its own list to the process that loaded an older
   it("exports this build's own list for the process that loaded an older one", () => {
     adoptHandover({ options: OPTIONS, keptLogins: [] });
 
-    const submit = listRebuilt().find((tool) => tool.name === "extension_submit");
+    const submit = listRebuilt().find((tool) => tool.name === "extension_send_to_store");
     const props = submit?.inputSchema.properties as Record<string, { enum?: string[] }>;
 
     expect(props.action.enum).toContain("release");

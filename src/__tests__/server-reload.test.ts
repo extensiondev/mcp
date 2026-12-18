@@ -177,10 +177,10 @@ describe("a server that knows it was rebuilt reloads its platform code instead o
     expect(importer.mock.calls[0][0]).toBe(buildSpecifier(file, REBUILT, 1));
     expect(fetchSpy).toHaveBeenCalledTimes(fetchedBefore);
 
-    const second = await call("extension_release_read", { api: API });
+    const second = await call("extension_audience_read", { api: API });
 
     expect(second.out.value.answeredBy).toBe("build-two");
-    expect(second.out.value.args).toEqual({ api: API });
+    expect(second.out.value.args).toEqual({ api: API, include: ["audience"] });
     expect(second.out.warnings).toEqual([]);
     expect(importer).toHaveBeenCalledTimes(1);
 

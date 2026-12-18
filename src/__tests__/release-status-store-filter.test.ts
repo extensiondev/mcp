@@ -21,7 +21,7 @@ import { installPlatformKernelHooks } from "../lib/platform-kernel-hooks";
 import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
 import { readAudience } from "../lib/release-audience";
 import * as releaseStatus from "../tools/release-status";
-import { AUDIENCE_NEWEST, audienceAnswer } from "./fixtures/platform-answers";
+import { AUDIENCE_NEWEST, audienceAnswer, autoUpdatesAnswer } from "./fixtures/platform-answers";
 
 installPlatformKernelHooks();
 
@@ -56,7 +56,7 @@ async function call(args: Record<string, unknown>) {
     tools: [releaseStatus] as unknown as ToolModule[],
     options: { features: ["local", "platform"], noShip: false },
   });
-  const frame = await dispatch({ name: "extension_release_read", arguments: args });
+  const frame = await dispatch({ name: "extension_release_read", internal: true, arguments: args });
 
   return JSON.parse(frame.content[0]?.text ?? "{}");
 }
@@ -183,12 +183,12 @@ describe("extension_release_read waitSeconds waits for the store's verdict in on
   });
 });
 
-describe("extension_release_read include audience answers the platform's reconciled rows in one read", () => {
+describe("extension_audience_read answers the platform's reconciled rows in one read, with whether each updates automatically", () => {
   let tmp: string;
   let prevXdg: string | undefined;
   let asked: string[];
 
-  function serveAudience(answer: () => Response): void {
+  function serveAudience(answer: () => Response, updates: () => Response = () => new Response(JSON.stringify(autoUpdatesAnswer()), { status: 200 })): void {
     asked = [];
     vi.stubGlobal("fetch", async (input: unknown) => {
       const at = String(input);
@@ -196,6 +196,7 @@ describe("extension_release_read include audience answers the platform's reconci
 
       if (at.endsWith("/api/cli/whoami")) return new Response(JSON.stringify({ projectId: "prj_1", workspaceSlug: "cezaraugusto", projectSlug: "rebeccat" }), { status: 200 });
       if (at.endsWith("/api/projects/prj_1/audience")) return answer();
+      if (at.endsWith("/api/projects/prj_1/auto-updates")) return updates();
 
       return new Response("{}", { status: 404 });
     });
@@ -223,11 +224,14 @@ describe("extension_release_read include audience answers the platform's reconci
 
     const out = await read();
 
-    expect(out).toMatchObject({ ok: true, status: "read", value: { workspace: "cezaraugusto", project: "rebeccat", newest: AUDIENCE_NEWEST, destinations: audienceAnswer().destinations } });
-    expect(asked.filter((at) => at.includes("/api/projects/"))).toEqual(["https://www.extension.dev/api/projects/prj_1/audience"]);
-    expect(out.hint).toContain('To move the Everyone channel (stable) from release build 1.3.0 (#41, def5678) to release build 1.4.0 (#42, abc1234), call extension_release_promote {buildId: "abc1234", channel: "stable"}.');
-    expect(out.hint).toContain('To reach Firefox Add-ons, connect it first: extension_submit {action: "connect", store: "firefox"}.');
-    expect(out.hint).toContain('Edge Add-ons is reviewing 1.3.0 (in-review); read it later with extension_submission_read {action: "status", browsers: ["edge"]}.');
+    const updating = new Set(["channel:preview", "store:chrome"]);
+
+    expect(out).toMatchObject({ ok: true, status: "read", value: { workspace: "cezaraugusto", project: "rebeccat", newest: AUDIENCE_NEWEST, destinations: (audienceAnswer().destinations as Array<{ kind: string; id: string }>).map((row) => ({ ...row, autoUpdate: updating.has(`${row.kind}:${row.id}`) })) } });
+    expect(asked.filter((at) => at.includes("/api/projects/"))).toEqual(["https://www.extension.dev/api/projects/prj_1/audience", "https://www.extension.dev/api/projects/prj_1/auto-updates"]);
+    expect(out.hint).toContain('To move the Everyone channel (stable) from release build 1.3.0 (#41, def5678) to release build 1.4.0 (#42, abc1234), call extension_release {buildId: "abc1234", channel: "stable"}.');
+    expect(out.hint).toContain('To reach Firefox Add-ons, connect it first: extension_send_to_store {action: "connect", store: "firefox"}.');
+    expect(out.hint).toContain("Edge Add-ons is reviewing 1.3.0 (in-review); read it again later with extension_audience_read.");
+    expect(out.hint).not.toMatch(/extension_release_read|extension_release_promote|extension_submission_read/);
     expect(out.hint).not.toMatch(/Testers channel|Chrome Web Store/);
   });
 
@@ -236,7 +240,7 @@ describe("extension_release_read include audience answers the platform's reconci
 
     const out = await read();
 
-    expect(out.hint).toContain('To send release build 1.3.0 (#41, def5678) to the App Store (live: 1.2.0), call extension_submit {buildSha: "def5678", browsers: ["safari"]}; the newer release build 1.4.0 (#42, abc1234) did not build for it.');
+    expect(out.hint).toContain('To send release build 1.3.0 (#41, def5678) to the App Store (live: 1.2.0), call extension_send_to_store {buildSha: "def5678", browsers: ["safari"]}; the newer release build 1.4.0 (#42, abc1234) did not build for it.');
     expect(out.hint).not.toContain('buildSha: "abc1234", browsers: ["safari"]');
   });
 
@@ -245,11 +249,11 @@ describe("extension_release_read include audience answers the platform's reconci
 
     serveAudience(() => new Response(JSON.stringify(audienceAnswer({ destinations: [above("1.5.2")] })), { status: 200 }));
 
-    expect((await read()).hint).toBe('Newest release build: 1.4.0 (#42, abc1234). The Chrome Web Store already has 1.5.2. Raise the version to 1.5.3, then build again. extension_release_promote {action: "cut", version: "1.5.3"} raises it.');
+    expect((await read()).hint).toBe('Newest release build: 1.4.0 (#42, abc1234). The Chrome Web Store already has 1.5.2. Raise the version to 1.5.3, then build again. extension_release {raiseVersion: "1.5.3"} raises it.');
 
     serveAudience(() => new Response(JSON.stringify(audienceAnswer({ destinations: [above("1.5.2-beta")] })), { status: 200 }));
 
-    expect((await read()).hint).toBe('Newest release build: 1.4.0 (#42, abc1234). The Chrome Web Store already has 1.5.2-beta. Raise the version above 1.5.2-beta, then build again. extension_release_promote {action: "cut", version: "<a version above 1.5.2-beta>"} raises it.');
+    expect((await read()).hint).toBe('Newest release build: 1.4.0 (#42, abc1234). The Chrome Web Store already has 1.5.2-beta. Raise the version above 1.5.2-beta, then build again. extension_release {raiseVersion: "<a version above 1.5.2-beta>"} raises it.');
   });
 
   it("asks for a release build first when only test builds exist, since newest counts release builds alone", async () => {
@@ -292,7 +296,7 @@ describe("extension_release_read include audience answers the platform's reconci
     const out = await read();
 
     expect(out).toMatchObject({ ok: false, status: "unavailable", value: { retryAfterSeconds: 30 }, error: { code: "E_STATUS_UNAVAILABLE", platformCode: "AUDIENCE_UNREADABLE" } });
-    expect(out.hint).toContain('(Retry-After: 30). Read include ["audience"] again in 30s');
+    expect(out.hint).toContain("(Retry-After: 30). Call extension_audience_read again in 30s");
   });
 
   it("says the platform does not serve the read yet when the route is not deployed", async () => {
@@ -301,6 +305,16 @@ describe("extension_release_read include audience answers the platform's reconci
     const out = await read();
 
     expect(out).toMatchObject({ ok: false, status: "not-served", error: { code: "E_NOT_IMPLEMENTED" } });
-    expect(out.hint).toMatch(/^This platform does not serve the audience read yet;/);
+    expect(out.hint).toMatch(/^This platform does not serve the audience read yet,/);
+  });
+
+  it("answers the rows without autoUpdate, and says so, when the automatic update settings cannot be read", async () => {
+    serveAudience(() => new Response(JSON.stringify(audienceAnswer()), { status: 200 }), () => new Response(JSON.stringify({ message: "down" }), { status: 503 }));
+
+    const out = await read();
+
+    expect(out.ok).toBe(true);
+    expect(out.value.destinations).toEqual(audienceAnswer().destinations);
+    expect(out.warnings).toContain("Whether each destination updates automatically could not be read just now, so no row carries autoUpdate; read again to see it.");
   });
 });

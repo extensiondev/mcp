@@ -58,11 +58,11 @@ export function firstListingSay(args: { label: string; productId: string; slug: 
 }
 
 function firstSubmissionWait(store: string, slug: string): string {
-  return `extension_submit {action: "first-submission", store: "${store}", project: "${slug}", waitSeconds: 300}`;
+  return `extension_send_to_store {action: "first-submission", store: "${store}", project: "${slug}", waitSeconds: 300}`;
 }
 
 function safariNext(slug: string, productId: string): string {
-  const submit = `extension_approvals_request {act: "extension_submit", args: {action: "submit", project: "${slug}", browsers: ["safari"], buildSha: "<the build's sha>"}}`;
+  const submit = `extension_approvals_request {act: "extension_send_to_store", args: {action: "submit", project: "${slug}", browsers: ["safari"], buildSha: "<the build's sha>"}}`;
   const privacy = `Once the panel reaches Publish on App Privacy, ${firstSubmissionWait("safari", slug)} names the approval it opened, with the link to hand the owner; never approve it yourself. Only after App Privacy is published, ask the owner's approval of the first version with ${submit}.`;
 
   return productId
@@ -177,7 +177,7 @@ export async function guideFirstListing(result: string, args: Args, runtime: Gui
         : unspent
           ? [unspentSentence(unspent),
             `Tell the person value.sayToPerson. Then, without waiting for their word, call ${firstSubmissionWait("edge", slug)}: it waits while the platform reads Partner Center and answers done with the store's own word once the product is in review; while it answers waiting, call it again.`]
-          : [`Now call extension_approvals_request {act: "extension_submit", args: {action: "first-submission", store: "edge", project: "${slug}"}}, which asks the owner's approval of the Publish press and answers its approvalUrl; never approve it yourself and never press Publish for the person.`,
+          : [`Now call extension_approvals_request {act: "extension_send_to_store", args: {action: "first-submission", store: "edge", project: "${slug}"}}, which asks the owner's approval of the Publish press and answers its approvalUrl; never approve it yourself and never press Publish for the person.`,
       `Tell the person value.sayToPerson and give them the approvalUrl. Then, without waiting for their word, call ${firstSubmissionWait("edge", slug)}: it waits while the platform reads Partner Center and answers done with the store's own word once the product is in review; while it answers waiting, call it again.`]),
     ].filter(Boolean).join(" "),
   });

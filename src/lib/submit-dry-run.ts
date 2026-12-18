@@ -15,7 +15,8 @@ import { LISTING_STORES, LISTING_TEXT_LIMITS, type ListingStore } from "./store-
 import { fallbackConnectUrl, workspaceStoreAccountsUrl } from "./store-connection";
 import { localListingOf } from "./store-listing-local";
 import { STORE_SETTINGS_STORES, isStoreSettingsStore, readStoreSettingsChange } from "./store-settings";
-import { ONE_STORE_ACTS, SUBMIT_READ_TOOL, namedStores, plainSetting, readsListingVisibility, storesActLacks, wrongStore } from "./submit-action-safety";
+import { ONE_STORE_ACTS, namedStores, plainSetting, readsListingVisibility, storesActLacks, wrongStore } from "./submit-action-safety";
+import { SEND_TO_STORE_TOOL } from "./audience-bodies";
 import { factOf } from "./submit-facts";
 import { clientProjectPathNote, noClientStoreMdNote, readSubmitFacts, type SubmitFactsArgs } from "./submit-facts-local";
 
@@ -172,7 +173,7 @@ async function listingPreview(args: Args): Promise<string> {
     command: COMMAND,
     status: "sync-listing-preview",
     value: { action: LISTING_ACT, dryRun: true, written: false, stores },
-    hint: `${from ? `${from} ` : ""}${NOTHING_SENT} sync-listing would write, read from STORE.md and the local images: ${said.join("; ")}.${build} ${approvalSentence(approvals)} The platform may still refuse a value. To write it, call extension_submit with the same arguments and dryRun omitted.`,
+    hint: `${from ? `${from} ` : ""}${NOTHING_SENT} sync-listing would write, read from STORE.md and the local images: ${said.join("; ")}.${build} ${approvalSentence(approvals)} The platform may still refuse a value. To write it, call extension_send_to_store with the same arguments and dryRun omitted.`,
   });
 }
 
@@ -256,7 +257,7 @@ function heldAct(command: string, action: string, args: Args): string {
 
   const notChecked = [RELEASE_RUNS, ...(NOT_CHECKED[action] ?? [])];
   const wouldSend = Object.fromEntries(Object.entries(args).filter(([key, value]) => !NOT_SENT_KEYS.has(key) && value !== undefined));
-  const read = `${SUBMIT_READ_TOOL} {action: "preflight", browsers: ${JSON.stringify(check.stores)}}`;
+  const read = `${SEND_TO_STORE_TOOL} {dryRun: true, browsers: ${JSON.stringify(check.stores)}}`;
   const runs = check.plain
     ? `This settings change is a plain write under your own token, so ${COMMAND} with dryRun omitted makes it and no approval is asked.`
     : `Once that read is clear, extension_approvals_request {act: "${COMMAND}", args} with the same arguments asks a workspace owner's approval of it, and ${COMMAND} with dryRun omitted runs it.`;
@@ -296,7 +297,7 @@ export function heldRelease(command: string, args: Args): string | null {
     command,
     status: "dry-run-held",
     value: { action, dryRun: true, written: false, wouldSend: { action, ...wouldSend } },
-    hint: `${NOTHING_RELEASED} value.wouldSend is what ${action} would send; extension.dev settles what it leaves out (the build's version, the channel's current build) only on the real call, and extension_release_read answers the channels as they are now.${approval} ${command} with dryRun omitted runs it.`,
+    hint: `${NOTHING_RELEASED} value.wouldSend is what ${action} would send; extension.dev settles what it leaves out (the build's version, the channel's current build) only on the real call, and extension_audience_read answers the channels as they are now.${approval} ${command} with dryRun omitted runs it.`,
   });
 }
 
@@ -352,7 +353,7 @@ function heldConnect(command: string, args: Args): string {
     command,
     status: "dry-run-held",
     value: { action: "connect", dryRun: true, written: false, opened: false, ...(stores.length ? { stores } : {}), wouldOpen: pages, notChecked: ["whether the store already has a working key", "which of the pages the keys on file select"] },
-    hint: `${NOTHING_OPENED} ${opens} Not checked, since only the real call reads the keys on file: whether ${stores.length ? stores.join(", ") : "the store"} already has a working key; extension_release_read {include: ["stores"]} answers that and opens nothing. ${COMMAND} with dryRun omitted runs the connect.`,
+    hint: `${NOTHING_OPENED} ${opens} Not checked, since only the real call reads the keys on file: whether ${stores.length ? stores.join(", ") : "the store"} already has a working key; extension_audience_read answers that and opens nothing. ${COMMAND} with dryRun omitted runs the connect.`,
   });
 }
 

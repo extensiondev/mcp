@@ -58,11 +58,11 @@ export function isWindowStore(store: unknown): store is WindowStore {
 }
 
 export function guidedWindowCall(store: WindowStore, project?: string, replace = false): string {
-  return `extension_submit {action: "first-submission", store: "${store}"${text(project) ? `, project: "${text(project)}"` : ""}${replace ? ", replace: true" : ""}}`;
+  return `extension_send_to_store {action: "first-submission", store: "${store}"${text(project) ? `, project: "${text(project)}"` : ""}${replace ? ", replace: true" : ""}}`;
 }
 
 export function storeOnCall(store: WindowStore): string {
-  return `extension_submit {action: "configure-store", store: "${store}", storeSettings: {enabled: true}}`;
+  return `extension_send_to_store {action: "configure-store", store: "${store}", storeSettings: {enabled: true}}`;
 }
 
 /* @invariant A STORE FIRST SUBMISSION HAS ONE PATH: THE GUIDED WINDOW (MCP

@@ -206,7 +206,7 @@ export const PUBLISH_APPROVAL_SENTENCE = "This sends the item to Chrome's review
 export function dispatchedStep(stores: string[], trackUrl: string): NextStep {
   return nextStep(
     "watch",
-    `The submission to ${storeNames(stores)} is dispatched; the record confirms when the run finishes. Watch ${trackUrl}, or call extension_release_read to read the record; do not submit again before it answers.`,
+    `The submission to ${storeNames(stores)} is dispatched; the record confirms when the run finishes. Watch ${trackUrl}, or call extension_audience_read to read the record; do not submit again before it answers.`,
     trackUrl,
   );
 }
@@ -260,7 +260,7 @@ export function runPublishesAfterUpload(store: string, modes: ModeIds = {}): boo
   return DRAFT_STORES.has(store) && !uploadStopsAtDraft(store, modes[store]);
 }
 
-export const STORES_STATUS_READ = "extension_release_read (include: ['stores'])";
+export const STORES_STATUS_READ = "extension_audience_read";
 
 function savedModeClause(stores: string[], modes: ModeIds): string {
   return stores.map((store) => `${STORE_NAMES[store] ?? store}'s saved mode "${String(modes[store])}"`).join(" and ");
@@ -301,7 +301,7 @@ export function doneStep(stores: string[], itemUrl: string, taken: string[] = []
   const grounded = stores.includes("chrome") || taken.some((store) => stores.includes(store));
   const uploaded = `The build is uploaded to ${storeNames(stores)} as a draft, recorded as uploaded and not public.`;
   const testers =
-    "A store draft cannot be installed from the store, but testers can already install this same build from its extension.dev build link (extension_publish shares it) while the store review has not run.";
+    "A store draft cannot be installed from the store, but testers can already install this same build from its extension.dev build link (extension_share shares it) while the store review has not run.";
 
   if (publishing.length > 0) {
     const held = stores.filter((store) => !publishing.includes(store));
@@ -316,7 +316,7 @@ export function doneStep(stores: string[], itemUrl: string, taken: string[] = []
   return nextStep(
     "done",
     drafts
-      ? `${uploaded} To send the next upload on to review, set the store's submission mode: extension_approvals_request {act: "extension_submit", args: {action: "configure-store", ...}} asks for the one owner approval and extension_submit with that approvalId saves it; or save it in the project's store settings on extension.dev.`
+      ? `${uploaded} To send the next upload on to review, set the store's submission mode: extension_approvals_request {act: "extension_send_to_store", args: {action: "configure-store", ...}} asks for the one owner approval and extension_send_to_store with that approvalId saves it; or save it in the project's store settings on extension.dev.`
       : `The platform recorded the submission for ${storeNames(stores)}; each store's own review comes after this.`,
     drafts ? undefined : itemUrl || undefined,
   );
@@ -430,7 +430,7 @@ export function storeSwitchOff(json: Row): boolean {
 export function storeSwitchSentences(store: string, settingsUrl: string): string {
   const name = (STORE_NAMES[store] ?? store).replace(/^the /, "");
 
-  return `The ${name} credentials are saved for this project and only the "Store publishing" switch for that store is off, so nothing can be submitted yet; turn it on with extension_submit action:"configure-store" store:"${store}" storeSettings:{enabled:true}, a plain call under your own token, or in the store settings at ${settingsUrl}, then say preflight again.`;
+  return `The ${name} credentials are saved for this project and only the "Store publishing" switch for that store is off, so nothing can be submitted yet; turn it on with extension_send_to_store action:"configure-store" store:"${store}" storeSettings:{enabled:true}, a plain call under your own token, or in the store settings at ${settingsUrl}, then say preflight again.`;
 }
 
 /* @invariant A WORKSPACE'S STORE ACCOUNT FAILS FOR EVERY PROJECT IT COVERS,

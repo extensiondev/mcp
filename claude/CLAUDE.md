@@ -126,7 +126,7 @@ npm run dev -- --browser=firefox
 npm run build -- --browser=chrome
 npm run build -- --browser=firefox
 
-# Zip for store upload (to share a build, use extension_publish)
+# Zip for store upload (to share a build, use extension_share)
 npm run build -- --zip
 ```
 
@@ -139,7 +139,7 @@ else needs calling; `extension_wait` is only for a session started with
 `extension_analyze` (sizes, entry points, store checks) instead of listing
 the output folder by hand.
 
-To share a build with people, `extension_publish` answers a build link or a
+To share a build with people, `extension_share` answers a build link or a
 channel link. A build link opens one build and, on a private project, expires
 on the date the answer gives. A channel link always opens a channel's newest
 build and never expires. On a public project, or a public channel, send the

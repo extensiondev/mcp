@@ -90,12 +90,12 @@ export function firefoxConnectUrl(ref: ProjectRef | null, api?: string): string 
 }
 
 export function firefoxConnectSentences(connectUrl: string): string {
-  return `Firefox Add-ons is not connected to this project yet. Mozilla issues the two values once at ${AMO_API_KEY_PAGE}: the JWT issuer and the JWT secret, as the console form labels them. Paste them, with the add-on id or its AMO Developer Hub address, into the Firefox store settings at ${connectUrl}; store publishing is turned on there or with extension_submit action:"configure-store" store:"firefox" storeSettings:{enabled:true} (one owner approval); then say preflight again. I upload to the unlisted channel unless the project saved a release channel, and sign it for self distribution.`;
+  return `Firefox Add-ons is not connected to this project yet. Mozilla issues the two values once at ${AMO_API_KEY_PAGE}: the JWT issuer and the JWT secret, as the console form labels them. Paste them, with the add-on id or its AMO Developer Hub address, into the Firefox store settings at ${connectUrl}; store publishing is turned on there or with extension_send_to_store action:"configure-store" store:"firefox" storeSettings:{enabled:true} (one owner approval); then say preflight again. I upload to the unlisted channel unless the project saved a release channel, and sign it for self distribution.`;
 }
 
 const SOURCE_ARCHIVE_CHECK = "store.firefox_source_archive";
 
-export const SOURCE_ARCHIVE_FIX = 'turn on Source archive with extension_submit action:"configure-store" store:"firefox" storeSettings:{sourceArchive:"repository"}, or sourceArchive:"project" for the project folder plus its workspace packages (a plain call under your own token)';
+export const SOURCE_ARCHIVE_FIX = 'turn on Source archive with extension_send_to_store action:"configure-store" store:"firefox" storeSettings:{sourceArchive:"repository"}, or sourceArchive:"project" for the project folder plus its workspace packages (a plain call under your own token)';
 
 export type SourceArchiveOrigin = "upload" | "repository";
 

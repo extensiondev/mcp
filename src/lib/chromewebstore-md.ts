@@ -22,7 +22,7 @@ export { CHROMEWEBSTORE_MD_FILENAME };
 
 export const CHROMEWEBSTORE_MD_CHECK = "listing.chromewebstore_md";
 
-export const CHROMEWEBSTORE_MD_PREFILL_CALL = 'extension_submission_read {action: "preflight", browsers: ["chrome"], projectPath: "<project root>"}';
+export const CHROMEWEBSTORE_MD_PREFILL_CALL = 'extension_send_to_store {dryRun: true, browsers: ["chrome"], projectPath: "<project root>"}';
 
 export const CHROMEWEBSTORE_MD_PREFILL_ANSWER = "value.readiness.listingDraft";
 

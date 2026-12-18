@@ -101,12 +101,12 @@ describe("extension_submit withdraws a submission, raises a staged rollout and c
 
     const args = { action: "mint-signing", store: "safari" };
     const act = { command: "extension_submit", act: "mint-signing", action: "extension_store.mint_signing", route: "stores/safari/mint-signing", body: {}, approvalId: "apr_old", description: "Mint Safari signing.", reason: "Creates certificates.", stateRead: "the store read", scopeFits: () => true, value: { store: "safari" } };
-    const ran = await runAsAct({ act: "extension_submit", args, requested: false }, () => runShipAct(act, opened.api));
+    const ran = await runAsAct({ act: "extension_send_to_store", args, requested: false }, () => runShipAct(act, opened.api));
     const out = JSON.parse(ran.ok ? "{}" : ran.out);
 
     expect(out).toMatchObject({
       status: "approval-required",
-      value: { approvalId: "apr_new", approvalUrl: `${API}/device/approve/apr_new`, expiredApproval: { approvalId: "apr_old" }, runWhenApproved: { tool: "extension_submit", arguments: { ...args, approvalId: "apr_new" } } },
+      value: { approvalId: "apr_new", approvalUrl: `${API}/device/approve/apr_new`, expiredApproval: { approvalId: "apr_old" }, runWhenApproved: { tool: "extension_send_to_store", arguments: { ...args, approvalId: "apr_new" } } },
     });
 
     expect(platform.sent("POST", APPROVALS)).toHaveLength(1);
@@ -169,7 +169,7 @@ describe("extension_submit withdraws a submission, raises a staged rollout and c
       error: { code: "E_PLATFORM", name: "VersionNotHigher", platformCode: "VERSION_NOT_HIGHER" },
     });
 
-    expect(out.hint).toBe('No approval was asked for or spent, and nothing was sent; this build carries 1.3.0. The Chrome Web Store already has 1.4.0. Raise the version to 1.4.1, then build again. extension_release_promote {action: "cut", version: "1.4.1"} raises it.');
+    expect(out.hint).toBe('No approval was asked for or spent, and nothing was sent; this build carries 1.3.0. The Chrome Web Store already has 1.4.0. Raise the version to 1.4.1, then build again. extension_release {raiseVersion: "1.4.1"} raises it.');
 
     expect(versionNotHigherAnswer({ code: "CHANNEL_ALREADY_SERVES_BUILD", store: "chrome" })).toBeNull();
   });

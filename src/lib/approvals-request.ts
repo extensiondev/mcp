@@ -12,6 +12,7 @@ import { askingOnly } from "./ask-only";
 import { envelope, isEnvelope, reframed } from "./envelope";
 import { SUBMIT_SETTING_ACTIONS, SUBMIT_SHIP_ACTIONS, submitCheckRefusal } from "./submit-action-safety";
 import { TOOL_TWINS } from "./tool-twins";
+import { sendToStoreCall } from "./audience-bodies";
 import { fenceUntrusted } from "./untrusted-fence";
 
 type Args = Record<string, unknown>;
@@ -33,16 +34,17 @@ export const APPROVALS_REQUEST_TOOL = "extension_approvals_request";
  * performs a plain write.
  */
 export const REQUESTABLE_ACTS: Readonly<Record<string, readonly string[]>> = {
-  extension_submit: ["submit", ...SUBMIT_SHIP_ACTIONS, ...SUBMIT_SETTING_ACTIONS],
-  extension_release_promote: [],
+  extension_send_to_store: ["submit", ...SUBMIT_SHIP_ACTIONS.filter((action) => action !== "cancel"), ...SUBMIT_SETTING_ACTIONS],
+  extension_release: [],
+  extension_withdraw: [],
+  extension_share: ["create", "extend", "sync-captures"],
   extension_workspace_configure: ["set-visibility", "configure-project", "rename-slug", "delete-project"],
-  extension_shares_manage: ["revoke", "extend"],
   extension_builds_act: ["create-channel", "configure-channel"],
 };
 
 export const REQUESTABLE_TOOLS = Object.keys(REQUESTABLE_ACTS);
 
-const DEFAULT_ACTION: Record<string, string> = { extension_submit: "submit" };
+const DEFAULT_ACTION: Record<string, string> = { extension_send_to_store: "submit", extension_share: "create" };
 
 const storeOf = (args: Args): string => {
   const browsers = Array.isArray(args.browsers) ? args.browsers : [];
@@ -79,7 +81,7 @@ export function runWithInlineAsk<T>(run: () => Promise<T>): Promise<T> {
 const actionOf = (args: Args): string => (typeof args.action === "string" ? args.action : "");
 
 const ASKS_ONLY_AS_REQUEST: Readonly<Record<string, (args: Args) => boolean>> = {
-  extension_submit: (args) => actionOf(args) === "first-submission" && storeOf(args) === "edge",
+  extension_send_to_store: (args) => actionOf(args) === "first-submission" && storeOf(args) === "edge",
 };
 
 function actOf(name: string, args: Args): string | null {
@@ -107,7 +109,7 @@ export function shownArgs(args: Args, properties: Record<string, unknown> | unde
 export function requestedArgs(args: Args): Args {
   const inner = args.args && typeof args.args === "object" && !Array.isArray(args.args) ? (args.args as Args) : {};
 
-  return args.act === "extension_submit" && (inner.action === undefined || inner.action === "submit") ? { ...inner, dryRun: false } : inner;
+  return args.act === "extension_send_to_store" && (inner.action === undefined || inner.action === "submit") ? { ...inner, dryRun: false } : inner;
 }
 
 function refusal(message: string, value: Args = {}): string {
@@ -138,8 +140,8 @@ export function approvalsRequestRefused(args: Args): string | null {
     return refusal(`${act} ${action || "with no action"} runs without an approval page, so call ${act} directly. The actions that ask are ${actions.join(", ")}.`, { useTool: act, actions });
   }
 
-  if (act === "extension_submit") {
-    const reason = submitCheckRefusal(inner);
+  if (act === "extension_send_to_store") {
+    const reason = submitCheckRefusal(sendToStoreCall(inner).args);
 
     if (reason) return refusal(reason.replace(/ Nothing was sent\.$/, ""), { useTool: act });
   }

@@ -132,7 +132,7 @@ describe("extension_publish sync-captures sends captures/<browser>/ once, after 
     ]);
 
     expect(asked.hint).toBe(
-      `Approve at ${API}/device/approve/apr_c: the page lists the 2 Chrome captures as the platform computed the change. Then call extension_publish action:"sync-captures" again with browsers:["chrome"], the same projectPath and approvalId apr_c.`,
+      `Approve at ${API}/device/approve/apr_c: the page lists the 2 Chrome captures as the platform computed the change. Then call extension_share action:"sync-captures" again with browsers:["chrome"], the same projectPath and approvalId apr_c.`,
     );
 
     const put = platform.sent("PUT", CAPTURES("chrome"));

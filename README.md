@@ -79,13 +79,13 @@ The agent scaffolds from a template, starts the dev session, a browser opens wit
 
 > Submit this build to the Chrome Web Store and Firefox Add-ons as a dry run and tell me what is missing.
 
-`extension_submit` defaults to a dry run, so nothing goes into review until a workspace owner approves the real submit.
+`extension_send_to_store` with `dryRun: true` sends nothing and answers what each store still needs, and nothing goes into review until a workspace owner approves the real send.
 
 ## Ship to four stores
 
 <p align="center"><img alt="Chrome Web Store" src="https://media.extension.land/logos/stores/chrome-web-store.png" width="64"> &nbsp; <img alt="Firefox Add-ons" src="https://media.extension.land/logos/stores/firefox-addons.png" width="64"> &nbsp; <img alt="Edge Add-ons" src="https://media.extension.land/logos/stores/microsoft-edge-addons.svg" width="64"> &nbsp; <img alt="App Store" src="https://media.extension.land/logos/stores/app-store.svg" width="64"></p>
 
-`extension_submit` sends a built extension into review at the four stores through extension.dev, which holds your store credentials. It defaults to a dry run, and a real submit waits for a workspace owner to approve that exact act on extension.dev: the server never submits or publishes on its own. Reaching the App Store needs no Mac: the Safari lane signs with keys the platform holds encrypted at rest, under the same approval.
+`extension_send_to_store` sends a release build into review at the four stores through extension.dev, which holds your store credentials. `dryRun: true` sends nothing and answers what each store still needs, and a real send waits for a workspace owner to approve that exact act on extension.dev: the server never submits or publishes on its own. `extension_release` releases a build to a channel and can send it to the stores in the same act, under one approval. Reaching the App Store needs no Mac: the Safari lane signs with keys the platform holds encrypted at rest, under the same approval.
 
 The platform tools need a login once. You approve a code at [extension.dev/device](https://www.extension.dev/device); the project-scoped token stays on this machine, is never returned to the agent, and its answer states when the login ends. No project yet? Request access at [extension.dev](https://extension.dev).
 
@@ -177,7 +177,7 @@ Every template builds for Chrome, Edge and Firefox, and the same project ships t
 
   </details>
 
-- **Approvals stay human.** A real submit, a channel promotion, a public visibility or channel, a slug rename and a share revoke are asked for by the act tool's own call with no `approvalId` (or ahead of time with `extension_approvals_request`), which answers `approval-required` with the approval link; a workspace owner approves the exact act on extension.dev, the act tool is called with the returned `approvalId`, and the server never approves anything itself. `extension_approvals_request` asks for the approval and runs nothing, annotated non-destructive; `extension_submit` and the other act tools run only the call that carries the approved id, annotated destructive.
+- **Approvals stay human.** A real store send, a release to a channel, a withdraw, a public visibility or channel and a slug rename are asked for by the act tool's own call with no `approvalId` (or ahead of time with `extension_approvals_request`), which answers `approval-required` with the approval link; a workspace owner approves the exact act on extension.dev, the act tool is called with the returned `approvalId`, and the server never approves anything itself. `extension_approvals_request` asks for the approval and runs nothing, annotated non-destructive; `extension_send_to_store` and the other act tools run only the call that carries the approved id, annotated destructive.
 - **Untrusted text** from pages comes back inside an `<untrusted-data-ID>` fence, and every tool carries MCP annotations.
 - **Report a vulnerability.** Use [private vulnerability reporting](https://github.com/extensiondev/mcp/security/advisories/new) on this repository, not a public issue. It reaches the maintainer directly.
 
@@ -268,7 +268,7 @@ npx skills add extensiondev/skill
 
 **How do I publish a Chrome extension from Claude Code or Cursor?**
 
-Add the server with the line under [Install](#install), then ask the agent to submit the build. `extension_submit` defaults to a dry run, and a real submit waits for a workspace owner to approve it on extension.dev.
+Add the server with the line under [Install](#install), then ask the agent to send the build to the stores. `extension_send_to_store` with `dryRun: true` answers what each store still needs, and a real send waits for a workspace owner to approve it on extension.dev.
 
 **Can an AI agent submit to the App Store without a Mac?**
 

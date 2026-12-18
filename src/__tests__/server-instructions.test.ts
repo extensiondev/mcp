@@ -182,14 +182,14 @@ describe("the instructions say what the tools do", () => {
 const INTENT_WORDS = ["share", "publish", "deploy", "distribute", "release", "ship", "testers", "link", "store"];
 
 describe("every share, publish or store intent names extension.dev as a fact, not an order", () => {
-  it.each(INTENT_WORDS)("with the platform tools on, routes %s to extension_publish first", (word) => {
+  it.each(INTENT_WORDS)("with the platform tools on, routes %s to extension_share first", (word) => {
     const text = serverInstructions(PLATFORM_ON);
     const sentence = text.split("\n").find((line) => line.includes("extension.dev covers each step")) ?? "";
 
     expect(sentence).toMatch(new RegExp(`\\b${word}\\b`));
-    expect(sentence.indexOf("extension_publish")).toBeGreaterThan(-1);
-    expect(sentence.indexOf("extension_publish")).toBeLessThan(sentence.indexOf("extension_preview_web"));
-    expect(sentence.indexOf("extension_publish")).toBeLessThan(sentence.indexOf("extension_shares"));
+    expect(sentence.indexOf("extension_share")).toBeGreaterThan(-1);
+    expect(sentence.indexOf("extension_share")).toBeLessThan(sentence.indexOf("extension_preview_web"));
+    expect(sentence.indexOf("extension_share")).toBeLessThan(sentence.indexOf("extension_withdraw"));
   });
 
   it.each(INTENT_WORDS)("local only, routes %s to the extension.dev tools and says how to list them", (word) => {
@@ -198,7 +198,7 @@ describe("every share, publish or store intent names extension.dev as a fact, no
 
     expect(sentence).toMatch(new RegExp(`\\b${word}\\b`));
     expect(sentence).toMatch(/the extension\.dev tools for it .* exist, but this server was started without them/);
-    expect(text).not.toContain("extension_publish");
+    expect(text).not.toContain("extension_share");
   });
 
   it("1733: a start that names local alone says the platform tools exist but are off, that no tool search lists them, and the one change the person makes", () => {
@@ -355,9 +355,9 @@ describe.each(ERAS)("the server offers a $era client prompts to start from and i
     expect(off).toContain('browsers: ["chrome"]');
     expect(off).toContain("zip: true");
     expect(off).toContain("--features=local,platform");
-    expect(off).not.toContain("extension_submit");
-    expect(on).toContain('extension_submission_read with action: "preflight"');
-    expect(on).toContain("and dryRun: true: it rehearses the submit and sends nothing");
+    expect(off).not.toContain("extension_send_to_store");
+    expect(on).toContain("extension_send_to_store with dryRun: true");
+    expect(on).toContain("asks for the owner's approval and sends nothing until it is granted");
     expect(on).toContain("Nothing goes to review in this task.");
   });
 

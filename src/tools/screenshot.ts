@@ -141,12 +141,12 @@ export const schema = {
         type: "string",
         enum: [...STORE_CHOICES],
         description:
-          "Store listing size, for extension_submit sync-listing; an open popup or side panel joins the url page.",
+          "Store listing size, for extension_send_to_store sync-listing; an open popup or side panel joins the url page.",
       },
       browserCapture: {
         type: "boolean",
         description:
-          "Capture for extension_publish sync-captures.",
+          "Capture for extension_share sync-captures.",
       },
       path: {
         type: "string",
@@ -1066,8 +1066,8 @@ async function capturedForStores(
   const stores = [...new Set(files.map((file) => file.store))];
   const door =
     choice === "all"
-      ? `One call per view; extension_submit action:"sync-listing" browsers:[${stores.map((store) => `"${store}"`).join(", ")}] picks each store's files up from store/screenshots/<store>/.`
-      : `One call per view; extension_submit action:"sync-listing" browsers:["${choice}"] picks the files up from ${storeScreenshotsFolder(choice)}/.`;
+      ? `One call per view; extension_send_to_store action:"sync-listing" browsers:[${stores.map((store) => `"${store}"`).join(", ")}] picks each store's files up from store/screenshots/<store>/.`
+      : `One call per view; extension_send_to_store action:"sync-listing" browsers:["${choice}"] picks the files up from ${storeScreenshotsFolder(choice)}/.`;
   const hint = `${storeFilesSentence(files)}${notWritten.length ? ` ${notWrittenSentence(notWritten)}` : ""} ${door}`;
 
   return envelope({
@@ -1746,7 +1746,7 @@ export async function handler(args: Args): Promise<string> {
       "theme-has-no-page",
       "E_SURFACE_NOT_CAPTURABLE",
       `This project is a browser theme: its manifest sets theme and declares no extension page (popup, options, side panel, devtools or override page), so there is nothing of the extension to open, and a tab capture shows the page, not the browser frame the theme paints. ${NO_FRAME_CAPTURE} extension_theme_verify resolves.`,
-      `A theme's store screenshot is a picture of the browser window wearing the theme, 1280x800 for the Chrome Web Store. The theme editor at ${mcpOrigins().themes} draws one when it publishes a theme, and opens an existing manifest.json with "Open a theme you have". A picture made another way goes under store/screenshots/chrome/ as a 1280x800 PNG with no transparency, where extension_submit action:"sync-listing" picks it up.`,
+      `A theme's store screenshot is a picture of the browser window wearing the theme, 1280x800 for the Chrome Web Store. The theme editor at ${mcpOrigins().themes} draws one when it publishes a theme, and opens an existing manifest.json with "Open a theme you have". A picture made another way goes under store/screenshots/chrome/ as a 1280x800 PNG with no transparency, where extension_send_to_store action:"sync-listing" picks it up.`,
     );
   }
 

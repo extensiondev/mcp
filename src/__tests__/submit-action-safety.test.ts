@@ -10,7 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ONE_STORE_ACTS, submitAsks, SUBMIT_WRITE_SAFETY, SUBMIT_CONNECT_ACTIONS, SUBMIT_READ_ACTIONS, SUBMIT_SETTING_ACTIONS, SUBMIT_SHIP_ACTIONS } from "../lib/submit-action-safety";
 import { TOOL_POLICY } from "../lib/tool-policy";
-import { TOOL_TWINS, twinSchema } from "../lib/tool-twins";
+import { schema as audienceRead } from "../tools/audience-read";
+import { schema as sendToStore } from "../tools/send-to-store";
 import { schema, SUBMIT_ACTIONS } from "../tools/submit";
 
 beforeEach(() => {
@@ -58,9 +59,9 @@ describe("extension_submit says per action which calls only read (ledger 360)", 
     expect(TOOL_POLICY.extension_submit.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, openWorldHint: true });
   });
 
-  it("1900: lists listing-visibility as a Firefox store act with one boolean input, on the write tool only", () => {
+  it("1900: lists listing-visibility as a Firefox store act with one boolean input, on the act tool only, never the audience read", () => {
     const properties: Record<string, { type?: unknown; description?: string }> = schema.inputSchema.properties;
-    const read = twinSchema(TOOL_TWINS.find((twin) => twin.name === "extension_submission_read")!, schema);
+    const read = audienceRead.inputSchema;
 
     expect(schema.inputSchema.properties.action.enum).toContain("listing-visibility");
     expect(schema.inputSchema.properties.action.description).toMatch(/ listing-visibility: hidden\.$/);
@@ -70,7 +71,8 @@ describe("extension_submit says per action which calls only read (ledger 360)", 
     expect(submitAsks({ action: "listing-visibility", hidden: true })).toBe(true);
     expect(submitAsks({ action: "listing-visibility" })).toBe(false);
     expect(ONE_STORE_ACTS["listing-visibility"]).toMatchObject({ store: "firefox", does: "hides or shows a Firefox add-on's public listing" });
-    expect(Object.keys((read.inputSchema as { properties: object }).properties)).not.toContain("hidden");
-    expect(JSON.stringify(read.inputSchema)).not.toContain("listing-visibility");
+    expect(Object.keys(read.properties)).not.toContain("hidden");
+    expect(JSON.stringify(read)).not.toContain("listing-visibility");
+    expect(sendToStore.inputSchema.properties.action.enum).toContain("listing-visibility");
   });
 });

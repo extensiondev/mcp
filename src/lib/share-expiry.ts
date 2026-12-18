@@ -33,7 +33,7 @@ export function shareExpirySentence(expiresAt: unknown, maxExpiresInDays: unknow
   if (typeof maxExpiresInDays !== "number") return `It expires on ${day} (UTC).`;
   if (maxExpiresInDays < 1) return `It expires on ${day} (UTC) and cannot be extended further on this plan.`;
 
-  return `It expires on ${day} (UTC); extension_shares_manage {action: "extend", expiresInDays} can move that to at most ${maxExpiresInDays} ${maxExpiresInDays === 1 ? "day" : "days"} from now.`;
+  return `It expires on ${day} (UTC); extension_share {action: "extend", link, expiresInDays} can move that to at most ${maxExpiresInDays} ${maxExpiresInDays === 1 ? "day" : "days"} from now.`;
 }
 
 export async function extendArtifact(options: {

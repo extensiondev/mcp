@@ -46,7 +46,11 @@ import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-c
  * the 40,000 character answer cap. Ledger 1965 raised it to 96,450 on
  * 2026-12-12 for the clause every live-session tool now carries, which says
  * a running session is needed and that extension_dev starts one, so the
- * first call of a take is not spent on E_SESSION_NOT_FOUND. */
+ * first call of a take is not spent on E_SESSION_NOT_FOUND. In 13.0.0 six
+ * audience tools (publish, shares_manage, release_promote, release_read,
+ * submit, submission_read) became five that follow the console's verbs
+ * (share, release, send_to_store, withdraw, audience_read), and the list fell
+ * from 96,444 to 93,432 characters with the ceiling left where it was. */
 const PER_TOOL = 6_000;
 const WHOLE_LIST = 96_450;
 
@@ -86,7 +90,7 @@ describe.each(ERAS)("the tool list fits a session's budget on a $era client at r
   });
 
   it("measures every tool the server registers, with every group on", () => {
-    expect(listed.length).toBe(tools.filter((tool) => !TOOL_POLICY[tool.schema.name]?.aliasOf).length);
+    expect(listed.length).toBe(tools.filter((tool) => !TOOL_POLICY[tool.schema.name]?.aliasOf && !TOOL_POLICY[tool.schema.name]?.internal).length);
   });
 
   it(`keeps the whole list under ${WHOLE_LIST} characters`, () => {
@@ -120,7 +124,7 @@ describe.each(ERAS)("the tool list fits a session's budget on a $era client at r
   });
 
   it("keeps every enum on the arguments that had one", () => {
-    const submit = listed.find((tool) => tool.name === "extension_submit");
+    const submit = listed.find((tool) => tool.name === "extension_send_to_store");
     const action = (submit?.inputSchema as Schema).properties?.action;
 
     expect(Array.isArray(action?.enum)).toBe(true);

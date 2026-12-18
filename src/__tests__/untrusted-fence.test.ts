@@ -223,7 +223,7 @@ describe("the server fences tools that read a page or an extension", () => {
   });
 
   it("keeps the server's own no-login refusal bare on a platform tool the fence now covers", async () => {
-    const { isError, text } = await callRaw("extension_shares", { action: "list", project: "acme/tabs" }, { features: ["local", "platform"], noShip: false });
+    const { isError, text } = await callRaw("extension_shares_read", { action: "list", project: "acme/tabs" }, { features: ["local", "platform"], noShip: false });
     const parsed = JSON.parse(text);
 
     expect(isError).toBe(true);
@@ -240,7 +240,7 @@ describe("the server fences tools that read a page or an extension", () => {
     });
 
     const fenceOf = async (name: string, args: Record<string, unknown>) => {
-      const frame = await dispatch({ name, arguments: args });
+      const frame = await dispatch({ name, arguments: args, internal: Boolean(TOOL_POLICY[name]?.internal) });
       const text = frame.content[0]!.text;
       const body = JSON.parse(text);
 

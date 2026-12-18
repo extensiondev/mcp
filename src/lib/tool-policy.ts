@@ -9,10 +9,12 @@
 import { PROJECT_PIN_ENV, isProjectRef, pinnedProject, sameProject } from "./credentials";
 import { envelope } from "./envelope";
 import { sameStoredProject } from "./project-identity";
-import { submitCheckRefused, submitShips } from "./submit-action-safety";
+import { submitShips } from "./submit-action-safety";
 import { TOOL_ANNOTATIONS, type ToolAnnotations } from "./tool-annotations";
-import { APPROVALS_REQUEST_TOOL, approvalsRequestRefused, requestedArgs } from "./approvals-request";
+import { approvalsRequestRefused, requestedArgs } from "./approvals-request";
 import { TOOL_RENAMES, TOOL_TWINS, TWIN_ALIASES, twinArgs, twinRefusal } from "./tool-twins";
+import { AUDIENCE_DEFAULT_ENGINES, AUDIENCE_ENGINES, AUDIENCE_ROUTES, AUDIENCE_VIEWS, RELEASE_TOOL, SHARE_TOOL, WITHDRAW_TOOL } from "./audience-bodies";
+import { AUDIENCE_VIEW_REFUSALS } from "./audience-tools";
 
 export type { ToolAnnotations } from "./tool-annotations";
 
@@ -39,6 +41,7 @@ export interface ToolPolicy {
   liveSession?: true;
   actsAs?: { tool: string; route?: (args: Args) => string; refuse: (args: Args) => string | null; args?: (args: Args) => Args; askingOnly?: true };
   aliasOf?: string[];
+  internal?: true;
 }
 
 /* @invariant EVERY TOOL CARRIES A TITLE, THE VERB PHRASE A CLIENT SHOWS IN A
@@ -81,13 +84,18 @@ export const TOOL_TITLES: Record<string, string> = {
   extension_shares: "Manage share links",
   extension_publish: "Publish a build link",
   extension_release_read: "Read the release status",
+  extension_release_destinations: "Release to destinations",
+  extension_share: "Make or extend share links",
+  extension_release: "Release a build",
+  extension_send_to_store: "Send to a store",
+  extension_withdraw: "Withdraw a build",
+  extension_audience_read: "Read who has which build",
   extension_approvals: "List or revoke approvals",
   extension_builds: "Read and download builds",
   extension_builds_act: "Rebuild and configure builds",
   extension_workspace: "Read or change the workspace",
   extension_release_promote: "Promote a release",
   extension_submit: "Submit to a store",
-  extension_submit_check: "Check a store submission",
   extension_approvals_request: "Request an owner's approval",
   extension_source_read: "Read the stored source",
   extension_source_write: "Change the stored source",
@@ -107,11 +115,14 @@ export function toolTitle(name: string): string {
  * each upfront tool costs context, so the list stays this short. The acts
  * that ship are the three that send a build to people (a store submit, a
  * published build link, a release promote); each still asks the owner's
- * approval on extension.dev as well. Other clients ignore both keys.
+ * approval on extension.dev as well. Other clients ignore both keys. Since
+ * 13.0.0 those acts are the audience tools that reach people: a share link,
+ * a release, a store send, and a withdraw, which takes a build back from
+ * them.
  */
 export const ALWAYS_LOAD_TOOLS: readonly string[] = ["extension_create", "extension_dev"];
 
-export const USER_INTERACTION_TOOLS: readonly string[] = ["extension_submit", "extension_publish", "extension_release_promote"];
+export const USER_INTERACTION_TOOLS: readonly string[] = ["extension_send_to_store", "extension_share", "extension_release", "extension_withdraw"];
 
 export function toolMeta(name: string): { _meta?: Record<string, true> } {
   const meta: Record<string, true> = {
@@ -292,12 +303,11 @@ export const TOOL_POLICY: Record<string, ToolPolicy> = {
     untrusted: true,
     ships: submitShips,
   },
-  extension_submit_check: {
+  extension_release_destinations: {
     group: "platform",
-    annotations: TOOL_ANNOTATIONS.extension_submit_check,
+    annotations: TOOL_ANNOTATIONS.extension_release_destinations,
     untrusted: true,
-    actsAs: { tool: "extension_submit", refuse: submitCheckRefused, askingOnly: true },
-    aliasOf: [APPROVALS_REQUEST_TOOL],
+    ships: "always",
   },
   extension_approvals_request: {
     group: "platform",
@@ -326,6 +336,40 @@ for (const twin of TOOL_TWINS) {
   };
 
   TOOL_TITLES[twin.name] = twin.title;
+}
+
+/* @invariant AN AUDIENCE ENGINE IS NEVER A TOOL AN AGENT CALLS (13.0.0).
+ * extension_publish, extension_shares, extension_release_promote,
+ * extension_release_read, extension_submit and the release engine run the
+ * acts the audience tools name, under the names the hosted lane serves, and
+ * answer only a call one of those tools routes to them. A view takes the
+ * engine's group, trust and shipping rule from the call it routes, and is
+ * listed under its own annotations and title. Share, release and withdraw
+ * ship on every call, so a no-ship server does not list them.
+ */
+const ALWAYS_SHIPS: ReadonlySet<string> = new Set([SHARE_TOOL, RELEASE_TOOL, WITHDRAW_TOOL]);
+
+for (const engine of AUDIENCE_ENGINES) {
+  TOOL_POLICY[engine] = { ...TOOL_POLICY[engine]!, internal: true };
+}
+
+for (const view of AUDIENCE_VIEWS) {
+  const route = AUDIENCE_ROUTES[view];
+
+  const engineShips = (args: Args): boolean => {
+    const call = route(args);
+    const ships = TOOL_POLICY[call.tool]?.ships;
+
+    return ships === "always" || (typeof ships === "function" && ships(call.args));
+  };
+
+  TOOL_POLICY[view] = {
+    group: "platform",
+    annotations: TOOL_ANNOTATIONS[view],
+    untrusted: true,
+    ...(TOOL_ANNOTATIONS[view].readOnlyHint ? {} : { ships: ALWAYS_SHIPS.has(view) ? "always" : engineShips }),
+    actsAs: { tool: AUDIENCE_DEFAULT_ENGINES[view], route: (args) => route(args).tool, args: (args) => route(args).args, refuse: AUDIENCE_VIEW_REFUSALS[view] },
+  };
 }
 
 for (const [name, twins] of Object.entries(TWIN_ALIASES)) {
@@ -452,7 +496,7 @@ export function resolveServerOptions(
 
 export function isToolListed(name: string, options: ServerOptions): boolean {
   const policy = TOOL_POLICY[name];
-  if (!policy || policy.aliasOf) return false;
+  if (!policy || policy.aliasOf || policy.internal) return false;
   if (!options.features.includes(policy.group)) return false;
 
   return !(options.noShip && policy.ships === "always");
@@ -498,7 +542,7 @@ export function gatedToolPointer(tool: string, said: { listed: string; does: str
 }
 
 export function platformListed(): boolean {
-  return isToolListed("extension_publish", activeServerOptions);
+  return isToolListed("extension_share", activeServerOptions);
 }
 
 /* @invariant A NO-SHIP SERVER SAYS ITS MODE BEFORE IT SPENDS CALLS. A share

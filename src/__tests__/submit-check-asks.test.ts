@@ -78,7 +78,7 @@ function storeMdProject(summary: string): string {
   return root;
 }
 
-describe("extension_submit_check asks for the approval of every store act and executes none (ledger 373)", () => {
+describe("an approval request for extension_send_to_store asks for every store act and executes none (ledger 373)", () => {
   it("takes every action of extension_submit, derived from the safety lists, and every input but approvalId", () => {
     expect([...SUBMIT_CHECK_ACTIONS].sort()).toEqual([...SUBMIT_READ_ACTIONS, "submit", ...SUBMIT_SHIP_ACTIONS, ...SUBMIT_SETTING_ACTIONS, ...SUBMIT_CONNECT_ACTIONS].sort());
     expect([...SUBMIT_CHECK_ACTIONS].sort()).toEqual([...SUBMIT_ACTIONS].sort());
@@ -95,7 +95,6 @@ describe("extension_submit_check asks for the approval of every store act and ex
     world.login();
     writeRoutes();
     const refusedCalls = [
-      { action: "cancel", store: "safari", submissionId: "b40be3ae", approvalId: "apr_world" },
       { action: "publish", browsers: ["chrome"], approvalId: "apr_world" },
       { action: "rollout", store: "chrome", deployPercentage: 50, approvalId: "apr_world" },
       { action: "release", browsers: ["safari"], approvalId: "apr_world" },
@@ -105,10 +104,9 @@ describe("extension_submit_check asks for the approval of every store act and ex
     ];
 
     for (const args of refusedCalls) {
-      const out = await world.call("extension_submit_check", { ...args, ...api });
+      const out = await world.call("extension_approvals_request", { act: "extension_send_to_store", args: { ...args, ...api } });
 
-      expect(out.status, JSON.stringify(args)).toBe("check-refused");
-      expect(out.value.useTool).toBe("extension_submit");
+      expect(out.status, JSON.stringify(args)).toBe("request-refused");
     }
 
     expect(sent()).toEqual([]);
@@ -138,7 +136,7 @@ describe("extension_submit_check asks for the approval of every store act and ex
 
       expect(reason, JSON.stringify(storeSettings)).toContain(`This ${store} settings change is a plain write`);
       expect(reason).toContain("only a submission mode that takes the store out of its dry run, or that sends the next upload to a review that publishes it, asks for one");
-      expect(reason).toContain("extension_submit_check cannot ask for it");
+      expect(reason).toContain("no approval can be asked for it");
     }
   });
 

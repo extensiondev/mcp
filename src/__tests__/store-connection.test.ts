@@ -41,12 +41,12 @@ function sentenceCount(text: string): number {
 }
 
 describe("the server instructions send a store ask through preflight, connect and a draft", () => {
-  it("names preflight first, then the connect link, then a draft submit, with no order steering away from other routes", () => {
+  it("names the dry run first, then the connect link, then a draft submit, with no order steering away from other routes", () => {
     const text = serverInstructions({ features: ["local", "platform"], noShip: false });
     const line = text.split("\n").find((row) => row.startsWith("When the ask is to publish to the Chrome Web Store")) ?? "";
 
-    expect(line.indexOf("action:'preflight'")).toBeGreaterThan(-1);
-    expect(line.indexOf("action:'preflight'")).toBeLessThan(line.indexOf("value.connectUrl"));
+    expect(line.indexOf("dryRun:true")).toBeGreaterThan(-1);
+    expect(line.indexOf("dryRun:true")).toBeLessThan(line.indexOf("value.connectUrl"));
     expect(line.indexOf("value.connectUrl")).toBeLessThan(line.indexOf("as a draft"));
     expect(line).not.toMatch(/never offer/);
     expect(line).not.toMatch(SECRET_NAMES);

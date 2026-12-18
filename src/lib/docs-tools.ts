@@ -6,6 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { RETIRED_AUDIENCE_TOOLS } from "./audience-tools";
 import { TOOL_POLICY } from "./tool-policy";
 
 export interface PropertySchema {
@@ -39,8 +40,8 @@ export function tableCell(text: string): string {
 }
 
 export function renderToolsDoc(registered: ToolSchemaLike[]): string {
-  const tools = registered.filter((tool) => !TOOL_POLICY[tool.name]?.aliasOf);
-  const aliases = registered.filter((tool) => TOOL_POLICY[tool.name]?.aliasOf).map((tool) => tool.name).sort();
+  const tools = registered.filter((tool) => !TOOL_POLICY[tool.name]?.aliasOf && !TOOL_POLICY[tool.name]?.internal);
+  const aliases = registered.filter((tool) => TOOL_POLICY[tool.name]?.aliasOf && !TOOL_POLICY[tool.name]?.internal).map((tool) => tool.name).sort();
   const lines: string[] = [];
   lines.push("# MCP tools");
   lines.push("");
@@ -85,6 +86,15 @@ export function renderToolsDoc(registered: ToolSchemaLike[]): string {
     for (const name of aliases) lines.push(`| \`${name}\` | ${TOOL_POLICY[name]!.aliasOf!.map((twin) => `\`${twin}\``).join(", ")} |`);
     lines.push("");
   }
+
+  lines.push("## Retired in 13.0.0");
+  lines.push("");
+  lines.push("These names answer unknown-tool, with value.useTool naming the tool that does the act now. The CHANGELOG maps every action.");
+  lines.push("");
+  lines.push("| old name | now |");
+  lines.push("| --- | --- |");
+  for (const [name, now] of RETIRED_AUDIENCE_TOOLS) lines.push(`| \`${name}\` | ${now.map((tool) => `\`${tool}\``).join(", ")} |`);
+  lines.push("");
 
   return lines.join("\n");
 }

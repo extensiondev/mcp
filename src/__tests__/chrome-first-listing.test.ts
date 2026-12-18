@@ -298,7 +298,7 @@ describe("the guided Chrome first listing answer", () => {
 
     const waiting = JSON.parse((await guideChromeListing(sheetAnswer("first-submission-to-do"), {}, runtime(launches, tmp), deps))!);
 
-    expect(waiting.hint).toMatch(/the person presses Continue on it; extension_submit \{action: "first-submission", store: "chrome", project: "extensiondev\/extension-dev-tools", replace: true\} starts a fresh run\.$/);
+    expect(waiting.hint).toMatch(/the person presses Continue on it; extension_send_to_store \{action: "first-submission", store: "chrome", project: "extensiondev\/extension-dev-tools", replace: true\} starts a fresh run\.$/);
 
     const finished = liveRun("extensiondev/extension-dev-tools")!;
 
@@ -319,7 +319,7 @@ describe("the guided Chrome first listing answer", () => {
     expect(after.value.sayToPerson).toMatch(/ready for review; the one step left is the approval-gated publish call\.$/);
 
     expect(launches).toHaveLength(1);
-    expect(after.value.nextStep).toMatchObject({ kind: "publish", say: expect.stringMatching(/^Submit for review: extension_approvals_request \{act: "extension_submit", args: \{action: "publish", project: "extensiondev\/extension-dev-tools", browsers: \["chrome"\]\}\}/) });
+    expect(after.value.nextStep).toMatchObject({ kind: "publish", say: expect.stringMatching(/^Submit for review: extension_approvals_request \{act: "extension_send_to_store", args: \{action: "publish", project: "extensiondev\/extension-dev-tools", browsers: \["chrome"\]\}\}/) });
     expect(after.hint).toMatch(/^The guided Chrome run finished and this read changed nothing\. To send the saved draft to review, extension_approvals_request/);
     expect(after.hint).toContain(GUIDED_WINDOW_CLOSE);
 

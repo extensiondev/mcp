@@ -75,7 +75,7 @@ export const REFUNDED_STEP = { kind: "retry", say: REFUNDED_SAY, url: null } as 
 
 const ALLOWANCE = new Set(["burst_cap", "monthly_cap", "RATE_LIMITED"]);
 const UNSURE = new Set(["counter_unavailable", "entitlement_unavailable", "kill_switch", "unattributed"]);
-const STORES_READ = "extension_release_read (include: [\"stores\"])";
+const STORES_READ = "extension_audience_read";
 const DRAFT_LABELS = { chrome: "Chrome", edge: "Edge", safari: "Safari" } as const;
 const STORE_DRAFT_LABELS: Record<string, string> = DRAFT_LABELS;
 
@@ -94,7 +94,7 @@ const HINTS: Record<string, string> = {
   NO_SOURCE_REPO: "This project has no source repository connected, so there is no repository to open a pull request in. Connect one in the console's project settings.",
   UNKNOWN_CHANNEL: 'Pass one of the channels the message lists, or add this one with extension_builds_act (action: "create-channel") first.',
   CHANNEL_STATE_INDETERMINATE: "The platform could not read the project's channels just now. Call again in a moment.",
-  NO_ROLLBACK_TARGET: "This channel has served no earlier build, so there is nothing to return to. To change what it serves, promote another build with extension_release_promote (buildId, channel).",
+  NO_ROLLBACK_TARGET: "This channel has served no earlier build, so there is nothing to return to. To change what it serves, release another build with extension_release (buildId, channel).",
   ROLLBACK_HISTORY_UNREADABLE: "The platform could not read the channel's history just now, so it did not guess. Call again in a moment.",
   ROLLBACK_TARGET_MOVED: "The channel's history moved since this was asked. Call again with no approvalId for an approval of the build it would return to now.",
   RELEASE_WORKFLOW_NOT_FOUND: "The platform has no release setup for this project yet. Saving the project settings in the console sets it up again.",
@@ -103,7 +103,7 @@ const HINTS: Record<string, string> = {
   SUBMISSION_NOT_JOINABLE: `The platform cannot tie this submission to its store record, so it did not act on it. Read it with ${STORES_READ}.`,
   ROLLOUT_STORE_NOT_SUPPORTED: "A staged rollout is a Chrome Web Store feature; no other store exposes one.",
   ROLLOUT_NOT_STAGED: "This project has no Chrome staged rollout, so there is no rollout to raise. Staged publish is turned on in the project's Chrome store settings in the console and applies from the next submission.",
-  ROLLOUT_NOT_HIGHER: 'Pass a deployPercentage above the current one; extension_release_read (include: ["rollout"]) reads it.',
+  ROLLOUT_NOT_HIGHER: 'Pass a deployPercentage above the current one; the project\'s Chrome store page in the console shows it.',
   ROLLOUT_PERCENTAGE_INVALID: "Pass deployPercentage as a whole number from 1 to 100.",
   ROLLOUT_PERCENTAGE_OUT_OF_RANGE: "Pass deployPercentage as a whole number from 1 to 100; stopping a rollout is done in the Chrome Web Store dashboard.",
   SAFARI_NEWER_BUILD: `A newer Safari TestFlight build is a draft, so the older build was not sent and no approval was spent. Call publish with no submissionId, or with newerSubmissionId, so the approval names the newer build; ${STORES_READ} lists both.`,
@@ -111,8 +111,8 @@ const HINTS: Record<string, string> = {
   SAFARI_NEWER_BUILD_UNREADABLE: `A newer Safari build's run failed after its upload and the store poll could not read it back from App Store Connect after its last attempts (value.readBack says how many, when and why), so the newest build is not offered by default and no approval was requested. Name the build to send with buildNumber, or the submission with submissionId, and the platform sends that one; or fix what value.readBack names and call publish again.`,
   SAFARI_BUILD_NOT_FOUND: `No Safari submission carries the TestFlight build number named, so nothing was sent and no approval was requested; value.knownBuildNumbers lists the builds on record. Call publish with one of them, or with no buildNumber to send the newest; ${STORES_READ} shows each submission's build.`,
   SAFARI_BUILD_NUMBER_INVALID: "buildNumber is the TestFlight build number Apple shows, a whole number above zero. Nothing was sent.",
-  SAFARI_VERSION_IN_REVIEW: `Apple holds another App Store version of this app for review and creates no other version meanwhile, so the draft was not sent and no approval was spent. Ask for its withdrawal with extension_approvals_request {act: "extension_submit", args: {action: "cancel", store: "safari", submissionId: value.heldSubmissionId}}, run it with extension_submit and that approvalId once a workspace owner approves it, then call publish again; ${STORES_READ} shows the held version.`,
-  PUBLISH_IN_FLIGHT: `The publish you asked for is already on its way and nothing was dispatched again. Read the record with ${STORES_READ}, or call extension_submission_read {action: "status"} when it exists, and never send the draft again while it is on its way.`,
+  SAFARI_VERSION_IN_REVIEW: `Apple holds another App Store version of this app for review and creates no other version meanwhile, so the draft was not sent and no approval was spent. Ask for its withdrawal with extension_approvals_request {act: "extension_send_to_store", args: {action: "cancel", store: "safari", submissionId: value.heldSubmissionId}}, run it with extension_submit and that approvalId once a workspace owner approves it, then call publish again; ${STORES_READ} shows the held version.`,
+  PUBLISH_IN_FLIGHT: `The publish you asked for is already on its way and nothing was dispatched again. Read the record with ${STORES_READ}, and never send the draft again while it is on its way.`,
   SAFARI_NOT_PENDING_RELEASE: `App Store Connect holds no version waiting for a developer release, so nothing was released and no approval was requested; the message names the state Apple last reported. A version goes on sale here only after Apple approves it under manual release; ${STORES_READ} shows each Safari submission's state.`,
   SAFARI_RELEASE_NOT_MANUAL: "App Store Connect reads this version as releasing on its own after approval, so there is no manual release to make and no approval was requested. The release mode is changed in App Store Connect.",
   RELEASE_STORE_NOT_SUPPORTED: "A manual release is an App Store act; Chrome, Edge and Firefox put an approved version live on their own. Call release with browsers [\"safari\"].",
@@ -162,7 +162,7 @@ function storeDraftHint(code: string, store: string): string | undefined {
   }
 
   if (code === "NO_CHROME_DRAFT") {
-    return `There is no ${label} draft to send yet. Submit a build with extension_submit (browsers: ["${browser}"], dryRun: false); it lands as ${browser === "safari" ? "a TestFlight draft" : "a draft"}, and publish sends that draft to review.`;
+    return `There is no ${label} draft to send yet. Submit a build with extension_send_to_store (browsers: ["${browser}"]); it lands as ${browser === "safari" ? "a TestFlight draft" : "a draft"}, and publish sends that draft to review.`;
   }
 
   return undefined;

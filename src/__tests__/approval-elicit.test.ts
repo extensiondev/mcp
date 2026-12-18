@@ -34,7 +34,7 @@ const ERAS: Era[] = ["2025-11-25", "2026-07-28"];
 const APPROVAL_URL = `${WORLD_API}/device/approve/apr_world`;
 const EXPIRES_AT = "2999-01-01T00:00:00.000Z";
 const OPTIONS: ServerOptions = { features: ["local", "platform"], noShip: false };
-const PROMOTE = { name: "extension_release_promote", arguments: { buildId: FULL_SHA, channel: "beta", api: WORLD_API } };
+const PROMOTE = { name: "extension_release", arguments: { buildId: FULL_SHA, channel: "beta", api: WORLD_API } };
 const SCREEN_ENV = ["CI", "EXTENSION_HEADLESS", "EXTENSION_BROWSER_FLAGS", "EXTENSION_DEV_NO_AUTO_OPEN", "SSH_CONNECTION", "SSH_TTY", "SSH_CLIENT", "DISPLAY"];
 
 const world = usePlatformWorld("extdev-approval-elicit-");

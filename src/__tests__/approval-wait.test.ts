@@ -70,7 +70,7 @@ function fakeSubmit(): ToolModule {
 
 async function call(args: Record<string, unknown>) {
   const dispatch = createToolDispatcher({ tools: [fakeSubmit()], options: { features: ["local", "platform"], noShip: false } });
-  const frame = await dispatch({ name: "extension_submit", arguments: { api: API, dryRun: false, ...args } });
+  const frame = await dispatch({ name: "extension_submit", internal: true, arguments: { api: API, dryRun: false, ...args } });
 
   return JSON.parse(frame.content[0]?.text ?? "{}");
 }
@@ -198,7 +198,7 @@ describe("ledger 254: an approval still waiting is waited for inside a call that
     };
 
     const dispatch = createToolDispatcher({ tools: [tool], options: { features: ["local", "platform"], noShip: false } });
-    const frame = await dispatch({ name: "extension_submit", arguments: { api: API, dryRun: false, approvalId: APPROVAL_ID, waitSeconds: 600 } });
+    const frame = await dispatch({ name: "extension_submit", internal: true, arguments: { api: API, dryRun: false, approvalId: APPROVAL_ID, waitSeconds: 600 } });
     const out = JSON.parse(frame.content[0]?.text ?? "{}");
 
     expect(out.status).toBe("approval-pending");
@@ -236,7 +236,7 @@ describe("ledger 254: an approval still waiting is waited for inside a call that
     };
 
     const dispatch = createToolDispatcher({ tools: [tool], options: { features: ["local", "platform"], noShip: false } });
-    const frame = await dispatch({ name: "extension_submit", arguments: { api: API, dryRun: false, approvalId: APPROVAL_ID, waitSeconds: 300 } });
+    const frame = await dispatch({ name: "extension_submit", internal: true, arguments: { api: API, dryRun: false, approvalId: APPROVAL_ID, waitSeconds: 300 } });
     const out = JSON.parse(frame.content[0]?.text ?? "{}");
 
     expect(out.status).toBe("approval-declined");

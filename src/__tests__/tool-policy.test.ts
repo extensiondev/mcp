@@ -94,23 +94,24 @@ describe("the tool policy table", () => {
     }
   });
 
-  it("marks a read of the person's own extension.dev account as closed-world, and leaves the public docs and template search open", async () => expect(Object.fromEntries((await (await connected({ features: ["local", "platform"], noShip: false })).listTools()).tools.map((tool) => [tool.name, tool.annotations?.openWorldHint]))).toMatchObject({ extension_auth_read: false, extension_workspace_read: false, extension_builds_read: false, extension_release_read: false, extension_approvals_read: false, extension_shares_read: false, extension_submission_read: false, extension_docs_search: true, extension_templates_read: true }));
+  it("marks a read of the person's own extension.dev account as closed-world, and leaves the public docs and template search open", async () => expect(Object.fromEntries((await (await connected({ features: ["local", "platform"], noShip: false })).listTools()).tools.map((tool) => [tool.name, tool.annotations?.openWorldHint]))).toMatchObject({ extension_auth_read: false, extension_workspace_read: false, extension_builds_read: false, extension_audience_read: false, extension_approvals_read: false, extension_shares_read: false, extension_docs_search: true, extension_templates_read: true }));
 
   it("1951, 1952: marks every browser tool that can load or fetch a page as open-world, and only the three that cannot as closed", () => expect(BROWSER_TOOL_NAMES.filter((name) => !TOOL_POLICY[name]!.annotations.openWorldHint)).toEqual(["extension_stop", "extension_installed_read", "extension_wait"]));
 
-  it("lists the two entry tools for Claude Code to load upfront and asks a person on every call of the three acts that ship, and no other tool carries either key", async () => {
+  it("lists the two entry tools for Claude Code to load upfront and asks a person on every call of the four acts that ship, and no other tool carries either key", async () => {
     const listed = (await (await connected({ features: ["local", "platform", "extras"], noShip: false })).listTools()).tools;
     const meta = Object.fromEntries(listed.filter((tool) => tool._meta).map((tool) => [tool.name, tool._meta]));
 
     expect(meta).toEqual({
       extension_create: { "anthropic/alwaysLoad": true },
       extension_dev: { "anthropic/alwaysLoad": true },
-      extension_submit: { "anthropic/requiresUserInteraction": true },
-      extension_publish: { "anthropic/requiresUserInteraction": true },
-      extension_release_promote: { "anthropic/requiresUserInteraction": true },
+      extension_send_to_store: { "anthropic/requiresUserInteraction": true },
+      extension_share: { "anthropic/requiresUserInteraction": true },
+      extension_release: { "anthropic/requiresUserInteraction": true },
+      extension_withdraw: { "anthropic/requiresUserInteraction": true },
     });
 
-    for (const name of ["extension_submit", "extension_publish", "extension_release_promote"]) expect(TOOL_POLICY[name]!.ships, name).toBeDefined();
+    for (const name of ["extension_send_to_store", "extension_share", "extension_release", "extension_withdraw"]) expect(TOOL_POLICY[name]!.ships, name).toBeDefined();
   });
 });
 
@@ -176,10 +177,10 @@ describe("resolveServerOptions", () => {
 describe("the default start lists the local and platform groups and leaves extras off", () => {
   const MOVED = { extension_try: "platform", extension_theme_verify: "extras", extension_network: "extras" } as const;
 
-  it("lists exactly 40 tools on a bare start, extension_try among them and neither extras tool (ledgers 1106, 1108 and 1733)", async () => {
+  it("lists exactly 39 tools on a bare start, extension_try among them and neither extras tool (ledgers 1106, 1108 and 1733)", async () => {
     const listed = (await (await connected()).listTools()).tools.map((t) => t.name);
 
-    expect(listed).toHaveLength(40);
+    expect(listed).toHaveLength(39);
     expect(listed).toContain("extension_try");
     expect(listed).not.toContain("extension_theme_verify");
     expect(listed).not.toContain("extension_network");
@@ -190,7 +191,7 @@ describe("the default start lists the local and platform groups and leaves extra
     const resolved = resolveServerOptions(["--features=local"], {});
     const local = resolved.ok ? (await (await connected(resolved.options)).listTools()).tools.map((t) => t.name) : [];
 
-    for (const name of ["extension_project_create", "extension_auth_login", "extension_publish"]) {
+    for (const name of ["extension_project_create", "extension_auth_login", "extension_share"]) {
       expect(bare, name).toContain(name);
       expect(local, name).not.toContain(name);
     }
@@ -205,23 +206,23 @@ describe("the default start lists the local and platform groups and leaves extra
 
     for (const [name, group] of Object.entries(MOVED)) expect(TOOL_POLICY[name].group, name).toBe(group);
 
-    const groups = Object.values(TOOL_POLICY).filter((policy) => !policy.aliasOf).map((policy) => policy.group);
+    const groups = Object.values(TOOL_POLICY).filter((policy) => !policy.aliasOf && !policy.internal).map((policy) => policy.group);
 
     expect(groups.filter((group) => group === "local")).toHaveLength(20);
-    expect(groups.filter((group) => group === "platform")).toHaveLength(20);
+    expect(groups.filter((group) => group === "platform")).toHaveLength(19);
     expect(groups.filter((group) => group === "extras")).toHaveLength(11);
   });
 
-  it("lists 40 with the platform group and all 51 once extras is named", async () => {
+  it("lists 39 with the platform group and all 50 once extras is named", async () => {
     const platform = (await (await connected({ features: ["local", "platform"], noShip: false })).listTools()).tools.map((t) => t.name);
     const everything = (await (await connected({ features: ["local", "platform", "extras"], noShip: false })).listTools()).tools.map((t) => t.name);
 
-    expect(platform).toHaveLength(40);
+    expect(platform).toHaveLength(39);
     expect(platform).toContain("extension_try");
     expect(platform).not.toContain("extension_network");
     expect(platform).not.toContain("extension_theme_verify");
-    expect(everything.sort()).toEqual(registered.filter((name) => !TOOL_POLICY[name]!.aliasOf));
-    expect(everything).toHaveLength(51);
+    expect(everything.sort()).toEqual(registered.filter((name) => !TOOL_POLICY[name]!.aliasOf && !TOOL_POLICY[name]!.internal));
+    expect(everything).toHaveLength(50);
   });
 
   it("runs a local web preview on the default start and keeps its upload behind the platform group", () => {
@@ -313,7 +314,7 @@ describe("1175: the stored source tools are hosted only", () => {
       const client = await connected(options);
       const listed = (await client.listTools()).tools.map((tool) => tool.name);
 
-      expect(listed).toHaveLength(options ? 51 : 40);
+      expect(listed).toHaveLength(options ? 50 : 39);
 
       for (const name of SOURCE) {
         expect(listed, name).not.toContain(name);
@@ -343,7 +344,7 @@ describe.each(ERAS)("the server honors the options for a $era client at revision
   it("lists every tool with its annotations when every group is named", async () => {
     const client = await connected({ features: [...FEATURE_GROUPS], noShip: false }, era);
     const listed = (await client.listTools()).tools;
-    expect(listed.map((t) => t.name).sort()).toEqual(registered.filter((name) => !TOOL_POLICY[name].aliasOf));
+    expect(listed.map((t) => t.name).sort()).toEqual(registered.filter((name) => !TOOL_POLICY[name].aliasOf && !TOOL_POLICY[name].internal));
 
     for (const tool of listed) {
       expect(tool.annotations, tool.name).toEqual({ title: toolTitle(tool.name), ...TOOL_POLICY[tool.name].annotations });
@@ -355,7 +356,7 @@ describe.each(ERAS)("the server honors the options for a $era client at revision
   it("lists the local and platform groups on a bare start", async () => {
     const client = await connected(undefined, era);
     const listed = (await client.listTools()).tools.map((t) => t.name).sort();
-    const listedByDefault = registered.filter((name) => ["local", "platform"].includes(TOOL_POLICY[name].group) && !TOOL_POLICY[name].aliasOf);
+    const listedByDefault = registered.filter((name) => ["local", "platform"].includes(TOOL_POLICY[name].group) && !TOOL_POLICY[name].aliasOf && !TOOL_POLICY[name].internal);
     expect(listed).toEqual(listedByDefault);
   });
 
@@ -364,7 +365,7 @@ describe.each(ERAS)("the server honors the options for a $era client at revision
     const listed = (await client.listTools()).tools.map((t) => t.name);
     expect(listed).toContain("extension_dev");
     expect(listed).not.toContain("extension_auth");
-    expect(listed).not.toContain("extension_submit");
+    expect(listed).not.toContain("extension_send_to_store");
 
     const out = await call(client, "extension_auth", { action: "status" });
     expect(out.isError).toBe(true);
@@ -375,19 +376,18 @@ describe.each(ERAS)("the server honors the options for a $era client at revision
   it("hides always-shipping tools in no-ship mode and refuses the shipping calls of the rest", async () => {
     const client = await connected({ features: [...FEATURE_GROUPS], noShip: true }, era);
     const listed = (await client.listTools()).tools.map((t) => t.name);
-    expect(listed).not.toContain("extension_publish");
-    expect(listed).not.toContain("extension_release_promote");
-    expect(listed).toContain("extension_submit");
-    expect(listed).toContain("extension_shares_manage");
+    expect(listed).not.toContain("extension_share");
+    expect(listed).not.toContain("extension_release");
+    expect(listed).not.toContain("extension_withdraw");
+    expect(listed).toContain("extension_send_to_store");
     expect(listed).toContain("extension_preview_web");
 
     for (const [name, args] of [
-      ["extension_publish", {}],
-      ["extension_release_promote", { buildId: "abc", channel: "stable" }],
-      ["extension_submit", { buildSha: "abc", browsers: ["chrome"], dryRun: false }],
+      ["extension_share", {}],
+      ["extension_release", { buildId: "abc1234", channel: "stable" }],
+      ["extension_send_to_store", { buildSha: "abc", browsers: ["chrome"] }],
       ["extension_preview_web", { projectPath: "/nowhere", share: true }],
-      ["extension_shares", { action: "revoke", artifactId: "gen_x" }],
-      ["extension_shares_manage", { artifactId: "gen_x" }],
+      ["extension_withdraw", { link: "gen_x" }],
     ] as const) {
       const out = await call(client, name, args);
       expect(out.body.error?.code, name).toBe("E_TOOL_DISABLED");
@@ -395,15 +395,12 @@ describe.each(ERAS)("the server honors the options for a $era client at revision
     }
   });
 
-  it("answers the check tool in no-ship mode, since it executes nothing, while the same act through extension_submit stays refused", async () => {
+  it("answers an approval request in no-ship mode, since it executes nothing, while the same act through extension_send_to_store stays refused", async () => {
     const client = await connected({ features: [...FEATURE_GROUPS], noShip: true }, era);
     const act = { action: "publish", browsers: ["chrome"] };
-    const checked = await call(client, "extension_submit_check", act);
 
-    expect(checked.body.command).toBe("extension_submit_check");
-    expect(checked.body.error?.code).not.toBe("E_TOOL_DISABLED");
-    expect((await call(client, "extension_approvals_request", { act: "extension_submit", args: act })).body.error?.code).not.toBe("E_TOOL_DISABLED");
-    expect((await call(client, "extension_submit", act)).body.error?.code).toBe("E_TOOL_DISABLED");
+    expect((await call(client, "extension_approvals_request", { act: "extension_send_to_store", args: act })).body.error?.code).not.toBe("E_TOOL_DISABLED");
+    expect((await call(client, "extension_send_to_store", act)).body.error?.code).toBe("E_TOOL_DISABLED");
   });
 });
 
@@ -412,12 +409,12 @@ describe("the options decide what ships before any client connects", () => {
     const noShip = { features: [...FEATURE_GROUPS], noShip: true };
 
     for (const [name, args] of [
-      ["extension_submit", { buildSha: "abc", browsers: ["chrome"] }],
-      ["extension_submit", { buildSha: "abc", browsers: ["chrome"], dryRun: true }],
-      ["extension_shares", { action: "list" }],
-      ["extension_shares", {}],
+      ["extension_send_to_store", { buildSha: "abc", browsers: ["chrome"], dryRun: true }],
+      ["extension_send_to_store", { action: "preflight" }],
+      ["extension_shares_read", { action: "list" }],
+      ["extension_shares_read", {}],
       ["extension_preview_web", { projectPath: "/nowhere" }],
-      ["extension_release_read", {}],
+      ["extension_audience_read", {}],
     ] as const) {
       expect(disabledToolEnvelope(name, args, noShip), name).toBeNull();
     }
@@ -425,7 +422,7 @@ describe("the options decide what ships before any client connects", () => {
 
   it("refuses a listing sync in no-ship mode and says so, naming only calls that still work", () => {
     const noShip = { features: [...FEATURE_GROUPS], noShip: true };
-    const refused = JSON.parse(String(disabledToolEnvelope("extension_submit", { action: "sync-listing", browsers: ["firefox"], projectPath: "/nowhere" }, noShip)));
+    const refused = JSON.parse(String(disabledToolEnvelope("extension_send_to_store", { action: "sync-listing", browsers: ["firefox"], projectPath: "/nowhere" }, noShip)));
 
     expect(refused.error.code).toBe("E_TOOL_DISABLED");
     expect(refused.hint).toContain("a listing sync is refused with the other store acts");
@@ -433,19 +430,19 @@ describe("the options decide what ships before any client connects", () => {
     expect(refused.hint).not.toMatch(/and listing still work/);
 
     for (const args of [{ action: "preflight" }, { action: "status" }, { dryRun: true }]) {
-      expect(disabledToolEnvelope("extension_submit", args, noShip), JSON.stringify(args)).toBeNull();
+      expect(disabledToolEnvelope("extension_send_to_store", args, noShip), JSON.stringify(args)).toBeNull();
     }
   });
 });
 
 describe("1900: hiding or showing a Firefox listing changes what the public sees, so no-ship refuses it", () => {
   it.each([true, false])("refuses listing-visibility with hidden %s as a store act, and names the flag", (hidden) => {
-    const refused = JSON.parse(String(disabledToolEnvelope("extension_submit", { action: "listing-visibility", store: "firefox", hidden }, { features: [...FEATURE_GROUPS], noShip: true })));
+    const refused = JSON.parse(String(disabledToolEnvelope("extension_send_to_store", { action: "listing-visibility", store: "firefox", hidden }, { features: [...FEATURE_GROUPS], noShip: true })));
 
     expect(refused).toMatchObject({ ok: false, error: { code: "E_TOOL_DISABLED" }, value: { noShip: true } });
     expect(refused.error.message).toContain("this server runs with --no-ship, which turns off publishing, sharing and store acts");
-    expect(disabledToolEnvelope("extension_submit", { action: "listing-visibility", store: "firefox", hidden }, { features: [...FEATURE_GROUPS], noShip: false })).toBeNull();
-    expect(disabledToolEnvelope("extension_submit", { action: "listing-visibility", store: "firefox" }, { features: [...FEATURE_GROUPS], noShip: true })).toBeNull();
+    expect(disabledToolEnvelope("extension_send_to_store", { action: "listing-visibility", store: "firefox", hidden }, { features: [...FEATURE_GROUPS], noShip: false })).toBeNull();
+    expect(disabledToolEnvelope("extension_send_to_store", { action: "listing-visibility", store: "firefox" }, { features: [...FEATURE_GROUPS], noShip: true })).toBeNull();
   });
 });
 
@@ -453,9 +450,9 @@ describe("1903: a no-ship server says its mode before the agent spends calls", (
   const noShip: ServerOptions = { features: [...FEATURE_GROUPS], noShip: true };
 
   it("names the flag, what it turns off, and the config change in the ship refusal", () => {
-    const refused = JSON.parse(String(disabledToolEnvelope("extension_shares_manage", { action: "create", buildId: "603fc8a" }, noShip)));
+    const refused = JSON.parse(String(disabledToolEnvelope("extension_share", { kind: "preview", buildSha: "603fc8a" }, noShip)));
 
-    expect(refused.error.message).toBe("extension_shares_manage with these arguments reaches people outside this machine, and this server runs with --no-ship, which turns off publishing, sharing and store acts.");
+    expect(refused.error.message).toBe("extension_share with these arguments reaches people outside this machine, and this server runs with --no-ship, which turns off publishing, sharing and store acts.");
     expect(refused.hint).toContain("To ship or share, the person removes --no-ship (or EXTENSION_DEV_NO_SHIP) from this server's args in their MCP config and reconnects it (/mcp in Claude Code).");
     expect(refused.error.hint).toBeUndefined();
   });
@@ -478,8 +475,8 @@ describe("1903: a no-ship server says its mode before the agent spends calls", (
 
   it("adds the clause only where the next step is a login or a ship tool, and never twice", () => {
     expect(noShipClause("no-login-for-project", "sign in with extension_auth_login, then call this again.")).toContain("Signing in will not turn on publishing or sharing");
-    expect(noShipClause("preflight-read", "Then extension_submit action:'sync-listing' fills the listing.")).toBe("Shipping is off on this server (--no-ship).");
-    expect(noShipClause("preflight-read", "Call extension_submit_check to ask for the approval.")).toBeNull();
+    expect(noShipClause("preflight-read", "Then extension_send_to_store action:'sync-listing' fills the listing.")).toBe("Shipping is off on this server (--no-ship).");
+    expect(noShipClause("preflight-read", "Call extension_approvals_request to ask for the approval.")).toBeNull();
     expect(noShipClause("listed", "Pick a buildSha and call extension_builds_read again.")).toBeNull();
     expect(noShipClause("logged-out", "the shipping publish tool (this server runs with --no-ship, which hides it)")).toBeNull();
   });
@@ -505,10 +502,10 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     expect(refused.body).toMatchObject({ command: "extension_browsers_read", status: "action-not-here", value: { useTool: "extension_browsers_install" } });
   });
 
-  it("1802: lists extension_submission_read saying a call without browsers reads Chrome alone", async () => {
-    const listed = (await (await connected(ALL)).listTools()).tools.find((tool) => tool.name === "extension_submission_read")!;
+  it("1802: lists extension_send_to_store saying a dry run without browsers reads Chrome alone", async () => {
+    const listed = (await (await connected(ALL)).listTools()).tools.find((tool) => tool.name === "extension_send_to_store")!;
 
-    expect((listed.inputSchema.properties as Record<string, { description?: string }>).browsers?.description).toBe("The stores to read; without it, Chrome alone, and no other store is in the answer.");
+    expect((listed.inputSchema.properties as Record<string, { description?: string }>).browsers?.description).toContain("dryRun without it reads Chrome alone.");
   });
 
   it("answers the old name, unlisted, with a warning that names its twins, and 1106: a renamed tool's old name with one naming the new tool", async () => {
@@ -528,13 +525,13 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     expect(JSON.stringify(twin.body.warnings ?? [])).not.toContain("still answers under the old name");
   });
 
-  it("resolves every tool name the 11.3.0 release listed: still listed, answered unlisted with every replacement listed, or refused by the group that now holds it, never unknown", async () => {
-    const KEPT = "create build dev start stop manifest_validate analyze assert inspect eval reload open dom_snapshot screenshot wait doctor docs_search try preview_web publish builds_act release_promote submit project_create workspace_create";
+  it("resolves every tool name the 11.3.0 release listed that 13.0.0 kept: still listed, answered unlisted with every replacement listed, or refused by the group that now holds it, never unknown", async () => {
+    const KEPT = "create build dev start stop manifest_validate analyze assert inspect eval reload open dom_snapshot screenshot wait doctor docs_search try preview_web builds_act project_create workspace_create";
     const REPLACED: Record<string, string> = {
-      templates: "templates_read", logs: "logs_read", add_feature: "feature_plan", list_extensions: "installed_read", release_status: "release_read",
+      templates: "templates_read", logs: "logs_read", add_feature: "feature_plan", list_extensions: "installed_read",
       element: "element_read element_act", storage: "storage_read storage_write", browsers: "browsers_read browsers_install",
-      shares: "shares_read shares_manage", approvals: "approvals_read approvals_revoke", workspace: "workspace_read workspace_configure",
-      auth: "auth_read auth_login", builds: "builds_read builds_download", submit_check: "submission_read",
+      approvals: "approvals_read approvals_revoke", workspace: "workspace_read workspace_configure",
+      auth: "auth_read auth_login", builds: "builds_read builds_download",
     };
     const named = (words: string) => words.split(" ").map((word) => `extension_${word}`);
     const everything = await connected(ALL);
@@ -552,7 +549,7 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     const published = [...named(KEPT), ...named(Object.keys(REPLACED).join(" "))];
     const onBare = await Promise.all(published.map(async (name) => [name, await status(bare, name)] as const));
 
-    expect(published).toHaveLength(39);
+    expect(published).toHaveLength(33);
     for (const name of published) expect(await status(everything, name), name).toBe("invalid-arguments");
     expect(onBare.filter(([, answered]) => answered !== "invalid-arguments" && answered !== "tool-disabled")).toEqual([]);
     expect(onBare.filter(([name, answered]) => answered === "tool-disabled" && TOOL_POLICY[name]!.group === "extras").map(([name]) => name).sort()).toEqual(named("analyze browsers list_extensions reload storage wait"));
@@ -573,30 +570,41 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     expect(body.warnings).toContain("extension_storage is now extension_storage_read; it still answers under the old name.");
   });
 
-  it("1139: lists the submit write tools with acts only, and answers a saved read call there with a warning naming the read twin", async () => {
+  it("13.0.0: answers each retired audience tool as unknown, naming the tool that does its act now", async () => {
+    const client = await connected(ALL);
+    const listed = (await client.listTools()).tools.map((tool) => tool.name);
+
+    for (const [old, args, successor] of [
+      ["extension_publish", {}, "extension_share"],
+      ["extension_release_promote", { action: "rollback" }, "extension_withdraw"],
+      ["extension_release_promote", { action: "promote" }, "extension_release"],
+      ["extension_release_read", {}, "extension_audience_read"],
+      ["extension_submit", { action: "cancel" }, "extension_withdraw"],
+      ["extension_submit", { action: "sync-listing" }, "extension_send_to_store"],
+      ["extension_submission_read", { action: "status" }, "extension_audience_read"],
+      ["extension_shares_manage", { action: "revoke" }, "extension_withdraw"],
+      ["extension_submit_check", {}, "extension_send_to_store"],
+    ] as const) {
+      const out = await call(client, old, args);
+
+      expect(listed, old).not.toContain(old);
+      expect(out.body, old).toMatchObject({ command: old, status: "unknown-tool", value: { useTool: successor } });
+      expect(out.body.hint, old).toBe(`${old} was retired in 13.0.0; ${successor} does this now. Its arguments differ, so read its description before calling it.`);
+    }
+  });
+
+  it("1139: lists the store acts with acts only, and still runs a saved preflight, status or cancel sent there", async () => {
     const client = await connected(ALL);
     const listed = (await client.listTools()).tools;
     const actions = (name: string): string[] => (listed.find((tool) => tool.name === name)!.inputSchema.properties as Record<string, { enum: string[] }>).action.enum;
 
-    expect(actions("extension_submit")).not.toEqual(expect.arrayContaining(["preflight"]));
-    expect(actions("extension_submit").filter((action) => action === "preflight" || action === "status")).toEqual([]);
-    expect(actions("extension_submission_read")).toEqual(["preflight", "status", "dry-run"]);
+    expect(actions("extension_send_to_store").filter((action) => ["preflight", "status", "cancel", "dry-run"].includes(action))).toEqual([]);
 
-    for (const name of ["extension_submit", "extension_submit_check"]) {
-      const out = await call(client, name, { action: "preflight", browsers: ["chrome"] });
+    for (const action of ["preflight", "status", "cancel"]) {
+      const out = await call(client, "extension_send_to_store", { action, browsers: ["chrome"] });
 
-      expect(out.body.error?.code, name).not.toBe("E_INPUT_VALIDATION");
-      expect(out.body.warnings, name).toContain(`${name} action preflight is now extension_submission_read; it still answers here.`);
+      expect(out.body.error?.code, action).not.toBe("E_INPUT_VALIDATION");
     }
-
-    const dry = await call(client, "extension_submit", { buildSha: "abc", browsers: ["chrome"] });
-    const read = await call(client, "extension_submission_read", { action: "status" });
-
-    const ask = await call(client, "extension_submit_check", { action: "submit", buildSha: "abc", browsers: ["chrome"] });
-
-    expect(JSON.stringify(ask)).toContain("extension_submit_check is now extension_approvals_request; it still answers under the old name.");
-    expect(dry.body.warnings).toContain("extension_submit with dryRun true is now extension_submission_read; it still answers here.");
-    expect(JSON.stringify(read.body.warnings ?? [])).not.toContain("still answers here");
   });
 
   it("1141: refuses a bulk delete without confirm before anything runs, and lets one item through", async () => {
@@ -688,7 +696,7 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
       ["extension_auth_login", { action: null }, "action"],
       ["extension_approvals_revoke", { action: true, approvalId: "a1" }, "action"],
       ["extension_approvals_request", { act: "extension_workspace_configure", args: "not-an-object" }, "args"],
-      ["extension_approvals_request", { act: "extension_submit" }, "args"],
+      ["extension_approvals_request", { act: "extension_send_to_store" }, "args"],
     ] as const) {
       const body = await spied(name, args);
 
@@ -697,7 +705,6 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     }
 
     expect((await spied("extension_auth_read", { action: 42 })).hint).toBe('Pass action as a string, one of "status".');
-    expect((await spied("extension_submission_read", { action: 42 })).hint).toContain("The store's own state for the newest version is extension_submission_read");
     expect(ran).not.toHaveBeenCalled();
     expect((await spied("extension_storage_write", { projectPath, action: "set", key: "k", value: "v" })).status).toBe("ran");
     expect(ran).toHaveBeenCalledTimes(1);
@@ -717,23 +724,8 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
 
   it("answers an action neither twin takes as unknown, listing each twin's actions, and never routes it to the act tool", async () => {
     const client = await connected(ALL);
-    const refused = await call(client, "extension_submission_read", { action: "requirements", project: "acme/moss-lantern", browsers: ["chrome", "edge"] });
-
-    expect(refused.isError).toBe(true);
-    expect(refused.body).toMatchObject({ command: "extension_submission_read", status: "unknown-action", error: { code: "E_INPUT_VALIDATION" } });
-    expect(refused.body.value.useTool).toBeUndefined();
-    expect(refused.body.value.actions.extension_submission_read).toEqual(["preflight", "status", "dry-run"]);
-    expect(refused.body.value.actions.extension_submit).toContain("submit");
-    expect(refused.body.value.actions.extension_submit).not.toContain("requirements");
-    expect(refused.body.hint).toContain("preflight: what each store still needs");
-    expect(refused.body.hint).not.toMatch(/Call extension_submit with the same arguments/);
-
     const unknownRead = await call(client, "extension_browsers_read", { action: "upgrade" });
 
     expect(unknownRead.body).toMatchObject({ status: "unknown-action", value: { actions: { extension_browsers_read: ["detect", "list"], extension_browsers_install: ["install", "uninstall"] } } });
-
-    const act = await call(client, "extension_submission_read", { action: "sync-listing", project: "acme/moss-lantern" });
-
-    expect(act.body).toMatchObject({ status: "action-not-here", value: { useTool: "extension_submit" } });
   });
 });

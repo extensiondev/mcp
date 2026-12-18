@@ -108,7 +108,7 @@ export function replacing(args: Args): boolean {
 }
 
 export function replaceCall(workspace: string, store: string): string {
-  return `extension_submit {action:"connect", workspace:"${workspace}", browsers:["${store}"], replace:true}`;
+  return `extension_send_to_store {action:"connect", workspace:"${workspace}", browsers:["${store}"], replace:true}`;
 }
 
 export function connectedAnswer(command: string, connect: { workspace: string; project: string; store: string; url: string }, account: StoreAccountView): string {

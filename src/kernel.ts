@@ -88,6 +88,9 @@ export { carriesRegistryToken, carriesShareToken, heldRunLine, longHeldLines, na
 export type { RunCommand } from "./lib/publish-link";
 export { readAudience } from "./lib/release-audience";
 export type { AudienceScope } from "./lib/release-audience";
+export * from "./lib/audience-bodies";
+export { AUDIENCE_VIEW_REFUSALS, OLD_AUDIENCE_NAMES, answerWithAudienceNames, audienceToolFor, isAudienceEngine, withAudienceNames, withOldAudienceNames } from "./lib/audience-tools";
+export { releaseWithDestinations } from "./lib/release-destinations";
 export { localizeExtensionName } from "./lib/publish-localized-name";
 export { buildIndexShapeProblem, channelsShapeProblem, fetchRegistryBytes, fetchRegistryJson, isSuccessfulBuild, parseBuildIndex, parseChannels, registryBase, registryFileUrl, requireShape, resolveProjectRef, userlandProjectUrl } from "./lib/registry";
 export type { ChannelEntry, ProjectRef, RegistryFetchRefusal } from "./lib/registry";
@@ -148,7 +151,7 @@ export { ruleCalendarDate, ruleClock, ruleDate, ruleDeadline, ruleDuration, rule
 export { buildPageRef, numberedBuildUrl, trackFields, trackUrl } from "./lib/track-url";
 export type { InputIssue } from "./lib/validate-input";
 export { readZipEntry, unpackZip } from "./lib/zip-entries";
-export { LAST_VERSION_WITHOUT_RENAMES, LAST_VERSION_WITHOUT_TWINS, TOOL_RENAMES, namedForForwarder, renamedSentence, servesRenames, servesTwins } from "./lib/tool-twins";
+export { LAST_VERSION_WITHOUT_AUDIENCE_TOOLS, LAST_VERSION_WITHOUT_RENAMES, LAST_VERSION_WITHOUT_TWINS, TOOL_RENAMES, namedForForwarder, renamedSentence, servesAudienceTools, servesRenames, servesTwins } from "./lib/tool-twins";
 export type { ForwarderNames } from "./lib/tool-twins";
 export { oneItemPerCall } from "./lib/bulk-delete";
 export { APPROVALS_REQUEST_TOOL, REQUESTABLE_ACTS, hostToolOf, requestedArgs, runWithInlineAsk } from "./lib/approvals-request";

@@ -264,7 +264,7 @@ describe("a platform tool called with project is forwarded as that project's log
     const client = new Client({ name: "named-ref-probe", version: "0.0.0" });
     await client.connect(clientTransport);
 
-    await client.callTool({ name: "extension_release_read", arguments: { include: ["releases"] } });
+    await client.callTool({ name: "extension_audience_read", arguments: {} });
 
     askedAs("refined-github");
     expect(JSON.stringify(lane.lane())).not.toContain("%2F");

@@ -87,14 +87,14 @@ export function tokenRefusal(
         status: "refused",
         code: "E_AUTH_DENIED",
         name: "ClosedToLogins",
-        hint: "A login promotes only through the route that asks a person to approve the exact promote. Use extension_release_promote (buildId, channel), which takes that route.",
+        hint: "A login promotes only through the route that asks a person to approve the exact promote. Use extension_release (buildId, channel), which takes that route.",
       };
     case "SUBMIT_THROUGH_CLI_ROUTE":
       return {
         status: "refused",
         code: "E_AUTH_DENIED",
         name: "ClosedToLogins",
-        hint: "A login submits to a store only through the route that asks a workspace owner to approve the exact submission. Use extension_submit, which takes that route.",
+        hint: "A login submits to a store only through the route that asks a workspace owner to approve the exact submission. Use extension_send_to_store, which takes that route.",
       };
     case "RELEASE_DELETE_NEEDS_A_PERSON":
       return {

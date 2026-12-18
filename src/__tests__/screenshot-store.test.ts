@@ -124,7 +124,7 @@ describe("extension_screenshot store captures at the store's preset and files it
     expect(pngSize(first.value.path)).toEqual({ width: 1280, height: 800 });
     expect(chrome!.commands.find((c) => c.method === "Emulation.setDeviceMetricsOverride")?.params).toMatchObject({ width: 1280, height: 800, deviceScaleFactor: 1 });
     expect(first.value.files).toEqual([{ store: "chrome", path: first.value.path, width: 1280, height: 800, clears: true }]);
-    expect(first.hint).toBe(`${first.value.path} (1280 x 800 pixels) clears the screenshot row of the Chrome Web Store. One call per view; extension_submit action:"sync-listing" browsers:["chrome"] picks the files up from store/screenshots/chrome/.`);
+    expect(first.hint).toBe(`${first.value.path} (1280 x 800 pixels) clears the screenshot row of the Chrome Web Store. One call per view; extension_send_to_store action:"sync-listing" browsers:["chrome"] picks the files up from store/screenshots/chrome/.`);
 
     const second = await run({ projectPath: dir, browser: "chrome", url: "rebeccat", store: "chrome" });
 
@@ -227,7 +227,7 @@ describe("extension_screenshot store captures at the store's preset and files it
     const at = (store: string) => path.join(dir, "store", "screenshots", store, "01.png");
 
     expect(out.hint).toBe(
-      `Wrote ${at("chrome")} (1280 x 800 pixels) for the Chrome Web Store, ${at("edge")} (1280 x 800 pixels) for Edge Add-ons, ${at("firefox")} (1280 x 800 pixels) for Firefox Add-ons and ${at("safari")} (2880 x 1800 pixels) for the App Store; each clears that store's screenshot row. One call per view; extension_submit action:"sync-listing" browsers:["chrome", "edge", "firefox", "safari"] picks each store's files up from store/screenshots/<store>/.`,
+      `Wrote ${at("chrome")} (1280 x 800 pixels) for the Chrome Web Store, ${at("edge")} (1280 x 800 pixels) for Edge Add-ons, ${at("firefox")} (1280 x 800 pixels) for Firefox Add-ons and ${at("safari")} (2880 x 1800 pixels) for the App Store; each clears that store's screenshot row. One call per view; extension_send_to_store action:"sync-listing" browsers:["chrome", "edge", "firefox", "safari"] picks each store's files up from store/screenshots/<store>/.`,
     );
   });
 

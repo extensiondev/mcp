@@ -9,9 +9,10 @@
 import { LIVE_SESSION_CLAUSE } from "./live-session-words";
 import { BUILDS_ACT_TOOL, movedActHint } from "./builds-split";
 import { oneItemPerCall } from "./bulk-delete";
-import { PROJECT_PATH, START_UNLISTED_BROWSERS } from "./common-schema";
+import { START_UNLISTED_BROWSERS } from "./common-schema";
 import { envelope } from "./envelope";
 import { SUBMIT_ACTIONS } from "../tools/submit";
+import { withOldAudienceNames } from "./audience-tools";
 
 import type { FeatureGroup } from "./tool-policy";
 import type { ToolAnnotations } from "./tool-annotations";
@@ -95,19 +96,8 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "platform",
     title: "List share links",
     annotations: reads(),
-    description: "List a project's emulator preview links and build links on extension.dev. Answers each link and its status; extension_shares_manage creates and revokes, extension_publish makes build links.",
+    description: "List a project's share links on extension.dev, build links and preview links. Answers each link and its status; extension_share makes and extends them, extension_withdraw revokes one.",
     params: { action: { description: "list: the project's links and their status." } },
-  },
-  {
-    name: "extension_shares_manage",
-    drop: ["status", "limit"],
-    of: "extension_shares",
-    actions: ["create", "extend", "revoke"],
-    group: "platform",
-    title: "Manage share links",
-    annotations: writes({ destructiveHint: true, openWorldHint: true }),
-    description: "Create or extend an emulator preview link, or revoke a preview or build link; extension_shares_read lists them, extension_publish and extension_preview_web make them. Hosted acts may need approval (extension_approvals_request).",
-    params: { action: { description: "create: share a build; extend: add days; revoke: for good." }, kind: { description: "revoke: build-link, preview or both." } },
   },
   {
     name: "extension_approvals_read",
@@ -194,18 +184,6 @@ export const TOOL_TWINS: ToolTwin[] = [
     annotations: writes({ destructiveHint: true, openWorldHint: true }),
     description: "Install or remove a managed browser Extension.js launches; install downloads hundreds of MB in one blocking call, and uninstall never touches a system install. Answers the binary installed or removed; extension_browsers_read finds them.",
     params: { action: { description: "install downloads a managed browser; uninstall removes one." }, browser: { description: "The managed binary." } },
-  },
-  {
-    name: "extension_submission_read",
-    drop: ["dryRun", "approvalId", "screenshots", "storeSettings", "buildNumber", "deployPercentage", "connectSession", "replace", "waitSeconds", "workspace", "useBuild", "listing", "store", "submissionId", "hidden"],
-    of: "extension_submit",
-    actions: ["preflight", "status", "dry-run"],
-    rewrites: { "dry-run": { action: "submit", dryRun: true } },
-    group: "platform",
-    title: "Read a store submission",
-    annotations: reads(),
-    description: "Read a project's store state. Answers preflight, status or a dry run, as action picks; extension_approvals_request asks approvals; extension_submit runs them.",
-    params: { action: { description: "preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed." }, browsers: { description: "The stores to read; without it, Chrome alone, and no other store is in the answer." }, projectPath: PROJECT_PATH },
   },
   {
     name: "extension_builds_read",
@@ -343,13 +321,11 @@ export function twinSchema(twin: ToolTwin, of: { inputSchema: Record<string, unk
   };
 }
 
-/* @invariant A LISTED WRITE TOOL NEVER ADVERTISES A READ ITS TWIN OWNS.
- * extension_submit stays listed, so it cannot become an unlisted alias, yet
- * its reads moved to extension_submission_read (ledger 1139), the dry run with
- * them once extension_approvals_request took the asks (ledger 1193). Their listed
- * schemas name only acts; a saved call that still sends a moved read keeps
- * its answer, validated against the action enum widened here, and every
- * such answer names the tool that owns the read now, as an old name's does.
+/* @invariant A LISTED WRITE TOOL NEVER ADVERTISES A READ IT ROUTES ELSEWHERE.
+ * extension_send_to_store lists acts only: its dryRun answers the preflight,
+ * extension_audience_read the status (ledgers 1139 and 1193, then 13.0.0).
+ * A saved call that still sends preflight or status to it keeps its answer,
+ * validated against the action enum widened here.
  */
 export interface MovedRead {
   actions: string[];
@@ -358,11 +334,7 @@ export interface MovedRead {
 }
 
 export const MOVED_READS: Record<string, MovedRead[]> = {
-  extension_submit: [
-    { actions: ["preflight", "status"], to: "extension_submission_read" },
-    { actions: ["submit"], to: "extension_submission_read", dryRun: true },
-  ],
-  extension_submit_check: [{ actions: ["preflight", "status"], to: "extension_submission_read" }],
+  extension_submit: [{ actions: ["preflight", "status"], to: "extension_send_to_store" }],
 };
 
 const defaultAction = (schema: Record<string, unknown>): string | undefined => {
@@ -460,8 +432,6 @@ export const TOOL_RENAMES: Readonly<Record<string, string>> = Object.freeze({
   extension_templates: "extension_templates_read",
   extension_list_extensions: "extension_installed_read",
   extension_add_feature: "extension_feature_plan",
-  extension_release_status: "extension_release_read",
-  extension_submit_read: "extension_submission_read",
 });
 
 export const LAST_VERSION_WITHOUT_RENAMES = [11, 3, 0] as const;
@@ -505,12 +475,21 @@ function untwinned(value: unknown): unknown {
 export interface ForwarderNames {
   twins?: boolean;
   renames?: boolean;
+  audience?: boolean;
+}
+
+export const LAST_VERSION_WITHOUT_AUDIENCE_TOOLS = [12, 999, 999] as const;
+
+export function servesAudienceTools(version: string | null | undefined): boolean {
+  return newerThan(version, LAST_VERSION_WITHOUT_AUDIENCE_TOOLS);
 }
 
 export function namedForForwarder<T>(answer: T, forwarderVersion: string | null | undefined, sent: ForwarderNames = {}): T {
   const twins = sent.twins === true || servesTwins(forwarderVersion);
   const renames = sent.renames === true || servesRenames(forwarderVersion);
-  const named = renames ? answer : unrenamed(answer);
+  const audience = sent.audience === true || servesAudienceTools(forwarderVersion);
+  const spoken = audience ? answer : withOldAudienceNames(answer);
+  const named = renames ? spoken : unrenamed(spoken);
 
   return (twins ? named : oneItemPerCall(untwinned(named))) as T;
 }

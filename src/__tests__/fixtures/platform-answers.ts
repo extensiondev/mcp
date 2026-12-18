@@ -240,6 +240,22 @@ export const PLATFORM_WRITERS = {
 export const AUDIENCE_NEWEST = { version: "1.4.0", buildNumber: 42, sha: "abc1234" };
 export const AUDIENCE_SAFARI_CANDIDATE = { version: "1.3.0", buildNumber: 41, sha: "def5678" };
 
+/* GET /api/projects/{id}/auto-updates, the shape www's
+ * services/projects/auto-updates.ts readAutoUpdates answers: a channel is
+ * listed only while it updates automatically, every store is listed. */
+export function autoUpdatesAnswer(overrides: Body = {}): Body {
+  return {
+    channels: [{ id: "preview", autoUpdate: true, by: "usr_owner", at: "2026-12-16T12:00:00.000Z" }],
+    stores: [
+      { id: "chrome", autoUpdate: true, by: "usr_owner", at: "2026-12-16T12:00:00.000Z", mode: "draft" },
+      { id: "firefox", autoUpdate: false },
+      { id: "edge", autoUpdate: false },
+      { id: "safari", autoUpdate: false },
+    ],
+    ...overrides,
+  };
+}
+
 export function audienceAnswer(overrides: Body = {}): Body {
   return {
     newest: AUDIENCE_NEWEST,

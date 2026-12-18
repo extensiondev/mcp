@@ -12,7 +12,7 @@ describe("the draft refusal hints name the store of the call", () => {
     expect(shipRefusalHint("SUBMISSION_NOT_DRAFT", undefined, "edge")).toMatch(/^For Edge, only a draft can be sent to review\./);
     expect(shipRefusalHint("SUBMISSION_NOT_DRAFT", undefined, "chrome")).toMatch(/^For Chrome, only a draft can be sent to review\./);
     expect(shipRefusalHint("SUBMISSION_NOT_DRAFT")).toMatch(/^For Chrome, only a draft/);
-    expect(shipRefusalHint("NO_CHROME_DRAFT", undefined, "safari")).toContain('There is no Safari draft to send yet. Submit a build with extension_submit (browsers: ["safari"]');
+    expect(shipRefusalHint("NO_CHROME_DRAFT", undefined, "safari")).toContain('There is no Safari draft to send yet. Submit a build with extension_send_to_store (browsers: ["safari"]');
   });
 
   it("1267: the rollout refusal never says Chrome publishes to everyone at once, since a draft mode holds the publish", () => {
@@ -27,6 +27,6 @@ describe("extension_submit publish for Safari with the TestFlight build named", 
   const platform = useProjectRoutes("extdev-safari-publish-build-number-");
 
   it("names the withdrawal that clears a version Apple holds in review", () => {
-    expect(shipRefusalHint("SAFARI_VERSION_IN_REVIEW", undefined, "safari")).toContain('extension_approvals_request {act: "extension_submit", args: {action: "cancel", store: "safari", submissionId: value.heldSubmissionId}}');
+    expect(shipRefusalHint("SAFARI_VERSION_IN_REVIEW", undefined, "safari")).toContain('extension_approvals_request {act: "extension_send_to_store", args: {action: "cancel", store: "safari", submissionId: value.heldSubmissionId}}');
   });
 });

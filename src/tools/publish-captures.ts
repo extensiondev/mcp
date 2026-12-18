@@ -238,8 +238,8 @@ export async function syncCaptures(args: SyncCapturesArgs, local: PublishLocal):
         message: `The platform asked a workspace owner to approve the ${named.join(", ")} captures before they show on the public build pages. Nothing was written.`,
       },
       hint: only
-        ? `Approve at ${text(only.approvalUrl)}: the page lists the ${plural((only.captures as unknown[]).length, `${browserDisplayName(text(only.browser) as CaptureBrowser)} capture`)} as the platform computed the change. Then call extension_publish action:"sync-captures" again with browsers:["${text(only.browser)}"], the same projectPath and approvalId ${text(only.approvalId)}.`
-        : `Approve at ${approvals.map((row) => `${text(row.approvalUrl)} (${text(row.browser)})`).join(", ")}, then call extension_publish action:"sync-captures" again once per browser with browsers:[<browser>], the same projectPath and that browser's approvalId.`,
+        ? `Approve at ${text(only.approvalUrl)}: the page lists the ${plural((only.captures as unknown[]).length, `${browserDisplayName(text(only.browser) as CaptureBrowser)} capture`)} as the platform computed the change. Then call extension_share action:"sync-captures" again with browsers:["${text(only.browser)}"], the same projectPath and approvalId ${text(only.approvalId)}.`
+        : `Approve at ${approvals.map((row) => `${text(row.approvalUrl)} (${text(row.browser)})`).join(", ")}, then call extension_share action:"sync-captures" again once per browser with browsers:[<browser>], the same projectPath and that browser's approvalId.`,
     });
   }
 

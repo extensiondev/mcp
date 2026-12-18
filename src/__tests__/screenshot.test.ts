@@ -453,7 +453,7 @@ describe("extension_screenshot store captures at the store's preset as a 24-bit 
     expect(pngSize(out.value.path)).toEqual({ width: 1280, height: 800 });
     expect(fs.readFileSync(out.value.path)[25]).toBe(2);
     expect(out.value.files).toEqual([{ store: "chrome", path: out.value.path, width: 1280, height: 800, clears: true }]);
-    expect(out.hint).toContain('extension_submit action:"sync-listing" browsers:["chrome"] picks the files up from store/screenshots/chrome/');
+    expect(out.hint).toContain('extension_send_to_store action:"sync-listing" browsers:["chrome"] picks the files up from store/screenshots/chrome/');
   });
 
   it("refuses a size or a pixel ratio beside store, and a store it does not know, before any capture", async () => {

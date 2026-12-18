@@ -2,6 +2,45 @@
 
 ## Unreleased
 
+### Breaking: the audience tools follow the console's verbs (ships as 13.0.0)
+
+Six tools that shared, released, submitted and read where a build went are now five, named for the console's verbs: Share link, Release, Send to store, Withdraw, and one read of who has which build. The old names are no longer listed and answer `unknown-tool`, with `value.useTool` naming the tool that does the act now. Display names follow the console too: the stable channel is shown as Everyone and preview as Testers, and builds are a release build and a test build; slugs and argument values are unchanged. The default tool list goes from 40 tools to 39 and the full list from 51 to 50; with every group on, tools/list goes from 96,444 to 93,432 characters.
+
+- `extension_share` makes a build link, a channel link or a preview link, or gives one more days. A public link asks an owner's approval.
+- `extension_release` releases a release build to a channel and, in the same act, sends it to stores (`stores`) and sets who can open it (`audience: "team" | "link"`). One workspace owner approval (`extension_release.destinations`) names the build and every destination and covers that set only. `raiseVersion` raises the version instead.
+- `extension_send_to_store` sends a release build to the stores or runs a store's own step; `dryRun: true` answers what each store still needs and sends nothing.
+- `extension_withdraw` takes a build back from exactly one destination: a channel, a store submission or a share link. Each withdraw asks a workspace owner's approval.
+- `extension_audience_read` reads `GET /api/projects/{id}/audience` once, one row per channel and store with its next step, and adds `autoUpdate` from `GET /api/projects/{id}/auto-updates`. No tool changes automatic updates.
+- Annotations: release and share are open-world and not read-only; send to store and withdraw are destructive; the audience read and `extension_shares_read` are read-only. Release, share, withdraw and send to store ask the client for user interaction.
+- The request and answer bodies the hosted lane mirrors live in `src/lib/audience-bodies.ts`, exported from `@extension.dev/mcp/kernel` with `releaseWithDestinations`. Forwarders before 13.0.0 get answers in their old tool names (`servesAudienceTools`, header `x-extensiondev-forwarder-audience`).
+
+Every action of the retired tools, and where it went:
+
+| Old tool | Action | Now |
+| --- | --- | --- |
+| `extension_publish` | `publish` | `extension_share` (`buildSha` or `channel`; `ttlHours` became `expiresInDays`) |
+| `extension_publish` | `sync-captures` | `extension_share {action: "sync-captures"}` |
+| `extension_shares_manage` | `create` | `extension_share {kind: "preview"}` |
+| `extension_shares_manage` | `extend` | `extension_share {action: "extend", link}` |
+| `extension_shares_manage` | `revoke` | `extension_withdraw {link}` |
+| `extension_shares` (unlisted) | `list` | `extension_shares_read` |
+| `extension_release_promote` | `promote` | `extension_release`; `releaseNotes`, `version`, `browsers` and `sourceChannel` go, since a token cannot bind them (`RELEASE_ACT_FIELD_NOT_BOUND`) |
+| `extension_release_promote` | `cut` | `extension_release {raiseVersion}` |
+| `extension_release_promote` | `rollback` | `extension_withdraw {channel}` |
+| `extension_release_promote` | `notes`, `dryRun` | gone; release notes are edited in the console |
+| `extension_submit` | `submit` | `extension_send_to_store`, or `extension_release` with `stores` |
+| `extension_submit` | `cancel` | `extension_withdraw {store, submissionId}` |
+| `extension_submit` | `sync-listing`, `patch-listing`, `publish`/`review`, `release`, `rollout`, `configure-store`, `connect`, `first-submission`, `mint-signing`, `listing-visibility` | `extension_send_to_store`, same action and arguments |
+| `extension_submit` | `preflight` | `extension_send_to_store {dryRun: true}` |
+| `extension_submit` | `status` | `extension_audience_read` |
+| `extension_submission_read` | `preflight` | `extension_send_to_store {dryRun: true}` |
+| `extension_submission_read` | `status` | `extension_audience_read` |
+| `extension_submission_read` | `dry-run` | gone; the dry run above reads what each store still needs |
+| `extension_submit_check` (unlisted) | every ask | gone; an act called without `approvalId` asks, as does `extension_approvals_request {act: "extension_send_to_store"}` |
+| `extension_release_read` | `releases`, `stores`, `audience` | `extension_audience_read` |
+| `extension_release_read` | `history`, `runs`, `rollout`, `cut`, `listing`, `refresh`, `waitSeconds` | gone; the console's Releases page holds the history, `extension_builds_read` names the channels holding each build, and a rollout act answers the share it set |
+| `extension_release_status`, `extension_submit_read` (older names) | all | gone |
+
 ### Changes
 
 - `extension_release_read` takes `include: ["audience"]`: one read of the platform's reconciled audience, one row per channel and store with the build it has and its next step, passed on as the platform sent it. The hint names one call per destination that needs a step (`extension_release_promote` for a channel, `extension_submit` with the store's `candidate` build, the store connect, or `extension_submission_read` for a review), and a store is always sent its `candidate`, never a newer build that did not build for it. An unreadable index answers `unavailable` with the Retry-After to read again; a platform that does not serve the read yet says so. To make room in the tool list, the read's other descriptions are shorter. The hosted lane serves it once it imports `readAudience` from the kernel.

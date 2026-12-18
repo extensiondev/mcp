@@ -19,7 +19,7 @@ describe("428: the brief a client shows before cutting the instructions carries 
     "least public outcome",
     "no other host is part of these tools",
     "value.nextStep",
-    "action:'preflight'",
+    "dryRun:true",
   ])("the first 4,096 characters carry %s", (phrase) => {
     expect(shown, `${phrase} sits at ${full.indexOf(phrase)} of ${full.length}`).toContain(phrase);
   });
@@ -45,14 +45,14 @@ describe("with extras on, the instructions keep both windows even while an engin
   it.each([
     ["no override", null],
     ["a dead override", "/nonexistent/extension-engine/bin/extension.cjs"],
-  ])("%s: nextStep and the preflight sit in the first 4,096 characters and the whole stays under three windows", (_label, bin) => {
+  ])("%s: nextStep and the dry run sit in the first 4,096 characters and the whole stays under three windows", (_label, bin) => {
     if (bin) vi.stubEnv("EXTENSION_MCP_ENGINE_BIN", bin);
 
     const full = serverInstructions({ features: ["local", "platform", "extras"], noShip: false });
     const shown = full.slice(0, INSTRUCTIONS_WINDOW);
 
     expect(shown).toContain("value.nextStep");
-    expect(shown).toContain("action:'preflight'");
+    expect(shown).toContain("dryRun:true");
     expect(full.length).toBeLessThan(3 * INSTRUCTIONS_WINDOW);
     expect(full).not.toContain("names no engine bin");
   });

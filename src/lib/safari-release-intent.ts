@@ -50,7 +50,7 @@ export function safariApprovalReleaseSentence(read: SafariReleaseIntentRead | nu
 
   const cause = read.source === "store-md" ? "STORE.md states `- Release: manual` under `## Safari`" : "STORE.md states no `- Release:` line under `## Safari`";
 
-  return `Apple's approval does not put the version on sale: ${cause}, so the review act sets it to manual release and it waits for a release act (extension_submit {action: "release"}), which is its own approval.`;
+  return `Apple's approval does not put the version on sale: ${cause}, so the review act sets it to manual release and it waits for a release act (extension_send_to_store {action: "release"}), which is its own approval.`;
 }
 
 export async function readSafariReleaseIntent(api: ProjectApi): Promise<SafariReleaseIntentRead | null> {

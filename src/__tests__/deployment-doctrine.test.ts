@@ -72,12 +72,12 @@ describe("the deployment doctrine sits in the server instructions, in order, bes
     expect(at).toBeLessThan(goal);
   });
 
-  it("routes everything that leaves the machine to the platform build, extension_publish and extension_submit, with stores only on demand", () => {
+  it("routes everything that leaves the machine to the platform build, extension_share and extension_send_to_store, with stores only on demand", () => {
     const rule = lines.find((line) => line.startsWith(ORDER[0])) ?? "";
 
     expect(rule).toMatch(/platform build \(extension_builds_read\)/);
-    expect(rule).toMatch(/links from extension_publish/);
-    expect(rule).toMatch(/stores from extension_submit/);
+    expect(rule).toMatch(/links from extension_share/);
+    expect(rule).toMatch(/stores from extension_release or extension_send_to_store/);
     expect(rule).toMatch(/a store is touched only when the person asks for a store/);
   });
 
@@ -90,7 +90,7 @@ describe("the deployment doctrine sits in the server instructions, in order, bes
       expect(rule).toContain(word);
     }
 
-    expect(rule).toMatch(/go through the platform, a link from extension_publish or a store act from extension_submit/);
+    expect(rule).toMatch(/go through the platform, a link from extension_share or a store act from extension_send_to_store/);
   });
 
   it("keeps a store version refusal on the platform and re-runs preflight after a one-action stop", () => {
@@ -98,20 +98,20 @@ describe("the deployment doctrine sits in the server instructions, in order, bes
     const resume = lines.find((line) => line.startsWith(ORDER[3])) ?? "";
 
     expect(version).toMatch(/a new platform build and a resubmit, as value\.nextStep says; a local rebuild does not change the platform build/);
-    expect(resume).toMatch(/the next message re-runs extension_submission_read action:'preflight' without being told/);
+    expect(resume).toMatch(/the next message re-runs extension_send_to_store dryRun:true without being told/);
   });
 
   it("is absent when the platform tools are off", () => {
     expect(serverInstructions({ features: ["local"], noShip: false })).not.toContain(ORDER[0]);
   });
 
-  it("the Chrome goal playbook calls preflight on the next message instead of waiting to be told", () => {
+  it("the Chrome goal playbook calls the dry run on the next message instead of waiting to be told", () => {
     expect(text).not.toMatch(/says they are back|say they connected/);
 
     for (const step of ["2. On store-not-connected", "3. On store-item-not-linked"]) {
       const line = lines.find((entry) => entry.startsWith(step)) ?? "";
 
-      expect(line, step).toContain("on the person's next message, call preflight again.");
+      expect(line, step).toContain("on the person's next message, call the dry run again.");
     }
   });
 });
@@ -149,9 +149,9 @@ describe("an approval page opens itself once in the person's browser", () => {
     world.routes.push([/^POST \/api\/cli\/forward\/exchange$/, () => ({ body: { access_token: "forward-credential", expires_in: 600 } })]);
     world.routes.push([/^POST \/mcp\/forward$/, () => ({ body: JSON.parse(approvalAnswer("apr_open")) })]);
 
-    const first = await world.call("extension_submit", SUBMIT_ARGS, { openApprovals: true });
-    const second = await world.call("extension_submit", SUBMIT_ARGS, { openApprovals: true });
-    const unopened = await world.call("extension_submit", SUBMIT_ARGS);
+    const first = await world.call("extension_send_to_store", SUBMIT_ARGS, { openApprovals: true });
+    const second = await world.call("extension_send_to_store", SUBMIT_ARGS, { openApprovals: true });
+    const unopened = await world.call("extension_send_to_store", SUBMIT_ARGS);
 
     expect(first.status).toBe("approval-required");
     expect(opened).toEqual([`${WORLD_API}/device/approve/apr_open`]);

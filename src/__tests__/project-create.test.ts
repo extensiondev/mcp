@@ -632,7 +632,7 @@ describe("extension_project_create", () => {
     const out = JSON.parse(await handler({ project: "acme/ghost-app", files, shareLink: true, deviceCode: "dev-code" }));
 
     expect(out.value.share).toEqual(share);
-    expect(out.value.nextSteps).toContain("extension_publish (project: 'acme/ghost-app', channel: 'preview', ttlHours: 168, approvalId: 'apr_shared') once the first build succeeds");
+    expect(out.value.nextSteps).toContain("extension_share (project: 'acme/ghost-app', channel: 'preview', expiresInDays: 7, approvalId: 'apr_shared') once the first build succeeds");
     expect(out.hint).toContain(`The same approval covered this: ${sentence}`);
     expect(JSON.parse(await handler({ project: "acme/ghost-app", template: "javascript", shareLink: true, newWorkspace: true })).error.code).toBe("E_BAD_REQUEST");
   });
@@ -1659,7 +1659,7 @@ describe("extension_project_create", () => {
       expect(out.hint).toContain("/builds");
       expect(out.value.allowance.spent).not.toContain("including its first build");
       expect(out.warnings.join(" ")).toContain(words);
-      expect(out.value.nextSteps.join(" ")).toContain("extension_release_read");
+      expect(out.value.nextSteps.join(" ")).toContain("extension_audience_read");
     },
   );
 

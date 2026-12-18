@@ -293,7 +293,7 @@ function lineOf(run: ChromeRun): string {
 function saveItemStep(run: ChromeRun, slug: string): string {
   const { progress } = run;
 
-  return progress.created && progress.itemId && !progress.itemSaved && run.saveError ? ` The new item was not saved on the project (${run.saveError}); call extension_submit {action: "configure-store", store: "chrome", project: "${slug}", storeSettings: {chromeItemId: "${progress.itemId}", publisherId: "${progress.publisherId}"}}.` : "";
+  return progress.created && progress.itemId && !progress.itemSaved && run.saveError ? ` The new item was not saved on the project (${run.saveError}); call extension_send_to_store {action: "configure-store", store: "chrome", project: "${slug}", storeSettings: {chromeItemId: "${progress.itemId}", publisherId: "${progress.publisherId}"}}.` : "";
 }
 
 /* @invariant A FIRST CHROME LISTING IS FILLED BY THE SHARED TOOLS PANEL,
@@ -335,7 +335,7 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
 
   if (live) {
     const say = lineOf(live);
-    const again = `extension_submit {action: "first-submission", store: "chrome", project: "${slug}", replace: true}`;
+    const again = `extension_send_to_store {action: "first-submission", store: "chrome", project: "${slug}", replace: true}`;
     const hint = live.progress.finished
       ? `The guided Chrome run finished and this read changed nothing. To send the saved draft to review, ${submitRow(live).replace(/^Submit for review: /, "")}. To fill the dashboard again from the listing as it is now (for example after sync-listing changed it), call ${again}. ${GUIDED_WINDOW_CLOSE}`
       : `The guided window already holds the tools panel for this Chrome listing; nothing new was opened. ${live.progress.running ? "" : `If the panel stopped, the person presses Continue on it; ${again} starts a fresh run.`}`.trim();
@@ -405,7 +405,7 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
       restarted,
       `${launchWord(opened.launched)} ${opened.choice.why} Profile: ${opened.profileDir}.`,
       plan.notes.length ? `Left out: ${plan.notes.join("; ")}.` : "",
-      `Tell the person value.sayToPerson. Call extension_submit {action: "first-submission", store: "chrome", project: "${slug}"} again to read the run's progress and checklist; a new item is saved on the project by itself, as its Edge product is. The MCP only places the panel and answers it; it presses nothing on the page.`,
+      `Tell the person value.sayToPerson. Call extension_send_to_store {action: "first-submission", store: "chrome", project: "${slug}"} again to read the run's progress and checklist; a new item is saved on the project by itself, as its Edge product is. The MCP only places the panel and answers it; it presses nothing on the page.`,
     ].filter(Boolean).join(" "),
   });
 }

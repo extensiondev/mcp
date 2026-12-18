@@ -208,7 +208,7 @@ export const SUBMIT_ACTIONS = [...schema.inputSchema.properties.action.enum, ...
 export function invalidArgumentsHint(issues: InputIssue[]): string | undefined {
   if (!issues.some((issue) => issue.path === "action")) return undefined;
 
-  return "The store's own state for the newest version is extension_submission_read {action: \"status\", browsers: [<store>]}, and the full store picture is extension_release_read {include: [\"stores\"]}.";
+  return "The store's own state for the newest version is extension_audience_read, and the full store picture is extension_audience_read.";
 }
 
 export const handler = hostedOnly(schema.name);

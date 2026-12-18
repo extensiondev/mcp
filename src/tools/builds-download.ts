@@ -116,7 +116,7 @@ async function storedSourceAnswer(
       status: "not-found",
       value: { ...ctx.value, storedSource },
       error: { code: "E_BUILD_NOT_FOUND", name: "BuildsRefused", message: say },
-      hint: `${say} extension_builds_download {buildId: "${tree.slice(0, 7)}", browser: "source"} saves the stored source as it is now, and extension_submission_read {action: "preflight", projectPath} says whether a folder matches it.`,
+      hint: `${say} extension_builds_download {buildId: "${tree.slice(0, 7)}", browser: "source"} saves the stored source as it is now, and extension_send_to_store {dryRun: true, projectPath} says whether a folder matches it.`,
     });
   }
 

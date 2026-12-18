@@ -17,6 +17,7 @@ import { reportProgress } from "./call-progress";
 import { isEnvelope, reframed, type Envelope } from "./envelope";
 import { HANDED_WAIT_SECONDS_DEFAULT, outcomeClock, underWaitDeadline, waitBound } from "./outcome-clock";
 import { isRow, text } from "./row";
+import { isAudienceView } from "./audience-bodies";
 import { TOOL_POLICY } from "./tool-policy";
 import { fenceUntrusted } from "./untrusted-fence";
 import { ruleDuration } from "./time-rule";
@@ -84,14 +85,15 @@ function approvalClient(server: AskingServer, ctx: AskedCall): ApprovalClient {
  * SHOWS APPROVAL PAGES, HANDS ONE TO THE CLIENT. The call that finishes the
  * act is the same tool with the approvalId added, so a tool with no such
  * argument, and a tool that only asks for the approval and names another
- * tool to run it (extension_approvals_request, extension_submit_check), keep
- * answering the envelope. The hosted server installs these handlers without
+ * tool to run it (extension_approvals_request), keep
+ * answering the envelope; an audience view (extension_release and its
+ * siblings) takes the approvalId itself. The hosted server installs these handlers without
  * showing pages, so it hands nothing over.
  */
 export function approvalClients(tools: Array<{ schema: { name: string; inputSchema: Record<string, unknown> } }>, shows: boolean): (name: string, server: AskingServer, ctx: AskedCall) => ApprovalClient {
   const takesApproval = new Set(tools.filter((tool) => isRow(tool.schema.inputSchema.properties) && "approvalId" in tool.schema.inputSchema.properties).map((tool) => tool.schema.name));
 
-  return (name, server, ctx) => (shows && takesApproval.has(name) && !TOOL_POLICY[name]?.actsAs ? approvalClient(server, ctx) : { kind: "none" });
+  return (name, server, ctx) => (shows && takesApproval.has(name) && (!TOOL_POLICY[name]?.actsAs || isAudienceView(name)) ? approvalClient(server, ctx) : { kind: "none" });
 }
 
 interface Offer extends ApprovalAsk {

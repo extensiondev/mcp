@@ -14,8 +14,8 @@ describe("extension_release_read reads the latest release runs, the Chrome rollo
 
 describe("a route closed to logins names the one that is open, or the person who can act", () => {
   it.each([
-    ["PROMOTE_THROUGH_CLI_ROUTE", "extension_release_promote"],
-    ["SUBMIT_THROUGH_CLI_ROUTE", "extension_submit"],
+    ["PROMOTE_THROUGH_CLI_ROUTE", "extension_release"],
+    ["SUBMIT_THROUGH_CLI_ROUTE", "extension_send_to_store"],
     ["RELEASE_DELETE_NEEDS_A_PERSON", "console"],
     ["CONNECTED_APP_SCOPE", "console"],
   ])("%s", (code, next) => {

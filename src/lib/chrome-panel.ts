@@ -302,9 +302,9 @@ export async function panelTick(run: ChromeRun, page: PanelPage, context: PanelC
 }
 
 export function submitRow(run: Pick<ChromeRun, "slug" | "progress">): string {
-  const publish = `extension_approvals_request {act: "extension_submit", args: {action: "publish", project: "${run.slug}", browsers: ["chrome"]}}`;
+  const publish = `extension_approvals_request {act: "extension_send_to_store", args: {action: "publish", project: "${run.slug}", browsers: ["chrome"]}}`;
 
-  if (run.progress.created) return `Submit for review: this item was made in the dashboard, so the platform holds no draft record of it to send yet; extension_approvals_request {act: "extension_submit", args: {action: "submit", project: "${run.slug}", browsers: ["chrome"], buildSha: "<the build's sha>"}} records the build as the item's draft once a workspace owner approves it, and then ${publish} sends it to review the same way`;
+  if (run.progress.created) return `Submit for review: this item was made in the dashboard, so the platform holds no draft record of it to send yet; extension_approvals_request {act: "extension_send_to_store", args: {action: "submit", project: "${run.slug}", browsers: ["chrome"], buildSha: "<the build's sha>"}} records the build as the item's draft once a workspace owner approves it, and then ${publish} sends it to review the same way`;
 
-  return `Submit for review: ${publish} asks a workspace owner to approve it on extension.dev, and extension_submit with the same arguments and that approvalId sends this saved draft to Chrome's review through the Chrome Web Store API under the project's saved Chrome mode, then reads the review state back; nothing is pressed on the page`;
+  return `Submit for review: ${publish} asks a workspace owner to approve it on extension.dev, and extension_send_to_store with the same arguments and that approvalId sends this saved draft to Chrome's review through the Chrome Web Store API under the project's saved Chrome mode, then reads the review state back; nothing is pressed on the page`;
 }

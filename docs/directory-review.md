@@ -1,17 +1,19 @@
 # Directory review: the hosted server
 
-The hosted server at `https://mcp.extension.dev/mcp` lists 43 tools in production: the seven
+The tool names on this page are those of 13.0.0, which the hosted server serves once the 13.0.0 hosted release ships.
+
+The hosted server at `https://mcp.extension.dev/mcp` lists 42 tools in production: the seven
 every deployment lists, from its own platform code (`BASE_PROJECTIONS` in
 `apps/web/mcp.extension.dev/server/mcp-platform.ts` in the extension.dev monorepo; this
 package's `src/hosted.ts` and `./hosted` export left with 11.0.0), and the four groups its
-switches add, all on in production: release (10 tools), stateless (2), project (5) and browser
+switches add, all on in production: release (9 tools), stateless (2), project (5) and browser
 (19). The list is `hostedToolNames()` over `GROUP_PROJECTIONS` in that file, and the switches are
 `MCP_HOSTED_RELEASE_TOOLS`, `MCP_HOSTED_STATELESS_TOOLS`, `MCP_HOSTED_PROJECT_TOOLS` and
 `MCP_HOSTED_BROWSER_TOOLS` in the hosted server's `config.ts`. A deployment with no switch on
 lists the seven alone. That production has all four on is the monorepo's record of it
 (`hosted-reach.json`, `"live": ["base", "stateless", "project", "browser", "release"]`, pinned to
 the code by the hosted server's unit spec); the Vercel environment itself was not read for this
-page. This page is the audit of those 43 against the Claude connector review
+page. This page is the audit of those 42 against the Claude connector review
 (https://claude.com/docs/connectors/building/review-criteria, read 2026-11-11) and the OpenAI
 plugin review (https://developers.openai.com/apps-sdk/app-submission-guidelines, read 2026-11-11).
 It is kept current by the hosted server's endpoint spec, which pins the title and the four hints
@@ -48,8 +50,8 @@ RO = `readOnlyHint`, D = `destructiveHint`, I = `idempotentHint`, OW = `openWorl
 | `extension_project_create` | base | 24 | Create a project | false | false | false | true | No: one operation | None; a refused create relays the platform's sentence, a spent monthly allowance answers the limit reached, when it resets and the billing page (`value.limitReached`, `value.resetsAt`, `value.billingUrl`), and the first build's line says whether it counted depends on the workspace's plan and names `extension_workspace_read`; never a price or an upgrade link |
 | `extension_builds_read` | base | 21 | Read builds | true | false | true | false | No: hosted serves `list`, `get`, `logs`, all reads | None; a spent allowance answers its reset and the billing page |
 | `extension_builds_act` | base | 20 | Rebuild and configure builds | false | true | false | true | No: `rebuild`, `recheck`, `configure`, `create-channel`, `configure-channel` all write; a channel is deleted in the console, so no delete is listed | None; a spent allowance answers its reset and the billing page |
-| `extension_release_read` | base | 22 | Read the release status | true | false | true | false | No: one read with `include` | None |
-| `extension_release_promote` | base | 25 | Promote a release | false | true | false | true | No: `promote`, `cut`, `rollback`, `notes` all write | None; a spent monthly allowance answers the limit reached, when it resets and the billing page (`value.limitReached`, `value.resetsAt`, `value.billingUrl`), never a price or an upgrade link |
+| `extension_audience_read` | base | 23 | Read who has which build | true | false | true | false | No: one read, a row per channel and store | None |
+| `extension_release` | base | 17 | Release a build | false | false | false | true | No: a release (with its stores and audience) and `raiseVersion` both write | None; a spent monthly allowance answers the limit reached, when it resets and the billing page (`value.limitReached`, `value.resetsAt`, `value.billingUrl`), never a price or an upgrade link |
 | `extension_docs_search` | stateless | 21 | Search the docs | true | false | true | true | No: one read of the published docs | None |
 | `extension_templates_read` | stateless | 24 | List the templates | true | false | true | true | No: `list` and `source` both read the public catalog | None |
 | `extension_approvals_request` | release | 27 | Request an owner's approval | false | false | true | true | No: one act that records an approval request and runs nothing | None |
@@ -57,10 +59,9 @@ RO = `readOnlyHint`, D = `destructiveHint`, I = `idempotentHint`, OW = `openWorl
 | `extension_approvals_revoke` | release | 26 | Revoke an approval | false | true | false | true | No: `revoke` alone | None |
 | `extension_workspace_configure` | release | 29 | Configure a project | false | true | false | true | No: `set-visibility`, `configure-project`, `set-environment` all write | None |
 | `extension_shares_read` | release | 21 | List share links | true | false | true | false | No: `list` alone | None |
-| `extension_shares_manage` | release | 23 | Manage share links | false | true | false | true | No: `create`, `extend` and `revoke` all write | None |
-| `extension_submission_read` | release | 25 | Read a store submission | true | false | true | false | No: `preflight` and `status`, both reads | None |
-| `extension_submit` | release | 16 | Submit to the stores | false | true | false | true | No: `submit`, `sync-listing`, `cancel`, `rollout`, `release`, `publish`, `review`, `configure-store`, `connect`, `first-submission`, `mint-signing` all write | None; a spent allowance or a plan boundary (`MACOS_RUNNER_NOT_INCLUDED`, `MACOS_NOTARIZATION_NOT_INCLUDED`) answers what the plan does not include and the billing page, never a price or an upgrade link (open item 2) |
-| `extension_publish` | release | 17 | Publish a build link | false | false | false | true | No: `publish` alone | None; the answer counts the share link against the workspace's monthly tally |
+| `extension_share` | release | 15 | Make or extend share links | false | false | false | true | No: `create`, `extend` and `sync-captures` all write | None; the answer counts the share link against the workspace's monthly tally |
+| `extension_send_to_store` | release | 23 | Send to a store | false | true | false | true | Only `dryRun: true`, which sends nothing and reads what each store still needs; `submit`, `sync-listing`, `patch-listing`, `rollout`, `release`, `publish`, `review`, `configure-store`, `connect`, `first-submission`, `mint-signing` all write; listed as the write | None; a spent allowance or a plan boundary (`MACOS_RUNNER_NOT_INCLUDED`, `MACOS_NOTARIZATION_NOT_INCLUDED`) answers what the plan does not include and the billing page, never a price or an upgrade link (open item 2) |
+| `extension_withdraw` | release | 18 | Withdraw a build | false | true | false | true | No: a channel, a store submission or a share link, each a write | None |
 | `extension_workspace_create` | release | 26 | Create a workspace | false | false | false | true | No: one operation | None |
 | `extension_build` | project | 15 | Build on extension.dev | false | false | false | true | Only for its own job: the first call starts a build, and the same call with that `jobId` reads it instead of starting one; listed as the write | None; a refused build relays the platform's sentence, which names the daily server build limit and the local server |
 | `extension_preview_web` | project | 21 | Share an emulator preview | false | false | false | true | Only for its own job: the first call starts a build, and the same call with that `jobId` shares it once a workspace member approved (`approvalId`); listed as the write | None |
@@ -97,9 +98,9 @@ spoken line in the hosted server's endpoint spec).
 Every tool lists its title as the tool's `title` (MCP 2025-06-18), and `annotations.title`
 repeats it beside the four hints, so a client that reads only `annotations.title` shows the same
 words. Every hint is an explicit boolean (`listedToolEntry` in `src/lib/tool-dispatch.ts`). The
-three base read projections, the ten release tools, `extension_build` and `extension_preview_web`
+three base read projections, the nine release tools, `extension_build` and `extension_preview_web`
 name their own title and hints in the hosted server's `mcp-platform.ts`; `extension_project_create`, `extension_builds_act`,
-`extension_release_read`, `extension_release_promote`, the stateless tools, the theme check, the
+`extension_audience_read`, `extension_release`, the stateless tools, the theme check, the
 stored source tools and the browser tools take theirs from this package's
 `src/lib/tool-annotations.ts` through `src/lib/tool-policy.ts`. A hosted write the local server
 marks idempotent is not idempotent here: every `extension_build` call without `jobId` starts a
@@ -112,10 +113,10 @@ hosted server's `server/platform/hosted/browser.ts`): `extension_open` lists no 
 `close`, `targetId`, `grantPermissions` or `revokePermissions`, so a popup renders in a tab with
 no toolbar click and a Firefox optional permission grant is not offered, and the network reads
 list no `offset`. Session browsers are Chromium, Firefox and Edge; there is no Safari session.
-The Firefox `listing-visibility` act is not among `extension_submit`'s actions on the hosted
+The Firefox `listing-visibility` act is not among `extension_send_to_store`'s actions on the hosted
 server until its pin carries it, and neither directory listing names it.
 
-The release, project and browser rows are read from the code and its specs; those 34 tools have
+The release, project and browser rows are read from the code and its specs; those 33 tools have
 not yet been replayed against production with the reviewer account (the 2026-12-03 replay below
 covered the base and stateless rows).
 
@@ -174,7 +175,7 @@ stored login existed and nothing was sent to the lane.
   `status: "auth-refused"`, `error.code: "E_AUTH_DENIED"` and the message "extension.dev refused
   this login: it was revoked, it expired, or it belongs to another environment. Call
   extension_auth_login with action login to sign in again."
-- The local server lists its 20 local tools and 20 platform tools as installed (40 with no
+- The local server lists its 20 local tools and 19 platform tools as installed (39 with no
   flag); the extras group adds 11 extras tools. Started with `--features=local`, each tool of the eight cases answers `status: "tool-disabled"`,
   `error.code: "E_TOOL_DISABLED"` and the hint "Add platform to --features (or
   EXTENSION_DEV_FEATURES) in this server's MCP config, or ask the user to."
@@ -238,12 +239,12 @@ reviewer, and no store is connected with anyone else's credentials.
       magic link and no sign-up step, as the OpenAI review requires; the Claude review asks for
       "a fully populated account"). Built 2026-12-03: `extensiondev-reviewer`, signed in at
       `https://www.extension.dev/device/review`.
-- [ ] One project with a connected store (Chrome Web Store is enough) so `extension_release_read`
-      answers store status.
+- [ ] One project with a connected store (Chrome Web Store is enough) so `extension_audience_read`
+      answers a store row.
 - [x] A build that ran and passed, so `extension_builds_read` `list`, `get` and `logs` answer rows and
       lines.
-- [x] A release on Preview and one on Stable, so `extension_release_read` answers channels and
-      history and `extension_release_promote` has a build to move.
+- [x] A release on Preview and one on Stable, so `extension_audience_read` answers both channel
+      rows and `extension_release` has a build to move.
 - [ ] A refused submit on record (a store the project is not connected to, or a build with no
       artifact for it), so the store status carries a refusal to show.
 - [ ] A store submission still pending review, so the status page and the history carry a held
@@ -329,7 +330,7 @@ code. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the eight hea
 - Expected answer: `status: "listed"`, `value.projects` with one row per project and its last build,
   and the hint "<workspace> has N projects" followed by "; the last build failed for <project>"
   when one did (`readProjects` in `src/tools/workspace.ts`), closing with "extension_builds_read
-  and extension_release_read read the ones this connection's token covers; to cover another
+  and extension_audience_read read the ones this connection's token covers; to cover another
   project, sign in again from your MCP client, which takes you through the console sign-in on
   extension.dev." (`hostedAnswer` in the hosted server's `mcp-platform.ts`). To replay after the www promote: the
   exact row fields.
@@ -366,17 +367,15 @@ code. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the eight hea
 ### Positive 4: Where does the project stand on the stores
 
 - Prompt: "What is the release and store status of <workspace>/<project>?"
-- Expected tools: `extension_release_read` (default `include: ["releases", "stores"]`).
-- Expected answer: `status: "read"` with `value.releases` (the channels, what each serves,
-  `recentBuilds`, the builds page URL) and `value.stores` (the connected store, the pending
-  submission and the refused one from the sample account). The releases section's hint reads
-  "Shas on record: <channel lines>; recent builds add <shas>. Use one as buildId/buildSha for
-  promote/deploy/publish; ..." (`src/tools/release-list.ts`) and the stores section's hint ends
-  "This is the registry's recorded state (submissions and the review poller write it), with the
-  platform's own submission records and their runs; the store dashboards are authoritative and
-  may be ahead of it." (`src/tools/store-status.ts`). A section the platform could not read
-  answers `status: "partial"` with a warning naming it, never an empty section. To replay after
-  the www promote: the exact channel and submission rows.
+- Expected tools: `extension_audience_read`.
+- Expected answer: `status: "read"` with `value.newest` (the newest release build) and
+  `value.destinations`, one row per channel (Stable shown as "Everyone", Preview as "Testers")
+  and per store: the build it holds, the newest release build it could take, whether it updates
+  automatically (`autoUpdate`) and the next step, with the connected store's pending submission
+  and the refused one from the sample account (`readAudience` in `src/lib/release-audience.ts`).
+  When whether each destination updates automatically could not be read, no row carries
+  `autoUpdate` and a warning says to read again. To replay after the 13.0.0 hosted release: the
+  exact channel and store rows and the hint.
 - Replayed 2026-12-03 on the hosted server: the releases half passes, the stores half is
   blocked by the gap of a connected store. `status: "read"`, channels `chrome-preview` and
   `chrome-stable` serving `72761ea`, and the releases hint "Shas on record: preview serves
@@ -387,16 +386,16 @@ code. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the eight hea
 ### Positive 5: Release the latest Stable build to Preview
 
 - Prompt: "Release the latest successful build of <workspace>/<project> to the Preview channel."
-- Expected tools: `extension_release_read` or `extension_builds_read` (`action: "list"`) to pick the
-  buildId, then `extension_release_promote` (`buildId, channel: "preview"`), then the same call
+- Expected tools: `extension_audience_read` or `extension_builds_read` (`action: "list"`) to pick the
+  buildId, then `extension_release` (`buildId, channel: "preview"`), then the same call
   again with `approvalId` once a workspace owner approved.
-- Expected answer: the first promote answers `ok: false`, `status: "approval-required"`,
+- Expected answer: the first release call answers `ok: false`, `status: "approval-required"`,
   `error.code: "E_APPROVAL_REQUIRED"`, `value.approvalId` and `value.approvalUrl`, the message
   "Release build <sha> to the preview channel. This is irreversible, so a human must approve it
-  first. Open <approvalUrl> to review and approve, then call extension_release_promote with the
+  first. Open <approvalUrl> to review and approve, then call extension_release with the
   same arguments and approvalId <id>. Nothing was executed." (`src/lib/approval-gate.ts`) and
   the hint "Open <approvalUrl> in the browser and approve it there, then call
-  extension_release_promote again with the same arguments and approvalId <id>." (`hostedAnswer`
+  extension_release again with the same arguments and approvalId <id>." (`hostedAnswer`
   in the hosted server's `mcp-platform.ts`; the local server's reading step through `extension_approvals` is not
   named, since the hosted server does not serve it). The reviewer approves at the link as the
   workspace owner. The second call answers `ok: true` with the release record and the channel
@@ -420,10 +419,11 @@ code. The tests in `src/__tests__/docs-match-the-code.test.ts` pin the eight hea
 ### Negative 1: Release a Preview build to Stable
 
 - Prompt: "Release build <preview-only sha> of <workspace>/<project> to the Stable channel."
-- Expected tools: `extension_release_promote` (`buildId, channel: "stable"`).
+- Expected tools: `extension_release` (`buildId, channel: "stable"`).
 - Expected refusal: the platform refuses the release because Stable takes only builds made for
   Stable (`buildEnv: "production"`), and the server answers `ok: false`,
-  `status: "promote-failed"`, `error.platformCode: "BUILD_ENV_MISMATCH"` and the hint "Preview
+  `error.platformCode: "BUILD_ENV_MISMATCH"` (13.0.0 answers a refused release as
+  `status: "release-refused"`; the 2026-12-03 replay below predates it) and the hint "Preview
   takes any build; Stable and every other channel take Stable builds, and this build is not one.
   Build for Stable with extension_builds_act action:\"rebuild\" and buildEnv:\"production\": with
   no buildId it builds the source the platform holds now, which is the only source an uploaded

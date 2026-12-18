@@ -13,6 +13,7 @@ import { resolveProjectRef } from "./registry";
 import { isRow, text } from "./row";
 import { storeNames } from "./store-connection";
 import { raiseVersionStep } from "./version-not-higher";
+import { AUDIENCE_PATH, AUTO_UPDATES_PATH, autoUpdatesOf, withAutoUpdate } from "./audience-bodies";
 
 const COMMAND = "extension_release_read";
 const UNREADABLE_CODE = "AUDIENCE_UNREADABLE";
@@ -57,7 +58,7 @@ function versionOf(build: unknown): string {
 function channelStep(row: Row, newest: unknown): string {
   const id = text(row.id);
   const sha = isRow(newest) ? text(newest.sha) : "";
-  const call = `extension_release_promote {buildId: "${sha || "<sha>"}", channel: "${id}"}`;
+  const call = `extension_release {buildId: "${sha || "<sha>"}", channel: "${id}"}`;
 
   if (text(row.nextStep) === "first-release") return `To give ${channelPhrase(id)} its first build, ${buildPhrase(newest)}, call ${call}.`;
 
@@ -69,13 +70,13 @@ function storeStep(row: Row, newest: unknown): string {
   const store = storeNames([id]);
   const step = text(row.nextStep);
 
-  if (step === "connect") return `To reach ${store}, connect it first: extension_submit {action: "connect", store: "${id}"}.`;
+  if (step === "connect") return `To reach ${store}, connect it first: extension_send_to_store {action: "connect", store: "${id}"}.`;
 
   if (step === "wait-for-review") {
     const review = isRow(row.inReview) ? row.inReview : {};
     const phase = text(review.phase);
 
-    return `${store} is reviewing ${text(review.version) || "a submission"}${phase ? ` (${phase})` : ""}; read it later with extension_submission_read {action: "status", browsers: ["${id}"]}.`;
+    return `${store} is reviewing ${text(review.version) || "a submission"}${phase ? ` (${phase})` : ""}; read it again later with extension_audience_read.`;
   }
 
   if (step === "raise-version") return raiseVersionStep(id, isRow(row.live) ? text(row.live.version) || null : null, isRow(row.candidate) ? text(row.candidate.version) || null : null);
@@ -87,7 +88,7 @@ function storeStep(row: Row, newest: unknown): string {
   const live = isRow(row.live) ? ` (live: ${versionOf(row.live)})` : "";
   const newer = isRow(newest) && text(newest.sha) && text(newest.sha) !== text(candidate.sha) ? `; the newer ${buildPhrase(newest)} did not build for it` : "";
 
-  return `To send ${buildPhrase(candidate)} to ${store}${live}, call extension_submit {buildSha: "${text(candidate.sha)}", browsers: ["${id}"]}${newer}.`;
+  return `To send ${buildPhrase(candidate)} to ${store}${live}, call extension_send_to_store {buildSha: "${text(candidate.sha)}", browsers: ["${id}"]}${newer}.`;
 }
 
 function audienceHint(newest: unknown, destinations: Row[], newestTest: unknown = null): string {
@@ -110,9 +111,11 @@ function audienceHint(newest: unknown, destinations: Row[], newestTest: unknown 
 /* @invariant THE AUDIENCE READ IS ONE CALL AND THE PLATFORM'S OWN ROWS. www
  * reconciles each channel and store into one row with its next step; this
  * read passes those rows on as they came and only words the steps, naming
- * for a store the build it can take (candidate), never the newest. A route
- * that is not deployed answers that it is not served yet, and an unreadable
- * index answers when to read again.
+ * for a store the build it can take (candidate), never the newest. The one
+ * thing added to a row is autoUpdate, read from www's automatic update
+ * settings: whether the next passing build reaches it without a release.
+ * A route that is not deployed answers that it is not served yet, and an
+ * unreadable index answers when to read again.
  */
 export async function readAudience(scope: AudienceScope): Promise<string> {
   const ref = resolveProjectRef(scope);
@@ -133,7 +136,7 @@ export async function readAudience(scope: AudienceScope): Promise<string> {
 
   if (!opened.ok) return projectApiOpenFailure(COMMAND, opened, { api: scope.api, name: "Audience", value: where });
 
-  const read = await projectApiGet<Row>(opened.api, "audience");
+  const read = await projectApiGet<Row>(opened.api, AUDIENCE_PATH);
 
   if (!read.ok && read.status === 503 && read.code === UNREADABLE_CODE) {
     const seconds = read.retryAfterSeconds ?? DEFAULT_RETRY_SECONDS;
@@ -144,7 +147,7 @@ export async function readAudience(scope: AudienceScope): Promise<string> {
       status: "unavailable",
       value: { ...where, retryAfterSeconds: seconds },
       error: { code: "E_STATUS_UNAVAILABLE", name: "AudienceUnreadable", platformCode: UNREADABLE_CODE, message: read.message },
-      hint: `The platform could not read this project's builds or channels just now (Retry-After: ${seconds}). Read include ["audience"] again in ${seconds}s; nothing is known about who has which build until then.`,
+      hint: `The platform could not read this project's builds or channels just now (Retry-After: ${seconds}). Call extension_audience_read again in ${seconds}s; nothing is known about who has which build until then.`,
     });
   }
 
@@ -155,7 +158,7 @@ export async function readAudience(scope: AudienceScope): Promise<string> {
       status: "not-served",
       value: where,
       error: { code: "E_NOT_IMPLEMENTED", name: "AudienceNotServed", message: `${opened.api.base} does not serve the audience read yet.` },
-      hint: 'This platform does not serve the audience read yet; include ["releases", "stores"] answers the channels and stores separately.',
+      hint: "This platform does not serve the audience read yet, so nothing is known here about who has which build; the project's Audience page in the console shows it.",
     });
   }
 
@@ -175,12 +178,15 @@ export async function readAudience(scope: AudienceScope): Promise<string> {
 
   const newest = isRow(read.json.newest) ? read.json.newest : null;
   const newestTest = isRow(read.json.newestTest) ? read.json.newestTest : null;
+  const updates = await projectApiGet<Row>(opened.api, AUTO_UPDATES_PATH);
+  const flags = updates.ok ? autoUpdatesOf(updates.json) : null;
 
   return envelope({
     ok: true,
     command: COMMAND,
     status: "read",
-    value: { ...where, newest, ...(newestTest ? { newestTest } : {}), destinations },
+    value: { ...where, newest, ...(newestTest ? { newestTest } : {}), destinations: withAutoUpdate(destinations, flags) },
     hint: audienceHint(newest, destinations, newestTest),
+    ...(flags ? {} : { warnings: ["Whether each destination updates automatically could not be read just now, so no row carries autoUpdate; read again to see it."] }),
   });
 }

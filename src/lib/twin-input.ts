@@ -8,6 +8,7 @@
 
 import { APPROVALS_REQUEST_TOOL } from "./approvals-request";
 import { TOOL_TWINS } from "./tool-twins";
+import { VIEW_UNLISTED_ACTIONS, isAudienceView } from "./audience-bodies";
 import { inputValidationError, type InputIssue, projectFolderIssues, validateToolInput } from "./validate-input";
 
 type Args = Record<string, unknown>;
@@ -29,10 +30,12 @@ function anyNameOf(schema: Schema, key: string): Schema {
 function ownInputRefusal(name: string, schema: Schema, args: Args, hint?: IssueHint): string | null {
   const twin = TWIN_OF.has(name);
 
-  if (!twin && name !== APPROVALS_REQUEST_TOOL) return null;
+  if (!twin && name !== APPROVALS_REQUEST_TOOL && !isAudienceView(name)) return null;
 
   const routed = twin ? "action" : "act";
-  const issues = validateToolInput(typeof args[routed] === "string" ? anyNameOf(schema, routed) : schema, args);
+  const unlisted = isAudienceView(name) ? (VIEW_UNLISTED_ACTIONS[name] ?? []) : [];
+  const viewSays = unlisted.includes(String(args.action)) ? anyNameOf(schema, "action") : schema;
+  const issues = validateToolInput(!isAudienceView(name) && typeof args[routed] === "string" ? anyNameOf(schema, routed) : viewSays, args);
   const all = issues.some((issue) => issue.path === "projectPath") ? issues : [...issues, ...projectFolderIssues(name, schema, args)];
 
   return all.length ? inputValidationError(name, all, schema, hint?.(all, args)) : null;

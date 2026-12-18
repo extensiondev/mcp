@@ -58,6 +58,7 @@ import { annotate, frameText, framedWithImages, refusedFrame, toolResultFrame, w
 import { attachTrack } from "./track-url";
 import { noteClientOfCall } from "./connected-client";
 import { actsAsRefusal, twinNamed } from "./twin-input";
+import { audienceToolFor, frameWithAudienceNames } from "./audience-tools";
 import { inputValidationError, type InputIssue, normalizeArgAliases, projectFolderIssues, validateToolInput } from "./validate-input";
 
 import type { MintedApproval } from "./approval-state";
@@ -306,11 +307,30 @@ export function createToolSurface(setup: ToolHandlerOptions): {
 
   const served = (name: string): boolean => toolMap.has(name) && isToolListed(name, options);
 
-  const listedWords = (frame: ToolFrame, command: string): ToolFrame => frameNotingNoShip(frameWithoutUnlistedTools(frame, command, options), command, options);
+  const listedWords = (frame: ToolFrame, command: string): ToolFrame => frameNotingNoShip(frameWithoutUnlistedTools(frameWithAudienceNames(frame, command, runsOnPlatform(command)), command, options), command, options);
 
   const dispatchOnce = (call: RebuiltCall): Promise<ToolFrame> => framedWithImages(async () => withStructuredContent(listedWords(aliasNoted(await withComposedRefusals(() => dispatched(call)), call, served, toolMap.get(call.name)?.schema.inputSchema), call.name), call.name));
 
+  const unknownTool = (name: string, args: Record<string, unknown> = {}): ToolFrame => {
+    const successor = audienceToolFor(name, typeof args.action === "string" ? args.action : "");
+
+    const availableTools = tools.map((t) => t.schema.name).filter((toolName) => isToolListed(toolName, options));
+
+    return refused(
+      envelope({
+        ok: false,
+        command: name,
+        status: "unknown-tool",
+        error: { code: "E_UNKNOWN_TOOL", message: `Unknown tool: ${name}` },
+        value: { ...(successor ? { useTool: successor } : {}), availableTools },
+        ...(successor ? { hint: `${name} was retired in 13.0.0; ${successor} does this now. Its arguments differ, so read its description before calling it.` } : {}),
+      }),
+    );
+  };
+
   const dispatch = async (call: RebuiltCall): Promise<ToolFrame> => {
+    if (!call.internal && TOOL_POLICY[call.name]?.internal) return unknownTool(call.name, (call.arguments ?? {}) as Record<string, unknown>);
+
     const args = (call.arguments ?? {}) as Record<string, unknown>;
     const act = askingOnly() || actCall() ? null : requestableAct(call.name, args);
     if (!act) return dispatchOnce(call);
@@ -334,22 +354,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
 
       if (TOOL_POLICY[name]?.group === HOSTED_FEATURE_GROUP && !options.features.includes(HOSTED_FEATURE_GROUP)) return refused(setup.refuse ? storedSourceClosed(name) : hostedServerOnly(name));
 
-      return refused(
-        envelope({
-          ok: false,
-          command: name,
-          status: "unknown-tool",
-          error: {
-            code: "E_UNKNOWN_TOOL",
-            message: `Unknown tool: ${name}`,
-          },
-          value: {
-            availableTools: tools
-              .map((t) => t.schema.name)
-              .filter((toolName) => isToolListed(toolName, options)),
-          },
-        }),
-      );
+      return unknownTool(name, (args ?? {}) as Record<string, unknown>);
     }
 
     const aliasedArgs = normalizeArgAliases(

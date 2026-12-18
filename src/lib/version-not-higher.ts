@@ -44,8 +44,8 @@ function subject(store: string): string {
  * answers nextStep "raise-version" for a store whose live version is above
  * the newest release build's. Every answer that carries that verdict words
  * one step: the next patch above the live version, or "above" it when it is
- * not a version this server can count from, and extension_release_promote
- * action "cut" with that exact version, since a level would bump the
+ * not a version this server can count from, and extension_release with
+ * raiseVersion set to that exact version, since a level would bump the
  * source's own version, which is the one the store already refused.
  */
 export function raiseVersionStep(store: string, live: string | null, tried: string | null = null): string {
@@ -56,7 +56,7 @@ export function raiseVersionStep(store: string, live: string | null, tried: stri
   const version = next ?? (above ? `<a version above ${above}>` : "<a higher version>");
   const lead = held ? `${subject(store)} already has ${held}.` : `${subject(store)} already has this version or a higher one.`;
 
-  return `${lead} Raise the version ${next ? "to " : ""}${target}, then build again. extension_release_promote {action: "cut", version: "${version}"} raises it.`;
+  return `${lead} Raise the version ${next ? "to " : ""}${target}, then build again. extension_release {raiseVersion: "${version}"} raises it.`;
 }
 
 export function versionNotHigherOf(raw: unknown): VersionNotHigher | null {

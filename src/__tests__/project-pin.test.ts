@@ -190,7 +190,7 @@ describe("pinProjectArgs", () => {
     await client.connect(clientTransport);
 
     const result = await client.callTool({
-      name: "extension_release_read",
+      name: "extension_audience_read",
       arguments: { project: "acme/other" },
     });
     const body = JSON.parse((result.content as Array<{ text: string }>)[0].text);

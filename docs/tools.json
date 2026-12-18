@@ -1,7 +1,7 @@
 {
   "generatedFrom": "src/index.ts schemas, src/lib/tool-policy.ts, src/lib/docs-meta.ts; regenerate with pnpm docs:tools",
   "version": "12.3.3",
-  "count": 51,
+  "count": 50,
   "tools": [
     {
       "name": "extension_analyze",
@@ -82,7 +82,7 @@
       "name": "extension_approvals_request",
       "tier": "platform",
       "group": "platform",
-      "description": "Request a workspace owner's approval of one act on extension.dev: a store submit, a release, a public visibility or channel, a slug rename or a share revoke. Nothing runs until the owner approves it. Answers value.approvalId, value.approvalUrl and value.runWhenApproved, the call to make once approved; extension_submit and extension_release_promote run acts, extension_release_read reads.",
+      "description": "Request a workspace owner's approval of one act on extension.dev: a store submit, a release, a public visibility or channel, a slug rename or a share revoke. Nothing runs until the owner approves it. Answers value.approvalId, value.approvalUrl and value.runWhenApproved, the call to make once approved; extension_send_to_store, extension_release and extension_withdraw run the acts.",
       "gate": "the server started with --features=local,platform, and a login; never runs the act: it asks a workspace owner (a member for a share revoke) to approve a submit, release, public visibility or channel, slug rename or share revoke, and the approved call runs through the act tool",
       "samplePrompt": "Ask the owner to approve submitting the latest build to Chrome",
       "readOnly": false,
@@ -93,7 +93,7 @@
       "inputs": [
         {
           "name": "act",
-          "type": "\"extension_submit\" | \"extension_release_promote\" | \"extension_workspace_configure\" | \"extension_shares_manage\" | \"extension_builds_act\"",
+          "type": "\"extension_send_to_store\" | \"extension_release\" | \"extension_withdraw\" | \"extension_share\" | \"extension_workspace_configure\" | \"extension_builds_act\"",
           "required": true,
           "description": "The tool that runs the act once approved."
         },
@@ -181,6 +181,45 @@
           "type": "number",
           "required": false,
           "description": "Timeout ms (default 30000; Firefox 10000; debug port 15000)."
+        }
+      ]
+    },
+    {
+      "name": "extension_audience_read",
+      "tier": "platform",
+      "group": "platform",
+      "description": "Read who has which build: one row per channel and store with the build it holds, the newest release build it could take, whether it updates automatically, and the next step. Answers in one read; extension_release, extension_send_to_store and extension_withdraw act on a row.",
+      "gate": "the server started with --features=local,platform, and a login",
+      "samplePrompt": "Which build does each channel and store have now?",
+      "readOnly": true,
+      "destructive": false,
+      "idempotent": true,
+      "openWorld": false,
+      "untrusted": true,
+      "inputs": [
+        {
+          "name": "workspace",
+          "type": "string",
+          "required": false,
+          "description": "Workspace slug."
+        },
+        {
+          "name": "project",
+          "type": "string",
+          "required": false,
+          "description": "Project slug, or '{workspace}/{project}'."
+        },
+        {
+          "name": "projectPath",
+          "type": "string",
+          "required": false,
+          "description": "Project root; picks its project."
+        },
+        {
+          "name": "api",
+          "type": "string",
+          "required": false,
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },
@@ -1919,7 +1958,7 @@
       "name": "extension_preview_web",
       "tier": "platform",
       "group": "local",
-      "description": "Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing, on any account's sign-in. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
+      "description": "Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing, on any account's sign-in. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_share adds downloads, extension_withdraw revokes. Content scripts run only on sample pages, a limit of the preview only.",
       "gate": "none for the local preview; share:true needs the server started with --features=local,platform, and a login",
       "samplePrompt": "Share this build with my designer",
       "readOnly": false,
@@ -2175,113 +2214,18 @@
       ]
     },
     {
-      "name": "extension_publish",
+      "name": "extension_release",
       "tier": "platform",
       "group": "platform",
-      "description": "Publish and share a build through extension.dev: answers the tester link, a page with a download and a run command for each browser (no project yet: extension_project_create). extension_preview_web: emulator links; extension_shares_manage revokes. On a public project, or a public channel, send testers the channel link the answer gives; a private build link expires.",
-      "gate": "the server started with --features=local,platform, and a login; sync-captures needs a workspace owner's approval, and a link to a private project a workspace member's",
-      "samplePrompt": "Send the latest build to my testers",
+      "description": "Release a release build to a channel and, in the same act, send it to stores and set who can open it. One workspace owner approval names the build and every destination, and covers that set only. Answers a row per destination; extension_audience_read reads them, extension_withdraw takes one back.",
+      "gate": "the server started with --features=local,platform, and a login; one workspace owner approval names the build and every destination, and so does a version raise",
+      "samplePrompt": "Release build 3f2a1c to the Testers channel (preview)",
       "readOnly": false,
       "destructive": false,
       "idempotent": false,
       "openWorld": true,
       "untrusted": true,
       "inputs": [
-        {
-          "name": "action",
-          "type": "\"publish\" | \"sync-captures\"",
-          "required": false,
-          "default": "publish",
-          "description": "publish: the link; sync-captures: captures/{browser}/*.png, else STORE.md screenshots, to build pages (approval)."
-        },
-        {
-          "name": "browsers",
-          "type": "array of \"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
-          "required": false,
-          "description": "sync-captures: browsers, one approval each."
-        },
-        {
-          "name": "projectPath",
-          "type": "string",
-          "required": false,
-          "description": "sync-captures: project root."
-        },
-        {
-          "name": "dryRun",
-          "type": "boolean",
-          "required": false,
-          "description": "true sends nothing and answers what the call would send."
-        },
-        {
-          "name": "approvalId",
-          "type": "string",
-          "required": false,
-          "description": "Approved approval id."
-        },
-        {
-          "name": "project",
-          "type": "string",
-          "required": false,
-          "description": "Stored '{workspace}/{project}' login, if several."
-        },
-        {
-          "name": "ttlHours",
-          "type": "number",
-          "required": false,
-          "description": "Private link lifetime, hours (default 168)."
-        },
-        {
-          "name": "buildSha",
-          "type": "string",
-          "required": false,
-          "description": "Build sha, 7 to 40 hex (an unreadable index echoes the sha back unverified); not with channel."
-        },
-        {
-          "name": "channel",
-          "type": "string",
-          "required": false,
-          "description": "Link a channel's newest build instead."
-        },
-        {
-          "name": "force",
-          "type": "boolean",
-          "required": false,
-          "description": "Publish despite failed checks."
-        },
-        {
-          "name": "waitSeconds",
-          "type": "number",
-          "required": false,
-          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); hosted waits at most 45 and warns."
-        },
-        {
-          "name": "api",
-          "type": "string",
-          "required": false,
-          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
-        }
-      ]
-    },
-    {
-      "name": "extension_release_promote",
-      "tier": "platform",
-      "group": "platform",
-      "description": "Release a build to a channel, cut a version bump, or roll back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. The Testers channel (preview) needs no promote: it gets each build unless pinned. The Everyone channel (stable) and others take release builds (production). Stores: extension_submit; extension_release_read answers status.",
-      "gate": "the server started with --features=local,platform, and a login; every release, cut and rollback needs a workspace owner's approval",
-      "samplePrompt": "Release build 3f2a1c to the Testers channel (preview)",
-      "readOnly": false,
-      "destructive": true,
-      "idempotent": false,
-      "openWorld": true,
-      "untrusted": true,
-      "inputs": [
-        {
-          "name": "action",
-          "type": "\"promote\" | \"cut\" | \"rollback\" | \"notes\"",
-          "required": false,
-          "default": "promote",
-          "description": "promote: channel to buildId; cut: version bump, as a pull request or, for uploaded source, in the stored source with a build; rollback: previous build; notes: replace a channel's releaseNotes."
-        },
         {
           "name": "project",
           "type": "string",
@@ -2292,146 +2236,43 @@
           "name": "buildId",
           "type": "string",
           "required": false,
-          "description": "Build commit sha (7+ characters)."
+          "description": "Release build commit sha, 7+ characters (extension_builds_read)."
         },
         {
           "name": "channel",
           "type": "string",
           "required": false,
-          "description": "Channel slug, e.g. stable (Everyone), preview (Testers)."
+          "description": "stable (the Everyone channel), preview (the Testers channel) or a custom slug."
         },
         {
-          "name": "level",
-          "type": "\"patch\" | \"minor\" | \"major\"",
+          "name": "stores",
+          "type": "array of \"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
           "required": false,
-          "description": "cut: version bump (default patch)."
+          "description": "Connected stores to send the same build to, each under its saved submission mode."
         },
         {
-          "name": "sourceChannel",
+          "name": "audience",
+          "type": "\"team\" | \"link\"",
+          "required": false,
+          "description": "Who can open the channel: team (workspace members) or link (anyone with it); omitted keeps it."
+        },
+        {
+          "name": "raiseVersion",
           "type": "string",
           "required": false,
-          "description": "Channel to promote from (inferred)."
-        },
-        {
-          "name": "browsers",
-          "type": "array of string",
-          "required": false,
-          "description": "Browsers; default the build's index, which falls back to chrome alone."
-        },
-        {
-          "name": "version",
-          "type": "string",
-          "required": false,
-          "description": "Version label; cut: the exact version."
-        },
-        {
-          "name": "releaseNotes",
-          "type": "string",
-          "required": false,
-          "description": "Markdown, shown on the approval page and the build's public What's New, ahead of the store listing's notes."
-        },
-        {
-          "name": "dryRun",
-          "type": "boolean",
-          "required": false,
-          "description": "true sends nothing and answers what the call would send."
+          "description": "Instead of releasing: raise the source's version (patch, minor, major or an exact version) when a store holds this one."
         },
         {
           "name": "approvalId",
           "type": "string",
           "required": false,
-          "description": "Approved approval id; every release needs a workspace owner's approval."
+          "description": "Approved approval id; a call without it asks for one."
         },
         {
           "name": "waitSeconds",
           "type": "number",
           "required": false,
           "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); hosted waits at most 45 and warns."
-        },
-        {
-          "name": "api",
-          "type": "string",
-          "required": false,
-          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
-        }
-      ]
-    },
-    {
-      "name": "extension_release_read",
-      "tier": "platform",
-      "group": "platform",
-      "description": "Read a project's channels, builds, stores, history, rollout and listings on extension.dev, read-only; waitSeconds waits on a store review or signing. Answers the sections include names; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.",
-      "gate": "the server started with --features=local,platform, and a login",
-      "samplePrompt": "Which build is live on each release channel?",
-      "readOnly": true,
-      "destructive": false,
-      "idempotent": true,
-      "openWorld": false,
-      "untrusted": true,
-      "inputs": [
-        {
-          "name": "include",
-          "type": "array of \"releases\" | \"stores\" | \"history\" | \"runs\" | \"rollout\" | \"cut\" | \"listing\" | \"audience\"",
-          "required": false,
-          "default": [
-            "releases",
-            "stores"
-          ],
-          "description": "releases: channels, builds; stores: submissions, reviews; history, runs: owner only; rollout: Chrome; cut: would a release PR build; listing: listings, gaps; audience: who has which build, next step."
-        },
-        {
-          "name": "since",
-          "type": "string",
-          "required": false,
-          "description": "runs: earliest ISO date, within 30 days."
-        },
-        {
-          "name": "refresh",
-          "type": "array of \"chrome\" | \"edge\" | \"firefox\" | \"safari\"",
-          "required": false,
-          "description": "stores: re-read now (once per 2m)."
-        },
-        {
-          "name": "waitSeconds",
-          "type": "number",
-          "required": false,
-          "description": "stores: seconds to wait for a review or signing change, read every 30s (with refresh, the check too), 0 to 600 (omitted: 0); hosted waits at most 45 and warns."
-        },
-        {
-          "name": "submissionId",
-          "type": "string",
-          "required": false,
-          "description": "stores: one submission by id or 8-char prefix."
-        },
-        {
-          "name": "store",
-          "type": "\"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
-          "required": false,
-          "description": "Only this store."
-        },
-        {
-          "name": "releaseId",
-          "type": "string",
-          "required": false,
-          "description": "One release, e.g. chrome-stable."
-        },
-        {
-          "name": "workspace",
-          "type": "string",
-          "required": false,
-          "description": "Workspace slug."
-        },
-        {
-          "name": "project",
-          "type": "string",
-          "required": false,
-          "description": "Project slug."
-        },
-        {
-          "name": "projectPath",
-          "type": "string",
-          "required": false,
-          "description": "Project root; picks its project."
         },
         {
           "name": "api",
@@ -2560,13 +2401,13 @@
           "name": "store",
           "type": "\"chrome\" | \"firefox\" | \"edge\" | \"safari\" | \"all\"",
           "required": false,
-          "description": "Store listing size, for extension_submit sync-listing; an open popup or side panel joins the url page."
+          "description": "Store listing size, for extension_send_to_store sync-listing; an open popup or side panel joins the url page."
         },
         {
           "name": "browserCapture",
           "type": "boolean",
           "required": false,
-          "description": "Capture for extension_publish sync-captures."
+          "description": "Capture for extension_share sync-captures."
         },
         {
           "name": "path",
@@ -2583,12 +2424,12 @@
       ]
     },
     {
-      "name": "extension_shares_manage",
+      "name": "extension_send_to_store",
       "tier": "platform",
       "group": "platform",
-      "description": "Create or extend an emulator preview link, or revoke a preview or build link; extension_shares_read lists them, extension_publish and extension_preview_web make them. Hosted acts may need approval (extension_approvals_request).",
-      "gate": "the server started with --features=local,platform, and a login; a revoke waits for a workspace member's approval",
-      "samplePrompt": "Revoke the oldest link I shared",
+      "description": "Send an extension.dev release build to the browser stores, or run a store step (listing, settings, review). A call without approvalId asks an owner to approve that exact act. Answers each store's row; extension_release also releases to a channel, extension_withdraw takes one back. Uploads land least public (drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.",
+      "gate": "the server started with --features=local,platform, and a login; dryRun: true sends nothing; a send and every store act need a workspace owner's approval",
+      "samplePrompt": "Is my extension ready for the Chrome Web Store? Then send the latest release build there",
       "readOnly": false,
       "destructive": true,
       "idempotent": false,
@@ -2596,78 +2437,244 @@
       "untrusted": true,
       "inputs": [
         {
+          "name": "action",
+          "type": "\"submit\" | \"sync-listing\" | \"patch-listing\" | \"rollout\" | \"release\" | \"publish\" | \"review\" | \"configure-store\" | \"connect\" | \"first-submission\" | \"mint-signing\" | \"listing-visibility\"",
+          "required": false,
+          "default": "submit",
+          "description": "An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): signing assets. listing-visibility: hidden."
+        },
+        {
           "name": "project",
           "type": "string",
           "required": false,
           "description": "Stored '{workspace}/{project}' login, if several."
         },
         {
-          "name": "kind",
-          "type": "\"build-link\" | \"preview\" | \"both\"",
-          "required": false,
-          "default": "both",
-          "description": "revoke: build-link, preview or both."
-        },
-        {
-          "name": "tokenId",
+          "name": "workspace",
           "type": "string",
           "required": false,
-          "description": "revoke: a build link's tokenId."
+          "description": "connect: a workspace's shared account."
         },
         {
-          "name": "links",
+          "name": "buildSha",
+          "type": "string",
+          "required": false,
+          "description": "Commit sha of a completed build (extension_builds_read)."
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "required": false,
+          "description": "Label; default the built manifest's version."
+        },
+        {
+          "name": "screenshots",
           "type": "array of string",
           "required": false,
-          "description": "revoke: several, ids or URLs."
+          "description": "sync-listing: PNG screenshots in projectPath."
         },
         {
-          "name": "action",
-          "type": "\"create\" | \"extend\" | \"revoke\"",
-          "required": false,
-          "default": "create",
-          "description": "create: share a build; extend: add days; revoke: for good."
-        },
-        {
-          "name": "buildId",
+          "name": "useBuild",
           "type": "string",
           "required": false,
-          "description": "create: build commit sha."
+          "description": "sync-listing: build sha for icons."
         },
         {
-          "name": "browser",
+          "name": "listing",
+          "type": "object",
+          "required": false,
+          "description": "patch-listing fields."
+        },
+        {
+          "name": "detail",
+          "type": "boolean | array",
+          "required": false,
+          "description": "true or [\"chrome\"]: those readiness rows in full."
+        },
+        {
+          "name": "api",
           "type": "string",
           "required": false,
-          "description": "create: browser (default chrome)."
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         },
         {
-          "name": "artifactId",
+          "name": "store",
+          "type": "\"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
+          "required": false,
+          "description": "cancel, rollout, release, configure-store: the one store."
+        },
+        {
+          "name": "storeSettings",
+          "type": "object",
+          "required": false,
+          "description": "configure-store: only what changes; a publishing mode asks approval; Safari release mode is STORE.md's `- Release:` line; TestFlight contact: betaReviewContactName, Email, Phone."
+        },
+        {
+          "name": "submissionId",
           "type": "string",
           "required": false,
-          "description": "The share's gen_... id."
+          "description": "cancel, publish, release: the submission; default newest."
         },
         {
-          "name": "url",
-          "type": "string",
-          "required": false,
-          "description": "Or any of its URLs."
-        },
-        {
-          "name": "expiresInDays",
+          "name": "buildNumber",
           "type": "integer",
           "required": false,
-          "description": "Days from now (create, extend)."
+          "description": "Safari publish, release: build number; default newest."
         },
         {
-          "name": "approvalId",
+          "name": "deployPercentage",
+          "type": "number",
+          "required": false,
+          "description": "rollout: new user share, 1 to 100."
+        },
+        {
+          "name": "hidden",
+          "type": "boolean",
+          "required": false,
+          "description": "true hides Firefox's listing, false shows it, omitted reads."
+        },
+        {
+          "name": "connectSession",
           "type": "string",
           "required": false,
-          "description": "The approved apr_ id, when the act needs one."
+          "description": "connect: value.connectSession to wait on."
+        },
+        {
+          "name": "replace",
+          "type": "boolean",
+          "required": false,
+          "description": "connect: true replaces a working key. first-submission: true refills a stopped or finished fill."
+        },
+        {
+          "name": "waitSeconds",
+          "type": "number",
+          "required": false,
+          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval; connect, first-submission: 0; a guided connect: 180); hosted waits at most 45 and warns."
+        },
+        {
+          "name": "browsers",
+          "type": "array of \"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
+          "required": false,
+          "description": "Stores; submit, publish, sync-listing take several under one approval. dryRun without it reads Chrome alone."
         },
         {
           "name": "projectPath",
           "type": "string",
           "required": false,
-          "description": "Project root."
+          "description": "Folder with manifest.json or package.json."
+        },
+        {
+          "name": "dryRun",
+          "type": "boolean",
+          "required": false,
+          "description": "submit: true sends nothing and answers what each store still needs (sync-listing: what it would write)."
+        },
+        {
+          "name": "approvalId",
+          "type": "string",
+          "required": false,
+          "description": "Once approved, same arguments; a real send needs a workspace owner's approval every time."
+        }
+      ]
+    },
+    {
+      "name": "extension_share",
+      "tier": "platform",
+      "group": "platform",
+      "description": "Share a build: make a link testers open, or give one more days. A build link is a page with a download and a run command per browser, a channel link always opens a channel's newest build, a preview link runs it in a browser tab. Answers the link; extension_shares_read lists links, extension_withdraw revokes one. A public link asks an owner's approval.",
+      "gate": "the server started with --features=local,platform, and a login; a public link and sync-captures need a workspace owner's approval, and a link to a private project a workspace member's",
+      "samplePrompt": "Send the latest build to my testers",
+      "readOnly": false,
+      "destructive": false,
+      "idempotent": false,
+      "openWorld": true,
+      "untrusted": true,
+      "inputs": [
+        {
+          "name": "action",
+          "type": "\"create\" | \"extend\" | \"sync-captures\"",
+          "required": false,
+          "default": "create",
+          "description": "create: a new link; extend: more days on a preview link; sync-captures: captures/{browser}/*.png, else STORE.md screenshots, to the build pages (approval)."
+        },
+        {
+          "name": "kind",
+          "type": "\"build-link\" | \"preview\"",
+          "required": false,
+          "default": "build-link",
+          "description": "build-link: download page (a channel link on a public project); preview: emulator link."
+        },
+        {
+          "name": "project",
+          "type": "string",
+          "required": false,
+          "description": "Stored '{workspace}/{project}' login, if several."
+        },
+        {
+          "name": "buildSha",
+          "type": "string",
+          "required": false,
+          "description": "Build commit sha (extension_builds_read); not with channel."
+        },
+        {
+          "name": "channel",
+          "type": "string",
+          "required": false,
+          "description": "build-link: link a channel's newest build, e.g. stable (Everyone), preview (Testers)."
+        },
+        {
+          "name": "browser",
+          "type": "string",
+          "required": false,
+          "description": "preview: browser (default chrome)."
+        },
+        {
+          "name": "browsers",
+          "type": "array of \"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
+          "required": false,
+          "description": "sync-captures: browsers, one approval each."
+        },
+        {
+          "name": "link",
+          "type": "string",
+          "required": false,
+          "description": "extend: the preview link's gen_ id or URL."
+        },
+        {
+          "name": "expiresInDays",
+          "type": "integer",
+          "required": false,
+          "description": "Days the link stays open (build link default 7)."
+        },
+        {
+          "name": "projectPath",
+          "type": "string",
+          "required": false,
+          "description": "sync-captures: project root."
+        },
+        {
+          "name": "force",
+          "type": "boolean",
+          "required": false,
+          "description": "build-link: share despite failed checks."
+        },
+        {
+          "name": "dryRun",
+          "type": "boolean",
+          "required": false,
+          "description": "true sends nothing and answers what the call would send."
+        },
+        {
+          "name": "approvalId",
+          "type": "string",
+          "required": false,
+          "description": "Approved approval id, when the link asked for one."
+        },
+        {
+          "name": "waitSeconds",
+          "type": "number",
+          "required": false,
+          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); hosted waits at most 45 and warns."
         },
         {
           "name": "api",
@@ -2681,7 +2688,7 @@
       "name": "extension_shares_read",
       "tier": "platform",
       "group": "platform",
-      "description": "List a project's emulator preview links and build links on extension.dev. Answers each link and its status; extension_shares_manage creates and revokes, extension_publish makes build links.",
+      "description": "List a project's share links on extension.dev, build links and preview links. Answers each link and its status; extension_share makes and extends them, extension_withdraw revokes one.",
       "gate": "the server started with --features=local,platform, and a login; a revoke waits for a workspace member's approval",
       "samplePrompt": "List every link I have shared",
       "readOnly": true,
@@ -2701,7 +2708,7 @@
           "type": "\"build-link\" | \"preview\" | \"both\"",
           "required": false,
           "default": "both",
-          "description": "build-link (extension_publish links), preview (emulator links) or both."
+          "description": "build-link (extension_share links), preview (emulator links) or both."
         },
         {
           "name": "action",
@@ -3074,224 +3081,6 @@
       ]
     },
     {
-      "name": "extension_submission_read",
-      "tier": "platform",
-      "group": "platform",
-      "description": "Read a project's store state. Answers preflight, status or a dry run, as action picks; extension_approvals_request asks approvals; extension_submit runs them.",
-      "gate": "the server started with --features=local,platform, and a login; dryRun: false, cancel, rollout, release, publish, sync-listing and configure-store need a workspace owner's approval",
-      "samplePrompt": "Is my extension ready for the Chrome Web Store?",
-      "readOnly": true,
-      "destructive": false,
-      "idempotent": true,
-      "openWorld": false,
-      "untrusted": true,
-      "inputs": [
-        {
-          "name": "action",
-          "type": "\"preflight\" | \"status\" | \"dry-run\"",
-          "required": false,
-          "default": "preflight",
-          "description": "preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed."
-        },
-        {
-          "name": "project",
-          "type": "string",
-          "required": false,
-          "description": "Stored '{workspace}/{project}' login, if several."
-        },
-        {
-          "name": "browsers",
-          "type": "array of \"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
-          "required": false,
-          "description": "The stores to read; without it, Chrome alone, and no other store is in the answer."
-        },
-        {
-          "name": "buildSha",
-          "type": "string",
-          "required": false,
-          "description": "Commit sha of a completed build (extension_builds_read)."
-        },
-        {
-          "name": "version",
-          "type": "string",
-          "required": false,
-          "description": "Label; default the built manifest's version."
-        },
-        {
-          "name": "projectPath",
-          "type": "string",
-          "required": false,
-          "description": "Folder with manifest.json or package.json."
-        },
-        {
-          "name": "detail",
-          "type": "boolean | array",
-          "required": false,
-          "description": "true or [\"chrome\"]: those readiness rows in full."
-        },
-        {
-          "name": "api",
-          "type": "string",
-          "required": false,
-          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
-        }
-      ]
-    },
-    {
-      "name": "extension_submit",
-      "tier": "platform",
-      "group": "platform",
-      "description": "Submit an extension.dev build to the browser stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_release_read answers reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.",
-      "gate": "the server started with --features=local,platform, and a login; dryRun: false, cancel, rollout, release, publish, sync-listing and configure-store need a workspace owner's approval",
-      "samplePrompt": "Dry run a Chrome and Firefox store submission of the latest build",
-      "readOnly": false,
-      "destructive": true,
-      "idempotent": false,
-      "openWorld": true,
-      "untrusted": true,
-      "inputs": [
-        {
-          "name": "action",
-          "type": "\"submit\" | \"sync-listing\" | \"patch-listing\" | \"cancel\" | \"rollout\" | \"release\" | \"publish\" | \"review\" | \"configure-store\" | \"connect\" | \"first-submission\" | \"mint-signing\" | \"listing-visibility\"",
-          "required": false,
-          "default": "submit",
-          "description": "An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): signing assets. listing-visibility: hidden."
-        },
-        {
-          "name": "project",
-          "type": "string",
-          "required": false,
-          "description": "Stored '{workspace}/{project}' login, if several."
-        },
-        {
-          "name": "workspace",
-          "type": "string",
-          "required": false,
-          "description": "connect: a workspace's shared account."
-        },
-        {
-          "name": "browsers",
-          "type": "array of \"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
-          "required": false,
-          "description": "Stores; submit, publish, sync-listing take several under one approval."
-        },
-        {
-          "name": "buildSha",
-          "type": "string",
-          "required": false,
-          "description": "Commit sha of a completed build (extension_builds_read)."
-        },
-        {
-          "name": "version",
-          "type": "string",
-          "required": false,
-          "description": "Label; default the built manifest's version."
-        },
-        {
-          "name": "dryRun",
-          "type": "boolean",
-          "required": false,
-          "description": "Omitted: submit dry runs, other actions run. true sends nothing (sync-listing: what it would write). false submits once approved and stops at the draft under the default modes."
-        },
-        {
-          "name": "projectPath",
-          "type": "string",
-          "required": false,
-          "description": "sync-listing: project root; nothing local is uploaded."
-        },
-        {
-          "name": "approvalId",
-          "type": "string",
-          "required": false,
-          "description": "Once approved, same arguments; a real submission needs a workspace owner's approval every time."
-        },
-        {
-          "name": "screenshots",
-          "type": "array of string",
-          "required": false,
-          "description": "sync-listing: PNG screenshots in projectPath."
-        },
-        {
-          "name": "useBuild",
-          "type": "string",
-          "required": false,
-          "description": "sync-listing: build sha for icons."
-        },
-        {
-          "name": "listing",
-          "type": "object",
-          "required": false,
-          "description": "patch-listing fields."
-        },
-        {
-          "name": "detail",
-          "type": "boolean | array",
-          "required": false,
-          "description": "true or [\"chrome\"]: those readiness rows in full."
-        },
-        {
-          "name": "api",
-          "type": "string",
-          "required": false,
-          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
-        },
-        {
-          "name": "store",
-          "type": "\"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
-          "required": false,
-          "description": "cancel, rollout, release, configure-store: the one store."
-        },
-        {
-          "name": "storeSettings",
-          "type": "object",
-          "required": false,
-          "description": "configure-store: only what changes; a publishing mode asks approval; Safari release mode is STORE.md's `- Release:` line; TestFlight contact: betaReviewContactName, Email, Phone."
-        },
-        {
-          "name": "submissionId",
-          "type": "string",
-          "required": false,
-          "description": "cancel, publish, release: the submission; default newest."
-        },
-        {
-          "name": "buildNumber",
-          "type": "integer",
-          "required": false,
-          "description": "Safari publish, release: build number; default newest."
-        },
-        {
-          "name": "deployPercentage",
-          "type": "number",
-          "required": false,
-          "description": "rollout: new user share, 1 to 100."
-        },
-        {
-          "name": "hidden",
-          "type": "boolean",
-          "required": false,
-          "description": "true hides Firefox's listing, false shows it, omitted reads."
-        },
-        {
-          "name": "connectSession",
-          "type": "string",
-          "required": false,
-          "description": "connect: value.connectSession to wait on."
-        },
-        {
-          "name": "replace",
-          "type": "boolean",
-          "required": false,
-          "description": "connect: true replaces a working key. first-submission: true refills a stopped or finished fill."
-        },
-        {
-          "name": "waitSeconds",
-          "type": "number",
-          "required": false,
-          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval; connect, first-submission: 0; a guided connect: 180); hosted waits at most 45 and warns."
-        }
-      ]
-    },
-    {
       "name": "extension_templates_read",
       "tier": "build",
       "group": "local",
@@ -3535,6 +3324,69 @@
           "type": "string",
           "required": false,
           "description": "rebuild: ISO time a compile must follow."
+        }
+      ]
+    },
+    {
+      "name": "extension_withdraw",
+      "tier": "platform",
+      "group": "platform",
+      "description": "Withdraw a build from one destination: a channel returns to the build it served before, a store submission leaves review, a share link stops opening for good. Answers what the destination holds now; extension_audience_read reads every destination, extension_shares_read every link, and extension_release sends a build out again. Each withdraw asks a workspace owner's approval.",
+      "gate": "the server started with --features=local,platform, and a login; every withdraw needs a workspace owner's approval",
+      "samplePrompt": "Take the Testers channel back to the build it served before",
+      "readOnly": false,
+      "destructive": true,
+      "idempotent": false,
+      "openWorld": true,
+      "untrusted": true,
+      "inputs": [
+        {
+          "name": "project",
+          "type": "string",
+          "required": false,
+          "description": "Stored '{workspace}/{project}' login, if several."
+        },
+        {
+          "name": "channel",
+          "type": "string",
+          "required": false,
+          "description": "A channel to roll back, e.g. stable (Everyone), preview (Testers)."
+        },
+        {
+          "name": "store",
+          "type": "\"chrome\" | \"firefox\" | \"edge\" | \"safari\"",
+          "required": false,
+          "description": "A store whose submission leaves review."
+        },
+        {
+          "name": "submissionId",
+          "type": "string",
+          "required": false,
+          "description": "store: the submission; default the newest."
+        },
+        {
+          "name": "link",
+          "type": "string",
+          "required": false,
+          "description": "A share link to revoke: its gen_ id, a build link's tokenId, or its URL."
+        },
+        {
+          "name": "approvalId",
+          "type": "string",
+          "required": false,
+          "description": "Approved approval id; a call without it asks for one."
+        },
+        {
+          "name": "waitSeconds",
+          "type": "number",
+          "required": false,
+          "description": "Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); hosted waits at most 45 and warns."
+        },
+        {
+          "name": "api",
+          "type": "string",
+          "required": false,
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
         }
       ]
     },

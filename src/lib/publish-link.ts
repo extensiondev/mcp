@@ -25,7 +25,7 @@ export interface PublishLink {
   pointsAt: string;
   audience: string;
   scope: string | null;
-  renewBy?: { tool: "extension_publish"; args: Record<string, unknown> };
+  renewBy?: { tool: "extension_share"; args: Record<string, unknown> };
 }
 
 export interface LinkInput {
@@ -78,6 +78,8 @@ function platformLink(value: unknown): PublishLink | null {
     scope: typeof row.scope === "string" ? row.scope : null,
   };
 }
+
+const daysOf = (hours: number): number => Math.max(1, Math.round(hours / 24));
 
 function channelOf(link: PublishLink, fallback: string | null): string {
   return /^latest in (.+)$/.exec(link.pointsAt)?.[1] ?? fallback ?? "release";
@@ -263,11 +265,11 @@ export function publishLinkFields(input: LinkInput): LinkFields {
   const renewBy = isPublic
     ? undefined
     : {
-        tool: "extension_publish" as const,
+        tool: "extension_share" as const,
         args: {
           ...(input.project ? { project: input.project } : {}),
           ...(sha ? { buildSha: sha } : {}),
-          ttlHours: answeredTtl ?? requestedTtl ?? 168,
+          expiresInDays: daysOf(answeredTtl ?? requestedTtl ?? 168),
         },
       };
   const buildLink: PublishLink = {
@@ -296,11 +298,11 @@ export function publishLinkFields(input: LinkInput): LinkFields {
   const channelRenewBy =
     !isPublic && fromPlatform?.kind === "channel"
       ? {
-          tool: "extension_publish" as const,
+          tool: "extension_share" as const,
           args: {
             ...(input.project ? { project: input.project } : {}),
             channel: channelOf(fromPlatform, channel),
-            ttlHours: answeredTtl ?? requestedTtl ?? 168,
+            expiresInDays: daysOf(answeredTtl ?? requestedTtl ?? 168),
           },
         }
       : undefined;

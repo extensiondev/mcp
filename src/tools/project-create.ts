@@ -286,7 +286,7 @@ type CreateSource =
 const TEMPLATE_SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
 const SHARE_NEEDS_ITS_OWN_APPROVAL =
-  "No preview link rode this approval: one approval covers a link only for a project whose files are the extension itself, with no build code or package files, and this one is not. Once the first build succeeds, ask for the link with its own approval: extension_publish with channel 'preview' (the Testers channel) answers the approval page to open.";
+  "No preview link rode this approval: one approval covers a link only for a project whose files are the extension itself, with no build code or package files, and this one is not. Once the first build succeeds, ask for the link with its own approval: extension_share with channel 'preview' (the Testers channel) answers the approval page to open.";
 
 /* @invariant A LINK THE CREATE PAGE APPROVED IS MADE BY ITS OWN CALL, ONCE
  * THE FIRST BUILD SUCCEEDS. The answer carries the approval id the platform
@@ -304,7 +304,7 @@ function sharedOnCreate(data: Record<string, unknown>, ref: string, unplanned = 
     return { value: { share }, step: null, sentence: ` The preview link the approval named was not made: ${String(share.message || share.code || "the platform recorded no approval for it")}` };
   }
 
-  const step = `extension_publish (project: '${ref}', channel: '${String(share.channel)}', ttlHours: ${Number(share.ttlHours)}, approvalId: '${share.approvalId}') once the first build succeeds`;
+  const step = `extension_share (project: '${ref}', channel: '${String(share.channel)}', expiresInDays: ${Math.max(1, Math.round(Number(share.ttlHours) / 24))}, approvalId: '${share.approvalId}') once the first build succeeds`;
 
   return {
     value: { share },
@@ -1736,7 +1736,7 @@ async function sendCreate(
         : `extension_builds_read (action: list, project: '${ref}', waitSeconds: ${WAIT_SECONDS_MAX}), which blocks until its newest build finishes`
       : ctx.source.kind !== "github"
         ? `extension_builds_read (action: list, project: '${ref}') until a build is listed`
-        : `extension_release_read (include: ['releases'], project: '${ref}') until a build is listed`;
+        : `extension_audience_read until a build is listed`;
   const uploadWords =
     ctx.source.kind === "upload"
       ? `the upload of ${ctx.source.inline ? "the files sent" : ctx.source.root} (${uploaded?.files ?? ctx.source.files} files, ${formatBytes(uploaded?.bytes ?? ctx.source.bytes)} zipped), nothing was pushed${ctx.source.generated ? `; ${ctx.source.generated.framework} (${ctx.source.generated.evidence}) was recognized, and its build generates the manifest.json` : ""}`
@@ -1932,7 +1932,7 @@ function createdByRead(found: ProjectFoundByRead, source: CreateSource, apiBase:
       firstBuild: firstBuildValue({ state: "unsaid" }),
       nextSteps: [
         `extension_auth_login (action: login, project: '${ref}')`,
-        `extension_release_read (include: ['releases'], project: '${ref}') until a build is listed, then extension_publish`,
+        `extension_audience_read until a build is listed, then extension_share`,
       ],
     },
     hint: `Project ${ref} exists: ${said}, but a read with the stored login for ${found.readWith} finds the project, so the create landed and nothing was sent again. No token came with that read, so one more approval is needed: extension_auth_login (action: login, project: '${ref}') to mint the project token. The provisioning grant is no longer kept on this machine. ${madeSentence(links)}`,

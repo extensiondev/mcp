@@ -391,7 +391,7 @@ function sharedAnswer(
           ? laneNote.trim()
           : `The share uploaded, but whether its link renders was not checked (no probe verdict).${laneNote}`;
   const expiry = shareExpirySentence(shared.expiresAt, shared.maxExpiresInDays);
-  const lead = `${shared.previewUrl}: anyone with this link opens the build in the emulator with no install or sign-in, and can download it as a zip.${expiry ? ` ${expiry}` : ""} extension_shares_manage revokes it early and extension_shares_read finds it again.`;
+  const lead = `${shared.previewUrl}: anyone with this link opens the build in the emulator with no install or sign-in, and can download it as a zip.${expiry ? ` ${expiry}` : ""} extension_withdraw revokes it early and extension_shares_read finds it again.`;
   const { share, ...kept } = result;
   const rest = onLocalApi() ? kept : Object.fromEntries(Object.entries(kept).filter(([key]) => key !== "distDir"));
   const value = {
@@ -596,7 +596,7 @@ async function shareSignInFirst(args: PreviewWebArgs): Promise<string | ShareSig
 export const schema = {
   name: "extension_preview_web",
   description:
-    "Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing, on any account's sign-in. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
+    "Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing, on any account's sign-in. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_share adds downloads, extension_withdraw revokes. Content scripts run only on sample pages, a limit of the preview only.",
   inputSchema: {
     type: "object" as const,
     properties: {

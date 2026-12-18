@@ -160,10 +160,10 @@ export const SUBMIT_CHECK_LISTED_ACTIONS = SUBMIT_CHECK_ACTIONS.filter((action) 
 
 const CHECKS = new Set<string>(SUBMIT_CHECK_ACTIONS);
 
-const RUN_THERE = "runs through extension_submit with the same arguments. Nothing was sent.";
+const RUN_THERE = "runs through extension_send_to_store with the same arguments. Nothing was sent.";
 
 export function plainListingAsk(store: string): string {
-  return `The ${store} listing sync copies only what STORE.md and the build say, a plain act the platform writes at once under the owner's own token with no approval page, so ${SUBMIT_CHECK_TOOL} cannot ask for it; that call ${RUN_THERE}`;
+  return `The ${store} listing sync copies only what STORE.md and the build say, a plain act the platform writes at once under the owner's own token with no approval page, so no approval can be asked for it; that call ${RUN_THERE}`;
 }
 
 /* @invariant A WRITE THAT MAY TAKE A STORE OUT OF ITS DRY RUN IS THE LANE'S
@@ -186,18 +186,18 @@ export function plainSetting(args: Args): boolean {
 }
 
 export function plainSettingAsk(store: string): string {
-  return `This ${store} settings change is a plain write the platform makes at once under the owner's own token with no approval page (only a submission mode that takes the store out of its dry run, or that sends the next upload to a review that publishes it, asks for one, as does a change of the store version source), so ${SUBMIT_CHECK_TOOL} cannot ask for it; that call ${RUN_THERE}`;
+  return `This ${store} settings change is a plain write the platform makes at once under the owner's own token with no approval page (only a submission mode that takes the store out of its dry run, or that sends the next upload to a review that publishes it, asks for one, as does a change of the store version source), so no approval can be asked for it; that call ${RUN_THERE}`;
 }
 
 export function submitCheckRefusal(args: Args): string | null {
   const action = actionOf(args);
 
   if (!CHECKS.has(action)) {
-    return `${SUBMIT_CHECK_TOOL} only reads and asks for approval, and '${action}' is not an action of extension_submit. Nothing was sent.`;
+    return `An approval request only asks, and '${action}' is not an act extension_send_to_store takes. Nothing was sent.`;
   }
 
   if (typeof args.approvalId === "string" && args.approvalId.trim()) {
-    return `${SUBMIT_CHECK_TOOL} never spends an approval: the call carrying approvalId ${args.approvalId.trim()} runs the ${action} it approved, so it ${RUN_THERE}`;
+    return `An approval request never spends an approval: the call carrying approvalId ${args.approvalId.trim()} runs the ${action} it approved, so it ${RUN_THERE}`;
   }
 
   if (action === "configure-store" && plainSetting(args)) {

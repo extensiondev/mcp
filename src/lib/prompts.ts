@@ -82,9 +82,9 @@ const storeList = (args: Record<string, string>): string[] =>
     .filter(Boolean);
 
 const storeSteps = (list: string, where: string): string[] => [
-  `extension_submission_read with action: "preflight", browsers: ${list} and ${where}. Follow value.nextStep: when a store is not connected, give the person value.connectUrl and stop until their next message.`,
-  `When the preflight says STORE.md covers a failing listing check, extension_submit with action: "sync-listing", browsers: ${list} and ${where}.`,
-  `extension_submit with browsers: ${list}, the buildSha extension_builds_read lists and dryRun: true: it rehearses the submit and sends nothing.`,
+  `extension_send_to_store with dryRun: true, browsers: ${list} and ${where}. Follow value.nextStep: when a store is not connected, give the person value.connectUrl and stop until their next message.`,
+  `When the dry run says STORE.md covers a failing listing check, extension_send_to_store with action: "sync-listing", browsers: ${list} and ${where}.`,
+  `When every check passes, extension_send_to_store with browsers: ${list} and the buildSha extension_builds_read lists asks for the owner's approval and sends nothing until it is granted.`,
 ];
 
 const SUBMIT_RULE = "A real submit needs the person's clear yes and a workspace owner's approval, and it lands as the least public outcome each store offers unless the project's store settings say otherwise.";

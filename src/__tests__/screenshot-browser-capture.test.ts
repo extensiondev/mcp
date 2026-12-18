@@ -135,7 +135,7 @@ const answered = async (args: Record<string, unknown>) => {
 };
 
 const index = (browser: string) => JSON.parse(fs.readFileSync(path.join(dir, "captures", browser, "captures.json"), "utf8"));
-const door = (browser: string) => `One call per surface; extension_publish action:"sync-captures" browsers:["${browser}"] sends captures/${browser}/ to the public build page after a workspace owner approves.`;
+const door = (browser: string) => `One call per surface; extension_share action:"sync-captures" browsers:["${browser}"] sends captures/${browser}/ to the public build page after a workspace owner approves.`;
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-shot-capture-"));

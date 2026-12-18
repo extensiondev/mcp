@@ -44,7 +44,7 @@ const RULES: Rule[] = [
   [new RegExp(`\\b${WAIT_TOOL}\\b`, "g"), () => "extension_doctor"],
 ];
 
-const POLICY_TOOLS = (): string[] => Object.keys(TOOL_POLICY).sort((a, b) => b.length - a.length);
+const POLICY_TOOLS = (): string[] => Object.keys(TOOL_POLICY).filter((name) => !TOOL_POLICY[name]!.internal).sort((a, b) => b.length - a.length);
 
 const callable = (name: string, options: ServerOptions): boolean => isToolListed(name, options) || (TOOL_POLICY[name]?.aliasOf ?? []).some((twin) => isToolListed(twin, options));
 
@@ -222,7 +222,7 @@ export function schemaForListed<T>(schema: T, options: ServerOptions): T {
 
 const SIGN_IN_STATUSES = new Set(["logged-out", "not-signed-in", NO_LOGIN_FOR_PROJECT_STATUS]);
 
-const SHIP_STEP = /\b(?:extension_submit|extension_shares_manage)\b|\bshare: ?true\b/;
+const SHIP_STEP = /\b(?:extension_send_to_store|extension_share|extension_release|extension_withdraw)\b|\bshare: ?true\b/;
 
 export function noShipClause(status: string, hint: string): string | null {
   if (hint.includes("--no-ship")) return null;

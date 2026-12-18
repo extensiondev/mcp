@@ -313,5 +313,5 @@ export function approvalBody(browser: CaptureBrowser, captures: LocalCapture[], 
 }
 
 export function syncCapturesDoor(browser: CaptureBrowser): string {
-  return `One call per surface; extension_publish action:"sync-captures" browsers:["${browser}"] sends ${capturesFolder(browser)}/ to the public build page after a workspace owner approves.`;
+  return `One call per surface; extension_share action:"sync-captures" browsers:["${browser}"] sends ${capturesFolder(browser)}/ to the public build page after a workspace owner approves.`;
 }

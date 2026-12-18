@@ -137,7 +137,7 @@ describe("every platform act answers the console page that tracks it", () => {
     },
     {
       name: "a store preflight the project ref refuses",
-      tool: "extension_submit",
+      tool: "extension_send_to_store",
       args: { action: "preflight", browsers: ["firefox"], project: "acme/other", api: WORLD_API },
       page: /^\/acme\/other(\/|$)/,
     },

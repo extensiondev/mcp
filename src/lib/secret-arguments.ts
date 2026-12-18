@@ -39,6 +39,10 @@ const STORE_TOOLS = new Set([
   "extension_publish",
   "extension_release_promote",
   "extension_workspace_configure",
+  "extension_send_to_store",
+  "extension_share",
+  "extension_release",
+  "extension_withdraw",
 ]);
 
 function refusesNamed(tool: string): boolean {
@@ -123,7 +127,7 @@ export function secretArgumentRefusal(tool: string, args: Record<string, unknown
   const store = hits.find((hit) => hit.store)?.store ?? null;
   const paths = [...new Set(hits.map((hit) => hit.path))];
   const kinds = [...new Set(hits.map((hit) => hit.kind))];
-  const connectCall = `extension_submit {action: "connect", store: "${store ?? "<store>"}"}`;
+  const connectCall = `extension_send_to_store {action: "connect", store: "${store ?? "<store>"}"}`;
   const name = store ? CONNECT_STORE_NAMES[store] : "the store";
   const say = `That looks like a store key, so this call was refused and nothing was sent or stored. Store keys go from your clipboard or file straight to extension.dev on the connect page, never through the chat: I can open it with ${connectCall}. Because this key has now passed through the chat, rotate it in ${name} and paste the new one on that page.`;
 

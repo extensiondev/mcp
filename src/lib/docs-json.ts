@@ -50,7 +50,7 @@ export interface ClientsDocsJson {
 
 export function renderToolsJson(tools: ToolSchemaLike[], version: string): ToolsDocsJson {
   const entries = tools
-    .filter((tool) => !TOOL_POLICY[tool.name]?.aliasOf)
+    .filter((tool) => !TOOL_POLICY[tool.name]?.aliasOf && !TOOL_POLICY[tool.name]?.internal)
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((tool): ToolDocsEntry => {
       const meta = TOOL_DOCS[tool.name];

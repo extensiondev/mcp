@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { isAudienceView } from "../lib/audience-bodies";
 import { tools } from "../index";
 import { LIVE_SESSION_CLAUSE } from "../lib/live-session-words";
 import { listedTools } from "../lib/tool-dispatch";
@@ -71,20 +72,23 @@ const CEILINGS: Record<string, number> = {
   extension_publish: 400,
   extension_release_promote: 400,
   extension_release_read: 310,
+  extension_release: 300,
+  extension_release_destinations: 160,
+  extension_audience_read: 280,
   extension_reload: 330,
   extension_screenshot: 290,
   extension_shares: 310,
-  extension_shares_manage: 290,
   extension_shares_read: 190,
+  extension_share: 360,
+  extension_send_to_store: 400,
+  extension_withdraw: 380,
   extension_start: 400,
   extension_stop: 310,
   extension_storage: 360,
   extension_storage_read: 260,
   extension_storage_write: 260,
   extension_submit: 500,
-  extension_submit_check: 340,
   extension_approvals_request: 395,
-  extension_submission_read: 200,
   extension_templates_read: 370,
   extension_theme_verify: 280,
   extension_try: 280,
@@ -189,28 +193,30 @@ describe("every tool carries a title a consent prompt can show", () => {
   it("1108: names the write a tool can make in its title, so the title matches what it does", () => {
     expect(toolTitle("extension_storage")).toMatch(/write/);
     expect(toolTitle("extension_browsers")).toMatch(/Install/);
-    expect(TOOL_POLICY.extension_submit_check!.annotations.readOnlyHint).toBe(false);
+    expect(TOOL_POLICY.extension_send_to_store!.annotations.readOnlyHint).toBe(false);
+    expect(TOOL_POLICY.extension_withdraw!.annotations.destructiveHint).toBe(true);
   });
 
-  it("1942: titles extension_shares_manage by every act it takes, never by create and revoke alone", () => {
-    const { actions } = TOOL_TWINS.find((twin) => twin.name === "extension_shares_manage")!;
+  it("1942: titles extension_share by every act it takes, never by create alone", () => {
+    const action = (tools.find((tool) => tool.schema.name === "extension_share")!.schema.inputSchema.properties as Record<string, { enum: string[] }>).action;
 
-    expect(actions).toEqual(["create", "extend", "revoke"]);
-    expect(toolTitle("extension_shares_manage")).toBe("Manage share links");
+    expect(action.enum).toEqual(["create", "extend", "sync-captures"]);
+    expect(toolTitle("extension_share")).toBe("Make or extend share links");
   });
 
   it("1108: splits every tool that read and wrote into a read-only twin and a write twin, and lists the old name nowhere", () => {
-    const twins = Object.entries(TOOL_POLICY).filter(([name, policy]) => policy.actsAs && !policy.actsAs.askingOnly && !(name in TOOL_RENAMES));
+    const twins = Object.entries(TOOL_POLICY).filter(([name, policy]) => policy.actsAs && !policy.actsAs.askingOnly && !(name in TOOL_RENAMES) && !isAudienceView(name));
     const split = [...new Set(twins.map(([, policy]) => policy.actsAs!.tool))].sort();
 
-    expect(split).toEqual(["extension_approvals", "extension_auth", "extension_browsers", "extension_builds", "extension_element", "extension_network", "extension_shares", "extension_storage", "extension_submit", "extension_workspace"]);
+    expect(split).toEqual(["extension_approvals", "extension_auth", "extension_browsers", "extension_builds", "extension_element", "extension_network", "extension_shares", "extension_storage", "extension_workspace"]);
 
     for (const old of split) {
       const own = twins.filter(([, policy]) => policy.actsAs!.tool === old);
 
       expect(own.some(([, policy]) => policy.annotations.readOnlyHint), `${old} has a read twin`).toBe(true);
-      if (old !== "extension_submit") expect(own.some(([, policy]) => !policy.annotations.readOnlyHint), `${old} has a write twin`).toBe(true);
-      if (old !== "extension_submit") expect(TOOL_POLICY[old]!.aliasOf, old).toEqual(own.map(([name]) => name));
+      if (old !== "extension_shares") expect(own.some(([, policy]) => !policy.annotations.readOnlyHint), `${old} has a write twin`).toBe(true);
+
+      expect(TOOL_POLICY[old]!.aliasOf, old).toEqual(own.map(([name]) => name));
     }
 
     for (const [name, policy] of twins) expect(policy.annotations.readOnlyHint ? !policy.annotations.destructiveHint && !policy.ships : true, name).toBe(true);
@@ -227,7 +233,7 @@ describe("every tool carries a title a consent prompt can show", () => {
           .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line) && prose.test(line))
           .map((line) => `${dir}/${file}: ${line.trim().slice(0, 120)}`)));
 
-    expect(old.length).toBe(16);
+    expect(old.length).toBe(13);
     expect(named).toEqual([]);
   });
 });

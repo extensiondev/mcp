@@ -41,7 +41,12 @@ import * as buildsAct from "../tools/builds-act";
 import * as workspaceTool from "../tools/workspace";
 import * as submitTool from "../tools/submit";
 import * as approvalsRequest from "../tools/approvals-request";
-import * as submitCheck from "../tools/submit-check";
+import * as share from "../tools/share";
+import * as release from "../tools/release";
+import * as releaseDestinations from "../tools/release-destinations";
+import * as sendToStore from "../tools/send-to-store";
+import * as withdraw from "../tools/withdraw";
+import * as audienceRead from "../tools/audience-read";
 import * as wait from "../tools/wait";
 import * as addFeature from "../tools/add-feature";
 import * as auth from "../tools/auth";
@@ -86,7 +91,12 @@ const baseTools: ToolModule[] = [
   forwardable(workspaceTool),
   forwardable(releasePromote),
   forwardable(submitTool),
-  forwardable(submitCheck),
+  forwardable(releaseDestinations),
+  share,
+  release,
+  sendToStore,
+  withdraw,
+  audienceRead,
   approvalsRequest,
   wait,
   addFeature,

@@ -29,13 +29,13 @@ async function listed(): Promise<Map<string, Record<string, unknown>>> {
   return new Map((await client.listTools()).tools.map((tool) => [tool.name, tool.annotations as Record<string, unknown>]));
 }
 
-describe("extension_submit_check takes the calls that only read or ask; an ask records an approval request, so its hint is not read-only (ledgers 365 and 1108)", () => {
-  it("1193: lists extension_approvals_request non-destructive in extension_submit_check's place, and extension_submit keeps its destructive hint", async () => {
+describe("extension_approvals_request takes the asks the check tool took, and extension_send_to_store's dry run the preflight; an ask records an approval request, so its hint is not read-only (ledgers 365, 1108 and 1193)", () => {
+  it("1193: lists extension_approvals_request non-destructive, no check tool, and extension_send_to_store with its destructive hint", async () => {
     const annotations = await listed();
 
     expect(annotations.get("extension_approvals_request")).toMatchObject({ readOnlyHint: false, destructiveHint: false, openWorldHint: true });
     expect(annotations.has("extension_submit_check")).toBe(false);
-    expect(annotations.get("extension_submit")).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+    expect(annotations.get("extension_send_to_store")).toMatchObject({ readOnlyHint: false, destructiveHint: true });
   });
 
   it("1193: refuses a request that names no requestable act, carries an approvalId or names a plain action, before anything leaves the machine", async () => {
@@ -43,45 +43,43 @@ describe("extension_submit_check takes the calls that only read or ask; an ask r
     const args = { browsers: ["chrome"], buildSha: "603fc8a", dryRun: false, ...api };
 
     for (const request of [
-      { act: "extension_submit", args: { ...args, approvalId: "apr_world" } },
+      { act: "extension_send_to_store", args: { ...args, approvalId: "apr_world" } },
       { act: "extension_shares_manage", args: { action: "create" } },
       { act: "extension_storage", args: {} },
-      { act: "extension_submit", args: { action: "first-submission", store: "chrome", ...api } },
+      { act: "extension_send_to_store", args: { action: "first-submission", store: "chrome", ...api } },
     ]) {
       expect((await world.call("extension_approvals_request", request)).status, JSON.stringify(request)).toBe("request-refused");
     }
 
     expect(sent()).toEqual([]);
-    expect(approvalsRequestRefused({ act: "extension_submit", args: { action: "first-submission", store: "edge", project: "acme/widget" } })).toBeNull();
+    expect(approvalsRequestRefused({ act: "extension_send_to_store", args: { action: "first-submission", store: "edge", project: "acme/widget" } })).toBeNull();
   });
 
-  it("answers a preflight from extension_submit's own handler, reading the same routes", async () => {
+  it("answers a dry run of extension_send_to_store as the store preflight, reading the same routes", async () => {
     world.login();
-    const checked = await world.call("extension_submit_check", { action: "preflight", browsers: ["chrome"], ...api });
-    const checkedCalls = platformReads();
+    const dry = await world.call("extension_send_to_store", { dryRun: true, browsers: ["chrome"], ...api });
+    const dryCalls = platformReads();
     world.calls.length = 0;
-    const direct = await world.call("extension_submit", { action: "preflight", browsers: ["chrome"], ...api });
+    const named = await world.call("extension_send_to_store", { action: "preflight", browsers: ["chrome"], ...api });
 
-    expect(checked.command).toBe("extension_submit_check");
-    expect(checked.status).toBe(direct.status);
-    expect(checkedCalls.length).toBeGreaterThan(0);
-    expect(checkedCalls).toEqual(platformReads());
+    expect(dry.status).toBe(named.status);
+    expect(dryCalls.length).toBeGreaterThan(0);
+    expect(dryCalls).toEqual(platformReads());
+    expect(sent()).not.toContain(STORE_SEND);
   });
 
-  it("795: refuses a store act and the call spending an approval before anything leaves the machine, and takes an ask whatever EXTENSION_DEV_APPROVAL_GATE says", async () => {
+  it("795: refuses an ask that carries an approval before anything leaves the machine, and takes an ask whatever EXTENSION_DEV_APPROVAL_GATE says", async () => {
     world.login();
     const refusedCalls = [
       { action: "publish", browsers: ["chrome"], approvalId: "apr_world", ...api },
       { action: "sync-listing", browsers: ["safari"], projectPath: "/tmp/x", approvalId: "apr_world", ...api },
-      { action: "configure-store", store: "chrome", storeSettings: { enabled: true }, ...api },
-      { browsers: ["chrome"], buildSha: "603fc8a", dryRun: false, approvalId: "apr_world", ...api },
+      { browsers: ["chrome"], buildSha: "603fc8a", approvalId: "apr_world", ...api },
     ];
 
     for (const args of refusedCalls) {
-      const out = await world.call("extension_submit_check", args);
+      const out = await world.call("extension_approvals_request", { act: "extension_send_to_store", args });
 
-      expect(out.status, JSON.stringify(args)).toBe("check-refused");
-      expect(out.value.useTool).toBe("extension_submit");
+      expect(out.status, JSON.stringify(args)).toBe("request-refused");
     }
 
     expect(sent()).toEqual([]);
@@ -89,9 +87,9 @@ describe("extension_submit_check takes the calls that only read or ask; an ask r
     process.env.EXTENSION_DEV_APPROVAL_GATE = "0";
 
     try {
-      const asked = await world.call("extension_submit_check", { browsers: ["chrome"], buildSha: "603fc8a", dryRun: false, ...api });
+      const asked = await world.call("extension_approvals_request", { act: "extension_send_to_store", args: { browsers: ["chrome"], buildSha: "603fc8a", ...api } });
 
-      expect(asked.status).not.toBe("check-refused");
+      expect(asked.status).not.toBe("request-refused");
       expect(JSON.stringify(asked)).not.toContain("EXTENSION_DEV_APPROVAL_GATE");
       expect(sent()).not.toContain(STORE_SEND);
     } finally {

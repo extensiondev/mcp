@@ -9,50 +9,13 @@ import { DEFAULT_SERVER_OPTIONS, TOOL_POLICY, isToolListed } from "../lib/tool-p
 import { approvalLandedSentence } from "../lib/approval-gate";
 import { bulkDeleteRefusal } from "../lib/bulk-delete";
 import { TOOL_RENAMES, TOOL_TWINS, namedForForwarder, renamedSentence } from "../lib/tool-twins";
+import { withAudienceNames } from "../lib/audience-tools";
 import { createToolDispatcher, listedTools } from "../lib/tool-dispatch";
 import { withoutUnlistedTools } from "../lib/listed-tools";
 import { REFUSAL_HINTS } from "../lib/refusal-hints";
 import { envelope } from "../lib/envelope";
 
-const IMPERATIVE_VERBS = [
-  "Add",
-  "Analyze",
-  "Browse",
-  "Build",
-  "Change",
-  "Check",
-  "Click",
-  "Create",
-  "Diagnose",
-  "Download",
-  "Evaluate",
-  "Find",
-  "Inspect",
-  "Install",
-  "List",
-  "Open",
-  "Plan",
-  "Preview",
-  "Promote",
-  "Publish",
-  "Read",
-  "Rebuild",
-  "Release",
-  "Request",
-  "Reload",
-  "Revoke",
-  "Run",
-  "Search",
-  "Sign",
-  "Stop",
-  "Stub",
-  "Submit",
-  "Take",
-  "Validate",
-  "Verify",
-  "Wait",
-  "Write",
-];
+const IMPERATIVE_VERBS = ["Add", "Analyze", "Browse", "Build", "Change", "Check", "Click", "Create", "Diagnose", "Download", "Evaluate", "Find", "Inspect", "Install", "List", "Open", "Plan", "Preview", "Promote", "Publish", "Read", "Rebuild", "Release", "Request", "Reload", "Revoke", "Run", "Search", "Send", "Share", "Sign", "Stop", "Stub", "Submit", "Take", "Validate", "Verify", "Wait", "Withdraw", "Write"];
 
 const ACRONYMS_ARE_NAMES_NOT_EMPHASIS = new Set([
   "API",
@@ -282,8 +245,9 @@ const ADJACENT_SETS = [
   ["extension_inspect", "extension_dom_snapshot", "extension_element_act", "extension_eval", "extension_logs_read"],
   ["extension_dev", "extension_start", "extension_open", "extension_reload", "extension_wait", "extension_stop"],
   ["extension_build", "extension_builds_read", "extension_builds_act", "extension_analyze"],
-  ["extension_submit", "extension_approvals_request", "extension_release_promote", "extension_release_read"],
-  ["extension_publish", "extension_shares_manage", "extension_preview_web"],
+  ["extension_release", "extension_audience_read", "extension_withdraw"],
+  ["extension_share", "extension_shares_read"],
+  ["extension_shares_read", "extension_withdraw"],
   ["extension_create", "extension_project_create", "extension_feature_plan", "extension_templates_read"],
   ...Object.values(TOOL_TWINS.reduce<Record<string, string[]>>((pairs, twin) => ({ ...pairs, [twin.of]: [...(pairs[twin.of] ?? []), twin.name] }), {})).filter((pair) => pair.length > 1),
 ];
@@ -424,7 +388,9 @@ describe("1198: every tool an answer tells the agent to call is one its reader s
     expect(old).toContain('extension_approvals {action: \\"status\\"');
     expect(namedForForwarder(answer, "11.4.0")).toBe(answer);
 
-    for (const [sent, said] of [[{}, "extension_submit."], [{ twins: true }, "extension_submit_read."]] as const) expect(namedForForwarder({ hint: "Read extension_release_read, then extension_submission_read.", warnings: [renamedSentence("extension_logs")!] }, "11.3.0", sent)).toEqual({ hint: `Read extension_release_status, then ${said}`, warnings: [] });
+    for (const [sent, said] of [[{}, "extension_builds."], [{ twins: true }, "extension_builds_read."]] as const) expect(namedForForwarder({ hint: "Read extension_logs_read, then extension_builds_read.", warnings: [renamedSentence("extension_logs")!] }, "11.3.0", sent)).toEqual({ hint: `Read extension_logs, then ${said}`, warnings: [] });
+    expect(namedForForwarder({ hint: 'Call extension_withdraw {store: "chrome"}, then extension_audience_read.' }, "12.3.3")).toEqual({ hint: 'Call extension_submit {store: "chrome"}, then extension_release_read.' });
+    expect(namedForForwarder({ hint: "Call extension_audience_read." }, "12.3.3", { audience: true })).toEqual({ hint: "Call extension_audience_read." });
   });
 
   it("1272: names one item per call, never confirm, to a forwarder whose schema has no confirm", () => {
@@ -469,7 +435,7 @@ describe("1296 and 1297: the default server names no tool it does not list in a 
     const said = sources(SRC).flatMap((file) => readFileSync(file, "utf8").split("\n").filter((line) => /["`'][^"`']*\bextension_[a-z_]+\b[^"`']* [^"`']*["`']/.test(line) && extrasNamed(line).length));
 
     expect(said.length).toBeGreaterThan(50);
-    expect(said.flatMap((line) => extrasNamed(withoutUnlistedTools(line, "extension_open", DEFAULT_SERVER_OPTIONS)))).toEqual([]);
+    expect(said.flatMap((line) => extrasNamed(withoutUnlistedTools(withAudienceNames(line), "extension_open", DEFAULT_SERVER_OPTIONS)))).toEqual([]);
   });
 
   it("1298: keeps the lane's descriptions on the hosted server and names a local tool with the local server that lists it", () => {

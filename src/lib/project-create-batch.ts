@@ -922,7 +922,7 @@ function finalEnvelope(session: Session): string {
     unbuilt.length === 0
       ? "each first build was dispatched"
       : `${built.length} of ${created.length} first builds were dispatched`;
-  const unbuiltWarning = `No first build is confirmed for: ${unbuiltList}. Each of those projects exists without a build; extension_publish has nothing to share for it until one is started from its Builds page in the console.`;
+  const unbuiltWarning = `No first build is confirmed for: ${unbuiltList}. Each of those projects exists without a build; extension_share has nothing to share for it until one is started from its Builds page in the console.`;
 
   if (created.length === 0 && stop?.held) {
     return platformHoldEnvelope({

@@ -60,7 +60,7 @@ export function overLimitFix(over: StoreMdOverLimit): string {
 }
 
 export function syncRetryCall(store: string, useBuild?: string): string {
-  return `extension_submit action:"sync-listing" browsers:["${store}"] with the same projectPath${useBuild ? ` and useBuild ${useBuild}` : ""}`;
+  return `extension_send_to_store action:"sync-listing" browsers:["${store}"] with the same projectPath${useBuild ? ` and useBuild ${useBuild}` : ""}`;
 }
 
 export function overLimitRefusalMessage(overs: StoreMdOverLimit[]): string {

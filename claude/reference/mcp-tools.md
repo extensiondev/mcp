@@ -2,7 +2,7 @@
 
 Generated from the schemas the server registers (`src/index.ts`); do not edit by hand. Regenerate with `pnpm docs:tools`. A test fails when this file and the schemas disagree.
 
-51 tools.
+50 tools.
 
 ## extension_analyze
 
@@ -27,11 +27,11 @@ List the open approvals this login asked for on extension.dev, or read one. Answ
 
 ## extension_approvals_request
 
-Request a workspace owner's approval of one act on extension.dev: a store submit, a release, a public visibility or channel, a slug rename or a share revoke. Nothing runs until the owner approves it. Answers value.approvalId, value.approvalUrl and value.runWhenApproved, the call to make once approved; extension_submit and extension_release_promote run acts, extension_release_read reads.
+Request a workspace owner's approval of one act on extension.dev: a store submit, a release, a public visibility or channel, a slug rename or a share revoke. Nothing runs until the owner approves it. Answers value.approvalId, value.approvalUrl and value.runWhenApproved, the call to make once approved; extension_send_to_store, extension_release and extension_withdraw run the acts.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `act` | "extension_submit" \| "extension_release_promote" \| "extension_workspace_configure" \| "extension_shares_manage" \| "extension_builds_act" | yes |  | The tool that runs the act once approved. |
+| `act` | "extension_send_to_store" \| "extension_release" \| "extension_withdraw" \| "extension_share" \| "extension_workspace_configure" \| "extension_builds_act" | yes |  | The tool that runs the act once approved. |
 | `args` | object | yes |  | That tool's arguments for the act, without approvalId. |
 
 ## extension_approvals_revoke
@@ -55,6 +55,17 @@ Run a test stage on an extension_dev or extension_start session: pass, fail, not
 | `expect` | array of object | yes |  | Each {assert:"id",...args}: background-worker-booted; surface-rendered {surface, selector?, minNodes?}; content-script-injected {url}; storage-key-present {key, area?, equals?, context?}; console-errors-empty {context?, since?, ignore?}; page-world-clean {url, pageGlobals?}; no-outside-requests {allow?, durationMs?}. |
 | `browser` | string | no |  | Session browser if several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
+
+## extension_audience_read
+
+Read who has which build: one row per channel and store with the build it holds, the newest release build it could take, whether it updates automatically, and the next step. Answers in one read; extension_release, extension_send_to_store and extension_withdraw act on a row.
+
+| input | type | required | default | description |
+| --- | --- | --- | --- | --- |
+| `workspace` | string | no |  | Workspace slug. |
+| `project` | string | no |  | Project slug, or '{workspace}/{project}'. |
+| `projectPath` | string | no |  | Project root; picks its project. |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 
 ## extension_auth_login
 
@@ -443,7 +454,7 @@ Open a surface, a url, a toolbar click, or a replayed menu item or shortcut. It 
 
 ## extension_preview_web
 
-Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing, on any account's sign-in. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.
+Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing, on any account's sign-in. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_share adds downloads, extension_withdraw revokes. Content scripts run only on sample pages, a limit of the preview only.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -492,61 +503,20 @@ Create an extension.dev project from a folder (projectPath, uploaded, no push) o
 | `workspaceName` | string | no |  | With newWorkspace: its name on the approval page (default the slug). |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 
-## extension_publish
+## extension_release
 
-Publish and share a build through extension.dev: answers the tester link, a page with a download and a run command for each browser (no project yet: extension_project_create). extension_preview_web: emulator links; extension_shares_manage revokes. On a public project, or a public channel, send testers the channel link the answer gives; a private build link expires.
+Release a release build to a channel and, in the same act, send it to stores and set who can open it. One workspace owner approval names the build and every destination, and covers that set only. Answers a row per destination; extension_audience_read reads them, extension_withdraw takes one back.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `action` | "publish" \| "sync-captures" | no | `"publish"` | publish: the link; sync-captures: captures/{browser}/*.png, else STORE.md screenshots, to build pages (approval). |
-| `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | sync-captures: browsers, one approval each. |
-| `projectPath` | string | no |  | sync-captures: project root. |
-| `dryRun` | boolean | no |  | true sends nothing and answers what the call would send. |
-| `approvalId` | string | no |  | Approved approval id. |
 | `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
-| `ttlHours` | number | no |  | Private link lifetime, hours (default 168). |
-| `buildSha` | string | no |  | Build sha, 7 to 40 hex (an unreadable index echoes the sha back unverified); not with channel. |
-| `channel` | string | no |  | Link a channel's newest build instead. |
-| `force` | boolean | no |  | Publish despite failed checks. |
+| `buildId` | string | no |  | Release build commit sha, 7+ characters (extension_builds_read). |
+| `channel` | string | no |  | stable (the Everyone channel), preview (the Testers channel) or a custom slug. |
+| `stores` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Connected stores to send the same build to, each under its saved submission mode. |
+| `audience` | "team" \| "link" | no |  | Who can open the channel: team (workspace members) or link (anyone with it); omitted keeps it. |
+| `raiseVersion` | string | no |  | Instead of releasing: raise the source's version (patch, minor, major or an exact version) when a store holds this one. |
+| `approvalId` | string | no |  | Approved approval id; a call without it asks for one. |
 | `waitSeconds` | number | no |  | Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); hosted waits at most 45 and warns. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
-
-## extension_release_promote
-
-Release a build to a channel, cut a version bump, or roll back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. The Testers channel (preview) needs no promote: it gets each build unless pinned. The Everyone channel (stable) and others take release builds (production). Stores: extension_submit; extension_release_read answers status.
-
-| input | type | required | default | description |
-| --- | --- | --- | --- | --- |
-| `action` | "promote" \| "cut" \| "rollback" \| "notes" | no | `"promote"` | promote: channel to buildId; cut: version bump, as a pull request or, for uploaded source, in the stored source with a build; rollback: previous build; notes: replace a channel's releaseNotes. |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
-| `buildId` | string | no |  | Build commit sha (7+ characters). |
-| `channel` | string | no |  | Channel slug, e.g. stable (Everyone), preview (Testers). |
-| `level` | "patch" \| "minor" \| "major" | no |  | cut: version bump (default patch). |
-| `sourceChannel` | string | no |  | Channel to promote from (inferred). |
-| `browsers` | array of string | no |  | Browsers; default the build's index, which falls back to chrome alone. |
-| `version` | string | no |  | Version label; cut: the exact version. |
-| `releaseNotes` | string | no |  | Markdown, shown on the approval page and the build's public What's New, ahead of the store listing's notes. |
-| `dryRun` | boolean | no |  | true sends nothing and answers what the call would send. |
-| `approvalId` | string | no |  | Approved approval id; every release needs a workspace owner's approval. |
-| `waitSeconds` | number | no |  | Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); hosted waits at most 45 and warns. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
-
-## extension_release_read
-
-Read a project's channels, builds, stores, history, rollout and listings on extension.dev, read-only; waitSeconds waits on a store review or signing. Answers the sections include names; extension_release_promote moves a channel, extension_submit acts on stores, extension_approvals_request asks.
-
-| input | type | required | default | description |
-| --- | --- | --- | --- | --- |
-| `include` | array of "releases" \| "stores" \| "history" \| "runs" \| "rollout" \| "cut" \| "listing" \| "audience" | no | `["releases","stores"]` | releases: channels, builds; stores: submissions, reviews; history, runs: owner only; rollout: Chrome; cut: would a release PR build; listing: listings, gaps; audience: who has which build, next step. |
-| `since` | string | no |  | runs: earliest ISO date, within 30 days. |
-| `refresh` | array of "chrome" \| "edge" \| "firefox" \| "safari" | no |  | stores: re-read now (once per 2m). |
-| `waitSeconds` | number | no |  | stores: seconds to wait for a review or signing change, read every 30s (with refresh, the check too), 0 to 600 (omitted: 0); hosted waits at most 45 and warns. |
-| `submissionId` | string | no |  | stores: one submission by id or 8-char prefix. |
-| `store` | "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Only this store. |
-| `releaseId` | string | no |  | One release, e.g. chrome-stable. |
-| `workspace` | string | no |  | Workspace slug. |
-| `project` | string | no |  | Project slug. |
-| `projectPath` | string | no |  | Project root; picks its project. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 
 ## extension_reload
@@ -576,39 +546,71 @@ Take a .png of one surface, page or targetId in a live session, opening a closed
 | `width` | number | no |  | Viewport width (CSS px). |
 | `height` | number | no |  | Viewport height (CSS px). |
 | `deviceScaleFactor` | number | no |  | Pixel ratio, 0.5 to 4. |
-| `store` | "chrome" \| "firefox" \| "edge" \| "safari" \| "all" | no |  | Store listing size, for extension_submit sync-listing; an open popup or side panel joins the url page. |
-| `browserCapture` | boolean | no |  | Capture for extension_publish sync-captures. |
+| `store` | "chrome" \| "firefox" \| "edge" \| "safari" \| "all" | no |  | Store listing size, for extension_send_to_store sync-listing; an open popup or side panel joins the url page. |
+| `browserCapture` | boolean | no |  | Capture for extension_share sync-captures. |
 | `path` | string | no |  | A .png or folder/ under projectPath or an MCP root. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 
-## extension_shares_manage
+## extension_send_to_store
 
-Create or extend an emulator preview link, or revoke a preview or build link; extension_shares_read lists them, extension_publish and extension_preview_web make them. Hosted acts may need approval (extension_approvals_request).
+Send an extension.dev release build to the browser stores, or run a store step (listing, settings, review). A call without approvalId asks an owner to approve that exact act. Answers each store's row; extension_release also releases to a channel, extension_withdraw takes one back. Uploads land least public (drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
+| `action` | "submit" \| "sync-listing" \| "patch-listing" \| "rollout" \| "release" \| "publish" \| "review" \| "configure-store" \| "connect" \| "first-submission" \| "mint-signing" \| "listing-visibility" | no | `"submit"` | An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): signing assets. listing-visibility: hidden. |
 | `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
-| `kind` | "build-link" \| "preview" \| "both" | no | `"both"` | revoke: build-link, preview or both. |
-| `tokenId` | string | no |  | revoke: a build link's tokenId. |
-| `links` | array of string | no |  | revoke: several, ids or URLs. |
-| `action` | "create" \| "extend" \| "revoke" | no | `"create"` | create: share a build; extend: add days; revoke: for good. |
-| `buildId` | string | no |  | create: build commit sha. |
-| `browser` | string | no |  | create: browser (default chrome). |
-| `artifactId` | string | no |  | The share's gen_... id. |
-| `url` | string | no |  | Or any of its URLs. |
-| `expiresInDays` | integer | no |  | Days from now (create, extend). |
-| `approvalId` | string | no |  | The approved apr_ id, when the act needs one. |
-| `projectPath` | string | no |  | Project root. |
+| `workspace` | string | no |  | connect: a workspace's shared account. |
+| `buildSha` | string | no |  | Commit sha of a completed build (extension_builds_read). |
+| `version` | string | no |  | Label; default the built manifest's version. |
+| `screenshots` | array of string | no |  | sync-listing: PNG screenshots in projectPath. |
+| `useBuild` | string | no |  | sync-listing: build sha for icons. |
+| `listing` | object | no |  | patch-listing fields. |
+| `detail` | boolean \| array | no |  | true or ["chrome"]: those readiness rows in full. |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `store` | "chrome" \| "firefox" \| "edge" \| "safari" | no |  | cancel, rollout, release, configure-store: the one store. |
+| `storeSettings` | object | no |  | configure-store: only what changes; a publishing mode asks approval; Safari release mode is STORE.md's `- Release:` line; TestFlight contact: betaReviewContactName, Email, Phone. |
+| `submissionId` | string | no |  | cancel, publish, release: the submission; default newest. |
+| `buildNumber` | integer | no |  | Safari publish, release: build number; default newest. |
+| `deployPercentage` | number | no |  | rollout: new user share, 1 to 100. |
+| `hidden` | boolean | no |  | true hides Firefox's listing, false shows it, omitted reads. |
+| `connectSession` | string | no |  | connect: value.connectSession to wait on. |
+| `replace` | boolean | no |  | connect: true replaces a working key. first-submission: true refills a stopped or finished fill. |
+| `waitSeconds` | number | no |  | Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval; connect, first-submission: 0; a guided connect: 180); hosted waits at most 45 and warns. |
+| `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Stores; submit, publish, sync-listing take several under one approval. dryRun without it reads Chrome alone. |
+| `projectPath` | string | no |  | Folder with manifest.json or package.json. |
+| `dryRun` | boolean | no |  | submit: true sends nothing and answers what each store still needs (sync-listing: what it would write). |
+| `approvalId` | string | no |  | Once approved, same arguments; a real send needs a workspace owner's approval every time. |
+
+## extension_share
+
+Share a build: make a link testers open, or give one more days. A build link is a page with a download and a run command per browser, a channel link always opens a channel's newest build, a preview link runs it in a browser tab. Answers the link; extension_shares_read lists links, extension_withdraw revokes one. A public link asks an owner's approval.
+
+| input | type | required | default | description |
+| --- | --- | --- | --- | --- |
+| `action` | "create" \| "extend" \| "sync-captures" | no | `"create"` | create: a new link; extend: more days on a preview link; sync-captures: captures/{browser}/*.png, else STORE.md screenshots, to the build pages (approval). |
+| `kind` | "build-link" \| "preview" | no | `"build-link"` | build-link: download page (a channel link on a public project); preview: emulator link. |
+| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
+| `buildSha` | string | no |  | Build commit sha (extension_builds_read); not with channel. |
+| `channel` | string | no |  | build-link: link a channel's newest build, e.g. stable (Everyone), preview (Testers). |
+| `browser` | string | no |  | preview: browser (default chrome). |
+| `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | sync-captures: browsers, one approval each. |
+| `link` | string | no |  | extend: the preview link's gen_ id or URL. |
+| `expiresInDays` | integer | no |  | Days the link stays open (build link default 7). |
+| `projectPath` | string | no |  | sync-captures: project root. |
+| `force` | boolean | no |  | build-link: share despite failed checks. |
+| `dryRun` | boolean | no |  | true sends nothing and answers what the call would send. |
+| `approvalId` | string | no |  | Approved approval id, when the link asked for one. |
+| `waitSeconds` | number | no |  | Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); hosted waits at most 45 and warns. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 
 ## extension_shares_read
 
-List a project's emulator preview links and build links on extension.dev. Answers each link and its status; extension_shares_manage creates and revokes, extension_publish makes build links.
+List a project's share links on extension.dev, build links and preview links. Answers each link and its status; extension_share makes and extends them, extension_withdraw revokes one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
-| `kind` | "build-link" \| "preview" \| "both" | no | `"both"` | build-link (extension_publish links), preview (emulator links) or both. |
+| `kind` | "build-link" \| "preview" \| "both" | no | `"both"` | build-link (extension_share links), preview (emulator links) or both. |
 | `action` | "list" | no | `"list"` | list: the project's links and their status. |
 | `projectPath` | string | no |  | Project root. |
 | `status` | "all" \| "live" | no | `"all"` | list: all links, or live for only those still open. |
@@ -686,51 +688,6 @@ Write extension storage without eval. Answers the area read back; extension_stor
 | `browser` | string | no |  | Session browser if several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 
-## extension_submission_read
-
-Read a project's store state. Answers preflight, status or a dry run, as action picks; extension_approvals_request asks approvals; extension_submit runs them.
-
-| input | type | required | default | description |
-| --- | --- | --- | --- | --- |
-| `action` | "preflight" \| "status" \| "dry-run" | no | `"preflight"` | preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed. |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
-| `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | The stores to read; without it, Chrome alone, and no other store is in the answer. |
-| `buildSha` | string | no |  | Commit sha of a completed build (extension_builds_read). |
-| `version` | string | no |  | Label; default the built manifest's version. |
-| `projectPath` | string | no |  | Folder with manifest.json or package.json. |
-| `detail` | boolean \| array | no |  | true or ["chrome"]: those readiness rows in full. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
-
-## extension_submit
-
-Submit an extension.dev build to the browser stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_release_read answers reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.
-
-| input | type | required | default | description |
-| --- | --- | --- | --- | --- |
-| `action` | "submit" \| "sync-listing" \| "patch-listing" \| "cancel" \| "rollout" \| "release" \| "publish" \| "review" \| "configure-store" \| "connect" \| "first-submission" \| "mint-signing" \| "listing-visibility" | no | `"submit"` | An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): signing assets. listing-visibility: hidden. |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
-| `workspace` | string | no |  | connect: a workspace's shared account. |
-| `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Stores; submit, publish, sync-listing take several under one approval. |
-| `buildSha` | string | no |  | Commit sha of a completed build (extension_builds_read). |
-| `version` | string | no |  | Label; default the built manifest's version. |
-| `dryRun` | boolean | no |  | Omitted: submit dry runs, other actions run. true sends nothing (sync-listing: what it would write). false submits once approved and stops at the draft under the default modes. |
-| `projectPath` | string | no |  | sync-listing: project root; nothing local is uploaded. |
-| `approvalId` | string | no |  | Once approved, same arguments; a real submission needs a workspace owner's approval every time. |
-| `screenshots` | array of string | no |  | sync-listing: PNG screenshots in projectPath. |
-| `useBuild` | string | no |  | sync-listing: build sha for icons. |
-| `listing` | object | no |  | patch-listing fields. |
-| `detail` | boolean \| array | no |  | true or ["chrome"]: those readiness rows in full. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
-| `store` | "chrome" \| "firefox" \| "edge" \| "safari" | no |  | cancel, rollout, release, configure-store: the one store. |
-| `storeSettings` | object | no |  | configure-store: only what changes; a publishing mode asks approval; Safari release mode is STORE.md's `- Release:` line; TestFlight contact: betaReviewContactName, Email, Phone. |
-| `submissionId` | string | no |  | cancel, publish, release: the submission; default newest. |
-| `buildNumber` | integer | no |  | Safari publish, release: build number; default newest. |
-| `deployPercentage` | number | no |  | rollout: new user share, 1 to 100. |
-| `hidden` | boolean | no |  | true hides Firefox's listing, false shows it, omitted reads. |
-| `connectSession` | string | no |  | connect: value.connectSession to wait on. |
-| `replace` | boolean | no |  | connect: true replaces a working key. first-submission: true refills a stopped or finished fill. |
-| `waitSeconds` | number | no |  | Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval; connect, first-submission: 0; a guided connect: 180); hosted waits at most 45 and warns. |
-
 ## extension_templates_read
 
 Browse the template catalog or read a template's files. Answers slugs with surfaces and framework, or file contents; extension_create makes a project from one, extension_feature_plan plans a surface, extension_project_create puts a folder on extension.dev. Slugs: 'javascript' (plain), 'typescript', shadcn 'sidebar-shadcn'; AI templates tag 'ai'.
@@ -788,6 +745,21 @@ Wait for a session to be ready, or for the next rebuild. Needed only after wait:
 | `timeout` | number | no |  | Deprecated alias of timeoutMs. |
 | `for` | "ready" \| "rebuild" | no | `"ready"` | rebuild: the next compile and reload after an edit. |
 | `since` | string | no |  | rebuild: ISO time a compile must follow. |
+
+## extension_withdraw
+
+Withdraw a build from one destination: a channel returns to the build it served before, a store submission leaves review, a share link stops opening for good. Answers what the destination holds now; extension_audience_read reads every destination, extension_shares_read every link, and extension_release sends a build out again. Each withdraw asks a workspace owner's approval.
+
+| input | type | required | default | description |
+| --- | --- | --- | --- | --- |
+| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
+| `channel` | string | no |  | A channel to roll back, e.g. stable (Everyone), preview (Testers). |
+| `store` | "chrome" \| "firefox" \| "edge" \| "safari" | no |  | A store whose submission leaves review. |
+| `submissionId` | string | no |  | store: the submission; default the newest. |
+| `link` | string | no |  | A share link to revoke: its gen_ id, a build link's tokenId, or its URL. |
+| `approvalId` | string | no |  | Approved approval id; a call without it asks for one. |
+| `waitSeconds` | number | no |  | Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); hosted waits at most 45 and warns. |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 
 ## extension_workspace_configure
 
@@ -849,11 +821,21 @@ These names are not listed. A call to one still answers, with a warning that nam
 | `extension_list_extensions` | `extension_installed_read` |
 | `extension_logs` | `extension_logs_read` |
 | `extension_network` | `extension_network_read`, `extension_network_stub` |
-| `extension_release_status` | `extension_release_read` |
-| `extension_shares` | `extension_shares_read`, `extension_shares_manage` |
 | `extension_storage` | `extension_storage_read`, `extension_storage_write` |
-| `extension_submit_check` | `extension_approvals_request` |
-| `extension_submit_read` | `extension_submission_read` |
 | `extension_templates` | `extension_templates_read` |
 | `extension_workspace` | `extension_workspace_read`, `extension_workspace_configure` |
+
+## Retired in 13.0.0
+
+These names answer unknown-tool, with value.useTool naming the tool that does the act now. The CHANGELOG maps every action.
+
+| old name | now |
+| --- | --- |
+| `extension_publish` | `extension_share` |
+| `extension_release_promote` | `extension_release`, `extension_withdraw` |
+| `extension_release_read` | `extension_audience_read` |
+| `extension_shares_manage` | `extension_share`, `extension_withdraw` |
+| `extension_submission_read` | `extension_send_to_store`, `extension_audience_read` |
+| `extension_submit` | `extension_send_to_store`, `extension_withdraw` |
+| `extension_submit_check` | `extension_send_to_store` |
 

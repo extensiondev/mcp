@@ -19,7 +19,7 @@ import { SHARES_LOCAL, listRecordedShares } from "./shares-local";
 
 export const schema = {
   name: "extension_shares",
-  description: "List, create and revoke emulator preview links for a tester, and list and revoke build links. Answers each link and its status. Links come from extension_publish (a build link or channel link) and extension_preview_web (an emulator link). A revoke is permanent and needs a workspace member's approval.",
+  description: "List, create and revoke emulator preview links for a tester, and list and revoke build links. Answers each link and its status. Links come from extension_share (a build link or channel link) and extension_preview_web (an emulator link). A revoke is permanent and needs a workspace member's approval.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -28,7 +28,7 @@ export const schema = {
         type: "string",
         enum: ["build-link", "preview", "both"],
         default: "both",
-        description: "build-link (extension_publish links), preview (emulator links) or both.",
+        description: "build-link (extension_share links), preview (emulator links) or both.",
       },
       tokenId: {
         type: "string",
@@ -172,7 +172,7 @@ async function bySignIn(args: SharesCreateArgs, token: string): Promise<string> 
     command: schema.name,
     status: "listed",
     value: { signIn: "share", shares: listed.data.artifacts, count: listed.data.count, truncated: listed.data.truncated },
-    hint: "These are the shares made with this machine's share sign-in; extension_shares_manage (action: revoke, artifactId) pulls one back.",
+    hint: "These are the shares made with this machine's share sign-in; extension_withdraw (link: the artifactId) pulls one back.",
   });
 }
 
