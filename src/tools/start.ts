@@ -19,6 +19,7 @@ import { pollBootVerdict,
 import { engineLaunchNotes } from "../lib/legacy-stdout";
 import { isDeadContractCode, stopFailedBoot } from "../lib/boot-failed-stop";
 import {
+  clearStaleWorkerCache,
   profileCarryoverBeforeLaunch,
   profileControlledCopy,
   profileDisableReasons,
@@ -274,6 +275,11 @@ export async function handler(
       hint: `Run \`${tooOld.install}\` to move the project to the engine this server pins, then call extension_start again.`,
     });
   }
+
+  const workerCacheCleared =
+    !building && keptProfile && !args.noBrowser && isChromiumFamily(browser) && carryover.profilePath
+      ? clearStaleWorkerCache(carryover.profilePath, outputPath ?? path.join(engineProjectRoot(args.projectPath), "dist", engineBrowserName(browser)))
+      : false;
 
   const spawnedAt = Date.now();
   let spawned: SpawnedCli;
@@ -562,7 +568,7 @@ export async function handler(
     engineExit,
     deadStop,
     mediaPermission: mediaPermissionFor({ headless: visibility.headless, browser, noBrowser: Boolean(args.noBrowser) }),
-    profile: startProfileAnswer({ carryover, kept: keptProfile, launchedPath: launchedProfile, projectPath: args.projectPath, browser, controlled: allowControl, isolated: isolatedRun }),
+    profile: startProfileAnswer({ carryover, kept: keptProfile, launchedPath: launchedProfile, projectPath: args.projectPath, browser, controlled: allowControl, isolated: isolatedRun, workerCacheCleared }),
     warnings: [
       profileReused && !args.noBrowser
         ? `${reusedProfileNote(freshContract?.profilePath ?? carryover.profilePath, { allowEval })}${settled.copyId && !settled.keyId && !isGeckoFamily(browser) ? ` That carry-over does not reach this controlled copy: its id ${loaded.extensionId ?? settled.copyId} is its own, so its chrome.storage starts empty and it holds no grants from the plain build's runs.` : ""}`

@@ -181,3 +181,41 @@ describe("extension_start on a kept profile with the control channel (ledger 206
     expect(blocked.error.message).toContain("ERR_BLOCKED_BY_CLIENT");
   });
 });
+
+describe("extension_start on a kept profile after the build changed (ledger 2077)", () => {
+  it("clears the service worker cache only when the build's scripts changed, and keeps the profile's data", async () => {
+    const project = tmpProject();
+    const out = path.join(project, "out");
+    const worker = path.join(project, "kept", "Default", "Service Worker");
+    const storage = path.join(project, "kept", "Default", "Local Storage", "leveldb");
+    fs.mkdirSync(out, { recursive: true });
+    fs.writeFileSync(path.join(out, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Z", version: "1", background: { service_worker: "sw.js" } }));
+    fs.writeFileSync(path.join(out, "sw.js"), "self.state = {};");
+    fs.mkdirSync(storage, { recursive: true });
+
+    const seedWorker = () => {
+      for (const name of ["ScriptCache", "Database"]) fs.mkdirSync(path.join(worker, name), { recursive: true });
+    };
+
+    const startOn = async () => {
+      const answer = JSON.parse(await start.handler({ wait: false, projectPath: project, outputPath: "out", profile: "kept", headless: true }));
+      const child = spawned.pop()!;
+      await new Promise((resolve) => {
+        child.once("exit", resolve);
+        child.kill("SIGKILL");
+      });
+
+      return [answer.value.profile.workerCacheCleared ?? false, fs.existsSync(path.join(worker, "ScriptCache")), fs.existsSync(path.join(worker, "Database"))];
+    };
+
+    seedWorker();
+    expect(await startOn()).toEqual([true, false, false]);
+
+    seedWorker();
+    expect(await startOn()).toEqual([false, true, true]);
+
+    fs.writeFileSync(path.join(out, "sw.js"), "self.state = { fresh: true };");
+    expect(await startOn()).toEqual([true, false, false]);
+    expect(fs.existsSync(storage)).toBe(true);
+  });
+});
