@@ -2021,6 +2021,28 @@ describe("1175 and 2076: the stored source tools reach /mcp through the tools en
     expect(seen.filter((hit) => hit.method !== "GET")).toEqual([]);
   });
 
+  it("2079: refuses a from push over the 4 MB one write carries before any PUT or approval, naming its size, its biggest files and why splitting does not help", async () => {
+    const seen = stubSourceDoor([{ path: "manifest.json", content: '{"name":"web"}' }]);
+    const dispatch = signedIn();
+    const from = path.join(tmp, "large");
+    const model = Buffer.concat([Buffer.from([0]), Buffer.alloc(2.5 * 1024 * 1024, 7)]);
+    const data = "x".repeat(1.5 * 1024 * 1024);
+
+    fs.mkdirSync(from, { recursive: true });
+    fs.writeFileSync(path.join(from, "manifest.json"), '{"name":"web"}');
+    fs.writeFileSync(path.join(from, "model.bin"), model);
+    fs.writeFileSync(path.join(from, "data.json"), data);
+
+    const refused = bodyOf(await dispatch({ name: "extension_source_write", arguments: { project: "acme/web", from, baseTreeSha: STORED_SHA } }));
+    const bytes = Buffer.byteLength(JSON.stringify({ files: [{ path: "data.json", content: data, encoding: "utf8" }, { path: "manifest.json", content: '{"name":"web"}', encoding: "utf8" }, { path: "model.bin", content: model.toString("base64"), encoding: "base64" }], baseTreeSha: STORED_SHA }));
+    const largest = [{ path: "model.bin", bytes: Math.ceil(model.length / 3) * 4 }, { path: "data.json", bytes: data.length }, { path: "manifest.json", bytes: 14 }];
+
+    expect(refused).toMatchObject({ ok: false, status: "source-too-large", value: { project: "acme/web", bytes, limitBytes: 4 * 1024 * 1024, largest } });
+    expect(refused.error.message).toBe(`This write sends ${bytes} bytes, binary files as base64, over the 4 MB (4194304 bytes) one write carries. Each write sends the whole stored tree, unchanged files included, in one request, and extension.dev takes no write in parts under one approval, so splitting the change into smaller writes does not get under it. Nothing was written and no approval was asked for.`);
+    expect(refused.hint).toBe(`Biggest files as sent: model.bin ${largest[0]!.bytes} bytes, data.json ${data.length} bytes, manifest.json 14 bytes. The tree has to shrink by ${bytes - 4 * 1024 * 1024} bytes: remove or shrink those files, or re-seed the project from its folder with extension_project_create {projectPath}, which uploads it zipped (4 MB zipped at most) and starts one build.`);
+    expect(seen.filter((hit) => hit.method !== "GET")).toEqual([]);
+  });
+
   function stubPagedDoor(files: Array<{ path: string; content: string; encoding?: "utf8" | "base64" }>, options: { limits?: Record<string, number>; pageSha?: (page: number) => string; wireFiles?: number } = {}) {
     const seen = stubSourceDoor(files);
     const stubbed = globalThis.fetch;
