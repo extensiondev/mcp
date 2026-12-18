@@ -34,7 +34,7 @@ import { createToolDispatcher } from "../lib/tool-dispatch";
 import { tools } from "../index";
 import { HOSTED_FEATURE_GROUP, HOSTED_ONLY_TOOL_NAMES, hostedOnlyTools } from "../tool-exports";
 import { solidPng } from "./fixtures/png";
-import { sourceApprovalRequired, sourceWrittenAnswer, storedSourceAnswer } from "./fixtures/platform-answers";
+import { sourceApprovalRequired, sourcePathsUnknown, sourceTooLargeForHosted, sourceWrittenAnswer, storedSourceAnswer, storedSourceListing, storedSourcePage } from "./fixtures/platform-answers";
 import { APPROVAL, PROJECT, WWW, stubPlatformFetch } from "./hosted-platform-fetch";
 
 import { version as packageVersion } from "../../package.json";
@@ -2019,6 +2019,123 @@ describe("1175 and 2076: the stored source tools reach /mcp through the tools en
     expect(stale).toMatchObject({ ok: false, status: "source-changed", value: { treeSha: STORED_SHA } });
     expect(unbased).toMatchObject({ ok: false, status: "bad-request", value: { needs: "baseTreeSha" } });
     expect(seen.filter((hit) => hit.method !== "GET")).toEqual([]);
+  });
+
+  function stubPagedDoor(files: Array<{ path: string; content: string; encoding?: "utf8" | "base64" }>, options: { limits?: Record<string, number>; pageSha?: (page: number) => string } = {}) {
+    const seen = stubSourceDoor(files);
+    const stubbed = globalThis.fetch;
+    const pages: string[][] = [];
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    const listing = storedSourceListing(files);
+    const limits = { ...(listing.limits as Record<string, number>), ...options.limits };
+
+    vi.stubGlobal("fetch", async (input: unknown, init?: RequestInit) => {
+      const url = new URL(String(input instanceof Request ? input.url : input));
+
+      if (url.pathname !== "/api/projects/prj_hosted1/source-files" || String(init?.method ?? "GET").toUpperCase() !== "GET") return stubbed(input as Parameters<typeof fetch>[0], init);
+
+      seen.push({ method: "GET", path: `${url.pathname}${url.search}`, host: url.host, authorization: new Headers(init?.headers).get("authorization") ?? "", body: null });
+
+      if (url.searchParams.get("list") === "1") return json({ ...listing, limits });
+
+      const asked = [...(url.searchParams.get("paths")?.split(",") ?? []), ...url.searchParams.getAll("path")];
+
+      if (!asked.length) return json(sourceTooLargeForHosted("bytes"), 413);
+
+      pages.push(asked);
+
+      const treeSha = options.pageSha?.(pages.length) ?? STORED_SHA;
+      const picked = files.filter((file) => asked.includes(file.path));
+      const unknown = asked.filter((name) => !files.some((file) => file.path === name));
+
+      if (unknown.length) return json(sourcePathsUnknown(unknown, treeSha), 400);
+
+      return json(storedSourcePage(picked, { treeSha }));
+    });
+
+    return { seen, pages, limits };
+  }
+
+  const PAGED_FILES = [
+    { path: "_extension-dev/build.json", content: "{}" },
+    { path: "a,b.js", content: "comma();" },
+    { path: "images/icon.png", content: PNG.toString("base64"), encoding: "base64" as const },
+    { path: "manifest.json", content: '{"name":"web"}' },
+    { path: "popup.js", content: "old();".repeat(8) },
+  ];
+
+  it("2078: reads a tree over one read's cap through list=1 and paths= batches under the listed byte and file caps, for the listing, named paths, the to pull and the from diff", async () => {
+    const sizeOf = (name: string) => (storedSourceListing(PAGED_FILES).files as Array<{ path: string; encodedSize: number }>).find((file) => file.path === name)!.encodedSize;
+    const { seen, pages, limits } = stubPagedDoor(PAGED_FILES, { limits: { maxReadBytes: sizeOf("images/icon.png") + 8, maxBatchFiles: 2 } });
+    const dispatch = signedIn();
+
+    const listed = bodyOf(await dispatch({ name: "extension_source_read", arguments: { project: "acme/web" } }));
+
+    expect(listed).toMatchObject({ ok: true, status: "listed", value: { treeSha: STORED_SHA, totalFiles: 5 } });
+    expect(listed.value.files.slice(1)).toEqual((storedSourceListing(PAGED_FILES).files as Array<Record<string, unknown>>).slice(1).map((file) => ({ path: file.path, size: file.size, sha256: file.sha256 })));
+    expect(pages).toEqual([]);
+
+    const named = bodyOf(await dispatch({ name: "extension_source_read", arguments: { project: "acme/web", paths: ["popup.js", "a,b.js", "nope.js"] } }));
+
+    expect(named).toMatchObject({ ok: true, status: "read", value: { treeSha: STORED_SHA, missing: ["nope.js"] } });
+    expect(named.value.files).toEqual([
+      { path: "popup.js", encoding: "utf8", content: "old();".repeat(8) },
+      { path: "a,b.js", encoding: "utf8", content: "comma();" },
+    ]);
+
+    expect(seen.filter((hit) => hit.path.includes("path=a%2Cb.js"))).toHaveLength(1);
+
+    const to = path.join(tmp, "paged-pull");
+    const pulled = bodyOf(await dispatch({ name: "extension_source_read", arguments: { project: "acme/web", to } }));
+
+    expect(pulled).toMatchObject({ ok: true, status: "pulled", value: { treeSha: STORED_SHA, files: 5 } });
+    expect(fs.readFileSync(path.join(to, "images", "icon.png")).equals(PNG)).toBe(true);
+    expect(fs.readFileSync(path.join(to, "a,b.js"), "utf8")).toBe("comma();");
+
+    for (const page of pages) {
+      expect(page.length).toBeLessThanOrEqual(limits.maxBatchFiles!);
+      expect(page.length === 1 || page.reduce((sum, name) => sum + sizeOf(name), 0) <= limits.maxReadBytes!).toBe(true);
+    }
+
+    fs.writeFileSync(path.join(to, "popup.js"), "fresh();");
+    fs.rmSync(path.join(to, "_extension-dev"), { recursive: true });
+
+    const asked = bodyOf(await dispatch({ name: "extension_source_write", arguments: { project: "acme/web", from: to, baseTreeSha: STORED_SHA } }));
+
+    expect(asked).toMatchObject({ ok: false, status: "approval-required" });
+    expect(seen.find((hit) => hit.method === "PUT")!.body).toEqual({
+      baseTreeSha: STORED_SHA,
+      files: [
+        { path: "_extension-dev/build.json", content: "{}", encoding: "utf8" },
+        { path: "a,b.js", content: "comma();", encoding: "utf8" },
+        { path: "images/icon.png", content: PNG.toString("base64"), encoding: "base64" },
+        { path: "manifest.json", content: '{"name":"web"}', encoding: "utf8" },
+        { path: "popup.js", content: "fresh();", encoding: "utf8" },
+      ],
+    });
+  });
+
+  it("2078: restarts once when the tree moves mid-read, refuses on a second move, and refuses a file over the cap on its own before asking for it", async () => {
+    const lists = (seen: Array<{ path: string }>) => seen.filter((hit) => hit.path.endsWith("?list=1")).length;
+    const once = stubPagedDoor(PAGED_FILES, { pageSha: (page) => (page === 1 ? "0".repeat(40) : STORED_SHA) });
+    const recovered = bodyOf(await signedIn()({ name: "extension_source_read", arguments: { project: "acme/web", paths: ["popup.js"] } }));
+
+    expect(recovered).toMatchObject({ ok: true, status: "read", value: { treeSha: STORED_SHA, files: [{ path: "popup.js" }] } });
+    expect(lists(once.seen)).toBe(2);
+
+    const moving = stubPagedDoor(PAGED_FILES, { pageSha: () => "0".repeat(40) });
+    const to = path.join(tmp, "moving");
+    const refusedPull = bodyOf(await signedIn()({ name: "extension_source_read", arguments: { project: "acme/web", to } }));
+
+    expect(refusedPull).toMatchObject({ ok: false, status: "source-moving", error: { platformCode: "SOURCE_MOVING" } });
+    expect(lists(moving.seen)).toBe(2);
+    expect(fs.existsSync(to) ? fs.readdirSync(to) : []).toEqual([]);
+
+    const oversized = stubPagedDoor(PAGED_FILES, { limits: { maxReadBytes: 20 } });
+    const refusedRead = bodyOf(await signedIn()({ name: "extension_source_read", arguments: { project: "acme/web", paths: ["popup.js", "manifest.json"] } }));
+
+    expect(refusedRead).toMatchObject({ ok: false, status: "source-too-large", value: { paths: ["popup.js"] }, error: { platformCode: "SOURCE_FILE_TOO_LARGE_FOR_HOSTED" } });
+    expect(oversized.pages).toEqual([]);
   });
 
   it("1178: answers on the hosted server with the group off that stored source is not open there yet, and names the local server", async () => {

@@ -34,6 +34,7 @@ export interface StoredFile {
   size?: number;
   encoding?: "utf8" | "base64";
   content?: string;
+  sha256?: string;
 }
 
 export interface StoredTree {
@@ -109,6 +110,30 @@ export function readFailure(api: ProjectApi, command: string, read: ProjectApiRe
 
   if (read.status === 409 && read.code === "SOURCE_CHANGED") return sourceChanged(command, { ...value, treeSha: isRow(read.body) ? (read.body.treeSha ?? null) : null }, approvalId);
 
+  if (read.code === "SOURCE_MOVING") {
+    return envelope({
+      ok: false,
+      command,
+      status: "source-moving",
+      value,
+      error: { code: "E_PLATFORM", platformCode: read.code, message: read.message },
+      hint: `Another writer is changing this project's source, so nothing was used. Call ${command} again once it stops.`,
+    });
+  }
+
+  if (read.code === "SOURCE_FILE_TOO_LARGE_FOR_HOSTED") {
+    const paths = isRow(read.body) && Array.isArray(read.body.paths) ? read.body.paths.map(String) : [];
+
+    return envelope({
+      ok: false,
+      command,
+      status: "source-too-large",
+      value: { ...value, paths },
+      error: { code: "E_BAD_REQUEST", platformCode: read.code, message: read.message.replace(/^\S+ answered \d+: /, "") },
+      hint: `${SOURCE_READ_COMMAND} with no paths still lists every file with its size and sha256, and reads the other files by paths.`,
+    });
+  }
+
   if (read.code === "PROJECT_NOT_UPLOADED") {
     return envelope({
       ok: false,
@@ -123,13 +148,139 @@ export function readFailure(api: ProjectApi, command: string, read: ProjectApiRe
   return projectApiReadFailure(command, read, { api: base, name: "Source", value });
 }
 
-export async function readTree(api: ProjectApi): Promise<ProjectApiRead<StoredTree>> {
+export type TreeWant = "all" | "listing" | readonly string[];
+
+const PAGED_READ_CODE = "SOURCE_TOO_LARGE_FOR_HOSTED";
+const PAGE_MAX_QUERY_CHARS = 6000;
+const PAGE_DEFAULT_MAX_BYTES = 4 * 1024 * 1024;
+
+interface ListedFile {
+  path: string;
+  size: number;
+  encodedSize: number;
+  encoding: "utf8" | "base64";
+  sha256: string;
+}
+
+function storedFilesOf(raw: unknown): StoredFile[] {
+  return Array.isArray(raw) ? raw.filter(isRow).map((file): StoredFile => ({ path: text(file.path), size: typeof file.size === "number" ? file.size : undefined, content: typeof file.content === "string" ? file.content : "", encoding: file.encoding === "base64" ? "base64" : "utf8" })) : [];
+}
+
+function listedFilesOf(raw: unknown): ListedFile[] {
+  return Array.isArray(raw)
+    ? raw.filter(isRow).map((file) => {
+        const size = typeof file.size === "number" ? file.size : 0;
+        const encoding = file.encoding === "base64" ? "base64" : "utf8";
+
+        return { path: text(file.path), size, encoding, encodedSize: typeof file.encodedSize === "number" ? file.encodedSize : encoding === "base64" ? Math.ceil(size / 3) * 4 : size, sha256: text(file.sha256) };
+      })
+    : [];
+}
+
+function pageRefusal(status: number, code: string, message: string, body: Row = {}): ProjectApiRefusal {
+  return { ok: false, status, code, message, held: false, body: { code, message, ...body } };
+}
+
+function pagesOf(files: ListedFile[], maxBytes: number, maxFiles: number): ListedFile[][] {
+  const pages: ListedFile[][] = [];
+  let page: ListedFile[] = [];
+  let bytes = 0;
+  let chars = 0;
+
+  for (const file of files) {
+    if (file.path.includes(",")) {
+      pages.push([file]);
+      continue;
+    }
+
+    const length = encodeURIComponent(file.path).length + 3;
+
+    if (page.length && (page.length >= maxFiles || bytes + file.encodedSize > maxBytes || chars + length > PAGE_MAX_QUERY_CHARS)) {
+      pages.push(page);
+      page = [];
+      bytes = 0;
+      chars = 0;
+    }
+
+    page.push(file);
+    bytes += file.encodedSize;
+    chars += length;
+  }
+
+  if (page.length) pages.push(page);
+
+  return pages;
+}
+
+function pageQuery(page: ListedFile[]): Record<string, string> {
+  return page.length === 1 && page[0]!.path.includes(",") ? { path: page[0]!.path } : { paths: page.map((file) => file.path).join(",") };
+}
+
+async function readPagedTree(api: ProjectApi, want: TreeWant): Promise<ProjectApiRead<StoredTree>> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const listed = await projectApiGet<Row>(api, "source-files", { list: 1 });
+    if (!listed.ok) return listed;
+
+    const treeSha = text(listed.json.treeSha) || null;
+    const listing = listedFilesOf(listed.json.files);
+    const head = { ...(typeof listed.json.rootDirectory === "string" ? { rootDirectory: listed.json.rootDirectory } : {}), treeSha, totalFiles: listing.length };
+
+    if (want === "listing") return { ok: true, json: { ...head, files: listing.map((file) => ({ path: file.path, size: file.size, encoding: file.encoding, sha256: file.sha256 })) } };
+
+    const asked = want === "all" ? null : new Set(want);
+    const wanted = asked ? listing.filter((file) => asked.has(file.path)) : listing;
+    const limits = isRow(listed.json.limits) ? listed.json.limits : {};
+    const maxBytes = typeof limits.maxReadBytes === "number" && limits.maxReadBytes > 0 ? limits.maxReadBytes : PAGE_DEFAULT_MAX_BYTES;
+    const maxFiles = Math.min(SOURCE_READ_MAX_PATHS, typeof limits.maxBatchFiles === "number" && limits.maxBatchFiles > 0 ? limits.maxBatchFiles : SOURCE_READ_MAX_PATHS);
+    const oversized = wanted.filter((file) => file.encodedSize > maxBytes).map((file) => file.path);
+
+    if (oversized.length) {
+      return pageRefusal(413, "SOURCE_FILE_TOO_LARGE_FOR_HOSTED", `${oversized.join(", ")} ${oversized.length === 1 ? "is" : "are each"} larger on its own than the ${maxBytes} bytes one read from extension.dev answers, so it cannot be read from here.`, { paths: oversized, treeSha });
+    }
+
+    const read = new Map<string, StoredFile>();
+    let moved = false;
+
+    for (const page of pagesOf(wanted, maxBytes, maxFiles)) {
+      const answer = await projectApiGet<Row>(api, "source-files", pageQuery(page));
+
+      if (!answer.ok) {
+        const answeredSha = isRow(answer.body) ? text(answer.body.treeSha) || null : null;
+
+        if (answer.code === "SOURCE_PATHS_UNKNOWN" && answeredSha !== treeSha) {
+          moved = true;
+          break;
+        }
+
+        return answer;
+      }
+
+      if ((text(answer.json.treeSha) || null) !== treeSha) {
+        moved = true;
+        break;
+      }
+
+      for (const file of storedFilesOf(answer.json.files)) read.set(file.path, file);
+    }
+
+    if (moved) continue;
+
+    const lost = wanted.filter((file) => !read.has(file.path)).map((file) => file.path);
+
+    if (lost.length) return pageRefusal(502, "SOURCE_PAGE_INCOMPLETE", `extension.dev answered no content for ${lost.join(", ")} in a paged read, so no partial tree is used.`, { paths: lost, treeSha });
+
+    return { ok: true, json: { ...head, files: wanted.map((file) => ({ ...read.get(file.path)!, sha256: file.sha256 })) } };
+  }
+
+  return pageRefusal(409, "SOURCE_MOVING", "The stored source changed while it was read in pages, twice, so no partial tree is used.");
+}
+
+export async function readTree(api: ProjectApi, want: TreeWant = "all"): Promise<ProjectApiRead<StoredTree>> {
   const read = await projectApiGet<StoredTree>(api, "source-files");
-  if (!read.ok) return read;
 
-  const files = Array.isArray(read.json.files) ? read.json.files.filter(isRow).map((file): StoredFile => ({ path: text(file.path), size: typeof file.size === "number" ? file.size : undefined, content: typeof file.content === "string" ? file.content : "", encoding: file.encoding === "base64" ? "base64" : "utf8" })) : [];
+  if (!read.ok) return read.code === PAGED_READ_CODE ? readPagedTree(api, want) : read;
 
-  return { ok: true, json: { ...read.json, treeSha: text(read.json.treeSha) || null, files } };
+  return { ok: true, json: { ...read.json, treeSha: text(read.json.treeSha) || null, files: storedFilesOf(read.json.files) } };
 }
 
 export function folderRefusal(command: string, folder: string, wants: "empty" | "source"): string | null {

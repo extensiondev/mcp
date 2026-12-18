@@ -1,5 +1,17 @@
 
+import { createHash } from "node:crypto";
+
 type Body = Record<string, unknown>;
+
+type FixtureFile = { path: string; content: string; encoding?: "utf8" | "base64" };
+
+const READ_LIMITS = { maxFiles: 500, maxWriteBytes: 8388608, maxReadBytes: 4194304, maxBatchFiles: 100, maxListFiles: 5000 };
+
+const PAGED_READ_SENTENCE = "Read it in pages: GET ?list=1 answers every path with its size, encodedSize, encoding and sha256 and no content, then GET ?paths=a,b answers those files, up to 100 files and 4 MB encoded per call.";
+
+function bytesOfFixture(file: FixtureFile): Buffer {
+  return Buffer.from(file.content, file.encoding === "base64" ? "base64" : "utf8");
+}
 
 export function promoteAnswer(overrides: Body = {}): Body {
   return {
@@ -227,9 +239,57 @@ export function storedSourceAnswer(files: Array<{ path: string; content: string;
     rootDirectory: "",
     treeSha: "5e1f0c0ffee0000000000000000000000000a11c",
     totalFiles: files.length,
-    limits: { maxFiles: 500, maxWriteBytes: 4194304, maxReadBytes: 4194304 },
+    limits: READ_LIMITS,
     files: files.map((file) => ({ path: file.path, size: Buffer.from(file.content, file.encoding === "base64" ? "base64" : "utf8").length, content: file.content, encoding: file.encoding ?? "utf8" })),
     ...overrides,
+  };
+}
+
+export function storedSourceListing(files: FixtureFile[], overrides: Body = {}): Body {
+  const listed = files.map((file) => {
+    const bytes = bytesOfFixture(file);
+    const encoding = file.encoding ?? "utf8";
+
+    return { path: file.path, size: bytes.length, encodedSize: encoding === "base64" ? Math.ceil(bytes.length / 3) * 4 : bytes.length, encoding, sha256: createHash("sha256").update(bytes).digest("hex") };
+  });
+
+  return {
+    projectId: "prj_hosted1",
+    rootDirectory: "",
+    treeSha: "5e1f0c0ffee0000000000000000000000000a11c",
+    totalFiles: listed.length,
+    totalEncodedBytes: listed.reduce((sum, file) => sum + file.encodedSize, 0),
+    limits: READ_LIMITS,
+    files: listed,
+    ...overrides,
+  };
+}
+
+export function storedSourcePage(files: FixtureFile[], overrides: Body = {}): Body {
+  return {
+    projectId: "prj_hosted1",
+    treeSha: "5e1f0c0ffee0000000000000000000000000a11c",
+    totalFiles: files.length,
+    limits: READ_LIMITS,
+    files: files.map((file) => ({ path: file.path, size: bytesOfFixture(file).length, encoding: file.encoding ?? "utf8", content: file.content })),
+    ...overrides,
+  };
+}
+
+export function sourceTooLargeForHosted(reason: "files" | "bytes", count = 501): Body {
+  return {
+    code: "SOURCE_TOO_LARGE_FOR_HOSTED",
+    message: `${reason === "files" ? `This project holds ${count} files, more than the 500 one read answers.` : "This project's source is larger than the 4 MB one read answers."} ${PAGED_READ_SENTENCE}`,
+    paged: { list: "?list=1", paths: "?paths=" },
+  };
+}
+
+export function sourcePathsUnknown(paths: string[], treeSha: string): Body {
+  return {
+    code: "SOURCE_PATHS_UNKNOWN",
+    message: `Not in the project's stored source: ${paths.join(", ")}. GET ?list=1 answers every path it holds under this treeSha.`,
+    paths,
+    treeSha,
   };
 }
 
@@ -273,6 +333,10 @@ export const PLATFORM_WRITERS = {
   versionNotHigherRecord: "www src/app/api/projects/[projectId]/stores/[store]/submissions/helpers.ts mergeStoreSubmissionSources since 90e55c2c6d, a failed record whose store answer versionNotHigherOfAnswer reads as not higher carries refusal; /api/cli/stores/submissions carries the same refusal",
   approvalRecord: "www src/app/api/cli/approvals/[approvalId]/route.ts, the record a verify reads, actLine since 8ced27ba6e and no description",
   storedSourceAnswer: "www src/app/api/projects/[projectId]/source-files/source-files-route.handlers.ts readSource, the 200 a GET answers with every file's content, utf8 or base64",
+  storedSourceListing: "www source-files-route.handlers.ts listSource since 17c92a06af, the 200 GET ?list=1 answers: every path with size, encodedSize, encoding and sha256, no content",
+  storedSourcePage: "www source-files-route.handlers.ts readSourcePaths since 17c92a06af, the 200 GET ?paths=a,b (or ?path=) answers with only those files and the treeSha",
+  sourceTooLargeForHosted: "www source-files-route.handlers.ts readSource since 17c92a06af, the 413 a plain GET answers over 500 files or 4 MB encoded, naming ?list=1 and ?paths=",
+  sourcePathsUnknown: "www source-files-route.handlers.ts readSourcePaths since 17c92a06af, the 400 ?paths= answers for a path the tree does not hold, with the tree's treeSha",
   sourceApprovalRequired: "www source-files-route.handlers.ts writeSource with gateRefusalBody of src/services/registry/approval-policy.ts: the 403 requireCliApproval answers a PUT with no approvalId, uploadId and treeSha of the held tree beside it",
   sourceWrittenAnswer: "www source-files-route.handlers.ts writeSource, the 200 a PUT answers once its approval is spent, changes from sourceFileChanges of src/services/registry/source-replace-approval.ts",
 } as const;

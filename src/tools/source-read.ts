@@ -79,7 +79,7 @@ export async function handler(args: SourceReadArgs): Promise<string> {
     });
   }
 
-  const read = await readTree(api);
+  const read = await readTree(api, folder ? "all" : wanted.length ? (wanted as string[]) : "listing");
   if (!read.ok) return readFailure(api, SOURCE_READ_COMMAND, read, { project }, base);
 
   const tree = read.json;
@@ -104,7 +104,7 @@ export async function handler(args: SourceReadArgs): Promise<string> {
       ok: true,
       command: SOURCE_READ_COMMAND,
       status: "listed",
-      value: { project, ...root, treeSha: tree.treeSha, totalFiles: tree.files.length, files: tree.files.map((file) => ({ path: file.path, size: file.size ?? null, sha256: sha256Of(bytesOf(file)) })) },
+      value: { project, ...root, treeSha: tree.treeSha, totalFiles: tree.files.length, files: tree.files.map((file) => ({ path: file.path, size: file.size ?? null, sha256: file.sha256 || sha256Of(bytesOf(file)) })) },
       hint: `Call again with paths to read file contents, or with to to pull the tree into a folder; pass value.treeSha as baseTreeSha to ${SOURCE_WRITE_COMMAND}.`,
     });
   }
