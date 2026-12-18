@@ -129,3 +129,13 @@ export function launchFlagArgs(args: LaunchFlagArgs, browser: string): string[] 
 
   return cli;
 }
+
+export function withBrowserFlag(
+  flag: string,
+  env: Record<string, string>,
+  base: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env,
+): Record<string, string> {
+  const flags = (env.EXTENSION_BROWSER_FLAGS ?? base.EXTENSION_BROWSER_FLAGS ?? "").split(/\s+/).filter(Boolean);
+
+  return { ...env, EXTENSION_BROWSER_FLAGS: (flags.includes(flag) ? flags : [...flags, flag]).join(" ") };
+}

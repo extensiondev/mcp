@@ -2992,6 +2992,12 @@
           "type": "boolean",
           "required": false,
           "description": "false shows a window; omitted, the env decides."
+        },
+        {
+          "name": "grantPermissions",
+          "type": "array of \"microphone\" | \"camera\" | \"notifications\" | \"geolocation\" | \"clipboard\"",
+          "required": false,
+          "description": "Allowed for the extension before launch (Chromium)."
         }
       ]
     },

@@ -49,9 +49,12 @@ import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-c
  * first call of a take is not spent on E_SESSION_NOT_FOUND. Ledger 2076
  * raised it to 99,450 on 2026-12-18 for extension_source_read and
  * extension_source_write on the local server, so a project's stored source
- * is pulled and pushed here when the hosted connector is not reachable. */
+ * is pulled and pushed here when the hosted connector is not reachable.
+ * Ledger 2080 raised it to 99,650 the same day for grantPermissions on
+ * extension_start, the only way a local session answers a microphone or
+ * camera prompt for the extension before it shows. */
 const PER_TOOL = 6_000;
-const WHOLE_LIST = 99_450;
+const WHOLE_LIST = 99_650;
 
 type Listed = Awaited<ReturnType<EraConnection["client"]["listTools"]>>["tools"][number];
 
