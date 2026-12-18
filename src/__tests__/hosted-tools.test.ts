@@ -2021,7 +2021,7 @@ describe("1175 and 2076: the stored source tools reach /mcp through the tools en
     expect(seen.filter((hit) => hit.method !== "GET")).toEqual([]);
   });
 
-  function stubPagedDoor(files: Array<{ path: string; content: string; encoding?: "utf8" | "base64" }>, options: { limits?: Record<string, number>; pageSha?: (page: number) => string } = {}) {
+  function stubPagedDoor(files: Array<{ path: string; content: string; encoding?: "utf8" | "base64" }>, options: { limits?: Record<string, number>; pageSha?: (page: number) => string; wireFiles?: number } = {}) {
     const seen = stubSourceDoor(files);
     const stubbed = globalThis.fetch;
     const pages: string[][] = [];
@@ -2043,6 +2043,8 @@ describe("1175 and 2076: the stored source tools reach /mcp through the tools en
       if (!asked.length) return json(sourceTooLargeForHosted("bytes"), 413);
 
       pages.push(asked);
+
+      if (options.wireFiles && asked.length > options.wireFiles) return json({ code: "SOURCE_BATCH_TOO_LARGE", message: "Too large escaped.", encodedBytes: 1, wireBytes: 2, treeSha: STORED_SHA }, 413);
 
       const treeSha = options.pageSha?.(pages.length) ?? STORED_SHA;
       const picked = files.filter((file) => asked.includes(file.path));
@@ -2136,6 +2138,23 @@ describe("1175 and 2076: the stored source tools reach /mcp through the tools en
 
     expect(refusedRead).toMatchObject({ ok: false, status: "source-too-large", value: { paths: ["popup.js"] }, error: { platformCode: "SOURCE_FILE_TOO_LARGE_FOR_HOSTED" } });
     expect(oversized.pages).toEqual([]);
+  });
+
+  it("2078: splits a batch www refuses for its escaped size until every file reads, and never splits a single file", async () => {
+    const split = stubPagedDoor(PAGED_FILES, { wireFiles: 1 });
+    const to = path.join(tmp, "split-pull");
+    const pulled = bodyOf(await signedIn()({ name: "extension_source_read", arguments: { project: "acme/web", to } }));
+
+    expect(pulled).toMatchObject({ ok: true, status: "pulled", value: { treeSha: STORED_SHA, files: 5 } });
+    expect(fs.readFileSync(path.join(to, "popup.js"), "utf8")).toBe("old();".repeat(8));
+    expect(split.pages.filter((page) => page.length === 1).map((page) => page[0]).sort()).toEqual(PAGED_FILES.map((file) => file.path).sort());
+    expect(split.pages.some((page) => page.length > 1)).toBe(true);
+
+    const stuck = stubPagedDoor(PAGED_FILES, { wireFiles: -1 });
+    const refused = bodyOf(await signedIn()({ name: "extension_source_read", arguments: { project: "acme/web", paths: ["popup.js"] } }));
+
+    expect(refused).toMatchObject({ ok: false, error: { platformCode: "SOURCE_BATCH_TOO_LARGE" } });
+    expect(stuck.pages).toEqual([["popup.js"]]);
   });
 
   it("1178: answers on the hosted server with the group off that stored source is not open there yet, and names the local server", async () => {

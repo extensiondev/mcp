@@ -241,8 +241,15 @@ async function readPagedTree(api: ProjectApi, want: TreeWant): Promise<ProjectAp
     const read = new Map<string, StoredFile>();
     let moved = false;
 
-    for (const page of pagesOf(wanted, maxBytes, maxFiles)) {
+    const pages = pagesOf(wanted, maxBytes, maxFiles).reverse();
+
+    for (let page = pages.pop(); page; page = pages.pop()) {
       const answer = await projectApiGet<Row>(api, "source-files", pageQuery(page));
+
+      if (!answer.ok && answer.code === "SOURCE_BATCH_TOO_LARGE" && page.length > 1) {
+        pages.push(page.slice(page.length >> 1), page.slice(0, page.length >> 1));
+        continue;
+      }
 
       if (!answer.ok) {
         const answeredSha = isRow(answer.body) ? text(answer.body.treeSha) || null : null;
