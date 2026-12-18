@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { parseJsonObject } from "./json-object";
 import { findSessionInfo } from "./process-manager";
 import { gatedToolPointer } from "./tool-policy";
 import {
@@ -361,5 +362,148 @@ export function startProfileAnswer(facts: {
   return {
     fact: { path: where, kept: false },
     line: `Browser profile ${where} is thrown away at extension_stop, so ${DATA_WORDS} do not reach the next start. ${why}`,
+  };
+}
+
+export const GRANTABLE_PERMISSIONS = {
+  microphone: "media_stream_mic",
+  camera: "media_stream_camera",
+  notifications: "notifications",
+  geolocation: "geolocation",
+  clipboard: "clipboard",
+} as const;
+
+export type GrantablePermission = keyof typeof GRANTABLE_PERMISSIONS;
+
+export const GRANT_PERMISSIONS_SCHEMA = {
+  grantPermissions: {
+    type: "array",
+    items: { type: "string", enum: Object.keys(GRANTABLE_PERMISSIONS) },
+    description: "Allowed for the extension before launch (Chromium).",
+  },
+} as const;
+
+const ALLOW_SETTING = 1;
+const WINDOWS_EPOCH_OFFSET_MS = 11644473600000;
+
+export const MEDIA_FAKE_UI_FLAG = "--use-fake-ui-for-media-stream";
+
+const FLAG_GRANTS: ReadonlySet<GrantablePermission> = new Set(["microphone", "camera"]);
+
+export type GrantVia = "profile" | "flag";
+
+export interface GrantPlan {
+  profile: GrantablePermission[];
+  flag: GrantablePermission[];
+  unflagged: GrantablePermission[];
+}
+
+export function isGrantable(name: unknown): name is GrantablePermission {
+  return typeof name === "string" && Object.prototype.hasOwnProperty.call(GRANTABLE_PERMISSIONS, name);
+}
+
+function preferencesFile(profilePath: string): string {
+  return path.join(profilePath, "Default", "Preferences");
+}
+
+export function grantPlan(profilePath: string, asked: unknown[]): GrantPlan {
+  const wanted = [...new Set(asked.filter(isGrantable))];
+
+  if (fs.existsSync(preferencesFile(profilePath))) return { profile: wanted, flag: [], unflagged: [] };
+
+  return { profile: [], flag: wanted.filter((name) => FLAG_GRANTS.has(name)), unflagged: wanted.filter((name) => !FLAG_GRANTS.has(name)) };
+}
+
+export function grantRefusal(facts: {
+  asked: unknown[];
+  browser: string;
+  chromium: boolean;
+  noBrowser: boolean;
+  source: ProfileSource;
+  profilePath: string | null;
+}): string | null {
+  const unknown = facts.asked.filter((name) => !isGrantable(name));
+  if (unknown.length) return `grantPermissions takes ${Object.keys(GRANTABLE_PERMISSIONS).join(", ")}; ${unknown.map(String).join(", ")} ${unknown.length === 1 ? "is" : "are"} not.`;
+  if (!facts.chromium) return `grantPermissions writes Chromium's content settings, which ${facts.browser} does not read, so it applies to chrome, edge and chromium only.`;
+  if (facts.noBrowser) return "grantPermissions needs a browser, and noBrowser launches none.";
+  if (facts.source === "real") return "grantPermissions writes only into a profile this server owns, never your real browser profile.";
+  if (!facts.profilePath) return `With allowControl or allowEval and no profile, the engine names a fresh profile folder only at launch, so pass profile: "<folder>" to grant permissions in it.`;
+
+  const { unflagged } = grantPlan(facts.profilePath, facts.asked);
+  if (unflagged.length) return `Profile ${facts.profilePath} has no Preferences yet and no browser flag grants ${unflagged.join(", ")}, so start once without grantPermissions so the profile exists, then start again with it.`;
+
+  return null;
+}
+
+function childObject(parent: Record<string, unknown>, key: string): Record<string, unknown> {
+  const current = parent[key];
+  const child = current && typeof current === "object" && !Array.isArray(current) ? (current as Record<string, unknown>) : {};
+  parent[key] = child;
+
+  return child;
+}
+
+export function grantProfilePermissions(
+  profilePath: string,
+  extensionIds: string[],
+  permissions: GrantablePermission[],
+  now = Date.now(),
+): string | null {
+  const file = preferencesFile(profilePath);
+  let text: string;
+
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch (err) {
+    return `${file} could not be read (${err instanceof Error ? err.message : String(err)}), so nothing was granted.`;
+  }
+
+  const read = parseJsonObject(text);
+  if ("problem" in read) return `${file} is not readable JSON (${read.problem}), so it was left as it was and nothing was granted.`;
+
+  const preferences = read.value;
+  const exceptions = childObject(childObject(childObject(preferences, "profile"), "content_settings"), "exceptions");
+  const lastModified = String((Math.floor(now) + WINDOWS_EPOCH_OFFSET_MS) * 1000);
+
+  for (const permission of permissions) {
+    const entries = childObject(exceptions, GRANTABLE_PERMISSIONS[permission]);
+
+    for (const id of extensionIds) {
+      const pattern = `chrome-extension://${id}/,*`;
+      const held = entries[pattern] && typeof entries[pattern] === "object" ? (entries[pattern] as Record<string, unknown>) : {};
+      entries[pattern] = { ...held, last_modified: lastModified, setting: ALLOW_SETTING };
+    }
+  }
+
+  try {
+    fs.writeFileSync(file, JSON.stringify(preferences));
+  } catch (err) {
+    return `${file} could not be written (${err instanceof Error ? err.message : String(err)}), so nothing was granted.`;
+  }
+
+  return null;
+}
+
+export function grantAnswer(facts: {
+  profile: GrantablePermission[];
+  flag: GrantablePermission[];
+  extensionIds: string[];
+  profilePath: string;
+  browser: string;
+  loadedId: string | undefined;
+}): { granted: Array<{ name: GrantablePermission; via: GrantVia }>; line: string; warning: string | null } {
+  const list = facts.profile.join(", ");
+  const missed = list && facts.loadedId && !facts.extensionIds.includes(facts.loadedId) ? facts.loadedId : null;
+  const lines = [
+    list ? `Before launch, profile ${facts.profilePath} was set to allow ${list} for this extension, so those requests do not prompt in ${facts.browser}.` : "",
+    facts.flag.length ? `The profile is new, so ${facts.browser} runs with ${MEDIA_FAKE_UI_FLAG}, which accepts every ${facts.flag.join(" and ")} prompt in this session, from any page.` : "",
+  ];
+
+  return {
+    granted: [...facts.profile.map((name) => ({ name, via: "profile" as const })), ...facts.flag.map((name) => ({ name, via: "flag" as const }))],
+    line: lines.filter(Boolean).join(" "),
+    warning: missed
+      ? `grantPermissions allowed ${list} for ${facts.extensionIds.join(", ")}, but ${facts.browser} loaded the extension as ${missed}, so those requests still prompt; call extension_start again with replace: true, which grants them for ${missed}.`
+      : null,
   };
 }

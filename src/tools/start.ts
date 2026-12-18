@@ -19,7 +19,13 @@ import { pollBootVerdict,
 import { engineLaunchNotes } from "../lib/legacy-stdout";
 import { isDeadContractCode, stopFailedBoot } from "../lib/boot-failed-stop";
 import {
+  GRANT_PERMISSIONS_SCHEMA,
   clearStaleWorkerCache,
+  grantAnswer,
+  MEDIA_FAKE_UI_FLAG,
+  grantPlan,
+  grantProfilePermissions,
+  grantRefusal,
   profileCarryoverBeforeLaunch,
   profileControlledCopy,
   profileDisableReasons,
@@ -36,7 +42,7 @@ import { buildIsolatedRun, isolatedEngineRefusal, isolatedSentence, openIsolated
 import { productionLaunchEvidence, readFreshContract, readLoadOverDebugPort } from "../lib/production-launch";
 import { exitSettled } from "../lib/exit-settled";
 import { awaitStartLanding, engineExitAfterBoot, startAnswer } from "../lib/start-answer";
-import { controlledIdentity, resolveLoadedId, sessionIdentityWarnings, settledIdentity } from "../lib/controlled-identity";
+import { controlledIdentity, grantExtensionIds, resolveLoadedId, sessionIdentityWarnings, settledIdentity } from "../lib/controlled-identity";
 import { spawnExtensionCli, spawnFailedEnvelope, type SpawnedCli } from "../lib/exec";
 import { sessionInstallGate } from "../lib/project-install";
 import { DEV_ENGINE_FLOOR, engineUpgradeCommand, readProjectEngine, runEngineTooOld } from "../lib/project-engine-check";
@@ -53,6 +59,7 @@ import {
   LAUNCH_FLAG_SCHEMA,
   headlessLaunch,
   launchFlagArgs,
+  withBrowserFlag,
   type LaunchFlagArgs,
 } from "../lib/launch-flags";
 import { mediaPermissionFor } from "../lib/media-permission";
@@ -129,6 +136,7 @@ export const schema = {
       },
       ...IDLE_MINUTES_SCHEMA,
       ...LAUNCH_FLAG_SCHEMA,
+      ...GRANT_PERMISSIONS_SCHEMA,
     },
     required: ["projectPath"],
   },
@@ -149,6 +157,7 @@ export async function handler(
     wait?: boolean;
     isolated?: boolean;
     idleMinutes?: number;
+    grantPermissions?: string[];
   } & LaunchFlagArgs,
 ): Promise<string> {
   const browser = args.browser ?? "chrome";
@@ -237,6 +246,22 @@ export async function handler(
   const keepsDefault = carryover.source === "default" && !allowControl && !args.noBrowser && isChromiumFamily(browser);
   const isolatedRun = readIsolatedMarker(args.projectPath) !== null;
   const keptProfile = !isolatedRun && (carryover.kept || keepsDefault);
+  const asked = Array.isArray(args.grantPermissions) ? args.grantPermissions : [];
+  const grantProfile = carryover.source === "default" && !keepsDefault ? null : carryover.profilePath;
+  const refusedGrant = asked.length
+    ? grantRefusal({ asked, browser, chromium: isChromiumFamily(browser), noBrowser: Boolean(args.noBrowser), source: carryover.source, profilePath: grantProfile })
+    : null;
+
+  if (refusedGrant) {
+    return envelope({
+      ok: false,
+      command: schema.name,
+      status: "bad-request",
+      error: { code: "E_BAD_REQUEST", message: `${refusedGrant} Nothing was launched.` },
+      hint: "Change the call as the message says, or drop grantPermissions.",
+    });
+  }
+
   const heldCopy = allowControl && keptProfile && carryover.profilePath ? profileControlledCopy(carryover.profilePath) : null;
 
   if (heldCopy && carryover.profilePath) return keptCopyRefusal(args.projectPath, browser, carryover.profilePath, heldCopy, allowEval);
@@ -281,13 +306,18 @@ export async function handler(
       ? clearStaleWorkerCache(carryover.profilePath, outputPath ?? path.join(engineProjectRoot(args.projectPath), "dist", engineBrowserName(browser)))
       : false;
 
+  const plan = asked.length && grantProfile ? grantPlan(grantProfile, asked) : null;
+  const grantIds = plan?.profile.length ? grantExtensionIds(identity, args.projectPath, browser) : [];
+  const grantProblem = plan && grantIds.length && grantProfile ? grantProfilePermissions(grantProfile, grantIds, plan.profile) : null;
+  const grantEnv = plan?.flag.length ? withBrowserFlag(MEDIA_FAKE_UI_FLAG, launchEnv) : launchEnv;
+
   const spawnedAt = Date.now();
   let spawned: SpawnedCli;
 
   try {
     spawned = spawnExtensionCli(cliArgs, {
       projectDir: args.projectPath,
-      ...(Object.keys(launchEnv).length > 0 ? { env: launchEnv } : {}),
+      ...(Object.keys(grantEnv).length > 0 ? { env: grantEnv } : {}),
     });
   } catch (err) {
     installGate.spawned(undefined, browser);
@@ -534,6 +564,9 @@ export async function handler(
   }
 
   boot.warnings.push(...engineLaunchNotes(spawned.readOutput()));
+  const grants = plan && grantProfile
+    ? grantAnswer({ profile: grantIds.length && !grantProblem ? plan.profile : [], flag: plan.flag, extensionIds: grantIds, profilePath: grantProfile, browser, loadedId: loaded.extensionId ?? launch.extensionId })
+    : null;
 
   return startAnswer({
     command: schema.name,
@@ -568,12 +601,15 @@ export async function handler(
     engineExit,
     deadStop,
     mediaPermission: mediaPermissionFor({ headless: visibility.headless, browser, noBrowser: Boolean(args.noBrowser) }),
+    grants: grants?.granted.length ? { permissions: grants.granted, line: grants.line } : null,
     profile: startProfileAnswer({ carryover, kept: keptProfile, launchedPath: launchedProfile, projectPath: args.projectPath, browser, controlled: allowControl, isolated: isolatedRun, workerCacheCleared }),
     warnings: [
       profileReused && !args.noBrowser
         ? `${reusedProfileNote(freshContract?.profilePath ?? carryover.profilePath, { allowEval })}${settled.copyId && !settled.keyId && !isGeckoFamily(browser) ? ` That carry-over does not reach this controlled copy: its id ${loaded.extensionId ?? settled.copyId} is its own, so its chrome.storage starts empty and it holds no grants from the plain build's runs.` : ""}`
         : null,
       ...sessionIdentityWarnings(settled, loaded, args.projectPath, browser),
+      grantProblem,
+      grants?.warning,
       ...boot.warnings,
       markerWarning,
       idleWarning,

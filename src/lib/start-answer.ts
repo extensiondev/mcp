@@ -72,6 +72,7 @@ export interface StartFacts {
   engineExit: EngineExit | null;
   deadStop?: FailedBootStop | null;
   mediaPermission?: MediaPermission | null;
+  grants?: { permissions: Array<{ name: string; via: string }>; line: string } | null;
   profile?: { fact: { path: string | null; kept: boolean }; line: string } | null;
 }
 
@@ -162,8 +163,17 @@ function sessionValue(facts: StartFacts): Record<string, unknown> {
   };
 }
 
-function mediaValue(facts: StartFacts): { mediaPermission?: MediaPermission } {
-  return facts.mediaPermission && !facts.noBrowser ? { mediaPermission: facts.mediaPermission } : {};
+function mediaValue(facts: StartFacts): { mediaPermission?: MediaPermission; permissionsGranted?: Array<{ name: string; via: string }> } {
+  if (facts.noBrowser) return {};
+
+  return {
+    ...(facts.mediaPermission ? { mediaPermission: facts.mediaPermission } : {}),
+    ...(facts.grants ? { permissionsGranted: facts.grants.permissions } : {}),
+  };
+}
+
+function visibilityLine(facts: StartFacts): string {
+  return facts.noBrowser ? "" : `${headlessHint(facts.headless)} ${facts.grants?.line ?? ""} ${mediaPermissionHint(facts.mediaPermission)}`.replace(/\s+/g, " ").trim();
 }
 
 function launchSeen(facts: StartFacts): string {
@@ -175,8 +185,8 @@ function launchSeen(facts: StartFacts): string {
 }
 
 function startedHint(facts: StartFacts, lead: string): string {
-  const { launch, browser, projectPath, contract, allowControl, noBrowser, headless } = facts;
-  const visibility = noBrowser ? "" : `${headlessHint(headless)} ${mediaPermissionHint(facts.mediaPermission)}`.trim();
+  const { launch, browser, projectPath, contract, allowControl } = facts;
+  const visibility = visibilityLine(facts);
   const proof = facts.noBackground && typeof launch.cdpPort === "number" ? noBackgroundProof(facts.noBackground) : productionLoadProofLine(contract, launch, allowControl, projectPath, browser);
 
   return launch.extensionLoaded === true
@@ -205,7 +215,7 @@ function landedAnswer(facts: StartFacts, frame: WaitFrame): string {
   const lead = loaded
     ? `The build landed and ${facts.browser} loaded the extension within ${elapsed} of the spawn, so no extension_wait is needed.`
     : `The build landed within ${elapsed} of the spawn; the load is not read yet.`;
-  const visibility = facts.noBrowser ? "" : `${headlessHint(facts.headless)} ${mediaPermissionHint(facts.mediaPermission)}`;
+  const visibility = visibilityLine(facts);
 
   return envelope({
     ok: true,
