@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -246,6 +247,83 @@ export function profileControlledCopy(profilePath: string): { extensionId: strin
   return null;
 }
 
+const WORKER_RECORD = "extension-dev-worker-build.json";
+const WORKER_CACHE_DIRS = ["ScriptCache", "Database"] as const;
+const SCRIPT_FILE = /\.(?:m|c)?js$/;
+
+function scriptFiles(dir: string, base = dir): string[] {
+  let entries: fs.Dirent[];
+
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
+  return entries.flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return scriptFiles(full, base);
+
+    return entry.isFile() && SCRIPT_FILE.test(entry.name) ? [path.relative(base, full)] : [];
+  });
+}
+
+export function buildScriptFingerprint(distPath: string): string | null {
+  let manifest: Buffer;
+
+  try {
+    manifest = fs.readFileSync(path.join(distPath, "manifest.json"));
+  } catch {
+    return null;
+  }
+
+  const hash = createHash("sha256").update(manifest);
+
+  for (const file of scriptFiles(distPath).sort()) {
+    hash.update(`\0${file}\0`);
+
+    try {
+      hash.update(fs.readFileSync(path.join(distPath, file)));
+    } catch {
+      hash.update("\0unreadable");
+    }
+  }
+
+  return hash.digest("hex");
+}
+
+function readWorkerRecord(profilePath: string): Record<string, string> {
+  try {
+    const record = JSON.parse(fs.readFileSync(path.join(profilePath, WORKER_RECORD), "utf8")) as unknown;
+
+    return record && typeof record === "object" && !Array.isArray(record) ? (record as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function clearStaleWorkerCache(profilePath: string, distPath: string): boolean {
+  const fingerprint = buildScriptFingerprint(distPath);
+  if (!fingerprint) return false;
+
+  const key = path.resolve(distPath);
+  const record = readWorkerRecord(profilePath);
+  const workerDir = path.join(profilePath, "Default", "Service Worker");
+  const stale = record[key] === undefined ? fs.existsSync(workerDir) : record[key] !== fingerprint;
+
+  if (stale) {
+    for (const name of WORKER_CACHE_DIRS) fs.rmSync(path.join(workerDir, name), { recursive: true, force: true });
+  }
+
+  try {
+    fs.mkdirSync(profilePath, { recursive: true });
+    fs.writeFileSync(path.join(profilePath, WORKER_RECORD), JSON.stringify({ ...record, [key]: fingerprint }));
+  } catch {
+  }
+
+  return stale;
+}
+
 const DATA_WORDS = "the extension's storage, Cache Storage and permission grants";
 
 export function startProfileAnswer(facts: {
@@ -256,7 +334,8 @@ export function startProfileAnswer(facts: {
   browser: string;
   controlled: boolean;
   isolated?: boolean;
-}): { fact: { path: string | null; kept: boolean }; line: string } {
+  workerCacheCleared?: boolean;
+}): { fact: { path: string | null; kept: boolean; workerCacheCleared?: true }; line: string } {
   const { carryover, kept, browser, controlled } = facts;
 
   if (carryover.source === "real") {
@@ -268,8 +347,8 @@ export function startProfileAnswer(facts: {
 
   if (kept) {
     return {
-      fact: { path: where, kept: true },
-      line: `Browser profile ${where} is kept after extension_stop, so ${DATA_WORDS} carry into the next start on it${carryover.source === "default" ? `; it is this project's default ${browser} profile, and deleting the folder starts clean` : ""}.`,
+      fact: { path: where, kept: true, ...(facts.workerCacheCleared ? { workerCacheCleared: true as const } : {}) },
+      line: `Browser profile ${where} is kept after extension_stop, so ${DATA_WORDS} carry into the next start on it${carryover.source === "default" ? `; it is this project's default ${browser} profile, and deleting the folder starts clean` : ""}.${facts.workerCacheCleared ? " The build's scripts changed since the last start on it, so its service worker cache was cleared and the new worker runs." : ""}`,
     };
   }
 
