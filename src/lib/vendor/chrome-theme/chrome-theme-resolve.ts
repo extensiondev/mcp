@@ -157,6 +157,18 @@ export function parseManifestColorValue(
  * at 157.0.8103.0), so 2 beside a colorful ntp_background keeps the logo at
  * eeeeee.
  */
+/* @invariant
+ * AN ALTERNATE LOGO ON A DARK THEMED NEW TAB IS WHITE. SOURCE-READ at
+ * refs/tags/157.0.8103.0 chrome/browser/themes/browser_theme_pack.cc:1729-1737:
+ * when ntp_logo_alternate is 1, no NTP image is present and the theme sets
+ * ntp_background, the pack stores COLOR_NTP_LOGO as SK_ColorWHITE when
+ * color_utils::IsDark(background) and as GetContrastingColor(background, 0.3)
+ * otherwise, and custom_theme_supplier.cc:178 hands it to the page as
+ * kColorNewTabPageLogo. The light branch stays with the page's own 0.3
+ * contrast, so only the dark branch is resolved here.
+ */
+const CHROME_NTP_ALTERNATE_LOGO_ON_DARK = "#ffffff";
+
 export function parseManifestColors(
   colors: Record<string, number[]> | undefined,
   ignoredKeys: ResolvedChromeTheme["ignoredKeys"] = [],
@@ -593,7 +605,11 @@ export function resolveChromeTheme(
     ntpSectionBorder,
     ntpLogoAlternate,
     ntpPageText: hasNtpImage ? CHROME_NTP_UNTHEMED.text : toHexColor(ntpText),
-    ntpPageLogo: hasNtpImage ? CHROME_NTP_UNTHEMED.logoLight : null,
+    ntpPageLogo: hasNtpImage
+      ? CHROME_NTP_UNTHEMED.logoLight
+      : ntpLogoAlternate === 1 && ntpBackgroundSpecified && isDarkChromium(ntpBackground)
+        ? CHROME_NTP_ALTERNATE_LOGO_ON_DARK
+        : null,
     omniboxFieldBackground: toHexColor(omniboxFieldBackground),
     omniboxFieldText: toHexColor(omniboxFieldText),
     omniboxResultsBackground: toHexColor(omniboxResultsBackground),
