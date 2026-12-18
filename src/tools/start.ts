@@ -22,9 +22,10 @@ import {
   GRANT_PERMISSIONS_SCHEMA,
   clearStaleWorkerCache,
   grantAnswer,
+  MEDIA_FAKE_UI_FLAG,
+  grantPlan,
   grantProfilePermissions,
   grantRefusal,
-  isGrantable,
   profileCarryoverBeforeLaunch,
   profileControlledCopy,
   profileDisableReasons,
@@ -58,6 +59,7 @@ import {
   LAUNCH_FLAG_SCHEMA,
   headlessLaunch,
   launchFlagArgs,
+  withBrowserFlag,
   type LaunchFlagArgs,
 } from "../lib/launch-flags";
 import { mediaPermissionFor } from "../lib/media-permission";
@@ -304,10 +306,10 @@ export async function handler(
       ? clearStaleWorkerCache(carryover.profilePath, outputPath ?? path.join(engineProjectRoot(args.projectPath), "dist", engineBrowserName(browser)))
       : false;
 
-  const granting = [...new Set(asked.filter(isGrantable))];
-  const grantIds = granting.length && grantProfile ? grantExtensionIds(identity, args.projectPath, browser) : [];
-  const grantProblem = grantIds.length && grantProfile ? grantProfilePermissions(grantProfile, grantIds, granting) : null;
-  const granted = grantIds.length && !grantProblem ? granting : [];
+  const plan = asked.length && grantProfile ? grantPlan(grantProfile, asked) : null;
+  const grantIds = plan?.profile.length ? grantExtensionIds(identity, args.projectPath, browser) : [];
+  const grantProblem = plan && grantIds.length && grantProfile ? grantProfilePermissions(grantProfile, grantIds, plan.profile) : null;
+  const grantEnv = plan?.flag.length ? withBrowserFlag(MEDIA_FAKE_UI_FLAG, launchEnv) : launchEnv;
 
   const spawnedAt = Date.now();
   let spawned: SpawnedCli;
@@ -315,7 +317,7 @@ export async function handler(
   try {
     spawned = spawnExtensionCli(cliArgs, {
       projectDir: args.projectPath,
-      ...(Object.keys(launchEnv).length > 0 ? { env: launchEnv } : {}),
+      ...(Object.keys(grantEnv).length > 0 ? { env: grantEnv } : {}),
     });
   } catch (err) {
     installGate.spawned(undefined, browser);
@@ -562,8 +564,8 @@ export async function handler(
   }
 
   boot.warnings.push(...engineLaunchNotes(spawned.readOutput()));
-  const grants = granted.length && grantProfile
-    ? grantAnswer({ permissions: granted, extensionIds: grantIds, profilePath: grantProfile, browser, loadedId: loaded.extensionId ?? launch.extensionId })
+  const grants = plan && grantProfile
+    ? grantAnswer({ profile: grantIds.length && !grantProblem ? plan.profile : [], flag: plan.flag, extensionIds: grantIds, profilePath: grantProfile, browser, loadedId: loaded.extensionId ?? launch.extensionId })
     : null;
 
   return startAnswer({
@@ -599,7 +601,7 @@ export async function handler(
     engineExit,
     deadStop,
     mediaPermission: mediaPermissionFor({ headless: visibility.headless, browser, noBrowser: Boolean(args.noBrowser) }),
-    grants: grants ? { permissions: granted, line: grants.line } : null,
+    grants: grants?.granted.length ? { permissions: grants.granted, line: grants.line } : null,
     profile: startProfileAnswer({ carryover, kept: keptProfile, launchedPath: launchedProfile, projectPath: args.projectPath, browser, controlled: allowControl, isolated: isolatedRun, workerCacheCleared }),
     warnings: [
       profileReused && !args.noBrowser

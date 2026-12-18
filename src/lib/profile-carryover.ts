@@ -386,8 +386,32 @@ export const GRANT_PERMISSIONS_SCHEMA = {
 const ALLOW_SETTING = 1;
 const WINDOWS_EPOCH_OFFSET_MS = 11644473600000;
 
+export const MEDIA_FAKE_UI_FLAG = "--use-fake-ui-for-media-stream";
+
+const FLAG_GRANTS: ReadonlySet<GrantablePermission> = new Set(["microphone", "camera"]);
+
+export type GrantVia = "profile" | "flag";
+
+export interface GrantPlan {
+  profile: GrantablePermission[];
+  flag: GrantablePermission[];
+  unflagged: GrantablePermission[];
+}
+
 export function isGrantable(name: unknown): name is GrantablePermission {
   return typeof name === "string" && Object.prototype.hasOwnProperty.call(GRANTABLE_PERMISSIONS, name);
+}
+
+function preferencesFile(profilePath: string): string {
+  return path.join(profilePath, "Default", "Preferences");
+}
+
+export function grantPlan(profilePath: string, asked: unknown[]): GrantPlan {
+  const wanted = [...new Set(asked.filter(isGrantable))];
+
+  if (fs.existsSync(preferencesFile(profilePath))) return { profile: wanted, flag: [], unflagged: [] };
+
+  return { profile: [], flag: wanted.filter((name) => FLAG_GRANTS.has(name)), unflagged: wanted.filter((name) => !FLAG_GRANTS.has(name)) };
 }
 
 export function grantRefusal(facts: {
@@ -404,6 +428,9 @@ export function grantRefusal(facts: {
   if (facts.noBrowser) return "grantPermissions needs a browser, and noBrowser launches none.";
   if (facts.source === "real") return "grantPermissions writes only into a profile this server owns, never your real browser profile.";
   if (!facts.profilePath) return `With allowControl or allowEval and no profile, the engine names a fresh profile folder only at launch, so pass profile: "<folder>" to grant permissions in it.`;
+
+  const { unflagged } = grantPlan(facts.profilePath, facts.asked);
+  if (unflagged.length) return `Profile ${facts.profilePath} has no Preferences yet and no browser flag grants ${unflagged.join(", ")}, so start once without grantPermissions so the profile exists, then start again with it.`;
 
   return null;
 }
@@ -422,16 +449,19 @@ export function grantProfilePermissions(
   permissions: GrantablePermission[],
   now = Date.now(),
 ): string | null {
-  const file = path.join(profilePath, "Default", "Preferences");
-  let preferences: Record<string, unknown> = {};
+  const file = preferencesFile(profilePath);
+  let text: string;
 
-  if (fs.existsSync(file)) {
-    const read = parseJsonObject(fs.readFileSync(file, "utf8"));
-    if ("problem" in read) return `${file} is not readable JSON (${read.problem}), so it was left as it was and nothing was granted.`;
-
-    preferences = read.value;
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch (err) {
+    return `${file} could not be read (${err instanceof Error ? err.message : String(err)}), so nothing was granted.`;
   }
 
+  const read = parseJsonObject(text);
+  if ("problem" in read) return `${file} is not readable JSON (${read.problem}), so it was left as it was and nothing was granted.`;
+
+  const preferences = read.value;
   const exceptions = childObject(childObject(childObject(preferences, "profile"), "content_settings"), "exceptions");
   const lastModified = String((Math.floor(now) + WINDOWS_EPOCH_OFFSET_MS) * 1000);
 
@@ -446,7 +476,6 @@ export function grantProfilePermissions(
   }
 
   try {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(preferences));
   } catch (err) {
     return `${file} could not be written (${err instanceof Error ? err.message : String(err)}), so nothing was granted.`;
@@ -456,17 +485,23 @@ export function grantProfilePermissions(
 }
 
 export function grantAnswer(facts: {
-  permissions: GrantablePermission[];
+  profile: GrantablePermission[];
+  flag: GrantablePermission[];
   extensionIds: string[];
   profilePath: string;
   browser: string;
   loadedId: string | undefined;
-}): { line: string; warning: string | null } {
-  const list = facts.permissions.join(", ");
-  const missed = facts.loadedId && !facts.extensionIds.includes(facts.loadedId) ? facts.loadedId : null;
+}): { granted: Array<{ name: GrantablePermission; via: GrantVia }>; line: string; warning: string | null } {
+  const list = facts.profile.join(", ");
+  const missed = list && facts.loadedId && !facts.extensionIds.includes(facts.loadedId) ? facts.loadedId : null;
+  const lines = [
+    list ? `Before launch, profile ${facts.profilePath} was set to allow ${list} for this extension, so those requests do not prompt in ${facts.browser}.` : "",
+    facts.flag.length ? `The profile is new, so ${facts.browser} runs with ${MEDIA_FAKE_UI_FLAG}, which accepts every ${facts.flag.join(" and ")} prompt in this session, from any page.` : "",
+  ];
 
   return {
-    line: `Before launch, profile ${facts.profilePath} was set to allow ${list} for this extension, so those requests do not prompt in ${facts.browser}.`,
+    granted: [...facts.profile.map((name) => ({ name, via: "profile" as const })), ...facts.flag.map((name) => ({ name, via: "flag" as const }))],
+    line: lines.filter(Boolean).join(" "),
     warning: missed
       ? `grantPermissions allowed ${list} for ${facts.extensionIds.join(", ")}, but ${facts.browser} loaded the extension as ${missed}, so those requests still prompt; call extension_start again with replace: true, which grants them for ${missed}.`
       : null,

@@ -72,7 +72,7 @@ export interface StartFacts {
   engineExit: EngineExit | null;
   deadStop?: FailedBootStop | null;
   mediaPermission?: MediaPermission | null;
-  grants?: { permissions: string[]; line: string } | null;
+  grants?: { permissions: Array<{ name: string; via: string }>; line: string } | null;
   profile?: { fact: { path: string | null; kept: boolean }; line: string } | null;
 }
 
@@ -163,7 +163,7 @@ function sessionValue(facts: StartFacts): Record<string, unknown> {
   };
 }
 
-function mediaValue(facts: StartFacts): { mediaPermission?: MediaPermission; permissionsGranted?: string[] } {
+function mediaValue(facts: StartFacts): { mediaPermission?: MediaPermission; permissionsGranted?: Array<{ name: string; via: string }> } {
   if (facts.noBrowser) return {};
 
   return {

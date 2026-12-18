@@ -15,6 +15,7 @@ import type { SpawnedCli } from "../lib/exec";
 
 const spawned: ChildProcess[] = [];
 const spawnedArgs: string[][] = [];
+const spawnedEnv: Array<Record<string, string>> = [];
 
 function fakeCli(): SpawnedCli {
   const logDir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-fake-cli-"));
@@ -44,8 +45,9 @@ vi.mock("../lib/exec", async (importOriginal) => {
 
   return {
     ...actual,
-    spawnExtensionCli: (args: string[]) => {
+    spawnExtensionCli: (args: string[], options?: { env?: Record<string, string> }) => {
       spawnedArgs.push(args);
+      spawnedEnv.push(options?.env ?? {});
 
       return fakeCli();
     },
@@ -81,6 +83,7 @@ afterEach(() => {
   }
 
   spawnedArgs.length = 0;
+  spawnedEnv.length = 0;
 
   for (const dir of tmpDirs.splice(0)) {
     try {
@@ -242,7 +245,8 @@ describe("extension_start grants browser permissions in a profile it owns", () =
     const origin = `chrome-extension://${folderId(path.join(project, "out"))}/,*`;
 
     expect(spawnedArgs).toHaveLength(1);
-    expect(answer.value.permissionsGranted).toEqual(["microphone", "camera"]);
+    expect(answer.value.permissionsGranted).toEqual([{ name: "microphone", via: "profile" }, { name: "camera", via: "profile" }]);
+    expect(spawnedEnv[0].EXTENSION_BROWSER_FLAGS ?? "").not.toContain("--use-fake-ui-for-media-stream");
     expect(written.browser).toEqual({ check_default_browser: false });
     expect(written.profile.content_settings.exceptions.media_stream_mic["https://example.com:443,*"]).toEqual({ setting: 2 });
     expect(written.profile.content_settings.exceptions.media_stream_mic[origin].setting).toBe(1);
@@ -255,6 +259,7 @@ describe("extension_start grants browser permissions in a profile it owns", () =
     ["the person's real profile", { profile: "false" }, /real browser profile/],
     ["a build with no browser", { noBrowser: true, profile: "kept" }, /noBrowser/],
     ["a controlled run whose profile the engine names at launch", { allowControl: true }, /profile: "<folder>"/],
+    ["a fresh profile, for a permission no browser flag grants", { profile: "kept", grantPermissions: ["microphone", "geolocation"] }, /start once without grantPermissions/],
   ])("refuses the grant before anything launches for %s", async (_case, extra, says) => {
     const project = tmpProject();
     unpacked(project);
@@ -267,9 +272,22 @@ describe("extension_start grants browser permissions in a profile it owns", () =
     expect(fs.existsSync(path.join(project, "kept"))).toBe(false);
   });
 
+  it("leaves a fresh profile without Preferences, so the engine still seeds it, and accepts media prompts by a browser flag", async () => {
+    const project = tmpProject();
+    unpacked(project);
+
+    const answer = JSON.parse(await start.handler({ wait: false, projectPath: project, outputPath: "out", profile: "kept", headless: true, grantPermissions: ["camera"] }));
+
+    expect(fs.existsSync(path.join(project, "kept", "Default", "Preferences"))).toBe(false);
+    expect(spawnedEnv[0].EXTENSION_BROWSER_FLAGS.split(" ")).toContain("--use-fake-ui-for-media-stream");
+    expect(answer.value.permissionsGranted).toEqual([{ name: "camera", via: "flag" }]);
+  });
+
   it("warns when the browser loaded the extension under an id other than the one granted", async () => {
     const project = tmpProject();
     unpacked(project);
+    fs.mkdirSync(path.join(project, "kept", "Default"), { recursive: true });
+    fs.writeFileSync(path.join(project, "kept", "Default", "Preferences"), "{}");
     const contract = path.join(project, "dist", "extension-js", "chrome", "ready.json");
     fs.mkdirSync(path.dirname(contract), { recursive: true });
     fs.writeFileSync(contract, JSON.stringify(readyContract("preview", "chrome", { pid: null, distPath: path.join(project, "out"), profilePath: path.join(project, "kept"), extensionId: "abcdefghijklmnopabcdefghijklmnop" })));
