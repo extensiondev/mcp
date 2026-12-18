@@ -10,10 +10,10 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { isGeckoFamily } from "./browser-family";
-import { idSourceAnswered, unpackedExtensionId } from "./extension-identity";
+import { answeredExtensionId, idSourceAnswered, unpackedExtensionId } from "./extension-identity";
 import { geckoAddonId } from "./gecko-addon";
 import { manifestKeyExtensionId } from "./manifest-key";
-import { browserArtifactsDir } from "./session-paths";
+import { browserArtifactsDir, sourceManifestPath } from "./session-paths";
 
 import type { ReadyContract } from "./types";
 
@@ -189,4 +189,12 @@ export function identityWarnings(identity: ControlledIdentity, loaded: LoadedId)
         : `startingUrl named the plain build's id ${identity.plainId} and was rewritten to ${identity.copyId}, but the contract recorded ${actual}; open the page again with that id.`
       : null,
   ];
+}
+
+export function grantExtensionIds(identity: ControlledIdentity, projectPath: string, browser: string): string[] {
+  const source = sourceManifestPath(projectPath);
+  const sourceKeyId = source ? manifestKeyExtensionId(path.dirname(source)) : null;
+  const launched = identity.copyId ? [identity.copyId] : identity.plainIds;
+
+  return [...new Set([...launched, sourceKeyId, answeredExtensionId(projectPath, browser)].filter((id): id is string => typeof id === "string" && ID_SHAPE.test(id)))];
 }

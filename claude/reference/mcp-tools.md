@@ -669,6 +669,7 @@ Run the PRODUCTION build in a browser, as users get it; no hot reload or extensi
 | `publicHost` | string | no |  | Host the browser dials, if not host. |
 | `extensions` | array of string | no |  | Extra extensions to load. |
 | `headless` | boolean | no |  | false shows a window; omitted, the env decides. |
+| `grantPermissions` | array of "microphone" \| "camera" \| "notifications" \| "geolocation" \| "clipboard" | no |  | Allowed for the extension before launch (Chromium). |
 
 ## extension_stop
 

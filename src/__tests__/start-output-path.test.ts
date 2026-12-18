@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 
 import { describe, it, expect, vi, afterEach } from "vitest";
 
@@ -217,5 +218,65 @@ describe("extension_start on a kept profile after the build changed (ledger 2077
     fs.writeFileSync(path.join(out, "sw.js"), "self.state = { fresh: true };");
     expect(await startOn()).toEqual([true, false, false]);
     expect(fs.existsSync(storage)).toBe(true);
+  });
+});
+
+describe("extension_start grants browser permissions in a profile it owns", () => {
+  const folderId = (dir: string) =>
+    [...createHash("sha256").update(fs.realpathSync(dir)).digest("hex").slice(0, 32)].map((digit) => String.fromCharCode(97 + Number.parseInt(digit, 16))).join("");
+
+  const unpacked = (project: string) => {
+    fs.mkdirSync(path.join(project, "out"), { recursive: true });
+    fs.writeFileSync(path.join(project, "out", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Z", version: "1" }));
+  };
+
+  it("allows the asked permissions for the loaded extension's origin in the kept profile before launch, keeping the profile's other preferences", async () => {
+    const project = tmpProject();
+    unpacked(project);
+    const preferences = path.join(project, "kept", "Default", "Preferences");
+    fs.mkdirSync(path.dirname(preferences), { recursive: true });
+    fs.writeFileSync(preferences, JSON.stringify({ browser: { check_default_browser: false }, profile: { content_settings: { exceptions: { media_stream_mic: { "https://example.com:443,*": { setting: 2 } } } } } }));
+
+    const answer = JSON.parse(await start.handler({ wait: false, projectPath: project, outputPath: "out", profile: "kept", headless: true, grantPermissions: ["microphone", "camera"] }));
+    const written = JSON.parse(fs.readFileSync(preferences, "utf8"));
+    const origin = `chrome-extension://${folderId(path.join(project, "out"))}/,*`;
+
+    expect(spawnedArgs).toHaveLength(1);
+    expect(answer.value.permissionsGranted).toEqual(["microphone", "camera"]);
+    expect(written.browser).toEqual({ check_default_browser: false });
+    expect(written.profile.content_settings.exceptions.media_stream_mic["https://example.com:443,*"]).toEqual({ setting: 2 });
+    expect(written.profile.content_settings.exceptions.media_stream_mic[origin].setting).toBe(1);
+    expect(written.profile.content_settings.exceptions.media_stream_camera[origin].setting).toBe(1);
+    expect(written.profile.content_settings.exceptions.media_stream_mic[origin].last_modified).toMatch(/^\d{17}$/);
+  });
+
+  it.each([
+    ["firefox, which keeps site permissions outside Chromium's content settings", { browser: "firefox", profile: "kept" }, /Chromium/],
+    ["the person's real profile", { profile: "false" }, /real browser profile/],
+    ["a build with no browser", { noBrowser: true, profile: "kept" }, /noBrowser/],
+    ["a controlled run whose profile the engine names at launch", { allowControl: true }, /profile: "<folder>"/],
+  ])("refuses the grant before anything launches for %s", async (_case, extra, says) => {
+    const project = tmpProject();
+    unpacked(project);
+
+    const refused = JSON.parse(await start.handler({ wait: false, projectPath: project, outputPath: "out", headless: true, grantPermissions: ["microphone"], ...extra }));
+
+    expect(spawnedArgs).toEqual([]);
+    expect([refused.ok, refused.error.code]).toEqual([false, "E_BAD_REQUEST"]);
+    expect(refused.error.message).toMatch(says);
+    expect(fs.existsSync(path.join(project, "kept"))).toBe(false);
+  });
+
+  it("warns when the browser loaded the extension under an id other than the one granted", async () => {
+    const project = tmpProject();
+    unpacked(project);
+    const contract = path.join(project, "dist", "extension-js", "chrome", "ready.json");
+    fs.mkdirSync(path.dirname(contract), { recursive: true });
+    fs.writeFileSync(contract, JSON.stringify(readyContract("preview", "chrome", { pid: null, distPath: path.join(project, "out"), profilePath: path.join(project, "kept"), extensionId: "abcdefghijklmnopabcdefghijklmnop" })));
+    fs.utimesSync(contract, new Date(Date.now() + 60_000), new Date(Date.now() + 60_000));
+
+    const answer = JSON.parse(await start.handler({ wait: false, projectPath: project, outputPath: "out", profile: "kept", headless: true, grantPermissions: ["notifications"] }));
+
+    expect(answer.warnings.join(" ")).toContain("loaded the extension as abcdefghijklmnopabcdefghijklmnop");
   });
 });
