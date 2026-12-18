@@ -225,8 +225,10 @@ describe("extension_start on a kept profile after the build changed (ledger 2077
 });
 
 describe("extension_start grants browser permissions in a profile it owns", () => {
+  const chromiumPathBytes = (real: string) =>
+    process.platform === "win32" ? Buffer.from(real.replace(/^[a-z]:/, (drive) => drive.toUpperCase()), "utf16le") : Buffer.from(real, "utf8");
   const folderId = (dir: string) =>
-    [...createHash("sha256").update(fs.realpathSync(dir)).digest("hex").slice(0, 32)].map((digit) => String.fromCharCode(97 + Number.parseInt(digit, 16))).join("");
+    [...createHash("sha256").update(chromiumPathBytes(fs.realpathSync(dir))).digest("hex").slice(0, 32)].map((digit) => String.fromCharCode(97 + Number.parseInt(digit, 16))).join("");
 
   const unpacked = (project: string) => {
     fs.mkdirSync(path.join(project, "out"), { recursive: true });
