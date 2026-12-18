@@ -125,6 +125,7 @@ export const PATH_ARGUMENTS = new Set([
   "chromiumBinary",
   "distPath",
   "extensions",
+  "from",
   "geckoBinary",
   "manifestPath",
   "outDir",
@@ -174,11 +175,7 @@ function otherHomeIssues(schema: ObjectSchema, args: Record<string, unknown>): I
 
   eachPath(args, schema, "", (at, text) => {
     if (OTHER_HOME.test(text)) {
-      issues.push({
-        path: at,
-        message: `${JSON.stringify(text)} starts with another account's home folder, which this server does not look up`,
-        fix: `Pass ${at} as an absolute path (./${text} for a folder named that way).`,
-      });
+      issues.push({ path: at, message: `${JSON.stringify(text)} starts with another account's home folder, which this server does not look up`, fix: `Pass ${at} as an absolute path (./${text} for a folder named that way).` });
     }
 
     return text;

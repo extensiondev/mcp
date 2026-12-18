@@ -55,8 +55,8 @@ afterEach(() => {
 });
 
 describe("the tool policy table", () => {
-  it("has exactly one row per registered tool, besides the hosted rows no local server registers", () => {
-    expect(Object.keys(TOOL_POLICY).filter((name) => TOOL_POLICY[name]!.group !== "hosted").sort()).toEqual(registered);
+  it("has exactly one row per registered tool", () => {
+    expect(Object.keys(TOOL_POLICY).sort()).toEqual(registered);
   });
 
   it("never marks a read-only tool destructive", () => {
@@ -176,10 +176,10 @@ describe("resolveServerOptions", () => {
 describe("the default start lists the local and platform groups and leaves extras off", () => {
   const MOVED = { extension_try: "platform", extension_theme_verify: "extras", extension_network: "extras" } as const;
 
-  it("lists exactly 40 tools on a bare start, extension_try among them and neither extras tool (ledgers 1106, 1108 and 1733)", async () => {
+  it("lists exactly 42 tools on a bare start, extension_try among them and neither extras tool (ledgers 1106, 1108, 1733 and 2076)", async () => {
     const listed = (await (await connected()).listTools()).tools.map((t) => t.name);
 
-    expect(listed).toHaveLength(40);
+    expect(listed).toHaveLength(42);
     expect(listed).toContain("extension_try");
     expect(listed).not.toContain("extension_theme_verify");
     expect(listed).not.toContain("extension_network");
@@ -208,20 +208,20 @@ describe("the default start lists the local and platform groups and leaves extra
     const groups = Object.values(TOOL_POLICY).filter((policy) => !policy.aliasOf).map((policy) => policy.group);
 
     expect(groups.filter((group) => group === "local")).toHaveLength(20);
-    expect(groups.filter((group) => group === "platform")).toHaveLength(20);
+    expect(groups.filter((group) => group === "platform")).toHaveLength(22);
     expect(groups.filter((group) => group === "extras")).toHaveLength(11);
   });
 
-  it("lists 40 with the platform group and all 51 once extras is named", async () => {
+  it("lists 42 with the platform group and all 53 once extras is named", async () => {
     const platform = (await (await connected({ features: ["local", "platform"], noShip: false })).listTools()).tools.map((t) => t.name);
     const everything = (await (await connected({ features: ["local", "platform", "extras"], noShip: false })).listTools()).tools.map((t) => t.name);
 
-    expect(platform).toHaveLength(40);
+    expect(platform).toHaveLength(42);
     expect(platform).toContain("extension_try");
     expect(platform).not.toContain("extension_network");
     expect(platform).not.toContain("extension_theme_verify");
     expect(everything.sort()).toEqual(registered.filter((name) => !TOOL_POLICY[name]!.aliasOf));
-    expect(everything).toHaveLength(51);
+    expect(everything).toHaveLength(53);
   });
 
   it("runs a local web preview on the default start and keeps its upload behind the platform group", () => {
@@ -281,14 +281,13 @@ describe("the default start lists the local and platform groups and leaves extra
   });
 });
 
-describe("1175: the stored source tools are hosted only", () => {
+describe("1175 and 2076: the stored source tools", () => {
   const SOURCE = ["extension_source_read", "extension_source_write"];
 
-  it("keeps a policy row for each, in the hosted group no local start can name, and registers neither", () => {
-    expect(SOURCE.map((name) => TOOL_POLICY[name]?.group)).toEqual(["hosted", "hosted"]);
+  it("registers each in the platform group, and no start names a hosted group", () => {
+    expect(SOURCE.map((name) => TOOL_POLICY[name]?.group)).toEqual(["platform", "platform"]);
     expect(FEATURE_GROUPS).not.toContain("hosted");
-    expect(DEFAULT_SERVER_OPTIONS.features).not.toContain("hosted");
-    for (const name of SOURCE) expect(registered, name).not.toContain(name);
+    for (const name of SOURCE) expect(registered, name).toContain(name);
 
     const named = resolveServerOptions(["--features=local,platform,hosted"], {});
 
@@ -308,34 +307,22 @@ describe("1175: the stored source tools are hosted only", () => {
     expect(runsOnPlatform("extension_source_write")).toBe(true);
   });
 
-  it("never lists them locally, under any group, and answers a local call as hosted only before anything runs", async () => {
-    for (const options of [undefined, { features: [...FEATURE_GROUPS], noShip: false }]) {
-      const client = await connected(options);
-      const listed = (await client.listTools()).tools.map((tool) => tool.name);
+  it("lists them on a bare start, and a local-only start refuses them before anything runs", async () => {
+    const bare = (await (await connected()).listTools()).tools.map((tool) => tool.name);
+    const client = await connected({ features: ["local"], noShip: false });
+    const local = (await client.listTools()).tools.map((tool) => tool.name);
 
-      expect(listed).toHaveLength(options ? 51 : 40);
+    for (const name of SOURCE) {
+      expect(bare, name).toContain(name);
+      expect(local, name).not.toContain(name);
 
-      for (const name of SOURCE) {
-        expect(listed, name).not.toContain(name);
+      const out = await call(client, name, { project: "acme/app" });
 
-        const out = await call(client, name, { project: "acme/app" });
-
-        expect(out.isError, name).toBe(true);
-        expect(out.body, name).toMatchObject({ ok: false, command: name, status: "hosted-only", error: { code: "E_TOOL_DISABLED" }, value: { hosted: true } });
-      }
+      expect(out.isError, name).toBe(true);
+      expect(out.body, name).toMatchObject({ ok: false, command: name, status: "tool-disabled", error: { code: "E_TOOL_DISABLED" }, value: { group: "platform" } });
     }
 
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
-  });
-
-  it("lists them on a server whose options name the hosted group", () => {
-    const hosted = { features: ["platform", "hosted"], noShip: true } as ServerOptions;
-
-    for (const name of SOURCE) {
-      expect(isToolListed(name, hosted), name).toBe(true);
-      expect(isToolListed(name, { features: [...FEATURE_GROUPS], noShip: false }), name).toBe(false);
-      expect(disabledToolEnvelope(name, { project: "acme/app" }, hosted), name).toBeNull();
-    }
   });
 });
 

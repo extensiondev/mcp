@@ -76,6 +76,8 @@ const CEILINGS: Record<string, number> = {
   extension_shares: 310,
   extension_shares_manage: 290,
   extension_shares_read: 190,
+  extension_source_read: 290,
+  extension_source_write: 350,
   extension_start: 400,
   extension_stop: 310,
   extension_storage: 360,

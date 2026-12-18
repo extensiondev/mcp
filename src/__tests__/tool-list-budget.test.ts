@@ -46,9 +46,12 @@ import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-c
  * the 40,000 character answer cap. Ledger 1965 raised it to 96,450 on
  * 2026-12-12 for the clause every live-session tool now carries, which says
  * a running session is needed and that extension_dev starts one, so the
- * first call of a take is not spent on E_SESSION_NOT_FOUND. */
+ * first call of a take is not spent on E_SESSION_NOT_FOUND. Ledger 2076
+ * raised it to 99,450 on 2026-12-18 for extension_source_read and
+ * extension_source_write on the local server, so a project's stored source
+ * is pulled and pushed here when the hosted connector is not reachable. */
 const PER_TOOL = 6_000;
-const WHOLE_LIST = 96_450;
+const WHOLE_LIST = 99_450;
 
 type Listed = Awaited<ReturnType<EraConnection["client"]["listTools"]>>["tools"][number];
 

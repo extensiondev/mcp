@@ -34,6 +34,7 @@ import { createToolDispatcher } from "../lib/tool-dispatch";
 import { tools } from "../index";
 import { HOSTED_FEATURE_GROUP, HOSTED_ONLY_TOOL_NAMES, hostedOnlyTools } from "../tool-exports";
 import { solidPng } from "./fixtures/png";
+import { sourceApprovalRequired, sourceWrittenAnswer, storedSourceAnswer } from "./fixtures/platform-answers";
 import { APPROVAL, PROJECT, WWW, stubPlatformFetch } from "./hosted-platform-fetch";
 
 import { version as packageVersion } from "../../package.json";
@@ -1885,7 +1886,7 @@ describe("the forwarder's smaller promises", () => {
   });
 });
 
-describe("1175: the stored source tools reach /mcp through the tools entry and never through the forwarder", () => {
+describe("1175 and 2076: the stored source tools reach /mcp through the tools entry, and the local server runs them against www, never through the forwarder", () => {
   let built: typeof ToolExports;
 
   beforeAll(async () => {
@@ -1903,24 +1904,127 @@ describe("1175: the stored source tools reach /mcp through the tools entry and n
     expect(Object.keys(FORWARDED_TOOLS).filter((name) => HOSTED_ONLY_TOOL_NAMES.includes(name as never))).toEqual([]);
   });
 
-  it("answers a signed-in local call hosted only and sends the lane nothing", async () => {
-    const { seen } = stubLane([]);
-    const dispatch = createToolDispatcher({ tools, options: { features: ["local", "platform", "extras"], noShip: false }, openApprovals: false });
+  const STORED_SHA = "5e1f0c0ffee0000000000000000000000000a11c";
+  const PNG = solidPng(2, 2);
+
+  function stubSourceDoor(files: Array<{ path: string; content: string; encoding?: "utf8" | "base64" }>) {
+    const seen: Array<{ method: string; path: string; host: string; authorization: string; body: any }> = [];
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+    vi.stubGlobal("fetch", async (input: unknown, init?: RequestInit) => {
+      const url = new URL(String(input instanceof Request ? input.url : input));
+      const method = String(init?.method ?? "GET").toUpperCase();
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
+
+      seen.push({ method, path: url.pathname, host: url.host, authorization: new Headers(init?.headers).get("authorization") ?? "", body });
+
+      if (url.host !== "www.extension.dev") throw new Error(`the source tools never reach ${url.host}`);
+      if (url.pathname === "/api/cli/whoami") return json({ login: "acme/web", live: true, projectId: "prj_hosted1", workspaceSlug: "acme", projectSlug: "web" });
+      if (url.pathname === "/api/cli/approvals" && method === "POST") return json({ ...APPROVAL, status: "pending", expiresAt: "2099-01-01T00:00:00.000Z" });
+      if (url.pathname !== "/api/projects/prj_hosted1/source-files") throw new Error(`unexpected ${method} ${url.pathname}`);
+      if (method === "GET") return json(storedSourceAnswer(files));
+      if (!body?.approvalId) return json(sourceApprovalRequired("c0de0000000000000000000000000000000000aa"), 403);
+      if (body.approvalId === "apr_wait") return json({ code: "APPROVAL_PENDING", message: "This approval has not been granted yet." }, 403);
+
+      return json(sourceWrittenAnswer({ added: ["images/icon.png"], changed: ["popup.js"], removed: ["old.js"] }));
+    });
+
+    return seen;
+  }
+
+  const signedIn = () => {
     writeCredentials({ version: 1, token: "device-login", workspaceSlug: "acme", projectSlug: "web", expiresAt: Math.floor(Date.now() / 1000) + 3600, api: WWW, provider: "extensiondev" });
 
-    for (const name of HOSTED_ONLY_TOOL_NAMES) {
-      const frame = await dispatch({ name, arguments: { project: "acme/web", files: [{ path: "a.js", content: "x" }] } });
+    return createToolDispatcher({ tools, options: { features: ["local", "platform"], noShip: false }, openApprovals: false });
+  };
 
-      expect(frame.isError, name).toBe(true);
-      expect(JSON.parse(frame.content[0]?.text ?? "{}"), name).toMatchObject({ status: "hosted-only", error: { code: "E_TOOL_DISABLED" } });
-    }
+  const bodyOf = (frame: { content: Array<{ text: string }> }) => JSON.parse(frame.content[0]?.text ?? "{}");
 
-    expect(seen).toEqual([]);
+  it("2076: pulls the stored tree into a new folder with the stored login, asks www and never the lane, and never writes into a folder that holds files", async () => {
+    const seen = stubSourceDoor([{ path: "manifest.json", content: '{"name":"web"}' }, { path: "images/icon.png", content: PNG.toString("base64"), encoding: "base64" }]);
+    const dispatch = signedIn();
+    const to = path.join(tmp, "pulled");
+
+    const pulled = bodyOf(await dispatch({ name: "extension_source_read", arguments: { project: "acme/web", to } }));
+
+    expect(pulled).toMatchObject({ ok: true, status: "pulled", value: { project: "acme/web", treeSha: STORED_SHA, to, files: 2 } });
+    expect(pulled.hint).toContain(`from: "${to}", baseTreeSha: "${STORED_SHA}"`);
+    expect(fs.readFileSync(path.join(to, "manifest.json"), "utf8")).toBe('{"name":"web"}');
+    expect(fs.readFileSync(path.join(to, "images", "icon.png")).equals(PNG)).toBe(true);
+    expect(seen.find((hit) => hit.path.endsWith("/source-files"))).toMatchObject({ method: "GET", authorization: "Bearer device-login" });
+
+    const asked = seen.length;
+    const again = bodyOf(await dispatch({ name: "extension_source_read", arguments: { project: "acme/web", to } }));
+
+    expect(again).toMatchObject({ ok: false, status: "bad-request", error: { code: "E_BAD_REQUEST" } });
+    expect(again.hint).toContain("extension_source_write");
+    expect(seen).toHaveLength(asked);
+    expect(seen.every((hit) => hit.host === "www.extension.dev")).toBe(true);
+  });
+
+  it("2076: sends what a folder changed for a person to approve, writes nothing while the approval waits, and writes the held tree on the call with approvalId alone", async () => {
+    const seen = stubSourceDoor([
+      { path: "manifest.json", content: '{"name":"web"}' },
+      { path: "popup.js", content: "old();" },
+      { path: "old.js", content: "gone();" },
+      { path: "package.json", content: '{"name":"web","private":true}' },
+      { path: "_extension-dev/build.json", content: "{}" },
+    ]);
+    const dispatch = signedIn();
+    const from = path.join(tmp, "folder");
+
+    fs.mkdirSync(path.join(from, "images"), { recursive: true });
+    fs.writeFileSync(path.join(from, "manifest.json"), '{"name":"web"}');
+    fs.writeFileSync(path.join(from, "popup.js"), "fresh();");
+    fs.writeFileSync(path.join(from, "images", "icon.png"), PNG);
+    fs.writeFileSync(path.join(from, ".env"), "SECRET=1");
+
+    const asked = bodyOf(await dispatch({ name: "extension_source_write", arguments: { project: "acme/web", from, baseTreeSha: STORED_SHA } }));
+    const put = seen.find((hit) => hit.method === "PUT")!;
+
+    expect(asked).toMatchObject({ ok: false, status: "approval-required", value: { approvalId: APPROVAL.approvalId, approvalUrl: APPROVAL.approvalUrl } });
+    expect(asked.hint).toContain(APPROVAL.approvalUrl);
+    expect(put.body).toEqual({
+      baseTreeSha: STORED_SHA,
+      files: [
+        { path: "_extension-dev/build.json", content: "{}", encoding: "utf8" },
+        { path: "images/icon.png", content: PNG.toString("base64"), encoding: "base64" },
+        { path: "manifest.json", content: '{"name":"web"}', encoding: "utf8" },
+        { path: "package.json", content: '{"name":"web","private":true}', encoding: "utf8" },
+        { path: "popup.js", content: "fresh();", encoding: "utf8" },
+      ],
+    });
+
+    expect(seen.find((hit) => hit.path === "/api/cli/approvals")?.body).toMatchObject({ action: "extension_project.source", scope: { build: "none", person: "acme", sourceSha: "c0de0000000000000000000000000000000000aa" } });
+
+    const waiting = bodyOf(await dispatch({ name: "extension_source_write", arguments: { project: "acme/web", approvalId: "apr_wait" } }));
+
+    expect(waiting).toMatchObject({ ok: true, status: "approval-pending", value: { approvalId: "apr_wait" } });
+
+    const written = bodyOf(await dispatch({ name: "extension_source_write", arguments: { project: "acme/web", approvalId: APPROVAL.approvalId } }));
+
+    expect(written).toMatchObject({ ok: true, status: "written", value: { project: "acme/web", added: ["images/icon.png"], changed: ["popup.js"], removed: ["old.js"], changesFrom: "platform" } });
+    expect(seen.filter((hit) => hit.method === "PUT").map((hit) => hit.body).slice(1)).toEqual([{ approvalId: "apr_wait" }, { approvalId: APPROVAL.approvalId }]);
+    expect(seen.every((hit) => hit.host === "www.extension.dev")).toBe(true);
+  });
+
+  it("2076: refuses a change on an older tree, or with no baseTreeSha, before anything is sent or approved", async () => {
+    const seen = stubSourceDoor([{ path: "popup.js", content: "old();" }]);
+    const dispatch = signedIn();
+    const files = [{ path: "popup.js", content: "fresh();" }];
+
+    const stale = bodyOf(await dispatch({ name: "extension_source_write", arguments: { project: "acme/web", files, baseTreeSha: "0".repeat(40) } }));
+    const unbased = bodyOf(await dispatch({ name: "extension_source_write", arguments: { project: "acme/web", files } }));
+
+    expect(stale).toMatchObject({ ok: false, status: "source-changed", value: { treeSha: STORED_SHA } });
+    expect(unbased).toMatchObject({ ok: false, status: "bad-request", value: { needs: "baseTreeSha" } });
+    expect(seen.filter((hit) => hit.method !== "GET")).toEqual([]);
   });
 
   it("1178: answers on the hosted server with the group off that stored source is not open there yet, and names the local server", async () => {
     const { seen } = stubLane([]);
-    const dispatch = createToolDispatcher({ tools, options: { features: ["platform"], noShip: false }, refuse: () => null, openApprovals: false });
+    const hostedTools = tools.filter((tool) => !(HOSTED_ONLY_TOOL_NAMES as readonly string[]).includes(tool.schema.name));
+    const dispatch = createToolDispatcher({ tools: hostedTools, options: { features: ["platform"], noShip: false }, refuse: () => null, openApprovals: false });
 
     for (const name of HOSTED_ONLY_TOOL_NAMES) {
       const frame = await dispatch({ name, arguments: { project: "acme/web", files: [{ path: "a.js", content: "x" }] } });

@@ -406,7 +406,7 @@ describe("1908: a leading ~ in a path argument is the home folder of the person 
   });
 
   it("names every argument a tool schema takes as a folder or file on this machine", () => {
-    const elsewhere = new Set(["browser", "files", "outputDirectory", "projectName", "rootDirectory", "sourceArchive", "url", "workspaceRoot", "zipFilename"]);
+    const elsewhere = new Set(["browser", "files", "outputDirectory", "paths", "projectName", "rootDirectory", "sourceArchive", "url", "workspaceRoot", "zipFilename"]);
     const unnamed: string[] = [];
     const seen = new Set<string>();
 

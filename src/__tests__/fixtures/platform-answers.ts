@@ -221,6 +221,43 @@ export function versionNotHigherRecord(overrides: Body = {}): Body {
   };
 }
 
+export function storedSourceAnswer(files: Array<{ path: string; content: string; encoding?: "utf8" | "base64" }>, overrides: Body = {}): Body {
+  return {
+    projectId: "prj_hosted1",
+    rootDirectory: "",
+    treeSha: "5e1f0c0ffee0000000000000000000000000a11c",
+    totalFiles: files.length,
+    limits: { maxFiles: 500, maxWriteBytes: 4194304, maxReadBytes: 4194304 },
+    files: files.map((file) => ({ path: file.path, size: Buffer.from(file.content, file.encoding === "base64" ? "base64" : "utf8").length, content: file.content, encoding: file.encoding ?? "utf8" })),
+    ...overrides,
+  };
+}
+
+export function sourceApprovalRequired(sourceSha: string, overrides: Body = {}): Body {
+  const scope = { build: "none", person: "acme", sourceSha };
+
+  return {
+    message: "Replace a project's uploaded source with a token needs a human approval of this exact act. Request one by posting the approvalRequest below as is to POST /api/cli/approvals, have a workspace member approve it at extension.dev, then repeat this request with its approvalId.",
+    code: "APPROVAL_REQUIRED",
+    approvalRequest: { action: "extension_project.source", scope, fingerprint: "fp_source" },
+    uploadId: "upl_held1",
+    treeSha: sourceSha,
+    ...overrides,
+  };
+}
+
+export function sourceWrittenAnswer(changes: { added: string[]; changed: string[]; removed: string[] }, overrides: Body = {}): Body {
+  return {
+    projectId: "prj_hosted1",
+    uploadId: "upl_held1",
+    treeSha: "a9e2c0ffee000000000000000000000000000b0b",
+    written: changes.added.length + changes.changed.length,
+    removed: changes.removed,
+    changes: { ...changes, changedDetail: [] },
+    ...overrides,
+  };
+}
+
 export const PLATFORM_WRITERS = {
   workspaceFullAtApprovalAnswer: "www src/app/api/cli/device/token/route.ts with workspaceFullRefusal of src/app/api/clone/core/project-cap.ts since 3dc41f216, the 403 a poll reads after the device page refused a full workspace",
   workspacePlanAnswer: "www src/app/api/workspaces/[workspaceSlug]/plan/plan-report.ts, the WorkspacePlanReport a project token of the workspace reads; the counts here are a full Free workspace",
@@ -235,6 +272,9 @@ export const PLATFORM_WRITERS = {
   versionNotHigherRefusal: "www src/app/api/cli/stores/submit/route.ts since 90e55c2c6d, the 409 versionNotHigherRefusal of src/services/stores/version-not-higher.ts answers before any approval is asked for or spent, when a store holds the version or a higher one",
   versionNotHigherRecord: "www src/app/api/projects/[projectId]/stores/[store]/submissions/helpers.ts mergeStoreSubmissionSources since 90e55c2c6d, a failed record whose store answer versionNotHigherOfAnswer reads as not higher carries refusal; /api/cli/stores/submissions carries the same refusal",
   approvalRecord: "www src/app/api/cli/approvals/[approvalId]/route.ts, the record a verify reads, actLine since 8ced27ba6e and no description",
+  storedSourceAnswer: "www src/app/api/projects/[projectId]/source-files/source-files-route.handlers.ts readSource, the 200 a GET answers with every file's content, utf8 or base64",
+  sourceApprovalRequired: "www source-files-route.handlers.ts writeSource with gateRefusalBody of src/services/registry/approval-policy.ts: the 403 requireCliApproval answers a PUT with no approvalId, uploadId and treeSha of the held tree beside it",
+  sourceWrittenAnswer: "www source-files-route.handlers.ts writeSource, the 200 a PUT answers once its approval is spent, changes from sourceFileChanges of src/services/registry/source-replace-approval.ts",
 } as const;
 
 export const AUDIENCE_NEWEST = { version: "1.4.0", buildNumber: 42, sha: "abc1234" };

@@ -7,7 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { NO_LOGIN_FOR_PROJECT_STATUS } from "./no-login-for-project";
-import { HOSTED_FEATURE_GROUP, TOOL_POLICY, featuresFlagFor, isToolListed, type ServerOptions } from "./tool-policy";
+import { TOOL_POLICY, featuresFlagFor, isToolListed, type ServerOptions } from "./tool-policy";
 import { fenceUntrusted } from "./untrusted-fence";
 
 import type { ToolFrame } from "./server-reload";
@@ -53,8 +53,6 @@ const unlistedTools = (options: ServerOptions): string[] => POLICY_TOOLS().filte
 function hiddenBy(name: string, options: ServerOptions): { word: string; how: string; mark: string } {
   const group = TOOL_POLICY[name]!.group;
 
-  if (group === HOSTED_FEATURE_GROUP) return { word: "hosted", how: "only the hosted MCP server lists it", mark: "only the hosted MCP server lists it" };
-
   if (!options.features.includes(group)) {
     const flag = featuresFlagFor(group, options);
 
@@ -81,7 +79,7 @@ export function withoutUnlistedWait(text: string, command: string): string {
 const LOCAL_SERVER = "npx -y @extension.dev/mcp@latest";
 
 function withLocalServerNote(text: string, options: ServerOptions, told: Set<string>): string {
-  const local = unlistedTools(options).filter((name) => TOOL_POLICY[name]!.group !== HOSTED_FEATURE_GROUP);
+  const local = unlistedTools(options);
   const named = [...new Set(text.match(toolPattern(local)) ?? [])].filter((name) => !told.has(name));
   if (named.length === 0) return text;
 

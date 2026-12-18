@@ -65,6 +65,8 @@ export const TOOL_DOCS: Record<string, ToolDocsMeta> = {
   extension_submit_check: { tier: "platform", gate: `${LOGIN}; never sends: asking for the approval of a submit, publish, cancel, rollout, release, derived sync-listing or public configure-store executes nothing, and the approved call runs through extension_submit`, samplePrompt: "Is my extension ready for the Chrome Web Store?" },
   extension_approvals_request: { tier: "platform", gate: `${LOGIN}; never runs the act: it asks a workspace owner (a member for a share revoke) to approve a submit, release, public visibility or channel, slug rename or share revoke, and the approved call runs through the act tool`, samplePrompt: "Ask the owner to approve submitting the latest build to Chrome" },
   extension_builds: { tier: "platform", gate: LOGIN, samplePrompt: "Why did the last build fail? Show me the Firefox log" },
+  extension_source_read: { tier: "platform", gate: LOGIN, samplePrompt: "Pull the source my project stores on extension.dev into a folder" },
+  extension_source_write: { tier: "platform", gate: `${LOGIN}; a workspace member approves each change`, samplePrompt: "Send the changes in this folder back to the project's stored source" },
   extension_builds_act: { tier: "platform", gate: `${LOGIN}; a public channel audience needs a workspace owner's approval; a channel is deleted in the console, never here`, samplePrompt: "Make a release build of the last commit" },
   extension_release_read: { tier: "platform", gate: LOGIN, samplePrompt: "Which build is live on each release channel?" },
   extension_approvals: { tier: "platform", gate: `${LOGIN}; revoke needs a token a workspace owner minted`, samplePrompt: "I approved that App Review submission by mistake, revoke it" },

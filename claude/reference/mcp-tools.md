@@ -2,7 +2,7 @@
 
 Generated from the schemas the server registers (`src/index.ts`); do not edit by hand. Regenerate with `pnpm docs:tools`. A test fails when this file and the schemas disagree.
 
-51 tools.
+53 tools.
 
 ## extension_analyze
 
@@ -613,6 +613,33 @@ List a project's emulator preview links and build links on extension.dev. Answer
 | `projectPath` | string | no |  | Project root. |
 | `status` | "all" \| "live" | no | `"all"` | list: all links, or live for only those still open. |
 | `limit` | number | no |  | 1 to 200 (default 100). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+
+## extension_source_read
+
+Read the source a project stores on extension.dev. Answers each file's path, size and sha256 and the treeSha; with paths, their contents; with versions, the kept trees; with to, it pulls the whole tree into a new or empty folder on this machine. extension_source_write sends changes back.
+
+| input | type | required | default | description |
+| --- | --- | --- | --- | --- |
+| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
+| `paths` | array of string | no |  | Up to 50 relative paths to read. |
+| `versions` | boolean | no |  | List the kept versions instead. |
+| `to` | string | no |  | New or empty folder to pull the tree into. |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+
+## extension_source_write
+
+Change the source a project stores on extension.dev; answers the paths changed and the new treeSha. files adds or replaces, remove deletes, or from sends what a folder on this machine changes. Needs baseTreeSha from extension_source_read. A person approves each change at the hint's link, then call again with project and approvalId. Starts no build.
+
+| input | type | required | default | description |
+| --- | --- | --- | --- | --- |
+| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
+| `files` | array of object | no |  | Files to add or replace. |
+| `remove` | array of string | no |  | Stored entries to delete. |
+| `from` | string | no |  | Folder to send in place of files and remove. |
+| `baseTreeSha` | string | no |  | treeSha the change was made on. |
+| `approvalId` | string | no |  | Once approved; alone, it writes the approved tree. |
+| `restoreVersionId` | string | no |  | A kept version to put back. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 
 ## extension_start

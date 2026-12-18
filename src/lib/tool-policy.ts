@@ -305,8 +305,8 @@ export const TOOL_POLICY: Record<string, ToolPolicy> = {
     untrusted: true,
     actsAs: { tool: "extension_submit", route: (args) => String(args.act), refuse: approvalsRequestRefused, args: requestedArgs, askingOnly: true },
   },
-  extension_source_read: { group: HOSTED_FEATURE_GROUP, annotations: TOOL_ANNOTATIONS.extension_source_read, untrusted: true },
-  extension_source_write: { group: HOSTED_FEATURE_GROUP, annotations: TOOL_ANNOTATIONS.extension_source_write, untrusted: true },
+  extension_source_read: { group: "platform", annotations: TOOL_ANNOTATIONS.extension_source_read, untrusted: true },
+  extension_source_write: { group: "platform", annotations: TOOL_ANNOTATIONS.extension_source_write, untrusted: true },
 };
 
 for (const name of ["extension_installed_read", "extension_reload", "extension_wait", "extension_analyze", "extension_storage", "extension_browsers"]) {

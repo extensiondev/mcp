@@ -1,7 +1,7 @@
 {
   "generatedFrom": "src/index.ts schemas, src/lib/tool-policy.ts, src/lib/docs-meta.ts; regenerate with pnpm docs:tools",
   "version": "12.3.3",
-  "count": 51,
+  "count": 53,
   "tools": [
     {
       "name": "extension_analyze",
@@ -2728,6 +2728,114 @@
           "type": "number",
           "required": false,
           "description": "1 to 200 (default 100)."
+        },
+        {
+          "name": "api",
+          "type": "string",
+          "required": false,
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
+        }
+      ]
+    },
+    {
+      "name": "extension_source_read",
+      "tier": "platform",
+      "group": "platform",
+      "description": "Read the source a project stores on extension.dev. Answers each file's path, size and sha256 and the treeSha; with paths, their contents; with versions, the kept trees; with to, it pulls the whole tree into a new or empty folder on this machine. extension_source_write sends changes back.",
+      "gate": "the server started with --features=local,platform, and a login",
+      "samplePrompt": "Pull the source my project stores on extension.dev into a folder",
+      "readOnly": true,
+      "destructive": false,
+      "idempotent": true,
+      "openWorld": false,
+      "untrusted": true,
+      "inputs": [
+        {
+          "name": "project",
+          "type": "string",
+          "required": false,
+          "description": "Stored '{workspace}/{project}' login, if several."
+        },
+        {
+          "name": "paths",
+          "type": "array of string",
+          "required": false,
+          "description": "Up to 50 relative paths to read."
+        },
+        {
+          "name": "versions",
+          "type": "boolean",
+          "required": false,
+          "description": "List the kept versions instead."
+        },
+        {
+          "name": "to",
+          "type": "string",
+          "required": false,
+          "description": "New or empty folder to pull the tree into."
+        },
+        {
+          "name": "api",
+          "type": "string",
+          "required": false,
+          "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
+        }
+      ]
+    },
+    {
+      "name": "extension_source_write",
+      "tier": "platform",
+      "group": "platform",
+      "description": "Change the source a project stores on extension.dev; answers the paths changed and the new treeSha. files adds or replaces, remove deletes, or from sends what a folder on this machine changes. Needs baseTreeSha from extension_source_read. A person approves each change at the hint's link, then call again with project and approvalId. Starts no build.",
+      "gate": "the server started with --features=local,platform, and a login; a workspace member approves each change",
+      "samplePrompt": "Send the changes in this folder back to the project's stored source",
+      "readOnly": false,
+      "destructive": true,
+      "idempotent": false,
+      "openWorld": true,
+      "untrusted": true,
+      "inputs": [
+        {
+          "name": "project",
+          "type": "string",
+          "required": false,
+          "description": "Stored '{workspace}/{project}' login, if several."
+        },
+        {
+          "name": "files",
+          "type": "array of object",
+          "required": false,
+          "description": "Files to add or replace."
+        },
+        {
+          "name": "remove",
+          "type": "array of string",
+          "required": false,
+          "description": "Stored entries to delete."
+        },
+        {
+          "name": "from",
+          "type": "string",
+          "required": false,
+          "description": "Folder to send in place of files and remove."
+        },
+        {
+          "name": "baseTreeSha",
+          "type": "string",
+          "required": false,
+          "description": "treeSha the change was made on."
+        },
+        {
+          "name": "approvalId",
+          "type": "string",
+          "required": false,
+          "description": "Once approved; alone, it writes the approved tree."
+        },
+        {
+          "name": "restoreVersionId",
+          "type": "string",
+          "required": false,
+          "description": "A kept version to put back."
         },
         {
           "name": "api",

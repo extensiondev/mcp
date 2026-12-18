@@ -27,6 +27,7 @@ import { reloadEndedGrantWarning } from "./active-tab-grant";
 import { hostedServerOnly, storedSourceClosed } from "./hosted-only";
 import {
   HOSTED_FEATURE_GROUP,
+  HOSTED_ONLY_TOOL_NAMES,
   TOOL_POLICY,
   disabledToolEnvelope,
   isToolListed,
@@ -332,7 +333,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
         if (answered && !("reloadError" in answered)) return answered;
       }
 
-      if (TOOL_POLICY[name]?.group === HOSTED_FEATURE_GROUP && !options.features.includes(HOSTED_FEATURE_GROUP)) return refused(setup.refuse ? storedSourceClosed(name) : hostedServerOnly(name));
+      if ((HOSTED_ONLY_TOOL_NAMES as readonly string[]).includes(name) && !options.features.includes(HOSTED_FEATURE_GROUP)) return refused(setup.refuse ? storedSourceClosed(name) : hostedServerOnly(name));
 
       return refused(
         envelope({

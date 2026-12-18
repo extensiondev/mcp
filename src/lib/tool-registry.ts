@@ -48,6 +48,8 @@ import * as auth from "../tools/auth";
 import * as browsers from "../tools/browsers";
 import * as doctor from "../tools/doctor";
 import * as docsSearch from "../tools/docs-search";
+import * as sourceRead from "../tools/source-read";
+import * as sourceWrite from "../tools/source-write";
 import { forwardable } from "./hosted-forwarder";
 import { TOOL_RENAMES, TOOL_TWINS, twinSchema } from "./tool-twins";
 
@@ -93,6 +95,8 @@ const baseTools: ToolModule[] = [
   forwardable(auth),
   forwardable(projectCreate),
   forwardable(workspaceCreate),
+  sourceRead,
+  sourceWrite,
   browsers,
   doctor,
   docsSearch,
