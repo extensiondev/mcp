@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { PURPOSE_PINNED_COMMIT } from "../lib/purpose-templates";
 import { PINNED_COMMIT } from "../lib/template-artifact-source";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -28,6 +29,27 @@ const DECLARED_SOURCES = [
   "apps/web/templates.extension.dev/build-scripts/fetch-examples-data.mjs",
   "public/mcp/src/lib/template-artifact-source.ts",
 ].sort();
+
+const DECLARED_PURPOSE_SOURCES = ["public/mcp/src/lib/purpose-templates.ts"];
+
+const PURPOSE_SNAPSHOT = path.join(packageRoot, "src", "lib", "purpose-templates-meta.snapshot.json");
+
+const PURPOSE_PINNED_CATALOG = "apps/web/templates.extension.dev/build-scripts/templates-catalog.purpose.pinned.json";
+
+const DECLARED_PURPOSE_JSON: Array<{ file: string; read: (json: Record<string, unknown>) => unknown }> = [
+  {
+    file: "apps/web/templates.extension.dev/build-scripts/catalog-sources.json",
+    read: (json) => (json.sources as Array<{ id?: string; ref?: string }> | undefined)?.find((row) => row.id === "purpose")?.ref,
+  },
+  {
+    file: "apps/web/templates.extension.dev/build-scripts/public-corpus-manifest.json",
+    read: (json) => json.purposeRef,
+  },
+  {
+    file: PURPOSE_PINNED_CATALOG,
+    read: (json) => (json.source as { commit?: string } | undefined)?.commit,
+  },
+];
 
 const DECLARED_JSON: Array<{ file: string; field: string }> = [
   {
@@ -135,7 +157,7 @@ describe("the corpus pin agrees across every declaration", () => {
   it("finds every declared source the checkout contains", (ctx) => {
     if (!monorepoRoot) return ctx.skip(NO_SUPERPROJECT);
 
-    for (const relative of DECLARED_SOURCES) {
+    for (const relative of [...DECLARED_SOURCES, ...DECLARED_PURPOSE_SOURCES]) {
       const file = path.join(monorepoRoot, relative);
       expect(
         fs.existsSync(file),
@@ -151,16 +173,18 @@ describe("the corpus pin agrees across every declaration", () => {
     expect(
       swept,
       "A file under the scanned roots carries a 40-character commit sha and is not a declared pin site. Advancing the corpus has to move every one of these together, so declare it here or stop hardcoding the sha there.",
-    ).toEqual(DECLARED_SOURCES);
+    ).toEqual([...DECLARED_SOURCES, ...DECLARED_PURPOSE_SOURCES].sort());
   });
 
   it("reads exactly one sha, and the same one, from every source", (ctx) => {
     if (!monorepoRoot) return ctx.skip(NO_SUPERPROJECT);
 
     const swept = sweepDeclarations(monorepoRoot);
-    expect(swept.size).toBe(DECLARED_SOURCES.length);
+    expect(swept.size).toBe(DECLARED_SOURCES.length + DECLARED_PURPOSE_SOURCES.length);
 
     for (const [relative, shas] of swept) {
+      const pin = DECLARED_PURPOSE_SOURCES.includes(relative) ? PURPOSE_PINNED_COMMIT : PINNED_COMMIT;
+
       expect(
         new Set(shas).size,
         `${relative} carries ${shas.length} distinct shas`,
@@ -168,8 +192,8 @@ describe("the corpus pin agrees across every declaration", () => {
 
       expect(
         shas[0],
-        `${relative} pins ${shas[0]} while this package pins ${PINNED_COMMIT}. Advancing the corpus is one change across every declaration, and a surface left behind serves the icons and metadata of a corpus the others have moved past.`,
-      ).toBe(PINNED_COMMIT);
+        `${relative} pins ${shas[0]} while this package pins ${pin}. Advancing the corpus is one change across every declaration, and a surface left behind serves the icons and metadata of a corpus the others have moved past.`,
+      ).toBe(pin);
     }
   });
 
@@ -245,6 +269,34 @@ describe("the corpus pin agrees across every declaration", () => {
     ).toBe(PINNED_COMMIT);
 
     expect(pointer.catalog, `${LIVE_CATALOG_POINTER}.catalog`).toContain(PINNED_COMMIT);
+  });
+});
+
+describe("the purpose shelf pin agrees with its snapshot and with every purpose declaration", () => {
+  it("reads as a full commit sha, and the bundled purpose snapshot is cut at it", () => {
+    const snapshot = JSON.parse(fs.readFileSync(PURPOSE_SNAPSHOT, "utf8")) as { source?: unknown; templates?: unknown[] };
+
+    expect(PURPOSE_PINNED_COMMIT).toMatch(/^[0-9a-f]{40}$/);
+    expect(snapshot.source).toEqual({ repo: "extensiondev/templates", commit: PURPOSE_PINNED_COMMIT });
+    expect(snapshot.templates?.length).toBeGreaterThan(0);
+  });
+
+  it("reads the purpose pin from every purpose declaration, and the snapshot is the pinned purpose catalog byte for byte", (ctx) => {
+    if (!monorepoRoot) return ctx.skip(NO_SUPERPROJECT);
+
+    for (const { file, read } of DECLARED_PURPOSE_JSON) {
+      const full = path.join(monorepoRoot, file);
+      expect(fs.existsSync(full), `${file} is missing`).toBe(true);
+      expect(
+        read(JSON.parse(fs.readFileSync(full, "utf8")) as Record<string, unknown>),
+        `${file} pins the purpose catalog at another commit than this package's ${PURPOSE_PINNED_COMMIT}; repin src/lib/purpose-templates.ts and copy ${PURPOSE_PINNED_CATALOG} to src/lib/purpose-templates-meta.snapshot.json.`,
+      ).toBe(PURPOSE_PINNED_COMMIT);
+    }
+
+    expect(
+      fs.readFileSync(PURPOSE_SNAPSHOT, "utf8") === fs.readFileSync(path.join(monorepoRoot, PURPOSE_PINNED_CATALOG), "utf8"),
+      `src/lib/purpose-templates-meta.snapshot.json differs from ${PURPOSE_PINNED_CATALOG}; copy it over.`,
+    ).toBe(true);
   });
 });
 

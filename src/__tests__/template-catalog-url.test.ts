@@ -22,14 +22,18 @@ const ROWS = [
     },
 ];
 
+const PURPOSE_SOURCE = vi.hoisted(() => ({ now: "live" }));
+
 vi.mock("../lib/templates-cache", () => ({
   listTemplates: async () => ROWS,
   listTemplatesWithSource: async (filters?: { surface?: string; query?: string }) => ({
     templates: filters?.query ? [] : ROWS.filter((row) => !filters?.surface || row.surfaces.includes(filters.surface)),
     source: "live",
+    purposeSource: PURPOSE_SOURCE.now,
     total: ROWS.length,
   }),
 }));
+
 
 beforeEach(() => {
   delete process.env.EXTENSION_DEV_API_URL;
@@ -57,6 +61,30 @@ describe("templateCatalogUrl", () => {
 });
 
 describe("extension_templates_read list emission", () => {
+  it("marks a purpose row with its shelf, counts both shelves, and names the purpose source only when it differs", async () => {
+    ROWS.push({ ...ROWS[0]!, slug: "ask-this-page", uiFramework: "", surfaces: ["sidebar"], shelf: "purpose" } as (typeof ROWS)[number]);
+
+    try {
+      const same = JSON.parse(await searchTemplates({}));
+
+      expect(same.value.count).toBe(2);
+      expect(same.value.templates).toEqual([
+        { slug: "content-react", description: "A content script starter", frameworkLabel: "react", surfaces: ["content"] },
+        { slug: "ask-this-page", description: "A content script starter", frameworkLabel: "vanilla", surfaces: ["sidebar"], shelf: "purpose" },
+      ]);
+
+      expect(same.value).toMatchObject({ source: "live" });
+      expect("purposeSource" in same.value).toBe(false);
+
+      PURPOSE_SOURCE.now = "bundled-snapshot";
+
+      expect(JSON.parse(await searchTemplates({})).value).toMatchObject({ source: "live", purposeSource: "bundled-snapshot" });
+    } finally {
+      PURPOSE_SOURCE.now = "live";
+      ROWS.splice(1);
+    }
+  });
+
   it("keeps the per-row URLs behind include: ['urls'], where catalogUrl sits beside repositoryUrl and downloads (ledger 503)", async () => {
     const plain = JSON.parse(await searchTemplates({}));
     expect(plain.ok).toBe(true);

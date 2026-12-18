@@ -1,0 +1,2492 @@
+{
+  "schema": "templates-catalog/v1",
+  "source": {
+    "repo": "extensiondev/templates",
+    "commit": "d86ca0e4d1845a54fe27e29d66da0303feca578b"
+  },
+  "generatedAt": "2026-12-18T13:01:21.322Z",
+  "workspace": "extension-dev",
+  "templates": [
+    {
+      "slug": "ai-chat-companion",
+      "name": "ai-chat-companion",
+      "title": "AI Chat Companion",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "A side panel chat about the current page, using your own API key for the AI provider you pick.",
+      "uiContext": [
+        "sidebar",
+        "action",
+        "options",
+        "background"
+      ],
+      "surfaces": [
+        "action",
+        "sidebar",
+        "options",
+        "background"
+      ],
+      "entrypoints": [
+        "sidebar/index.html",
+        "options/index.html",
+        "background.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage",
+        "activeTab",
+        "scripting",
+        "sidePanel"
+      ],
+      "host_permissions": [
+        "https://api.openai.com/*",
+        "https://api.anthropic.com/*"
+      ],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "ai",
+        "side-panel",
+        "options",
+        "typescript"
+      ],
+      "difficulty": "intermediate",
+      "timeToFirstSuccessMinutes": 3,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open Settings from the side panel, pick a provider and paste your API key",
+        "Open any article, tick Include this page and ask for a summary"
+      ],
+      "useCases": [
+        "Ask questions about the page you are reading with your own AI key",
+        "Starting point for a side panel that calls an AI provider",
+        "An options page that keeps a secret in local extension storage"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/ai-chat-companion/extension.config.js",
+        "templates/ai-chat-companion/src/background.ts",
+        "templates/ai-chat-companion/src/images/icon-128.png",
+        "templates/ai-chat-companion/src/images/icon-16.png",
+        "templates/ai-chat-companion/src/images/icon-32.png",
+        "templates/ai-chat-companion/src/images/icon-48.png",
+        "templates/ai-chat-companion/src/manifest.json",
+        "templates/ai-chat-companion/src/options/index.html",
+        "templates/ai-chat-companion/src/options/scripts.ts",
+        "templates/ai-chat-companion/src/options/styles.css",
+        "templates/ai-chat-companion/src/page.ts",
+        "templates/ai-chat-companion/src/providers.ts",
+        "templates/ai-chat-companion/src/settings.ts",
+        "templates/ai-chat-companion/src/sidebar/index.html",
+        "templates/ai-chat-companion/src/sidebar/scripts.ts",
+        "templates/ai-chat-companion/src/sidebar/styles.css"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/ai-chat-companion/screenshot.png",
+      "icon": "templates/ai-chat-companion/src/images/icon-128.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/ai-chat-companion",
+      "purpose": "A side panel chat about the current page, using your own API key for the AI provider you pick.",
+      "makeItYours": [
+        "Add Google Gemini as a third provider next to OpenAI and Anthropic.",
+        "Add buttons for Summarize, Explain simply and Translate that send the page with a fixed prompt.",
+        "Keep the last ten conversations in local storage and show them in a history list."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "shelf": "purpose",
+      "builtWith": "claude-app",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "ai-chat-companion",
+        "buildId": "d86ca0e",
+        "id": "prj_2502e836-ab68-40b3-9164-ba00d2684d7b"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/ai-chat-companion/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "26c58e4d04d69e187f8cc3e2df0ac788a154962ed78ddf63da94eab12dbfddcf",
+          "size": 11746
+        },
+        "edge": {
+          "sha256": "26c58e4d04d69e187f8cc3e2df0ac788a154962ed78ddf63da94eab12dbfddcf",
+          "size": 11746
+        },
+        "firefox": {
+          "sha256": "ddf792674eb78748a331760973c80fe7d86d2793abaf6dde08afefc7dd8d9e92",
+          "size": 11807
+        }
+      }
+    },
+    {
+      "slug": "ask-this-page",
+      "name": "ask-this-page",
+      "title": "Ask this page",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "A side panel that summarizes the page you are on or answers your questions about it, using your own Anthropic API key.",
+      "uiContext": [
+        "sidebar",
+        "action",
+        "options",
+        "background"
+      ],
+      "surfaces": [
+        "action",
+        "sidebar",
+        "options",
+        "background"
+      ],
+      "entrypoints": [
+        "sidebar/index.html",
+        "options/index.html",
+        "background.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage",
+        "activeTab",
+        "scripting",
+        "sidePanel"
+      ],
+      "host_permissions": [
+        "https://api.anthropic.com/*"
+      ],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "ai",
+        "side-panel",
+        "options",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 3,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open Settings from the side panel and paste your Anthropic API key",
+        "Open any article, click the toolbar button and press Summarize"
+      ],
+      "useCases": [
+        "Get a short summary of a long article without leaving the page",
+        "Ask a question about the page you are reading with your own Anthropic key",
+        "Starting point for a side panel that reads the active tab only on a button press"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/ask-this-page/extension.config.js",
+        "templates/ask-this-page/src/anthropic.ts",
+        "templates/ask-this-page/src/background.ts",
+        "templates/ask-this-page/src/images/icon-128.png",
+        "templates/ask-this-page/src/images/icon-16.png",
+        "templates/ask-this-page/src/images/icon-32.png",
+        "templates/ask-this-page/src/images/icon-48.png",
+        "templates/ask-this-page/src/manifest.json",
+        "templates/ask-this-page/src/options/index.html",
+        "templates/ask-this-page/src/options/scripts.ts",
+        "templates/ask-this-page/src/options/styles.css",
+        "templates/ask-this-page/src/page.ts",
+        "templates/ask-this-page/src/settings.ts",
+        "templates/ask-this-page/src/sidebar/index.html",
+        "templates/ask-this-page/src/sidebar/scripts.ts",
+        "templates/ask-this-page/src/sidebar/styles.css"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/ask-this-page/screenshot.png",
+      "icon": "templates/ask-this-page/src/images/icon-128.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/ask-this-page",
+      "purpose": "A side panel that summarizes the page you are on or answers your questions about it, using your own Anthropic API key.",
+      "makeItYours": [
+        "Add a Translate button that rewrites the page summary in the language I pick in Settings.",
+        "Send only the text I have selected on the page when there is a selection, and the whole page otherwise.",
+        "Keep the last ten answers per site in local storage and show them under the answer."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "ask-this-page",
+        "buildId": "d86ca0e",
+        "id": "prj_2a8b46f8-1e76-404d-bf6c-fce0b107d440"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/ask-this-page/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/ask-this-page/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ask-this-page/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ask-this-page/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "c8793dd61f47c207fde64a781f549594ec4f539ebc2c9642af8c8e943e24677f",
+          "size": 11335
+        },
+        "edge": {
+          "sha256": "c8793dd61f47c207fde64a781f549594ec4f539ebc2c9642af8c8e943e24677f",
+          "size": 11335
+        },
+        "firefox": {
+          "sha256": "783bf5a626d39b26ddcfdc5573820dbe54cd56d8e0088b88b575bcac7cf07fb5",
+          "size": 11395
+        }
+      }
+    },
+    {
+      "slug": "clean-up-youtube",
+      "name": "clean-up-youtube",
+      "title": "Clean Up YouTube",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Hides YouTube Shorts, the suggested videos sidebar and comments, with three switches in a popup.",
+      "uiContext": [
+        "content",
+        "action"
+      ],
+      "surfaces": [
+        "content",
+        "action"
+      ],
+      "entrypoints": [
+        "./action/index.html",
+        "content/scripts.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": false,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "youtube",
+        "content-script",
+        "popup",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open youtube.com and flip a switch in the popup to hide Shorts, the sidebar or comments",
+        "Edit the lists in src/selectors.ts to change what each switch hides"
+      ],
+      "useCases": [
+        "Hide parts of a site you visit every day",
+        "Starting point for a popup with switches that restyle a page",
+        "A content script that hides elements with CSS and no page reload"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/clean-up-youtube/extension.config.js",
+        "templates/clean-up-youtube/src/action/index.html",
+        "templates/clean-up-youtube/src/action/scripts.ts",
+        "templates/clean-up-youtube/src/action/styles.css",
+        "templates/clean-up-youtube/src/content/scripts.ts",
+        "templates/clean-up-youtube/src/images/icon-128.png",
+        "templates/clean-up-youtube/src/images/icon-16.png",
+        "templates/clean-up-youtube/src/images/icon-32.png",
+        "templates/clean-up-youtube/src/images/icon-48.png",
+        "templates/clean-up-youtube/src/images/icon-64.png",
+        "templates/clean-up-youtube/src/images/icon.png",
+        "templates/clean-up-youtube/src/manifest.json",
+        "templates/clean-up-youtube/src/selectors.ts",
+        "templates/clean-up-youtube/src/settings.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/clean-up-youtube/screenshot.png",
+      "icon": "templates/clean-up-youtube/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/clean-up-youtube",
+      "purpose": "Hides YouTube Shorts, the suggested videos sidebar and comments, with three switches in a popup.",
+      "makeItYours": [
+        "Hide the whole right column on a watch page, not only the suggested videos.",
+        "Add a switch that hides the left navigation menu.",
+        "Turn every switch off by default and give the popup my brand colors."
+      ],
+      "selectors": "templates/clean-up-youtube/src/selectors.ts",
+      "standIn": "templates/clean-up-youtube/stand-in/index.html",
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "clean-up-youtube",
+        "buildId": "d86ca0e",
+        "id": "prj_cdbf82d4-235b-4edd-b82b-90c1c3054ecf"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/clean-up-youtube/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "8c01cee1d727f45a9fcbed9e8731a797451093bd6472cfecd0fd53d67a2bd237",
+          "size": 7345
+        },
+        "edge": {
+          "sha256": "8c01cee1d727f45a9fcbed9e8731a797451093bd6472cfecd0fd53d67a2bd237",
+          "size": 7345
+        },
+        "firefox": {
+          "sha256": "c5c4871bbc779df1b84cf73984cca3fae13ab101519485cadd91990d3a92a3d1",
+          "size": 7414
+        }
+      }
+    },
+    {
+      "slug": "clip-to-markdown",
+      "name": "clip-to-markdown",
+      "title": "Clip to Markdown",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Turns the selection or the whole article on a page into Markdown, then copies it or saves a .md file.",
+      "uiContext": [
+        "action",
+        "background"
+      ],
+      "surfaces": [
+        "action",
+        "background"
+      ],
+      "entrypoints": [
+        "./action/index.html",
+        "background.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "activeTab",
+        "scripting",
+        "contextMenus",
+        "clipboardWrite"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "markdown",
+        "context-menu",
+        "popup",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open an article, select a paragraph and open the popup to see it as Markdown",
+        "Edit the selectors in src/selectors.ts to change what counts as the article"
+      ],
+      "useCases": [
+        "Save articles and snippets to a notes app that reads Markdown",
+        "Starting point for a popup and context menu that act on the current page",
+        "A converter that runs inside the page through activeTab with no content script"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/clip-to-markdown/extension.config.js",
+        "templates/clip-to-markdown/src/action/index.html",
+        "templates/clip-to-markdown/src/action/scripts.ts",
+        "templates/clip-to-markdown/src/action/styles.css",
+        "templates/clip-to-markdown/src/background.ts",
+        "templates/clip-to-markdown/src/clip.ts",
+        "templates/clip-to-markdown/src/images/icon-128.png",
+        "templates/clip-to-markdown/src/images/icon-16.png",
+        "templates/clip-to-markdown/src/images/icon-32.png",
+        "templates/clip-to-markdown/src/images/icon-48.png",
+        "templates/clip-to-markdown/src/manifest.json",
+        "templates/clip-to-markdown/src/markdown.ts",
+        "templates/clip-to-markdown/src/selectors.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/clip-to-markdown/screenshot.png",
+      "icon": "templates/clip-to-markdown/src/images/icon-128.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/clip-to-markdown",
+      "purpose": "Turns the selection or the whole article on a page into Markdown, then copies it or saves a .md file.",
+      "makeItYours": [
+        "Add YAML front matter with the title, address and date to every clip.",
+        "Add a keyboard shortcut that copies the selection as Markdown.",
+        "Use asterisks for italics and reference-style links at the end of the clip."
+      ],
+      "selectors": "templates/clip-to-markdown/src/selectors.ts",
+      "standIn": null,
+      "shelf": "purpose",
+      "builtWith": "claude-app",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "clip-to-markdown",
+        "buildId": "d86ca0e",
+        "id": "prj_214a3c63-1a1d-4a0d-9d12-ee431832d88f"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/clip-to-markdown/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "a6abb9b216f6e4cd293c3ba7cce3811aecd47e6eac2c1e41172ae324d9c3e623",
+          "size": 8400
+        },
+        "edge": {
+          "sha256": "a6abb9b216f6e4cd293c3ba7cce3811aecd47e6eac2c1e41172ae324d9c3e623",
+          "size": 8400
+        },
+        "firefox": {
+          "sha256": "afb4e27426de0f2526893207ba36b6bec5fddb22ceebe9749e1055754e200235",
+          "size": 8446
+        }
+      }
+    },
+    {
+      "slug": "declutter-reddit",
+      "name": "declutter-reddit",
+      "title": "Declutter Reddit",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Hides promoted posts, the sidebar, Recommended, Popular and chat on Reddit, each behind its own switch.",
+      "uiContext": [
+        "content",
+        "action",
+        "options"
+      ],
+      "surfaces": [
+        "content",
+        "action",
+        "options"
+      ],
+      "entrypoints": [
+        "./action/index.html",
+        "./options/index.html",
+        "content/scripts.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": false,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage"
+      ],
+      "host_permissions": [
+        "https://www.reddit.com/*"
+      ],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "reddit",
+        "content-script",
+        "options-page",
+        "popup",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open www.reddit.com and flip the switches in the popup",
+        "Add a subreddit where the extension stays off on the options page"
+      ],
+      "useCases": [
+        "Read Reddit without promoted posts, suggestions and the chat button",
+        "Starting point for hiding parts of a site with switches synced across devices",
+        "One stylesheet toggled by classes, so content loaded by infinite scroll is covered too"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/declutter-reddit/extension.config.js",
+        "templates/declutter-reddit/src/action/index.html",
+        "templates/declutter-reddit/src/action/scripts.ts",
+        "templates/declutter-reddit/src/action/styles.css",
+        "templates/declutter-reddit/src/content/scripts.ts",
+        "templates/declutter-reddit/src/images/icon-128.png",
+        "templates/declutter-reddit/src/images/icon-16.png",
+        "templates/declutter-reddit/src/images/icon-32.png",
+        "templates/declutter-reddit/src/images/icon-48.png",
+        "templates/declutter-reddit/src/images/icon-64.png",
+        "templates/declutter-reddit/src/images/icon.png",
+        "templates/declutter-reddit/src/manifest.json",
+        "templates/declutter-reddit/src/options/index.html",
+        "templates/declutter-reddit/src/options/scripts.ts",
+        "templates/declutter-reddit/src/options/styles.css",
+        "templates/declutter-reddit/src/selectors.ts",
+        "templates/declutter-reddit/src/settings.ts",
+        "templates/declutter-reddit/src/switch-list.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/declutter-reddit/screenshot.png",
+      "icon": "templates/declutter-reddit/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/declutter-reddit",
+      "purpose": "Hides promoted posts, the sidebar, Recommended, Popular and chat on Reddit, each behind its own switch.",
+      "makeItYours": [
+        "Also hide the left navigation menu and the trending searches.",
+        "Hide posts from subreddits I list, everywhere on Reddit.",
+        "Show a small count of hidden promoted posts in the popup."
+      ],
+      "selectors": "templates/declutter-reddit/src/selectors.ts",
+      "standIn": "templates/declutter-reddit/stand-in/index.html",
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "declutter-reddit",
+        "buildId": "d86ca0e",
+        "id": "prj_9c3db686-7e6c-493f-a860-aa5b0366122d"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/declutter-reddit/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/declutter-reddit/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/declutter-reddit/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/declutter-reddit/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "6ebdc9c5cad198166fd3380bce41eca2ced4dd7a7aadcc840a736f34daf44812",
+          "size": 12034
+        },
+        "edge": {
+          "sha256": "6ebdc9c5cad198166fd3380bce41eca2ced4dd7a7aadcc840a736f34daf44812",
+          "size": 12034
+        },
+        "firefox": {
+          "sha256": "c70d5ba32878ac8dbac804bbdef1c98bd072e3b4f033e21a91b184977d8fd367",
+          "size": 12100
+        }
+      }
+    },
+    {
+      "slug": "focus-gate",
+      "name": "focus-gate",
+      "title": "Focus Gate",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Puts a short countdown gate in front of the sites you list, with a popup switch to turn focus on or off.",
+      "uiContext": [
+        "content",
+        "action",
+        "options"
+      ],
+      "surfaces": [
+        "content",
+        "action",
+        "options"
+      ],
+      "entrypoints": [
+        "./action/index.html",
+        "./options/index.html",
+        "content/scripts.ts",
+        "content/styles.css"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": false,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "productivity",
+        "focus",
+        "content-script",
+        "options-page",
+        "popup",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open one of the example sites, such as news.ycombinator.com, and meet the gate",
+        "Change the list of sites and the countdown on the options page"
+      ],
+      "useCases": [
+        "Add a pause before opening sites that pull you away from work",
+        "Starting point for an options page, a popup and a content script that share settings",
+        "Cover a page before it paints with a document_start content script"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/focus-gate/extension.config.js",
+        "templates/focus-gate/src/action/index.html",
+        "templates/focus-gate/src/action/scripts.ts",
+        "templates/focus-gate/src/action/styles.css",
+        "templates/focus-gate/src/content/scripts.ts",
+        "templates/focus-gate/src/content/styles.css",
+        "templates/focus-gate/src/images/icon-128.png",
+        "templates/focus-gate/src/images/icon-16.png",
+        "templates/focus-gate/src/images/icon-32.png",
+        "templates/focus-gate/src/images/icon-48.png",
+        "templates/focus-gate/src/images/icon-64.png",
+        "templates/focus-gate/src/images/icon.png",
+        "templates/focus-gate/src/manifest.json",
+        "templates/focus-gate/src/options/index.html",
+        "templates/focus-gate/src/options/scripts.ts",
+        "templates/focus-gate/src/options/styles.css",
+        "templates/focus-gate/src/settings.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/focus-gate/screenshot.png",
+      "icon": "templates/focus-gate/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/focus-gate",
+      "purpose": "Puts a short countdown gate in front of the sites you list, with a popup switch to turn focus on or off.",
+      "makeItYours": [
+        "Only show the gate between 9 and 5 on weekdays.",
+        "Make me type why I want to visit before Continue unlocks.",
+        "Count how many times I turned back and show it in the popup."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "shelf": "purpose",
+      "builtWith": "claude-app",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "focus-gate",
+        "buildId": "d86ca0e",
+        "id": "prj_90de2cd0-ad9c-4379-a6f5-3affd4e298d9"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/focus-gate/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/focus-gate/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/focus-gate/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/focus-gate/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "597ff9cc2782b4bab8ecc3cbe4cb5464110a6270746aac7cd771e5631917bea3",
+          "size": 15995
+        },
+        "edge": {
+          "sha256": "597ff9cc2782b4bab8ecc3cbe4cb5464110a6270746aac7cd771e5631917bea3",
+          "size": 15995
+        },
+        "firefox": {
+          "sha256": "1403ea1a4a3ca125ceafc2f63395837a6f4ebec89368c71fc9d423c40595fe94",
+          "size": 16065
+        }
+      }
+    },
+    {
+      "slug": "form-replay",
+      "name": "form-replay",
+      "title": "Form Replay",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Records the values of a form on the current page and fills them back later on the same site, from a popup.",
+      "uiContext": [
+        "action"
+      ],
+      "surfaces": [
+        "action"
+      ],
+      "entrypoints": [
+        "./action/index.html"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": false,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "activeTab",
+        "scripting",
+        "storage"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "forms",
+        "popup",
+        "scripting",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Fill a form on any site, open the popup and press Record",
+        "Reload the page, open the popup again and press Replay on the recording"
+      ],
+      "useCases": [
+        "Fill the same test form again and again while you build a site",
+        "Starting point for a popup that reads and changes the current tab with activeTab",
+        "Keep per-site data in extension storage and list it with delete"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/form-replay/extension.config.js",
+        "templates/form-replay/src/action/index.html",
+        "templates/form-replay/src/action/scripts.ts",
+        "templates/form-replay/src/action/styles.css",
+        "templates/form-replay/src/images/icon-128.png",
+        "templates/form-replay/src/images/icon-16.png",
+        "templates/form-replay/src/images/icon-32.png",
+        "templates/form-replay/src/images/icon-48.png",
+        "templates/form-replay/src/images/icon-64.png",
+        "templates/form-replay/src/images/icon.png",
+        "templates/form-replay/src/manifest.json",
+        "templates/form-replay/src/page.ts",
+        "templates/form-replay/src/recordings.ts",
+        "templates/form-replay/src/selectors.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/form-replay/screenshot.png",
+      "icon": "templates/form-replay/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/form-replay",
+      "purpose": "Records the values of a form on the current page and fills them back later on the same site, from a popup.",
+      "makeItYours": [
+        "Let me rename a recording and pick one to replay with a keyboard shortcut.",
+        "Also record and replay fields inside iframes on the page.",
+        "Add an Export button that downloads all recordings for this site as a JSON file."
+      ],
+      "selectors": "templates/form-replay/src/selectors.ts",
+      "standIn": "templates/form-replay/stand-in/index.html",
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "form-replay",
+        "buildId": "d86ca0e",
+        "id": "prj_6448938f-a428-4dc4-9061-6b766d6b9469"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/form-replay/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/form-replay/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/form-replay/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/form-replay/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "1ba03ea49fe318aa1bc8263b9295ddbd822b80929cdf44ca819ac0737ab28b18",
+          "size": 20609
+        },
+        "edge": {
+          "sha256": "1ba03ea49fe318aa1bc8263b9295ddbd822b80929cdf44ca819ac0737ab28b18",
+          "size": 20609
+        },
+        "firefox": {
+          "sha256": "2b8bdaa9610b5968db5c6e57fa7be51fa8f42a0f72fbb1f8c2c360832d940562",
+          "size": 20675
+        }
+      }
+    },
+    {
+      "slug": "gmail-quick-replies",
+      "name": "gmail-quick-replies",
+      "title": "Gmail Quick Replies",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Adds a Quick replies button to Gmail's reply box that inserts your saved snippets at the cursor.",
+      "uiContext": [
+        "content",
+        "options",
+        "background"
+      ],
+      "surfaces": [
+        "content",
+        "options",
+        "background"
+      ],
+      "entrypoints": [
+        "options/index.html",
+        "background.ts",
+        "content/scripts.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "gmail",
+        "content-script",
+        "options",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open a Gmail conversation, click Reply and press the Quick replies button next to Send",
+        "Add your own snippets on the options page, or change the starters in src/snippets.ts"
+      ],
+      "useCases": [
+        "Answer the same kinds of email faster with saved text",
+        "Starting point for a button added to a busy web app's toolbar",
+        "A content script that inserts text at the cursor of a rich text editor"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/gmail-quick-replies/extension.config.js",
+        "templates/gmail-quick-replies/src/background.ts",
+        "templates/gmail-quick-replies/src/content/scripts.ts",
+        "templates/gmail-quick-replies/src/images/icon-128.png",
+        "templates/gmail-quick-replies/src/images/icon-16.png",
+        "templates/gmail-quick-replies/src/images/icon-32.png",
+        "templates/gmail-quick-replies/src/images/icon-48.png",
+        "templates/gmail-quick-replies/src/images/icon-64.png",
+        "templates/gmail-quick-replies/src/images/icon.png",
+        "templates/gmail-quick-replies/src/manifest.json",
+        "templates/gmail-quick-replies/src/options/index.html",
+        "templates/gmail-quick-replies/src/options/scripts.ts",
+        "templates/gmail-quick-replies/src/options/styles.css",
+        "templates/gmail-quick-replies/src/selectors.ts",
+        "templates/gmail-quick-replies/src/snippets.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/gmail-quick-replies/screenshot.png",
+      "icon": "templates/gmail-quick-replies/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/gmail-quick-replies",
+      "purpose": "Adds a Quick replies button to Gmail's reply box that inserts your saved snippets at the cursor.",
+      "makeItYours": [
+        "Fill {name} in a snippet with the first name of the person I am replying to.",
+        "Add a keyboard shortcut that opens the Quick replies menu while I type a reply.",
+        "Group my snippets into folders such as Sales, Support and Personal in the menu."
+      ],
+      "selectors": "templates/gmail-quick-replies/src/selectors.ts",
+      "standIn": "templates/gmail-quick-replies/stand-in/index.html",
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "gmail-quick-replies",
+        "buildId": "d86ca0e",
+        "id": "prj_441a3433-4478-4eb5-95b9-304c4c125ee8"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/gmail-quick-replies/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "503c2c31e741df0cfb15168c3d3494e782f34a58206c89047d2cf1162b9f16b5",
+          "size": 20469
+        },
+        "edge": {
+          "sha256": "503c2c31e741df0cfb15168c3d3494e782f34a58206c89047d2cf1162b9f16b5",
+          "size": 20469
+        },
+        "firefox": {
+          "sha256": "ea0d1a36b70750e8d1eec77fc59104daafee64451059f44b55da59af9d5ab0a8",
+          "size": 20521
+        }
+      }
+    },
+    {
+      "slug": "hide-private-data",
+      "name": "hide-private-data",
+      "title": "Hide Private Data",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Hides emails, phone numbers and card numbers on every page behind one switch in a popup.",
+      "uiContext": [
+        "content",
+        "action"
+      ],
+      "surfaces": [
+        "content",
+        "action"
+      ],
+      "entrypoints": [
+        "./action/index.html",
+        "content/scripts.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": false,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "privacy",
+        "content-script",
+        "popup",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open a page that shows an email address or phone number and turn on the switch in the popup",
+        "Edit the patterns in src/patterns.ts to change what gets hidden"
+      ],
+      "useCases": [
+        "Share your screen or record a demo without showing personal details",
+        "Starting point for a popup switch that changes every open tab",
+        "A content script that finds text on any page and masks it with no reload"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/hide-private-data/extension.config.js",
+        "templates/hide-private-data/src/action/index.html",
+        "templates/hide-private-data/src/action/scripts.ts",
+        "templates/hide-private-data/src/action/styles.css",
+        "templates/hide-private-data/src/content/scripts.ts",
+        "templates/hide-private-data/src/images/icon-128.png",
+        "templates/hide-private-data/src/images/icon-16.png",
+        "templates/hide-private-data/src/images/icon-32.png",
+        "templates/hide-private-data/src/images/icon-48.png",
+        "templates/hide-private-data/src/images/icon-64.png",
+        "templates/hide-private-data/src/images/icon.png",
+        "templates/hide-private-data/src/manifest.json",
+        "templates/hide-private-data/src/patterns.ts",
+        "templates/hide-private-data/src/settings.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/hide-private-data/screenshot.png",
+      "icon": "templates/hide-private-data/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/hide-private-data",
+      "purpose": "Hides emails, phone numbers and card numbers on every page behind one switch in a popup.",
+      "makeItYours": [
+        "Also hide US Social Security numbers and IBAN bank account numbers.",
+        "Run only on mail.google.com and my company's admin pages.",
+        "Blur the hidden values instead of drawing a solid bar, and start with the switch on."
+      ],
+      "selectors": "templates/hide-private-data/src/patterns.ts",
+      "standIn": null,
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "hide-private-data",
+        "buildId": "d86ca0e",
+        "id": "prj_bba33b59-5ddc-4549-b2d1-7e6b248e5d96"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/hide-private-data/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/hide-private-data/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/hide-private-data/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/hide-private-data/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "08f4ba366179e86f09a88ed84f8e681c46cd0e4dda1761a63da33ca9851b2690",
+          "size": 10598
+        },
+        "edge": {
+          "sha256": "08f4ba366179e86f09a88ed84f8e681c46cd0e4dda1761a63da33ca9851b2690",
+          "size": 10598
+        },
+        "firefox": {
+          "sha256": "fbf39a07e8e890bcf9a2b949821ebe5ab1bc52f301d6b129ff4819869ae2c29b",
+          "size": 10670
+        }
+      }
+    },
+    {
+      "slug": "hn-your-way",
+      "name": "hn-your-way",
+      "title": "Hacker News, your way",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Mutes Hacker News stories by keyword or domain, highlights the ones you watch, and lets you collapse any top level comment thread.",
+      "uiContext": [
+        "content",
+        "action",
+        "options"
+      ],
+      "surfaces": [
+        "content",
+        "action",
+        "options"
+      ],
+      "entrypoints": [
+        "./action/index.html",
+        "./options/index.html",
+        "content/scripts.ts",
+        "content/styles.css"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": false,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage"
+      ],
+      "host_permissions": [
+        "https://news.ycombinator.com/*"
+      ],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "news",
+        "content-script",
+        "popup",
+        "options-page",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 3,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open the options page and add a muted keyword, a muted domain and a watched keyword",
+        "Open news.ycombinator.com and use the popup to see how many stories were hidden and show them again"
+      ],
+      "useCases": [
+        "Read the Hacker News front page without the topics and sites you are tired of",
+        "Starting point for a content script that filters and highlights a list on one site",
+        "An options page over chrome.storage.sync that updates open pages live"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/hn-your-way/extension.config.js",
+        "templates/hn-your-way/src/action/index.html",
+        "templates/hn-your-way/src/action/scripts.ts",
+        "templates/hn-your-way/src/action/styles.css",
+        "templates/hn-your-way/src/content/scripts.ts",
+        "templates/hn-your-way/src/content/styles.css",
+        "templates/hn-your-way/src/images/icon-128.png",
+        "templates/hn-your-way/src/images/icon-16.png",
+        "templates/hn-your-way/src/images/icon-32.png",
+        "templates/hn-your-way/src/images/icon-48.png",
+        "templates/hn-your-way/src/images/icon-64.png",
+        "templates/hn-your-way/src/images/icon.png",
+        "templates/hn-your-way/src/manifest.json",
+        "templates/hn-your-way/src/match.ts",
+        "templates/hn-your-way/src/messages.ts",
+        "templates/hn-your-way/src/options/index.html",
+        "templates/hn-your-way/src/options/scripts.ts",
+        "templates/hn-your-way/src/options/styles.css",
+        "templates/hn-your-way/src/selectors.ts",
+        "templates/hn-your-way/src/settings.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/hn-your-way/screenshot.png",
+      "icon": "templates/hn-your-way/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/hn-your-way",
+      "purpose": "Mutes Hacker News stories by keyword or domain, highlights the ones you watch, and lets you collapse any top level comment thread.",
+      "makeItYours": [
+        "Also mute stories from users I list, and show their comments collapsed.",
+        "Highlight watched stories in a different color for each keyword.",
+        "Add a Mute this site link under every story that adds its domain to my list."
+      ],
+      "selectors": "templates/hn-your-way/src/selectors.ts",
+      "standIn": "templates/hn-your-way/stand-in/index.html",
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "hn-your-way",
+        "buildId": "d86ca0e",
+        "id": "prj_738edcec-60c7-4ccf-a5f1-20f5a9427d90"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/hn-your-way/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/hn-your-way/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/hn-your-way/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/hn-your-way/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "ad0a86a8070430dbee1321dee993b951c721f29ad359d650bfcf4b5bd7fd7cae",
+          "size": 15046
+        },
+        "edge": {
+          "sha256": "ad0a86a8070430dbee1321dee993b951c721f29ad359d650bfcf4b5bd7fd7cae",
+          "size": 15046
+        },
+        "firefox": {
+          "sha256": "7709a2c6dfbab2dabae25c380708f6589eca66dd52ef29860afe927d44983cce",
+          "size": 15115
+        }
+      }
+    },
+    {
+      "slug": "license-check",
+      "name": "license-check",
+      "title": "License Check",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Checks a license key against your own server and unlocks a paid feature in the popup, with a demo mode that needs no account.",
+      "uiContext": [
+        "action",
+        "options",
+        "background"
+      ],
+      "surfaces": [
+        "action",
+        "options",
+        "background"
+      ],
+      "entrypoints": [
+        "./action/index.html",
+        "options/index.html",
+        "background.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage",
+        "alarms"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "license",
+        "paid",
+        "options",
+        "background",
+        "popup",
+        "typescript"
+      ],
+      "difficulty": "intermediate",
+      "timeToFirstSuccessMinutes": 3,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open the options page and paste DEMO-PRO-2026, then open the popup to see Licensed",
+        "Set LICENSE_ENDPOINT and turn DEMO_MODE off in src/license-config.ts to use your own server"
+      ],
+      "useCases": [
+        "Sell an extension with license keys from any payment provider",
+        "Starting point for a background worker that checks a server and caches the answer",
+        "A popup feature that unlocks only for paying users"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/license-check/extension.config.js",
+        "templates/license-check/src/action/index.html",
+        "templates/license-check/src/action/scripts.ts",
+        "templates/license-check/src/action/styles.css",
+        "templates/license-check/src/background.ts",
+        "templates/license-check/src/images/icon-128.png",
+        "templates/license-check/src/images/icon-16.png",
+        "templates/license-check/src/images/icon-32.png",
+        "templates/license-check/src/images/icon-48.png",
+        "templates/license-check/src/images/icon-64.png",
+        "templates/license-check/src/images/icon.png",
+        "templates/license-check/src/license-config.ts",
+        "templates/license-check/src/license.ts",
+        "templates/license-check/src/manifest.json",
+        "templates/license-check/src/options/index.html",
+        "templates/license-check/src/options/scripts.ts",
+        "templates/license-check/src/options/styles.css"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/license-check/screenshot.png",
+      "icon": "templates/license-check/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/license-check",
+      "purpose": "Checks a license key against your own server and unlocks a paid feature in the popup, with a demo mode that needs no account.",
+      "makeItYours": [
+        "Point it at my license server at https://api.mysite.com/license and turn demo mode off.",
+        "Give unlicensed users a 7 day free trial counted from the day they install.",
+        "Replace the password generator with my own paid feature and add a Buy a license link to the popup."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "license-check",
+        "buildId": "d86ca0e",
+        "id": "prj_b317e675-97e2-44f0-9e8a-a7ec06736c4e"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/license-check/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/license-check/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/license-check/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/license-check/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "b11cb98d051af3bc9271c2cf45f9206962f17cf8e46d3828cd0b3915bb4290ef",
+          "size": 28299
+        },
+        "edge": {
+          "sha256": "b11cb98d051af3bc9271c2cf45f9206962f17cf8e46d3828cd0b3915bb4290ef",
+          "size": 28299
+        },
+        "firefox": {
+          "sha256": "3becb30d518de82f2bb9e73394ad0c2fcaf5143fbc8259aeeea2c642c2c9c8ab",
+          "size": 28535
+        }
+      }
+    },
+    {
+      "slug": "linkedin-profile-notes",
+      "name": "linkedin-profile-notes",
+      "title": "LinkedIn Profile Notes",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Adds private notes and tags to LinkedIn profiles, kept in your browser and exportable as JSON.",
+      "uiContext": [
+        "content",
+        "options"
+      ],
+      "surfaces": [
+        "content",
+        "options"
+      ],
+      "entrypoints": [
+        "options/index.html",
+        "content/scripts.ts",
+        "content/styles.css"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": false,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "linkedin",
+        "content-script",
+        "options",
+        "notes",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 3,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open a profile on linkedin.com and type a note and a few tags in the card in the bottom right corner",
+        "Open the extension's options page to see every note and export them as JSON"
+      ],
+      "useCases": [
+        "Remember how you met someone and what you talked about, next to their profile",
+        "Starting point for a content script that adds a card to a single-page app",
+        "An options page that lists local data and exports it as a JSON file"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/linkedin-profile-notes/extension.config.js",
+        "templates/linkedin-profile-notes/src/content/scripts.ts",
+        "templates/linkedin-profile-notes/src/content/styles.css",
+        "templates/linkedin-profile-notes/src/images/icon-128.png",
+        "templates/linkedin-profile-notes/src/images/icon-16.png",
+        "templates/linkedin-profile-notes/src/images/icon-32.png",
+        "templates/linkedin-profile-notes/src/images/icon-48.png",
+        "templates/linkedin-profile-notes/src/images/icon-64.png",
+        "templates/linkedin-profile-notes/src/images/icon.png",
+        "templates/linkedin-profile-notes/src/manifest.json",
+        "templates/linkedin-profile-notes/src/notes.ts",
+        "templates/linkedin-profile-notes/src/options/index.html",
+        "templates/linkedin-profile-notes/src/options/scripts.ts",
+        "templates/linkedin-profile-notes/src/options/styles.css",
+        "templates/linkedin-profile-notes/src/selectors.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/linkedin-profile-notes/screenshot.png",
+      "icon": "templates/linkedin-profile-notes/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/linkedin-profile-notes",
+      "purpose": "Adds private notes and tags to LinkedIn profiles, kept in your browser and exportable as JSON.",
+      "makeItYours": [
+        "Add an Import button to the options page that reads a JSON export back in.",
+        "Show a small badge next to the profile name when I already have a note for that person.",
+        "Add a follow-up date to each note and sort the options page by the next date due."
+      ],
+      "selectors": "templates/linkedin-profile-notes/src/selectors.ts",
+      "standIn": "templates/linkedin-profile-notes/stand-in/index.html",
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "linkedin-profile-notes",
+        "buildId": "d86ca0e",
+        "id": "prj_f9b28437-126c-4a9d-a1b9-284afc212cf9"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/linkedin-profile-notes/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "dd7a496c5e2a0270a891970f6bb2e7548b38768199fbde13586df196c769283d",
+          "size": 13317
+        },
+        "edge": {
+          "sha256": "dd7a496c5e2a0270a891970f6bb2e7548b38768199fbde13586df196c769283d",
+          "size": 13317
+        },
+        "firefox": {
+          "sha256": "cc3724d12e46e283e02dd3c83f9401606ee2e9afa549cb2eda4adf0cec1aaebf",
+          "size": 13388
+        }
+      }
+    },
+    {
+      "slug": "pull-request-helper",
+      "name": "pull-request-helper",
+      "title": "Pull Request Helper",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Lists the changed files on a GitHub pull request and lets you mark each one as reviewed.",
+      "uiContext": [
+        "content"
+      ],
+      "surfaces": [
+        "content"
+      ],
+      "entrypoints": [
+        "content/scripts.ts",
+        "content/styles.css"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": false,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "github",
+        "code-review",
+        "content-script",
+        "storage",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open the Files changed tab of any GitHub pull request",
+        "Tick files as you review them and watch the progress bar fill"
+      ],
+      "useCases": [
+        "Keep track of a long code review across visits",
+        "Starting point for a panel injected into a single-page app",
+        "Keep state per page in storage with no API token"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/pull-request-helper/extension.config.js",
+        "templates/pull-request-helper/src/content/scripts.ts",
+        "templates/pull-request-helper/src/content/styles.css",
+        "templates/pull-request-helper/src/images/icon-128.png",
+        "templates/pull-request-helper/src/images/icon-16.png",
+        "templates/pull-request-helper/src/images/icon-32.png",
+        "templates/pull-request-helper/src/images/icon-48.png",
+        "templates/pull-request-helper/src/images/icon-64.png",
+        "templates/pull-request-helper/src/images/icon.png",
+        "templates/pull-request-helper/src/manifest.json",
+        "templates/pull-request-helper/src/reviewed.ts",
+        "templates/pull-request-helper/src/selectors.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/pull-request-helper/screenshot.png",
+      "icon": "templates/pull-request-helper/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/pull-request-helper",
+      "purpose": "Lists the changed files on a GitHub pull request and lets you mark each one as reviewed.",
+      "makeItYours": [
+        "Keep my ticks in step with GitHub's own Viewed checkbox on each file.",
+        "Group the files by folder and put test files last.",
+        "Move the panel to the left side and give it my brand colors."
+      ],
+      "selectors": "templates/pull-request-helper/src/selectors.ts",
+      "standIn": "templates/pull-request-helper/stand-in/index.html",
+      "shelf": "purpose",
+      "builtWith": "claude-app",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "pull-request-helper",
+        "buildId": "d86ca0e",
+        "id": "prj_79ea2a33-cd86-42b6-99e3-83cb557f681e"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/pull-request-helper/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/pull-request-helper/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/pull-request-helper/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/pull-request-helper/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "deb6b42507d79a4b473aec43feb7d76239e10f51399ae6c477a98889e5edcc66",
+          "size": 8818
+        },
+        "edge": {
+          "sha256": "deb6b42507d79a4b473aec43feb7d76239e10f51399ae6c477a98889e5edcc66",
+          "size": 8818
+        },
+        "firefox": {
+          "sha256": "f36294d9ae2251d7323d17a76e89e98bb9797de623827f6ded0c6e766a778494",
+          "size": 8888
+        }
+      }
+    },
+    {
+      "slug": "salesforce-record-notes",
+      "name": "salesforce-record-notes",
+      "title": "Salesforce Record Notes",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Keeps a private note for each Salesforce record in a side panel, saved only in your browser.",
+      "uiContext": [
+        "sidebar",
+        "action",
+        "background"
+      ],
+      "surfaces": [
+        "action",
+        "sidebar",
+        "background"
+      ],
+      "entrypoints": [
+        "sidebar/index.html",
+        "background.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage",
+        "sidePanel"
+      ],
+      "host_permissions": [
+        "https://*.lightning.force.com/*"
+      ],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "salesforce",
+        "side-panel",
+        "notes",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 3,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open a Salesforce record and click the toolbar button to open the side panel",
+        "Type a note; it is saved for that record and comes back when you return to it"
+      ],
+      "useCases": [
+        "Keep private call notes and reminders next to each account, contact or deal",
+        "Starting point for a side panel that follows the active tab",
+        "Notes keyed by an ID read from the page address, kept in local extension storage"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/salesforce-record-notes/extension.config.js",
+        "templates/salesforce-record-notes/src/background.ts",
+        "templates/salesforce-record-notes/src/images/icon-128.png",
+        "templates/salesforce-record-notes/src/images/icon-16.png",
+        "templates/salesforce-record-notes/src/images/icon-32.png",
+        "templates/salesforce-record-notes/src/images/icon-48.png",
+        "templates/salesforce-record-notes/src/images/icon-64.png",
+        "templates/salesforce-record-notes/src/images/icon.png",
+        "templates/salesforce-record-notes/src/manifest.json",
+        "templates/salesforce-record-notes/src/notes.ts",
+        "templates/salesforce-record-notes/src/record.ts",
+        "templates/salesforce-record-notes/src/sidebar/index.html",
+        "templates/salesforce-record-notes/src/sidebar/scripts.ts",
+        "templates/salesforce-record-notes/src/sidebar/styles.css"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/salesforce-record-notes/screenshot.png",
+      "icon": "templates/salesforce-record-notes/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/salesforce-record-notes",
+      "purpose": "Keeps a private note for each Salesforce record in a side panel, saved only in your browser.",
+      "makeItYours": [
+        "Add a list of every saved note in the side panel, with a link back to each record.",
+        "Add a reminder date to each note and show the records that are due first.",
+        "Add an Export button that downloads all notes as a CSV file."
+      ],
+      "selectors": null,
+      "standIn": "templates/salesforce-record-notes/stand-in/index.html",
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "salesforce-record-notes",
+        "buildId": "d86ca0e",
+        "id": "prj_d6fc29c7-ef8e-41ff-adf9-ee2c82f20f61"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/salesforce-record-notes/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "ba28e41f1404975a3847187d75d362707137714b820e203af6a51698000d41af",
+          "size": 8460
+        },
+        "edge": {
+          "sha256": "ba28e41f1404975a3847187d75d362707137714b820e203af6a51698000d41af",
+          "size": 8460
+        },
+        "firefox": {
+          "sha256": "41a83395dded9277ae2f345d2a3eeb92f94eb413c67ade6d6463693e4e6ba69e",
+          "size": 8519
+        }
+      }
+    },
+    {
+      "slug": "tab-tidy",
+      "name": "tab-tidy",
+      "title": "Tab tidy",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Lists the current window's tabs by site, closes duplicate and unused tabs, and groups tabs by site into tab groups.",
+      "uiContext": [
+        "action"
+      ],
+      "surfaces": [
+        "action"
+      ],
+      "entrypoints": [
+        "./action/index.html"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": false,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "tabs",
+        "tabGroups"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "tabs",
+        "tab-groups",
+        "popup",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open a few tabs, two of them on the same page, and click the toolbar button",
+        "Press Close duplicates, then Group by site, and watch the tab strip change"
+      ],
+      "useCases": [
+        "Clear out duplicate and forgotten tabs in one click",
+        "Starting point for a popup that reads and changes the open tabs",
+        "Sort tabs into Chrome tab groups with the tabGroups API"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/tab-tidy/extension.config.js",
+        "templates/tab-tidy/src/action/index.html",
+        "templates/tab-tidy/src/action/scripts.ts",
+        "templates/tab-tidy/src/action/styles.css",
+        "templates/tab-tidy/src/images/icon-128.png",
+        "templates/tab-tidy/src/images/icon-16.png",
+        "templates/tab-tidy/src/images/icon-32.png",
+        "templates/tab-tidy/src/images/icon-48.png",
+        "templates/tab-tidy/src/images/icon-64.png",
+        "templates/tab-tidy/src/images/icon.png",
+        "templates/tab-tidy/src/manifest.json",
+        "templates/tab-tidy/src/sites.ts",
+        "templates/tab-tidy/src/tabs.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/tab-tidy/screenshot.png",
+      "icon": "templates/tab-tidy/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/tab-tidy",
+      "purpose": "Lists the current window's tabs by site, closes duplicate and unused tabs, and groups tabs by site into tab groups.",
+      "makeItYours": [
+        "Add a 1 month choice to the Close tabs older than select.",
+        "Group mail.google.com and docs.google.com together under google.com.",
+        "Also list and tidy the tabs of every open window, not only the current one."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "tab-tidy",
+        "buildId": "d86ca0e",
+        "id": "prj_f6254eeb-53e8-4497-9260-e3f5cd4b0261"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/tab-tidy/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/tab-tidy/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/tab-tidy/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/tab-tidy/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "1d604b34500126684638b3d6e5269b121d2fc5df283d95023bfd2524304993b1",
+          "size": 9180
+        },
+        "edge": {
+          "sha256": "1d604b34500126684638b3d6e5269b121d2fc5df283d95023bfd2524304993b1",
+          "size": 9180
+        },
+        "firefox": {
+          "sha256": "382eb29ef0179cac081a68688690083138e962125f5b59671ebe61a0e972d3e8",
+          "size": 9236
+        }
+      }
+    },
+    {
+      "slug": "theme",
+      "name": "theme",
+      "title": "Browser Theme",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "A starter browser theme: change the colors in src/manifest.json.",
+      "uiContext": [],
+      "surfaces": [],
+      "entrypoints": [],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "extension.config.js"
+      ],
+      "hasBackground": false,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "theme",
+        "colors",
+        "no-code"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 1,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the theme applied",
+        "Open a new tab to see the frame, toolbar and new tab page colors",
+        "Edit the colors under chromium:theme and firefox:theme in src/manifest.json"
+      ],
+      "useCases": [
+        "A browser theme for Chrome, Edge and Firefox from one manifest",
+        "Starting point for a dark, light or brand-colored theme",
+        "A theme that ships no code, only colors and icons"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/theme/extension.config.js",
+        "templates/theme/src/images/icon-128.png",
+        "templates/theme/src/images/icon-16.png",
+        "templates/theme/src/images/icon-32.png",
+        "templates/theme/src/images/icon-48.png",
+        "templates/theme/src/images/icon-64.png",
+        "templates/theme/src/images/icon.png",
+        "templates/theme/src/manifest.json"
+      ],
+      "browsers": [
+        "chrome",
+        "edge"
+      ],
+      "screenshot": "templates/theme/screenshot.png",
+      "icon": "templates/theme/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/theme",
+      "purpose": "Paints the browser frame, toolbar, tabs and new tab page in your colors on Chrome, Edge and Firefox.",
+      "makeItYours": [
+        "Make it a dark theme with a blue accent.",
+        "Change the colors to match my brand, keeping chromium:theme and firefox:theme in step.",
+        "Set toolbar_text and tab_text so every label stays easy to read."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "shelf": "theme",
+      "builtWith": "mcp",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "theme",
+        "buildId": "d86ca0e",
+        "id": "prj_c5e7ea63-c16f-4085-9c01-9be1842dca35"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/theme/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/theme/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/theme/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/theme/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "a1ed0896af8428da22a12e98207aa77b8652bd9679240c99bea1e56f827af937",
+          "size": 23845
+        },
+        "edge": {
+          "sha256": "a1ed0896af8428da22a12e98207aa77b8652bd9679240c99bea1e56f827af937",
+          "size": 23845
+        },
+        "firefox": {
+          "sha256": "72481fa3f668f776e1a945c56b7243ba0c0de33a228820bb3c7177d4a0929869",
+          "size": 23869
+        }
+      }
+    },
+    {
+      "slug": "ticket-actions",
+      "name": "ticket-actions",
+      "title": "Ticket Actions",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Adds an action bar to Jira and Zendesk tickets: copy a Markdown link or a short summary, or open the ticket in a new tab.",
+      "uiContext": [
+        "content",
+        "options"
+      ],
+      "surfaces": [
+        "content",
+        "options"
+      ],
+      "entrypoints": [
+        "options/index.html",
+        "content/scripts.ts",
+        "content/styles.css"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": false,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "jira",
+        "zendesk",
+        "content-script",
+        "options",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 3,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open a Jira issue or a Zendesk ticket and use the action bar in the bottom right corner",
+        "Edit the lists in src/selectors.ts when a field reads empty on your site"
+      ],
+      "useCases": [
+        "Paste a ticket into chat, docs or a commit message as a Markdown link",
+        "Starting point for a content script that adds buttons to a web app you use at work",
+        "An options page with one switch per site"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/ticket-actions/extension.config.js",
+        "templates/ticket-actions/src/content/scripts.ts",
+        "templates/ticket-actions/src/content/styles.css",
+        "templates/ticket-actions/src/images/icon-128.png",
+        "templates/ticket-actions/src/images/icon-16.png",
+        "templates/ticket-actions/src/images/icon-32.png",
+        "templates/ticket-actions/src/images/icon-48.png",
+        "templates/ticket-actions/src/images/icon-64.png",
+        "templates/ticket-actions/src/images/icon.png",
+        "templates/ticket-actions/src/manifest.json",
+        "templates/ticket-actions/src/options/index.html",
+        "templates/ticket-actions/src/options/scripts.ts",
+        "templates/ticket-actions/src/options/styles.css",
+        "templates/ticket-actions/src/selectors.ts",
+        "templates/ticket-actions/src/settings.ts",
+        "templates/ticket-actions/src/ticket.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/ticket-actions/screenshot.png",
+      "icon": "templates/ticket-actions/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/ticket-actions",
+      "purpose": "Adds an action bar to Jira and Zendesk tickets: copy a Markdown link or a short summary, or open the ticket in a new tab.",
+      "makeItYours": [
+        "Add the priority and the reporter to the copied summary.",
+        "Add a button that copies just the ticket key, and a keyboard shortcut for Copy link.",
+        "Add GitHub issue pages as a third site with its own switch."
+      ],
+      "selectors": "templates/ticket-actions/src/selectors.ts",
+      "standIn": "templates/ticket-actions/stand-in/jira.html",
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "ticket-actions",
+        "buildId": "d86ca0e",
+        "id": "prj_e4160c29-5253-4d88-9c05-a883192540b6"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/ticket-actions/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/ticket-actions/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ticket-actions/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ticket-actions/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "3c1199b5b3a7671a742888b1f26f54b92f4df79aafe348ede1b30f8396ff8aba",
+          "size": 11883
+        },
+        "edge": {
+          "sha256": "3c1199b5b3a7671a742888b1f26f54b92f4df79aafe348ede1b30f8396ff8aba",
+          "size": 11883
+        },
+        "firefox": {
+          "sha256": "788368c91629a86548838fc8ff6030399aa55a355c6fd32eb584f23517246c97",
+          "size": 11952
+        }
+      }
+    },
+    {
+      "slug": "word-saver",
+      "name": "word-saver",
+      "title": "Word Saver",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Saves a word you select on any page with its sentence, and lists your words in a popup with search, CSV export and delete.",
+      "uiContext": [
+        "content",
+        "action",
+        "background"
+      ],
+      "surfaces": [
+        "content",
+        "action",
+        "background"
+      ],
+      "entrypoints": [
+        "./action/index.html",
+        "background.ts",
+        "content/scripts.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage",
+        "contextMenus"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "language-learning",
+        "content-script",
+        "context-menu",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Select a word on any page and click the Save button that appears",
+        "Open the popup to search your words, delete one or export them to CSV"
+      ],
+      "useCases": [
+        "Collect new vocabulary with its sentence while you read in another language",
+        "Starting point for a content script button that acts on a selection",
+        "A popup list over chrome.storage with search, delete and export"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/word-saver/extension.config.js",
+        "templates/word-saver/src/action/index.html",
+        "templates/word-saver/src/action/scripts.ts",
+        "templates/word-saver/src/action/styles.css",
+        "templates/word-saver/src/background.ts",
+        "templates/word-saver/src/content/scripts.ts",
+        "templates/word-saver/src/images/icon-128.png",
+        "templates/word-saver/src/images/icon-16.png",
+        "templates/word-saver/src/images/icon-32.png",
+        "templates/word-saver/src/images/icon-48.png",
+        "templates/word-saver/src/manifest.json",
+        "templates/word-saver/src/sentence.ts",
+        "templates/word-saver/src/words.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/word-saver/screenshot.png",
+      "icon": "templates/word-saver/src/images/icon-128.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/word-saver",
+      "purpose": "Saves a word you select on any page with its sentence, and lists your words in a popup with search, CSV export and delete.",
+      "makeItYours": [
+        "Look up each saved word in a free dictionary API and save its definition.",
+        "Let me tag words by language and filter the list by tag.",
+        "Export to an Anki-ready file with the word on the front and the sentence on the back."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "shelf": "purpose",
+      "builtWith": "claude-app",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "word-saver",
+        "buildId": "d86ca0e",
+        "id": "prj_a1f0cffe-bb9a-4c6b-a475-3ab7e20e3c74"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/word-saver/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/word-saver/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/word-saver/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/word-saver/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "05b3b89c0606a347d38eb4bbcaa51bcd2b6b21293d9597ff371326f00f38e2c8",
+          "size": 9074
+        },
+        "edge": {
+          "sha256": "05b3b89c0606a347d38eb4bbcaa51bcd2b6b21293d9597ff371326f00f38e2c8",
+          "size": 9074
+        },
+        "firefox": {
+          "sha256": "ed9cfb8c391bb22b624f4f266c78f35270e008e047d231b7a0a75e36e74d40f0",
+          "size": 9118
+        }
+      }
+    },
+    {
+      "slug": "youtube-notes",
+      "name": "youtube-notes",
+      "title": "YouTube Notes and Transcript",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Shows a YouTube video's transcript in a side panel and keeps timestamped notes for each video.",
+      "uiContext": [
+        "content",
+        "sidebar",
+        "action",
+        "background"
+      ],
+      "surfaces": [
+        "content",
+        "action",
+        "sidebar",
+        "background"
+      ],
+      "entrypoints": [
+        "sidebar/index.html",
+        "background.ts",
+        "content/scripts.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage",
+        "sidePanel"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "youtube",
+        "side-panel",
+        "content-script",
+        "storage",
+        "typescript"
+      ],
+      "difficulty": "intermediate",
+      "timeToFirstSuccessMinutes": 3,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open a YouTube video and click the toolbar button to open the side panel",
+        "Write a note, then click its timestamp to jump the video back to that moment"
+      ],
+      "useCases": [
+        "Take timestamped notes on talks, courses and tutorials",
+        "Starting point for a side panel that talks to a content script",
+        "Read what a page already shows, such as a transcript, with no network calls"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/youtube-notes/extension.config.js",
+        "templates/youtube-notes/src/background.ts",
+        "templates/youtube-notes/src/content/scripts.ts",
+        "templates/youtube-notes/src/images/icon-128.png",
+        "templates/youtube-notes/src/images/icon-16.png",
+        "templates/youtube-notes/src/images/icon-32.png",
+        "templates/youtube-notes/src/images/icon-48.png",
+        "templates/youtube-notes/src/images/icon-64.png",
+        "templates/youtube-notes/src/images/icon.png",
+        "templates/youtube-notes/src/manifest.json",
+        "templates/youtube-notes/src/notes.ts",
+        "templates/youtube-notes/src/selectors.ts",
+        "templates/youtube-notes/src/sidebar/index.html",
+        "templates/youtube-notes/src/sidebar/scripts.ts",
+        "templates/youtube-notes/src/sidebar/styles.css"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/youtube-notes/screenshot.png",
+      "icon": "templates/youtube-notes/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/youtube-notes",
+      "purpose": "Shows a YouTube video's transcript in a side panel and keeps timestamped notes for each video.",
+      "makeItYours": [
+        "Add an Export as Markdown button that copies every note with a link to its moment.",
+        "Let me tag each note with a color and filter the list by tag.",
+        "Give the side panel my brand colors and rename it to Study Notes."
+      ],
+      "selectors": "templates/youtube-notes/src/selectors.ts",
+      "standIn": "templates/youtube-notes/stand-in/index.html",
+      "shelf": "purpose",
+      "builtWith": "claude-app",
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "youtube-notes",
+        "buildId": "d86ca0e",
+        "id": "prj_318f5b38-57bb-415c-8c7c-7a2146031694"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/d86ca0e4d1845a54fe27e29d66da0303feca578b/templates/youtube-notes/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/youtube-notes/builds/d86ca0e/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/youtube-notes/builds/d86ca0e/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/youtube-notes/builds/d86ca0e/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "e9e31d5d9c5f58b2fcd938d84316874aee6b38bfef3f4e2f4538346f2cbe590e",
+          "size": 11405
+        },
+        "edge": {
+          "sha256": "e9e31d5d9c5f58b2fcd938d84316874aee6b38bfef3f4e2f4538346f2cbe590e",
+          "size": 11405
+        },
+        "firefox": {
+          "sha256": "a1352c85411799a05d2b8513e1a30e3fe3f029eab0a92df77966fd1e5ddf02db",
+          "size": 11455
+        }
+      }
+    }
+  ]
+}

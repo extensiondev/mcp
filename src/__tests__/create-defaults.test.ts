@@ -7,6 +7,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { ENGINE_BIN_ENV, ENGINE_DIR_ENV } from "../lib/engine-override";
 import { DEFAULT_SERVER_OPTIONS, setServerOptions } from "../lib/tool-policy";
 import { PINNED_COMMIT } from "../lib/template-artifact-source";
+import { PURPOSE_PINNED_COMMIT } from "../lib/purpose-templates";
 import { parseStoreMd } from "../lib/store-md";
 import { listingForStore, parseStoreMdListing } from "../lib/store-md-listing";
 import { reviewerNoteBuildLine } from "../lib/store-md-toolchain";
@@ -420,6 +421,26 @@ describe("extension_create defaultsApplied", () => {
     expect(result.value.sourceCommit).toBe(PINNED_COMMIT);
     expect(result.value.template).toBe("content-react");
     expect(result.warnings.join(" ")).not.toContain("while extension_templates_read describes");
+  });
+
+  it("a purpose slug is scaffolded from extensiondev/templates at the purpose pin and answers that commit with no corpus warning", async () => {
+    const { extensionCreate } = await import("extension-create");
+    delete process.env.EXTENSION_CREATE_TEMPLATE_REF;
+    scaffoldTarget = path.join(tmpDir(), "probe");
+
+    const result = JSON.parse(await create.handler({ projectName: "probe", template: "ask-this-page" }));
+
+    expect(vi.mocked(extensionCreate).mock.lastCall?.[1]?.template).toBe(
+      `https://github.com/extensiondev/templates/tree/${PURPOSE_PINNED_COMMIT}/templates/ask-this-page`,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result.value.sourceCommit).toBe(PURPOSE_PINNED_COMMIT);
+    expect(result.warnings.join(" ")).not.toContain("while extension_templates_read describes");
+
+    await create.handler({ projectName: "probe", template: "content-react" });
+
+    expect(vi.mocked(extensionCreate).mock.lastCall?.[1]?.template).toBe("content-react");
   });
 
   it("493: a scaffold recorded at another commit is named beside the catalog's, and a person's own ref is kept", async () => {

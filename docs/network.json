@@ -61,6 +61,13 @@
       }
     },
     {
+      "host": "github.com",
+      "reachedBy": "extension_create with a purpose template (a shallow git fetch of its folder from extensiondev/templates)",
+      "sends": "The purpose catalog commit in the git request.",
+      "login": "none",
+      "optOut": "Do not call extension_create with a template whose shelf is purpose."
+    },
+    {
       "host": "registry.npmjs.org",
       "reachedBy": "extension_create (the project's dependency install) and every engine command when the project has no engine of its own (npx extension@<version>)",
       "sends": "The package names and versions being installed.",
@@ -187,7 +194,6 @@
     "developer.mozilla.org",
     "extension.dev",
     "extensionworkshop.com",
-    "github.com",
     "inspect.extension.dev",
     "learn.microsoft.com",
     "media.extension.land",

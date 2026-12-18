@@ -44,6 +44,13 @@ export interface TemplateMeta {
   aiRecommendFor?: string[];
   patternExplanation?: string;
   keyFiles?: string[];
+  shelf?: string;
+}
+
+export interface TemplateOrigin {
+  repo: string;
+  commit: string;
+  dir: string;
 }
 
 export interface TemplatesMetaV2 {

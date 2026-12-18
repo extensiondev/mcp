@@ -4,6 +4,8 @@ import os from "node:os";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import purposeSnapshot from "../lib/purpose-templates-meta.snapshot.json";
+
 import type * as OsModule from "node:os";
 
 vi.mock("node:os", async (importOriginal) => {
@@ -65,8 +67,9 @@ async function load() {
   vi.resetModules();
   const source = await import("../lib/template-artifact-source");
   const cache = await import("../lib/templates-cache");
+  const purpose = await import("../lib/purpose-templates");
 
-  return { ...source, ...cache };
+  return { ...source, ...cache, ...purpose };
 }
 
 let savedCommit: string | undefined;
@@ -146,10 +149,11 @@ describe("the registry catalog behind extension_templates_read", () => {
     });
 
     const listed = await listTemplatesWithSource();
+    const framework = listed.templates.filter((t) => !t.shelf);
 
     expect(listed.source).toBe("live");
-    expect(listed.templates.map((t) => t.slug)).toEqual(["action"]);
-    expect(listed.templates[0]!.downloads).toEqual(ROW.downloads);
+    expect(framework.map((t) => t.slug)).toEqual(["action"]);
+    expect(framework[0]!.downloads).toEqual(ROW.downloads);
     expect(await resolvedTemplateCommit()).toBe(PINNED_COMMIT);
     expect(seen.some((url) => new URL(url).hostname === "raw.githubusercontent.com")).toBe(false);
   });
@@ -169,7 +173,7 @@ describe("the registry catalog behind extension_templates_read", () => {
 
     const listed = await listTemplatesWithSource();
 
-    expect(listed.templates.map((t) => t.slug)).toEqual(["from-raw-github"]);
+    expect(listed.templates.filter((t) => !t.shelf).map((t) => t.slug)).toEqual(["from-raw-github"]);
     expect(seen).not.toContain(
       `https://registry.test/extension-dev/catalog/${OTHER_COMMIT}.json`,
     );
@@ -239,5 +243,104 @@ describe("the registry catalog behind extension_templates_read", () => {
     expect(read.note).toContain(OTHER_COMMIT);
     expect(read.note).toContain(PINNED_COMMIT);
     expect(fs.existsSync(path.join(cacheDir, "templates-meta.json"))).toBe(false);
+  });
+});
+
+describe("the purpose shelf beside the Extension.js catalog", () => {
+  const PURPOSE_POINTER_URL = "https://registry.test/extension-dev/catalog/purpose/latest.json";
+
+  const purposePointerAt = (commit: string): Served => ({
+    schema: "templates-catalog-channel/v1",
+    channel: "latest",
+    commit,
+    catalog: `/extension-dev/catalog/purpose/${commit}.json`,
+  });
+
+  const purposeDocumentAt = (commit: string, templates: Served[]): Served => ({
+    schema: "templates-catalog/v1",
+    source: { repo: "extensiondev/templates", commit },
+    generatedAt: "2026-12-18T13:01:21.322Z",
+    workspace: "extension-dev",
+    templates,
+  });
+
+  const PURPOSE_ROW = { ...ROW, slug: "ask-this-page", description: "Ask about the page", surfaces: ["sidebar"], shelf: "purpose" };
+
+  it("lists both shelves live at their pins, marks only the purpose rows, and drops a purpose slug the framework catalog already names", async () => {
+    const { PINNED_COMMIT, PURPOSE_PINNED_COMMIT, listTemplatesWithSource } = await load();
+    serve({
+      [POINTER_URL]: pointerAt(PINNED_COMMIT),
+      [`https://registry.test/extension-dev/catalog/${PINNED_COMMIT}.json`]: documentAt(PINNED_COMMIT, [ROW]),
+      [PURPOSE_POINTER_URL]: purposePointerAt(PURPOSE_PINNED_COMMIT),
+      [`https://registry.test/extension-dev/catalog/purpose/${PURPOSE_PINNED_COMMIT}.json`]: purposeDocumentAt(PURPOSE_PINNED_COMMIT, [
+        PURPOSE_ROW,
+        { ...PURPOSE_ROW, slug: "theme", description: "Colors for the browser", shelf: "theme" },
+        { ...PURPOSE_ROW, slug: "action" },
+      ]),
+    });
+
+    const listed = await listTemplatesWithSource();
+
+    expect(listed.source).toBe("live");
+    expect(listed.purposeSource).toBe("live");
+    expect(listed.total).toBe(3);
+    expect(listed.templates.map((t) => [t.slug, t.shelf])).toEqual([["ask-this-page", "purpose"], ["theme", "theme"], ["action", undefined]]);
+    expect((await listTemplatesWithSource({ query: "ask about the page" })).templates.map((t) => t.slug)).toEqual(["ask-this-page"]);
+  });
+
+  it("refuses a purpose pointer at another commit and lists the bundled purpose snapshot, cut at the pin, with no warning", async () => {
+    const { PINNED_COMMIT, PURPOSE_PINNED_COMMIT, listTemplatesWithSource } = await load();
+    const seen = serve({
+      [POINTER_URL]: pointerAt(PINNED_COMMIT),
+      [`https://registry.test/extension-dev/catalog/${PINNED_COMMIT}.json`]: documentAt(PINNED_COMMIT, [ROW]),
+      [PURPOSE_POINTER_URL]: purposePointerAt(OTHER_COMMIT),
+      [`https://registry.test/extension-dev/catalog/purpose/${OTHER_COMMIT}.json`]: purposeDocumentAt(OTHER_COMMIT, [{ ...PURPOSE_ROW, slug: "moved" }]),
+    });
+
+    const listed = await listTemplatesWithSource();
+    const purpose = listed.templates.filter((t) => t.shelf);
+
+    expect(listed.purposeSource).toBe("bundled-snapshot");
+    expect(listed.note).toBeUndefined();
+    expect(purpose.map((t) => t.slug)).toEqual(purposeSnapshot.templates.map((t) => t.slug));
+    expect(purpose.some((t) => t.slug === "moved")).toBe(false);
+    expect(seen).not.toContain(`https://registry.test/extension-dev/catalog/purpose/${OTHER_COMMIT}.json`);
+    expect(purposeSnapshot.source).toEqual({ repo: "extensiondev/templates", commit: PURPOSE_PINNED_COMMIT });
+  });
+
+  it("answers every purpose template that lists files, by list and by slug, with no network", async () => {
+    const { getTemplateBySlug, listTemplatesWithSource } = await load();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    );
+
+    const seedable = purposeSnapshot.templates.filter((t) => t.files.length > 0).map((t) => t.slug);
+    const listed = new Set((await listTemplatesWithSource()).templates.map((t) => t.slug));
+
+    expect(seedable.length).toBeGreaterThan(0);
+
+    for (const slug of seedable) {
+      expect(listed.has(slug), slug).toBe(true);
+      expect((await getTemplateBySlug(slug))?.shelf, slug).toBeTruthy();
+    }
+  });
+
+  it("reads a purpose template's tree and files from extensiondev/templates at the purpose pin", async () => {
+    const { PURPOSE_PINNED_COMMIT, purposeOrigin, templateFileTree, templateFileUrls } = await load();
+    const seen = serve({
+      [`https://api.github.com/repos/extensiondev/templates/git/trees/${PURPOSE_PINNED_COMMIT}:templates/ask-this-page?recursive=1`]: {
+        truncated: false,
+        tree: [{ path: "src/manifest.json", type: "blob" }, { path: "package.json", type: "blob" }],
+      },
+    });
+
+    expect(await templateFileTree("ask-this-page", purposeOrigin())).toEqual(["package.json", "src/manifest.json"]);
+    expect(seen).toHaveLength(1);
+    expect(await templateFileUrls("ask-this-page", "templates/ask-this-page/src/manifest.json", purposeOrigin())).toEqual([
+      `https://raw.githubusercontent.com/extensiondev/templates/${PURPOSE_PINNED_COMMIT}/templates/ask-this-page/src/manifest.json`,
+    ]);
   });
 });

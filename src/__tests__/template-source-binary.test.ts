@@ -1,10 +1,22 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+import { PURPOSE_PINNED_COMMIT } from "../lib/purpose-templates";
 import { readTemplateSource } from "../tools/get-template-source";
 
 vi.mock("../lib/templates-cache", () => ({
   getTemplateBySlug: async (slug: string) =>
-    slug === "action"
+    slug === "ask-this-page"
+      ? {
+          slug: "ask-this-page",
+          description: "Ask about the page",
+          uiFramework: "",
+          surfaces: ["sidebar"],
+          permissions: [],
+          configFiles: ["tsconfig.json"],
+          files: ["templates/ask-this-page/src/manifest.json"],
+          shelf: "purpose",
+        }
+      : slug === "action"
       ? {
           slug: "action",
           description: "An action template",
@@ -22,15 +34,23 @@ vi.mock("../lib/templates-cache", () => ({
 
 let tree: string[] | null = null;
 
+const origins: Array<{ repo: string; commit: string; dir: string } | undefined> = [];
+
 vi.mock("../lib/template-artifact-source", () => ({
   stripTemplatePathPrefix: (slug: string, file: string) =>
     file.startsWith(`${slug}/`) ? file.slice(slug.length + 1) : file,
   templateCatalogUrl: (slug: string) => `https://example.invalid/${slug}`,
-  templateFileUrls: async (slug: string, file: string) => [
-    `https://example.invalid/${slug}/${file}`,
-  ],
+  templateFileUrls: async (slug: string, file: string, origin?: { repo: string; commit: string; dir: string }) => {
+    origins.push(origin);
+
+    return [`https://example.invalid/${slug}/${file}`];
+  },
   resolvedTemplateCommit: async () => "abc1234",
-  templateFileTree: async () => tree,
+  templateFileTree: async (_slug: string, origin?: { repo: string; commit: string; dir: string }) => {
+    origins.push(origin);
+
+    return tree;
+  },
 }));
 
 const PNG = Buffer.from([
@@ -106,6 +126,25 @@ describe("492: the file listing names every file the tool can read", () => {
     expect(frame.hint).toContain("Every file of the template at sourceCommit");
     expect(frame.hint).toContain("template.meta.json, template.spec.ts, screenshot.png are catalog scaffolding that extension_create does not copy");
     expect(frame.warnings).toEqual([]);
+  });
+
+  it("reads a purpose template from extensiondev/templates at the purpose pin and says which shelf it is on", async () => {
+    tree = ["package.json", "src/manifest.json"];
+    origins.length = 0;
+
+    const listing = JSON.parse(await readTemplateSource({ slug: "ask-this-page" }));
+    const read = JSON.parse(await readTemplateSource({ slug: "ask-this-page", files: ["src/manifest.json"] }));
+    const pin = { repo: "extensiondev/templates", commit: PURPOSE_PINNED_COMMIT, dir: "templates" };
+
+    expect(listing.value).toMatchObject({ slug: "ask-this-page", shelf: "purpose", sourceCommit: PURPOSE_PINNED_COMMIT, files: tree });
+    expect(read.value.fileContents["src/manifest.json"]).toBe(MANIFEST);
+    expect(read.value.sourceCommit).toBe(PURPOSE_PINNED_COMMIT);
+    expect(origins).toEqual([pin, pin]);
+
+    origins.length = 0;
+    await readTemplateSource({ slug: "action" });
+
+    expect(origins).toEqual([undefined]);
   });
 
   it("falls back to the catalog's files plus its config files and says what that listing leaves out", async () => {

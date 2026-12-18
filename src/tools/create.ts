@@ -15,6 +15,7 @@ import { engineRefusal, exactVersion } from "../lib/exec";
 import { resolveEngineOverride } from "../lib/engine-override";
 import { captureTemplateSeed } from "../lib/funnel-telemetry";
 import { DEFAULT_TEMPLATE, pinnedTemplateCommit, templateCatalogUrl } from "../lib/template-artifact-source";
+import { PURPOSE_PINNED_COMMIT, pinnedPurposeScaffold } from "../lib/purpose-templates";
 import { envelope } from "../lib/envelope";
 import { inputValidationError } from "../lib/validate-input";
 import { shellPath } from "../lib/shell-words";
@@ -271,10 +272,11 @@ export async function handler(args: {
 
   const readFromRoot = !path.isAbsolute(args.parentDir ?? args.projectName) && path.parse(process.cwd()).root === process.cwd();
   const requestedRef = process.env[TEMPLATE_REF_ENV] || pinnedTemplateCommit();
+  const purposeSource = pinnedPurposeScaffold(args.template ?? DEFAULT_TEMPLATE);
   const attempt = () =>
     withCatalogPin(() =>
       extensionCreate(projectInput, {
-        template: args.template ?? DEFAULT_TEMPLATE,
+        template: purposeSource ?? args.template ?? DEFAULT_TEMPLATE,
         install: args.install ?? true,
         logger: { log: capture("log"), error: capture("error") },
       }),
@@ -398,9 +400,9 @@ export async function handler(args: {
   const sayToPerson = [storeMdWritten ? STORE_MD_DRAFT_SENTENCE : null, mcpConfigSentence].filter(Boolean).join(" ");
   const catalogUrl = templateCatalogUrl(result.template, "mcp-create");
   const catalogCommit = pinnedTemplateCommit();
-  const sourceCommit = scaffoldSourceCommit(result) ?? requestedRef;
+  const sourceCommit = purposeSource ? PURPOSE_PINNED_COMMIT : scaffoldSourceCommit(result) ?? requestedRef;
   const corpusWarning =
-    sourceCommit !== catalogCommit
+    !purposeSource && sourceCommit !== catalogCommit
       ? `The scaffold came from extension-js/templates at ${sourceCommit} while extension_templates_read describes ${catalogCommit}, so what was read there can differ from what was written here. Unset ${TEMPLATE_REF_ENV} to scaffold from the catalog's commit.`
       : undefined;
   const refusal = engineRefusal();

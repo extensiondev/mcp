@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { getTemplateBySlug } from "../lib/templates-cache";
+import { purposeOrigin } from "../lib/purpose-templates";
 import {
   stripTemplatePathPrefix,
   templateCatalogUrl,
@@ -58,9 +59,11 @@ export async function readTemplateSource(args: {
     });
   }
 
-  const sourceCommit = await resolvedTemplateCommit();
+  const origin = template.shelf ? purposeOrigin() : undefined;
+  const sourceCommit = origin ? origin.commit : await resolvedTemplateCommit();
   const meta = {
     slug: template.slug,
+    ...(origin ? { shelf: template.shelf } : {}),
     sourceCommit,
     description: template.description,
     uiFramework: template.uiFramework || "vanilla",
@@ -73,7 +76,7 @@ export async function readTemplateSource(args: {
   };
 
   if (!args.files?.length) {
-    const tree = await templateFileTree(template.slug);
+    const tree = await templateFileTree(template.slug, origin);
     const catalogFiles = [
       ...template.files.map((f) => stripTemplatePathPrefix(template.slug, f)),
       ...(template.configFiles ?? []),
@@ -112,7 +115,7 @@ export async function readTemplateSource(args: {
 
   await Promise.all(
     args.files.map(async (filePath) => {
-      const urls = await templateFileUrls(args.slug, filePath);
+      const urls = await templateFileUrls(template.slug, filePath, origin);
       let lastStatus = 0;
 
       for (const url of urls) {

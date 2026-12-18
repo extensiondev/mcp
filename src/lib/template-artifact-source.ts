@@ -15,6 +15,8 @@ import { PROD_ORIGINS } from "@extension.dev/urls/origins";
 import { mcpOrigins } from "./origins";
 import { dropTrailing } from "./linear-text";
 
+import type { TemplateOrigin } from "./types";
+
 const DEFAULT_CATALOG_URL = `${PROD_ORIGINS.registry}/extension-dev/catalog/latest.json`;
 
 const CATALOG_SCHEMA = "templates-catalog/v1";
@@ -37,8 +39,14 @@ export function pinnedTemplateCommit(): string {
   return pinnedCommitOverride() || PINNED_COMMIT;
 }
 
-function rawBaseForCommit(commit: string): string {
-  return `https://raw.githubusercontent.com/extension-js/templates/${commit}`;
+const FRAMEWORK_REPO = "extension-js/templates";
+
+export function frameworkOrigin(): TemplateOrigin {
+  return { repo: FRAMEWORK_REPO, commit: pinnedTemplateCommit(), dir: "examples" };
+}
+
+function rawBase(repo: string, commit: string): string {
+  return `https://raw.githubusercontent.com/${repo}/${commit}`;
 }
 
 function catalogDocumentUrl(pointerUrl: string, catalogPath: string): string {
@@ -171,7 +179,7 @@ export async function templateMetaUrls(): Promise<string[]> {
   const release = await resolveRelease();
   if (release) urls.push(release.catalogUrl);
 
-  urls.push(`${rawBaseForCommit(pinnedTemplateCommit())}/templates-meta.json`);
+  urls.push(`${rawBase(FRAMEWORK_REPO, pinnedTemplateCommit())}/templates-meta.json`);
 
   return urls;
 }
@@ -180,15 +188,13 @@ export function stripTemplatePathPrefix(
   slug: string,
   relativePath: string,
 ): string {
-  for (const dir of ["public", "examples"]) {
+  for (const dir of ["public", "examples", "templates"]) {
     const prefix = `${dir}/${slug}/`;
     if (relativePath.startsWith(prefix)) return relativePath.slice(prefix.length);
   }
 
   return relativePath;
 }
-
-const TREE_API_BASE = "https://api.github.com/repos/extension-js/templates/git/trees";
 
 const treeMemo = new Map<string, Promise<string[] | null>>();
 
@@ -218,10 +224,10 @@ function writeCachedTree(file: string, files: string[]): void {
   }
 }
 
-async function fetchTemplateTree(commit: string, slug: string): Promise<string[] | null> {
+async function fetchTemplateTree(origin: TemplateOrigin, slug: string): Promise<string[] | null> {
   try {
     const response = await fetch(
-      `${TREE_API_BASE}/${commit}:examples/${encodeURIComponent(slug)}?recursive=1`,
+      `https://api.github.com/repos/${origin.repo}/git/trees/${origin.commit}:${origin.dir}/${encodeURIComponent(slug)}?recursive=1`,
       { headers: { Accept: "application/vnd.github+json" } },
     );
     if (!response.ok) return null;
@@ -243,8 +249,8 @@ async function fetchTemplateTree(commit: string, slug: string): Promise<string[]
   }
 }
 
-export async function templateFileTree(slug: string): Promise<string[] | null> {
-  const commit = pinnedTemplateCommit();
+export async function templateFileTree(slug: string, origin: TemplateOrigin = frameworkOrigin()): Promise<string[] | null> {
+  const commit = origin.commit;
   const key = `${commit}/${slug}`;
   const pending = treeMemo.get(key);
   if (pending) return pending;
@@ -254,7 +260,7 @@ export async function templateFileTree(slug: string): Promise<string[] | null> {
     const cached = readCachedTree(file);
     if (cached) return cached;
 
-    const files = await fetchTemplateTree(commit, slug);
+    const files = await fetchTemplateTree(origin, slug);
     if (files) writeCachedTree(file, files);
     else treeMemo.delete(key);
 
@@ -269,8 +275,9 @@ export async function templateFileTree(slug: string): Promise<string[] | null> {
 export async function templateFileUrls(
   slug: string,
   relativePath: string,
+  origin: TemplateOrigin = frameworkOrigin(),
 ): Promise<string[]> {
   const relative = stripTemplatePathPrefix(slug, relativePath);
 
-  return [`${rawBaseForCommit(pinnedTemplateCommit())}/examples/${slug}/${relative}`];
+  return [`${rawBase(origin.repo, origin.commit)}/${origin.dir}/${slug}/${relative}`];
 }

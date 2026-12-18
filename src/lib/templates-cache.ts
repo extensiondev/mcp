@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
+import { purposeTemplateBySlug, readPurposeCatalog, type PurposeSource } from "./purpose-templates";
 import { catalogCommitProblem, isPinnedCatalog, templateMetaUrls } from "./template-artifact-source";
 import { ruleDuration } from "./time-rule";
 
@@ -157,14 +158,18 @@ export interface TemplateFilters {
 
 export async function listTemplatesWithSource(
   filters?: TemplateFilters,
-): Promise<{ templates: TemplateMeta[]; source: TemplatesSource; total: number; note?: string }> {
-  const read = await fetchTemplatesMetaWithSource();
+): Promise<{ templates: TemplateMeta[]; source: TemplatesSource; purposeSource: PurposeSource; total: number; note?: string }> {
+  const [read, purpose] = await Promise.all([fetchTemplatesMetaWithSource(), readPurposeCatalog()]);
+  const frameworkSlugs = new Set(read.meta.templates.map((t) => t.slug));
+  const all = [...purpose.templates.filter((t) => !frameworkSlugs.has(t.slug)), ...read.meta.templates];
+  const note = [read.note, purpose.note].filter(Boolean).join(" ");
 
   return {
-    templates: applyTemplateFilters(read.meta.templates, filters),
+    templates: applyTemplateFilters(all, filters),
     source: read.source,
-    total: read.meta.templates.length,
-    ...(read.note ? { note: read.note } : {}),
+    purposeSource: purpose.source,
+    total: all.length,
+    ...(note ? { note } : {}),
   };
 }
 
@@ -256,5 +261,5 @@ export async function getTemplateBySlug(
 ): Promise<TemplateMeta | undefined> {
   const meta = await fetchTemplatesMeta();
 
-  return meta.templates.find((t) => t.slug === slug);
+  return meta.templates.find((t) => t.slug === slug) ?? (await purposeTemplateBySlug(slug));
 }
