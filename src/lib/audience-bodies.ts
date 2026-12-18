@@ -134,7 +134,123 @@ export function releaseCall(args: Args): EngineCall {
 }
 
 export function audienceReadCall(args: Args): EngineCall {
-  return { tool: RELEASE_READ_ENGINE, args: { ...picked(args, ["project", "workspace", "projectPath", "api"]), include: ["audience"] } };
+  return { tool: RELEASE_READ_ENGINE, args: { ...picked(args, ["project", "workspace", "projectPath", "api"]), include: [args.history === true ? "history" : "audience"] } };
+}
+
+export function readsHistoryAlone(args: Args): boolean {
+  return Array.isArray(args.include) && args.include.length === 1 && args.include[0] === "history";
+}
+
+export interface HistoryRow {
+  at: string | null;
+  build: { number: number | null; sha: string | null };
+  channel?: { slug: string; name: string };
+  store?: string;
+  browser?: string;
+  version?: string;
+  event: string;
+  by: string | null;
+}
+
+const numberOf = (value: unknown): number | null => (typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null);
+
+const firstText = (row: Args | null, keys: readonly string[]): string => keys.map((key) => text(row?.[key])).find(Boolean) ?? "";
+
+function channelHistoryRows(release: Args): HistoryRow[] {
+  const events: Array<Args | null> = Array.isArray(release.events) && release.events.some(isRow) ? release.events.filter(isRow) : [null];
+
+  return events.map((event) => {
+    const slug = firstText(event, ["channel"]) || text(release.channel);
+    const browser = firstText(event, ["browser"]) || text(release.browser);
+    const version = firstText(event, ["version"]) || text(release.version);
+
+    return {
+      at: (event ? text(event.timestamp) : firstText(release, ["promotedAt", "createdAt"])) || null,
+      build: { number: numberOf(event?.buildNumber) ?? numberOf(release.buildNumber), sha: firstText(event, ["build"]) || text(release.build) || null },
+      ...(slug ? { channel: { slug, name: channelPhrase(slug) } } : {}),
+      ...(browser ? { browser } : {}),
+      ...(version ? { version } : {}),
+      event: event ? [text(event.event), text(event.status)].filter(Boolean).join(", ") : text(release.status),
+      by: firstText(event, ["actor"]) || null,
+    };
+  });
+}
+
+function storeHistoryRow(row: Args): HistoryRow {
+  const packaged = isRow(row.storeVersion) ? row.storeVersion : null;
+
+  return {
+    at: firstText(row, ["updatedAt", "submittedAt", "readAt"]) || null,
+    build: { number: numberOf(row.buildNumber) ?? numberOf(packaged?.buildNumber), sha: text(row.buildSha) || null },
+    store: text(row.store),
+    ...(text(row.version) ? { version: text(row.version) } : {}),
+    event: text(row.state),
+    by: firstText(row, ["submittedBy", "actor"]) || null,
+  };
+}
+
+const sameSha = (a: string, b: string): boolean => a.startsWith(b) || b.startsWith(a);
+
+const timeOf = (row: HistoryRow): number => (row.at ? Date.parse(row.at) : Number.NaN);
+
+/* @invariant THE RELEASE HISTORY IS ONE LIST, NEWEST FIRST. Cezar ruled on
+ * 2026-12-17 to keep the history the read answered before 13.0.0 and cut the
+ * rest. The platform answers it as channel releases, one per browser with
+ * their recent events, beside the store releases; the read turns both into
+ * one row per change, each naming its build by number where any row knows
+ * it, the channel in its display name or the store, who did it and when.
+ */
+export function releaseHistoryRows(history: Args): HistoryRow[] {
+  const rows = [
+    ...(Array.isArray(history.releases) ? history.releases : []).filter(isRow).flatMap(channelHistoryRows),
+    ...(Array.isArray(history.storeReleases) ? history.storeReleases : []).filter(isRow).map(storeHistoryRow),
+  ];
+  const numbered = rows.filter((row) => row.build.number !== null && row.build.sha);
+
+  return rows
+    .map((row) => (row.build.number !== null || !row.build.sha ? row : { ...row, build: { ...row.build, number: numbered.find((known) => sameSha(known.build.sha!, row.build.sha!))?.build.number ?? null } }))
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => {
+      const [ta, tb] = [timeOf(a.row), timeOf(b.row)];
+
+      if (Number.isNaN(ta) || Number.isNaN(tb)) return Number.isNaN(ta) === Number.isNaN(tb) ? a.index - b.index : Number.isNaN(ta) ? 1 : -1;
+
+      return tb - ta || a.index - b.index;
+    })
+    .map(({ row }) => row);
+}
+
+export function historyHint(rows: HistoryRow[]): string {
+  const top = rows[0];
+
+  if (!top) return "No release is recorded for this project yet, so the history is empty; extension_release releases a release build to a channel.";
+
+  const build = top.build.number !== null ? `build #${top.build.number}${top.build.sha ? ` (${top.build.sha})` : ""}` : top.build.sha ? `build ${top.build.sha}` : "a build with no sha recorded";
+  const where = top.store ? storeNames([top.store]) : top.channel ? top.channel.name : "its destination";
+
+  return `The first row is the newest change: ${where} on ${build}${top.event ? `, ${top.event}` : ""}${top.at ? ` at ${top.at}` : ""}${top.by ? ` by ${top.by}` : ""}; each row after it is older.`;
+}
+
+const PROMOTE_READY_WARNING = /ready to promote/;
+
+export function historyAnswerOf(body: Args): Args {
+  const value = isRow(body.value) ? body.value : null;
+  const history = value && isRow(value.history) ? value.history : null;
+
+  if (body.ok !== true || !history || !Array.isArray(history.releases)) return body;
+
+  const rows = releaseHistoryRows(history);
+
+  return {
+    ...body,
+    hint: historyHint(rows),
+    value: {
+      ...picked(history, ["workspace", "project"]),
+      history: rows,
+      ...picked(history, ["moreReleases", "storeReleasesUnread", "releasesPageUrl"]),
+    },
+    ...(Array.isArray(body.warnings) ? { warnings: body.warnings.filter((line) => !PROMOTE_READY_WARNING.test(String(line))) } : {}),
+  };
 }
 
 export const AUDIENCE_ROUTES: Readonly<Record<AudienceView, (args: Args) => EngineCall>> = Object.freeze({

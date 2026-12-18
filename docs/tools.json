@@ -188,7 +188,7 @@
       "name": "extension_audience_read",
       "tier": "platform",
       "group": "platform",
-      "description": "Read who has which build: one row per channel and store with the build it holds, the newest release build it could take, whether it updates automatically, and the next step. Answers in one read; extension_release, extension_send_to_store and extension_withdraw act on a row.",
+      "description": "Read who has which build: a row per channel and store with the build it holds, the newest release build it could take, whether it auto-updates, and the next step; history: true answers past releases. extension_release, extension_send_to_store and extension_withdraw act on a row.",
       "gate": "the server started with --features=local,platform, and a login",
       "samplePrompt": "Which build does each channel and store have now?",
       "readOnly": true,
@@ -214,6 +214,12 @@
           "type": "string",
           "required": false,
           "description": "Project root; picks its project."
+        },
+        {
+          "name": "history",
+          "type": "boolean",
+          "required": false,
+          "description": "Release history, newest first: per change the build (#N, sha), channel or store, who and when."
         },
         {
           "name": "api",

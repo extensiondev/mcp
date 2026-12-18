@@ -11,6 +11,7 @@ import crypto from "node:crypto";
 import { autoOpenBlock, lanePageUrl, notOpenedNote, openCommandBlock, openPagesForPerson } from "./approval-open";
 import { askingOnly } from "./ask-only";
 import { APPROVALS_REQUEST_TOOL, actCall } from "./approvals-request";
+import { historyAnswerOf, readsHistoryAlone } from "./audience-bodies";
 import { PACKAGE_HOLD_FACT } from "./build-inputs";
 import { localPackageHolds } from "./build-inputs-local";
 import { resolveCredential, type CredentialRef } from "./credential-source";
@@ -536,7 +537,7 @@ function refreshes(args: Args): boolean {
 
 export const FORWARDED_TOOLS: Readonly<Record<string, ForwardRule>> = Object.freeze({
   extension_approvals: { reads: reading("status", "status", "list") },
-  extension_release_read: { reads: (args) => !refreshes(args) },
+  extension_release_read: { reads: (args) => !refreshes(args), answered: (args, body) => (readsHistoryAlone(args) && body && typeof body === "object" ? historyAnswerOf(body as Args) : body) },
   extension_release_promote: {},
   extension_release_destinations: {},
   extension_workspace: { reads: reading("info", "info", "projects", "usage", "settings") },

@@ -109,10 +109,10 @@ const TO_NEW: Readonly<Record<string, (action: string) => string>> = Object.free
 
 export const OLD_AUDIENCE_NAMES: readonly string[] = Object.keys(TO_NEW);
 
-export const RETIRED_AUDIENCE_TOOLS: ReadonlyArray<readonly [string, readonly string[]]> = Object.freeze([
+export const RETIRED_AUDIENCE_TOOLS: ReadonlyArray<readonly [string, readonly string[], string?]> = Object.freeze([
   ["extension_publish", [SHARE_TOOL]],
   ["extension_release_promote", [RELEASE_TOOL, WITHDRAW_TOOL]],
-  ["extension_release_read", [AUDIENCE_READ_TOOL]],
+  ["extension_release_read", [AUDIENCE_READ_TOOL], `its history: \`${AUDIENCE_READ_TOOL} {history: true}\``],
   ["extension_shares_manage", [SHARE_TOOL, WITHDRAW_TOOL]],
   ["extension_submission_read", [SEND_TO_STORE_TOOL, AUDIENCE_READ_TOOL]],
   ["extension_submit", [SEND_TO_STORE_TOOL, WITHDRAW_TOOL]],

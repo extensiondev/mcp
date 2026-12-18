@@ -270,3 +270,44 @@ export function audienceAnswer(overrides: Body = {}): Body {
     ...overrides,
   };
 }
+
+/* value.history of the hosted lane's extension_release_read {include:
+ * ["history"]}, readReleaseHistory of mcp.extension.dev's
+ * server/platform/tools/release-history.ts: www's GET releases, one item per
+ * browser and channel with up to five events of GET releases/{id}/events,
+ * and the store releases as storeReleaseView passes them on. */
+export function releaseHistoryAnswer(overrides: Body = {}): Body {
+  const promoted = (n: number, browser: string) => ({ timestamp: `2026-10-11T18:0${n}:00Z`, event: `Promoted ${browser} to stable`, type: "promotion", status: "completed", actor: "cezaraugusto" });
+
+  return {
+    workspace: "cezaraugusto",
+    project: "rebeccat",
+    summary: { activeReleases: 1, liveChannels: 2, channels: 2 },
+    storeReleases: [
+      {
+        id: "chrome:0.1.0.4",
+        store: "chrome",
+        browser: "chrome",
+        version: "0.1.0.4",
+        buildSha: "603fc8a",
+        state: "live",
+        storeWord: "PUBLISHED",
+        readAt: "2026-10-12T09:00:00Z",
+        source: "poll",
+        submissionId: "sub_2",
+        submittedAt: "2026-10-10T10:00:00Z",
+        updatedAt: "2026-10-12T09:00:00Z",
+        visibility: "unlisted",
+        storeVersion: { packaged: "0.1.0.4", displayed: "0.1.0", source: "platform", buildNumber: 4 },
+      },
+    ],
+    releases: [
+      { id: "chrome-stable", browser: "chrome", channel: "stable", build: "603fc8a", version: "0.1.0", status: "live", rollout: "100%", createdAt: "2026-10-11T16:45:37Z", consoleUrl: "https://console.extension.dev/cezaraugusto/rebeccat/releases/chrome-stable", events: [promoted(3, "chrome")] },
+      { id: "firefox-stable", browser: "firefox", channel: "stable", build: "603fc8a", version: "0.1.0", status: "live", rollout: "100%", createdAt: "2026-10-11T16:45:37Z", consoleUrl: "https://console.extension.dev/cezaraugusto/rebeccat/releases/firefox-stable", events: [promoted(4, "firefox")] },
+      { id: "chrome-preview", browser: "chrome", channel: "preview", build: "5d1e2f0", version: "0.1.1", status: "pending", rollout: "0%", createdAt: "2026-10-12T08:00:00Z", consoleUrl: "https://console.extension.dev/cezaraugusto/rebeccat/releases/chrome-preview", events: [] },
+    ],
+    promoteReady: { read: false, needsOwner: true },
+    releasesPageUrl: "https://console.extension.dev/cezaraugusto/rebeccat/releases",
+    ...overrides,
+  };
+}

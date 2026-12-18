@@ -50,7 +50,7 @@ import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-c
  * audience tools (publish, shares_manage, release_promote, release_read,
  * submit, submission_read) became five that follow the console's verbs
  * (share, release, send_to_store, withdraw, audience_read), and the list fell
- * from 96,444 to 93,432 characters with the ceiling left where it was. */
+ * from 96,444 to 93,577 characters with the ceiling left where it was. */
 const PER_TOOL = 6_000;
 const WHOLE_LIST = 96_450;
 

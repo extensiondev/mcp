@@ -58,13 +58,14 @@ Run a test stage on an extension_dev or extension_start session: pass, fail, not
 
 ## extension_audience_read
 
-Read who has which build: one row per channel and store with the build it holds, the newest release build it could take, whether it updates automatically, and the next step. Answers in one read; extension_release, extension_send_to_store and extension_withdraw act on a row.
+Read who has which build: a row per channel and store with the build it holds, the newest release build it could take, whether it auto-updates, and the next step; history: true answers past releases. extension_release, extension_send_to_store and extension_withdraw act on a row.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `workspace` | string | no |  | Workspace slug. |
 | `project` | string | no |  | Project slug, or '{workspace}/{project}'. |
 | `projectPath` | string | no |  | Project root; picks its project. |
+| `history` | boolean | no |  | Release history, newest first: per change the build (#N, sha), channel or store, who and when. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 
 ## extension_auth_login
@@ -833,7 +834,7 @@ These names answer unknown-tool, with value.useTool naming the tool that does th
 | --- | --- |
 | `extension_publish` | `extension_share` |
 | `extension_release_promote` | `extension_release`, `extension_withdraw` |
-| `extension_release_read` | `extension_audience_read` |
+| `extension_release_read` | `extension_audience_read`; its history: `extension_audience_read {history: true}` |
 | `extension_shares_manage` | `extension_share`, `extension_withdraw` |
 | `extension_submission_read` | `extension_send_to_store`, `extension_audience_read` |
 | `extension_submit` | `extension_send_to_store`, `extension_withdraw` |

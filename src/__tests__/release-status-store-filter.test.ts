@@ -20,8 +20,9 @@ import { forwardable } from "../lib/hosted-forwarder";
 import { installPlatformKernelHooks } from "../lib/platform-kernel-hooks";
 import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
 import { readAudience } from "../lib/release-audience";
+import * as audienceRead from "../tools/audience-read";
 import * as releaseStatus from "../tools/release-status";
-import { AUDIENCE_NEWEST, audienceAnswer, autoUpdatesAnswer } from "./fixtures/platform-answers";
+import { AUDIENCE_NEWEST, audienceAnswer, autoUpdatesAnswer, releaseHistoryAnswer } from "./fixtures/platform-answers";
 
 installPlatformKernelHooks();
 
@@ -316,5 +317,69 @@ describe("extension_audience_read answers the platform's reconciled rows in one 
     expect(out.ok).toBe(true);
     expect(out.value.destinations).toEqual(audienceAnswer().destinations);
     expect(out.warnings).toContain("Whether each destination updates automatically could not be read just now, so no row carries autoUpdate; read again to see it.");
+  });
+});
+
+describe("extension_audience_read with history: true answers the release history as one list, newest first", () => {
+  const LANE = "https://mcp.extension.dev/mcp/forward";
+  const OWNER_ONLY = "Whether a build is ready to promote was not read: that read needs a token minted by a workspace owner, and this login's minter is not one.";
+
+  let lane: Array<Record<string, unknown>>;
+
+  function stubLane(history: Record<string, unknown>): void {
+    lane = [];
+    vi.stubGlobal("fetch", async (input: unknown, init?: RequestInit) => {
+      if (String(input).endsWith("/api/cli/forward/exchange")) return new Response(JSON.stringify({ access_token: "forward-1", expires_in: 600 }), { status: 200 });
+      if (String(input) !== LANE) return new Response("{}", { status: 404 });
+
+      lane.push(JSON.parse(String(init?.body)).args);
+
+      return new Response(envelope({ ok: true, command: "extension_release_read", status: "read", value: { history }, hint: "Live in one store: chrome 0.1.0.4 live.", warnings: [OWNER_ONLY] }), { status: 200 });
+    });
+  }
+
+  const ask = async (args: Record<string, unknown>) => {
+    const engine = forwardable(releaseStatus as unknown as ToolModule, { env: {}, version: "13.0.0", resolveLogin: () => ({ token: "device-login", ref: { workspace: "cezaraugusto", project: "rebeccat" } }) });
+    const dispatch = createToolDispatcher({ tools: [audienceRead, engine] as unknown as ToolModule[], options: { features: ["local", "platform"], noShip: false } });
+    const frame = await dispatch({ name: "extension_audience_read", arguments: args });
+
+    return JSON.parse(frame.content[0]?.text ?? "{}");
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    forgetForwardCredentials();
+    forgetCarriedMemory();
+  });
+
+  it("reads the history the old extension_release_read include history read, one row per change with build, channel or store, who and when", async () => {
+    stubLane(releaseHistoryAnswer());
+
+    const out = await ask({ project: "cezaraugusto/rebeccat", history: true });
+
+    expect(lane.map((args) => args.include)).toEqual([["history"]]);
+    expect(out).toMatchObject({ ok: true, command: "extension_audience_read", status: "read", value: { workspace: "cezaraugusto", project: "rebeccat", releasesPageUrl: "https://console.extension.dev/cezaraugusto/rebeccat/releases" } });
+    expect(out.value.history).toEqual([
+      { at: "2026-10-12T09:00:00Z", build: { number: 4, sha: "603fc8a" }, store: "chrome", version: "0.1.0.4", event: "live", by: null },
+      { at: "2026-10-12T08:00:00Z", build: { number: null, sha: "5d1e2f0" }, channel: { slug: "preview", name: "the Testers channel (preview)" }, browser: "chrome", version: "0.1.1", event: "pending", by: null },
+      { at: "2026-10-11T18:04:00Z", build: { number: 4, sha: "603fc8a" }, channel: { slug: "stable", name: "the Everyone channel (stable)" }, browser: "firefox", version: "0.1.0", event: "Promoted firefox to stable, completed", by: "cezaraugusto" },
+      { at: "2026-10-11T18:03:00Z", build: { number: 4, sha: "603fc8a" }, channel: { slug: "stable", name: "the Everyone channel (stable)" }, browser: "chrome", version: "0.1.0", event: "Promoted chrome to stable, completed", by: "cezaraugusto" },
+    ]);
+
+    expect(out.hint).toMatch(/^The first row is the newest change: the Chrome Web Store on build #4 \(603fc8a\), live at .+; each row after it is older\./);
+    expect(out.warnings ?? []).not.toContain(OWNER_ONLY);
+  });
+
+  it("says the history is empty when no release is recorded, and reads the audience when history is left out", async () => {
+    stubLane(releaseHistoryAnswer({ releases: [], storeReleases: [] }));
+
+    const out = await ask({ project: "cezaraugusto/rebeccat", history: true });
+
+    expect(out.value.history).toEqual([]);
+    expect(out.hint).toMatch(/^No release is recorded for this project yet, so the history is empty; extension_release releases a release build to a channel\./);
+
+    await ask({ project: "cezaraugusto/rebeccat" });
+
+    expect(lane.map((args) => args.include)).toEqual([["history"], ["audience"]]);
   });
 });

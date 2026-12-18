@@ -93,7 +93,7 @@ export function renderToolsDoc(registered: ToolSchemaLike[]): string {
   lines.push("");
   lines.push("| old name | now |");
   lines.push("| --- | --- |");
-  for (const [name, now] of RETIRED_AUDIENCE_TOOLS) lines.push(`| \`${name}\` | ${now.map((tool) => `\`${tool}\``).join(", ")} |`);
+  for (const [name, now, note] of RETIRED_AUDIENCE_TOOLS) lines.push(`| \`${name}\` | ${now.map((tool) => `\`${tool}\``).join(", ")}${note ? `; ${note}` : ""} |`);
   lines.push("");
 
   return lines.join("\n");

@@ -12,7 +12,7 @@ import { viewHandler } from "../lib/audience-tools";
 
 export const schema = {
   name: AUDIENCE_READ_TOOL,
-  description: "Read who has which build: one row per channel and store with the build it holds, the newest release build it could take, whether it updates automatically, and the next step. Answers in one read; extension_release, extension_send_to_store and extension_withdraw act on a row.",
+  description: "Read who has which build: a row per channel and store with the build it holds, the newest release build it could take, whether it auto-updates, and the next step; history: true answers past releases. extension_release, extension_send_to_store and extension_withdraw act on a row.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -27,6 +27,10 @@ export const schema = {
       projectPath: {
         type: "string",
         description: "Project root; picks its project.",
+      },
+      history: {
+        type: "boolean",
+        description: "Release history, newest first: per change the build (#N, sha), channel or store, who and when.",
       },
       api: API_BASE,
     },
