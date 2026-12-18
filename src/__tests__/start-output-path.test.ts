@@ -5,6 +5,8 @@ import { spawn } from "node:child_process";
 
 import { describe, it, expect, vi, afterEach } from "vitest";
 
+import { readyContract } from "./fixtures/engine-answers";
+
 import type { ChildProcess } from "node:child_process";
 import type * as ExecModule from "../lib/exec";
 import type { SpawnedCli } from "../lib/exec";
@@ -138,5 +140,44 @@ describe("extension_start runs a prebuilt unpacked extension through the engine'
 
     expect(spawnedArgs[0].slice(spawnedArgs[0].indexOf("--polyfill"), spawnedArgs[0].indexOf("--polyfill") + 2)).toEqual(["--polyfill", "true"]);
     expect(spawnedArgs[1].slice(spawnedArgs[1].indexOf("--polyfill"), spawnedArgs[1].indexOf("--polyfill") + 2)).toEqual(["--polyfill", "false"]);
+  });
+});
+
+describe("extension_start on a kept profile with the control channel (ledger 2065)", () => {
+  const prefs = (profile: string, settings: Record<string, unknown>) => {
+    fs.mkdirSync(path.join(profile, "Default"), { recursive: true });
+    fs.writeFileSync(path.join(profile, "Default", "Secure Preferences"), JSON.stringify({ extensions: { settings } }));
+  };
+
+  const unpacked = (project: string) => {
+    fs.mkdirSync(path.join(project, "out"), { recursive: true });
+    fs.writeFileSync(path.join(project, "out", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Z", version: "1", background: { service_worker: "sw.js" } }));
+  };
+
+  it("refuses before it spawns when the kept profile already holds a controlled copy", async () => {
+    const project = tmpProject();
+    unpacked(project);
+    prefs(path.join(project, "kept"), { hhihloaekmmbpoalmcjddogaigcglmfa: { location: 4, path: "/var/folders/T/extension-js/abc/chrome/controlled" } });
+
+    const refused = JSON.parse(await start.handler({ wait: false, projectPath: project, outputPath: "out", allowEval: true, headless: true, profile: "kept" }));
+
+    expect(spawnedArgs).toEqual([]);
+    expect([refused.ok, refused.status, refused.error.code, refused.value.profile]).toEqual([false, "profile-holds-controlled-copy", "E_KEPT_PROFILE_CONTROLLED", { path: path.join(project, "kept"), kept: true }]);
+    expect(refused.hint).toContain("Drop allowControl and allowEval to run on this profile with its data");
+  });
+
+  it("never answers ready when the profile lists the launched extension as disabled", async () => {
+    const project = tmpProject();
+    unpacked(project);
+    const contract = path.join(project, "dist", "extension-js", "chrome", "ready.json");
+    fs.mkdirSync(path.dirname(contract), { recursive: true });
+    fs.writeFileSync(contract, JSON.stringify(readyContract("preview", "chrome", { pid: null, distPath: path.join(project, "out"), profilePath: path.join(project, "kept") })));
+    fs.utimesSync(contract, new Date(Date.now() + 60_000), new Date(Date.now() + 60_000));
+    prefs(path.join(project, "kept"), { kgdaecdpfkikjncaalnmmnjjfpofkcbl: { location: 8, disable_reasons: [16777216] } });
+
+    const blocked = JSON.parse(await start.handler({ wait: false, projectPath: project, outputPath: "out", profile: "kept" }));
+
+    expect([blocked.ok, blocked.status, blocked.error.code, blocked.value.extensionEnabled, blocked.value.disableReasons]).toEqual([false, "extension-disabled", "E_EXTENSION_DISABLED", false, [16777216]]);
+    expect(blocked.error.message).toContain("ERR_BLOCKED_BY_CLIENT");
   });
 });

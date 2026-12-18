@@ -20,15 +20,18 @@ import { engineLaunchNotes } from "../lib/legacy-stdout";
 import { isDeadContractCode, stopFailedBoot } from "../lib/boot-failed-stop";
 import {
   profileCarryoverBeforeLaunch,
+  profileControlledCopy,
+  profileDisableReasons,
   profileReusedAt,
   reusedProfileNote,
+  startProfileAnswer,
 } from "../lib/profile-carryover";
-import { engineBrowserName, isGeckoFamily } from "../lib/browser-family";
+import { engineBrowserName, isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
 import { buildWithoutBackground } from "../lib/no-background";
 import { engineProjectRoot } from "../lib/session-paths";
 import { removeCarrier } from "../lib/carrier";
 import { envelope, isEnvelope, type Envelope, reframed } from "../lib/envelope";
-import { buildIsolatedRun, isolatedEngineRefusal, isolatedSentence, openIsolatedRun, removeIsolatedRun, type IsolatedRun } from "../lib/isolated-run";
+import { buildIsolatedRun, isolatedEngineRefusal, isolatedSentence, openIsolatedRun, readIsolatedMarker, removeIsolatedRun, type IsolatedRun } from "../lib/isolated-run";
 import { productionLaunchEvidence, readFreshContract, readLoadOverDebugPort } from "../lib/production-launch";
 import { exitSettled } from "../lib/exit-settled";
 import { awaitStartLanding, engineExitAfterBoot, startAnswer } from "../lib/start-answer";
@@ -203,18 +206,6 @@ export async function handler(
     });
   }
 
-  const guard = await guardSameBrowserSession({
-    tool: schema.name,
-    projectPath: args.projectPath,
-    browser,
-    replace: args.replace,
-    hazard: `a production ${command} for ${browser} would rebuild or reload them under it; the engine refuses only a second dev session, so this server refuses here.`,
-    replacing: "the production run",
-  });
-  if ("refusal" in guard) return guard.refusal;
-
-  const { replaced } = guard;
-
   const cliArgs = [command, args.projectPath, "--browser", browser];
   if (outputPath) cliArgs.push("--output-path", outputPath);
   if (building && args.polyfill !== undefined) cliArgs.push("--polyfill", String(args.polyfill));
@@ -237,15 +228,34 @@ export async function handler(
     startingUrl: args.startingUrl,
   });
 
-  cliArgs.push(...launchFlagArgs(identity.startingUrl === args.startingUrl ? args : { ...args, startingUrl: identity.startingUrl }, browser));
-
-  const stale = removeCarrier(args.projectPath);
-
   const carryover = profileCarryoverBeforeLaunch(
     args.projectPath,
     browser,
     args.profile,
   );
+  const keepsDefault = carryover.source === "default" && !allowControl && !args.noBrowser && isChromiumFamily(browser);
+  const isolatedRun = readIsolatedMarker(args.projectPath) !== null;
+  const keptProfile = !isolatedRun && (carryover.kept || keepsDefault);
+  const heldCopy = allowControl && keptProfile && carryover.profilePath ? profileControlledCopy(carryover.profilePath) : null;
+
+  if (heldCopy && carryover.profilePath) return keptCopyRefusal(args.projectPath, browser, carryover.profilePath, heldCopy, allowEval);
+
+  const guard = await guardSameBrowserSession({
+    tool: schema.name,
+    projectPath: args.projectPath,
+    browser,
+    replace: args.replace,
+    hazard: `a production ${command} for ${browser} would rebuild or reload them under it; the engine refuses only a second dev session, so this server refuses here.`,
+    replacing: "the production run",
+  });
+  if ("refusal" in guard) return guard.refusal;
+
+  const { replaced } = guard;
+
+  const flagged = identity.startingUrl === args.startingUrl ? args : { ...args, startingUrl: identity.startingUrl };
+  cliArgs.push(...launchFlagArgs(keepsDefault && carryover.profilePath ? { ...flagged, profile: carryover.profilePath } : flagged, browser));
+
+  const stale = removeCarrier(args.projectPath);
   const visibility = headlessLaunch(args);
   const { env: geckoEnv, warning: socketWarning } = await geckoSocketLaunch(browser, Boolean(args.noBrowser), args.projectPath);
   const launchEnv = { ...visibility.env, ...geckoEnv };
@@ -506,6 +516,16 @@ export async function handler(
   });
   const controlPort =
     typeof freshContract?.controlPort === "number" ? freshContract.controlPort : null;
+  const launchedProfile = keptProfile ? carryover.profilePath : freshContract?.profilePath;
+  const disabledId = loaded.extensionId ?? launch.extensionId;
+  const disabled =
+    !deadStop && !engineExit && landing?.kind !== "failed" && !args.noBrowser && !isGeckoFamily(browser) && disabledId && typeof launchedProfile === "string"
+      ? profileDisableReasons(launchedProfile, disabledId)
+      : [];
+
+  if (disabled.length && disabledId && typeof launchedProfile === "string") {
+    return disabledAnswer({ projectPath: args.projectPath, browser, pid, extensionId: disabledId, profilePath: launchedProfile, reasons: disabled, kept: keptProfile, allowControl, warnings: boot.warnings });
+  }
 
   boot.warnings.push(...engineLaunchNotes(spawned.readOutput()));
 
@@ -542,6 +562,7 @@ export async function handler(
     engineExit,
     deadStop,
     mediaPermission: mediaPermissionFor({ headless: visibility.headless, browser, noBrowser: Boolean(args.noBrowser) }),
+    profile: startProfileAnswer({ carryover, kept: keptProfile, launchedPath: launchedProfile, projectPath: args.projectPath, browser, controlled: allowControl, isolated: isolatedRun }),
     warnings: [
       profileReused && !args.noBrowser
         ? `${reusedProfileNote(freshContract?.profilePath ?? carryover.profilePath, { allowEval })}${settled.copyId && !settled.keyId && !isGeckoFamily(browser) ? ` That carry-over does not reach this controlled copy: its id ${loaded.extensionId ?? settled.copyId} is its own, so its chrome.storage starts empty and it holds no grants from the plain build's runs.` : ""}`
@@ -557,6 +578,58 @@ export async function handler(
         /Could not remove/i.test(stale.note) &&
         `${stale.note} A Live Preview carrier is still in ./extensions and the engine loads that folder, so this run has the debug companion beside your extension.`,
     ],
+  });
+}
+
+const ENGINE_COPY_LIMIT =
+  "The engine loads the controlled copy as an unpacked extension and does not clear the disable reason a reused profile holds for it, so this server cannot reuse that profile with the control channel.";
+
+function keptCopyRefusal(
+  projectPath: string,
+  browser: string,
+  profilePath: string,
+  held: { extensionId: string; path: string },
+  allowEval: boolean,
+): string {
+  const asked = allowEval ? "allowEval" : "allowControl";
+
+  return envelope({
+    ok: false,
+    command: schema.name,
+    status: "profile-holds-controlled-copy",
+    error: {
+      code: "E_KEPT_PROFILE_CONTROLLED",
+      message: `The kept profile ${profilePath} already holds a controlled copy (${held.extensionId}, loaded from ${held.path}) from an earlier allowControl or allowEval run, and a second controlled start on it comes up with that copy disabled (ERR_BLOCKED_BY_CLIENT on its pages), so nothing was launched. ${ENGINE_COPY_LIMIT}`,
+    },
+    value: { projectPath, browser, profile: { path: profilePath, kept: true }, controlledCopyId: held.extensionId, controlledCopyPath: held.path },
+    hint: `Drop allowControl and allowEval to run on this profile with its data, or pass profile: "<new folder>" (or delete ${profilePath}) to run ${asked} on a clean one.`,
+  });
+}
+
+function disabledAnswer(facts: {
+  projectPath: string;
+  browser: string;
+  pid: number;
+  extensionId: string;
+  profilePath: string;
+  reasons: number[];
+  kept: boolean;
+  allowControl: boolean;
+  warnings: string[];
+}): string {
+  const { projectPath, browser, extensionId, profilePath, reasons } = facts;
+
+  return envelope({
+    ok: false,
+    command: schema.name,
+    status: "extension-disabled",
+    error: {
+      code: "E_EXTENSION_DISABLED",
+      message: `${browser} started, but its profile ${profilePath} lists the extension ${extensionId} as disabled (disable_reasons ${JSON.stringify(reasons)}), so its pages answer ERR_BLOCKED_BY_CLIENT and its background does not run. The session is still running.${facts.allowControl ? ` ${ENGINE_COPY_LIMIT}` : ""}`,
+    },
+    value: { projectPath, browser, pid: facts.pid, extensionId, extensionEnabled: false, disableReasons: reasons, profile: { path: profilePath, kept: facts.kept } },
+    hint: `Call extension_stop {projectPath: ${JSON.stringify(projectPath)}, browser: ${JSON.stringify(browser)}}, then start again ${facts.allowControl ? "without allowControl and allowEval to keep this profile's data, or with profile: \"<new folder>\" for a clean one" : "with profile: \"<new folder>\", or delete that profile folder"}.`,
+    warnings: facts.warnings,
   });
 }
 

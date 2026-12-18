@@ -198,7 +198,7 @@ Run the dev build in a browser with hot reload while it is edited. Answers ready
 | `port` | number | no |  | Dev server port; 0 picks a free one. |
 | `noBrowser` | boolean | no | `false` | Dev server only, no browser. |
 | `polyfill` | boolean | no | `false` | Cross-browser polyfill. |
-| `profile` | string | no |  | Profile path; "false" reuses the real one. |
+| `profile` | string | no |  | Kept profile folder; "false": the real one. |
 | `startingUrl` | string | no |  | URL opened on launch. |
 | `chromiumBinary` | string | no |  | Chromium binary; browser still names the target family. |
 | `geckoBinary` | string | no |  | Gecko binary; browser still names the target family. |
@@ -634,7 +634,7 @@ Run the PRODUCTION build in a browser, as users get it; no hot reload or extensi
 | `isolated` | boolean | no | `false` | Throwaway headless run in a temp folder (4.1.36+); later calls and extension_stop use value.isolated.projectPath. |
 | `wait` | boolean | no | `true` | Wait up to 45s; false: call extension_wait. |
 | `idleMinutes` | number | no |  | Minutes idle before it ends; 0 never; default 30 headless. |
-| `profile` | string | no |  | Profile path; "false" reuses the real one. |
+| `profile` | string | no |  | Kept profile folder; "false": the real one. |
 | `startingUrl` | string | no |  | URL opened on launch. |
 | `chromiumBinary` | string | no |  | Chromium binary; browser still names the target family. |
 | `geckoBinary` | string | no |  | Gecko binary; browser still names the target family. |

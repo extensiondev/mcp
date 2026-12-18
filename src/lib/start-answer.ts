@@ -72,6 +72,7 @@ export interface StartFacts {
   engineExit: EngineExit | null;
   deadStop?: FailedBootStop | null;
   mediaPermission?: MediaPermission | null;
+  profile?: { fact: { path: string | null; kept: boolean }; line: string } | null;
 }
 
 export interface EngineExit {
@@ -106,7 +107,9 @@ function lastWords(output: string): string[] {
 const STOP = "When you are done, call extension_stop to shut the session down.";
 
 function stopLine(facts: StartFacts): string {
-  return facts.idleMinutes === null ? STOP : `${STOP} ${idleSentence(facts.idleMinutes)}`;
+  const stop = facts.idleMinutes === null ? STOP : `${STOP} ${idleSentence(facts.idleMinutes)}`;
+
+  return facts.profile && !facts.noBrowser ? `${stop} ${facts.profile.line}` : stop;
 }
 
 function bridgeLine(facts: StartFacts): string {
@@ -148,6 +151,7 @@ function sessionValue(facts: StartFacts): Record<string, unknown> {
     projectPath: facts.projectPath,
     verb: facts.verb,
     ...(facts.noBrowser ? {} : { profileReused: facts.profileReused }),
+    ...(facts.profile && !facts.noBrowser ? { profile: facts.profile.fact } : {}),
     headless: facts.headless,
     idleMinutes: facts.idleMinutes,
     allowControl: facts.allowControl,

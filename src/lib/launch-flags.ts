@@ -12,7 +12,7 @@ export const LAUNCH_FLAG_SCHEMA = {
   profile: {
     type: "string",
     description:
-      "Profile path; \"false\" reuses the real one.",
+      "Kept profile folder; \"false\": the real one.",
   },
   startingUrl: {
     type: "string",

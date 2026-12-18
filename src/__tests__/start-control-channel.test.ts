@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { describe, it, expect, vi, afterEach } from "vitest";
 
 import { controlledCopyPath, registeredExtensionId } from "../lib/controlled-identity";
+import { readyContract } from "./fixtures/engine-answers";
 import { FIELD_NOTES_ID, FIELD_NOTES_KEY } from "./fixtures/keyed-manifest";
 
 import type { ChildProcess } from "node:child_process";
@@ -475,5 +476,19 @@ describe("extension_start opens the control channel on a production run", () => 
     }
 
     expect(spawnedArgs).toHaveLength(0);
+  });
+});
+
+describe("extension_start says whether the browser profile survives a stop (ledger 2064)", () => {
+  it("keeps one profile per project for a plain Chromium start, throws it away only for a controlled run, and says which", async () => {
+    const [kept, plain] = [tmpProject(), tmpProject()];
+    const profile = (project: string, name: string) => path.join(project, "dist", "extension-js", "profiles", "chrome-profile", name);
+    const keptAnswer = JSON.parse(await start.handler({ wait: false, projectPath: kept }));
+    writeContract(plain, readyContract("start", "chrome", { pid: null, status: "starting", profilePath: profile(plain, "brave-quiet-otter") }));
+    fs.utimesSync(path.join(plain, "dist", "extension-js", "chrome", "ready.json"), new Date(Date.now() + 60_000), new Date(Date.now() + 60_000));
+    const thrown = JSON.parse(await start.handler({ wait: false, projectPath: plain, allowEval: true }));
+
+    expect([spawnedArgs[0]![spawnedArgs[0]!.indexOf("--profile") + 1], spawnedArgs[1]!.includes("--profile"), keptAnswer.value.profile, thrown.value.profile]).toEqual([profile(kept, "dev"), false, { path: profile(kept, "dev"), kept: true }, { path: profile(plain, "brave-quiet-otter"), kept: false }]);
+    expect([keptAnswer.hint, thrown.hint]).toEqual([expect.stringContaining(`Browser profile ${profile(kept, "dev")} is kept after extension_stop, so the extension's storage, Cache Storage and permission grants carry into the next start on it`), expect.stringContaining('is thrown away at extension_stop, so the extension\'s storage, Cache Storage and permission grants do not reach the next start. Pass profile: "<folder>" without allowControl and allowEval to keep them')]);
   });
 });

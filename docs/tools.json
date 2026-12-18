@@ -798,7 +798,7 @@
           "name": "profile",
           "type": "string",
           "required": false,
-          "description": "Profile path; \"false\" reuses the real one."
+          "description": "Kept profile folder; \"false\": the real one."
         },
         {
           "name": "startingUrl",
@@ -2841,7 +2841,7 @@
           "name": "profile",
           "type": "string",
           "required": false,
-          "description": "Profile path; \"false\" reuses the real one."
+          "description": "Kept profile folder; \"false\": the real one."
         },
         {
           "name": "startingUrl",
