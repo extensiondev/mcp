@@ -1952,6 +1952,19 @@ describe("extension_project_create", () => {
     expect(readCredentials({ project: "acme/ghost-app" })?.token).toBe("ghost.sig");
   });
 
+  it("a re-seed names the removed files the platform lists and counts the rest", async () => {
+    const out = await reseedCall({
+      ...RESEEDED,
+      body: { ...RESEEDED.body, files: { written: 12, removed: 108, removedPaths: ["a.js", "b.js", "c.js", "d.js", "e.js", "f.js", ...Array.from({ length: 94 }, (_, index) => `old/${index}.js`)], removedPathsOmitted: 8 } },
+    });
+
+    expect(out.status).toBe("reseeded");
+    expect(out.value.files.removedPaths).toHaveLength(100);
+    expect(out.value.files.removedPathsOmitted).toBe(8);
+    expect(out.hint).toContain("removed 108 the new archive no longer holds (a.js, b.js, c.js, d.js, e.js, and 103 more in value.files.removedPaths)");
+    expect(out.hint).not.toContain("without naming them");
+  });
+
   it.each([
     { how: "the approvalId it was sent", approver: "octocat", carried: true, given: "approvalId-in-this-call", said: "(approved by octocat; this call opened no approval page and used the approvalId it was given)" },
     { how: "the approvalId it was sent, on a record that names nobody", approver: undefined, carried: true, given: "approvalId-in-this-call", said: "(approved; this call opened no approval page and used the approvalId it was given)" },

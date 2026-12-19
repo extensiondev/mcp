@@ -1684,7 +1684,17 @@ async function sendCreate(
   const firstBuild = readFirstBuild(data);
   const reseeded = data.reseeded === true;
   const fileCounts = data.files && typeof data.files === "object" && !Array.isArray(data.files) ? (data.files as Record<string, unknown>) : {};
-  const reseedFiles = { written: Number(fileCounts.written) || 0, removed: Number(fileCounts.removed) || 0 };
+  const removedPaths = Array.isArray(fileCounts.removedPaths) ? fileCounts.removedPaths.filter((entry): entry is string => typeof entry === "string") : [];
+  const removedPathsOmitted = Number(fileCounts.removedPathsOmitted) || 0;
+  const reseedFiles = {
+    written: Number(fileCounts.written) || 0,
+    removed: Number(fileCounts.removed) || 0,
+    ...(removedPaths.length ? { removedPaths } : {}),
+    ...(removedPathsOmitted ? { removedPathsOmitted } : {}),
+  };
+  const shownRemoved = removedPaths.slice(0, 5);
+  const unshownRemoved = removedPaths.length - shownRemoved.length + removedPathsOmitted;
+  const removedNames = shownRemoved.length ? ` (${shownRemoved.join(", ")}${unshownRemoved ? `, and ${unshownRemoved} more in value.files.removedPaths` : ""})` : "";
   const buildWord = reseeded ? "build" : "first build";
   local.rememberCreatedProject(ctx.apiBase, `${finalWorkspace}/${finalProject}`);
 
@@ -1744,7 +1754,7 @@ async function sendCreate(
         ? `the ${ctx.source.template} template, kept on extension.dev with no GitHub repository`
         : "";
   const opening = reseeded
-    ? `Project ${ref} was re-seeded from ${uploadWords}: the platform wrote ${reseedFiles.written} files and removed ${reseedFiles.removed} the new archive no longer holds, and created nothing, since the project already existed.${reseedFiles.removed > 0 ? " The platform's answer counts the removed files without naming them." : ""}`
+    ? `Project ${ref} was re-seeded from ${uploadWords}: the platform wrote ${reseedFiles.written} files and removed ${reseedFiles.removed} the new archive no longer holds${removedNames}, and created nothing, since the project already existed.${reseedFiles.removed > 0 && !shownRemoved.length ? " The platform's answer counts the removed files without naming them." : ""}`
     : `Project ${ref} exists${uploadWords ? `, created from ${uploadWords}` : ""}.${data.replayed === true ? " The platform read this back from its record of the earlier create request with this grant; nothing was created twice." : ""}`;
   const act = reseeded ? "This re-seed" : "This project creation";
   const allowance = firstBuildSpendNarration({
