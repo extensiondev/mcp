@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- Ledger 2092 and 2093. `extension_project_create` from a GitHub repository says before the approval that a member with GitHub connected approves it and that the extension.dev GitHub App must cover the repository, and a refusal for a repository the App does not cover names the routes that work for one you do not own: a fork, or the folder as `projectPath`.
+
 ## 12.4.0
 
 ### Changes

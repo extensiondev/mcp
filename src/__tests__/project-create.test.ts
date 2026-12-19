@@ -1073,6 +1073,7 @@ describe("extension_project_create", () => {
     expect(out.value.expiresInSeconds).toBe(900);
     expect(Date.parse(out.value.expiresAt) - Date.now()).toBeGreaterThan(890_000);
     expect(out.hint).toContain("The code expires at");
+    expect(out.hint).toContain("It reads acme/ghost-app-src from GitHub, so it is approved by a member with a GitHub account connected, and only once the extension.dev GitHub App covers acme/ghost-app-src; a member with no GitHub connected cannot approve it.");
     expect(out.hint).toContain("waitSeconds: 60, and repeat that call while it answers pending");
     expect(out.hint).toContain("many clients end a tool call at 2m");
     expect(out.hint).not.toContain("waitSeconds: 900");
@@ -1542,6 +1543,7 @@ describe("extension_project_create", () => {
     );
 
     expect(out.hint).toContain("Nothing was created");
+    expect(out.hint).toContain("For a repository you do not own, fork it into an account the App covers and create from the fork, or clone it and pass the folder as projectPath, which uploads it with no GitHub App.");
   });
 
   it("says what to do when the platform sends no connect link", async () => {
