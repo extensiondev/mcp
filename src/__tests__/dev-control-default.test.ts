@@ -90,9 +90,9 @@ afterEach(() => {
 });
 
 describe("extension_dev carries the control channel unless asked not to", () => {
-  it("passes --allow-control on a plain call, reports the control verbs unlocked and names the production build it compiles over", async () => {
+  it("passes --allow-control on a plain call, reports the control verbs unlocked, names the production build it compiles over and the project's dev script for that browser", async () => {
     const project = tmpProject();
-    fs.writeFileSync(path.join(project, "package.json"), "{}");
+    fs.writeFileSync(path.join(project, "package.json"), JSON.stringify({ scripts: { "dev:firefox": "extension dev --browser=firefox", "dev:chrome": "extension dev --browser=chrome" } }));
     fs.mkdirSync(path.join(project, "dist", "chrome"), { recursive: true });
     fs.writeFileSync(path.join(project, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "P", version: "1.0.0" }));
     const builtAt = fs.statSync(path.join(project, "dist", "chrome", "manifest.json")).mtime.toISOString();
@@ -113,6 +113,8 @@ describe("extension_dev carries the control channel unless asked not to", () => 
     });
 
     expect(result.hint).not.toMatch(/Control channel is OFF/);
+    expect(result.value.runCommand).toBe("npm run dev:chrome");
+    expect(result.hint).toContain("Without this server, a person runs `npm run dev:chrome`, which opens chrome with the extension loaded.");
   }, 15_000);
 
   it("passes no control flag and reports the session read-only when allowControl is false", async () => {

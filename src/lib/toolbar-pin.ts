@@ -142,6 +142,7 @@ async function pinGecko(projectPath: string, browser: string): Promise<ToolbarPi
  */
 const PIN_WAIT_MS = 10_000;
 const PIN_RETRY_MS = 500;
+const NOT_LOADED_YET = /no running add-on|made no toolbar button|No extension with ID/;
 
 export async function pinToolbarButton(facts: { projectPath: string; browser: string; extensionId: string | null; cdpPort: number | null; waitMs?: number }): Promise<ToolbarPin | null> {
   const button = declaredToolbarButton(facts.projectPath, facts.browser);
@@ -156,7 +157,7 @@ export async function pinToolbarButton(facts: { projectPath: string; browser: st
   const deadline = Date.now() + (facts.waitMs ?? PIN_WAIT_MS);
   let pin = await attempt();
 
-  while (!pin.pinned && Date.now() < deadline) {
+  while (!pin.pinned && NOT_LOADED_YET.test(pin.reason) && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, PIN_RETRY_MS));
     pin = await attempt();
   }

@@ -266,10 +266,14 @@ function captured(
       ...measured,
     },
     warnings: [...warnings, sizeNote, inline ? null : tooLargeToInlineSentence(png.length)],
-    hint: inline
+    hint: `${inline
       ? `The picture is attached to this answer as an image, and saved at ${file} (${pixels}).`
-      : `The image is ${file} (${pixels}). Open it with your image reader to look at it.`,
+      : `The image is ${file} (${pixels}). Open it with your image reader to look at it.`} ${frameless(context)}`,
   });
+}
+
+function frameless(context: string): string {
+  return `It holds the ${context === "page" ? "page" : `${context} document`} alone, not the browser's window frame, tabs or toolbar: no tool here captures the browser as a person sees it.`;
 }
 
 /* @invariant A SIZED CAPTURE NAMES THE ASKED SIZE, THE PIXEL SIZE AND THE

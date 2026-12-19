@@ -4,6 +4,10 @@
 
 ### Changes
 
+- Ledger 2092 and 2093. `extension_project_create` from a GitHub repository says before the approval that a member with GitHub connected approves it and that the extension.dev GitHub App must cover the repository, and a refusal for a repository the App does not cover names the routes that work for one you do not own: a fork, or the folder as `projectPath`.
+- `extension_project_create` says where a member runs the first build: the console build page's "Open extension.dev page" runs it in the browser with no share and no approval, and `extension_preview_web` is the public link.
+- Ledger 2091. `extension_build`, `extension_start` and `extension_dev` answer `value.runCommand`, the command a person runs without this server to open the browser with the extension loaded (the project's own script for that browser and verb when package.json has one, else `npx extension start` or `npx extension dev` with `--browser`), and the hint says it in one sentence. The build hint names `extension_analyze` only when this server lists it (`src/lib/store-md-toolchain.ts`, `src/tools/build.ts`, `src/lib/start-answer.ts`, `src/tools/dev.ts`).
+- Ledger 2090. `extension_screenshot` says in every plain capture's hint that the picture holds the page or surface alone, not the browser's window frame, tabs or toolbar (`src/tools/screenshot.ts`).
 - Ledger 2089. `extension_open` with `toolbarClick: true` on Firefox clicks the toolbar button through Firefox's own toolbar action in its parent process, the path the `_execute_` shortcut takes, so the real popup opens from the button and `activeTab` is granted. The answer is `ok` only when Firefox counts a popup view of the add-on; `foreground: true` focuses the window first. The refusal that pointed to `asTab: true` is gone.
 - Ledger 2094. A headed `extension_start` on a profile this server made pins the extension's toolbar button (Chromium through its extensions page's pin toggle, Firefox by moving the button to the navigation bar) and answers `value.toolbarPin`. A scroll refused on a hidden web page names `extension_open {url, foreground: true}` with that page's url.
 

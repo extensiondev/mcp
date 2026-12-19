@@ -15,6 +15,7 @@ export interface ScaffoldScript {
   name: string;
   run: string;
   command: string;
+  verb: string;
   browser: string;
   browserNamed: boolean;
   writes: string | null;
@@ -88,7 +89,7 @@ export function scaffoldScripts(projectPath: string, packageManager: string): Sc
       ? path.relative(projectPath, path.join(root, "dist", browser)).split(path.sep).join("/")
       : null;
 
-    out.push({ name, run: `${packageManager} run ${name}`, command, browser, browserNamed: named !== null, writes });
+    out.push({ name, run: `${packageManager} run ${name}`, command, verb, browser, browserNamed: named !== null, writes });
   }
 
   return out;
