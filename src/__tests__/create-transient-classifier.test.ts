@@ -41,7 +41,7 @@ function tmpDir(): string {
 
 afterEach(() => {
   attempts = 0;
-  for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe("extension_create's transient classifier reads the scaffolder's card, never the project name", () => {
