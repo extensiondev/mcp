@@ -15,6 +15,7 @@ import { productionLoadProofLine } from "./production-launch";
 import { waitCall } from "./production-receipt";
 import { idleSentence } from "./session-idle";
 import { START_WAIT_BUDGET_MS } from "./start-landing";
+import { handRunCommand, handRunSentence } from "./store-md-toolchain";
 import { handler as waitHandler } from "../tools/wait";
 import { ruleDuration } from "./time-rule";
 
@@ -107,8 +108,14 @@ function lastWords(output: string): string[] {
 
 const STOP = "When you are done, call extension_stop to shut the session down.";
 
+function runCommandOf(facts: StartFacts): string | null {
+  return facts.verb === "start" && !facts.noBrowser ? handRunCommand(facts.projectPath, facts.browser, "start") : null;
+}
+
 function stopLine(facts: StartFacts): string {
-  const stop = facts.idleMinutes === null ? STOP : `${STOP} ${idleSentence(facts.idleMinutes)}`;
+  const runCommand = runCommandOf(facts);
+  const byHand = runCommand ? `${handRunSentence(runCommand, facts.browser)} ` : "";
+  const stop = `${byHand}${facts.idleMinutes === null ? STOP : `${STOP} ${idleSentence(facts.idleMinutes)}`}`;
 
   return facts.profile && !facts.noBrowser ? `${stop} ${facts.profile.line}` : stop;
 }
@@ -146,11 +153,14 @@ export const WATCHED_UI_LINE =
   "A person is watching this window, so for UI changes use extension_dev instead: it rebuilds on every save and reloads the extension in place without closing the browser.";
 
 function sessionValue(facts: StartFacts): Record<string, unknown> {
+  const runCommand = runCommandOf(facts);
+
   return {
     pid: facts.pid,
     browser: facts.browser,
     projectPath: facts.projectPath,
     verb: facts.verb,
+    ...(runCommand ? { runCommand } : {}),
     ...(facts.noBrowser ? {} : { profileReused: facts.profileReused }),
     ...(facts.profile && !facts.noBrowser ? { profile: facts.profile.fact } : {}),
     headless: facts.headless,

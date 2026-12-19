@@ -49,6 +49,7 @@ import { guardSameBrowserSession } from "../lib/same-browser-session";
 import { IDLE_MINUTES_SCHEMA, armSessionIdle, idleSentence, resolveIdleMinutes } from "../lib/session-idle";
 import { FIRST_RUN_NOTE } from "../lib/session-starting";
 import { toolListed } from "../lib/tool-policy";
+import { handRunCommand, handRunSentence } from "../lib/store-md-toolchain";
 import { THEME_READY_SAYS, newTabNoteFor, themeStartStep } from "../lib/theme-session";
 import { sessionInstallGate } from "../lib/project-install";
 import { handler as waitHandler } from "./wait";
@@ -711,6 +712,7 @@ export async function handler(
       : "Use extension_wait to check when the extension is fully loaded, then extension_inspect to inspect the live state.";
 
   const firefoxConfig = readiness && !args.noBrowser ? firefoxConfigFact(args.projectPath, browser, readiness.ready) : null;
+  const runCommand = handRunCommand(args.projectPath, browser, "dev");
 
   return envelope({
     ok: true,
@@ -733,6 +735,7 @@ export async function handler(
       ...(firefoxConfig ? { config: firefoxConfig } : {}),
       capabilities,
       engine: describeExtensionInvocation(args.projectPath),
+      ...(args.noBrowser ? {} : { runCommand }),
       logPath,
     },
     warnings: [
@@ -758,7 +761,7 @@ export async function handler(
               ? `Control was requested, but the engine reports no control port (${control.unavailableReason}), so ${listedControlTools} will be refused until the session is relaunched.`
               : `Control was requested; ready.json has not stamped the control port yet, so ${toolListed("extension_wait") ? `extension_wait is what confirms ${listedControlTools} will work` : `${listedControlTools} wait for a starting session within their own timeout`}.`
           : "Control channel is OFF because this session was started with allowControl: false: extension_storage_read, extension_storage_write, extension_reload, extension_open and extension_dom_snapshot are locked, and extension_eval needs allowEval: true. To unlock them, call extension_dev again without allowControl: false (plus allowEval: true for eval) and replace: true (it stops this session first); a plain second call is refused so the session does not fork."
-        } When you are done, call extension_stop to shut down the dev server and browser.${idleMinutes === null ? "" : ` ${idleSentence(idleMinutes)}`}`,
+        } ${handRunSentence(runCommand, browser)} When you are done, call extension_stop to shut down the dev server and browser.${idleMinutes === null ? "" : ` ${idleSentence(idleMinutes)}`}`,
   });
 }
 

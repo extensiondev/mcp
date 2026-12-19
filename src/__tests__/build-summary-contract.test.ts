@@ -163,16 +163,20 @@ describe("build consumes the engine's persisted BuildSummary when the frame on s
     }
   });
 
-  it("names the --features flag that lists extension_analyze when the server runs without extras, instead of pointing at a tool the client cannot call", async () => {
+  it("points at extension_analyze only when the server lists it, and names neither the tool nor its flag on a server without extras", async () => {
     setServerOptions({ features: ["local", "platform"], noShip: false });
 
     try {
       const result = JSON.parse(await build.handler({ projectPath: completeProject() }));
 
       expect(result.ok).toBe(true);
-      expect(result.hint).not.toContain("call extension_analyze");
-      expect(result.hint).toContain("extension_analyze reads what is in it (sizes, entry points, store checks), and it is in the extras feature group this server was started without: start it with --features=local,platform,extras (or EXTENSION_DEV_FEATURES) to list it.");
+      expect(result.hint).not.toContain("extension_analyze");
+      expect(result.hint).not.toContain("--features");
       expect(JSON.parse(frameWithoutUnlistedTools({ content: [{ type: "text", text: JSON.stringify(result) }] }, "extension_build", { features: ["local", "platform"], noShip: false }).content[0]!.text).hint).toBe(result.hint);
+
+      setServerOptions({ features: ["local", "platform", "extras"], noShip: false });
+
+      expect(JSON.parse(await build.handler({ projectPath: completeProject() })).hint).toContain('call extension_analyze with this projectPath and browser "chrome"');
     } finally {
       setServerOptions(DEFAULT_SERVER_OPTIONS);
     }

@@ -248,7 +248,7 @@ async function fakeSafari(url: string): Promise<{ port: number; routes: string[]
 const run = async (args: Parameters<typeof screenshot.handler>[0]) => JSON.parse(await screenshot.handler(args));
 
 describe("extension_screenshot on Chromium captures the page over CDP", () => {
-  it("writes the open popup's pixels under the session folder and answers its path and size", async () => {
+  it("writes the open popup's pixels under the session folder, answers its path and size, and says the browser frame is not in it", async () => {
     const { dir, id, chrome } = await chromeSession((extensionId) => [
       { id: "W1", type: "page", url: "https://example.com/" },
       { id: "P1", type: "page", url: `chrome-extension://${extensionId}/action/index.html` },
@@ -264,6 +264,7 @@ describe("extension_screenshot on Chromium captures the page over CDP", () => {
     expect(chrome.methods).toContain("Page.captureScreenshot");
     expect(chrome.methods).not.toContain("Page.bringToFront");
     expect(chrome.methods).not.toContain("Target.activateTarget");
+    expect(out.hint).toContain("It holds the popup document alone, not the browser's window frame, tabs or toolbar: no tool here captures the browser as a person sees it.");
   });
 
   it("renders at the asked viewport and scale and answers the asked size, the pixels and the devicePixelRatio, then gives the page its own size back", async () => {

@@ -140,3 +140,15 @@ describe("ledger 2059: a headed macOS session names the app that holds the micro
     }
   });
 });
+
+describe("extension_start names the command a person runs without this server", () => {
+  it("carries it in value.runCommand and one hint sentence, started or landed", () => {
+    const started = JSON.parse(startAnswer(facts()));
+    const landed = JSON.parse(startAnswer(facts({ landing: { kind: "landed", frame: { ok: true, status: "ready", value: { elapsedMs: 900 } } } })));
+
+    for (const answer of [started, landed]) {
+      expect(answer.value.runCommand).toBe("npx extension start --browser=chrome");
+      expect(String(answer.hint)).toContain("Without this server, a person runs `npx extension start --browser=chrome`, which opens chrome with the extension loaded.");
+    }
+  });
+});

@@ -323,7 +323,7 @@ describe("916: a build answer says each review risk once and stays light", () =>
     expect(result.warnings.join("\n")).not.toMatch(/^WebAssembly:/m);
   });
 
-  it("answers a Firefox build with two review risks, a missing lint, a toolchain and the STORE.md line of ledgers 919 and 947 in under 3,000 characters, with a hint under 300 and no output tail the fields already carry", async () => {
+  it("answers a Firefox build with two review risks, a missing lint, a toolchain and the STORE.md line of ledgers 919 and 947 in under 3,000 characters, with a hint under 300 that names the command a person runs, and no output tail the fields already carry", async () => {
     setServerOptions({ features: ["local"], noShip: false });
 
     const dir = riskyProject();
@@ -340,7 +340,8 @@ describe("916: a build answer says each review risk once and stays light", () =>
     expect(text.length, `${text.length} characters`).toBeLessThanOrEqual(3_000);
     expect(result.hint.length, result.hint).toBeLessThanOrEqual(300);
     expect(result.hint).toMatch(/^The production build is in \/work\/dist\/firefox\. /);
-    expect(result.hint).toContain("extension_analyze reads what is in it");
+    expect(result.hint).toContain("Without this server, a person runs `npx extension start --browser=firefox`, which opens firefox with the extension loaded.");
+    expect(result.value.runCommand).toBe("npx extension start --browser=firefox");
     expect(result.value).not.toHaveProperty("output");
     expect(result.value.outputPath).toBe("/work/dist/firefox");
   });

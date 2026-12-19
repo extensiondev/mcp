@@ -55,7 +55,7 @@ import {
   storeMdRepositoryNote,
 } from "../lib/session-paths";
 import { type Envelope, envelope, isEnvelope } from "../lib/envelope";
-import { gatedToolPointer, platformListed } from "../lib/tool-policy";
+import { platformListed, toolListed } from "../lib/tool-policy";
 import { manifestDivergence } from "../lib/manifest-by-browser";
 import { droppedRuntimePages, engineNamesDroppedPage, isDroppedRuntimePageWarning } from "../lib/dropped-runtime-pages";
 import { specialFolderEntrypoints, specialFolderMissingNote, specialFolderSettings } from "../lib/special-folder-entries";
@@ -76,6 +76,7 @@ import { safariRunStep, safariSigningFrame } from "../lib/safari-signing";
 import { teamUnknownToXcodeRefusal } from "../lib/xcode-teams";
 import { isWasmPolicyLine } from "../lib/wasm-policy";
 import { reviewCoverageNotes, reviewDistReport, reviewRiskPointer, storeMdLine, wasmGrantLine } from "../lib/store-review";
+import { handRunCommand, handRunSentence } from "../lib/store-md-toolchain";
 import { dropTrailing } from "../lib/linear-text";
 import { reportProgress } from "../lib/call-progress";
 import { ruleDuration } from "../lib/time-rule";
@@ -1408,6 +1409,7 @@ export async function handler(args: {
         )
       : null;
     const stated = statedProjectRoot(args.projectPath);
+    const runCommand = handRunCommand(args.projectPath, browser, safari ? "dev" : "start");
     const installedTooOld = engineBefore === null ? runEngineTooOld(args.projectPath) : null;
 
     if (installedTooOld) {
@@ -1461,6 +1463,7 @@ export async function handler(args: {
         ...(zipSourcePath ? { zipSourcePath } : {}),
         ...(sourceZipProjectDir ? { sourceZipProjectDir } : {}),
         duration,
+        runCommand,
         ...(runStep ? { nextSteps: [runStep] } : {}),
         ...(args.silent || !answerPointsAtOutput ? {} : { output: lastLines(out, 12) }),
       },
@@ -1493,7 +1496,7 @@ export async function handler(args: {
         ...(signingFrame?.warnings ?? []),
         ...(signingFrame?.hints ?? []),
       ],
-      hint: `The ${mode === "none" ? "" : `${mode} `}build is in ${distDir}.${modeSentence(mode) ? ` ${modeSentence(mode)}` : ""} ${gatedToolPointer("extension_analyze", { listed: `To read what is in it, call extension_analyze with this projectPath and browser "${browser}" (sizes, entry points, store checks and each built browser's emitted manifest in manifestByBrowser) instead of listing or grepping the folder.`, does: "reads what is in it (sizes, entry points, store checks)" })}${zipPath ? ` The store zip is ${zipPath}.` : ""}${safari ? ` To run it in Safari, call extension_dev with browser "${browser}"; extension_start does not run Safari.` : ""}${dependenciesNote}${platformListed() ? " To send the extension to someone, extension_publish gives the project's build on extension.dev a page with a download and a run command for each browser (the platform builds the source it holds, not this folder: extension_builds_act action:\"rebuild\" starts that build with no push)." : ""}`,
+      hint: `The ${mode === "none" ? "" : `${mode} `}build is in ${distDir}.${modeSentence(mode) ? ` ${modeSentence(mode)}` : ""} ${handRunSentence(runCommand, browser)}${toolListed("extension_analyze") ? ` To read what is in it, call extension_analyze with this projectPath and browser "${browser}" (sizes, entry points, store checks and each built browser's emitted manifest in manifestByBrowser) instead of listing or grepping the folder.` : ""}${zipPath ? ` The store zip is ${zipPath}.` : ""}${safari ? ` To run it in Safari, call extension_dev with browser "${browser}"; extension_start does not run Safari.` : ""}${dependenciesNote}${platformListed() ? " To send the extension to someone, extension_publish gives the project's build on extension.dev a page with a download and a run command for each browser (the platform builds the source it holds, not this folder: extension_builds_act action:\"rebuild\" starts that build with no push)." : ""}`,
     });
   }
 

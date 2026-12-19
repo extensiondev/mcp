@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changes
+
+- Ledger 2091. `extension_build`, `extension_start` and `extension_dev` answer `value.runCommand`, the command a person runs without this server to open the browser with the extension loaded (the project's own script for that browser and verb when package.json has one, else `npx extension start` or `npx extension dev` with `--browser`), and the hint says it in one sentence. The build hint names `extension_analyze` only when this server lists it (`src/lib/store-md-toolchain.ts`, `src/tools/build.ts`, `src/lib/start-answer.ts`, `src/tools/dev.ts`).
+- Ledger 2090. `extension_screenshot` says in every plain capture's hint that the picture holds the page or surface alone, not the browser's window frame, tabs or toolbar (`src/tools/screenshot.ts`).
+
 ## 12.4.0
 
 ### Changes

@@ -186,6 +186,20 @@ export function firefoxBuildCommandOf(script: string | null, packageManager: str
   return `${packageManager} exec extension build --browser firefox`;
 }
 
+export function handRunCommand(projectPath: string, browser: string, verb: "dev" | "start"): string {
+  const packageManager = detectPackageManager(projectPath);
+  const script = scaffoldScripts(projectPath, packageManager).find((row) => row.verb === verb && row.browser === browser);
+  if (script) return script.run;
+
+  const runner = packageManager === "npm" ? "npx" : packageManager === "bun" ? "bunx" : `${packageManager} exec`;
+
+  return `${runner} extension ${verb} --browser=${browser}`;
+}
+
+export function handRunSentence(command: string, browser: string): string {
+  return `Without this server, a person runs \`${command}\`, which opens ${browser} with the extension loaded.`;
+}
+
 export function firefoxBuildCommand(projectPath: string, packageManager: string): string {
   return firefoxBuildCommandOf(firefoxBuildScript(projectPath), packageManager);
 }
