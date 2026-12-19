@@ -572,8 +572,8 @@ export async function handler(
 
   const cdpPort = typeof freshContract?.cdpPort === "number" && freshContract.cdpPort > 0 ? freshContract.cdpPort : null;
   const toolbarPin =
-    landing?.kind === "landed" && !visibility.headless && !args.noBrowser && unownedSession(args.projectPath, browser) === null
-      ? await pinToolbarButton({ projectPath: args.projectPath, browser, extensionId: disabledId ?? null, cdpPort })
+    landing?.kind !== "failed" && !deadStop && !engineExit && !visibility.headless && !args.noBrowser && unownedSession(args.projectPath, browser) === null
+      ? await pinToolbarButton({ projectPath: args.projectPath, browser, extensionId: disabledId ?? loaded.extensionId ?? launch.extensionId ?? null, cdpPort })
       : null;
 
   return startAnswer({

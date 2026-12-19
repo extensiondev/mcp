@@ -35,6 +35,7 @@ const live = {
   cdpCalls: [] as string[],
   chromePinned: false,
   geckoArea: "unified-extensions-area",
+  chromeLoadsAfter: 0,
 };
 
 vi.mock("../lib/exec", async (importOriginal) => {
@@ -89,7 +90,7 @@ vi.mock("../lib/cdp", async (importOriginal) => {
           if (method !== "Runtime.evaluate") return {};
 
           const developerPrivate = {
-            getExtensionInfo: async (id: string) => (id === GUEST_ID ? { id, pinnedToToolbar: live.chromePinned } : Promise.reject(new Error(`No extension with ID '${id}'`))),
+            getExtensionInfo: async (id: string) => (id === GUEST_ID && live.chromeLoadsAfter-- <= 0 ? { id, pinnedToToolbar: live.chromePinned } : Promise.reject(new Error(`No extension with ID '${id}'`))),
             updateExtensionConfiguration: async (update: { extensionId: string; pinnedToToolbar?: boolean }) => {
               if (update.extensionId === GUEST_ID && typeof update.pinnedToToolbar === "boolean") live.chromePinned = update.pinnedToToolbar;
             },
@@ -181,6 +182,7 @@ beforeEach(() => {
   live.cdpCalls = [];
   live.chromePinned = false;
   live.geckoArea = "unified-extensions-area";
+  live.chromeLoadsAfter = 0;
 });
 
 function engineExits(exitCode: number | null, signalCode: string | null = null): void {
@@ -267,6 +269,17 @@ describe("extension_start waits for the build and the browser the way extension_
     expect(result.value.toolbarPin).toMatchObject({ pinned: true });
     expect(result.warnings ?? []).not.toContainEqual(expect.stringContaining("was not pinned"));
     expect(live.cdpCalls).toEqual(browser === "chrome" ? ["Target.createTarget chrome://extensions/", "Runtime.evaluate", "Target.closeTarget"] : []);
+  });
+
+  it("pins the toolbar button once chrome lists the extension, when the start answers before the browser has loaded it", async () => {
+    fs.mkdirSync(path.join(live.project, "dist", "chrome"), { recursive: true });
+    fs.writeFileSync(path.join(live.project, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Pin", version: "1.0.0", action: {} }));
+    live.chromeLoadsAfter = 1;
+
+    const result = JSON.parse(await handler({ projectPath: live.project, headless: false }));
+
+    expect(live.chromePinned).toBe(true);
+    expect(result.value.toolbarPin).toMatchObject({ pinned: true });
   });
 
   it("pins nothing in a headless session", async () => {

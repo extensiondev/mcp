@@ -140,16 +140,28 @@ async function pinGecko(projectPath: string, browser: string): Promise<ToolbarPi
  * the button's widget to the navigation bar. Each answer says whether the
  * browser lists the button pinned afterward, never that it asked.
  */
-export async function pinToolbarButton(facts: { projectPath: string; browser: string; extensionId: string | null; cdpPort: number | null }): Promise<ToolbarPin | null> {
+const PIN_WAIT_MS = 10_000;
+const PIN_RETRY_MS = 500;
+
+export async function pinToolbarButton(facts: { projectPath: string; browser: string; extensionId: string | null; cdpPort: number | null; waitMs?: number }): Promise<ToolbarPin | null> {
   const button = declaredToolbarButton(facts.projectPath, facts.browser);
   if (!button || button.key === "page_action") return null;
 
-  if (isGeckoFamily(facts.browser)) return pinGecko(facts.projectPath, facts.browser);
-  if (!isChromiumFamily(facts.browser)) return null;
-  if (!facts.extensionId) return { pinned: false, reason: "the session did not record the extension's id" };
-  if (facts.cdpPort === null) return { pinned: false, reason: "the session records no debug port to reach the browser through" };
+  const gecko = isGeckoFamily(facts.browser);
+  if (!gecko && !isChromiumFamily(facts.browser)) return null;
+  if (!gecko && !facts.extensionId) return { pinned: false, reason: "the session did not record the extension's id" };
+  if (!gecko && facts.cdpPort === null) return { pinned: false, reason: "the session records no debug port to reach the browser through" };
 
-  return pinChromium(facts.cdpPort, facts.extensionId);
+  const attempt = () => (gecko ? pinGecko(facts.projectPath, facts.browser) : pinChromium(facts.cdpPort as number, facts.extensionId as string));
+  const deadline = Date.now() + (facts.waitMs ?? PIN_WAIT_MS);
+  let pin = await attempt();
+
+  while (!pin.pinned && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, PIN_RETRY_MS));
+    pin = await attempt();
+  }
+
+  return pin;
 }
 
 export function toolbarPinWarning(pin: ToolbarPin | null): string | null {
