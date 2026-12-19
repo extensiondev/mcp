@@ -132,7 +132,7 @@ export const schema = {
         type: "string",
         enum: ["page", "window", ...SURFACES],
         default: "page",
-        description: "page: the tab url picks; window: the browser window with toolbar and open popup (macOS, headed); else that open surface (devtools: retry if unanswered).",
+        description: "page: tab by url; window: browser frame, popup (macOS); else that surface (devtools: retry if unanswered).",
       },
       url: { type: "string", description: "page: tab url substring." },
       targetId: TARGET_ID_PROPERTY,
