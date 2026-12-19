@@ -2,9 +2,9 @@
   "schema": "templates-catalog/v1",
   "source": {
     "repo": "extension-js/templates",
-    "commit": "93fb4babea70e98caf4c4ec64a115ab7808c650f"
+    "commit": "3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b"
   },
-  "generatedAt": "2026-12-18T17:23:37.214Z",
+  "generatedAt": "2026-12-19T01:03:10.897Z",
   "workspace": "extension-js",
   "templates": [
     {
@@ -85,14 +85,14 @@
       ],
       "screenshot": "examples/action/screenshot.png",
       "icon": "examples/action/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/action",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/action",
       "project": {
         "workspace": "extension-js",
         "slug": "action",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/action/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/action/",
         "files": {}
       },
       "downloads": {
@@ -196,14 +196,14 @@
       ],
       "screenshot": "examples/action-locales/screenshot.png",
       "icon": "examples/action-locales/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/action-locales",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/action-locales",
       "project": {
         "workspace": "extension-js",
         "slug": "action-locales",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/action-locales/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/action-locales/",
         "files": {}
       },
       "downloads": {
@@ -307,14 +307,14 @@
       ],
       "screenshot": "examples/action-preact/screenshot.png",
       "icon": "examples/action-preact/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/action-preact",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/action-preact",
       "project": {
         "workspace": "extension-js",
         "slug": "action-preact",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/action-preact/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/action-preact/",
         "files": {}
       },
       "downloads": {
@@ -418,14 +418,14 @@
       ],
       "screenshot": "examples/action-react/screenshot.png",
       "icon": "examples/action-react/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/action-react",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/action-react",
       "project": {
         "workspace": "extension-js",
         "slug": "action-react",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/action-react/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/action-react/",
         "files": {}
       },
       "downloads": {
@@ -529,14 +529,14 @@
       ],
       "screenshot": "examples/action-svelte/screenshot.png",
       "icon": "examples/action-svelte/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/action-svelte",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/action-svelte",
       "project": {
         "workspace": "extension-js",
         "slug": "action-svelte",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/action-svelte/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/action-svelte/",
         "files": {}
       },
       "downloads": {
@@ -648,14 +648,14 @@
       ],
       "screenshot": "examples/action-typescript-pdf/screenshot.png",
       "icon": "examples/action-typescript-pdf/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/action-typescript-pdf",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/action-typescript-pdf",
       "project": {
         "workspace": "extension-js",
         "slug": "action-typescript-pdf",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/action-typescript-pdf/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/action-typescript-pdf/",
         "files": {}
       },
       "downloads": {
@@ -760,14 +760,14 @@
       ],
       "screenshot": "examples/action-vue/screenshot.png",
       "icon": "examples/action-vue/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/action-vue",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/action-vue",
       "project": {
         "workspace": "extension-js",
         "slug": "action-vue",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/action-vue/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/action-vue/",
         "files": {}
       },
       "downloads": {
@@ -902,14 +902,14 @@
       ],
       "screenshot": "examples/ai-chatgpt/screenshot.png",
       "icon": "examples/ai-chatgpt/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/ai-chatgpt",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/ai-chatgpt",
       "project": {
         "workspace": "extension-js",
         "slug": "ai-chatgpt",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/ai-chatgpt/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/ai-chatgpt/",
         "files": {}
       },
       "downloads": {
@@ -1043,14 +1043,14 @@
       ],
       "screenshot": "examples/ai-claude/screenshot.png",
       "icon": "examples/ai-claude/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/ai-claude",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/ai-claude",
       "project": {
         "workspace": "extension-js",
         "slug": "ai-claude",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/ai-claude/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/ai-claude/",
         "files": {}
       },
       "downloads": {
@@ -1184,14 +1184,14 @@
       ],
       "screenshot": "examples/ai-gemini/screenshot.png",
       "icon": "examples/ai-gemini/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/ai-gemini",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/ai-gemini",
       "project": {
         "workspace": "extension-js",
         "slug": "ai-gemini",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/ai-gemini/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/ai-gemini/",
         "files": {}
       },
       "downloads": {
@@ -1325,14 +1325,14 @@
       ],
       "screenshot": "examples/ai-perplexity/screenshot.png",
       "icon": "examples/ai-perplexity/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/ai-perplexity",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/ai-perplexity",
       "project": {
         "workspace": "extension-js",
         "slug": "ai-perplexity",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/ai-perplexity/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/ai-perplexity/",
         "files": {}
       },
       "downloads": {
@@ -1444,14 +1444,14 @@
       ],
       "screenshot": "examples/content/screenshot.png",
       "icon": "examples/content/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content",
       "project": {
         "workspace": "extension-js",
         "slug": "content",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content/",
         "files": {}
       },
       "downloads": {
@@ -1553,14 +1553,14 @@
       ],
       "screenshot": "examples/content-css-modules/screenshot.png",
       "icon": "examples/content-css-modules/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-css-modules",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-css-modules",
       "project": {
         "workspace": "extension-js",
         "slug": "content-css-modules",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-css-modules/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-css-modules/",
         "files": {}
       },
       "downloads": {
@@ -1676,14 +1676,14 @@
       ],
       "screenshot": "examples/content-custom-font/screenshot.png",
       "icon": "examples/content-custom-font/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-custom-font",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-custom-font",
       "project": {
         "workspace": "extension-js",
         "slug": "content-custom-font",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-custom-font/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-custom-font/",
         "files": {}
       },
       "downloads": {
@@ -1787,14 +1787,14 @@
       ],
       "screenshot": "examples/content-env/screenshot.png",
       "icon": "examples/content-env/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-env",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-env",
       "project": {
         "workspace": "extension-js",
         "slug": "content-env",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-env/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-env/",
         "files": {}
       },
       "downloads": {
@@ -1905,14 +1905,14 @@
       ],
       "screenshot": "examples/content-less/screenshot.png",
       "icon": "examples/content-less/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-less",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-less",
       "project": {
         "workspace": "extension-js",
         "slug": "content-less",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-less/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-less/",
         "files": {}
       },
       "downloads": {
@@ -2023,14 +2023,14 @@
       ],
       "screenshot": "examples/content-less-modules/screenshot.png",
       "icon": "examples/content-less-modules/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-less-modules",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-less-modules",
       "project": {
         "workspace": "extension-js",
         "slug": "content-less-modules",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-less-modules/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-less-modules/",
         "files": {}
       },
       "downloads": {
@@ -2152,14 +2152,14 @@
       ],
       "screenshot": "examples/content-main-world/screenshot.png",
       "icon": "examples/content-main-world/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-main-world",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-main-world",
       "project": {
         "workspace": "extension-js",
         "slug": "content-main-world",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-main-world/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-main-world/",
         "files": {}
       },
       "downloads": {
@@ -2269,14 +2269,14 @@
       ],
       "screenshot": "examples/content-multi-one-entry/screenshot.png",
       "icon": "examples/content-multi-one-entry/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-multi-one-entry",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-multi-one-entry",
       "project": {
         "workspace": "extension-js",
         "slug": "content-multi-one-entry",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-multi-one-entry/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-multi-one-entry/",
         "files": {}
       },
       "downloads": {
@@ -2386,14 +2386,14 @@
       ],
       "screenshot": "examples/content-multi-three-entries/screenshot.png",
       "icon": "examples/content-multi-three-entries/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-multi-three-entries",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-multi-three-entries",
       "project": {
         "workspace": "extension-js",
         "slug": "content-multi-three-entries",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-multi-three-entries/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-multi-three-entries/",
         "files": {}
       },
       "downloads": {
@@ -2512,14 +2512,14 @@
       ],
       "screenshot": "examples/content-preact/screenshot.png",
       "icon": "examples/content-preact/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-preact",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-preact",
       "project": {
         "workspace": "extension-js",
         "slug": "content-preact",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-preact/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-preact/",
         "files": {}
       },
       "downloads": {
@@ -2639,14 +2639,14 @@
       ],
       "screenshot": "examples/content-react/screenshot.png",
       "icon": "examples/content-react/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-react",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-react",
       "project": {
         "workspace": "extension-js",
         "slug": "content-react",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-react/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-react/",
         "files": {}
       },
       "downloads": {
@@ -2757,14 +2757,14 @@
       ],
       "screenshot": "examples/content-sass/screenshot.png",
       "icon": "examples/content-sass/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-sass",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-sass",
       "project": {
         "workspace": "extension-js",
         "slug": "content-sass",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-sass/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-sass/",
         "files": {}
       },
       "downloads": {
@@ -2878,14 +2878,14 @@
       ],
       "screenshot": "examples/content-sass-modules/screenshot.png",
       "icon": "examples/content-sass-modules/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-sass-modules",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-sass-modules",
       "project": {
         "workspace": "extension-js",
         "slug": "content-sass-modules",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-sass-modules/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-sass-modules/",
         "files": {}
       },
       "downloads": {
@@ -3006,14 +3006,14 @@
       ],
       "screenshot": "examples/content-svelte/screenshot.png",
       "icon": "examples/content-svelte/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-svelte",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-svelte",
       "project": {
         "workspace": "extension-js",
         "slug": "content-svelte",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-svelte/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-svelte/",
         "files": {}
       },
       "downloads": {
@@ -3126,14 +3126,14 @@
       ],
       "screenshot": "examples/content-typescript/screenshot.png",
       "icon": "examples/content-typescript/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-typescript",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-typescript",
       "project": {
         "workspace": "extension-js",
         "slug": "content-typescript",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-typescript/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-typescript/",
         "files": {}
       },
       "downloads": {
@@ -3254,14 +3254,14 @@
       ],
       "screenshot": "examples/content-vue/screenshot.png",
       "icon": "examples/content-vue/src/images/logo.svg",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-vue",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-vue",
       "project": {
         "workspace": "extension-js",
         "slug": "content-vue",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/content-vue/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/content-vue/",
         "files": {}
       },
       "downloads": {
@@ -3360,14 +3360,14 @@
       ],
       "screenshot": "examples/devtools/screenshot.png",
       "icon": "examples/devtools/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/devtools",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/devtools",
       "project": {
         "workspace": "extension-js",
         "slug": "devtools",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/devtools/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/devtools/",
         "files": {}
       },
       "downloads": {
@@ -3469,14 +3469,14 @@
       ],
       "screenshot": "examples/devtools-preact/screenshot.png",
       "icon": "examples/devtools-preact/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/devtools-preact",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/devtools-preact",
       "project": {
         "workspace": "extension-js",
         "slug": "devtools-preact",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/devtools-preact/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/devtools-preact/",
         "files": {}
       },
       "downloads": {
@@ -3578,14 +3578,14 @@
       ],
       "screenshot": "examples/devtools-react/screenshot.png",
       "icon": "examples/devtools-react/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/devtools-react",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/devtools-react",
       "project": {
         "workspace": "extension-js",
         "slug": "devtools-react",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/devtools-react/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/devtools-react/",
         "files": {}
       },
       "downloads": {
@@ -3688,14 +3688,14 @@
       ],
       "screenshot": "examples/devtools-svelte/screenshot.png",
       "icon": "examples/devtools-svelte/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/devtools-svelte",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/devtools-svelte",
       "project": {
         "workspace": "extension-js",
         "slug": "devtools-svelte",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/devtools-svelte/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/devtools-svelte/",
         "files": {}
       },
       "downloads": {
@@ -3795,14 +3795,14 @@
       ],
       "screenshot": "examples/devtools-typescript/screenshot.png",
       "icon": "examples/devtools-typescript/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/devtools-typescript",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/devtools-typescript",
       "project": {
         "workspace": "extension-js",
         "slug": "devtools-typescript",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/devtools-typescript/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/devtools-typescript/",
         "files": {}
       },
       "downloads": {
@@ -3904,14 +3904,14 @@
       ],
       "screenshot": "examples/devtools-typescript-sqlite/screenshot.png",
       "icon": "examples/devtools-typescript-sqlite/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/devtools-typescript-sqlite",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/devtools-typescript-sqlite",
       "project": {
         "workspace": "extension-js",
         "slug": "devtools-typescript-sqlite",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/devtools-typescript-sqlite/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/devtools-typescript-sqlite/",
         "files": {}
       },
       "downloads": {
@@ -4014,14 +4014,14 @@
       ],
       "screenshot": "examples/devtools-vue/screenshot.png",
       "icon": "examples/devtools-vue/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/devtools-vue",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/devtools-vue",
       "project": {
         "workspace": "extension-js",
         "slug": "devtools-vue",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/devtools-vue/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/devtools-vue/",
         "files": {}
       },
       "downloads": {
@@ -4106,14 +4106,14 @@
       ],
       "screenshot": "examples/init/screenshot.png",
       "icon": "examples/init/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/init",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/init",
       "project": {
         "workspace": "extension-js",
         "slug": "init",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/init/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/init/",
         "files": {}
       },
       "downloads": {
@@ -4227,14 +4227,14 @@
       ],
       "screenshot": "examples/javascript/screenshot.png",
       "icon": "examples/javascript/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/javascript",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/javascript",
       "project": {
         "workspace": "extension-js",
         "slug": "javascript",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/javascript/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/javascript/",
         "files": {}
       },
       "downloads": {
@@ -4334,14 +4334,14 @@
       ],
       "screenshot": "examples/newtab/screenshot.png",
       "icon": "examples/newtab/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab/",
         "files": {}
       },
       "downloads": {
@@ -4457,14 +4457,14 @@
       ],
       "screenshot": "examples/newtab-browser-flags/screenshot.png",
       "icon": "examples/newtab-browser-flags/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-browser-flags",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-browser-flags",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-browser-flags",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-browser-flags/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-browser-flags/",
         "files": {}
       },
       "downloads": {
@@ -4567,14 +4567,14 @@
       ],
       "screenshot": "examples/newtab-config-eslint/screenshot.png",
       "icon": "examples/newtab-config-eslint/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-config-eslint",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-config-eslint",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-config-eslint",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-config-eslint/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-config-eslint/",
         "files": {}
       },
       "downloads": {
@@ -4677,14 +4677,14 @@
       ],
       "screenshot": "examples/newtab-config-prettier/screenshot.png",
       "icon": "examples/newtab-config-prettier/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-config-prettier",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-config-prettier",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-config-prettier",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-config-prettier/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-config-prettier/",
         "files": {}
       },
       "downloads": {
@@ -4786,14 +4786,14 @@
       ],
       "screenshot": "examples/newtab-config-stylelint/screenshot.png",
       "icon": "examples/newtab-config-stylelint/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-config-stylelint",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-config-stylelint",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-config-stylelint",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-config-stylelint/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-config-stylelint/",
         "files": {}
       },
       "downloads": {
@@ -4895,14 +4895,14 @@
       ],
       "screenshot": "examples/newtab-crypto/screenshot.png",
       "icon": "examples/newtab-crypto/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-crypto",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-crypto",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-crypto",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-crypto/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-crypto/",
         "files": {}
       },
       "downloads": {
@@ -5005,14 +5005,14 @@
       ],
       "screenshot": "examples/newtab-env/screenshot.png",
       "icon": "examples/newtab-env/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-env",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-env",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-env",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-env/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-env/",
         "files": {}
       },
       "downloads": {
@@ -5113,14 +5113,14 @@
       ],
       "screenshot": "examples/newtab-less/screenshot.png",
       "icon": "examples/newtab-less/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-less",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-less",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-less",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-less/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-less/",
         "files": {}
       },
       "downloads": {
@@ -5223,14 +5223,14 @@
       ],
       "screenshot": "examples/newtab-preact/screenshot.png",
       "icon": "examples/newtab-preact/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-preact",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-preact",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-preact",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-preact/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-preact/",
         "files": {}
       },
       "downloads": {
@@ -5334,14 +5334,14 @@
       ],
       "screenshot": "examples/newtab-preact-router/screenshot.png",
       "icon": "examples/newtab-preact-router/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-preact-router",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-preact-router",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-preact-router",
         "buildId": "93fb4ba"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-preact-router/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-preact-router/",
         "files": {}
       },
       "downloads": {
@@ -5444,14 +5444,14 @@
       ],
       "screenshot": "examples/newtab-react/screenshot.png",
       "icon": "examples/newtab-react/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-react",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-react",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-react",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-react/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-react/",
         "files": {}
       },
       "downloads": {
@@ -5555,14 +5555,14 @@
       ],
       "screenshot": "examples/newtab-react-router/screenshot.png",
       "icon": "examples/newtab-react-router/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-react-router",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-react-router",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-react-router",
         "buildId": "93fb4ba"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-react-router/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-react-router/",
         "files": {}
       },
       "downloads": {
@@ -5663,14 +5663,14 @@
       ],
       "screenshot": "examples/newtab-sass/screenshot.png",
       "icon": "examples/newtab-sass/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-sass",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-sass",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-sass",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-sass/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-sass/",
         "files": {}
       },
       "downloads": {
@@ -5773,14 +5773,14 @@
       ],
       "screenshot": "examples/newtab-svelte/screenshot.png",
       "icon": "examples/newtab-svelte/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-svelte",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-svelte",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-svelte",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-svelte/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-svelte/",
         "files": {}
       },
       "downloads": {
@@ -5888,14 +5888,14 @@
       ],
       "screenshot": "examples/newtab-svelte-router/screenshot.png",
       "icon": "examples/newtab-svelte-router/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-svelte-router",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-svelte-router",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-svelte-router",
         "buildId": "93fb4ba"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-svelte-router/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-svelte-router/",
         "files": {}
       },
       "downloads": {
@@ -5996,14 +5996,14 @@
       ],
       "screenshot": "examples/newtab-typescript/screenshot.png",
       "icon": "examples/newtab-typescript/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-typescript",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-typescript",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-typescript",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-typescript/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-typescript/",
         "files": {}
       },
       "downloads": {
@@ -6105,14 +6105,14 @@
       ],
       "screenshot": "examples/newtab-typescript-sqlite/screenshot.png",
       "icon": "examples/newtab-typescript-sqlite/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-typescript-sqlite",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-typescript-sqlite",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-typescript-sqlite",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-typescript-sqlite/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-typescript-sqlite/",
         "files": {}
       },
       "downloads": {
@@ -6213,14 +6213,14 @@
       ],
       "screenshot": "examples/newtab-typescript-webp/screenshot.png",
       "icon": "examples/newtab-typescript-webp/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-typescript-webp",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-typescript-webp",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-typescript-webp",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-typescript-webp/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-typescript-webp/",
         "files": {}
       },
       "downloads": {
@@ -6324,14 +6324,14 @@
       ],
       "screenshot": "examples/newtab-vue/screenshot.png",
       "icon": "examples/newtab-vue/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-vue",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-vue",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-vue",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-vue/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-vue/",
         "files": {}
       },
       "downloads": {
@@ -6438,33 +6438,33 @@
       ],
       "screenshot": "examples/newtab-vue-router/screenshot.png",
       "icon": "examples/newtab-vue-router/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-vue-router",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-vue-router",
       "project": {
         "workspace": "extension-js",
         "slug": "newtab-vue-router",
-        "buildId": "a135561"
+        "buildId": "3cac3a7"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/newtab-vue-router/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/newtab-vue-router/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-js/newtab-vue-router/builds/a135561/chrome.zip",
-        "edge": "https://registry.extension.land/extension-js/newtab-vue-router/builds/a135561/edge.zip",
-        "firefox": "https://registry.extension.land/extension-js/newtab-vue-router/builds/a135561/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-js/newtab-vue-router/builds/3cac3a7/chrome.zip",
+        "edge": "https://registry.extension.land/extension-js/newtab-vue-router/builds/3cac3a7/edge.zip",
+        "firefox": "https://registry.extension.land/extension-js/newtab-vue-router/builds/3cac3a7/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "4d39c29debacf90ae32c22144f52ecb412f65b5fd3552a5e87c7ce597d0c8a00",
-          "size": 81476
+          "sha256": "5b738da975c3c59516663c9beb85055f71c1f119ff22b4789ae392591a1a190a",
+          "size": 81479
         },
         "edge": {
-          "sha256": "4d39c29debacf90ae32c22144f52ecb412f65b5fd3552a5e87c7ce597d0c8a00",
-          "size": 81476
+          "sha256": "5b738da975c3c59516663c9beb85055f71c1f119ff22b4789ae392591a1a190a",
+          "size": 81479
         },
         "firefox": {
-          "sha256": "68e0e3022e9ce468de2a4945a23d392666beb95f0ba3d739271018ffab669dad",
-          "size": 81548
+          "sha256": "1b77701253a5018b7296ebcd700adc9763df82413e63055651ddc0b81091b69d",
+          "size": 81549
         }
       }
     },
@@ -6562,14 +6562,14 @@
       ],
       "screenshot": "examples/playwright/screenshot.png",
       "icon": "examples/playwright/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/playwright",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/playwright",
       "project": {
         "workspace": "extension-js",
         "slug": "playwright",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/playwright/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/playwright/",
         "files": {}
       },
       "downloads": {
@@ -6685,14 +6685,14 @@
       ],
       "screenshot": "examples/preact/screenshot.png",
       "icon": "examples/preact/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/preact",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/preact",
       "project": {
         "workspace": "extension-js",
         "slug": "preact",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/preact/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/preact/",
         "files": {}
       },
       "downloads": {
@@ -6807,14 +6807,14 @@
       ],
       "screenshot": "examples/react/screenshot.png",
       "icon": "examples/react/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/react",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/react",
       "project": {
         "workspace": "extension-js",
         "slug": "react",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/react/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/react/",
         "files": {}
       },
       "downloads": {
@@ -6923,14 +6923,14 @@
       ],
       "screenshot": "examples/sidebar/screenshot.png",
       "icon": "examples/sidebar/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/sidebar",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/sidebar",
       "project": {
         "workspace": "extension-js",
         "slug": "sidebar",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/sidebar/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/sidebar/",
         "files": {}
       },
       "downloads": {
@@ -7042,14 +7042,14 @@
       ],
       "screenshot": "examples/sidebar-antd/screenshot.png",
       "icon": "examples/sidebar-antd/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/sidebar-antd",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/sidebar-antd",
       "project": {
         "workspace": "extension-js",
         "slug": "sidebar-antd",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/sidebar-antd/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/sidebar-antd/",
         "files": {}
       },
       "downloads": {
@@ -7163,14 +7163,14 @@
       ],
       "screenshot": "examples/sidebar-monorepo-nx/screenshot.png",
       "icon": "examples/sidebar-monorepo-nx/packages/extension/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/sidebar-monorepo-nx",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/sidebar-monorepo-nx",
       "project": {
         "workspace": "extension-js",
         "slug": "sidebar-monorepo-nx",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/sidebar-monorepo-nx/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/sidebar-monorepo-nx/",
         "files": {}
       },
       "downloads": {
@@ -7284,14 +7284,14 @@
       ],
       "screenshot": "examples/sidebar-monorepo-turborepo/screenshot.png",
       "icon": "examples/sidebar-monorepo-turborepo/packages/extension/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/sidebar-monorepo-turborepo",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/sidebar-monorepo-turborepo",
       "project": {
         "workspace": "extension-js",
         "slug": "sidebar-monorepo-turborepo",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/sidebar-monorepo-turborepo/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/sidebar-monorepo-turborepo/",
         "files": {}
       },
       "downloads": {
@@ -7411,14 +7411,14 @@
       ],
       "screenshot": "examples/sidebar-shadcn/screenshot.png",
       "icon": "examples/sidebar-shadcn/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/sidebar-shadcn",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/sidebar-shadcn",
       "project": {
         "workspace": "extension-js",
         "slug": "sidebar-shadcn",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/sidebar-shadcn/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/sidebar-shadcn/",
         "files": {}
       },
       "downloads": {
@@ -7535,14 +7535,14 @@
       ],
       "screenshot": "examples/sidebar-typescript-qrcode/screenshot.png",
       "icon": "examples/sidebar-typescript-qrcode/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/sidebar-typescript-qrcode",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/sidebar-typescript-qrcode",
       "project": {
         "workspace": "extension-js",
         "slug": "sidebar-typescript-qrcode",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/sidebar-typescript-qrcode/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/sidebar-typescript-qrcode/",
         "files": {}
       },
       "downloads": {
@@ -7647,14 +7647,14 @@
       ],
       "screenshot": "examples/special-folders-pages/screenshot.png",
       "icon": "examples/special-folders-pages/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/special-folders-pages",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/special-folders-pages",
       "project": {
         "workspace": "extension-js",
         "slug": "special-folders-pages",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/special-folders-pages/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/special-folders-pages/",
         "files": {}
       },
       "downloads": {
@@ -7764,14 +7764,14 @@
       ],
       "screenshot": "examples/special-folders-scripts/screenshot.png",
       "icon": "examples/special-folders-scripts/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/special-folders-scripts",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/special-folders-scripts",
       "project": {
         "workspace": "extension-js",
         "slug": "special-folders-scripts",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/special-folders-scripts/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/special-folders-scripts/",
         "files": {}
       },
       "downloads": {
@@ -7887,14 +7887,14 @@
       ],
       "screenshot": "examples/svelte/screenshot.png",
       "icon": "examples/svelte/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/svelte",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/svelte",
       "project": {
         "workspace": "extension-js",
         "slug": "svelte",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/svelte/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/svelte/",
         "files": {}
       },
       "downloads": {
@@ -8012,14 +8012,14 @@
       ],
       "screenshot": "examples/transformers-js/screenshot.png",
       "icon": "examples/transformers-js/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/transformers-js",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/transformers-js",
       "project": {
         "workspace": "extension-js",
         "slug": "transformers-js",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/transformers-js/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/transformers-js/",
         "files": {}
       },
       "downloads": {
@@ -8134,14 +8134,14 @@
       ],
       "screenshot": "examples/typescript/screenshot.png",
       "icon": "examples/typescript/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/typescript",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/typescript",
       "project": {
         "workspace": "extension-js",
         "slug": "typescript",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/typescript/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/typescript/",
         "files": {}
       },
       "downloads": {
@@ -8258,14 +8258,14 @@
       ],
       "screenshot": "examples/vue/screenshot.png",
       "icon": "examples/vue/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extension-js/templates/tree/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/vue",
+      "repositoryUrl": "https://github.com/extension-js/templates/tree/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/vue",
       "project": {
         "workspace": "extension-js",
         "slug": "vue",
         "buildId": "a135561"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extension-js/templates/93fb4babea70e98caf4c4ec64a115ab7808c650f/examples/vue/",
+        "base": "https://raw.githubusercontent.com/extension-js/templates/3cac3a7b0f8a4a5d05fbcdd8f4bc960d26d6971b/examples/vue/",
         "files": {}
       },
       "downloads": {
