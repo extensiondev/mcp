@@ -1572,7 +1572,7 @@ describe("extension_project_create", () => {
     const started = JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/device/code"))!.init?.body));
 
     expect(started).toMatchObject({ repo: "acme/ghost-app-src", ref: "main" });
-    expect(out.value.source).toEqual({ kind: "public-copy", repo: "acme/ghost-app-src", commit });
+    expect(out.value.publicCopy).toEqual({ repo: "acme/ghost-app-src", commit });
     expect(out.hint).toContain("This creates a read-only copy of acme/ghost-app-src at commit 07f5884, kept on extension.dev; later pushes to acme/ghost-app-src do not reach it, and approving it needs no GitHub account.");
     expect(out.hint).not.toContain("GitHub App covers");
     expect(out.hint).not.toContain("tell the owner which ref");
@@ -1588,7 +1588,7 @@ describe("extension_project_create", () => {
     const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
 
     expect(out.status).toBe("created");
-    expect(out.value.source).toEqual({ kind: "public-copy", repo: "acme/ghost-app-src", commit });
+    expect([out.value.source, out.value.publicCopy]).toEqual(["public-copy", { repo: "acme/ghost-app-src", commit }]);
     expect(out.hint).toContain("Project acme/ghost-app exists, created from a read-only copy of acme/ghost-app-src at commit 07f5884, kept on extension.dev with no GitHub link, so pushes to acme/ghost-app-src do not rebuild it; to change its code use extension_source_write or the console.");
   });
 

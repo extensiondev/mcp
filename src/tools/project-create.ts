@@ -514,7 +514,7 @@ async function pendingEnvelope(start: {
       ...(pendingFor.renewed ? { replacedExpiredCode: true } : {}),
       ...(start.createOpenTo ? { createOpenTo: start.createOpenTo } : {}),
       ...(pendingFor.ref ? { ref: pendingFor.ref } : {}),
-      ...(copy ? { source: copy } : {}),
+      ...(copy ? { publicCopy: { repo: copy.repo, commit: copy.commit } } : {}),
       ...(pendingFor.install ? { installDirectory: installDirectoryOf(pendingFor.install) } : {}),
     },
     hint: said,
@@ -1791,7 +1791,8 @@ async function sendCreate(
       projectSlug: finalProject,
       projectId: createdAnswer.projectId,
       consoleUrl,
-      source: copy ?? ctx.source.kind,
+      source: copy ? "public-copy" : ctx.source.kind,
+      ...(copy ? { publicCopy: { repo: copy.repo, commit: copy.commit } } : {}),
       ...(ctx.source.kind === "github"
         ? { sourceRepo: ctx.source.repo, ...(data.ref && typeof data.ref === "object" ? { ref: data.ref } : {}), installDirectory }
         : ctx.source.kind === "template"
