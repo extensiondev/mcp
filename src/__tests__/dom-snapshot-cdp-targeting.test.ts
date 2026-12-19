@@ -507,7 +507,7 @@ describe("a Chromium page snapshot of a build with no scripting permission", () 
     const result = JSON.parse(await domSnapshot.handler({ projectPath: "/p", context: "page", browser: "edge" }));
 
     expect(result.ok).toBe(true);
-    expect(pageReads.at(-1)?.targetId).toBe("BBB2");
+    expect(pageReads[pageReads.length - 1]?.targetId).toBe("BBB2");
     expect(result.warnings.join(" ")).toContain("read over the debug port (CDP), in the page's own world");
     expect(JSON.stringify(result)).not.toContain('Add \\"scripting\\" to permissions');
   });
