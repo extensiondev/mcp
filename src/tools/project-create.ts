@@ -464,7 +464,7 @@ async function pendingEnvelope(start: {
   expiresIn: number;
   lifetime?: DeviceLifetime;
   createOpenTo?: string;
-}, pendingFor: { apiBase: string; project: string; newWorkspace?: boolean; ref?: string; install?: { rootDirectory: string; workspaceRoot: string }; renewed?: boolean }, waitSeconds: unknown): Promise<string> {
+}, pendingFor: { apiBase: string; project: string; newWorkspace?: boolean; ref?: string; repo?: string; install?: { rootDirectory: string; workspaceRoot: string }; renewed?: boolean }, waitSeconds: unknown): Promise<string> {
   const complete = String(start.verificationUriComplete || "").trim();
   const hasCompleteLink =
     complete.length > 0 && complete !== start.verificationUri;
@@ -478,6 +478,7 @@ async function pendingEnvelope(start: {
   });
 
   const built = pendingFor.ref ? ` It builds ${pendingFor.ref} of the repo, so tell the owner which ref before they approve.` : "";
+  const fromGithub = pendingFor.repo ? ` It reads ${pendingFor.repo} from GitHub, so it is approved by a member with a GitHub account connected, and only once the extension.dev GitHub App covers ${pendingFor.repo}; a member with no GitHub connected cannot approve it.` : "";
   const [workspace = "", name = ""] = pendingFor.project.split("/");
   const what = pendingFor.newWorkspace ? `creating the workspace ${workspace} and the project ${name} in it, one page and one press` : "creating the project";
   const owner = pendingFor.newWorkspace ? ` The account that approves becomes the owner of ${workspace}.` : "";
@@ -489,7 +490,7 @@ async function pendingEnvelope(start: {
   const installs = pendingFor.install?.rootDirectory ? ` Its dependencies will install in ${installDirectoryWords(installDirectoryOf(pendingFor.install))}.` : "";
   const signsIn = ` Approving also signs this machine in to the project for ${createSignInWords(start)}.`;
   const invitedOnly = start.createOpenTo === "invited" ? INVITED_ONLY : "";
-  const said = `${invitedOnly}${message}${lapsed}${built}${installs}${signsIn}${REFUSABLE_PAGE}`;
+  const said = `${invitedOnly}${message}${lapsed}${built}${fromGithub}${installs}${signsIn}${REFUSABLE_PAGE}`;
   const asked = deviceWait({ waitSeconds, fallbackMs: 0 });
   const warnings = [...(asked.waiting ? [firstCallWaitWarning("extension_project_create", asked.bound)] : []), ...(installWarning ? [installWarning] : [])];
 
@@ -884,7 +885,7 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
     });
 
     if (!early.ok && early.reason === "pending") {
-      return pendingEnvelope(start, { apiBase, project, newWorkspace, ref: ref.ref, ...(repo ? { install: { rootDirectory: root.rootDirectory, workspaceRoot: workspaceRoot.workspaceRoot } } : {}), renewed }, args.waitSeconds);
+      return pendingEnvelope(start, { apiBase, project, newWorkspace, ref: ref.ref, ...(repo ? { repo, install: { rootDirectory: root.rootDirectory, workspaceRoot: workspaceRoot.workspaceRoot } } : {}), renewed }, args.waitSeconds);
     }
 
     return finishFromPoll(early, {
@@ -1599,9 +1600,7 @@ async function sendCreate(
         hint:
           code === "INSTALLATION_AMBIGUOUS"
             ? "The approving account holds more than one installation of the extension.dev GitHub App, so this lane cannot pick one; create the project in the console this once. Nothing was created."
-            : connectUrl
-              ? `Open ${connectUrl} to connect the extension.dev GitHub App, then start a new extension_project_create call (this device code is spent). Nothing was created.`
-              : "Connect the extension.dev GitHub App to the approving account, then start a new extension_project_create call (this device code is spent). Nothing was created.",
+            : `${connectUrl ? `Open ${connectUrl} to connect the extension.dev GitHub App` : "Connect the extension.dev GitHub App to the approving account"}, then start a new extension_project_create call (this device code is spent). Nothing was created.${code === "INSTALLATION_ABSENT" ? " Only someone who can install GitHub Apps on the repository's owner can add it. For a repository you do not own, fork it into an account the App covers and create from the fork, or clone it and pass the folder as projectPath, which uploads it with no GitHub App." : ""}`,
       });
     }
 
