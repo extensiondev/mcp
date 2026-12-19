@@ -28,9 +28,9 @@ describe("the allowance narration", () => {
   });
 
   it("says what was spent using the house phrasing and our machines", () => {
-    const n = spendNarration({ what: "This share upload" });
+    const n = spendNarration({ what: "This promote" });
     expect(n.spent).toBe(
-      "This share upload is metered against the workspace's build allowance on extension.dev.",
+      "This promote is metered against the workspace's build allowance on extension.dev.",
     );
   });
 

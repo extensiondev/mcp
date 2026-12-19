@@ -458,7 +458,7 @@ Preview a build in the web emulator; share:true uploads it for previewUrl, a lin
 | `openIn` | "chrome" \| "chromium" \| "edge" \| "brave" \| "opera" \| "vivaldi" \| "yandex" \| "firefox" \| "waterfox" \| "librewolf" \| "zen" \| "floorp" \| "safari" | no |  | Session browser to open in. |
 | `surface` | string | no |  | Page the link opens on: popup, options, side-panel, newtab, devtools, history, bookmarks. |
 | `deviceCode` | string | no |  | share: resume a share sign-in with the deviceCode its first answer gave. |
-| `share` | boolean | no | `false` | Upload for previewUrl; metered against the workspace's allowance, and hands over the code. |
+| `share` | boolean | no | `false` | Upload for previewUrl; holds one of the owner's live shares, and hands over the code. |
 
 ## extension_project_create
 

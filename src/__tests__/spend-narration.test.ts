@@ -5,7 +5,6 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ALLOWANCE_PHRASE } from "../lib/allowance";
-import { handler as previewWeb } from "../tools/preview-web";
 import { handler as publish } from "../tools/publish";
 import { handler as promote } from "../tools/release-promote";
 import { handler as projectCreate } from "../tools/project-create";
@@ -71,68 +70,6 @@ describe("every spending lane counts the allowance out loud in its result", () =
     }
 
     fs.rmSync(tmp, { recursive: true, force: true });
-  });
-
-  it("narrates the share upload spend on extension_preview_web share:true", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spend-dist-"));
-    fs.writeFileSync(
-      path.join(dir, "manifest.json"),
-      JSON.stringify({ manifest_version: 3, name: "Spend Ext", version: "1.0.0" }),
-    );
-
-    process.env.EXTENSION_DEV_API_URL = "https://www.extension.dev";
-    global.fetch = (async (input: any, init: any) => {
-      const url = String(input);
-
-      if (init?.method === "POST") {
-        return jsonResponse(
-          {
-            artifactId: "gen_spend",
-            previewUrl: "https://preview.extension.dev/?preview=gen_spend",
-            zipUrl:
-              "https://www.extension.dev/api/artifacts/gen_spend/source.zip",
-            revokeUrl: "https://www.extension.dev/api/artifacts/gen_spend",
-            expiresAt: "2027-01-01T00:00:00.000Z",
-            allowance: { used: 1, limit: 100 },
-          },
-          201,
-        );
-      }
-
-      if (url.includes("/__preview/fetch")) {
-        return new Response("not here", { status: 404 });
-      }
-
-      if (url.endsWith("/source.zip")) {
-        return new Response(null, {
-          status: 200,
-          headers: {
-            "content-type": "application/zip",
-            "access-control-allow-origin": "*",
-          },
-        });
-      }
-
-      throw new Error(`unrouted ${url}`);
-    }) as unknown as typeof fetch;
-
-    try {
-      const out = JSON.parse(
-        await previewWeb({
-          projectPath: dir,
-          build: false,
-          distPath: dir,
-          share: true,
-        }),
-      );
-      expect(out.value.share.ok).toBe(true);
-      expectNarrated(out.value.share.allowance, "This share upload");
-      expect(out.value.share.allowance.remains).toBe(
-        "The platform reports 1 of 100 used.",
-      );
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
   });
 
   it("narrates the project creation spend, first build included", async () => {
