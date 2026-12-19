@@ -230,4 +230,25 @@ describe("requestDeviceCode names a create's source at the start (MCP ledger 203
       { template: undefined, repo: undefined, boundRepo: undefined, upload: undefined },
     ]);
   });
+
+  it("2093: sends a repository's ref only beside its repo, and reads a public copy off the start", async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const commit = "A".repeat(40);
+
+    const fetchImpl = async (_input: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+
+      return answer({ device_code: "d", user_code: "U", source: { kind: "public-copy", repo: "acme/widget", commit } });
+    };
+
+    const start = (named: { repo?: string; boundRepo?: string; ref?: string }) =>
+      requestDeviceCode({ apiBase: "http://localhost:3100", path: "/api/cli/device/code", project: "acme/widget", intent: "create", fetchImpl, ...named });
+
+    const copied = await start({ repo: "acme/widget", ref: "v1.2.0" });
+    await start({ repo: "acme/widget" });
+    await start({ boundRepo: "acme/widget", ref: "main" });
+
+    expect(bodies.map((body) => body.ref)).toEqual(["v1.2.0", undefined, undefined]);
+    expect(copied.source).toEqual({ kind: "public-copy", repo: "acme/widget", commit: commit.toLowerCase() });
+  });
 });

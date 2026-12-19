@@ -1558,7 +1558,38 @@ describe("extension_project_create", () => {
     );
 
     expect(out.hint).toContain("Nothing was created");
-    expect(out.hint).toContain("For a repository you do not own, fork it into an account the App covers and create from the fork, or clone it and pass the folder as projectPath, which uploads it with no GitHub App.");
+    expect(out.hint).toContain("A public repository is copied at the start instead, read-only at one commit and with no GitHub App, so if this one is public, a new extension_project_create call with the same repo binds that copy. For a private repository you do not own, fork it");
+  });
+
+  it("2093: sends the ref at the start and names a public copy plainly, without the GitHub App sentence", async () => {
+    const commit = "07f5884797ba9b9079946ab43dd5b2732fc20640";
+    const { fn, calls } = createFetch({
+      code: { status: 200, body: { device_code: "dev-code", user_code: "ABCD-1234", verification_uri: "https://extension.dev/device", interval: 30, expires_in: 900, source: { kind: "public-copy", repo: "acme/ghost-app-src", commit } } },
+      token: [{ status: 400, body: { error: "authorization_pending" } }],
+    });
+    vi.stubGlobal("fetch", fn);
+    const out = JSON.parse(await handler({ ...baseArgs, ref: "main" }));
+    const started = JSON.parse(String(calls.find((c) => c.url.endsWith("/api/cli/device/code"))!.init?.body));
+
+    expect(started).toMatchObject({ repo: "acme/ghost-app-src", ref: "main" });
+    expect(out.value.source).toEqual({ kind: "public-copy", repo: "acme/ghost-app-src", commit });
+    expect(out.hint).toContain("This creates a read-only copy of acme/ghost-app-src at commit 07f5884, kept on extension.dev; later pushes to acme/ghost-app-src do not reach it, and approving it needs no GitHub account.");
+    expect(out.hint).not.toContain("GitHub App covers");
+    expect(out.hint).not.toContain("tell the owner which ref");
+  });
+
+  it("2093: answers a created public copy as a copy at its commit with no GitHub link", async () => {
+    const commit = "07f5884797ba9b9079946ab43dd5b2732fc20640";
+    const { fn } = createFetch({
+      token: [{ status: 200, body: grantBody }],
+      create: { status: 200, body: { ...CREATED.body, installDirectory: ".", source: { kind: "public-copy", repo: "acme/ghost-app-src", commit } } },
+    });
+    vi.stubGlobal("fetch", fn);
+    const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
+
+    expect(out.status).toBe("created");
+    expect(out.value.source).toEqual({ kind: "public-copy", repo: "acme/ghost-app-src", commit });
+    expect(out.hint).toContain("Project acme/ghost-app exists, created from a read-only copy of acme/ghost-app-src at commit 07f5884, kept on extension.dev with no GitHub link, so pushes to acme/ghost-app-src do not rebuild it; to change its code use extension_source_write or the console.");
   });
 
   it("says what to do when the platform sends no connect link", async () => {

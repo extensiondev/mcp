@@ -13,7 +13,7 @@ import { wwwImportPath } from "@extension.dev/urls/paths";
 import { linksOf, madeSentence, recordedOutcome, WAIT_SECONDS_MAX } from "../lib/act-outcome";
 import { createRequestDeadline, readBackOnce, RESUME_POLL_MS } from "../lib/call-budget";
 import { API_BASE } from "../lib/common-schema";
-import { CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, type DeviceCodeStart, type DeviceCreatePlan, type DeviceLifetime } from "../lib/device-flow";
+import { CREATE_LOGIN_LIFETIME, createSignInWords, pollDeviceGrant, readPublicCopySource, type DeviceCodeStart, type DeviceCreatePlan, type DeviceLifetime } from "../lib/device-flow";
 import { laneClosedByServer } from "../lib/credential-source";
 import { envelope, isEnvelope, reframed, type ErrorCode } from "../lib/envelope";
 import { kernelHook, optionalKernelHook } from "../lib/kernel-hooks";
@@ -456,6 +456,10 @@ const REFUSABLE_PAGE = " If the page says project creation is off for the signed
 
 const INVITED_ONLY = "Creating a project from a terminal is open to invited accounts only on this platform, so tell the person before they open the page: an account that is not invited cannot approve this code. ";
 
+function publicCopyWords(copy: { repo: string; commit: string }): string {
+  return `This creates a read-only copy of ${copy.repo} at commit ${copy.commit.slice(0, 7)}, kept on extension.dev; later pushes to ${copy.repo} do not reach it, and approving it needs no GitHub account.`;
+}
+
 async function pendingEnvelope(start: {
   deviceCode: string;
   userCode: string;
@@ -464,6 +468,7 @@ async function pendingEnvelope(start: {
   expiresIn: number;
   lifetime?: DeviceLifetime;
   createOpenTo?: string;
+  source?: DeviceCodeStart["source"];
 }, pendingFor: { apiBase: string; project: string; newWorkspace?: boolean; ref?: string; repo?: string; install?: { rootDirectory: string; workspaceRoot: string }; renewed?: boolean }, waitSeconds: unknown): Promise<string> {
   const complete = String(start.verificationUriComplete || "").trim();
   const hasCompleteLink =
@@ -477,8 +482,9 @@ async function pendingEnvelope(start: {
     expiresAt,
   });
 
-  const built = pendingFor.ref ? ` It builds ${pendingFor.ref} of the repo, so tell the owner which ref before they approve.` : "";
-  const fromGithub = pendingFor.repo ? ` It reads ${pendingFor.repo} from GitHub, so it is approved by a member with a GitHub account connected, and only once the extension.dev GitHub App covers ${pendingFor.repo}; a member with no GitHub connected cannot approve it.` : "";
+  const copy = pendingFor.repo ? start.source : undefined;
+  const built = copy ? ` ${publicCopyWords(copy)}` : pendingFor.ref ? ` It builds ${pendingFor.ref} of the repo, so tell the owner which ref before they approve.` : "";
+  const fromGithub = pendingFor.repo && !copy ? ` It reads ${pendingFor.repo} from GitHub, so it is approved by a member with a GitHub account connected, and only once the extension.dev GitHub App covers ${pendingFor.repo}; a member with no GitHub connected cannot approve it.` : "";
   const [workspace = "", name = ""] = pendingFor.project.split("/");
   const what = pendingFor.newWorkspace ? `creating the workspace ${workspace} and the project ${name} in it, one page and one press` : "creating the project";
   const owner = pendingFor.newWorkspace ? ` The account that approves becomes the owner of ${workspace}.` : "";
@@ -508,6 +514,7 @@ async function pendingEnvelope(start: {
       ...(pendingFor.renewed ? { replacedExpiredCode: true } : {}),
       ...(start.createOpenTo ? { createOpenTo: start.createOpenTo } : {}),
       ...(pendingFor.ref ? { ref: pendingFor.ref } : {}),
+      ...(copy ? { source: copy } : {}),
       ...(pendingFor.install ? { installDirectory: installDirectoryOf(pendingFor.install) } : {}),
     },
     hint: said,
@@ -835,7 +842,7 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
         ...(newWorkspace ? { workspace: project.split("/")[0], ...(workspaceName ? { workspaceName } : {}) } : {}),
         intent: newWorkspace ? "create-workspace-and-project" : "create",
         lifetime: CREATE_LOGIN_LIFETIME,
-        ...(repo ? (installationId ? { boundRepo: repo } : { repo }) : {}),
+        ...(repo ? (installationId ? { boundRepo: repo } : { repo, ...(ref.ref ? { ref: ref.ref } : {}) }) : {}),
         ...(source?.kind === "template" ? { template: source.template } : {}),
         ...(source?.kind === "upload" && (newWorkspace || !source.plan) && source.contents ? { upload: uploadSummaryOf(source.contents, source.rootDirectory) } : {}),
         ...(newWorkspace ? {} : createPlanOf(source, args.shareLink === true)),
@@ -1600,7 +1607,7 @@ async function sendCreate(
         hint:
           code === "INSTALLATION_AMBIGUOUS"
             ? "The approving account holds more than one installation of the extension.dev GitHub App, so this lane cannot pick one; create the project in the console this once. Nothing was created."
-            : `${connectUrl ? `Open ${connectUrl} to connect the extension.dev GitHub App` : "Connect the extension.dev GitHub App to the approving account"}, then start a new extension_project_create call (this device code is spent). Nothing was created.${code === "INSTALLATION_ABSENT" ? " Only someone who can install GitHub Apps on the repository's owner can add it. For a repository you do not own, fork it into an account the App covers and create from the fork, or clone it and pass the folder as projectPath, which uploads it with no GitHub App." : ""}`,
+            : `${connectUrl ? `Open ${connectUrl} to connect the extension.dev GitHub App` : "Connect the extension.dev GitHub App to the approving account"}, then start a new extension_project_create call (this device code is spent). Nothing was created.${code === "INSTALLATION_ABSENT" ? " Only someone who can install GitHub Apps on the repository's owner can add it. A public repository is copied at the start instead, read-only at one commit and with no GitHub App, so if this one is public, a new extension_project_create call with the same repo binds that copy. For a private repository you do not own, fork it into an account the App covers and create from the fork, or clone it and pass the folder as projectPath, which uploads it with no GitHub App." : ""}`,
       });
     }
 
@@ -1737,6 +1744,7 @@ async function sendCreate(
   const planAfter = !allowanceBefore && login.login.stored
     ? await local.readWorkspaceBuildAllowance({ apiBase: ctx.apiBase, workspace: finalWorkspace, command: COMMAND })
     : null;
+  const copy = ctx.source.kind === "github" ? readPublicCopySource(data.source) : null;
   const builtSha = data.ref && typeof data.ref === "object" ? String((data.ref as { sha?: unknown }).sha ?? "").trim() : "";
   const buildStep =
     firstBuild.state === "dispatched"
@@ -1751,7 +1759,9 @@ async function sendCreate(
       ? `the upload of ${ctx.source.inline ? "the files sent" : ctx.source.root} (${uploaded?.files ?? ctx.source.files} files, ${formatBytes(uploaded?.bytes ?? ctx.source.bytes)} zipped), nothing was pushed${ctx.source.generated ? `; ${ctx.source.generated.framework} (${ctx.source.generated.evidence}) was recognized, and its build generates the manifest.json` : ""}`
       : ctx.source.kind === "template"
         ? `the ${ctx.source.template} template, kept on extension.dev with no GitHub repository`
-        : "";
+        : copy
+          ? `a read-only copy of ${copy.repo} at commit ${copy.commit.slice(0, 7)}, kept on extension.dev with no GitHub link, so pushes to ${copy.repo} do not rebuild it; to change its code use extension_source_write or the console`
+          : "";
   const opening = reseeded
     ? `Project ${ref} was re-seeded from ${uploadWords}: the platform wrote ${reseedFiles.written} files and removed ${reseedFiles.removed} the new archive no longer holds${removedNames}, and created nothing, since the project already existed.${reseedFiles.removed > 0 && !shownRemoved.length ? " The platform's answer counts the removed files without naming them." : ""}`
     : `Project ${ref} exists${uploadWords ? `, created from ${uploadWords}` : ""}.${data.replayed === true ? " The platform read this back from its record of the earlier create request with this grant; nothing was created twice." : ""}`;
@@ -1781,7 +1791,7 @@ async function sendCreate(
       projectSlug: finalProject,
       projectId: createdAnswer.projectId,
       consoleUrl,
-      source: ctx.source.kind,
+      source: copy ?? ctx.source.kind,
       ...(ctx.source.kind === "github"
         ? { sourceRepo: ctx.source.repo, ...(data.ref && typeof data.ref === "object" ? { ref: data.ref } : {}), installDirectory }
         : ctx.source.kind === "template"

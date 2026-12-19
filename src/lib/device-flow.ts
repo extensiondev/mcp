@@ -25,6 +25,23 @@ export interface DeviceCodeStart {
   expiresIn: number;
   lifetime?: DeviceLifetime;
   createOpenTo?: string;
+  source?: PublicCopySource;
+}
+
+export interface PublicCopySource {
+  kind: "public-copy";
+  repo: string;
+  commit: string;
+}
+
+export function readPublicCopySource(value: unknown): PublicCopySource | null {
+  if (!value || typeof value !== "object") return null;
+
+  const { kind, repo, commit } = value as Record<string, unknown>;
+
+  return kind === "public-copy" && typeof repo === "string" && /^[^/\s]+\/[^/\s]+$/.test(repo) && typeof commit === "string" && /^[0-9a-f]{40}$/i.test(commit)
+    ? { kind, repo, commit: commit.toLowerCase() }
+    : null;
 }
 
 export type DeviceIntent = "login" | "create" | "create-workspace" | "create-workspace-and-project" | "share";
@@ -137,6 +154,7 @@ export async function requestDeviceCode(args: {
   plan?: DeviceCreatePlan;
   template?: string;
   repo?: string;
+  ref?: string;
   boundRepo?: string;
   upload?: { digest: string; files: number; bytes: number; name?: string; version?: string; root?: string };
   sources?: Record<string, unknown>;
@@ -161,6 +179,7 @@ export async function requestDeviceCode(args: {
       ...(args.plan?.then ? { then: args.plan.then } : {}),
       ...(args.template ? { template: args.template } : {}),
       ...(args.repo ? { repo: args.repo } : {}),
+      ...(args.repo && args.ref ? { ref: args.ref } : {}),
       ...(args.boundRepo ? { boundRepo: args.boundRepo } : {}),
       ...(args.upload ? { upload: args.upload } : {}),
       ...(args.sources ? { sources: args.sources } : {}),
@@ -213,6 +232,8 @@ export async function requestDeviceCode(args: {
     throw new Error("Device code response missing device_code/user_code.");
   }
 
+  const copy = readPublicCopySource(data.source);
+
   return {
     deviceCode,
     userCode,
@@ -226,6 +247,7 @@ export async function requestDeviceCode(args: {
     expiresIn: positiveNumber(data.expires_in, 900),
     ...(sentLifetime ? { lifetime: sentLifetime } : {}),
     ...(typeof data.createOpenTo === "string" && data.createOpenTo.trim() ? { createOpenTo: data.createOpenTo.trim() } : {}),
+    ...(copy ? { source: copy } : {}),
   };
 }
 
