@@ -2,8 +2,11 @@
 
 ## Unreleased
 
+## 12.4.0
+
 ### Changes
 
+- Runs on Extension.js 4.5.0.
 - `extension_project_create` names up to five files a re-seed removed, from the platform's new `files.removedPaths`, and returns the list in `value.files`.
 - `extension_project_create` with `projects` accepts a grant that skips names which already exist: the device page creates the missing names and answers `projectSlugs` plus `skippedExisting`, which together must be the requested list with no name in both. The granted names are created and each skipped name answers as an existing project with the `PROJECT_EXISTS` login hint, instead of the whole grant being discarded.
 - A share no longer claims it is metered against the workspace's build allowance: a share upload is not, and its only limit is the owner's live shares. `extension_shares_manage {action: "create"}` and `extension_preview_web {share: true}` drop `allowance`, answer `liveShares: {used, limit}` when the platform sends the owner's count (it counts the new share), and say the share holds one of the owner's live shares that a revoke frees. The `share` input's description, the unrequested share's `shareSpends` and the no-login refusal say the same (`src/tools/shares-create.ts`, `src/tools/preview-web.ts`, `src/lib/preview-upload.ts`, `src/lib/no-login-for-project.ts`).
@@ -20,11 +23,6 @@
 - Ledger 1999. Project deletes now go through owner approval: `extension_workspace_configure {action: "delete-project", project}` deletes a project after a workspace owner approves that one project on the approve page; `extension_approvals_request` can ask for it first. The page names the project, its builds, channels, releases, source, build links and logins, and the live share links it made under its current and former names, revoked with it, so cleanup is one approval. If any of those links cannot be revoked, the platform deletes nothing and answers `SHARES_NOT_REVOKED`. A project a store still holds (a submission pending, uploaded, in review, approved or published, or one a store approved or lists) is refused before anything is asked and again before anything is deleted, with the stores named and the console page where a person can delete it. The platform's approval table moves `extension_project.delete` from console to approval. The tool list grows by the one action; the configure tool's words were cut to pay for it.
 
 - Ledger 2000. A call under the stored login of a project that was deleted answers `project-not-found`, not to retry, naming the login as stale and `extension_auth_login {action: "logout", project}` as the step that drops it, instead of a platform outage.
-
-## 12.3.4
-
-### Changes
-
 - Ledger 1998. `extension_theme_verify` verifies Firefox themes by Firefox's rules (CSS color strings, Firefox color keys, contrast on the pairs Firefox paints) and takes `browser: "chrome" | "firefox"`, detected from `firefox:theme` or the colors when omitted. Hex colors in a shared `theme` key are read as the Extension.js build converts them for Chromium, so a source that builds is never answered as refused.
 
 - The product is named extension.dev. The server's title (`serverInfo.title`), the registry and Glama listings, the README and the install guide say "extension.dev" where they said "extension.dev MCP". The package `@extension.dev/mcp`, the hosted server at `mcp.extension.dev` and the server names `extension-dev` and `extension-dev-hosted` stay as they are, and the tool list is unchanged.
