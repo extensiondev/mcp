@@ -90,7 +90,7 @@ export function firstBuildSentence(
   build: FirstBuild,
   buildsPageUrl: string,
 ): string {
-  if (build.state === "dispatched") return "Its first build was dispatched.";
+  if (build.state === "dispatched") return `Its first build was dispatched.${build.buildUrl ? ` ${runOnPage(build.buildUrl)}` : ""}`;
 
   if (build.state === "withheld") {
     return `No first build was dispatched: ${withheldBecause(build.reason)}. The project exists without a build; start one from ${buildsPageUrl} once that is resolved.`;
@@ -99,13 +99,17 @@ export function firstBuildSentence(
   return `The platform's answer did not say whether a first build was dispatched, so none is claimed here; ${buildsPageUrl} shows whether one is running.`;
 }
 
+function runOnPage(buildUrl: string): string {
+  return `Once it succeeds, give the person ${buildUrl}: its "Open extension.dev page" runs this build in the browser for a signed-in member of the workspace, with no share and no approval. A public link for anyone else is extension_preview_web, which a member approves.`;
+}
+
 export function reseedBuildSentence(
   build: FirstBuild,
   ref: string,
   buildsPageUrl: string,
 ): string {
   if (build.state === "dispatched") {
-    return `Its build was dispatched${build.buildUrl ? `; ${build.buildUrl} tracks it` : ""}.`;
+    return `Its build was dispatched.${build.buildUrl ? ` ${runOnPage(build.buildUrl)}` : ""}`;
   }
 
   if (build.state === "withheld" && build.reason === "already_dispatched") {

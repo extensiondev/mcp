@@ -5,6 +5,7 @@
 ### Changes
 
 - Ledger 2092 and 2093. `extension_project_create` from a GitHub repository says before the approval that a member with GitHub connected approves it and that the extension.dev GitHub App must cover the repository, and a refusal for a repository the App does not cover names the routes that work for one you do not own: a fork, or the folder as `projectPath`.
+- `extension_project_create` says where a member runs the first build: the console build page's "Open extension.dev page" runs it in the browser with no share and no approval, and `extension_preview_web` is the public link.
 
 ## 12.4.0
 
