@@ -49,6 +49,10 @@ const DECLARED_PURPOSE_JSON: Array<{ file: string; read: (json: Record<string, u
     file: PURPOSE_PINNED_CATALOG,
     read: (json) => (json.source as { commit?: string } | undefined)?.commit,
   },
+  {
+    file: "apps/web/code.extension.dev/src/generate/fixtures/purpose-corpus.json",
+    read: (json) => json.commit,
+  },
 ];
 
 const DECLARED_JSON: Array<{ file: string; field: string }> = [
