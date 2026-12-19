@@ -1519,7 +1519,7 @@ export const schema = {
         type: "boolean",
         default: false,
         description:
-          "Raise the tab (popup or action on Chromium: the window, before the click); only for a page the person must act on.",
+          "Raise the tab (popup or action: the window, before the click); only for a page the person must act on.",
       },
       newTab: {
         type: "boolean",

@@ -10,12 +10,14 @@ import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import vm from "node:vm";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as BootVerdictModule from "../lib/boot-verdict";
 import type * as CdpModule from "../lib/cdp";
 import type * as ExecModule from "../lib/exec";
+import type * as RdpModule from "../lib/rdp";
 import type * as WaitModule from "../tools/wait";
 
 const GUEST_ID = "abcdefghijklmnopabcdefghijklmnop";
@@ -30,6 +32,9 @@ const live = {
   child: null as null | (EventEmitter & { pid: number; exitCode: number | null; signalCode: string | null }),
   output: "",
   bootExit: null as null | { exitCode: number | null; signal: string | null; output: string },
+  cdpCalls: [] as string[],
+  chromePinned: false,
+  geckoArea: "unified-extensions-area",
 };
 
 vi.mock("../lib/exec", async (importOriginal) => {
@@ -73,10 +78,54 @@ vi.mock("../lib/cdp", async (importOriginal) => {
 
   return {
     ...actual,
-    CDPClient: Object.assign(class {}, {
-      discoverTargets: async () => live.targets,
-      discoverBrowserWsUrl: async () => "ws://127.0.0.1:9222/devtools/browser/fake",
-    }),
+    CDPClient: Object.assign(
+      class {
+        connect = async () => undefined;
+        disconnect = () => undefined;
+        attachToTarget = async () => "page-session";
+        async sendCommand(method: string, params: Record<string, unknown> = {}) {
+          live.cdpCalls.push(method === "Target.createTarget" ? `${method} ${String(params.url)}` : method);
+          if (method === "Target.createTarget") return { targetId: "extensions-page" };
+          if (method !== "Runtime.evaluate") return {};
+
+          const developerPrivate = {
+            getExtensionInfo: async (id: string) => (id === GUEST_ID ? { id, pinnedToToolbar: live.chromePinned } : Promise.reject(new Error(`No extension with ID '${id}'`))),
+            updateExtensionConfiguration: async (update: { extensionId: string; pinnedToToolbar?: boolean }) => {
+              if (update.extensionId === GUEST_ID && typeof update.pinnedToToolbar === "boolean") live.chromePinned = update.pinnedToToolbar;
+            },
+          };
+
+          return { result: { value: await vm.runInNewContext(String(params.expression), { chrome: { developerPrivate } }) } };
+        }
+      },
+      {
+        discoverTargets: async () => live.targets,
+        discoverBrowserWsUrl: async () => "ws://127.0.0.1:9222/devtools/browser/fake",
+      },
+    ),
+  };
+});
+
+vi.mock("../lib/rdp", async (importOriginal) => {
+  const actual = await importOriginal<typeof RdpModule>();
+
+  return {
+    ...actual,
+    rdpEvaluateInParentProcess: async (_port: number, options: { expression: string }) => {
+      const CustomizableUI = {
+        AREA_NAVBAR: "nav-bar",
+        getPlacementOfWidget: (widget: string) => (widget === "pin_example_org-browser-action" ? { area: live.geckoArea } : null),
+        addWidgetToArea: (widget: string, area: string) => {
+          if (widget === "pin_example_org-browser-action") live.geckoArea = area;
+        },
+      };
+      const context = {
+        WebExtensionPolicy: { getByID: (id: string) => ({ extension: { id } }) },
+        ChromeUtils: { importESModule: () => ({ CustomizableUI, setTimeout: (resolve: () => void) => resolve() }) },
+      };
+
+      return { ok: true, value: await vm.runInNewContext(options.expression, context) };
+    },
   };
 });
 
@@ -98,17 +147,17 @@ const { removeSession, removeSessionMarker } = await import("../lib/process-mana
 const { readyContractPath } = await import("../lib/session-paths");
 const { readyContract } = await import("./fixtures/engine-answers");
 
-function stampReady(overrides: Record<string, unknown> = {}): void {
-  const file = readyContractPath(live.project, "chrome");
+function stampReady(overrides: Record<string, unknown> = {}, browser = "chrome"): void {
+  const file = readyContractPath(live.project, browser);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(
     file,
     JSON.stringify(
-      readyContract("start", "chrome", {
+      readyContract("start", browser, {
         pid: process.pid,
         browserPid: process.pid,
         launcherPid: process.pid,
-        distPath: path.join(live.project, "dist", "chrome"),
+        distPath: path.join(live.project, "dist", browser),
         compiledAt: new Date().toISOString(),
         extensionId: GUEST_ID,
         cdpPort: 9222,
@@ -129,6 +178,9 @@ beforeEach(() => {
   live.child = null;
   live.output = "";
   live.bootExit = null;
+  live.cdpCalls = [];
+  live.chromePinned = false;
+  live.geckoArea = "unified-extensions-area";
 });
 
 function engineExits(exitCode: number | null, signalCode: string | null = null): void {
@@ -157,8 +209,12 @@ const NO_SESSION = () => {
 
 afterEach(() => {
   vi.useRealTimers();
-  removeSession(live.project, "chrome");
-  removeSessionMarker(live.project, "chrome");
+
+  for (const browser of ["chrome", "firefox"]) {
+    removeSession(live.project, browser);
+    removeSessionMarker(live.project, browser);
+  }
+
   fs.rmSync(live.project, { recursive: true, force: true });
 });
 
@@ -193,6 +249,35 @@ describe("extension_start waits for the build and the browser the way extension_
     expect(result.hint).toMatch(/^The build landed and chrome loaded the extension within under 1s of the spawn, so no extension_wait is needed\./);
     expect(result.hint).toMatch(/This is an extension_start session/);
     expect(result.hint).toMatch(/extension_stop/);
+  });
+
+  it.each([
+    ["chrome", () => live.chromePinned],
+    ["firefox", () => live.geckoArea === "nav-bar"],
+  ])("pins the extension's toolbar button in a headed %s session and says the browser lists it pinned", async (browser, pinnedInBrowser) => {
+    const manifest = { manifest_version: 3, name: "Pin", version: "1.0.0", action: {}, browser_specific_settings: { gecko: { id: "pin@example.org" } } };
+    fs.mkdirSync(path.join(live.project, "dist", browser), { recursive: true });
+    fs.writeFileSync(path.join(live.project, "dist", browser, "manifest.json"), JSON.stringify(manifest));
+    live.landContract = () => stampReady(browser === "firefox" ? { rdpPort: 6000, cdpPort: undefined, extensionId: undefined } : {}, browser);
+
+    const result = JSON.parse(await handler({ projectPath: live.project, browser, headless: false }));
+
+    expect(result.status).toBe("build-ready");
+    expect(pinnedInBrowser()).toBe(true);
+    expect(result.value.toolbarPin).toMatchObject({ pinned: true });
+    expect(result.warnings ?? []).not.toContainEqual(expect.stringContaining("was not pinned"));
+    expect(live.cdpCalls).toEqual(browser === "chrome" ? ["Target.createTarget chrome://extensions/", "Runtime.evaluate", "Target.closeTarget"] : []);
+  });
+
+  it("pins nothing in a headless session", async () => {
+    fs.mkdirSync(path.join(live.project, "dist", "chrome"), { recursive: true });
+    fs.writeFileSync(path.join(live.project, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Pin", version: "1.0.0", action: {} }));
+
+    const result = JSON.parse(await handler({ projectPath: live.project, headless: true }));
+
+    expect(result.status).toBe("build-ready");
+    expect(result.value.toolbarPin).toBeUndefined();
+    expect(live.cdpCalls).toEqual([]);
   });
 
   it("keeps the started answer when the wait runs out, with the deadline and the extension_wait call to keep waiting", async () => {

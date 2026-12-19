@@ -874,6 +874,18 @@ describe("1689, 1690, 1691 and 1696: act answers the field's value, holds the bu
     expect(mouse.map((m) => m.type)).toEqual(["mouseWheel"]);
   });
 
+  it("a scroll refused on a hidden web page names extension_open with that page's url and foreground: true", async () => {
+    const p = project(MV3);
+    cdpTargets = [{ id: "W1", type: "page", url: "https://example.com/results", title: "Results" }];
+    pageAnswer = (kind) => (kind === "visibility" ? "hidden" : { matches: 1, element: button, point: { x: 50, y: 35 }, covered: false, hidden: true });
+
+    const result = JSON.parse(await element.handler({ projectPath: p.dir, targetId: "W1", action: "scroll", selector: "#list", deltaY: 200 }));
+
+    expect(result).toMatchObject({ ok: false, status: "page-hidden" });
+    expect(result.hint).toContain('extension_open {url: "https://example.com/results", foreground: true}');
+    expect(mouse).toEqual([]);
+  });
+
   it("1696: on a hidden page click, move and press do not wait on Chrome's withheld move ack, and say why once", async () => {
     const p = project(MV3);
     cdpTargets = [popupOpen(p.id)];

@@ -17,7 +17,8 @@ import { envelope } from "./envelope";
 import { evalReachable } from "./eval-reach";
 import { extensionPageKind } from "./extension-page-kind";
 import { envIsHeadless } from "./launch-flags";
-import { declaredToolbarButton } from "./gecko-toolbar-click";
+import { declaredToolbarButton, geckoPopupViewCount, POPUP_VIEW_WAIT_MS, replayToolbarClick } from "./gecko-toolbar-click";
+import { activateAppByPid } from "./frontmost-window";
 import { findSessionInfo } from "./process-manager";
 import { sidePanelPath } from "./side-panel-click";
 import { raiseSessionWindow, sessionBrowserPid, toolbarRaiseSentence, type Foreground } from "./tab-foreground";
@@ -60,56 +61,118 @@ function refused(message: string, hint = ASK_PERSON): string {
   });
 }
 
-/* @invariant A FIREFOX TOOLBAR CLICK REFUSAL NAMES THE ROUTE THAT NEEDS NO
- * PERSON (ledger 1724). On Firefox the toolbar click with user input runs
- * only for a popup-less button in a build with a sidebar_action (ledger 370,
- * 1840), never for toolbarClick. A bare "ask the person" sent an agent to
- * drive the screen with its own tools. The refusal says why in one sentence
- * and names the tab copy of the popup, which the Firefox screenshot and DOM
- * readers capture over RDP, or the action run for a popup-less button;
- * element verbs are Chromium only, so they are not offered. Only the
- * activeTab grant still needs the person's own click.
+/* @invariant ON FIREFOX toolbarClick IS THE BROWSER'S OWN TOOLBAR ACTION
+ * (ledger 2089). Firefox has no debugger call for a toolbar click, but its
+ * parent process holds the add-on's toolbar action, whose triggerAction is
+ * the path the _execute_ shortcut takes: it opens the real popup hanging
+ * from the button, or fires onClicked, with the front window's selected tab,
+ * and grants activeTab there as a click does. The refusal steered agents to
+ * a tab copy of the popup, which is not the toolbar popup. The popup counts
+ * as shown only when Firefox counts a popup view of the add-on; a tab copy
+ * is never offered in its place.
  */
-function geckoToolbarClickRefusal(projectPath: string, browser: string): string {
+async function geckoToolbarClick(projectPath: string, browser: string, tab: number | undefined, foreground: boolean): Promise<string> {
   const button = declaredToolbarButton(projectPath, browser);
-  const why = 'toolbarClick is Chromium only: on Firefox this server clicks the toolbar button with user input only for surface: "action" on a popup-less button in a build with a sidebar_action, so no click was simulated and no activeTab grant was given.';
-  const grant = "Only a step that needs the activeTab grant on the page needs the person's own click on the toolbar button; do not drive the screen with other tools to make it.";
+  const limit = popupPermissionClause(projectPath, browser);
 
-  if (button && !button.popup) {
-    return refused(why, `This button has no popup: call extension_open with surface: "action" and no toolbarClick, which replays its action.onClicked without the gesture, then read what it did with extension_logs_read. ${grant}`);
+  if (!button) return refused("The built manifest declares no toolbar button (action, browser_action or page_action), so there is nothing to click.", `Declare one in the manifest and rebuild.${limit}`);
+
+  if (tab !== undefined) {
+    return refused(
+      "On Firefox the toolbar click goes to the selected tab of the front window, so it takes no tab input; no click was simulated.",
+      `Show that tab with extension_open {url, foreground: true}, then click again without tab.${limit}`,
+    );
   }
 
-  return refused(
-    why,
-    `To show the popup without the person, call extension_open with surface: "popup" and asTab: true, which renders the popup's document in a tab with the same extension APIs, then extension_screenshot and extension_dom_snapshot with context: "popup" to capture and read it (extension_element_read is Chromium only). ${grant}${popupPermissionClause(projectPath, browser)}`,
-  );
+  const session = findSessionInfo(projectPath, browser);
+  const headless = typeof session?.headless === "boolean" ? session.headless : envIsHeadless(process.env);
+  const focus = foreground && !headless;
+  const pid = focus && process.platform === "darwin" ? sessionBrowserPid(projectPath, browser) : null;
+  const activation = pid === null ? null : activateAppByPid(pid);
+  const why = await replayToolbarClick(projectPath, browser, button, undefined, focus);
+
+  if (why !== null) return refused(`No toolbar click was simulated: Firefox's toolbar action for this add-on did not run in its parent process (${why}).`, `${ASK_PERSON}${limit}`);
+
+  const raised = !foreground
+    ? []
+    : headless
+      ? ["foreground: true raised nothing: the session is headless, so it has no window in front of the person's apps."]
+      : [
+          `As foreground: true asked, the session's Firefox window was focused before the click${activation === null ? "" : "activated" in activation ? `, after a macOS activation of the browser's own process (pid ${pid})` : ` (activating the browser's app failed: ${activation.failed})`}.`,
+        ];
+  const clicked = `Simulated toolbar click: Firefox's own toolbar action for this add-on (the path its _execute_ shortcut takes) ran in the parent process over the debugger protocol, on the selected tab of the front window, which gets the activeTab grant as from a click. It is a test step; a store user still clicks the button themselves.`;
+  const value = { gesture: SIMULATED_CLICK, manifestKey: button.key, via: "browser-toolbar-action" };
+
+  if (!button.popup) {
+    return envelope({
+      ok: true,
+      command: TOOL,
+      status: "triggered",
+      value: { ...value, triggered: "onClicked" },
+      warnings: [...raised, clicked],
+      hint: "The button has no popup, so the click fired action.onClicked. Read what the listener did with extension_logs_read, or the state it changes (extension_storage_read, or extension_dom_snapshot with listTabs: true).",
+    });
+  }
+
+  const read = await geckoPopupViewCount(projectPath, browser);
+
+  if ("count" in read && read.count === 0) {
+    return envelope({
+      ok: false,
+      command: TOOL,
+      status: "popup-did-not-open",
+      error: {
+        code: "E_SURFACE_DID_NOT_OPEN",
+        name: "PopupDidNotOpen",
+        message: `Firefox ran the toolbar action, but counted no popup view of this extension within ${POPUP_VIEW_WAIT_MS / 1000}s, so the toolbar popup did not show or closed when the focus moved.`,
+      },
+      value: { ...value, target: null },
+      warnings: [...raised, clicked],
+      hint: `${focus ? ASK_PERSON : "Call extension_open again with the same arguments plus foreground: true, which focuses the session's window before the click."} A tab copy of the popup (asTab: true) is not the toolbar popup, so never show it as one.${limit}`,
+    });
+  }
+
+  const confirmation = "count" in read
+    ? `Firefox counts ${read.count} popup view${read.count === 1 ? "" : "s"} of this extension open (the views extension.getViews({type: 'popup'}) lists, which a tab copy of the popup document is not)`
+    : `Firefox's count of this extension's popup views could not be read (${read.unread})`;
+
+  return envelope({
+    ok: true,
+    command: TOOL,
+    status: "triggered",
+    value: { ...value, pageKind: "toolbar-popup", confirmed: "count" in read, confirmation },
+    warnings: [...raised, clicked],
+    hint: `The real popup hangs from the toolbar button and closes when Firefox loses focus. Read it with extension_screenshot or extension_dom_snapshot with context: "popup", which find the open toolbar popup before any tab copy.`,
+  });
 }
 
 /* @invariant A SIMULATED TOOLBAR CLICK RUNS ONLY IN A BROWSER THIS SERVER
- * LAUNCHED ON A PROFILE IT MADE. Chrome's Extensions.triggerAction is the
- * toolbar click itself: it grants activeTab to the tab, as the person's click
- * does (ledger 1571). In a browser started by hand, or on a profile the caller
- * named (the person's own, or "false" for the real one), it would act as the
- * person in their own browser, so it is refused there and says why.
+ * LAUNCHED ON A PROFILE IT MADE. Chrome's Extensions.triggerAction and
+ * Firefox's toolbar action are the toolbar click itself: they grant activeTab
+ * to the tab, as the person's click does (ledger 1571). In a browser started
+ * by hand, or on a profile the caller named (the person's own, or "false" for
+ * the real one), it would act as the person in their own browser, so it is
+ * refused there and says why.
  */
 export function toolbarClickRefusal(projectPath: string, browser: string): string | null {
-  if (isGeckoFamily(browser)) return geckoToolbarClickRefusal(projectPath, browser);
+  const gecko = isGeckoFamily(browser);
 
-  if (!isChromiumFamily(browser)) return refused(`toolbarClick is Chromium only; ${browser} has no debugger call for a toolbar click.`);
+  if (!gecko && !isChromiumFamily(browser)) return refused(`toolbarClick runs on Chromium and Firefox; ${browser} has no debugger call for a toolbar click.`);
 
+  const limit = gecko ? popupPermissionClause(projectPath, browser) : "";
   const unowned = unownedSession(projectPath, browser);
 
   if (unowned === "outside") {
     return refused(
       "The toolbar click runs only in a session extension_dev or extension_start launched. This browser was started outside this server, so a simulated click would act as the person in a browser this server does not own.",
-      `${ASK_PERSON} Or call extension_dev to launch a session this server owns.`,
+      `${ASK_PERSON} Or call extension_dev to launch a session this server owns.${limit}`,
     );
   }
 
   if (unowned === "profile-named") {
     return refused(
       "The toolbar click runs only on the profile this server makes for a session. This session was launched with a profile the caller named, which may be the person's own, so a simulated click would act as them there.",
-      `${ASK_PERSON} Or relaunch with replace: true and no profile.`,
+      `${ASK_PERSON} Or relaunch with replace: true and no profile.${limit}`,
     );
   }
 
@@ -461,6 +524,8 @@ export async function simulateToolbarClick(
 ): Promise<string> {
   const refusal = toolbarClickRefusal(projectPath, browser);
   if (refusal) return refusal;
+
+  if (isGeckoFamily(browser)) return geckoToolbarClick(projectPath, browser, tab, foreground);
 
   if (!extensionId) return refused("The extension's id could not be read from the session, so there is no toolbar button to click.");
 

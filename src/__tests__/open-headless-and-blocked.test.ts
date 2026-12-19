@@ -67,6 +67,8 @@ vi.mock("../lib/bridge-tabs", async (importOriginal) => {
 let rdpTabs: RdpModule.RdpTab[] | null = null;
 let addonViews: Array<{ viewType: string }> | null = null;
 const parentSleeps: number[] = [];
+const toolbarActions: Array<{ focused: boolean }> = [];
+let toolbarActionShowsPopup = true;
 vi.mock("../lib/rdp", async (importOriginal) => {
   const actual = await importOriginal<typeof RdpModule>();
 
@@ -77,14 +79,28 @@ vi.mock("../lib/rdp", async (importOriginal) => {
       if (addonViews === null) return { ok: false, name: "Unsupported", message: "this Firefox build exposes no parent-process descriptor over the debugger protocol" };
 
       const extension = { views: new Set(addonViews) };
+      const frontWindow = {
+        focused: false,
+        focus() {
+          this.focused = true;
+        },
+      };
+      const toolbarAction = {
+        triggerAction: (win: typeof frontWindow) => {
+          toolbarActions.push({ focused: win.focused });
+          if (toolbarActionShowsPopup && addonViews) addonViews = [...addonViews, { viewType: "popup" }];
+        },
+      };
       const context = vm.createContext({
         WebExtensionPolicy: { getByID: () => ({ extension }), getByHostname: () => ({ extension }) },
+        Services: { wm: { getMostRecentWindow: () => frontWindow } },
         ChromeUtils: {
           importESModule: () => ({
             setTimeout: (resolve: () => void, ms: number) => {
               parentSleeps.push(ms);
               resolve();
             },
+            ExtensionParent: { apiManager: { global: { browserActionFor: () => toolbarAction } } },
           }),
         },
       });
@@ -959,7 +975,7 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
   it.each([
     ["a browser this server did not launch", "chrome", null, "started outside this server"],
     ["a profile the caller named", "chrome", { customProfile: true }, "launched with a profile the caller named"],
-    ["Firefox", "firefox", {}, "toolbarClick is Chromium only"],
+    ["a Firefox this server did not launch", "firefox", null, "started outside this server"],
   ])("refuses in %s without clicking", async (_case, browser, session, says) => {
     const p = project(browser, ["activeTab"]);
     const done = session ? launched(p, browser, session) : () => undefined;
@@ -977,16 +993,39 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
     }
   });
 
-  it("1724: on Firefox says why no click was simulated and names the popup route that needs no person", async () => {
-    const p = project("firefox", ["activeTab"]);
-    const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, browser: "firefox" }));
+  it("2089: on Firefox clicks the toolbar button through the browser's own toolbar action and counts the popup it opened, never a tab copy", async () => {
+    const p = project("firefox");
+    const ready = path.join(p.dir, "dist", "extension-js", "firefox", "ready.json");
+    fs.writeFileSync(ready, JSON.stringify({ ...JSON.parse(fs.readFileSync(ready, "utf8")), rdpPort: 6000 }));
+    const done = launched(p, "firefox", { headless: false });
+    const click = async (extra: Record<string, unknown>) => JSON.parse(await open.handler({ projectPath: p.dir, browser: "firefox", surface: "popup", toolbarClick: true, ...extra }));
+    toolbarActions.length = 0;
 
-    expect(result.status).toBe("toolbar-click-refused");
-    expect(result.error.message).toContain('on Firefox this server clicks the toolbar button with user input only for surface: "action" on a popup-less button in a build with a sidebar_action');
-    expect(result.hint).toContain('surface: "popup" and asTab: true');
-    expect(result.hint).toContain('extension_screenshot and extension_dom_snapshot with context: "popup"');
-    expect(result.hint).toContain("do not drive the screen");
-    expect(browserCalls).toEqual([]);
+    try {
+      addonViews = [];
+      const shown = await click({ foreground: true });
+
+      expect(shown).toMatchObject({ ok: true, status: "triggered", value: { gesture: "simulated-toolbar-click", via: "browser-toolbar-action", pageKind: "toolbar-popup", confirmed: true } });
+      expect(shown.value.confirmation).toContain("Firefox counts 1 popup view of this extension open");
+      expect(toolbarActions).toEqual([{ focused: true }]);
+      expect(JSON.stringify(shown)).not.toContain("asTab");
+      expect(actCalls).toEqual([]);
+      expect(bridgeNavigations).toEqual([]);
+
+      toolbarActionShowsPopup = false;
+      addonViews = [];
+      const missed = await click({});
+
+      expect(missed).toMatchObject({ ok: false, status: "popup-did-not-open", error: { code: "E_SURFACE_DID_NOT_OPEN" } });
+      expect(toolbarActions).toEqual([{ focused: true }, { focused: false }]);
+      expect(missed.hint).toContain("plus foreground: true");
+      expect(missed.hint).toContain("is not the toolbar popup, so never show it as one");
+      expect(actCalls).toEqual([]);
+    } finally {
+      toolbarActionShowsPopup = true;
+      addonViews = null;
+      done();
+    }
   });
 
   it("answers the browser's exact refusal and claims no grant", async () => {

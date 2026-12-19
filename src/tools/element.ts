@@ -11,7 +11,7 @@ import { SESSION_BROWSER, SESSION_PROJECT_PATH } from "../lib/common-schema";
 import { isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
 import { CDP_PORT_MISSING_HINT, resolveCdpPort } from "../lib/cdp-port";
 import { actOnElement, ELEMENT_ACTIONS, WAIT_DEFAULT_MS, WAIT_MAX_MS, waitBudget, type ClipboardSign, type ElementAction, type ElementOutcome, type Point } from "../lib/element-act";
-import { HIDDEN_PAGE_WARNING, HIDDEN_SCROLL_HINT, hiddenScrollMessage, inputRequestRefusal, isInputAction, MODIFIERS, MOUSE_BUTTONS, UNACKED_INPUT_HINT, type InputOutcome } from "../lib/element-input";
+import { HIDDEN_PAGE_WARNING, hiddenScrollHint, hiddenScrollMessage, inputRequestRefusal, isInputAction, MODIFIERS, MOUSE_BUTTONS, UNACKED_INPUT_HINT, type InputOutcome } from "../lib/element-input";
 import { mintHandle, readHandle, type ElementHandle } from "../lib/element-handle";
 import { envelope, type EnvelopeInit } from "../lib/envelope";
 import { evalReachable } from "../lib/eval-reach";
@@ -215,7 +215,7 @@ function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, hand
         error: { code: "E_PAGE_HIDDEN", name: "PageHidden", message: hiddenScrollMessage(picked.where) },
         value: { ...base, at: outcome.at, ...(outcome.element ? { element: outcome.element } : {}) },
         warnings,
-        hint: HIDDEN_SCROLL_HINT,
+        hint: hiddenScrollHint(picked.target.url),
       });
     case "acted":
       return envelope({

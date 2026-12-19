@@ -66,6 +66,8 @@ import { mediaPermissionFor } from "../lib/media-permission";
 import { geckoSocketLaunch } from "../lib/gecko-socket-process";
 import { reportProgress } from "../lib/call-progress";
 import { projectIsTheme } from "../lib/theme-session";
+import { unownedSession } from "../lib/active-tab-grant";
+import { pinToolbarButton, toolbarPinWarning } from "../lib/toolbar-pin";
 
 const THEME_STARTS_WITHOUT_CONTROL = (askedEval: boolean) =>
   `This project is a browser theme, which has no background or pages for the control channel to attach to, so it started without ${askedEval ? "allowControl and allowEval" : "allowControl"}: the controlled build adds content_security_policy, which Firefox refuses in a theme. extension_theme_verify reads the colors the browser applied without control.`;
@@ -568,9 +570,16 @@ export async function handler(
     ? grantAnswer({ profile: grantIds.length && !grantProblem ? plan.profile : [], flag: plan.flag, extensionIds: grantIds, profilePath: grantProfile, browser, loadedId: loaded.extensionId ?? launch.extensionId })
     : null;
 
+  const cdpPort = typeof freshContract?.cdpPort === "number" && freshContract.cdpPort > 0 ? freshContract.cdpPort : null;
+  const toolbarPin =
+    landing?.kind === "landed" && !visibility.headless && !args.noBrowser && unownedSession(args.projectPath, browser) === null
+      ? await pinToolbarButton({ projectPath: args.projectPath, browser, extensionId: disabledId ?? null, cdpPort })
+      : null;
+
   return startAnswer({
     command: schema.name,
     verb: command,
+    toolbarPin,
     projectPath: args.projectPath,
     browser,
     pid,
@@ -610,6 +619,7 @@ export async function handler(
       ...sessionIdentityWarnings(settled, loaded, args.projectPath, browser),
       grantProblem,
       grants?.warning,
+      toolbarPinWarning(toolbarPin),
       ...boot.warnings,
       markerWarning,
       idleWarning,

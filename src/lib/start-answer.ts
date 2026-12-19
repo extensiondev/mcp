@@ -21,6 +21,7 @@ import { ruleDuration } from "./time-rule";
 import type { ChildProcess } from "node:child_process";
 import type { ProductionLaunchEvidence } from "./production-launch";
 import type { FailedBootStop } from "./boot-failed-stop";
+import type { ToolbarPin } from "./toolbar-pin";
 import type { ReadyContract } from "./types";
 
 interface WaitFrame {
@@ -74,6 +75,7 @@ export interface StartFacts {
   mediaPermission?: MediaPermission | null;
   grants?: { permissions: Array<{ name: string; via: string }>; line: string } | null;
   profile?: { fact: { path: string | null; kept: boolean }; line: string } | null;
+  toolbarPin?: ToolbarPin | null;
 }
 
 export interface EngineExit {
@@ -160,6 +162,7 @@ function sessionValue(facts: StartFacts): Record<string, unknown> {
     ...(facts.allowControl ? { controlPort: facts.controlPort } : {}),
     ...facts.identity,
     ...(facts.replacedSession ? { replacedSession: facts.replacedSession } : {}),
+    ...(facts.toolbarPin ? { toolbarPin: facts.toolbarPin } : {}),
   };
 }
 

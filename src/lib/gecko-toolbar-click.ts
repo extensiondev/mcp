@@ -53,7 +53,7 @@ function buttonLabel(button: ToolbarButton): string {
     : `toolbar button (${button.key})`;
 }
 
-function toolbarClickExpression(button: ToolbarButton, identity: GeckoAddonIdentity): string {
+function toolbarClickExpression(button: ToolbarButton, identity: GeckoAddonIdentity, focus: boolean): string {
   const lookup = button.key === "page_action" ? "pageActionFor" : "browserActionFor";
 
   return `(() => {
@@ -66,6 +66,7 @@ function toolbarClickExpression(button: ToolbarButton, identity: GeckoAddonIdent
   if (!action || typeof action.triggerAction !== "function") return { outcome: "no-action-api" };
   const win = Services.wm.getMostRecentWindow("navigator:browser");
   if (!win) return { outcome: "no-window" };
+  ${focus ? "win.focus();" : ""}
   action.triggerAction(win);
   return { outcome: "triggered" };
 })()`;
@@ -82,6 +83,7 @@ export async function replayToolbarClick(
   browser: string,
   button: ToolbarButton,
   timeout?: number,
+  focus = false,
 ): Promise<string | null> {
   const resolved = await resolveRdpPort(projectPath, browser, { waitMs: 3_000, graceMs: 1_000 });
   if (!resolved?.port) return rdpPortMissingReason(resolved);
@@ -91,7 +93,7 @@ export async function replayToolbarClick(
 
   try {
     const outcome = await rdpEvaluateInParentProcess(resolved.port, {
-      expression: toolbarClickExpression(button, identity),
+      expression: toolbarClickExpression(button, identity, focus),
       timeoutMs: timeout ?? 10_000,
     });
 

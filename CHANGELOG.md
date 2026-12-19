@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changes
+
+- Ledger 2089. `extension_open` with `toolbarClick: true` on Firefox clicks the toolbar button through Firefox's own toolbar action in its parent process, the path the `_execute_` shortcut takes, so the real popup opens from the button and `activeTab` is granted. The answer is `ok` only when Firefox counts a popup view of the add-on; `foreground: true` focuses the window first. The refusal that pointed to `asTab: true` is gone.
+- Ledger 2094. A headed `extension_start` on a profile this server made pins the extension's toolbar button (Chromium through its extensions page's pin toggle, Firefox by moving the button to the navigation bar) and answers `value.toolbarPin`. A scroll refused on a hidden web page names `extension_open {url, foreground: true}` with that page's url.
+
 ## 12.4.0
 
 ### Changes
