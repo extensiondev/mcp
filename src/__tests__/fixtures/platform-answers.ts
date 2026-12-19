@@ -339,7 +339,16 @@ export function shareAnswer(
   };
 }
 
+export function liveSharesFullAnswer(reason: "count" | "bytes"): Body {
+  return {
+    message: "You already have 50 live artifacts, which is the limit of 50. Delete one you no longer need with DELETE /api/artifacts/<id>.",
+    code: "QUOTA_EXCEEDED",
+    quota: { reason, liveArtifacts: 50, liveBytes: 400 * 1024 * 1024, maxLiveArtifacts: 50, maxLiveBytes: 500 * 1024 * 1024 },
+  };
+}
+
 export const PLATFORM_WRITERS = {
+  liveSharesFullAnswer: "www src/app/api/artifacts/route.ts handlePost, the 507 a share answers when checkArtifactQuota refuses the owner's count or bytes",
   shareAnswer: "www src/app/api/artifacts/route.ts handlePost since 9c2dbe83f5, the 201 a dist share answers; liveShares counts the new share and is left out when the owner's usage could not be read",
   workspaceFullAtApprovalAnswer: "www src/app/api/cli/device/token/route.ts with workspaceFullRefusal of src/app/api/clone/core/project-cap.ts since 3dc41f216, the 403 a poll reads after the device page refused a full workspace",
   workspacePlanAnswer: "www src/app/api/workspaces/[workspaceSlug]/plan/plan-report.ts, the WorkspacePlanReport a project token of the workspace reads; the counts here are a full Free workspace",

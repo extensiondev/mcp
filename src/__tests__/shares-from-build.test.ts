@@ -10,7 +10,7 @@ import { handler as shares, schema, sharesWith } from "../tools/shares";
 import { withRequestCredential } from "../lib/credential-scope";
 import { TOOL_POLICY, disabledToolEnvelope } from "../lib/tool-policy";
 import { writeCredentials } from "../lib/credentials";
-import { shareAnswer } from "./fixtures/platform-answers";
+import { liveSharesFullAnswer, shareAnswer } from "./fixtures/platform-answers";
 
 const API = "http://localhost:3100";
 const PROJECT_ID = "prj_probe";
@@ -84,6 +84,7 @@ describe("extension_shares create shares a platform build as a public link", () 
   let zip: Buffer;
   let artifacts: Array<Record<string, unknown>>;
   let shareOverrides: Record<string, unknown>;
+  let shareRefusal: Record<string, unknown> | null;
 
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), "extdev-share-build-"));
@@ -101,6 +102,7 @@ describe("extension_shares create shares a platform build as a public link", () 
     prevFetch = global.fetch;
     calls = [];
     shareOverrides = {};
+    shareRefusal = null;
     zip = zipOf([
       { name: "manifest.json", data: MANIFEST, deflate: true },
       { name: "action/" },
@@ -132,6 +134,8 @@ describe("extension_shares create shares a platform build as a public link", () 
       }
 
       if (target.pathname === "/api/artifacts" && method === "POST") {
+        if (shareRefusal) return json(shareRefusal, 507);
+
         return json(shareAnswer({ artifactId: ARTIFACT_ID, api: API, previewOrigin: "http://preview.extension.localhost", expiresAt: "2026-10-18T00:00:00.000Z" }, shareOverrides), 201);
       }
 
@@ -225,6 +229,24 @@ describe("extension_shares create shares a platform build as a public link", () 
     expect(out.value).not.toHaveProperty("allowance");
     expect(out.hint).toContain("It holds one of the owner's live shares; a revoke frees it.");
     expect(out.hint).not.toMatch(/\d+ of \d+/);
+  });
+
+  it.each([
+    ["count", /holds 50 of the 50 live shares/],
+    ["bytes", /hold 400 MB of the 500 MB/],
+  ] as const)("refuses a share past the owner's live %s cap with the tools that free one, not a raw route", async (reason, says) => {
+    if (process.platform === "win32") return;
+
+    login();
+    shareRefusal = liveSharesFullAnswer(reason);
+
+    const out = JSON.parse(await shares({ action: "create", buildId: "603fc8a", api: API }));
+
+    expect(out.ok).toBe(false);
+    expect(out.error.name).toBe("LiveSharesFull");
+    expect(out.error.message).toMatch(says);
+    expect(out.error.message).toContain('extension_shares_manage (action: "revoke", artifactId)');
+    expect(out.error.message).not.toContain("/api/artifacts");
   });
 
   it("refuses a browser the build has no package for, naming the ones it has", async () => {

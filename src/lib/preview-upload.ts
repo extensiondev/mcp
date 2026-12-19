@@ -36,6 +36,19 @@ const MAX_FILES = 2_000;
 
 const LARGEST_NAMED = 5;
 
+function liveSharesFullMessage(data: Record<string, unknown> | null | undefined): string | null {
+  const quota = data?.quota as { reason?: unknown; liveArtifacts?: unknown; liveBytes?: unknown; maxLiveArtifacts?: unknown; maxLiveBytes?: unknown } | undefined;
+  if (data?.code !== "QUOTA_EXCEEDED" || !quota) return null;
+
+  const megabytes = (bytes: unknown) => `${Math.round(Number(bytes) / (1024 * 1024))} MB`;
+  const held =
+    quota.reason === "bytes"
+      ? `The owner's live shares already hold ${megabytes(quota.liveBytes)} of the ${megabytes(quota.maxLiveBytes)} they may use`
+      : `The owner already holds ${Number(quota.liveArtifacts)} of the ${Number(quota.maxLiveArtifacts)} live shares they may keep`;
+
+  return `${held}, so nothing was uploaded. extension_shares_read (action: "list") lists them; extension_shares_manage (action: "revoke", artifactId) frees one, then share again.`;
+}
+
 export interface PreviewUploadFile {
   path: string;
   content: string;
@@ -318,6 +331,9 @@ export async function uploadPreview(options: {
         error: { name: "PreviewTooLargeError", message: previewTooLargeMessage(options.distDir, files, bodyBytes, true) },
       };
     }
+
+    const full = res.status === 507 ? liveSharesFullMessage(data) : null;
+    if (full) return { ok: false, error: { name: "LiveSharesFull", message: full } };
 
     return {
       ok: false,
