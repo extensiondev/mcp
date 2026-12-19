@@ -1,7 +1,7 @@
 {
   "name": "@extension.dev/mcp",
   "type": "module",
-  "version": "12.3.3",
+  "version": "12.4.0",
   "description": "extension.dev is the MCP server for building browser extensions. Build, run, debug, test and ship Chrome, Firefox, Edge and Safari extensions from your AI agent.",
   "mcpName": "io.github.extensiondev/mcp",
   "license": "Apache-2.0",
