@@ -6,7 +6,6 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { spendNarration } from "../lib/allowance";
 import { ZIP_URL_REDIRECT_NOTE } from "../lib/artifacts-api";
 import { shareExpirySentence } from "../lib/share-expiry";
 import { envelope } from "../lib/envelope";
@@ -204,9 +203,9 @@ export async function createShareFromBuild(args: {
         serves: "platform-build",
         files: unpacked.files,
         leftOut: share.leftOut,
-        allowance: spendNarration({ what: "This share upload", body: uploaded.body }),
+        ...(share.liveShares ? { liveShares: share.liveShares } : {}),
       },
-      hint: `Anyone with previewUrl can open build ${buildId} for ${browser} in the emulator, with no install or sign-in, and download it as a zip from zipUrl, so the link hands over the built code. ${shareExpirySentence(share.expiresAt, share.maxExpiresInDays) || "It stays live until expiresAt."} Run extension_shares_read (action: "list") to find it again, or action:"revoke" with its artifactId to pull it back.${share.zipUrl ? ` ${ZIP_URL_REDIRECT_NOTE}` : ""}`,
+      hint: `Anyone with previewUrl can open build ${buildId} for ${browser} in the emulator, with no install or sign-in, and download it as a zip from zipUrl, so the link hands over the built code. ${shareExpirySentence(share.expiresAt, share.maxExpiresInDays) || "It stays live until expiresAt."} Run extension_shares_read (action: "list") to find it again, or action:"revoke" with its artifactId to pull it back. It holds one of the owner's live shares; a revoke frees it.${share.zipUrl ? ` ${ZIP_URL_REDIRECT_NOTE}` : ""}`,
     });
   } finally {
     local.removeStagingDir(distDir);

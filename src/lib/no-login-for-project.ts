@@ -18,7 +18,7 @@ export const NO_LOGIN_FOR_PROJECT_CODE = "E_NO_LOGIN_FOR_PROJECT";
  * folder no stored login is for was refused with steps to create that
  * project, while a login this machine already held would have shared it in
  * one call (ledger 1726). A share:true preview refusal names the live
- * logins as that route first, and says whose share list and allowance the
+ * logins as that route first, and says whose share list and live shares the
  * link lands in. Every other tool keeps the create or login steps alone.
  */
 function shareThroughStoredLogin(name: string, callArgs: Args, api?: string): { logins: string[]; said: string } | null {
@@ -31,7 +31,7 @@ function shareThroughStoredLogin(name: string, callArgs: Args, api?: string): { 
 
   return {
     logins,
-    said: `To share this build now, call this again with project: ${options}: a share needs a login, not a project of its own, so the link is made under that login, lists among that project's shares and is metered against its workspace's allowance.`,
+    said: `To share this build now, call this again with project: ${options}: a share needs a login, not a project of its own, so the link is made under that login, lists among that project's shares and holds one of its owner's live shares.`,
   };
 }
 

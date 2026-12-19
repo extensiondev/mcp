@@ -318,7 +318,29 @@ export function sourceWrittenAnswer(changes: { added: string[]; changed: string[
   };
 }
 
+export function shareAnswer(
+  share: { artifactId: string; api: string; previewOrigin: string; expiresAt: string },
+  overrides: Body = {},
+): Body {
+  return {
+    artifactId: share.artifactId,
+    kind: "dist",
+    origin: "mcp",
+    expiresAt: share.expiresAt,
+    maxExpiresInDays: 30,
+    owner: { kind: "project", workspace: "acme", project: "widget" },
+    sharedBy: { via: "mcp", login: null, workspace: "acme", project: "widget", tokenId: null },
+    previewUrl: `${share.previewOrigin}/?preview=${share.artifactId}`,
+    zipUrl: `${share.api}/api/artifacts/${share.artifactId}/source.zip`,
+    revokeUrl: `${share.api}/api/artifacts/${share.artifactId}`,
+    leftOut: { secrets: [], ignored: [], count: 0 },
+    liveShares: { used: 3, limit: 50 },
+    ...overrides,
+  };
+}
+
 export const PLATFORM_WRITERS = {
+  shareAnswer: "www src/app/api/artifacts/route.ts handlePost since 9c2dbe83f5, the 201 a dist share answers; liveShares counts the new share and is left out when the owner's usage could not be read",
   workspaceFullAtApprovalAnswer: "www src/app/api/cli/device/token/route.ts with workspaceFullRefusal of src/app/api/clone/core/project-cap.ts since 3dc41f216, the 403 a poll reads after the device page refused a full workspace",
   workspacePlanAnswer: "www src/app/api/workspaces/[workspaceSlug]/plan/plan-report.ts, the WorkspacePlanReport a project token of the workspace reads; the counts here are a full Free workspace",
   projectLimitAnswer: "www src/app/api/clone/core/create-project-from-upload.ts, the 429 an upload create answers at the cap; the repository create answers the same code with no details",

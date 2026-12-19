@@ -49,6 +49,7 @@ export interface PreviewUploadResult {
   revokeUrl?: string;
   expiresAt?: string;
   maxExpiresInDays?: number;
+  liveShares?: { used: number; limit: number };
   leftOut: { secrets: string[] };
 }
 
@@ -65,6 +66,16 @@ export type PreviewUploadOutcome =
       held?: boolean;
       body?: unknown;
     };
+
+function liveSharesOf(value: unknown): { liveShares?: { used: number; limit: number } } {
+  const counted = value as { used?: unknown; limit?: unknown } | null;
+  const used = counted?.used;
+  const limit = counted?.limit;
+
+  return typeof used === "number" && typeof limit === "number" && Number.isInteger(used) && Number.isInteger(limit) && used >= 0 && limit > 0
+    ? { liveShares: { used, limit } }
+    : {};
+}
 
 function encodeFile(
   relativePath: string,
@@ -346,6 +357,7 @@ export async function uploadPreview(options: {
           : undefined,
       expiresAt: typeof data.expiresAt === "string" ? data.expiresAt : undefined,
       ...(typeof data.maxExpiresInDays === "number" ? { maxExpiresInDays: data.maxExpiresInDays } : {}),
+      ...liveSharesOf(data.liveShares),
       leftOut,
     },
   };

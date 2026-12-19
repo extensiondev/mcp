@@ -10,6 +10,7 @@ import { withRequestCredential } from "../lib/credential-scope";
 import { soleLinkSurface, withSoleSurface } from "../lib/surface-names";
 import { handler, previewWebWith, schema } from "../tools/preview-web";
 import { PREVIEW_WEB_LOCAL } from "../tools/preview-web-local";
+import { shareAnswer } from "./fixtures/platform-answers";
 
 import type * as CdpPortModule from "../lib/cdp-port";
 import type * as UrlsPathsModule from "@extension.dev/urls/paths";
@@ -975,7 +976,7 @@ describe("extension_preview_web", () => {
   });
 
   describe("the defaulted-false share flag explains what it spends, in the result", () => {
-    it("carries the allowance sentence and the exact share call with zero network", async () => {
+    it("carries the live share sentence and the exact share call with zero network", async () => {
       const dir = tmpDist(MANIFEST);
       let reached = false;
       global.fetch = (async () => {
@@ -995,7 +996,8 @@ describe("extension_preview_web", () => {
         expect(share.localLinkNeeds).toContain("preview.extension.dev dev server");
         expect(share.localLinkNeeds).toContain("this machine");
         expect(share.shareSpends).toContain("uploads this build to extension.dev");
-        expect(share.shareSpends).toContain("metered against the workspace's build allowance");
+        expect(share.shareSpends).toContain("holds one of the owner's live shares");
+        expect(share.shareSpends).not.toMatch(/metered|allowance/);
         expect(share.shareCall.startsWith("extension_preview_web ")).toBe(true);
         const call = JSON.parse(
           share.shareCall.slice(share.shareCall.indexOf("{")),
@@ -1014,7 +1016,8 @@ describe("extension_preview_web", () => {
     it("keeps the tool description in sync with the sentence the result carries", () => {
       const shareDescription = (schema.inputSchema.properties as any).share
         .description as string;
-      expect(shareDescription).toContain("metered against the workspace's allowance");
+      expect(shareDescription).toContain("holds one of the owner's live shares");
+      expect(shareDescription).not.toMatch(/metered|allowance/);
     });
   });
 
@@ -1403,14 +1406,7 @@ describe("extension_preview_web", () => {
             ok: true,
             status: 201,
             text: async () =>
-              JSON.stringify({
-                artifactId: "gen_abc123",
-                previewUrl: "https://preview.extension.dev/?preview=gen_abc123",
-                zipUrl:
-                  "https://www.extension.dev/api/artifacts/gen_abc123/source.zip",
-                revokeUrl: "https://www.extension.dev/api/artifacts/gen_abc123",
-                expiresAt: "2026-08-23T00:00:00.000Z",
-              }),
+              JSON.stringify(shareAnswer({ artifactId: "gen_abc123", api: "https://www.extension.dev", previewOrigin: "https://preview.extension.dev", expiresAt: "2026-08-23T00:00:00.000Z" }, { maxExpiresInDays: undefined })),
           };
         }
 
@@ -1457,6 +1453,9 @@ describe("extension_preview_web", () => {
         expect(out.value.expiresAt).toBe("2026-08-23T00:00:00.000Z");
         expect(out.hint.startsWith(`${out.value.previewUrl}: anyone with this link opens the build`)).toBe(true);
         expect(out.hint).toContain("It expires on 2026-08-23 (UTC).");
+        expect(out.value.share.liveShares).toEqual({ used: 3, limit: 50 });
+        expect(out.hint).toContain("It holds one of the owner's live shares; extension_shares_manage revokes it early to free it");
+        expect(JSON.stringify(out)).not.toMatch(/metered|build allowance/);
 
         for (const gone of ["requested", "serves", "localBuildUploaded", "sharedAtFrom", "allowance", "leftOut", "browserCheck", "pageCheck", "note"]) {
           expect(out.value.share).not.toHaveProperty(gone);

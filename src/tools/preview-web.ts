@@ -18,7 +18,6 @@ import { resolveApiBase, safeApiBase } from "../lib/login-flow";
 import { clearShareSignIn, readShareSignIn, sharePendingHint, shareSignInStep, type ShareSignIn } from "../lib/share-sign-in";
 import { LOCAL_BUILD_LIMITS, LOCAL_BUILD_ORIGIN, type LocalBuildStart } from "../lib/local-build-server";
 import { LOGIN_STEPS, PROJECT_TOKEN_INPUT } from "../lib/credentials";
-import { readPlatformAllowance, spendNarration, ALLOWANCE_PHRASE } from "../lib/allowance";
 import { probeShareCors, probeSharePage, SHARE_PAGE_NOT_CHECKED } from "../lib/share-cors-probe";
 import { envelope } from "../lib/envelope";
 import { shareExpirySentence } from "../lib/share-expiry";
@@ -168,7 +167,7 @@ function unrequestedShare(args: {
     requested: false,
     localLinkNeeds: `deepLink renders only against a ${SURFACE.label} dev server running on this machine, so to anyone else it is a dead link.`,
     shareSpends:
-      `share:true uploads this build to extension.dev, which ${ALLOWANCE_PHRASE}, which is why it is off by default.`,
+      "share:true uploads this build to extension.dev, where it holds one of the owner's live shares until it expires or is revoked, which is why it is off by default.",
     shareCall: `extension_preview_web ${JSON.stringify(call)}`,
   };
 }
@@ -321,7 +320,6 @@ async function buildShare(
     distDir,
   });
   const sharedAt = record.firstSharedAt ?? sharedNow;
-  const counted = readPlatformAllowance(result.body);
   const { browserCheck: zipCheck, pageCheck: pageRead, ...verdict } = loadVerdict;
   const notes = [
     record.recorded ? "" : record.note,
@@ -346,7 +344,7 @@ async function buildShare(
     ...engineFacts(linkOptions.engine ?? "chromium", same),
     ...(themeEditor ? { themeEditorUrl: themeEditor } : {}),
     ...(result.data.leftOut.secrets.length ? { leftOut: result.data.leftOut } : {}),
-    ...(counted && !shareToken ? { allowance: spendNarration({ what: "This share upload", body: result.body }) } : {}),
+    ...(result.data.liveShares ? { liveShares: result.data.liveShares } : {}),
     ...verdict,
     ...(verdict.browserLoadable === true ? {} : { ...(zipCheck ? { browserCheck: zipCheck } : {}), ...(pageRead ? { pageCheck: pageRead } : {}) }),
     record: {
@@ -367,8 +365,8 @@ async function buildShare(
  * prose that extension_shares_read and extension_shares_manage already own
  * (ledger 1728). value.previewUrl comes first and the hint's first sentence
  * is the link, who can open it and until when; the share block keeps the
- * handles and drops passing probe details, empty leftOut, an allowance with
- * no count, and the notes that repeat its fields.
+ * handles and liveShares only when the platform counted them, and drops
+ * passing probe details, empty leftOut and the notes that repeat its fields.
  */
 function sharedAnswer(
   result: Record<string, unknown>,
@@ -391,7 +389,7 @@ function sharedAnswer(
           ? laneNote.trim()
           : `The share uploaded, but whether its link renders was not checked (no probe verdict).${laneNote}`;
   const expiry = shareExpirySentence(shared.expiresAt, shared.maxExpiresInDays);
-  const lead = `${shared.previewUrl}: anyone with this link opens the build in the emulator with no install or sign-in, and can download it as a zip.${expiry ? ` ${expiry}` : ""} extension_shares_manage revokes it early and extension_shares_read finds it again.`;
+  const lead = `${shared.previewUrl}: anyone with this link opens the build in the emulator with no install or sign-in, and can download it as a zip.${expiry ? ` ${expiry}` : ""} It holds one of the owner's live shares; extension_shares_manage revokes it early to free it, and extension_shares_read finds it again.`;
   const { share, ...kept } = result;
   const rest = onLocalApi() ? kept : Object.fromEntries(Object.entries(kept).filter(([key]) => key !== "distDir"));
   const value = {
@@ -655,7 +653,7 @@ export const schema = {
         type: "boolean",
         default: false,
         description:
-          "Upload for previewUrl; metered against the workspace's allowance, and hands over the code.",
+          "Upload for previewUrl; holds one of the owner's live shares, and hands over the code.",
       },
     },
     required: ["projectPath"],
