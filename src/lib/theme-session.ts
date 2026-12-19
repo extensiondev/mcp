@@ -23,7 +23,7 @@ export const THEME_COLORS_URL = "chrome://theme/colors.css?sets=ui,chrome";
 const NEW_TAB_URL = /^chrome:\/\/(newtab|new-tab-page)(\/|$|\?|#)/i;
 
 export const NO_FRAME_CAPTURE =
-  "No tool can capture the browser's own window today (frame, tabs, toolbar, omnibox), so a person has to look: with extension_start headless: false, which is the session for a theme, check the window frame, the active and inactive tabs, the toolbar and the omnibox against the colors";
+  'extension_screenshot {context: "window"} pictures the browser\'s own window (frame, tabs, toolbar, omnibox) on macOS in a session started with headless: false (extension_start is the session for a theme); elsewhere a person has to look: check the window frame, the active and inactive tabs, the toolbar and the omnibox against the colors';
 
 export const THEME_READY_SAYS =
   `This project is a browser theme: it compiled and the browser is up with it loaded, and there is nothing to attach, so eval, storage and reload have nothing to drive. extension_installed_read confirms Chrome installed it (ownExtension) and extension_theme_verify resolves its colors. ${NO_FRAME_CAPTURE} extension_theme_verify resolves.`;

@@ -127,7 +127,7 @@ describe("extension_wait answers the engine's own attach diagnosis as soon as re
     expect(result.value.elapsedMs).toBeLessThan(2000);
     expect(result.hint).not.toContain("never loaded");
     expect(result.hint).toContain("extension_theme_verify");
-    expect(result.hint).toContain("No tool can capture the browser's own window");
+    expect(result.hint).toContain(`extension_screenshot {context: "window"} pictures the browser's own window`);
     expect(result.warnings.join(" ")).toContain("dev helper overrides chrome://newtab");
   }, 10_000);
 
