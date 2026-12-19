@@ -1208,6 +1208,21 @@ describe("extension_project_create", () => {
     expect(out.hint).toContain("extension_auth");
   });
 
+  it("a first build with a page tells the person where a member runs it, with no share or approval", async () => {
+    const { fn } = createFetch({
+      token: [{ status: 200, body: grantBody }],
+      create: {
+        status: 200,
+        body: { success: true, projectId: "prj_new", projectSlug: "ghost-app", workspaceSlug: "acme", initialBuild: { dispatched: true, buildUrl: "https://console.test/acme/ghost-app/builds/abc1234", buildId: "abc1234", buildNumber: 7 } },
+      },
+    });
+    vi.stubGlobal("fetch", fn);
+    const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
+
+    expect(out.status).toBe("created");
+    expect(out.hint).toContain('Its first build was dispatched. Once it succeeds, give the person https://console.test/acme/ghost-app/builds/7: its "Open extension.dev page" runs this build in the browser for a signed-in member of the workspace, with no share and no approval.');
+  });
+
   it("creates the project with the provisioning grant and stores nothing locally", async () => {
     const { fn, calls } = createFetch({
       token: [{ status: 200, body: grantBody }],
@@ -1941,7 +1956,7 @@ describe("extension_project_create", () => {
     expect(out.value.links.map((link: { url: string }) => link.url)).toContain("https://console.test/acme/ghost-app/builds/42");
     expect(out.hint).toContain("re-seeded from the upload of");
     expect(out.hint).toContain("wrote 12 files and removed 3");
-    expect(out.hint).toContain("Its build was dispatched; https://console.test/acme/ghost-app/builds/42 tracks it.");
+    expect(out.hint).toContain('Its build was dispatched. Once it succeeds, give the person https://console.test/acme/ghost-app/builds/42: its "Open extension.dev page" runs this build in the browser for a signed-in member of the workspace, with no share and no approval.');
     expect(out.hint).toContain("login this machine already holds for acme/ghost-app still serves it");
     expect(out.hint).not.toContain("one more approval");
     expect(out.hint).toContain("ran under the stored login for acme/ghost-app and approval apr_ok");

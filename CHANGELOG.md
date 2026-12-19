@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- `extension_project_create` says where a member runs the first build: the console build page's "Open extension.dev page" runs it in the browser with no share and no approval, and `extension_preview_web` is the public link.
+
 ## 12.4.0
 
 ### Changes
