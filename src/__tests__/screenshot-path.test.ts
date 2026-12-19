@@ -2,13 +2,44 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolveScreenshotPath, sanctionedScreenshotRoots, screenshotsDir, writeScreenshot } from "../lib/capture";
 import { setClientRoots } from "../lib/client-roots";
 import { readyContractPath } from "../lib/session-paths";
 import { readyContract } from "./fixtures/engine-answers";
-import { solidPng } from "./fixtures/png";
+import { noisePng, solidPng } from "./fixtures/png";
+
+import type * as ChildProcess from "node:child_process";
+
+const fakeOs = vi.hoisted(() => ({ calls: [] as string[][], granted: true, windows: [] as unknown[], ps: "", shot: null as Buffer | null }));
+
+vi.mock("node:child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof ChildProcess>();
+  const answer = (stdout: string) => ({ status: 0, stdout, stderr: "", error: undefined });
+
+  return {
+    ...actual,
+    spawnSync: (cmd: string, args: string[], options: object) => {
+      if (cmd === "osascript" && String(args[args.length - 1]).includes("CGWindowListCopyWindowInfo")) {
+        fakeOs.calls.push([cmd]);
+
+        return answer(JSON.stringify({ granted: fakeOs.granted, windows: fakeOs.windows }));
+      }
+
+      if (cmd === "ps") return answer(fakeOs.ps);
+
+      if (cmd === "screencapture") {
+        fakeOs.calls.push([cmd, ...args]);
+        if (fakeOs.shot) fs.writeFileSync(args[args.length - 1]!, fakeOs.shot);
+
+        return answer("");
+      }
+
+      return actual.spawnSync(cmd, args, options);
+    },
+  };
+});
 
 const screenshot = await import("../tools/screenshot");
 
@@ -290,5 +321,96 @@ describe("400: a screenshot may land in the system temp folder or a client root,
 
       expect(out.ok).toBe(false);
     }
+  });
+});
+
+describe("2090: context window pictures the session's own browser window through macOS", () => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  const run = async (args: Partial<Parameters<typeof screenshot.handler>[0]> = {}) => JSON.parse(await screenshot.handler({ projectPath: session(), browser: "chrome", context: "window", ...args }));
+  const win = (pid: number, id: number, owner: string, X: number, Y: number, Width: number, Height: number, layer = 0) => ({ pid, id, layer, alpha: 1, owner, bounds: { X, Y, Width, Height } });
+  const BROWSER = win(4242, 77, "Google Chrome", 100, 50, 1200, 800);
+  const POPUP = win(4300, 78, "Google Chrome", 900, 120, 400, 900);
+
+  function session(): string {
+    const dir = project();
+    const ready = readyContractPath(dir, "chrome");
+    fs.mkdirSync(path.dirname(ready), { recursive: true });
+    fs.writeFileSync(ready, JSON.stringify({ ...readyContract("dev", "chrome"), browserPid: 4242 }));
+
+    return dir;
+  }
+
+  beforeEach(() => {
+    Object.defineProperty(process, "platform", { ...platform, value: "darwin" });
+    vi.stubEnv("EXTENSION_HEADLESS", "0");
+    vi.stubEnv("EXTENSION_BROWSER_FLAGS", "");
+    Object.assign(fakeOs, { calls: [], granted: true, windows: [POPUP, BROWSER, win(9, 5, "Finder", 0, 0, 3000, 2000)], ps: "4300 4242\n4242 1\n", shot: noisePng(64, 48) });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(process, "platform", platform);
+    vi.unstubAllEnvs();
+  });
+
+  it("captures the browser window and the popup window of its child process as one region, never another app's window", async () => {
+    const out = await run();
+
+    expect(out.ok).toBe(true);
+    expect(out.value).toMatchObject({ context: "window", windowId: 77, width: 64, height: 48, transport: "os-window" });
+    expect(fs.existsSync(out.value.path)).toBe(true);
+    expect(fakeOs.calls[fakeOs.calls.length - 1]!.slice(0, 4)).toEqual(["screencapture", "-x", "-R", "100,50,1200,970"]);
+  });
+
+  it("captures the browser window alone by its id and names the app covering it", async () => {
+    fakeOs.windows = [win(7, 9, "Slack", 0, 0, 500, 500), BROWSER];
+
+    const out = await run();
+
+    expect(out.ok).toBe(true);
+    expect(fakeOs.calls[fakeOs.calls.length - 1]!.slice(0, 5)).toEqual(["screencapture", "-x", "-o", "-l", "77"]);
+    expect(out.warnings.join(" ")).toContain("Slack covers part of the browser window");
+  });
+
+  it("refuses without Screen Recording, naming the setting, before any capture", async () => {
+    fakeOs.granted = false;
+
+    const out = await run();
+
+    expect(out.error.code).toBe("E_PREFLIGHT_FAILED");
+    expect(out.hint).toContain("System Settings > Privacy & Security > Screen Recording");
+    expect(fakeOs.calls.some(([cmd]) => cmd === "screencapture")).toBe(false);
+  });
+
+  it("refuses a one-color picture as a blocked capture", async () => {
+    fakeOs.shot = solidPng(64, 48);
+
+    expect((await run()).status).toBe("screen-recording-denied");
+  });
+
+  it("refuses with extension_open foreground when no window of the session's browser is on screen", async () => {
+    fakeOs.windows = [win(9, 5, "Finder", 0, 0, 3000, 2000)];
+
+    const out = await run();
+
+    expect(out.status).toBe("window-not-on-screen");
+    expect(out.hint).toContain("extension_open {url, foreground: true}");
+  });
+
+  it("refuses a headless session and a platform other than macOS without asking the OS", async () => {
+    vi.stubEnv("EXTENSION_HEADLESS", "1");
+    expect((await run()).status).toBe("headless");
+
+    Object.defineProperty(process, "platform", { ...platform, value: "linux" });
+    const out = await run();
+    expect(out.status).toBe("unsupported-platform");
+    expect(out.error.message).toContain("macOS only");
+    expect(fakeOs.calls).toEqual([]);
+  });
+
+  it("refuses options that do not apply to a window", async () => {
+    const out = await run({ url: "https://example.com", width: 800 });
+
+    expect(out.error.code).toBe("E_BAD_REQUEST");
+    expect(out.error.message).toContain("takes no width, url");
   });
 });

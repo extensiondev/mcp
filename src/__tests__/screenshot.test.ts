@@ -264,7 +264,7 @@ describe("extension_screenshot on Chromium captures the page over CDP", () => {
     expect(chrome.methods).toContain("Page.captureScreenshot");
     expect(chrome.methods).not.toContain("Page.bringToFront");
     expect(chrome.methods).not.toContain("Target.activateTarget");
-    expect(out.hint).toContain("It holds the popup document alone, not the browser's window frame, tabs or toolbar: no tool here captures the browser as a person sees it.");
+    expect(out.hint).toContain("It holds the popup document alone, not the browser's window frame, tabs or toolbar: context \"window\" pictures the browser as a person sees it (macOS, headed).");
   });
 
   it("renders at the asked viewport and scale and answers the asked size, the pixels and the devicePixelRatio, then gives the page its own size back", async () => {

@@ -109,7 +109,9 @@ import { parseFrameObject } from "../lib/frame-json";
 import { mcpOrigins } from "../lib/origins";
 import { readBuiltManifest } from "../lib/project-manifest";
 import { NO_FRAME_CAPTURE, newTabNoteFor, projectIsTheme } from "../lib/theme-session";
-import { devtoolsPageUrlOf, navigateToUrl, resolveExtensionDocumentUrl, resolveExtensionId, surfaceDocument, SURFACE_MANIFEST_KEYS } from "./open";
+import { captureSessionWindow } from "../lib/os-window-capture";
+import { sessionBrowserPid } from "../lib/tab-foreground";
+import { devtoolsPageUrlOf, navigateToUrl, resolveExtensionDocumentUrl, resolveExtensionId, sessionIsHeadless, surfaceDocument, SURFACE_MANIFEST_KEYS } from "./open";
 
 import type { ListingStore } from "../lib/store-md-declarations";
 
@@ -128,9 +130,9 @@ export const schema = {
       browser: SESSION_BROWSER,
       context: {
         type: "string",
-        enum: ["page", ...SURFACES],
+        enum: ["page", "window", ...SURFACES],
         default: "page",
-        description: "page: the tab url picks; else that open surface (devtools: retry if unanswered).",
+        description: "page: the tab url picks; window: the browser window with toolbar and open popup (macOS, headed); else that open surface (devtools: retry if unanswered).",
       },
       url: { type: "string", description: "page: tab url substring." },
       targetId: TARGET_ID_PROPERTY,
@@ -273,7 +275,7 @@ function captured(
 }
 
 function frameless(context: string): string {
-  return `It holds the ${context === "page" ? "page" : `${context} document`} alone, not the browser's window frame, tabs or toolbar: no tool here captures the browser as a person sees it.`;
+  return `It holds the ${context === "page" ? "page" : `${context} document`} alone, not the browser's window frame, tabs or toolbar: context "window" pictures the browser as a person sees it (macOS, headed).`;
 }
 
 /* @invariant A SIZED CAPTURE NAMES THE ASKED SIZE, THE PIXEL SIZE AND THE
@@ -1714,6 +1716,21 @@ async function capturedOpeningUrl(args: Args, browser: string, context: string, 
   return actFrameJson(frame);
 }
 
+const WINDOW_SETS = ["store", "browserCapture", "width", "height", "deviceScaleFactor", "url", "targetId"] as const;
+
+function windowCapture(args: Args, browser: string, choice: string | undefined): string {
+  const set = WINDOW_SETS.filter((key) => (key === "store" ? choice !== undefined : args[key] !== undefined && args[key] !== false));
+  if (set.length) return refuse("bad-request", "E_BAD_REQUEST", `context "window" pictures the session's browser window as it is on screen, so it takes no ${set.join(", ")}.`, "Bring the page you want forward first with extension_open {url, foreground: true}, then call extension_screenshot {context: \"window\"}.");
+
+  const browserPid = sessionBrowserPid(args.projectPath, browser);
+
+  if (browserPid === null) {
+    return noSessionEnvelope({ command: COMMAND, projectPath: args.projectPath, browser, need: "so there is no browser window to picture", dev: { message: `No live ${browser} session for this project names its browser process, so there is no browser window to picture.` } });
+  }
+
+  return captureSessionWindow({ command: COMMAND, projectPath: args.projectPath, browser, browserPid, headless: sessionIsHeadless(args.projectPath, browser), path: args.path });
+}
+
 export async function handler(args: Args): Promise<string> {
   const ambiguous = ambiguousSessionRefusal(COMMAND, args.projectPath, args.browser);
   if (ambiguous) return ambiguous;
@@ -1741,9 +1758,10 @@ export async function handler(args: Args): Promise<string> {
   }
 
   const context = args.context ?? "page";
-  if (context !== "page" && !SURFACES.includes(context)) return refuse("bad-request", "E_BAD_REQUEST", `context must be page or one of ${SURFACES.join(", ")}.`);
+  if (context !== "page" && context !== "window" && !SURFACES.includes(context)) return refuse("bad-request", "E_BAD_REQUEST", `context must be page, window or one of ${SURFACES.join(", ")}.`);
 
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+  if (context === "window") return windowCapture(args, browser, choice);
 
   if ((choice !== undefined || context !== "page" || args.browserCapture) && themeWithNoPage(args.projectPath, browser)) {
     return refuse(
