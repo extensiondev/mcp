@@ -331,6 +331,83 @@ async function snapshotWithoutScripting(
   });
 }
 
+
+const CHROMIUM_NO_SCRIPTING = /manifest has no "scripting" permission|chrome\.scripting is missing/;
+
+/* @invariant A CHROMIUM PAGE READ NEVER ASKS THE AUTHOR TO CHANGE THE
+ * MANIFEST (ledger 2097). A production session on Chromium runs the build
+ * with its own permissions, so an MV3 build without "scripting" made the
+ * engine refuse every page snapshot and say to add the permission, while
+ * extension_element_read read the same tab over the debug port. The page
+ * is read over the debug port instead, in the page's own world; where no
+ * tab can be picked, the refusal names the tools that read it.
+ */
+async function chromiumPageWithoutScripting(
+  args: SnapshotArgs & { url?: string; tab?: number },
+  browser: string,
+  raw: string,
+  consoleCount: number | undefined,
+): Promise<string | null> {
+  if (!isChromiumFamily(browser) || (args.context && args.context !== "page" && args.context !== "content")) return null;
+
+  const refused = parseFrameObject(raw);
+  if (refused?.ok !== false || !CHROMIUM_NO_SCRIPTING.test(String(refused.error?.message ?? ""))) return null;
+
+  const reason = `this ${browser} session runs the build with its own permissions, and its MV3 manifest grants no "scripting" permission, so nothing can be injected into the tab`;
+  const unreadable = (why: string) =>
+    envelope({
+      ok: false,
+      command: schema.name,
+      status: "page-unreachable",
+      error: { code: "E_PAGE_NOT_SCRIPTABLE", name: "PageUnreachable", message: `The page was not read: ${reason}, and ${why}.` },
+      hint: "Read the tab with extension_element_read or extension_inspect, which reach it over the debug port, or pass the page's url as url. The build's manifest needs no change for this.",
+    });
+
+  const cdp = await cdpPortOrError(args.projectPath, browser, "context: \"page\"", args.timeout);
+  if ("error" in cdp) return unreadable("the session records no debug port to read it over");
+
+  let pages: PageTarget[];
+
+  try {
+    pages = (await listPageTargets(cdp.port)).filter((target) => /^https?:/i.test(target.url));
+  } catch {
+    return unreadable("the debug port did not list the tabs");
+  }
+
+  let wanted = args.url;
+
+  if (!wanted && typeof args.tab === "number") {
+    const listed = await listBridgeTabs(args.projectPath, browser, args.timeout, schema.name).catch(() => null);
+    wanted = listed && !("error" in listed) ? listed.tabs.find((tab) => tab.tabId === args.tab)?.url : undefined;
+    if (!wanted) return unreadable(`tab ${args.tab}'s url could not be read`);
+  }
+
+  let picked: PageTarget[];
+
+  if (wanted) {
+    const url = wanted;
+    const exact = pages.filter((target) => cutAt(target.url, "#") === cutAt(url, "#"));
+    picked = exact.length ? exact : pages.filter((target) => target.url.toLowerCase().includes(url.toLowerCase()));
+  } else {
+    const visible = await Promise.all(
+      pages.map(async (target) => {
+        const seen = await evaluateOnExtensionPage(cdp.port, target.targetId, "document.visibilityState", args.timeout);
+
+        return seen.ok && seen.value === "visible" ? target : null;
+      }),
+    );
+    picked = visible.filter((target): target is PageTarget => target !== null);
+  }
+
+  if (picked.length !== 1) {
+    return unreadable(picked.length ? `${picked.length} tabs match, so the read would have to guess` : wanted ? `no tab shows ${wanted}` : "no single visible web tab was found");
+  }
+
+  return snapshotByTargetId(args, browser, picked[0].targetId, [
+    `Because ${reason}, ${picked[0].url} was read over the debug port (CDP), in the page's own world (not the content-script world). The build's manifest needs no change for this.`,
+  ], consoleCount);
+}
+
 type SnapshotArgs = ActArgs & { include?: string[]; maxBytes?: number; targetId?: string };
 
 type TargetConsole = { lines?: Array<Record<string, unknown>>; note: string | null };
@@ -950,9 +1027,12 @@ async function snapshot(
         asked,
         withConsole != null,
       );
-  const raw = overProtocol ?? withoutScripting ?? asked;
+  const chromiumPage = overProtocol || withoutScripting
+    ? null
+    : await chromiumPageWithoutScripting({ ...args, url: targetUrl, tab: targetTab }, sessionBrowser, asked, withConsole);
+  const raw = overProtocol ?? withoutScripting ?? chromiumPage ?? asked;
   const withElements =
-    wantsElements(args.include) && !overProtocol && !withoutScripting
+    wantsElements(args.include) && !overProtocol && !withoutScripting && !chromiumPage
       ? await elementsOverDebugPort(args, sessionBrowser, raw, targetUrl ?? (typeof resolvedTarget?.url === "string" ? resolvedTarget.url : undefined), targetTab)
       : raw;
   if (!resolvedTarget) return withElements;

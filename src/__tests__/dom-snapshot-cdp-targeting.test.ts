@@ -48,6 +48,7 @@ const pageReads: Array<{ targetId: string; expression: string }> = [];
 const elementsAnswer = { elements: [{ role: "button", name: "Save", selector: "#save" }], elementCount: 1, elementsTruncated: false };
 let pageAnswer: Record<string, unknown> | null = null;
 let kindAnswers: Record<string, unknown> = {};
+let visibility: Record<string, string> = {};
 vi.mock("../lib/cdp-extension-page", async (importOriginal) => {
   const actual = await importOriginal<typeof CdpExtensionPageModule>();
 
@@ -56,6 +57,7 @@ vi.mock("../lib/cdp-extension-page", async (importOriginal) => {
     evaluateOnExtensionPage: async (_port: number, targetId: string, expression: string) => {
       pageReads.push({ targetId, expression });
       if (expression.includes("getViews")) return kindAnswers[targetId] ?? { ok: false, message: "no answer", thrown: false };
+      if (expression === "document.visibilityState") return { ok: true, value: visibility[targetId] ?? "hidden" };
 
       return { ok: true, value: pageAnswer ?? elementsAnswer };
     },
@@ -83,6 +85,7 @@ afterEach(() => {
   pageReads.length = 0;
   pageAnswer = null;
   kindAnswers = {};
+  visibility = {};
 });
 
 describe("dom_snapshot listTargets", () => {
@@ -483,5 +486,40 @@ describe("938: the html a snapshot answers is capped where a client can read it"
 
     expect(asked.value.html).toHaveLength(LONG_PAGE.length);
     expect(asked.value.htmlTruncated).toBeUndefined();
+  });
+});
+
+describe("a Chromium page snapshot of a build with no scripting permission", () => {
+  const noScripting = () =>
+    JSON.stringify({
+      ok: false,
+      error: {
+        code: "E_NOT_IMPLEMENTED",
+        message: 'cannot inject into tab 7: this MV3 build\'s manifest has no "scripting" permission, so chrome.scripting is missing. Add "scripting" to permissions, or use a dev session (extension dev), which adds it; --context background still works',
+      },
+    });
+
+  it("reads the visible tab over the debug port and never asks for a manifest change", async () => {
+    actResponder = noScripting;
+    visibility = { BBB2: "visible" };
+    pageAnswer = { title: "Chrome Docs", url: "https://developer.chrome.com/docs" };
+
+    const result = JSON.parse(await domSnapshot.handler({ projectPath: "/p", context: "page", browser: "edge" }));
+
+    expect(result.ok).toBe(true);
+    expect(pageReads.at(-1)?.targetId).toBe("BBB2");
+    expect(result.warnings.join(" ")).toContain("read over the debug port (CDP), in the page's own world");
+    expect(JSON.stringify(result)).not.toContain('Add \\"scripting\\" to permissions');
+  });
+
+  it("names the tools that read the tab, not the manifest, when no single tab can be picked", async () => {
+    actResponder = noScripting;
+
+    const result = JSON.parse(await domSnapshot.handler({ projectPath: "/p", context: "page", browser: "edge" }));
+
+    expect(result.ok).toBe(false);
+    expect(result.error.code).toBe("E_PAGE_NOT_SCRIPTABLE");
+    expect(result.hint).toContain("extension_element_read or extension_inspect");
+    expect(result.hint).toContain("manifest needs no change");
   });
 });
