@@ -1358,13 +1358,21 @@ export async function createProjectBatch(args: BatchCreateArgs, local: BatchCrea
   const grantSlugs = Array.isArray(grant.projectSlugs)
     ? (grant.projectSlugs as unknown[]).map((slug) => String(slug).toLowerCase())
     : null;
+  const skippedSlugs =
+    grant.skippedExisting === undefined
+      ? []
+      : Array.isArray(grant.skippedExisting)
+        ? (grant.skippedExisting as unknown[]).map((slug) => String(slug).toLowerCase())
+        : null;
 
   if (
     String(grant.tokenKind || "") !== "provisioning" ||
     !grantSlugs ||
+    !skippedSlugs ||
+    skippedSlugs.some((slug) => grantSlugs.includes(slug)) ||
     grantWorkspace !== parsed.workspace ||
     !sameProjectSet(
-      grantSlugs,
+      [...grantSlugs, ...skippedSlugs],
       parsed.entries.map((entry) => entry.slug),
     )
   ) {
@@ -1374,10 +1382,12 @@ export async function createProjectBatch(args: BatchCreateArgs, local: BatchCrea
       "create-failed",
       "E_AUTH_FAILED",
       {
-        hint: "If one of these projects already exists, a create list is refused: sign in to existing projects with extension_auth_login (action: login, projects) and list only new ones here.",
+        hint: "Sign in to projects that already exist with extension_auth_login (action: login, projects) and list only new ones here.",
       },
     );
   }
+
+  const skipped = new Set(skippedSlugs);
 
   const session: Session = {
     apiBase,
@@ -1387,7 +1397,21 @@ export async function createProjectBatch(args: BatchCreateArgs, local: BatchCrea
     grant: token,
     grantExpiresAt:
       Number(grant.expiresAt || 0) || Math.floor(Date.now() / 1000) + 900,
-    rows: new Map(),
+    rows: new Map(
+      parsed.entries
+        .filter((entry) => skipped.has(entry.slug))
+        .map((entry): [string, Row] => [
+          entry.ref,
+          {
+            project: entry.ref,
+            status: "refused",
+            httpStatus: 409,
+            code: "PROJECT_EXISTS",
+            message: `${entry.ref} already existed when the approval was given, so the approval skipped it and created the others.`,
+            hint: refusalHint("PROJECT_EXISTS", entry.ref),
+          },
+        ]),
+    ),
     busy: false,
     stop: null,
     lastBody: null,

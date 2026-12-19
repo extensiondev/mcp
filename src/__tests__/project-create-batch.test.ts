@@ -1082,6 +1082,32 @@ describe("extension_project_create with projects: the grant and the list", () =>
     expect(listCredentials()).toHaveLength(0);
   });
 
+  it.each([
+    ["a skipped name the grant also holds", grant(SLUGS, { skippedExisting: ["beta"] })],
+    ["a skipped name nobody asked for", grant(["alpha", "gamma"], { skippedExisting: ["omega"] })],
+    ["a skipped list that is not a list", grant(["alpha", "gamma"], { skippedExisting: "beta" })],
+  ] as Array<[string, Route]>)("discards a grant with %s and creates nothing", async (_label, route) => {
+    const h = harness({ token: [route] });
+    const out = await run({ projects: THREE, deviceCode: "dev-code" });
+
+    expect(out.error.name).toBe("CreateScopeError");
+    expect(h.to("/api/cli/projects/create")).toHaveLength(0);
+  });
+
+  it("creates the names a grant holds and answers each name it skipped as an existing project", async () => {
+    const h = harness({ token: [grant(["alpha", "gamma"], { skippedExisting: ["beta"] })] });
+    const out = await run({ projects: THREE, deviceCode: "dev-code" });
+
+    expect(h.to("/api/cli/projects/create").map((call) => call.body.project)).toEqual(["acme/alpha", "acme/gamma"]);
+    expect(out.value.results.map((row: any) => [row.project, row.status, row.code])).toEqual([
+      ["acme/alpha", "created", undefined],
+      ["acme/beta", "refused", "PROJECT_EXISTS"],
+      ["acme/gamma", "created", undefined],
+    ]);
+
+    expect(out.value.results[1].hint).toContain("extension_auth_login (action: login)");
+  });
+
   it("continues across calls from memory, with no second approval and no second poll", async () => {
     const h = harness({ token: [grant(SLUGS)], createTakesMs: 21_000 });
     const first = await run({ projects: THREE, deviceCode: "dev-code" });
