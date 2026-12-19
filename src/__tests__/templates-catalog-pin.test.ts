@@ -247,64 +247,24 @@ describe("the registry catalog behind extension_templates_read", () => {
 });
 
 describe("the purpose shelf beside the Extension.js catalog", () => {
-  const PURPOSE_POINTER_URL = "https://registry.test/extension-dev/catalog/purpose/latest.json";
-
-  const purposePointerAt = (commit: string): Served => ({
-    schema: "templates-catalog-channel/v1",
-    channel: "latest",
-    commit,
-    catalog: `/extension-dev/catalog/purpose/${commit}.json`,
-  });
-
-  const purposeDocumentAt = (commit: string, templates: Served[]): Served => ({
-    schema: "templates-catalog/v1",
-    source: { repo: "extensiondev/templates", commit },
-    generatedAt: "2026-12-18T13:01:21.322Z",
-    workspace: "extension-dev",
-    templates,
-  });
-
-  const PURPOSE_ROW = { ...ROW, slug: "ask-this-page", description: "Ask about the page", surfaces: ["sidebar"], shelf: "purpose" };
-
-  it("lists both shelves live at their pins, marks only the purpose rows, and drops a purpose slug the framework catalog already names", async () => {
-    const { PINNED_COMMIT, PURPOSE_PINNED_COMMIT, listTemplatesWithSource } = await load();
-    serve({
-      [POINTER_URL]: pointerAt(PINNED_COMMIT),
-      [`https://registry.test/extension-dev/catalog/${PINNED_COMMIT}.json`]: documentAt(PINNED_COMMIT, [ROW]),
-      [PURPOSE_POINTER_URL]: purposePointerAt(PURPOSE_PINNED_COMMIT),
-      [`https://registry.test/extension-dev/catalog/purpose/${PURPOSE_PINNED_COMMIT}.json`]: purposeDocumentAt(PURPOSE_PINNED_COMMIT, [
-        PURPOSE_ROW,
-        { ...PURPOSE_ROW, slug: "theme", description: "Colors for the browser", shelf: "theme" },
-        { ...PURPOSE_ROW, slug: "action" },
-      ]),
-    });
-
-    const listed = await listTemplatesWithSource();
-
-    expect(listed.source).toBe("live");
-    expect(listed.purposeSource).toBe("live");
-    expect(listed.total).toBe(3);
-    expect(listed.templates.map((t) => [t.slug, t.shelf])).toEqual([["ask-this-page", "purpose"], ["theme", "theme"], ["action", undefined]]);
-    expect((await listTemplatesWithSource({ query: "ask about the page" })).templates.map((t) => t.slug)).toEqual(["ask-this-page"]);
-  });
-
-  it("refuses a purpose pointer at another commit and lists the bundled purpose snapshot, cut at the pin, with no warning", async () => {
+  it("lists the pinned purpose shelf beside the live Extension.js catalog, marks only its rows, and never fetches a purpose catalog", async () => {
     const { PINNED_COMMIT, PURPOSE_PINNED_COMMIT, listTemplatesWithSource } = await load();
     const seen = serve({
       [POINTER_URL]: pointerAt(PINNED_COMMIT),
       [`https://registry.test/extension-dev/catalog/${PINNED_COMMIT}.json`]: documentAt(PINNED_COMMIT, [ROW]),
-      [PURPOSE_POINTER_URL]: purposePointerAt(OTHER_COMMIT),
-      [`https://registry.test/extension-dev/catalog/purpose/${OTHER_COMMIT}.json`]: purposeDocumentAt(OTHER_COMMIT, [{ ...PURPOSE_ROW, slug: "moved" }]),
     });
 
     const listed = await listTemplatesWithSource();
     const purpose = listed.templates.filter((t) => t.shelf);
+    const first = purposeSnapshot.templates[0]!;
 
-    expect(listed.purposeSource).toBe("bundled-snapshot");
+    expect(listed.source).toBe("live");
     expect(listed.note).toBeUndefined();
     expect(purpose.map((t) => t.slug)).toEqual(purposeSnapshot.templates.map((t) => t.slug));
-    expect(purpose.some((t) => t.slug === "moved")).toBe(false);
-    expect(seen).not.toContain(`https://registry.test/extension-dev/catalog/purpose/${OTHER_COMMIT}.json`);
+    expect(listed.templates.filter((t) => !t.shelf).map((t) => t.slug)).toEqual([ROW.slug]);
+    expect(listed.total).toBe(purposeSnapshot.templates.length + 1);
+    expect((await listTemplatesWithSource({ query: first.description })).templates.map((t) => t.slug)).toContain(first.slug);
+    expect(seen.filter((url) => url.includes("/purpose"))).toEqual([]);
     expect(purposeSnapshot.source).toEqual({ repo: "extensiondev/templates", commit: PURPOSE_PINNED_COMMIT });
   });
 

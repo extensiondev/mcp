@@ -76,7 +76,7 @@ export async function searchTemplates(args: {
   offset?: number;
 }): Promise<string> {
   const read = await listTemplatesWithSource(args);
-  const { source, purposeSource, note } = read;
+  const { source, note } = read;
   const templates =
     args.surface && args.surfaceMatch === "only"
       ? read.templates.filter((t) => t.surfaces.length === 1 && t.surfaces[0] === args.surface)
@@ -103,8 +103,7 @@ export async function searchTemplates(args: {
 
   const offset = Math.min(Math.max(0, Math.floor(Number(args.offset) || 0)), results.length);
   const page: typeof results = [];
-  const sources = { source, ...(purposeSource !== source ? { purposeSource } : {}) };
-  let size = JSON.stringify({ count: results.length, ...scope, offset, ...sources, default: DEFAULT_TEMPLATE, nextOffset: results.length, templates: [] }).length;
+  let size = JSON.stringify({ count: results.length, ...scope, offset, source, default: DEFAULT_TEMPLATE, nextOffset: results.length, templates: [] }).length;
 
   for (const row of results.slice(offset)) {
     const rowSize = JSON.stringify(row).length + 1;
@@ -125,7 +124,7 @@ export async function searchTemplates(args: {
       count: results.length,
       ...scope,
       ...(offset > 0 || cut ? { offset } : {}),
-      ...sources,
+      source,
       default: DEFAULT_TEMPLATE,
       templates: page,
       ...(cut ? { nextOffset } : {}),

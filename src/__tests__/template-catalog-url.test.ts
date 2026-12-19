@@ -22,14 +22,11 @@ const ROWS = [
     },
 ];
 
-const PURPOSE_SOURCE = vi.hoisted(() => ({ now: "live" }));
-
 vi.mock("../lib/templates-cache", () => ({
   listTemplates: async () => ROWS,
   listTemplatesWithSource: async (filters?: { surface?: string; query?: string }) => ({
     templates: filters?.query ? [] : ROWS.filter((row) => !filters?.surface || row.surfaces.includes(filters.surface)),
     source: "live",
-    purposeSource: PURPOSE_SOURCE.now,
     total: ROWS.length,
   }),
 }));
@@ -61,7 +58,7 @@ describe("templateCatalogUrl", () => {
 });
 
 describe("extension_templates_read list emission", () => {
-  it("marks a purpose row with its shelf, counts both shelves, and names the purpose source only when it differs", async () => {
+  it("marks a purpose row with its shelf, and counts both shelves", async () => {
     ROWS.push({ ...ROWS[0]!, slug: "ask-this-page", uiFramework: "", surfaces: ["sidebar"], shelf: "purpose" } as (typeof ROWS)[number]);
 
     try {
@@ -74,13 +71,7 @@ describe("extension_templates_read list emission", () => {
       ]);
 
       expect(same.value).toMatchObject({ source: "live" });
-      expect("purposeSource" in same.value).toBe(false);
-
-      PURPOSE_SOURCE.now = "bundled-snapshot";
-
-      expect(JSON.parse(await searchTemplates({})).value).toMatchObject({ source: "live", purposeSource: "bundled-snapshot" });
     } finally {
-      PURPOSE_SOURCE.now = "live";
       ROWS.splice(1);
     }
   });
