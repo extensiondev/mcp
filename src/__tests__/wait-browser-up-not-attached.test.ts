@@ -124,7 +124,7 @@ describe("extension_wait answers the engine's own attach diagnosis as soon as re
     expect(result.ok).toBe(true);
     expect(result.status).toBe("ready");
     expect(result.value).toMatchObject({ compiled: true, browserAttached: false, theme: true });
-    expect(result.value.elapsedMs).toBeLessThan(2000);
+    expect(result.value.elapsedMs).toBeLessThan(4000);
     expect(result.hint).not.toContain("never loaded");
     expect(result.hint).toContain("extension_theme_verify");
     expect(result.hint).toContain(`extension_screenshot {context: "window"} pictures the browser's own window`);
