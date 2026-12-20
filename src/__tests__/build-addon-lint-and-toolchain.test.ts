@@ -266,6 +266,40 @@ describe("a Firefox build says the missing add-on ID once", () => {
   });
 });
 
+describe("a build says a finding the engine codes and the manifest check repeats once, in the engine's coded line", () => {
+  const ENGINE_LINE =
+    'W_PERMISSION_MISMATCH: manifest.json does not declare the "management" permission, but src/background.js uses chrome.management. Nothing grants it here, so in the packaged build that call fails. Add "management" to permissions in manifest.json.';
+  const namesManagement = (line: string): boolean => line.includes('"management"');
+
+  function managementProject(): string {
+    const dir = project();
+    fs.writeFileSync(
+      path.join(dir, "src", "manifest.json"),
+      JSON.stringify({ manifest_version: 3, name: "Fixture", version: "1.0.0", background: { service_worker: "background.js" } }),
+    );
+
+    fs.writeFileSync(path.join(dir, "src", "background.js"), "chrome.management.getAll().then((all) => console.log(all.length));\n");
+
+    return dir;
+  }
+
+  it("keeps the engine's W_PERMISSION_MISMATCH line and drops the manifest check's line for the same permission", async () => {
+    summaryOverride = { warnings_count: 1, warnings: [ENGINE_LINE] };
+
+    const result = JSON.parse(await build.handler({ projectPath: managementProject(), browser: "chrome" }));
+
+    expect((result.warnings as string[]).filter(namesManagement)).toEqual([ENGINE_LINE]);
+  });
+
+  it("keeps the manifest check's line when the engine does not report that permission", async () => {
+    summaryOverride = { warnings_count: 1, warnings: [ENGINE_LINE.replaceAll("management", "bookmarks")] };
+
+    const result = JSON.parse(await build.handler({ projectPath: managementProject(), browser: "chrome" }));
+
+    expect((result.warnings as string[]).filter(namesManagement)).toEqual([expect.stringMatching(/^Code calls chrome\.management but "management" is not in permissions/)]);
+  });
+});
+
 describe("916: a build answer says each review risk once and stays light", () => {
   function riskyProject(): string {
     const dir = project();
