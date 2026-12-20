@@ -122,7 +122,13 @@ vi.mock("../lib/rdp", async (importOriginal) => {
       };
       const context = {
         WebExtensionPolicy: { getByID: (id: string) => ({ extension: { id } }) },
-        ChromeUtils: { importESModule: () => ({ CustomizableUI, setTimeout: (resolve: () => void) => resolve() }) },
+        ChromeUtils: {
+          importESModule: (url: string) => {
+            if (url === "resource:///modules/CustomizableUI.sys.mjs") throw new Error(`Failed to load ${url}`);
+
+            return { CustomizableUI, setTimeout: (resolve: () => void) => resolve() };
+          },
+        },
       };
 
       return { ok: true, value: await vm.runInNewContext(options.expression, context) };

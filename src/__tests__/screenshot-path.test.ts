@@ -344,7 +344,7 @@ describe("2090: context window pictures the session's own browser window through
     Object.defineProperty(process, "platform", { ...platform, value: "darwin" });
     vi.stubEnv("EXTENSION_HEADLESS", "0");
     vi.stubEnv("EXTENSION_BROWSER_FLAGS", "");
-    Object.assign(fakeOs, { calls: [], granted: true, windows: [POPUP, BROWSER, win(9, 5, "Finder", 0, 0, 3000, 2000)], ps: "4300 4242\n4242 1\n", shot: noisePng(64, 48) });
+    Object.assign(fakeOs, { calls: [], granted: true, windows: [win(1, 3, "Dock", 0, 900, 3000, 100, 20), POPUP, BROWSER, win(9, 5, "Finder", 0, 0, 3000, 2000)], ps: "4300 4242\n4242 1\n", shot: noisePng(64, 48) });
   });
 
   afterEach(() => {
