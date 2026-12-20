@@ -75,6 +75,7 @@ import { otherSafariRegistrations, safariHostAccess } from "../lib/safari-enable
 import { safariRunStep, safariSigningFrame } from "../lib/safari-signing";
 import { teamUnknownToXcodeRefusal } from "../lib/xcode-teams";
 import { isWasmPolicyLine } from "../lib/wasm-policy";
+import { withoutEngineRepeats } from "../lib/engine-repeats";
 import { reviewCoverageNotes, reviewDistReport, reviewRiskPointer, storeMdLine, wasmGrantLine } from "../lib/store-review";
 import { handRunCommand, handRunSentence } from "../lib/store-md-toolchain";
 import { dropTrailing } from "../lib/linear-text";
@@ -1471,7 +1472,7 @@ export async function handler(args: {
         stated?.note,
         ...warnings,
         ...elsewhere,
-        ...preflightWarnings.filter(
+        ...withoutEngineRepeats(preflightWarnings, shownBuildWarnings).filter(
           (line) =>
             !isDroppedRuntimePageWarning(line) &&
             !(declarationByRisk && isValidatorDeclarationLine(line)) &&

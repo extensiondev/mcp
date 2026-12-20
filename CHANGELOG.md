@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ledger 2102. `extension_build` says a finding once when the engine reports it as a coded warning and the manifest check repeats it: an undeclared permission keeps the engine's `W_PERMISSION_MISMATCH` line, which names the file, and drops the manifest check's line for the same permission (`src/lib/engine-repeats.ts`, `src/tools/build.ts`).
+
 ## 12.4.1
 
 ### Changes
