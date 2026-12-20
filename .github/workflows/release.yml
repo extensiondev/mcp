@@ -226,7 +226,7 @@ jobs:
           git config core.sshCommand "ssh -i ~/.ssh/release_push_key -o IdentitiesOnly=yes"
 
       - name: Upgrade npm for staging
-        run: npm install -g npm@latest
+        run: npm install -g npm@12.2.3
 
       # npm trusted publishing refuses this repository's OIDC subject
       # (npm/cli#9969), so the run stages the tarball with a stage-only token
