@@ -15,7 +15,7 @@ import {
 } from "./fixtures/engine-answers";
 import { CDPClient } from "../lib/cdp";
 import { writeModernContract } from "./fixtures/ready-contract";
-import { specialFolderEntrypoints, specialFolderSettings } from "../lib/special-folder-entries";
+import { specialFolderEntrypoints, specialFolderMissingNote, specialFolderSettings } from "../lib/special-folder-entries";
 
 import type * as ExecModule from "../lib/exec";
 
@@ -329,7 +329,7 @@ describe("build reports failure when the artifact is unusable", () => {
       "scripts/standalone.ts -> scripts/standalone.js:true",
     ]);
 
-    expect(result.warnings.join("\n")).toContain("pages/draft.html (expected pages/draft.html)");
+    expect(result.warnings.join("\n")).toContain(": pages/draft.html. ");
   });
 
   it("705: the special-folder entries follow extension.config.js folders, in the build and in extension_analyze", async () => {
@@ -377,6 +377,25 @@ describe("build reports failure when the artifact is unusable", () => {
       "tools/scripts/firefox-only.ts -> scripts/firefox-only.js:false",
     ]);
   }, 30_000);
+
+  it("leaves out a pages/ file the manifest itself names, and names a real miss without repeating its path", () => {
+    const dir = tmpProject();
+    const manifest = { manifest_version: 3, name: "F", version: "1.0.0", action: { default_popup: "pages/popup/popup.html" }, options_ui: { page: "./pages/settings/settings.html" } };
+
+    fs.writeFileSync(path.join(dir, "package.json"), "{}");
+    fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest));
+
+    for (const file of ["pages/popup/popup.html", "pages/settings/settings.html", "pages/stale.html"]) {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), "x");
+    }
+
+    const distDir = path.join(dir, "dist", "chrome");
+    const entries = specialFolderEntrypoints([dir], distDir, specialFolderSettings([dir], "chrome"));
+
+    expect(entries.map((entry) => entry.role)).toEqual(["pages/stale.html"]);
+    expect(specialFolderMissingNote(entries, distDir)).toContain(`not emitted into ${distDir}: pages/stale.html. `);
+  });
 
   it("740: the special-folder entries leave out what the engine leaves out, read from a config that takes exclude from .env", async () => {
     const dir = projectWithManifest(
