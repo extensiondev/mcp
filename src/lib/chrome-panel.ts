@@ -56,10 +56,13 @@ export type ChromeRun = {
   ended: boolean;
   saveError: string;
   submitError: string;
+  writes: { save: number; mark: number };
   files: Map<string, PlanFile>;
 };
 
 const ITEM_ID = /^[a-p]{32}$/;
+
+const WRITE_TRIES = 5;
 
 const PUBLISHER_ID = /^[A-Za-z0-9_-]{1,80}$/;
 
@@ -171,7 +174,7 @@ const fileRef = (run: ChromeRun, file: PlanFile, key: string) => {
 };
 
 export function newRun(args: { slug: string; plan: ChromePlan; expiresAt: string }): ChromeRun {
-  return { slug: args.slug, title: `First Chrome Web Store listing for ${args.slug}`, plan: args.plan, progress: freshProgress(args.plan), expiresAt: args.expiresAt, ended: false, saveError: "", submitError: "", files: new Map() };
+  return { slug: args.slug, title: `First Chrome Web Store listing for ${args.slug}`, plan: args.plan, progress: freshProgress(args.plan), expiresAt: args.expiresAt, ended: false, saveError: "", submitError: "", writes: { save: 0, mark: 0 }, files: new Map() };
 }
 
 export function panelSession(run: ChromeRun): Record<string, unknown> {
@@ -216,8 +219,11 @@ export type PanelContext = { tabUrl: string; save?: ItemSave; mark?: SubmittedMa
  * this run made, and only when the dashboard tab really shows that item.
  * The submitted mark (ledger 1886) carries nothing from the page: it is
  * written once, for the project this run was opened for, after the fill
- * finished, while the tab shows the run's own item, with that item held by
- * the project, and never for an item Chrome already serves.
+ * finished, while the tab shows the run's own item, and never for an item
+ * Chrome already serves. That the project holds the item is read from what
+ * the MCP knows (the sheet named it, or its own save went through), never
+ * from a flag the page sets. Each of the two writes is tried five times a
+ * run at most, so no page script turns the queue into a stream of calls.
  * Nothing here presses, types into, attaches to or navigates the page.
  */
 export async function answerPanel(run: ChromeRun, message: unknown, context: PanelContext): Promise<unknown> {
@@ -255,6 +261,10 @@ export async function answerPanel(run: ChromeRun, message: unknown, context: Pan
       if (progress.itemSaved) return { ok: true, connectedAs: "" };
       if (!context.save) return { ok: false, message: "No platform save is wired for this run." };
 
+      if (run.writes.save >= WRITE_TRIES) return { ok: false, message: run.saveError };
+
+      run.writes.save += 1;
+
       const saved = await context.save({ itemId: progress.itemId, publisherId: progress.publisherId }).catch((err: unknown) => ({ ok: false as const, message: err instanceof Error ? err.message : String(err) }));
 
       if (saved.ok) run.progress = { ...run.progress, itemSaved: true };
@@ -271,8 +281,12 @@ export async function answerPanel(run: ChromeRun, message: unknown, context: Pan
       if (progress.submitted) return { ok: true, connectedAs: "" };
       if (run.plan.live || !progress.finished || !progress.itemId) return { ok: false, message: "This run has no finished first listing, so nothing was marked submitted." };
       if (!shown || shown[2]!.toLowerCase() !== progress.itemId || shown[1] !== progress.publisherId) return { ok: false, message: "The dashboard tab does not show this run's item, so nothing was marked submitted." };
-      if (progress.created && !progress.itemSaved) return { ok: false, message: `The project does not hold item ${progress.itemId} yet, so nothing was marked submitted.` };
+      if (!progress.itemSaved && run.plan.item?.itemId !== progress.itemId) return { ok: false, message: `The project does not hold item ${progress.itemId} yet, so nothing was marked submitted.` };
       if (!context.mark) return { ok: false, message: "No platform save is wired for this run." };
+
+      if (run.writes.mark >= WRITE_TRIES) return { ok: false, message: run.submitError };
+
+      run.writes.mark += 1;
 
       const marked = await context.mark().catch((err: unknown) => ({ ok: false as const, message: err instanceof Error ? err.message : String(err) }));
 
