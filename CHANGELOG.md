@@ -8,6 +8,7 @@
 - The guided store setup never downloads a browser by itself. When it finds none it can use, the answer asks for the install (`extension_browsers_install` where the server lists it, `npx extension@latest install <browser>` where it does not) and opens nothing.
 - Ledger 2109. `extension_release_read` with `refresh` and `waitSeconds` keeps what the platform said about each store it was asked to read, or why it did not read it, in `value.refresh`; later reads of the same wait dropped it.
 - Ledger 2108. `extension_screenshot` above 1x on Chromium warns when a frame from another site was drawn at the browser's own pixel ratio and enlarged, and names the site; the browser offers no per-capture way to draw it sharp.
+- Ledger 1886. The guided Chrome window reports a finished first submission: once the dashboard shows this run's item as "Pending review", the panel tells the MCP, which marks the first submission done on the project that holds the item, through the same owner setting `configure-store` writes. `extension_submit {action: "first-submission", store: "chrome"}` answers `progress.submitted`, and a mark the platform refused names the call to make. The panel still presses no Submit for review.
 
 ## 12.4.2
 

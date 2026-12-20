@@ -227,6 +227,72 @@ describe("the tools panel the MCP places on the Chrome dashboard (1277)", () => 
     expect(submitRow(run)).toMatch(/^Submit for review: this item was made in the dashboard/);
   });
 
+  it("1886: marks the first submission once, only for this run's finished item the project holds, and never for an item Chrome serves", async () => {
+    const run = newRun({ slug: "ws/p", plan: await planned(), expiresAt: "2026-11-27T20:00:00.000Z" });
+    const here = `${DASHBOARD_HOME}/pub-1/${ITEM}/edit/status`;
+    let answer: { ok: true } | { ok: false; message: string } = { ok: false, message: "approval needed" };
+    let marks = 0;
+
+    const mark = async () => {
+      marks += 1;
+
+      return answer;
+    };
+
+    const ask = (tabUrl = here, on = run) => answerPanel(on, { type: "tools:submitted", itemId: "p".repeat(32), project: "other/project" }, { tabUrl, mark });
+
+    run.progress = mergeProgress(run.progress, { newPressed: true });
+    run.progress = mergeProgress(run.progress, { itemId: ITEM, publisherId: "pub-1", created: true, submitted: true, itemSaved: true });
+    expect(run.progress).toMatchObject({ submitted: false, itemSaved: false });
+    expect(await ask()).toMatchObject({ ok: false, message: expect.stringContaining("no finished first listing") });
+
+    run.progress = mergeProgress(run.progress, { finished: true });
+    expect(await ask()).toMatchObject({ ok: false, message: expect.stringContaining("does not hold item") });
+
+    run.progress = { ...run.progress, itemSaved: true };
+    expect(await ask(here.replace(ITEM, "p".repeat(32)))).toMatchObject({ ok: false });
+    expect(await ask(here.replace("pub-1", "pub-2"))).toMatchObject({ ok: false });
+    expect(await ask(here, { ...run, plan: { ...run.plan, live: true } })).toMatchObject({ ok: false });
+    expect(marks).toBe(0);
+
+    expect(await ask()).toEqual({ ok: false, message: "approval needed" });
+    expect(run).toMatchObject({ submitError: "approval needed", progress: { submitted: false } });
+
+    answer = { ok: true };
+    expect(await ask()).toEqual({ ok: true, connectedAs: "" });
+    expect(await ask()).toEqual({ ok: true, connectedAs: "" });
+    expect(marks).toBe(2);
+    expect(run).toMatchObject({ submitError: "", progress: { submitted: true } });
+  });
+
+  it("1886: trusts no page flag for the item the project holds, and stops each platform write after five refused tries", async () => {
+    const run = newRun({ slug: "ws/p", plan: await planned(), expiresAt: "2026-11-27T20:00:00.000Z" });
+    const context = { tabUrl: `${DASHBOARD_HOME}/pub-1/${ITEM}/edit` };
+    let writes = 0;
+
+    const refuse = async () => {
+      writes += 1;
+
+      return { ok: false as const, message: "refused" };
+    };
+
+    run.progress = mergeProgress(run.progress, { newPressed: true });
+    run.progress = mergeProgress(run.progress, { itemId: ITEM, publisherId: "pub-1", finished: true });
+    expect(run.progress.created).toBe(false);
+    expect(await answerPanel(run, { type: "tools:submitted" }, { ...context, mark: refuse })).toMatchObject({ ok: false, message: expect.stringContaining("does not hold item") });
+    expect(writes).toBe(0);
+
+    run.progress = mergeProgress(run.progress, { created: true });
+    for (let at = 0; at < 20; at += 1) await answerPanel(run, { type: "tools:product" }, { ...context, save: refuse });
+    expect(writes).toBe(5);
+
+    const held = newRun({ slug: "ws/p", plan: { ...run.plan, item: { publisherId: "pub-1", itemId: ITEM } }, expiresAt: run.expiresAt });
+
+    held.progress = mergeProgress(held.progress, { finished: true });
+    for (let at = 0; at < 20; at += 1) expect(await answerPanel(held, { type: "tools:submitted" }, { ...context, mark: refuse })).toEqual({ ok: false, message: "refused" });
+    expect(writes).toBe(10);
+  });
+
   it("ends the panel when the person ends the session, and reads the panel only from a bundle whose files hash to its record", async () => {
     const run = newRun({ slug: "ws/p", plan: await planned(), expiresAt: "2026-11-27T20:00:00.000Z" });
     const tab = dashboardTab();
