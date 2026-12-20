@@ -178,7 +178,7 @@ export function captureSessionWindow(input: WindowCaptureInput): string {
 
   const above = listed.windows.slice(0, listed.windows.indexOf(main)).filter((w) => w.alpha > 0);
   const rect = above.filter((w) => family.has(w.pid) && meets(w.bounds, main.bounds)).reduce((r, w) => union(r, w.bounds), main.bounds);
-  const covering = [...new Set(above.filter((w) => !family.has(w.pid) && meets(w.bounds, rect)).map((w) => w.owner || `pid ${w.pid}`))];
+  const covering = [...new Set(above.filter((w) => !family.has(w.pid) && w.layer === 0 && meets(w.bounds, rect)).map((w) => w.owner || `pid ${w.pid}`))];
 
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-window-"));
   const file = path.join(temp, "window.png");
@@ -209,7 +209,7 @@ function answered(input: WindowCaptureInput, png: Buffer, size: { width: number;
 
   const inline = attachAnswerImage(png);
   const covered = covering.length
-    ? `${covering.join(", ")} covers part of the browser window, so this is the browser window alone (window ${main.id}), without a popup or bubble open over it; bring it forward with extension_open {url, foreground: true} and call again to include them.`
+    ? `${covering.join(", ")} covers part of the browser window, so this pictures the browser's own window (window ${main.id}) and leaves out what ${covering.length > 1 ? "they put" : "it puts"} over it; bring the browser forward with extension_open {url, foreground: true} and call again for the region as the person sees it.`
     : null;
 
   return envelope({

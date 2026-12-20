@@ -27,6 +27,7 @@ const GECKO_VIA = "CustomizableUI.addWidgetToArea(<widget>, AREA_NAVBAR) in Fire
 const OUTCOME_REASONS: Record<string, string> = {
   "no-extension": "the browser has no running add-on by that id",
   "no-widget": "the browser made no toolbar button for this add-on within 2s",
+  "no-customizable-ui": "this Firefox has no CustomizableUI module at either path the pin knows",
   "not-moved": "the browser left the button where it was",
   "no-pin": "the browser lists no pinned state for this extension, so it has no toolbar action",
   unchanged: "the browser still lists the button as unpinned after the change",
@@ -52,7 +53,14 @@ export function geckoPinExpression(identity: GeckoAddonIdentity): string {
   const extension = policy && policy.extension;
   if (!extension) return { outcome: "no-extension" };
   const { setTimeout } = ChromeUtils.importESModule("resource://gre/modules/Timer.sys.mjs");
-  const { CustomizableUI } = ChromeUtils.importESModule("resource:///modules/CustomizableUI.sys.mjs");
+  let CustomizableUI;
+  for (const url of ["moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs", "resource:///modules/CustomizableUI.sys.mjs"]) {
+    try {
+      ({ CustomizableUI } = ChromeUtils.importESModule(url));
+      break;
+    } catch {}
+  }
+  if (!CustomizableUI) return { outcome: "no-customizable-ui" };
   const widget = extension.id.toLowerCase().replace(/[^a-z0-9_-]/g, "_") + "-browser-action";
   let placement = CustomizableUI.getPlacementOfWidget(widget);
   for (let waited = 0; !placement && waited < 2000; waited += 100) {

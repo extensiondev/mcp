@@ -4,6 +4,8 @@
 
 ### Changes
 
+- Ledger 2094. The toolbar pin works on Firefox 162 and later, which moved `CustomizableUI` to `moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs`; older builds still load it from `resource:///modules/`.
+- Ledger 2090. `extension_screenshot {context: "window"}` no longer treats the Dock or menu bar as an app covering the window, so the region with the popup is captured; the fallback warning no longer claims the popup is missing.
 - Ledger 2093. `extension_project_create` sends `ref` with a repository at the start, and for a public repository the App does not cover it names the read-only copy at one commit the platform binds instead, with no GitHub account needed to approve it, and answers that copy in `value.source` once created (`src/lib/device-flow.ts`, `src/tools/project-create.ts`).
 - Ledger 2092 and 2093. `extension_project_create` from a GitHub repository says before the approval that a member with GitHub connected approves it and that the extension.dev GitHub App must cover the repository, and a refusal for a repository the App does not cover names the routes that work for one you do not own: a fork, or the folder as `projectPath`.
 - `extension_project_create` says where a member runs the first build: the console build page's "Open extension.dev page" runs it in the browser with no share and no approval, and `extension_preview_web` is the public link.
