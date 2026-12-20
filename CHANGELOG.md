@@ -4,6 +4,7 @@
 
 ### Changes
 
+- The engine is Extension.js 4.5.1.
 - `extension_create` points the new project's `.mcp.json` at the Extension.js docs server on `extension.js.org`, where the template names the hosting provider's address.
 - Ledger 2113. `extension_build`, `extension_dev`, `extension_start`, `extension_stop`, `extension_analyze`, `extension_manifest_validate`, `extension_templates_read` and `extension_docs_search` answer inside the untrusted-data fence, like the page and platform tools: a compiler error, a manifest field or a document can carry words someone else wrote.
 - The Grok Build recipe names the one-command plugin install, and what to run when an earlier switched-off `extension-dev` server hides its tools.

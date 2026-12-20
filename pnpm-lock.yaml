@@ -21,11 +21,11 @@ importers:
         specifier: ^7.1.2
         version: 7.1.2
       extension-create:
-        specifier: 4.5.0
-        version: 4.5.0
+        specifier: 4.5.1
+        version: 4.5.1
       extension-install:
-        specifier: 4.5.0
-        version: 4.5.0
+        specifier: 4.5.1
+        version: 4.5.1
       ws:
         specifier: ^8.23.1
         version: 8.23.1
@@ -55,8 +55,8 @@ importers:
         specifier: ^3.0.0
         version: 3.0.0(@typescript-eslint/eslint-plugin@8.67.0(@typescript-eslint/parser@8.67.0(eslint@10.9.0(jiti@2.6.1))(typescript@6.0.2))(eslint@10.9.0(jiti@2.6.1))(typescript@6.0.2))(@typescript-eslint/utils@8.71.1(eslint@10.9.0(jiti@2.6.1))(typescript@6.0.2))(eslint@10.9.0(jiti@2.6.1))(typescript@6.0.2)(vitest@4.1.11(@types/node@25.6.0)(vite@8.1.5(@types/node@25.6.0)(jiti@2.6.1)(less@4.9.1)(terser@5.51.2)))
       extension-develop:
-        specifier: 4.5.0
-        version: 4.5.0(@swc/helpers@0.5.21)(typescript@6.0.2)(webpack@5.108.4(postcss@8.5.23))
+        specifier: 4.5.1
+        version: 4.5.1(@swc/helpers@0.5.21)(typescript@6.0.2)(webpack@5.108.4(postcss@8.5.23))
       globals:
         specifier: ^17.7.0
         version: 17.11.0
@@ -409,12 +409,6 @@ packages:
   '@napi-rs/wasm-runtime@1.0.7':
     resolution: {integrity: sha512-SeDnOO0Tk7Okiq6DbXmmBODgOAb9dp9gjlphokTUxmt8U3liIP1ZsozBahH69j/RJv+Rfs6IwUKHTgQYJ/HBAw==}
 
-  '@napi-rs/wasm-runtime@1.1.6':
-    resolution: {integrity: sha512-ZLv/JdUfkvOy9eCnnBaGfiO+XimbjebAeO+MRQqD/B+FR1tnRN0tpKSJHRbE8sFfS6aqsXZ67TQjfwfsxULVbg==}
-    peerDependencies:
-      '@emnapi/core': ^1.7.1
-      '@emnapi/runtime': ^1.7.1
-
   '@napi-rs/wasm-runtime@1.2.7':
     resolution: {integrity: sha512-zJccwplOAbgfZju95IUHazLnx9RAPtPN2YGJXI6UbrgeaR9QfPjGrQL6ERkSAtnVCA4Q+83ApGyaX5zdpCaKkQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=23.5.0}
@@ -740,9 +734,6 @@ packages:
 
   '@tybys/wasm-util@0.10.1':
     resolution: {integrity: sha512-9tTaPJLSiejZKx+Bmog4uSubteqTvFrVrURwkmHixBo0G4seD0zUxp98E1DzUBJxLQ3NPwXrGKDiVjwx/DpPsg==}
-
-  '@tybys/wasm-util@0.10.3':
-    resolution: {integrity: sha512-F3fo1MYrRJYL3zER0OUOmkutjr1Vp23m7OsSgp7nq4SP6OqX6C/56XFIPAl5bt3zaBRjmW7SGz3u/6LwFpYcOg==}
 
   '@tybys/wasm-util@0.10.4':
     resolution: {integrity: sha512-W3c4gRigFS0T/Ma4qIYF3GDAc5AQdHb1yL5znJT1Zv1YaD9Kitx656wBjvr19qbiosmZT8lWDM5BEMynUqX65A==}
@@ -1676,12 +1667,12 @@ packages:
     resolution: {integrity: sha512-knvyeauYhqjOYvQ66MznSMs83wmHrCycNEN6Ao+2AeYEfxUIkuiVxdEa1qlGEPK+We3n0THiDciYSsCcgW/DoA==}
     engines: {node: '>=12.0.0'}
 
-  extension-create@4.5.0:
-    resolution: {integrity: sha512-+ih3P9VhzXCvjiG9NoZGo+zqcYmYviddjVKBZHEb4xv0+2Qg56XOB14APhgNXoSGlGnpayiIycujC8NnktXYpw==}
+  extension-create@4.5.1:
+    resolution: {integrity: sha512-KeJkMvfKL8pK0YPp6yLqOEwdW0kYsFiv+KWvW1n9HM9T3nW1qIa8m8nBiQ4zdBc1bFOEaq+SBN6E2qHnM1pdVw==}
     engines: {node: '>=22.12'}
 
-  extension-develop@4.5.0:
-    resolution: {integrity: sha512-SQH+y2icG6AJl1LJd+6l5hCbr3mfBaE/lkYbK+5OKuvMXWGsJ8oNZD4LLjQ1LY4XLCDTNuvRcnsJTv+rxDURzA==}
+  extension-develop@4.5.1:
+    resolution: {integrity: sha512-71QgQ2z1A54by83o4albjMctISLZDPEGFuch7KWVReSLWBTF7NM7MflxyZ83qSMynTnYNFu9YYTgpG31iHW02Q==}
     engines: {node: '>=22.12'}
 
   extension-from-store@0.2.5:
@@ -1689,8 +1680,8 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
-  extension-install@4.5.0:
-    resolution: {integrity: sha512-VyCUMrjadA2gVtpPobqpq3zrGebAkZps7MVbiaybF0CJF8ll0N558Nq4co5tMlLRb9UMCJbwISjjN4gPFAz77A==}
+  extension-install@4.5.1:
+    resolution: {integrity: sha512-Tm7gtmj9XWlprYJf9abd9loKwnj6CWMg/+aigmsZcE3eI+skWGHd4BLG1jgISzPYKQDSXkzTb7qYy/ASRiEpEg==}
     engines: {node: '>=22.12'}
 
   fast-deep-equal@3.1.3:
@@ -3344,11 +3335,11 @@ snapshots:
       '@tybys/wasm-util': 0.10.1
     optional: true
 
-  '@napi-rs/wasm-runtime@1.1.6(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)':
+  '@napi-rs/wasm-runtime@1.2.7(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)':
     dependencies:
       '@emnapi/core': 1.10.0
       '@emnapi/runtime': 1.10.0
-      '@tybys/wasm-util': 0.10.3
+      '@tybys/wasm-util': 0.10.4
     optional: true
 
   '@napi-rs/wasm-runtime@1.2.7(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.1)':
@@ -3611,11 +3602,6 @@ snapshots:
       tslib: 2.8.1
     optional: true
 
-  '@tybys/wasm-util@0.10.3':
-    dependencies:
-      tslib: 2.8.1
-    optional: true
-
   '@tybys/wasm-util@0.10.4':
     dependencies:
       tslib: 2.8.1
@@ -3851,7 +3837,7 @@ snapshots:
     dependencies:
       '@emnapi/core': 1.10.0
       '@emnapi/runtime': 1.10.0
-      '@napi-rs/wasm-runtime': 1.1.6(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)
+      '@napi-rs/wasm-runtime': 1.2.7(@emnapi/core@1.10.0)(@emnapi/runtime@1.10.0)
     optional: true
 
   '@unrs/resolver-binding-win32-arm64-msvc@1.12.2':
@@ -4750,7 +4736,7 @@ snapshots:
 
   expect-type@1.3.0: {}
 
-  extension-create@4.5.0:
+  extension-create@4.5.1:
     dependencies:
       cross-spawn: 7.1.2
       fflate: 0.8.3
@@ -4758,7 +4744,7 @@ snapshots:
       pintor: 0.3.0
       prefers-yarn: 2.0.1
 
-  extension-develop@4.5.0(@swc/helpers@0.5.21)(typescript@6.0.2)(webpack@5.108.4(postcss@8.5.23)):
+  extension-develop@4.5.1(@swc/helpers@0.5.21)(typescript@6.0.2)(webpack@5.108.4(postcss@8.5.23)):
     dependencies:
       '@babel/core': 7.29.7
       '@rspack/core': 2.3.3(@swc/helpers@0.5.21)
@@ -4807,7 +4793,7 @@ snapshots:
     dependencies:
       fflate: 0.8.3
 
-  extension-install@4.5.0:
+  extension-install@4.5.1:
     dependencies:
       cross-spawn: 7.1.2
       pintor: 0.3.0
