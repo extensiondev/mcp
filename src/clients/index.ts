@@ -116,7 +116,7 @@ const DEVIN_CLI_NOTE =
   "The devin mcp add line is the Devin CLI's. It saves the server for the current folder alone, in .devin/mcp_config.local.json; add -s user to save it for every project, in ~/.config/devin/mcp_config.json.";
 const CURSOR_APP_NOTE =
   "The install link and the .cursor/mcp.json block are for the older Cursor app. Grok Build reads that file as a Cursor compatibility source only: grok mcp list leaves it out, and a copy inside a project does not start until Grok Build is told to trust the folder.";
-const GROK_LOCAL_NOTE = `The grok mcp add line is Grok Build's own. It saves the server for every project in ~/.grok/config.toml, where grok mcp list shows it and no folder trust applies; add --scope project to save it in ./.grok/config.toml, which starts only in a folder Grok Build trusts. ${CURSOR_APP_NOTE}`;
+const GROK_LOCAL_NOTE = `The grok mcp add line is Grok Build's own. It saves the server for every project in ~/.grok/config.toml, where grok mcp list shows it and no folder trust applies; add --scope project to save it in ./.grok/config.toml, which starts only in a folder Grok Build trusts. To get the skill too, install the plugin instead: grok plugin install 'extensiondev/skill#plugin' --trust. If its tools are missing, an earlier extension-dev server is switched off in that file; grok mcp doctor says so, and grok mcp enable extension-dev turns it back on. ${CURSOR_APP_NOTE}`;
 const GROK_HOSTED_NOTE = `The grok mcp add line is Grok Build's own and saves the server in ~/.grok/config.toml. Sign in to extension.dev from inside a Grok Build session; until then grok mcp doctor reports Auth required. ${CURSOR_APP_NOTE}`;
 
 /* @invariant

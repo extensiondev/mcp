@@ -4,6 +4,7 @@
 
 ### Changes
 
+- The Grok Build recipe names the one-command plugin install, and what to run when an earlier switched-off `extension-dev` server hides its tools.
 - The guided store setup never downloads a browser by itself. When it finds none it can use, the answer asks for the install (`extension_browsers_install` where the server lists it, `npx extension@latest install <browser>` where it does not) and opens nothing.
 - Ledger 2109. `extension_release_read` with `refresh` and `waitSeconds` keeps what the platform said about each store it was asked to read, or why it did not read it, in `value.refresh`; later reads of the same wait dropped it.
 - Ledger 2108. `extension_screenshot` above 1x on Chromium warns when a frame from another site was drawn at the browser's own pixel ratio and enlarged, and names the site; the browser offers no per-capture way to draw it sharp.
