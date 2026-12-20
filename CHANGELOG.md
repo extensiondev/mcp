@@ -4,6 +4,7 @@
 
 ### Changes
 
+- Ledger 2109. `extension_release_read` with `refresh` and `waitSeconds` keeps what the platform said about each store it was asked to read, or why it did not read it, in `value.refresh`; later reads of the same wait dropped it.
 - Ledger 2108. `extension_screenshot` above 1x on Chromium warns when a frame from another site was drawn at the browser's own pixel ratio and enlarged, and names the site; the browser offers no per-capture way to draw it sharp.
 
 ## 12.4.2

@@ -172,6 +172,22 @@ describe("extension_release_read waitSeconds waits for the store's verdict in on
     expect(lane).toHaveLength(21);
   });
 
+  it("2109: keeps the newest sentence about the stores it was asked to refresh when a later read carries none", async () => {
+    const said = (message: string) => ({ ...AWAITING, value: { ...AWAITING.value, refresh: [{ store: "firefox", message }] } });
+
+    stubLane([said("Firefox was not read: no API key."), AWAITING, AWAITING, AWAITING, said("Firefox was read now and answers UNREVIEWED."), AWAITING, SIGNED]);
+
+    const out = await ask({ ...ASK, refresh: ["firefox"] });
+
+    expect(lane.map((args) => args.refresh)).toEqual([["firefox"], undefined, undefined, undefined, ["firefox"], undefined, undefined]);
+    expect(out.value.storeWait.changed).toBe(true);
+    expect(out.value.refresh).toEqual([{ store: "firefox", message: "Firefox was read now and answers UNREVIEWED." }]);
+
+    stubLane([said("Firefox was not read: no API key."), AWAITING]);
+
+    expect((await ask({ ...ASK, refresh: ["firefox"], waitSeconds: 60 })).value.refresh).toEqual([{ store: "firefox", message: "Firefox was not read: no API key." }]);
+  });
+
   it("backs off for the seconds a rate-limited read names and keeps waiting instead of failing the call", async () => {
     stubLane([AWAITING, RATE_LIMITED, AWAITING, SIGNED]);
 

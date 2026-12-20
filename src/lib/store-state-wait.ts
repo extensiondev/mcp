@@ -115,6 +115,13 @@ function retryAfterMs(frame: Envelope | null): number | null {
   return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;
 }
 
+function keepsRefresh(frame: Envelope, before: Envelope): Envelope {
+  const value = row(frame.value) ?? {};
+  const said = row(before.value)?.refresh;
+
+  return value.refresh !== undefined || said === undefined ? frame : { ...frame, value: { ...value, refresh: said } };
+}
+
 function withStoreWait(frame: Envelope, wait: Args, said: string, warning?: string): string {
   const value = row(frame.value) ?? {};
 
@@ -142,7 +149,9 @@ function withStoreWait(frame: Envelope, wait: Args, said: string, warning?: stri
  * other missed reads are counted and named at the bound, and a refused
  * login ends the wait with the last read. A refresh named with the wait is
  * sent again no more than once per two minutes, the platform's own refresh
- * window. On 2026-12-08 Firefox unlisted signing took 12 reads over 9
+ * window, and value.refresh, what the platform said about each store it was
+ * asked to read, stays on the answer when a later read carries none (ledger
+ * 2109). On 2026-12-08 Firefox unlisted signing took 12 reads over 9
  * minutes because waitSeconds covered only the refresh (ledger 1738).
  */
 export async function answerOnceStoresMove(args: Args, call: (args: Args) => Promise<string>): Promise<string> {
@@ -228,11 +237,11 @@ export async function answerOnceStoresMove(args: Args, call: (args: Args) => Pro
       continue;
     }
 
-    last = frame;
+    last = keepsRefresh(frame, last);
 
     if (stateKey(now) !== startKey) {
       return withStoreWait(
-        frame,
+        last,
         { waitedSeconds: waited(), changed: true, waitingOn },
         `This call waited ${ruleDuration(waited() * 1000, { sentence: true })} for the store's review or signing state to change, and it changed: ${spoken(now)}.`,
       );
