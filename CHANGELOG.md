@@ -6,6 +6,7 @@
 
 - A Firefox manifest check no longer calls `declarative_net_request` Chromium-only or says to move it under `chromium:`; Firefox has read static rule sets since version 113 (2103).
 - `extension_build` says a finding once when the engine reports it as a coded warning and the manifest check repeats it: an undeclared permission keeps the engine's `W_PERMISSION_MISMATCH` line, which names the file, and drops the manifest check's line for the same permission (`src/lib/engine-repeats.ts`, `src/tools/build.ts`). (2102)
+- The build's special-folder note no longer calls a `pages/` file the manifest itself names (a popup or options page the build ships under its own folder) "not emitted", and a real miss names its path once instead of repeating it as "expected" (2105).
 - Ledger 2104. `extension_element_read` (text and wait) works on Firefox: it reads the tab the context, url or targetId names over the debugger protocol and answers the same text and element summary (rect, id, role, value) as Chromium, and `extension_dom_snapshot {include: ["elements"]}` on Firefox answers the element list instead of null. An `extension_element_act` refusal on Firefox names `extension_element_read` and `extension_eval` (`src/tools/element-gecko.ts`, `src/tools/element.ts`, `src/tools/dom-snapshot.ts`).
 
 ## 12.4.1

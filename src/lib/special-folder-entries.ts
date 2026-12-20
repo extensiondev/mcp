@@ -10,6 +10,8 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+import { resolveProjectManifest } from "./project-manifest-resolver";
+
 export interface SpecialFolderEntry {
   role: string;
   path: string;
@@ -382,6 +384,32 @@ function packageToolingScripts(root: string, scripts: Array<{ file: string; key:
  * the extension names (finalizeSpecialFoldersData, ledger 740). A .dev. file
  * stays listed when the dist holds it, since that dist came from a dev run.
  */
+function manifestClaims(root: string): Set<string> {
+  const resolved = resolveProjectManifest(root);
+  const claims = new Set<string>();
+  if (!resolved.ok) return claims;
+
+  let manifest: unknown;
+
+  try {
+    manifest = JSON.parse(fs.readFileSync(resolved.manifestPath, "utf8"));
+  } catch {
+    return claims;
+  }
+
+  const base = path.dirname(resolved.manifestPath);
+
+  const walk = (value: unknown): void => {
+    if (typeof value === "string") claims.add(path.resolve(base, value));
+    else if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === "object") Object.values(value).forEach(walk);
+  };
+
+  walk(manifest);
+
+  return claims;
+}
+
 export function specialFolderEntrypoints(projectRoots: string[], distDir: string, settings: SpecialFolderSettings = {}): SpecialFolderEntry[] {
   const roots = [...new Set(projectRoots.map((root) => path.resolve(root)))];
   const excluded = new Set(roots.flatMap((root) => (settings.exclude ?? []).map((entry) => path.resolve(root, entry))));
@@ -389,6 +417,7 @@ export function specialFolderEntrypoints(projectRoots: string[], distDir: string
   const out: SpecialFolderEntry[] = [];
 
   for (const root of roots) {
+    const claimed = manifestClaims(root);
     const publicDir = typeof settings.public === "string" && settings.public.trim() ? path.resolve(root, settings.public) : path.join(root, "public");
 
     for (const folder of SPECIAL_FOLDERS) {
@@ -404,7 +433,7 @@ export function specialFolderEntrypoints(projectRoots: string[], distDir: string
       const tooling = folder.name === "scripts" ? packageToolingScripts(root, scripts) : new Set<string>();
 
       for (const { file, emitted } of scripts) {
-        if (tooling.has(file) || insideDir(publicDir, file) || excluded.has(path.resolve(file))) continue;
+        if (tooling.has(file) || insideDir(publicDir, file) || excluded.has(path.resolve(file)) || claimed.has(path.resolve(file))) continue;
 
         const role = path.relative(root, file).split(path.sep).join("/");
         if (seen.has(role)) continue;
@@ -425,7 +454,7 @@ export function specialFolderMissingNote(entries: SpecialFolderEntry[], distDir:
   const missing = entries.filter((entry) => !entry.present);
   if (!missing.length) return null;
 
-  const named = missing.map((entry) => `${entry.role} (expected ${entry.path})`).join(", ");
+  const named = missing.map((entry) => (entry.role === entry.path ? entry.role : `${entry.role} (expected ${entry.path})`)).join(", ");
 
   return `${missing.length === 1 ? "One special-folder file was" : `${missing.length} special-folder files were`} not emitted into ${distDir}: ${named}. Extension.js compiles every .html under pages/ and every script under scripts/, at the project root or where extension.config.js folders puts them, unless the config excludes the file, so either that exclusion is intended or the page is not shipping.`;
 }
