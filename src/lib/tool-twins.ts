@@ -238,7 +238,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "local",
     title: "Read an element",
     annotations: reads(true),
-    description: `Read one element's text by CSS selector, or wait until it is visible, in a surface or page. Answers the text or the wait's outcome; extension_element_act clicks, fills and types. Chromium only. ${LIVE_SESSION_CLAUSE}`,
+    description: `Read one element's text by CSS selector, or wait until it is visible, in a surface or page. Answers the text or the wait's outcome; extension_element_act clicks, fills and types. Chromium, Firefox. ${LIVE_SESSION_CLAUSE}`,
     params: { action: { description: "text: the element's text; wait: until it is visible." }, selector: { description: "CSS selector of exactly one element." } },
   },
   {

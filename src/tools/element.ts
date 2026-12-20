@@ -10,7 +10,7 @@ import { LIVE_SESSION_CLAUSE } from "../lib/live-session-words";
 import { SESSION_BROWSER, SESSION_PROJECT_PATH } from "../lib/common-schema";
 import { isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
 import { CDP_PORT_MISSING_HINT, resolveCdpPort } from "../lib/cdp-port";
-import { actOnElement, ELEMENT_ACTIONS, WAIT_DEFAULT_MS, WAIT_MAX_MS, waitBudget, type ClipboardSign, type ElementAction, type ElementOutcome, type Point } from "../lib/element-act";
+import { actOnElement, ELEMENT_ACTIONS, isReadAction, WAIT_DEFAULT_MS, WAIT_MAX_MS, waitBudget, type ClipboardSign, type ElementAction, type ElementOutcome, type Point } from "../lib/element-act";
 import { HIDDEN_PAGE_WARNING, hiddenScrollHint, hiddenScrollMessage, inputRequestRefusal, isInputAction, MODIFIERS, MOUSE_BUTTONS, UNACKED_INPUT_HINT, type InputOutcome } from "../lib/element-input";
 import { mintHandle, readHandle, type ElementHandle } from "../lib/element-handle";
 import { envelope, type EnvelopeInit } from "../lib/envelope";
@@ -20,12 +20,13 @@ import { noSessionEnvelope } from "../lib/production-receipt";
 import { ambiguousSessionRefusal, resolveSessionBrowser } from "../lib/session-browser";
 import { TARGET_ID_PROPERTY } from "../lib/target-pick";
 import { ruleDuration } from "../lib/time-rule";
+import { readElementOnGecko, unsupportedBrowser } from "./element-gecko";
 import { pickTargetFor, type Picked } from "./element-target";
 
 export const schema = {
   name: "extension_element",
   description:
-    `Click, fill, read or wait for one element by CSS selector, or send trusted mouse and key input to a surface or page. Answers the element's state after the act, with no caller code and no allowEval; extension_eval runs arbitrary code, extension_dom_snapshot and extension_inspect only read, extension_logs_read answers console errors. Chromium only. ${LIVE_SESSION_CLAUSE}`,
+    `Click, fill, read or wait for one element by CSS selector, or send trusted mouse and key input to a surface or page. Answers the element's state after, with no code or allowEval; extension_eval runs code, extension_dom_snapshot and extension_inspect only read, extension_logs_read answers console errors. Chromium; text and wait also on Firefox. ${LIVE_SESSION_CLAUSE}`,
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -88,18 +89,6 @@ export interface ElementArgs {
 }
 
 const refuse = (init: Omit<Extract<EnvelopeInit, { ok: false }>, "ok" | "command">): string => envelope({ ok: false, command: schema.name, ...init });
-
-function unsupportedBrowser(browser: string, action: string): string {
-  return refuse({
-    status: "unsupported-browser",
-    error: {
-      code: "E_UNSUPPORTED_BROWSER",
-      name: "Unsupported",
-      message: `extension_element_act and extension_element_read work over the browser's debug port (CDP), which ${browser} does not expose, and the dev session's control channel carries no element verb, so nothing was done.`,
-    },
-    hint: `Run the session in a Chromium browser (extension_dev with browser: "chrome") for these verbs, or on this browser start it with allowEval: true and use extension_eval with a document.querySelector expression; extension_dom_snapshot still reads the page here.${isGeckoFamily(browser) && action === "click" ? " An eval click carries no user activation, so a handler that needs one (permissions.request and the like) is refused." : ""}`,
-  });
-}
 
 const NEXT_READ = "Read what changed with extension_element_read action: \"text\" on the element you expect to update, or extension_dom_snapshot on the same context.";
 
@@ -188,7 +177,7 @@ function withHandle(value: Record<string, unknown>, picked: Picked, args: Elemen
   return state && args.selector ? { ...value, handle: mintHandle(picked.target.targetId, state, args.selector) } : value;
 }
 
-function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, handle: ElementHandle | null = null): string {
+function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, handle: ElementHandle | null = null, readsOnly = false): string {
   const base = { action: args.action, selector: args.selector, target: picked.target, ...(picked.context ? { context: picked.context } : {}) };
   const warnings = picked.warnings;
 
@@ -245,7 +234,7 @@ function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, hand
         status: "visible",
         value: withHandle({ ...base, element: outcome.element, polls: outcome.polls, elapsedMs: outcome.elapsedMs }, picked, args, outcome.state),
         warnings,
-        hint: `The element is visible in ${picked.where} after ${ruleDuration(outcome.elapsedMs, { sentence: true })}; act on it with action: "click" or "fill".`,
+        hint: `The element is visible in ${picked.where} after ${ruleDuration(outcome.elapsedMs, { sentence: true })}; ${readsOnly ? 'read it with action: "text"' : 'act on it with action: "click" or "fill"'}.`,
       });
     case "no-match":
       return refuse({
@@ -386,6 +375,13 @@ export async function handler(args: ElementArgs): Promise<string> {
   }
 
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
+
+  if (isGeckoFamily(browser) && isReadAction(args.action)) {
+    const read = await readElementOnGecko({ ...args, action: args.action }, browser);
+
+    return typeof read === "string" ? read : answer(args, read.picked, read.outcome, null, true);
+  }
+
   if (!isChromiumFamily(browser)) return unsupportedBrowser(browser, args.action);
 
   const resolved = await resolveCdpPort(args.projectPath, browser, { timeoutMs: args.timeout });

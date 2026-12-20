@@ -197,7 +197,11 @@ type EvaluateResponse = {
 
 const heldButtons = new Map<string, MouseButton>();
 
-export class PageSession {
+export interface PageReader {
+  read(expression: string): Promise<PageRead>;
+}
+
+export class PageSession implements PageReader {
   private readonly cdp = new CDPClient();
   private sessionId = "";
 
@@ -306,7 +310,7 @@ export class PageSession {
   }
 }
 
-async function waitVisible(page: PageSession, request: ElementRequest, clock = { now: () => Date.now(), sleep }): Promise<ElementOutcome> {
+export async function waitVisible(page: PageReader, request: ElementRequest, clock = { now: () => Date.now(), sleep }): Promise<ElementOutcome> {
   const budgetMs = waitBudget(request.timeoutMs);
   const started = clock.now();
   let polls = 0;
@@ -397,7 +401,7 @@ async function fillOnce(page: PageSession, request: ElementRequest): Promise<Ele
   return { kind: "acted", action: "fill", element: filled.element, input: "dom" };
 }
 
-async function textOnce(page: PageSession, selector: string): Promise<ElementOutcome> {
+export async function textOnce(page: PageReader, selector: string): Promise<ElementOutcome> {
   const read = await page.read(textScript(selector));
   const refused = unresolved(read);
   if (refused) return refused;
@@ -416,6 +420,8 @@ async function actOnce(page: PageSession, request: ElementRequest): Promise<Elem
 }
 
 const READS = new Set<ElementAction>(["text", "wait"]);
+
+export const isReadAction = (action: ElementAction): action is "text" | "wait" => READS.has(action);
 
 export async function actOnElement(
   port: number,

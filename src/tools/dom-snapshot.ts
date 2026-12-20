@@ -715,7 +715,7 @@ function namedNoTab(raw: string, args: ReadArgs): string {
 
 export async function handler(args: ReadArgs): Promise<string> {
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
-  const readLess = isChromiumFamily(browser) ? READ_LESS : READ_LESS_OFF_CHROMIUM;
+  const readLess = isChromiumFamily(browser) || isGeckoFamily(browser) ? READ_LESS : READ_LESS_OFF_CHROMIUM;
   const read = () => readOpeningUrl(urlOpening(args, browser), () => snapshot(args), noTabShowsUrl);
 
   return withHtmlCap(namedNoTab(await readOpeningIfClosed(read, surfaceOpening(schema.name, args)), args), args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, readLess);
@@ -1083,11 +1083,11 @@ async function elementsOverDebugPort(
 
   if (!parsed || parsed.ok !== true) return raw;
 
-  if (!isChromiumFamily(browser)) {
+  if (!isChromiumFamily(browser) && !isGeckoFamily(browser)) {
     patchValue(parsed, { elements: null });
     addWarning(
       parsed,
-      `include elements is Chromium only: it reads the page over the debug port (CDP), which ${browser} does not expose, so value.elements is null and a retry here cannot fill it; the rest of this answer holds. For selectors on ${browser}, start the session with allowEval: true and call extension_eval with a document.querySelectorAll expression; extension_element_read and extension_element_act are Chromium only too.`,
+      `include elements reads the page over a browser debug port (CDP on Chromium, the debugger protocol on Firefox), which ${browser} does not expose, so value.elements is null and a retry here cannot fill it; the rest of this answer holds. For selectors on ${browser}, start the session with allowEval: true and call extension_eval with a document.querySelectorAll expression; extension_element_read and extension_element_act do not run here either.`,
     );
 
     return actFrameJson(parsed);

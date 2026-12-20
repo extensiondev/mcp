@@ -11,6 +11,8 @@ import { evalTokenPresent } from "../lib/session-paths";
 
 import type * as ActModule from "../lib/act";
 import type * as CdpPortModule from "../lib/cdp-port";
+import type * as RdpModule from "../lib/rdp";
+import type { RdpTab } from "../lib/rdp";
 
 const cliCalls: string[][] = [];
 vi.mock("../lib/act", async (importOriginal) => {
@@ -30,7 +32,7 @@ let cdpPort: { port: number; source: "contract" } | null = { port: 9222, source:
 vi.mock("../lib/cdp-port", async (importOriginal) => {
   const actual = await importOriginal<typeof CdpPortModule>();
 
-  return { ...actual, resolveCdpPort: async () => cdpPort };
+  return { ...actual, resolveCdpPort: async () => cdpPort, resolveRdpPort: async () => ({ port: 6000, source: "contract" as const }) };
 });
 
 type Target = { id: string; type: string; url: string; title: string };
@@ -108,6 +110,26 @@ vi.mock("../lib/cdp", () => {
   return { CDPClient };
 });
 
+let geckoTabs: RdpTab[] = [];
+const rdpReads: Array<{ kind: ScriptKind; actor?: string }> = [];
+vi.mock("../lib/rdp", async (importOriginal) => {
+  const actual = await importOriginal<typeof RdpModule>();
+
+  return {
+    ...actual,
+    rdpListTabs: async () => geckoTabs,
+    rdpEvaluateInTab: async (_port: number, options: { select: (tabs: RdpTab[]) => RdpTab | null | undefined; expression: string }) => {
+      const picked = options.select(geckoTabs);
+      if (!picked) return { ok: false, name: "TargetNotFound", message: "no open tab matches" };
+
+      const kind = scriptKind(options.expression);
+      rdpReads.push({ kind, actor: picked.actor });
+
+      return { ok: true, value: pageAnswer(kind, rdpReads.length), tab: { url: String(picked.url), title: "" } };
+    },
+  };
+});
+
 const element = await import("../tools/element");
 const { locateScript, pointScript, domClickScript, fillScript, textScript, focusScript, clipboardWritesScript, ELEMENT_ACTIONS } = await import("../lib/element-act");
 const { tools } = await import("../index");
@@ -166,6 +188,8 @@ afterEach(() => {
   withheldMoveAcks = null;
   wheelTimesOut = false;
   documents = {};
+  geckoTabs = [];
+  rdpReads.length = 0;
 
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -662,19 +686,30 @@ describe("extension_element picks its target the way extension_eval and extensio
     expect(result.error.message).toContain("targetId");
   });
 
-  it("refuses on Firefox with the reason and the two routes, touching no debug port", async () => {
+  it("reads text and waits on Firefox over the debugger protocol, and an act refusal names the read that works (ledger 2104)", async () => {
     const p = project(MV3, "firefox");
+    const panel = "moz-extension://1e5c8097-57a9-4052-bd54-d5d37a7086de/multi-panel/multi-panel.html";
+    geckoTabs = [
+      { actor: "tab1", browserId: 4, url: "https://example.com/", title: "Example" },
+      { actor: "tab2", browserId: 7, url: panel, title: "Panels" },
+      { actor: "tab3", browserId: 9, url: "moz-extension://1e5c8097-57a9-4052-bd54-d5d37a7086de/popup.html", title: "Popup" },
+    ];
 
-    const result = JSON.parse(await element.handler({ projectPath: p.dir, action: "click", selector: "#save", context: "popup", browser: "firefox" }));
+    pageAnswer = (kind) => (kind === "text" ? { matches: 1, element: { ...button, tag: "body", id: undefined }, text: "ChatGPT Claude Gemini", truncated: false } : { matches: 1, element: button });
 
-    expect(result.ok).toBe(false);
-    expect(result.status).toBe("unsupported-browser");
-    expect(result.error.code).toBe("E_UNSUPPORTED_BROWSER");
-    expect(result.error.message).toContain("control channel carries no element verb");
-    expect(result.hint).toContain('browser: "chrome"');
-    expect(result.hint).toContain("extension_eval");
-    expect(result.hint).toContain("An eval click carries no user activation, so a handler that needs one (permissions.request and the like) is refused.");
-    expect(JSON.parse(await element.handler({ projectPath: p.dir, action: "text", selector: "#save", context: "popup", browser: "firefox" })).hint).not.toContain("user activation");
+    const text = JSON.parse(await element.handler({ projectPath: p.dir, action: "text", selector: "body", context: "page", url: "multi-panel/multi-panel.html", browser: "firefox" }));
+    const waited = JSON.parse(await element.handler({ projectPath: p.dir, action: "wait", selector: "#save", context: "popup", browser: "firefox" }));
+    const click = JSON.parse(await element.handler({ projectPath: p.dir, action: "click", selector: "#save", context: "popup", browser: "firefox" }));
+
+    expect(text).toMatchObject({ ok: true, status: "text", value: { text: "ChatGPT Claude Gemini", truncated: false, target: { targetId: "7", url: panel }, element: { rect: { x: 10, y: 20, width: 80, height: 30 } } } });
+    expect(waited).toMatchObject({ ok: true, status: "visible", value: { target: { targetId: "9" }, element: { id: "save" } } });
+    expect(waited.hint).toContain('read it with action: "text"');
+    expect(rdpReads).toEqual([{ kind: "text", actor: "tab2" }, { kind: "locate", actor: "tab3" }]);
+    expect(click).toMatchObject({ ok: false, status: "unsupported-browser", error: { code: "E_UNSUPPORTED_BROWSER" } });
+    expect(click.hint).toContain("extension_element_read");
+    expect(click.hint).toContain("extension_eval");
+    expect(click.hint).toContain("An eval click carries no user activation");
+    expect(click.hint).not.toContain("extension_dom_snapshot still reads");
     expect(attached).toBe(0);
     expect(cliCalls).toEqual([]);
   });

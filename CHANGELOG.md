@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ledger 2104. `extension_element_read` (text and wait) works on Firefox: it reads the tab the context, url or targetId names over the debugger protocol and answers the same text and element summary (rect, id, role, value) as Chromium, and `extension_dom_snapshot {include: ["elements"]}` on Firefox answers the element list instead of null. An `extension_element_act` refusal on Firefox names `extension_element_read` and `extension_eval` (`src/tools/element-gecko.ts`, `src/tools/element.ts`, `src/tools/dom-snapshot.ts`).
+
 ## 12.4.1
 
 ### Changes

@@ -58,6 +58,7 @@ vi.mock("../lib/rdp", async (importOriginal) => {
       rdpCalls.push({ expression: options.expression, picked });
       if (rdpFails) throw new Error("RDP connect timed out after 10000ms");
       if (!picked) return { ok: false, name: "TargetNotFound", message: "no open tab matches" };
+      if (!options.expression.includes("summary:")) return { ok: true, value: { elements: [], elementCount: 0, elementsTruncated: false }, tab: { url: String(picked.url), title: "panel" } };
 
       return {
         ok: true,
@@ -206,29 +207,40 @@ describe("dom_snapshot of a page inside the extension on Gecko", () => {
     }
   });
 
-  it("says include elements is Chromium only on Gecko, names extension_eval and never asks for a retry", async () => {
-    respond = () => JSON.stringify({ ok: true, value: { context: "popup", url: PANEL, summary: { htmlLength: 10 } } });
+  it("reads include elements over the debugger protocol on Firefox and keeps it null only where no debug port exists (ledger 2104)", async () => {
+    respond = () => JSON.stringify({ ok: true, value: { context: "page", url: PANEL, summary: { htmlLength: 10 } } });
+    openTabs = [
+      { actor: "tab1", url: "https://example.com/", title: "Example" },
+      { actor: "tab2", url: PANEL, title: "panel" },
+    ];
 
-    const result = JSON.parse(
-      await domSnapshot.handler({ projectPath: "/p", browser: "firefox", context: "popup", include: ["elements", "html"] }),
+    const firefox = JSON.parse(
+      await domSnapshot.handler({ projectPath: "/p", browser: "firefox", context: "page", url: "pages/panel.html", include: ["elements"] }),
     );
-    const warnings = result.warnings.join(" ");
+    const safari = JSON.parse(
+      await domSnapshot.handler({ projectPath: "/p", browser: "safari", context: "page", url: "pages/panel.html", include: ["elements"] }),
+    );
 
-    expect(result.ok).toBe(true);
-    expect(result.value.elements).toBeNull();
-    expect(warnings).toContain("Chromium only");
-    expect(warnings).toContain("extension_eval");
-    expect(warnings).not.toMatch(/once it is reachable|no open tab shows/);
+    expect(firefox.ok).toBe(true);
+    expect(firefox.value).toMatchObject({ elements: [], elementCount: 0, elementsTruncated: false, summary: { htmlLength: 10 } });
+    expect(rdpCalls.map((c) => c.picked?.actor)).toEqual(["tab2"]);
+    expect(firefox.warnings.join(" ")).not.toMatch(/Chromium only|value\.elements is null/);
+    expect(safari.value.elements).toBeNull();
+    expect(safari.warnings.join(" ")).toContain("extension_eval");
+    expect(safari.warnings.join(" ")).not.toMatch(/once it is reachable|no open tab shows/);
   });
 
-  it.each(["firefox", "safari"])("names on %s only the reads that browser answers when the html is cut", async (browser) => {
+  it("names the element reads when Firefox html is cut, and only the smaller reads on Safari", async () => {
     respond = () => JSON.stringify({ ok: true, value: { context: "page", url: "https://example.com/", summary: { htmlLength: 4_000 }, html: "x".repeat(4_000) } });
 
-    const result = JSON.parse(await domSnapshot.handler({ projectPath: "/p", browser, url: "https://example.com/", context: "page", include: ["html"], maxBytes: 1_000 }));
+    const firefox = JSON.parse(await domSnapshot.handler({ projectPath: "/p", browser: "firefox", url: "https://example.com/", context: "page", include: ["html"], maxBytes: 1_000 }));
+    const safari = JSON.parse(await domSnapshot.handler({ projectPath: "/p", browser: "safari", url: "https://example.com/", context: "page", include: ["html"], maxBytes: 1_000 }));
 
-    expect(result.value.htmlTruncated).toBe(true);
-    expect(result.hint).toContain('To read less, pass a smaller maxBytes, or include: ["summary"] alone for the counts.');
-    expect(result.hint).not.toMatch(/extension_element_read|"elements"/);
+    expect(firefox.value.htmlTruncated).toBe(true);
+    expect(firefox.hint).toContain('include: ["elements"]');
+    expect(firefox.hint).toContain("extension_element_read");
+    expect(safari.hint).toContain('To read less, pass a smaller maxBytes, or include: ["summary"] alone for the counts.');
+    expect(safari.hint).not.toMatch(/extension_element_read|"elements"/);
   });
 
   it("does not take the protocol on Chromium", async () => {

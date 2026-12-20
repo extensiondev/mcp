@@ -285,7 +285,7 @@ Click or fill one element by CSS selector, or send trusted mouse and key input t
 
 ## extension_element_read
 
-Read one element's text by CSS selector, or wait until it is visible, in a surface or page. Answers the text or the wait's outcome; extension_element_act clicks, fills and types. Chromium only. Needs a running session; extension_dev starts one.
+Read one element's text by CSS selector, or wait until it is visible, in a surface or page. Answers the text or the wait's outcome; extension_element_act clicks, fills and types. Chromium, Firefox. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
