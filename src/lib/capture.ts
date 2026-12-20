@@ -27,7 +27,7 @@ export interface CaptureSize {
 export type Clip = { x: number; y: number; width: number; height: number; scale: 1 };
 
 export type CaptureOutcome =
-  | { ok: true; png: Buffer }
+  | { ok: true; png: Buffer; enlargedFrames?: string[] }
   | { ok: false; message: string; timedOut?: boolean; tiled?: boolean };
 
 const TWO_FRAMES = "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))";
@@ -133,6 +133,92 @@ async function shoot(cdp: CDPClient, sessionId: string, timeoutMs: number): Prom
   return typeof shot?.data === "string" && shot.data ? shot.data : null;
 }
 
+/* @invariant A FRAME DRAWN UNDER THE ASKED PIXEL RATIO IS NAMED (ledger 2108).
+ * Emulation.setDeviceMetricsOverride reaches the page's own renderer only, so
+ * a frame that runs in another process keeps the browser's ratio and is
+ * enlarged into the picture. Measured 12-20 on headless Chromium at 2x: a
+ * longer wait, captureBeyondViewport, a second override, a reload and a frame
+ * resize all gave the same blur, while the frame itself answers
+ * devicePixelRatio 1 where the page answers 2. That read is the test, so a
+ * display already at the asked ratio is never named. A frame with no box
+ * inside the viewport is not in the picture, and a failed read names nothing.
+ */
+const ENLARGED_FRAMES_MS = 1_500;
+
+interface FrameTree {
+  frame?: { id?: unknown };
+  childFrames?: FrameTree[];
+}
+
+function frameIdsOf(tree: FrameTree | undefined): string[] {
+  if (!tree) return [];
+
+  return [...(typeof tree.frame?.id === "string" ? [tree.frame.id] : []), ...(tree.childFrames ?? []).flatMap(frameIdsOf)];
+}
+
+function siteOf(url: string): string {
+  try {
+    const { origin } = new URL(url);
+
+    return origin === "null" ? "a frame with no address of its own" : origin;
+  } catch {
+    return "a frame with no address of its own";
+  }
+}
+
+async function enlargedFramesOf(cdp: CDPClient, sessionId: string, size: { width: number; height: number; ratio: number }): Promise<string[]> {
+  if (size.ratio <= 1) return [];
+
+  const deadline = outcomeClock.now() + ENLARGED_FRAMES_MS;
+  const left = (): number => Math.max(1, deadline - outcomeClock.now());
+  const frames = (await cdp.getTargets()).filter((target) => target.type === "iframe" && typeof target.parentFrameId === "string");
+  if (!frames.length) return [];
+
+  const tree = (await cdp.sendCommand("Page.getFrameTree", {}, sessionId, left())) as { frameTree?: FrameTree } | undefined;
+  const local = new Set(frameIdsOf(tree?.frameTree));
+  const drawn = new Set<string>();
+
+  for (const frame of frames) {
+    const id = String(frame.targetId);
+    if (!local.has(String(frame.parentFrameId))) continue;
+
+    const box = await frameClip(cdp, sessionId, id, left()).catch(() => null);
+    if (box && box.x < size.width && box.y < size.height && box.x + box.width > 0 && box.y + box.height > 0) drawn.add(id);
+  }
+
+  for (let grew = true; grew; ) {
+    const inside = frames.filter((frame) => !drawn.has(String(frame.targetId)) && drawn.has(String(frame.parentFrameId)));
+    for (const frame of inside) drawn.add(String(frame.targetId));
+    grew = inside.length > 0;
+  }
+
+  const sites = new Set<string>();
+
+  for (const frame of frames) {
+    if (!drawn.has(String(frame.targetId)) || outcomeClock.now() >= deadline) continue;
+
+    const frameSession = await cdp.attachToTarget(String(frame.targetId)).catch(() => "");
+    if (!frameSession) continue;
+
+    const read = (await cdp.sendCommand("Runtime.evaluate", { expression: "devicePixelRatio", returnByValue: true }, frameSession, left()).catch(() => undefined)) as
+      | { result?: { value?: unknown } }
+      | undefined;
+    const ratio = positive(read?.result?.value);
+    if (ratio !== null && ratio < size.ratio - 0.01) sites.add(siteOf(String(frame.url ?? "")));
+  }
+
+  return [...sites];
+}
+
+export function enlargedFramesNote(sites: readonly string[] | undefined): string | null {
+  if (!sites?.length) return null;
+
+  const named = sites.slice(0, 3).join(", ");
+  const more = sites.length > 3 ? ` and ${sites.length - 3} more` : "";
+
+  return `Text inside embedded frames is blurred in this picture: the browser draws a frame from another site (${named}${more}) at its own pixel ratio and enlarges it to the asked one. The rest of the page is sharp. A capture at deviceScaleFactor 1 enlarges nothing.`;
+}
+
 function tiledFrom(png: Buffer, laidOut: CssViewport | null, asked: { width: number }): boolean {
   if (!laidOut || laidOut.width >= asked.width) return false;
 
@@ -221,6 +307,7 @@ export async function captureCdpTarget(
 
     let laidOut: CssViewport | null = null;
     let askedWidth = 0;
+    let askedHeight = 0;
 
     if (size.width || size.height || size.deviceScaleFactor) {
       let { width, height } = size;
@@ -234,6 +321,7 @@ export async function captureCdpTarget(
 
       override = { width, height, deviceScaleFactor: size.deviceScaleFactor ?? 0, mobile: false };
       askedWidth = width ?? 0;
+      askedHeight = height ?? 0;
       await cdp.sendCommand("Emulation.setDeviceMetricsOverride", override, sessionId, timeoutMs);
       await nextFrames(cdp, sessionId);
     }
@@ -257,7 +345,9 @@ export async function captureCdpTarget(
       }
     }
 
-    return { ok: true, png: Buffer.from(data, "base64") };
+    const enlarged = await enlargedFramesOf(cdp, sessionId, { width: askedWidth, height: askedHeight, ratio: size.deviceScaleFactor ?? 0 }).catch(() => []);
+
+    return { ok: true, png: Buffer.from(data, "base64"), ...(enlarged.length ? { enlargedFrames: enlarged } : {}) };
   } catch (error) {
     const message = cdpErrorWords(errorText(error));
 

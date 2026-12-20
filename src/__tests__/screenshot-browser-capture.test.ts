@@ -34,10 +34,18 @@ function writeContract(browser: string, contract: Record<string, unknown>): void
   fs.writeFileSync(file, JSON.stringify({ ...contract, distPath: path.join(dir, "dist", browser) }));
 }
 
-async function chromium(browser = "chrome", extraTargets: Array<{ id: string; type: string; url: string }> = [], product: string | null = `Chrome/${CHROME_VERSION}`): Promise<void> {
+async function chromium(
+  browser = "chrome",
+  extraTargets: Array<{ id: string; type: string; url: string }> = [],
+  product: string | null = `Chrome/${CHROME_VERSION}`,
+  first: (command: { method: string; sessionId?: string }) => Record<string, unknown> | undefined = () => undefined,
+): Promise<void> {
   let metrics: { width: number; height: number; deviceScaleFactor: number } | null = null;
 
   chrome = await startFakeChrome([PAGE, ...extraTargets], (command) => {
+    const given = first(command);
+    if (given) return given;
+
     if (command.method === "Emulation.setDeviceMetricsOverride") metrics = command.params as typeof metrics;
     if (command.method === "Emulation.clearDeviceMetricsOverride") metrics = null;
     if (command.method === "Page.getLayoutMetrics") return { cssLayoutViewport: { clientWidth: 640, clientHeight: 480 } };
@@ -329,5 +337,45 @@ describe("extension_screenshot answers the picture itself as an MCP image block 
     expect(answer.value).toMatchObject({ inline: false, tooLargeToInline: true, bytes: big.length });
     expect(fs.readFileSync(String(answer.value.path)).equals(big)).toBe(true);
     expect(answer.warnings.join(" ")).toContain("over the 2.75 MB ceiling");
+  });
+});
+
+describe("extension_screenshot names a frame from another site only when the browser enlarged it into the picture", () => {
+  const FRAME = { id: "ADS", type: "iframe", url: "https://video.example/embed/1?user=7" };
+  const inView = [0, 0, 400, 0, 400, 300, 0, 300];
+  const below = [0, 5000, 400, 5000, 400, 5300, 0, 5300];
+
+  async function withFrame(frameRatio: number, quad: number[]): Promise<void> {
+    await chromium("chrome", [], undefined, (command) => {
+      if (command.method === "Target.getTargets") {
+        return { targetInfos: [{ targetId: PAGE.id, type: "page", url: PAGE.url }, { targetId: FRAME.id, type: "iframe", url: FRAME.url, parentFrameId: "MAIN" }] };
+      }
+
+      if (command.method === "Page.getFrameTree") return { frameTree: { frame: { id: "MAIN" } } };
+      if (command.method === "DOM.getFrameOwner") return { backendNodeId: 7 };
+      if (command.method === "DOM.getBoxModel") return { model: { content: quad } };
+      if (command.method === "Runtime.evaluate" && command.sessionId === `S-${FRAME.id}`) return { result: { type: "number", value: frameRatio } };
+
+      return undefined;
+    });
+  }
+
+  const sized = { width: 1280, height: 800 };
+
+  it.each([
+    { title: "a store capture at 2x", args: { store: "safari" as const }, frameRatio: 1, quad: inView, named: true },
+    { title: "a plain capture at 2x", args: { ...sized, deviceScaleFactor: 2 }, frameRatio: 1, quad: inView, named: true },
+    { title: "a display already at 2x", args: { ...sized, deviceScaleFactor: 2 }, frameRatio: 2, quad: inView, named: false },
+    { title: "a frame below the picture", args: { ...sized, deviceScaleFactor: 2 }, frameRatio: 1, quad: below, named: false },
+    { title: "a capture at 1x", args: { ...sized, deviceScaleFactor: 1 }, frameRatio: 1, quad: inView, named: false },
+  ])("$title", async ({ args, frameRatio, quad, named }) => {
+    await withFrame(frameRatio, quad);
+
+    const out = await run({ projectPath: dir, browser: "chrome", url: "rebeccat", ...args });
+    const warned = out.warnings.filter((line: string) => line.includes("https://video.example"));
+
+    expect(out.ok).toBe(true);
+    expect(warned).toHaveLength(named ? 1 : 0);
+    expect(out.warnings.join(" ")).not.toContain("user=7");
   });
 });

@@ -56,6 +56,7 @@ import { hiddenTabSentence, type HiddenTab } from "../lib/capture-hidden-tab";
 import {
   askedPixels,
   captureCdpTarget,
+  enlargedFramesNote,
   captureRdpTab,
   pngDimensions,
   readHolder,
@@ -214,7 +215,7 @@ function captured(
   outcome: CaptureOutcome,
   url: string,
   transport: string,
-  warnings: Array<string | null> = [],
+  given: Array<string | null> = [],
   targetId?: string,
   behindWindow?: BehindWindow,
   hiddenTab?: HiddenTab,
@@ -225,6 +226,7 @@ function captured(
   if (!outcome.ok) return captureFailure(outcome, url, behindWindow, measured);
 
   const png = outcome.png;
+  const warnings = [enlargedFramesNote(outcome.enlargedFrames), ...given];
   const size = pngDimensions(png);
   if (!size) return refuse("capture-failed", "E_CAPTURE_FAILED", `The browser answered data for ${url} that is not a .png image.`);
 
@@ -1007,6 +1009,9 @@ async function capturedForStores(
     const outcome = await shoot(shot.preset);
     if (!outcome.ok) return captureFailure(outcome, url);
 
+    const enlarged = enlargedFramesNote(outcome.enlargedFrames);
+    if (enlarged && !notes.includes(enlarged)) notes.push(enlarged);
+
     const flat = flattenPngAlpha(outcome.png);
     if ("problem" in flat) return refuse("capture-failed", "E_CAPTURE_FAILED", `The browser answered ${flat.problem} for ${url}, which this tool cannot flatten for a store listing.`);
 
@@ -1319,7 +1324,7 @@ async function capturedPopupFrame(args: Args, browser: string, context: string, 
 
     const frame = composePopupFrame(page.png, popupPng, popupRatio, preset.deviceScaleFactor ?? 1);
 
-    return frame ? { ok: true, png: frame.png } : { ok: false, message: `the popup's or the page's image could not be read to draw the popup over ${over.page.url}` };
+    return frame ? { ok: true, png: frame.png, ...(page.enlargedFrames ? { enlargedFrames: page.enlargedFrames } : {}) } : { ok: false, message: `the popup's or the page's image could not be read to draw the popup over ${over.page.url}` };
   };
 
   const note = `The real toolbar popup (${css}) is drawn over ${over.page.url} at its top right, where the toolbar opens it, inside a 1 px gray edge; the page was laid out at the store's size and the popup kept its own size, shrunk only to fit.`;
@@ -1395,7 +1400,9 @@ async function capturedPanelFrame(args: Args, browser: string, context: string, 
 
     const frame = composeSidePanelFrame(page.png, panel.png, ratio);
 
-    return frame ? { ok: true, png: frame } : { ok: false, message: `the side panel's or the page's image could not be read to draw the panel beside ${beside.page.url}` };
+    const enlargedFrames = [...new Set([...(page.enlargedFrames ?? []), ...(panel.enlargedFrames ?? [])])];
+
+    return frame ? { ok: true, png: frame, ...(enlargedFrames.length ? { enlargedFrames } : {}) } : { ok: false, message: `the side panel's or the page's image could not be read to draw the panel beside ${beside.page.url}` };
   };
 
   const source = shown === width ? "the width the session shows it at" : "Chrome's default width, since no docked panel reported a width that fits the frame";
