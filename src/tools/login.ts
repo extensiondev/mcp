@@ -42,6 +42,7 @@ import {
   parseProjectBatch,
   parseWorkspaceSlug,
 } from "../lib/project-batch";
+import { givenValue } from "../lib/given-value";
 import { consoleBase } from "../lib/registry";
 import {
   isMemberLogin,
@@ -117,7 +118,7 @@ function success(creds: {
       expiresAt,
     },
     hint: `Logged in to ${creds.workspaceSlug}/${creds.projectSlug}. ${
-      String(process.env.EXTENSION_DEV_TOKEN || "").trim()
+      givenValue(process.env.EXTENSION_DEV_TOKEN)
         ? `EXTENSION_DEV_TOKEN is set, so an unnamed extension_publish still sends it; pass project: "${creds.workspaceSlug}/${creds.projectSlug}" to use this stored login.`
         : "extension_publish can now use the stored token."
     } The login ${endsSentence(expiresAt)} and stops working by itself then.`,

@@ -8,6 +8,7 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
+import { givenValue } from "./given-value";
 import { dropTrailing } from "./linear-text";
 
 export interface ScopedProject {
@@ -109,7 +110,7 @@ export function requestCredential(): RequestCredential | null {
 }
 
 export function envToken(): string {
-  return requestCredential() ? "" : String(process.env.EXTENSION_DEV_TOKEN || "").trim();
+  return requestCredential() ? "" : givenValue(process.env.EXTENSION_DEV_TOKEN);
 }
 
 export function coveredProjects(): string[] {

@@ -8,6 +8,7 @@
 
 import { PROJECT_PIN_ENV, isProjectRef, pinnedProject, sameProject } from "./credentials";
 import { envelope } from "./envelope";
+import { givenValue } from "./given-value";
 import { sameStoredProject } from "./project-identity";
 import { submitCheckRefused, submitShips } from "./submit-action-safety";
 import { TOOL_ANNOTATIONS, type ToolAnnotations } from "./tool-annotations";
@@ -395,7 +396,7 @@ export function resolveServerOptions(
 ): { ok: true; options: ServerOptions } | { ok: false; message: string } {
   let rawFeatures = env[FEATURES_ENV];
   let noShip = truthy(env[NO_SHIP_ENV]);
-  let project = String(env[PROJECT_PIN_ENV] || "").trim().toLowerCase();
+  let project = givenValue(env[PROJECT_PIN_ENV]).toLowerCase();
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -423,14 +424,16 @@ export function resolveServerOptions(
 
   const pin = project ? { project } : {};
 
-  if (rawFeatures === undefined || rawFeatures.trim() === "") {
+  const askedFeatures = givenValue(rawFeatures);
+
+  if (!askedFeatures) {
     return {
       ok: true,
       options: { features: [...DEFAULT_SERVER_OPTIONS.features], noShip, ...pin },
     };
   }
 
-  const names = rawFeatures
+  const names = askedFeatures
     .split(",")
     .map((name) => name.trim().toLowerCase())
     .filter(Boolean);

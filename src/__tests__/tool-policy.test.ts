@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createServer, tools } from "../index";
+import { envToken } from "../lib/credential-scope";
 import { envelope } from "../lib/envelope";
 import { createToolDispatcher } from "../lib/tool-dispatch";
 import { noShipClause } from "../lib/listed-tools";
@@ -160,6 +161,23 @@ describe("resolveServerOptions", () => {
     expect(
       resolveServerOptions([], { EXTENSION_DEV_NO_SHIP: "false" }),
     ).toEqual({ ok: true, options: DEFAULT_SERVER_OPTIONS });
+  });
+
+  it("reads a placeholder the client never expanded as not set, for the features, the project pin and the token", () => {
+    const placeholder = (name: string) => `\${user_config.${name}}`;
+    const unset = { ok: true, options: DEFAULT_SERVER_OPTIONS };
+
+    expect(resolveServerOptions([], { EXTENSION_DEV_FEATURES: placeholder("features"), EXTENSION_DEV_PROJECT: placeholder("project") })).toEqual(unset);
+    expect(resolveServerOptions([`--features=${placeholder("features")}`], {})).toEqual(unset);
+    expect(resolveServerOptions([], { EXTENSION_DEV_FEATURES: `${placeholder("features")},local` }).ok).toBe(false);
+
+    vi.stubEnv("EXTENSION_DEV_TOKEN", placeholder("access_token"));
+
+    try {
+      expect(envToken()).toBe("");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("refuses an unknown group or flag by name instead of guessing", () => {
