@@ -15,7 +15,7 @@ import { CHROME_PRIVATE_LABEL, chromePlan, type ChromePlan, type ChromeVisibilit
 import { clientProjectDir } from "./client-roots";
 import { DASHBOARD_HOME, DASHBOARD_PAGE, itemUrl, newRun, panelSource, panelTick, submitRow, type ChromeRun, type ItemSave } from "./chrome-panel";
 import { envelope } from "./envelope";
-import { guidedEngine } from "./guided-browser";
+import { guidedEngine, guidedInstallAsk } from "./guided-browser";
 import { guidedConnectRuntime, openGuided, readStoreAccount, type GuidedConnectRuntime } from "./guided-connect";
 import { replacing } from "./guided-connect-account";
 import { GUIDED_WINDOW_CLOSE, GUIDED_WINDOW_STAYS, guidedProcess, guidedWindowEnded, launchFacts, launchWord, type GuidedProcess } from "./guided-window-end";
@@ -370,7 +370,7 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
     fs.rmSync(plan.dir, { recursive: true, force: true });
 
     const note = "install" in opened
-      ? `No guided window was opened: ${opened.install.why} It is not installed; install it with extension_browsers_install {action: "install", browser: "${opened.install.install}"}, then call this again.`
+      ? `No guided window was opened: ${opened.install.why} ${guidedInstallAsk(opened.install.install, "call this again")}`
       : `No guided window was opened, so nothing on the Chrome Web Store was filled: ${opened.note.replace(/^No (?:browser was opened|window is showing): /, "")}`;
 
     return envelope({ ok: true, command, status, value: { ...kept, opened: false, guidedBrowser: { opened: false, note } }, hint: [note, text(parsed.hint)].filter(Boolean).join(" ") });

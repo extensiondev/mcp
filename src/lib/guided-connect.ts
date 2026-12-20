@@ -18,11 +18,11 @@ import { envelope, isEnvelope } from "./envelope";
 import { connectedAnswer, readStoreAccount, replacing, storeAccountsUrl, waitedConnectedAnswer, workspaceToken, type StoreAccountView } from "./guided-connect-account";
 import { spawnExtensionCli } from "./exec";
 import {
+  chooseGuidedBrowser,
   guidedBrowserLabel,
   guidedEngine,
+  guidedInstallAsk,
   guidedProfileDir,
-  installGuidedBrowser,
-  installedChoice,
   type BrowserProbe,
   type GuidedBrowser,
   type GuidedBrowserChoice,
@@ -127,7 +127,6 @@ export interface GuidedConnectRuntime {
   cacheDir(): string;
   launchEnv(): Record<string, string>;
   launch(plan: LaunchPlan): LaunchResult | Promise<LaunchResult>;
-  install?(browser: string): Promise<string | null>;
   windowCheck?(profileDir: string): Promise<WindowCheck>;
   schedule?(ms: number, run: () => void): void;
   watchAttach?(args: { profileDir: string; extensionDir: string }): void;
@@ -341,7 +340,6 @@ export const guidedConnectRuntime: GuidedConnectRuntime = {
     defaultBrowser: () => systemDefaultBrowser(process.platform),
   }),
   fetch: (input, init) => globalThis.fetch(input, init),
-  install: installGuidedBrowser,
   stateDir: () => path.dirname(credentialsPath()),
   cacheDir: () => path.join(userCacheDir(), "extension-dev-tools"),
   launchEnv: () => visibleLaunchEnv(process.env),
@@ -531,10 +529,9 @@ export async function openGuided(options: { workspace: string; next: string | nu
   const block = runtime.launchBlock();
   if (block) return { opened: false, note: `No browser was opened: ${block}.` };
 
-  const { choice, failed } = await installedChoice(runtime);
+  const choice = chooseGuidedBrowser(runtime.probe());
   const label = choice.browser === "chrome" ? "Chrome for Testing" : guidedBrowserLabel(choice.browser);
 
-  if (failed) return { opened: false, note: `No browser was opened: ${label} is not installed and installing it failed (${failed}).` };
   if (choice.install) return { install: { ...choice, install: choice.install } };
 
   const engine = guidedEngine(choice.browser);
@@ -613,7 +610,7 @@ async function guidedAnswer(result: string, args: Args, runtime: GuidedConnectRu
       command: parsed.command,
       status: WORKSPACE_CONNECT_STATUS,
       value: { ...answer.value, storeAccountsUrl: plainUrl, guidedBrowser: { opened: false, browser: opened.install.browser, why: opened.install.why, install: opened.install.install } },
-      hint: `${unread ? `${unread} ` : ""}${opened.install.why} It is not installed: install it with extension_browsers_install {action:"install", browser:"${opened.install.install}"}, then call this connect again to open it with extension.dev tools loaded.`,
+      hint: `${unread ? `${unread} ` : ""}${opened.install.why} ${guidedInstallAsk(opened.install.install, "call this connect again to open it with extension.dev tools loaded")}`,
     });
   }
 

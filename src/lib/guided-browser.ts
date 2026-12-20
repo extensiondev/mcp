@@ -8,8 +8,8 @@
 
 import path from "node:path";
 
-import { installManagedBrowser } from "../tools/install-browser";
 import { isGeckoFamily } from "./browser-family";
+import { toolListed } from "./tool-policy";
 
 export const GUIDED_BROWSERS = [
   "chrome",
@@ -166,24 +166,17 @@ export function guidedProfileDir(stateDir: string, browser: GuidedBrowser): stri
   return path.join(stateDir, "guided-browser", browser, "profile");
 }
 
-/* @invariant THE GUIDED PATH INSTALLS ITS OWN ENGINE BROWSER (MCP ledger
- * 1151). Chrome for Testing or Chromium lives in the managed cache, which a
- * cleanup can empty while a guided window still runs from it; the person
- * asked for the guided window, and extension_browsers_install sits in a tool
- * group most servers start without, so the open installs the managed browser
- * itself and says so, or says why it could not.
+/* @invariant THE GUIDED PATH DOWNLOADS NO BROWSER ON ITS OWN. It used to
+ * install Chrome for Testing or Chromium inside a connect or submit call and
+ * say so only in the answer, so a browser landed on a machine nobody had
+ * agreed to. The answer asks for it: the install tool where this server lists
+ * it, so the client shows its own prompt, and one terminal command where it
+ * does not, since most servers start without that tool's group.
  */
-export async function installGuidedBrowser(browser: string): Promise<string | null> {
-  const answer = JSON.parse(await installManagedBrowser(browser)) as { ok?: boolean; error?: { message?: string } };
+export function guidedInstallAsk(browser: string, again: string): string {
+  const step = toolListed("extension_browsers_install")
+    ? `ask the person first, then install it with extension_browsers_install {action: "install", browser: "${browser}"}`
+    : `the person can install it by running npx extension@latest install ${browser} in a terminal`;
 
-  return answer.ok === true ? null : answer.error?.message || `installing ${browser} did not finish`;
-}
-
-export async function installedChoice(runtime: { probe(): BrowserProbe; install?(browser: string): Promise<string | null> }): Promise<{ choice: GuidedBrowserChoice; failed: string | null }> {
-  const first = chooseGuidedBrowser(runtime.probe());
-  if (!first.install || !runtime.install) return { choice: first, failed: null };
-
-  const failed = await runtime.install(first.install);
-
-  return { choice: failed ? first : chooseGuidedBrowser(runtime.probe()), failed };
+  return `It is not installed: ${step}, then ${again}.`;
 }

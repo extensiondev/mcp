@@ -1816,11 +1816,10 @@ describe("the guided store connect opens the MCP's own browser with extension.de
         expect(launches).toHaveLength(0);
       });
 
-      it("installs Chrome for Testing a cleanup removed and opens the guided page with it, or says the install failed", async () => {
+      it("downloads no browser by itself: it asks for the install, then opens the guided page once the browser is there", async () => {
         prodSignIn();
         let installed = false;
-        const installs: string[] = [];
-        const chromePerson = (install: (browser: string) => Promise<string | null>) =>
+        const chromePerson = () =>
           bound([], {
             probe: () => ({
               platform: "darwin",
@@ -1829,25 +1828,21 @@ describe("the guided store connect opens the MCP's own browser with extension.de
               lastUsed: () => 1,
               defaultBrowser: () => null,
             }),
-            install,
           });
         const todo = firstSubmission("first-submission-to-do", { dashboardUrl: `https://partner.microsoft.com/dashboard/microsoftedge/${PRODUCT}/packages/dashboard` });
 
-        const refused = JSON.parse((await guideFirstListing(todo, { api: PROD }, chromePerson(async () => "the download stopped")))!);
+        expect(guidedConnectRuntime).not.toHaveProperty("install");
 
-        expect(refused.hint).toMatch(/^No guided window was opened, so nothing on Partner Center was filled: Chrome for Testing is not installed and installing it failed \(the download stopped\)\./);
+        const withoutBrowser = JSON.parse((await guideFirstListing(todo, { api: PROD }, chromePerson()))!);
+
+        expect(withoutBrowser).toMatchObject({ status: "first-submission-to-do", value: { guidedBrowser: { opened: false } } });
+        expect(withoutBrowser.hint).toContain("npx extension@latest install chrome");
+        expect(withoutBrowser.hint).not.toContain("extension_browsers_install");
         expect(launches).toHaveLength(0);
 
-        const out = JSON.parse(
-          (await guideFirstListing(todo, { api: PROD }, chromePerson(async (browser) => {
-            installs.push(browser);
-            installed = true;
+        installed = true;
+        const out = JSON.parse((await guideFirstListing(todo, { api: PROD }, chromePerson()))!);
 
-            return null;
-          })))!,
-        );
-
-        expect(installs).toEqual(["chrome"]);
         expect(out).toMatchObject({ status: "first-listing-guided", value: { guidedBrowser: { opened: true, browser: "chrome" } } });
         expect(launches[0]!.choice.binary).toBe("/cache/chrome/Google Chrome for Testing");
       });

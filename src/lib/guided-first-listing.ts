@@ -7,7 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { envelope } from "./envelope";
-import { guidedEngine } from "./guided-browser";
+import { guidedEngine, guidedInstallAsk } from "./guided-browser";
 import { guidedConnectRuntime, openGuided, type GuidedConnectRuntime } from "./guided-connect";
 import { GUIDED_WINDOW_STAYS, launchFacts, launchWord } from "./guided-window-end";
 import { isRow, text } from "./row";
@@ -135,7 +135,7 @@ export async function guideFirstListing(result: string, args: Args, runtime: Gui
 
   if ("install" in opened || !opened.opened) {
     const note = "install" in opened
-      ? `No guided window was opened: ${opened.install.why} It is not installed; install it with extension_browsers_install {action: "install", browser: "${opened.install.install}"}, then call this again.`
+      ? `No guided window was opened: ${opened.install.why} ${guidedInstallAsk(opened.install.install, "call this again")}`
       : `No guided window was opened, so nothing on ${apple ? "App Store Connect" : "Partner Center"} was filled: ${opened.note.replace(/^No (?:browser was opened|window is showing): /, "")}`;
     const left = Object.fromEntries(Object.entries(value).filter(([key]) => !["opened", "openedNote", "openPages"].includes(key)));
 
