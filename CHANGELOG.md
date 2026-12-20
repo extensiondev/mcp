@@ -4,6 +4,7 @@
 
 ### Changes
 
+- Ledger 2100. A headed `extension_start` with `profile` answers `value.toolbarPin: {pinned: false, reason}` and one warning that the pin and the simulated toolbar click are off on a named profile, and why; a controlled start on a kept profile says the next controlled start there is refused (`value.profile.controlledRepeat`).
 - Ledger 2093. `extension_project_create` sends `ref` with a repository at the start, and for a public repository the App does not cover it names the read-only copy at one commit the platform binds instead, with no GitHub account needed to approve it, and answers that copy in `value.source` once created (`src/lib/device-flow.ts`, `src/tools/project-create.ts`).
 - Ledger 2092 and 2093. `extension_project_create` from a GitHub repository says before the approval that a member with GitHub connected approves it and that the extension.dev GitHub App must cover the repository, and a refusal for a repository the App does not cover names the routes that work for one you do not own: a fork, or the folder as `projectPath`.
 - `extension_project_create` says where a member runs the first build: the console build page's "Open extension.dev page" runs it in the browser with no share and no approval, and `extension_preview_web` is the public link.

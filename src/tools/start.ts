@@ -42,7 +42,7 @@ import { buildIsolatedRun, isolatedEngineRefusal, isolatedSentence, openIsolated
 import { productionLaunchEvidence, readFreshContract, readLoadOverDebugPort } from "../lib/production-launch";
 import { exitSettled } from "../lib/exit-settled";
 import { awaitStartLanding, engineExitAfterBoot, startAnswer } from "../lib/start-answer";
-import { controlledIdentity, grantExtensionIds, resolveLoadedId, sessionIdentityWarnings, settledIdentity } from "../lib/controlled-identity";
+import { controlledCopyPath, controlledIdentity, grantExtensionIds, resolveLoadedId, sessionIdentityWarnings, settledIdentity } from "../lib/controlled-identity";
 import { spawnExtensionCli, spawnFailedEnvelope, type SpawnedCli } from "../lib/exec";
 import { sessionInstallGate } from "../lib/project-install";
 import { DEV_ENGINE_FLOOR, engineUpgradeCommand, readProjectEngine, runEngineTooOld } from "../lib/project-engine-check";
@@ -67,7 +67,7 @@ import { geckoSocketLaunch } from "../lib/gecko-socket-process";
 import { reportProgress } from "../lib/call-progress";
 import { projectIsTheme } from "../lib/theme-session";
 import { unownedSession } from "../lib/active-tab-grant";
-import { pinToolbarButton, toolbarPinWarning } from "../lib/toolbar-pin";
+import { NAMED_PROFILE_PIN_REASON, namedProfileWarning, pinToolbarButton, toolbarPinWarning, type ToolbarPin } from "../lib/toolbar-pin";
 
 const THEME_STARTS_WITHOUT_CONTROL = (askedEval: boolean) =>
   `This project is a browser theme, which has no background or pages for the control channel to attach to, so it started without ${askedEval ? "allowControl and allowEval" : "allowControl"}: the controlled build adds content_security_policy, which Firefox refuses in a theme. extension_theme_verify reads the colors the browser applied without control.`;
@@ -571,10 +571,14 @@ export async function handler(
     : null;
 
   const cdpPort = typeof freshContract?.cdpPort === "number" && freshContract.cdpPort > 0 ? freshContract.cdpPort : null;
-  const toolbarPin =
-    landing?.kind !== "failed" && !deadStop && !engineExit && !visibility.headless && !args.noBrowser && unownedSession(args.projectPath, browser) === null
-      ? await pinToolbarButton({ projectPath: args.projectPath, browser, extensionId: disabledId ?? loaded.extensionId ?? launch.extensionId ?? null, cdpPort })
-      : null;
+  const pinnable = landing?.kind !== "failed" && !deadStop && !engineExit && !visibility.headless && !args.noBrowser;
+  const owner = unownedSession(args.projectPath, browser);
+  const namedProfile = pinnable && owner === "profile-named" && (isChromiumFamily(browser) || isGeckoFamily(browser));
+  const toolbarPin: ToolbarPin | null = namedProfile
+    ? { pinned: false, reason: NAMED_PROFILE_PIN_REASON }
+    : pinnable && owner === null
+    ? await pinToolbarButton({ projectPath: args.projectPath, browser, extensionId: disabledId ?? loaded.extensionId ?? launch.extensionId ?? null, cdpPort })
+    : null;
 
   return startAnswer({
     command: schema.name,
@@ -619,7 +623,7 @@ export async function handler(
       ...sessionIdentityWarnings(settled, loaded, args.projectPath, browser),
       grantProblem,
       grants?.warning,
-      toolbarPinWarning(toolbarPin),
+      namedProfile ? namedProfileWarning(launchedProfile ?? carryover.profilePath) : toolbarPinWarning(toolbarPin),
       ...boot.warnings,
       markerWarning,
       idleWarning,
@@ -644,6 +648,9 @@ function keptCopyRefusal(
   allowEval: boolean,
 ): string {
   const asked = allowEval ? "allowEval" : "allowControl";
+  const own = path.resolve(held.path) === path.resolve(controlledCopyPath(projectPath, browser))
+    ? " It is this project's own controlled copy from an earlier controlled start here; being the same copy does not help, since the engine still loads it disabled."
+    : "";
 
   return envelope({
     ok: false,
@@ -651,7 +658,7 @@ function keptCopyRefusal(
     status: "profile-holds-controlled-copy",
     error: {
       code: "E_KEPT_PROFILE_CONTROLLED",
-      message: `The kept profile ${profilePath} already holds a controlled copy (${held.extensionId}, loaded from ${held.path}) from an earlier allowControl or allowEval run, and a second controlled start on it comes up with that copy disabled (ERR_BLOCKED_BY_CLIENT on its pages), so nothing was launched. ${ENGINE_COPY_LIMIT}`,
+      message: `The kept profile ${profilePath} already holds a controlled copy (${held.extensionId}, loaded from ${held.path}) from an earlier allowControl or allowEval run, and a second controlled start on it comes up with that copy disabled (ERR_BLOCKED_BY_CLIENT on its pages), so nothing was launched.${own} ${ENGINE_COPY_LIMIT}`,
     },
     value: { projectPath, browser, profile: { path: profilePath, kept: true }, controlledCopyId: held.extensionId, controlledCopyPath: held.path },
     hint: `Drop allowControl and allowEval to run on this profile with its data, or pass profile: "<new folder>" (or delete ${profilePath}) to run ${asked} on a clean one.`,

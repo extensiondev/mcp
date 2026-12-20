@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { isChromiumFamily } from "./browser-family";
 import { parseJsonObject } from "./json-object";
 import { findSessionInfo } from "./process-manager";
 import { gatedToolPointer } from "./tool-policy";
@@ -336,7 +337,7 @@ export function startProfileAnswer(facts: {
   controlled: boolean;
   isolated?: boolean;
   workerCacheCleared?: boolean;
-}): { fact: { path: string | null; kept: boolean; workerCacheCleared?: true }; line: string } {
+}): { fact: { path: string | null; kept: boolean; workerCacheCleared?: true; controlledRepeat?: "refused" }; line: string } {
   const { carryover, kept, browser, controlled } = facts;
 
   if (carryover.source === "real") {
@@ -347,9 +348,11 @@ export function startProfileAnswer(facts: {
   const where = kept ? carryover.profilePath : launched ?? browserProfileRootDir(facts.projectPath, browser);
 
   if (kept) {
+    const holdsCopy = controlled && isChromiumFamily(browser);
+
     return {
-      fact: { path: where, kept: true, ...(facts.workerCacheCleared ? { workerCacheCleared: true as const } : {}) },
-      line: `Browser profile ${where} is kept after extension_stop, so ${DATA_WORDS} carry into the next start on it${carryover.source === "default" ? `; it is this project's default ${browser} profile, and deleting the folder starts clean` : ""}.${facts.workerCacheCleared ? " The build's scripts changed since the last start on it, so its service worker cache was cleared and the new worker runs." : ""}`,
+      fact: { path: where, kept: true, ...(facts.workerCacheCleared ? { workerCacheCleared: true as const } : {}), ...(holdsCopy ? { controlledRepeat: "refused" as const } : {}) },
+      line: `Browser profile ${where} is kept after extension_stop, so ${DATA_WORDS} carry into the next start on it${carryover.source === "default" ? `; it is this project's default ${browser} profile, and deleting the folder starts clean` : ""}.${facts.workerCacheCleared ? " The build's scripts changed since the last start on it, so its service worker cache was cleared and the new worker runs." : ""}${holdsCopy ? ` This session loads its controlled copy into that profile, and the engine brings it back disabled on the next start there, so the next start with allowControl or allowEval on ${where} is refused (E_KEPT_PROFILE_CONTROLLED). To repeat a controlled start, pass profile: "<new folder>" or delete the folder first; a start without allowControl and allowEval keeps its data.` : ""}`,
     };
   }
 

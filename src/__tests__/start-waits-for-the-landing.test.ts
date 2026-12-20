@@ -282,6 +282,25 @@ describe("extension_start waits for the build and the browser the way extension_
     expect(result.value.toolbarPin).toMatchObject({ pinned: true });
   });
 
+  it("says in one warning that a named profile turns off the pin and the simulated toolbar click, and why (ledger 2100)", async () => {
+    fs.mkdirSync(path.join(live.project, "dist", "chrome"), { recursive: true });
+    fs.writeFileSync(path.join(live.project, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Pin", version: "1.0.0", action: {} }));
+
+    const result = JSON.parse(await handler({ projectPath: live.project, headless: false, allowControl: true, profile: "mine" }));
+    const said = (result.warnings ?? []).filter((line: string) => /toolbar/.test(line));
+
+    expect(result.value.toolbarPin).toEqual({ pinned: false, reason: expect.stringContaining("a profile the caller named") });
+    expect(said).toEqual([expect.stringMatching(/^The toolbar pin and the simulated toolbar click are off for this session: .*relaunch with replace: true and no profile/)]);
+    expect([live.chromePinned, live.cdpCalls]).toEqual([false, []]);
+  });
+
+  it("tells the first controlled start on a kept profile that a repeat there is refused (ledger 2100)", async () => {
+    const result = JSON.parse(await handler({ projectPath: live.project, headless: true, allowControl: true, profile: "kept" }));
+
+    expect(result.value.profile).toMatchObject({ path: path.join(live.project, "kept"), kept: true, controlledRepeat: "refused" });
+    expect(result.hint).toContain(`the next start with allowControl or allowEval on ${path.join(live.project, "kept")} is refused (E_KEPT_PROFILE_CONTROLLED)`);
+  });
+
   it("pins nothing in a headless session", async () => {
     fs.mkdirSync(path.join(live.project, "dist", "chrome"), { recursive: true });
     fs.writeFileSync(path.join(live.project, "dist", "chrome", "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Pin", version: "1.0.0", action: {} }));

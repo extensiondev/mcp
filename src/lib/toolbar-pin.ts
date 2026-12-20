@@ -170,3 +170,11 @@ export function toolbarPinWarning(pin: ToolbarPin | null): string | null {
 
   return `The extension's toolbar button was not pinned, so it sits under the browser's extensions menu: ${pin.reason}.`;
 }
+
+export const NAMED_PROFILE_PIN_REASON = "the session runs on a profile the caller named, which may be the person's own, so this server does not change its toolbar";
+
+export function namedProfileWarning(profilePath: unknown): string {
+  const where = typeof profilePath === "string" && profilePath.trim() ? ` (${profilePath})` : "";
+
+  return `The toolbar pin and the simulated toolbar click are off for this session: it runs on a profile the caller named${where}, which may be the person's own, so this server neither changes its toolbar nor clicks as the person there. The button stays under the browser's extensions menu and extension_open {toolbarClick: true} is refused; relaunch with replace: true and no profile for both.`;
+}

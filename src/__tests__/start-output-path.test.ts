@@ -170,6 +170,17 @@ describe("extension_start on a kept profile with the control channel (ledger 206
     expect(refused.hint).toContain("Drop allowControl and allowEval to run on this profile with its data");
   });
 
+  it("names the held copy as this project's own when an earlier controlled start here put it there (ledger 2100)", async () => {
+    const project = tmpProject();
+    unpacked(project);
+    prefs(path.join(project, "kept"), { hhihloaekmmbpoalmcjddogaigcglmfa: { location: 4, path: path.join(project, "dist", "extension-js", "chrome", "controlled") } });
+
+    const refused = JSON.parse(await start.handler({ wait: false, projectPath: project, outputPath: "out", allowControl: true, headless: true, profile: "kept" }));
+
+    expect([refused.error.code, spawnedArgs]).toEqual(["E_KEPT_PROFILE_CONTROLLED", []]);
+    expect(refused.error.message).toContain("It is this project's own controlled copy from an earlier controlled start here");
+  });
+
   it("never answers ready when the profile lists the launched extension as disabled", async () => {
     const project = tmpProject();
     unpacked(project);
