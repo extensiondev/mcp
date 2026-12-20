@@ -123,8 +123,9 @@ describe("the Firefox report names what Firefox itself would say", () => {
         "chromium:side_panel": { default_path: "sidebar/index.html" },
         web_accessible_resources: [{ resources: ["a.js"], matches: ["<all_urls>"], extension_ids: ["abc"] }],
         background: { "chromium:service_worker": "bg.js", "firefox:scripts": ["bg.js"] },
+        declarative_net_request: { rule_resources: [{ id: "r", enabled: true, path: "rules.json" }] },
       },
-      ["public/images/icon-16.png", "src/sidebar/index.html", "src/bg.js", "src/a.js"],
+      ["public/images/icon-16.png", "src/sidebar/index.html", "src/bg.js", "src/a.js", "src/rules.json"],
     );
 
     const result = JSON.parse(await manifestValidate.handler({ projectPath: dir, browsers: ["firefox"] }));
@@ -133,6 +134,7 @@ describe("the Firefox report names what Firefox itself would say", () => {
     expect(result.value.browserSupport.firefox.supported).toBe(true);
     expect(warnings.find((w) => w.includes("gecko.id"))).toContain("new internal ID on every launch");
     expect(warnings.find((w) => w.includes('"version_name"'))).toContain("Chromium-only");
+    expect(warnings.find((w) => w.includes("declarative_net_request"))).toBeUndefined();
     expect(warnings.find((w) => w.includes("extension_ids"))).toBeDefined();
     expect(warnings.find((w) => w.includes("chromium:side_panel is declared and no firefox:sidebar_action"))).toBeDefined();
   });

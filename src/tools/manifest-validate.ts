@@ -38,7 +38,6 @@ const CHROMIUM_ONLY_KEYS = [
   "update_url",
   "offline_enabled",
   "side_panel",
-  "declarative_net_request",
   "cross_origin_embedder_policy",
   "cross_origin_opener_policy",
 ];
