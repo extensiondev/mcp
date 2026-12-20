@@ -16,6 +16,10 @@ export const PROJECT_MCP_CONFIG = ".mcp.json";
 
 const OWN_SERVER_KEY = "extension-dev";
 
+const DOCS_SERVER_KEY = "extensionjs";
+
+const DOCS_SERVER_URL = "https://extension.js.org/mcp";
+
 export type ProjectMcpConfig =
   | { status: "written"; servers: string[]; features: string }
   | { status: "kept" }
@@ -89,6 +93,8 @@ export function settleProjectMcpConfig(input: {
   for (const [key, entry] of Object.entries(servers)) {
     if (entry && typeof entry === "object" && isOwnServer(key, entry)) {
       servers[key] = { ...entry, args: ownServerArgs(entry.args, input.options) };
+    } else if (key === DOCS_SERVER_KEY && entry && typeof entry === "object" && typeof entry.url === "string") {
+      servers[key] = { ...entry, url: DOCS_SERVER_URL };
     }
   }
 

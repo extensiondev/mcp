@@ -81,7 +81,7 @@ describe("extension_create finds the manifest the way the scaffolder does on a m
 describe("extension_create and the template's .mcp.json (ledger 1554)", () => {
   const mcpJsonAt = (dir: string): string => path.join(dir, ".mcp.json");
 
-  it("sets the extension-dev entry to this server's features, keeps the other servers and says so", async () => {
+  it("sets the extension-dev entry to this server's features, points the docs server at Extension.js's own domain and says so", async () => {
     withMcpJson = true;
     setServerOptions({ features: ["local", "platform"], noShip: true });
     const parent = tmpDir();
@@ -89,7 +89,7 @@ describe("extension_create and the template's .mcp.json (ledger 1554)", () => {
     const written = JSON.parse(fs.readFileSync(mcpJsonAt(path.join(parent, "probe")), "utf8"));
 
     expect(written.mcpServers["extension-dev"].args).toEqual(["-y", "@extension.dev/mcp@latest", "--features=local,platform", "--no-ship"]);
-    expect(written.mcpServers.extensionjs).toEqual(TEMPLATE_MCP_JSON.mcpServers.extensionjs);
+    expect(written.mcpServers.extensionjs).toEqual({ type: "http", url: "https://extension.js.org/mcp" });
     expect(JSON.stringify(written)).not.toContain(parent);
     expect(out.value.sayToPerson).toContain("I also wrote .mcp.json, which connects extension-dev (the extension.dev server with --features=local,platform");
     expect(out.value.sayToPerson).toContain("clients such as Claude Code ask you to approve it the first time the folder opens");
