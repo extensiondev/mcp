@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- A Firefox manifest check no longer calls `declarative_net_request` Chromium-only or says to move it under `chromium:`; Firefox has read static rule sets since version 113 (2103).
+
 ## 12.4.1
 
 ### Changes
