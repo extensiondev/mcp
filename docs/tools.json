@@ -14,7 +14,7 @@
       "destructive": false,
       "idempotent": true,
       "openWorld": false,
-      "untrusted": false,
+      "untrusted": true,
       "inputs": [
         {
           "name": "projectPath",
@@ -376,7 +376,7 @@
       "destructive": false,
       "idempotent": true,
       "openWorld": false,
-      "untrusted": false,
+      "untrusted": true,
       "inputs": [
         {
           "name": "projectPath",
@@ -759,7 +759,7 @@
       "destructive": false,
       "idempotent": false,
       "openWorld": true,
-      "untrusted": false,
+      "untrusted": true,
       "inputs": [
         {
           "name": "projectPath",
@@ -928,7 +928,7 @@
       "destructive": false,
       "idempotent": true,
       "openWorld": true,
-      "untrusted": false,
+      "untrusted": true,
       "inputs": [
         {
           "name": "query",
@@ -1582,7 +1582,7 @@
       "destructive": false,
       "idempotent": true,
       "openWorld": false,
-      "untrusted": false,
+      "untrusted": true,
       "inputs": [
         {
           "name": "manifest",
@@ -2856,7 +2856,7 @@
       "destructive": false,
       "idempotent": false,
       "openWorld": true,
-      "untrusted": false,
+      "untrusted": true,
       "inputs": [
         {
           "name": "projectPath",
@@ -3012,7 +3012,7 @@
       "destructive": true,
       "idempotent": true,
       "openWorld": false,
-      "untrusted": false,
+      "untrusted": true,
       "inputs": [
         {
           "name": "projectPath",
@@ -3416,7 +3416,7 @@
       "destructive": false,
       "idempotent": true,
       "openWorld": true,
-      "untrusted": false,
+      "untrusted": true,
       "inputs": [
         {
           "name": "action",
