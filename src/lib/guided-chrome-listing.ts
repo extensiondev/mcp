@@ -13,7 +13,7 @@ import { CDPConnection } from "./cdp-connection";
 import { chromeLocalesOf } from "./chrome-listing-languages";
 import { CHROME_PRIVATE_LABEL, chromePlan, type ChromePlan, type ChromeVisibilityPick, type FetchBytes } from "./chrome-listing-plan";
 import { clientProjectDir } from "./client-roots";
-import { DASHBOARD_HOME, DASHBOARD_PAGE, itemUrl, newRun, panelSource, panelTick, submitRow, type ChromeRun, type ItemSave } from "./chrome-panel";
+import { DASHBOARD_HOME, DASHBOARD_PAGE, itemUrl, newRun, panelSource, panelTick, submitRow, type ChromeRun, type ItemSave, type SubmittedMark } from "./chrome-panel";
 import { envelope } from "./envelope";
 import { guidedEngine } from "./guided-browser";
 import { guidedConnectRuntime, openGuided, readStoreAccount, type GuidedConnectRuntime } from "./guided-connect";
@@ -102,14 +102,14 @@ export const cdpChromeDriver: ChromeDriver = {
  * panel's own, after the person's press. A Google sign-in tab is never
  * evaluated at all.
  */
-export async function chromeTick(run: ChromeRun, args: { port: number; driver: ChromeDriver; source: string; save?: ItemSave }): Promise<string> {
+export async function chromeTick(run: ChromeRun, args: { port: number; driver: ChromeDriver; source: string; save?: ItemSave; mark?: SubmittedMark }): Promise<string> {
   const target = dashboardTarget(await args.driver.targets(args.port));
   if (!target || !DASHBOARD_PAGE.test(target.url)) return "idle";
 
   const session = await args.driver.open(target.webSocketDebuggerUrl);
 
   try {
-    const placed = await panelTick(run, { evaluate: (expression) => evaluated(session, expression) }, { tabUrl: target.url, source: args.source, ...(args.save ? { save: args.save } : {}) });
+    const placed = await panelTick(run, { evaluate: (expression) => evaluated(session, expression) }, { tabUrl: target.url, source: args.source, ...(args.save ? { save: args.save } : {}), ...(args.mark ? { mark: args.mark } : {}) });
 
     return placed ? "relayed" : "idle";
   } finally {
@@ -133,7 +133,7 @@ export function chromeFillEnded(slug: string): boolean {
   return Boolean(progress && !progress.running && (progress.finished || progress.newPressed || progress.tried.length > 0 || progress.done.length > 0));
 }
 
-export function watchChromeListing(args: { slug: string; plan: ChromePlan; profileDir: string; save?: ItemSave; minutes?: number; driver?: ChromeDriver; proc?: GuidedProcess; source?: string | null }): ChromeRun | null {
+export function watchChromeListing(args: { slug: string; plan: ChromePlan; profileDir: string; save?: ItemSave; mark?: SubmittedMark; minutes?: number; driver?: ChromeDriver; proc?: GuidedProcess; source?: string | null }): ChromeRun | null {
   const source = args.source === undefined ? panelSource() : args.source;
 
   if (!source) return null;
@@ -161,7 +161,7 @@ export function watchChromeListing(args: { slug: string; plan: ChromePlan; profi
     if (!port) return;
 
     busy = true;
-    chromeTick(run, { port, driver, source, ...(args.save ? { save: args.save } : {}) })
+    chromeTick(run, { port, driver, source, ...(args.save ? { save: args.save } : {}), ...(args.mark ? { mark: args.mark } : {}) })
       .catch(() => "idle")
       .then(() => {
         if (run.ended) stop();
@@ -214,23 +214,29 @@ export async function platformPlan(slug: string, apiBase: string | undefined): P
   return { plan: { ...plan, account: account && "account" in account ? (account.account?.connectedAs ?? "") : "" } };
 }
 
+async function saveChromeSettings(slug: string, apiBase: string | undefined, settings: Record<string, unknown>): Promise<{ ok: true } | { ok: false; message: string }> {
+  const read = readStoreSettingsChange("chrome", settings);
+  if (!("patch" in read)) return { ok: false, message: "problem" in read ? read.problem : "the values were not read as Chrome store settings" };
+
+  const opened = await openProjectApi({ command: "extension_submit", project: slug, api: apiBase });
+  if (!opened.ok) return { ok: false, message: opened.message };
+
+  const sent = await projectApiSend(opened.api, "PUT", "stores/config", { chrome: read.patch });
+
+  return sent.ok ? { ok: true } : { ok: false, message: sent.message };
+}
+
 export function platformSave(slug: string, apiBase: string | undefined): ItemSave {
-  return async (ids) => {
-    const read = readStoreSettingsChange("chrome", { chromeItemId: ids.itemId, publisherId: ids.publisherId });
-    if (!("patch" in read)) return { ok: false, message: "problem" in read ? read.problem : "the ids were not read as Chrome store settings" };
+  return (ids) => saveChromeSettings(slug, apiBase, { chromeItemId: ids.itemId, publisherId: ids.publisherId });
+}
 
-    const opened = await openProjectApi({ command: "extension_submit", project: slug, api: apiBase });
-    if (!opened.ok) return { ok: false, message: opened.message };
-
-    const sent = await projectApiSend(opened.api, "PUT", "stores/config", { chrome: read.patch });
-
-    return sent.ok ? { ok: true } : { ok: false, message: sent.message };
-  };
+export function platformMark(slug: string, apiBase: string | undefined): SubmittedMark {
+  return () => saveChromeSettings(slug, apiBase, { firstSubmitted: true });
 }
 
 export const chromeListingDeps: ChromeListingDeps = {
   plan: platformPlan,
-  watch: (args) => watchChromeListing({ ...args, save: platformSave(args.slug, args.api) }),
+  watch: (args) => watchChromeListing({ ...args, save: platformSave(args.slug, args.api), mark: platformMark(args.slug, args.api) }),
 };
 
 function chromeOnly(runtime: GuidedConnectRuntime): GuidedConnectRuntime {
@@ -274,20 +280,28 @@ function progressOf(run: ChromeRun): Record<string, unknown> {
     ...(progress.created ? { itemSaved: progress.itemSaved ? true : run.saveError || "saving" } : {}),
     running: progress.running,
     finished: progress.finished,
+    submitted: progress.submitted ? true : run.submitError || false,
     done: progress.done,
     filled: progress.filled,
     ...(run.plan.locales.length ? { languages: run.plan.locales.map((row) => progress.languages.find((done) => done.locale === row.locale)?.line ?? `${row.locale}: waiting for the default language's Store listing to be saved`) } : {}),
-    checklist: progress.finished ? [...progress.missing, submitRow(run)] : progress.missing,
+    checklist: progress.submitted ? [] : progress.finished ? [...progress.missing, submitRow(run)] : progress.missing,
     notes: run.plan.notes,
   };
 }
 
 function lineOf(run: ChromeRun): string {
+  if (run.progress.submitted) return "The dashboard shows the Chrome item as Pending review, and extension.dev recorded the first submission.";
   if (run.progress.finished && !run.progress.missing.length) return "The Chrome draft is filled, saved and every line is answered, so it is ready for review; the one step left is the approval-gated publish call.";
   if (run.progress.finished) return "The Chrome draft is filled and saved, and it stays a draft; the panel's checklist names what is left.";
   if (run.progress.running) return "The panel on the dashboard is filling the listing.";
 
   return "The panel on the dashboard waits for the person's press on its button.";
+}
+
+const statusCall = (slug: string) => `extension_submission_read {action: "status", project: "${slug}"}`;
+
+function submittedStep(run: ChromeRun, slug: string): string {
+  return !run.progress.submitted && run.submitError ? ` The dashboard shows the item as Pending review and it was not recorded on the project (${run.submitError}); call extension_submit {action: "configure-store", store: "chrome", project: "${slug}", storeSettings: {firstSubmitted: true}}.` : "";
 }
 
 function saveItemStep(run: ChromeRun, slug: string): string {
@@ -336,7 +350,9 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
   if (live) {
     const say = lineOf(live);
     const again = `extension_submit {action: "first-submission", store: "chrome", project: "${slug}", replace: true}`;
-    const hint = live.progress.finished
+    const hint = live.progress.submitted
+      ? `${say} Read the review with ${statusCall(slug)}; this read changed nothing. ${GUIDED_WINDOW_CLOSE}`
+      : live.progress.finished
       ? `The guided Chrome run finished and this read changed nothing. To send the saved draft to review, ${submitRow(live).replace(/^Submit for review: /, "")}. To fill the dashboard again from the listing as it is now (for example after sync-listing changed it), call ${again}. ${GUIDED_WINDOW_CLOSE}`
       : `The guided window already holds the tools panel for this Chrome listing; nothing new was opened. ${live.progress.running ? "" : `If the panel stopped, the person presses Continue on it; ${again} starts a fresh run.`}`.trim();
 
@@ -344,8 +360,8 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
       ok: true,
       command,
       status: CHROME_LISTING_STATUS,
-      value: { ...kept, opened: true, progress: progressOf(live), sayToPerson: say, nextStep: live.progress.finished ? nextStep("publish", submitRow(live)) : nextStep("dashboard", say, live.progress.itemId ? itemUrl(live.progress) : DASHBOARD_HOME) },
-      hint: `${hint}${saveItemStep(live, slug)}`,
+      value: { ...kept, opened: true, progress: progressOf(live), sayToPerson: say, nextStep: live.progress.submitted ? nextStep("watch", `Read the review with ${statusCall(slug)}.`) : live.progress.finished ? nextStep("publish", submitRow(live)) : nextStep("dashboard", say, live.progress.itemId ? itemUrl(live.progress) : DASHBOARD_HOME) },
+      hint: `${hint}${saveItemStep(live, slug)}${submittedStep(live, slug)}`,
     });
   }
 
