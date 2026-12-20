@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 12.4.1
+
 ### Changes
 
 - Ledger 2100. A headed `extension_start` with `profile` answers `value.toolbarPin: {pinned: false, reason}` and one warning that the pin and the simulated toolbar click are off on a named profile, and why; a controlled start on a kept profile says the next controlled start there is refused (`value.profile.controlledRepeat`).
