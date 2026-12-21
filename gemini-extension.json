@@ -1,13 +1,13 @@
 {
   "name": "extension-dev",
-  "version": "12.4.3",
+  "version": "12.4.4",
   "description": "Build, run, debug, test and ship Chrome, Firefox, Edge and Safari extensions from your AI agent.",
   "mcpServers": {
     "extension-dev": {
       "command": "npx",
       "args": [
         "-y",
-        "@extension.dev/mcp@12.4.3"
+        "@extension.dev/mcp@12.4.4"
       ],
       "timeout": 1260000
     }
