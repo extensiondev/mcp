@@ -439,7 +439,7 @@ describe("1699: a DevTools panel is captured through the DevTools window that ho
     const settled: { text: string | null } = { text: null };
     const call = screenshot.handler({ projectPath: dir, path: "shots/devtools.png", ...args } as Parameters<typeof screenshot.handler>[0]).then((text) => (settled.text = text));
 
-    while (settled.text === null) await vi.advanceTimersByTimeAsync(10);
+    while (settled.text === null) await new Promise((resolve) => setImmediate(resolve)).then(() => vi.advanceTimersByTimeAsync(10));
 
     return { answer: JSON.parse(await call), ms: Date.now() - started };
   };
