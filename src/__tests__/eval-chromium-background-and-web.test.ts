@@ -424,6 +424,23 @@ describe("extension_eval evaluates a web tab named by url over CDP, so Trusted T
   });
 });
 
+describe("a page whose own policy refuses an evaluated string is read over the debug port", () => {
+  it.each([
+    ["Trusted Types policy", "Evaluating a string as JavaScript violates this document's Trusted Type assignment requirements."],
+    ["Content-Security-Policy", "Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script"],
+  ])("answers past the page's %s with no url, and says which route read it", async (policy, message) => {
+    const p = project(MV3);
+    relayReply = () => actVerbAnswer(evalRefusal({ code: "E_EVAL", name: "EvalError", message, engine: "chromium" }), "extension_eval");
+    cdpTargets = [{ id: "web", type: "page", url: "https://www.youtube.com/shorts", title: "" }];
+    evaluateResponse = (params) => ({ result: { type: "string", value: String(params.expression).includes("visibilityState") ? "visible" : "Shorts" } });
+    const read = JSON.parse(await evalTool.handler({ projectPath: p.dir, browser: "chrome", context: "page", expression: "document.title" }));
+
+    expect([read.ok, read.value]).toEqual([true, "Shorts"]);
+    expect(read.warnings.join(" ")).toContain(policy);
+    expect(read.warnings.join(" ")).toContain("over the debug port (CDP)");
+  });
+});
+
 describe("the debug-port routes honor the session's eval gate", () => {
   it.each([
     ["the background", { context: "background" }],

@@ -1412,7 +1412,18 @@ async function evaluateExtensionTabBeforeInjection(
   return actFrameJson(parsed);
 }
 
-async function evaluateChromiumPageWithoutScripting(
+function pagePolicyThatRefusedEval(refused: Record<string, any>): string | null {
+  if (TRUSTED_TYPES_REFUSAL.test(String(refused.error?.message ?? ""))) return "Trusted Types policy";
+
+  return pageEvalRefusedByCsp(refused) ? "Content-Security-Policy" : null;
+}
+
+/* @invariant A PAGE'S OWN POLICY NEVER ENDS A CHROMIUM PAGE READ (ledger
+ * 2136). The engine evaluates a string inside the page, which a strict CSP or
+ * Trusted Types refuses, and the debug port is governed by neither. When the
+ * tab to read is not certain, the refusal stands and asks for the url.
+ */
+async function evaluateChromiumPageOverDebugPort(
   args: ActArgs & { expression: string },
   browser: string,
   context: string | undefined,
@@ -1421,13 +1432,19 @@ async function evaluateChromiumPageWithoutScripting(
   if (!isChromiumFamily(browser) || context !== "page") return null;
 
   const refused = parseFrameObject(raw);
-  if (refused?.ok !== false || !CHROMIUM_NO_SCRIPTING.test(String(refused.error?.message ?? ""))) return null;
+  if (refused?.ok !== false) return null;
 
-  const reason = chromiumNoScriptingReason(browser);
+  const noScripting = CHROMIUM_NO_SCRIPTING.test(String(refused.error?.message ?? ""));
+  const policy = noScripting ? null : pagePolicyThatRefusedEval(refused);
+  if (!noScripting && !policy) return null;
+
+  const reason = policy ? `the page's own ${policy} refuses a string evaluated inside it` : chromiumNoScriptingReason(browser);
   const resolved = await resolveCdpPort(args.projectPath, browser, { timeoutMs: args.timeout });
   const picked = resolved ? await pickChromiumWebPage(resolved.port, args, browser, schema.name) : { why: "the session records no debug port to read it over" };
 
   if ("why" in picked) {
+    if (policy) return null;
+
     return envelope({
       ok: false,
       command: schema.name,
@@ -1440,7 +1457,7 @@ async function evaluateChromiumPageWithoutScripting(
   const parsed = parseFrameObject(await evaluateByTargetId(args, browser, picked.targetId));
   if (!parsed) return null;
 
-  addWarning(parsed, `Because ${reason}, this evaluated in ${picked.url} over the debug port (CDP), in the page's own world. The build's manifest needs no change for this.`);
+  addWarning(parsed, `Because ${reason}, this evaluated in ${picked.url} over the debug port (CDP), in the page's own world. ${policy ? "The site's policy does not govern that route" : "The build's manifest needs no change for this"}.`);
 
   return actFrameJson(parsed);
 }
@@ -2435,7 +2452,7 @@ async function evaluateRouted(
     const extensionTab = await evaluateExtensionTabBeforeInjection(args, browser, context, raw);
     if (extensionTab !== null) return extensionTab;
 
-    const overDebugPort = await evaluateChromiumPageWithoutScripting(args, browser, context, raw);
+    const overDebugPort = await evaluateChromiumPageOverDebugPort(args, browser, context, raw);
     if (overDebugPort !== null) return overDebugPort;
 
     const mv2Fallback = await evaluateThroughExecuteScript(args, browser, context, raw);
