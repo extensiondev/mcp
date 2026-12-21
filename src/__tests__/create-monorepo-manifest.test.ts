@@ -7,6 +7,9 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 
 import { DEFAULT_SERVER_OPTIONS, setServerOptions } from "../lib/tool-policy";
 
+import type * as ExecModule from "../lib/exec";
+
+
 let manifestRel = "packages/extension/src/manifest.json";
 let withMcpJson = false;
 
@@ -31,6 +34,18 @@ vi.mock("extension-create", () => ({
   }),
 }));
 
+const installs: Array<{ command: string; args: string[]; cwd: string }> = [];
+vi.mock("../lib/exec", async (importOriginal) => ({
+  ...(await importOriginal<typeof ExecModule>()),
+  runPackageInstall: async (command: string, args: string[], options: { cwd: string }) => {
+    installs.push({ command, args, cwd: options.cwd });
+
+    return { code: 0, timedOut: false, output: "" };
+  },
+}));
+
+vi.mock("../lib/npm-latest", () => ({ npmLatest: async () => "9.9.9" }));
+
 const create = await import("../tools/create");
 const validate = await import("../tools/manifest-validate");
 const { looksLikeExtensionFolder } = await import("../lib/source-archive");
@@ -48,6 +63,7 @@ function tmpDir(): string {
 afterEach(() => {
   manifestRel = "packages/extension/src/manifest.json";
   withMcpJson = false;
+  installs.length = 0;
   setServerOptions(DEFAULT_SERVER_OPTIONS);
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -123,6 +139,73 @@ describe("a project whose manifest sits in a subfolder is read as the engine rea
     write(deep, "a/b/c/d/manifest.json");
 
     expect([(await validated(wxt)).ok, (await validated(deep)).ok]).toEqual([false, false]);
+  });
+});
+
+describe("template none puts Extension.js into an extension that exists (ledger 2118)", () => {
+  const MANIFEST = '{\n    "manifest_version": 3,\n    "name": "__MSG_title__",\n    "default_locale": "en",\n    "version": "1.2.0",\n    "permissions": ["tabs", "storage"]\n}\n';
+
+  const folder = (files: Record<string, string>): string => {
+    const root = tmpDir();
+
+    for (const [rel, content] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+      fs.writeFileSync(path.join(root, rel), content);
+    }
+
+    return root;
+  };
+
+  const read = (root: string, rel: string) => fs.readFileSync(path.join(root, rel), "utf8");
+  const adopt = async (projectName: string, install = true) => JSON.parse(await create.handler({ projectName, template: "none", install }));
+
+  it("adds the scripts, the dependency, the ignore lines and the Firefox ID, keeps the author's lines, and a second call writes nothing", async () => {
+    const root = folder({
+      "manifest.json": MANIFEST,
+      "package.json": '{\n\t"name": "lens",\n\t"scripts": {\n\t\t"test": "node t.js"\n\t}\n}',
+      "pnpm-lock.yaml": "",
+      ".gitignore": "/dist/",
+      ".git/config": '[remote "origin"]\n\turl = https://github.com/Ada/tab-lens.git\n',
+    });
+    const out = await adopt(root);
+    const pkg = JSON.parse(read(root, "package.json"));
+
+    expect(out.status).toBe("adopted");
+    expect(out.value.wrote.map((write: { file: string }) => write.file)).toEqual(["package.json", ".gitignore", "manifest.json"]);
+    expect(pkg.scripts).toMatchObject({ test: "node t.js", dev: "extension dev", "build:edge": "extension build --browser=edge" });
+    expect(pkg.devDependencies).toEqual({ extension: "^9.9.9" });
+    expect(read(root, "package.json")).toContain('\n\t"name": "lens"');
+    expect(read(root, ".gitignore")).toBe("/dist/\nnode_modules\n.extension-js\n");
+    expect(read(root, "manifest.json").startsWith(MANIFEST.slice(0, MANIFEST.lastIndexOf("\n}")))).toBe(true);
+    expect(JSON.parse(read(root, "manifest.json")).browser_specific_settings).toEqual({ gecko: { id: "tab-lens@ada.github.io" } });
+    expect(installs).toEqual([{ command: "pnpm", args: expect.arrayContaining(["install", "--ignore-scripts", "--no-frozen-lockfile"]), cwd: root }]);
+    expect(installs[0]!.args).not.toContain("--frozen-lockfile");
+    expect(await adopt(root, false)).toMatchObject({ status: "already-adopted", value: { wrote: [] } });
+  });
+
+  it("suggests an ID from the _locales name and writes none when the project shows no owner", async () => {
+    const root = folder({ "manifest.json": MANIFEST, "_locales/en/messages.json": '{"title":{"message":"Tab Lens"}}' });
+    const out = await adopt(root, false);
+
+    expect(read(root, "manifest.json")).toBe(MANIFEST);
+    expect(out.warnings.join(" ")).toContain('"tab-lens@example.com"');
+    expect(out.value.depsInstalled).toBe(false);
+    expect(installs).toEqual([]);
+  });
+
+  it.each([
+    ["a dev script that means something else", { "manifest.json": MANIFEST, "package.json": '{"scripts":{"dev":"vite"}}' }, "script-clash", '"dev": "vite"'],
+    ["a package.json that does not parse", { "manifest.json": MANIFEST, "package.json": "{" }, "package-unreadable", "package.json"],
+    ["a project another framework builds", { "manifest.json": MANIFEST, "wxt.config.ts": "" }, "other-framework", "WXT"],
+    ["a folder with no manifest", { "readme.md": "" }, "manifest-not-found", "holds no manifest.json"],
+  ])("refuses %s and leaves the folder as it was", async (_label, files, status, words) => {
+    const root = folder(files as Record<string, string>);
+    const out = await adopt(root);
+
+    expect([out.ok, out.status]).toEqual([false, status]);
+    expect(out.error.message).toContain(words);
+    expect(fs.readdirSync(root).sort()).toEqual(Object.keys(files).sort());
+    expect(installs).toEqual([]);
   });
 });
 

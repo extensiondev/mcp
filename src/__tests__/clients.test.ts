@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { CLIENTS, HOSTED_NOTE, HOSTED_URL, buildRecipe, recipeVariants, type ClientId, type Reach, type Recipe } from "../clients";
+import { CLIENTS, HOSTED_NOTE, HOSTED_URL, buildRecipe, recipeVariants, recommendedSetup, type ClientId, type Reach, type Recipe } from "../clients";
 import { SAFARI_BUILD_BUDGET_MS } from "../lib/safari-build-options";
 import { resolveServerOptions } from "../lib/tool-policy";
 
@@ -26,6 +26,10 @@ describe("buildRecipe", () => {
     for (const client of CLIENTS) {
       expect(recipe(client.id).login, client.id).toBe(HOSTED_ONLY.includes(client.id) ? undefined : "npx -y @extension.dev/mcp@latest login --project acme/app");
     }
+  });
+
+  it("names one setup to use when unsure: the local server through npm, or the hosted one where no local server runs", () => {
+    for (const { id } of CLIENTS) expect(recommendedSetup(id), id).toEqual(HOSTED_ONLY.includes(id) ? { server: "hosted", reach: "everything", manager: null } : { server: "local", reach: "everything", manager: "npm" });
   });
 
   it("writes a renamed client with both names, the new one first, under the id it always had", () => {

@@ -195,7 +195,7 @@ export function engineUpgradeCommand(projectPath: string, target = "latest"): st
   return `(cd ${shellPath(projectPath)} && ${add} extension@${target})`;
 }
 
-function pinTarget(): string {
+export function pinTarget(): string {
   const pin = pinnedCliVersion();
 
   return pin === "" || pin === "latest" ? "latest" : pin;

@@ -6,6 +6,8 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { npmLatest } from "./npm-latest";
+
 import { version } from "../../package.json";
 
 export const NPM_PACKAGE_URL = "https://registry.npmjs.org/@extension.dev%2Fmcp";
@@ -32,16 +34,9 @@ export function versionBehind(current: string, latest: string): boolean {
 }
 
 export async function versionCheck(fetchImpl: typeof fetch = fetch, current: string = version): Promise<VersionCheck> {
-  let latest: unknown;
+  const latest = await npmLatest("@extension.dev/mcp", fetchImpl);
 
-  try {
-    const response = await fetchImpl(NPM_PACKAGE_URL, { headers: { accept: "application/vnd.npm.install-v1+json" }, signal: AbortSignal.timeout(2500) });
-    latest = response.ok ? ((await response.json()) as { "dist-tags"?: { latest?: unknown } })["dist-tags"]?.latest : undefined;
-  } catch {
-    latest = undefined;
-  }
-
-  if (typeof latest !== "string" || !latest) {
+  if (!latest) {
     return { check: "server-version", status: "info", detail: `This server is @extension.dev/mcp ${current}; npm's latest version could not be read just now, so it was not compared.` };
   }
 

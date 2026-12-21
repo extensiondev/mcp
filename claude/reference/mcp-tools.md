@@ -182,10 +182,10 @@ Create a new extension from a template (extension_templates_read), plain JavaScr
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectName` | string | yes |  | Project directory name. Alias: name. |
-| `parentDir` | string | no |  | Where to create it; default the MCP server process cwd. Aliases: parent, into. |
-| `template` | string | no | `"typescript"` | Catalog slug, e.g. 'react'. |
+| `parentDir` | string | no |  | Default the MCP server process cwd. Aliases: parent, into. |
+| `template` | string | no | `"typescript"` | Catalog slug, e.g. 'react'; 'none' adds Extension.js to projectName. |
 | `install` | boolean | no | `true` | Install dependencies. |
-| `mcpJson` | boolean | no | `true` | Keep the template's .mcp.json, set to this server's features; false leaves none. A folder's own .mcp.json is never overwritten. |
+| `mcpJson` | boolean | no | `true` | Keep the template's .mcp.json, set to this server's features; a folder's own is never overwritten. |
 
 ## extension_dev
 

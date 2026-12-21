@@ -723,14 +723,14 @@
           "name": "parentDir",
           "type": "string",
           "required": false,
-          "description": "Where to create it; default the MCP server process cwd. Aliases: parent, into."
+          "description": "Default the MCP server process cwd. Aliases: parent, into."
         },
         {
           "name": "template",
           "type": "string",
           "required": false,
           "default": "typescript",
-          "description": "Catalog slug, e.g. 'react'."
+          "description": "Catalog slug, e.g. 'react'; 'none' adds Extension.js to projectName."
         },
         {
           "name": "install",
@@ -744,7 +744,7 @@
           "type": "boolean",
           "required": false,
           "default": true,
-          "description": "Keep the template's .mcp.json, set to this server's features; false leaves none. A folder's own .mcp.json is never overwritten."
+          "description": "Keep the template's .mcp.json, set to this server's features; a folder's own is never overwritten."
         }
       ]
     },

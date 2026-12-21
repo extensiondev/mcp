@@ -402,6 +402,18 @@ export function recipeVariants(input: Omit<RecipeInput, "manager">): Record<Pack
   ) as Record<PackageManager, RecipeVariant>;
 }
 
+export interface RecommendedSetup {
+  server: "local" | "hosted";
+  reach: Reach;
+  manager: PackageManager | null;
+}
+
+export function recommendedSetup(client: ClientId): RecommendedSetup {
+  const { command, config } = localRecipe({ client, reach: "everything", project: "" });
+
+  return command || config ? { server: "local", reach: "everything", manager: "npm" } : { server: "hosted", reach: "everything", manager: null };
+}
+
 export function buildRecipe(input: RecipeInput): Recipe {
   const local = localRecipe(input);
 

@@ -11,6 +11,11 @@
       "label": "Claude",
       "tier": "first-class",
       "subtitle": "Hosted server only",
+      "recommended": {
+        "server": "hosted",
+        "reach": "everything",
+        "manager": null
+      },
       "recipes": {
         "everything": {
           "client": "claude",
@@ -32,6 +37,11 @@
       "id": "claude-code",
       "label": "Claude Code",
       "tier": "first-class",
+      "recommended": {
+        "server": "local",
+        "reach": "everything",
+        "manager": "npm"
+      },
       "recipes": {
         "everything": {
           "client": "claude-code",
@@ -89,6 +99,11 @@
       "id": "cursor",
       "label": "Grok Build (formerly Cursor)",
       "tier": "first-class",
+      "recommended": {
+        "server": "local",
+        "reach": "everything",
+        "manager": "npm"
+      },
       "recipes": {
         "everything": {
           "client": "cursor",
@@ -206,6 +221,11 @@
       "id": "vscode",
       "label": "VS Code",
       "tier": "first-class",
+      "recommended": {
+        "server": "local",
+        "reach": "everything",
+        "manager": "npm"
+      },
       "recipes": {
         "everything": {
           "client": "vscode",
@@ -309,6 +329,11 @@
       "id": "codex",
       "label": "Codex",
       "tier": "first-class",
+      "recommended": {
+        "server": "local",
+        "reach": "everything",
+        "manager": "npm"
+      },
       "recipes": {
         "everything": {
           "client": "codex",
@@ -421,6 +446,11 @@
       "id": "antigravity",
       "label": "Antigravity",
       "tier": "first-class",
+      "recommended": {
+        "server": "local",
+        "reach": "everything",
+        "manager": "npm"
+      },
       "recipes": {
         "everything": {
           "client": "antigravity",
@@ -521,6 +551,11 @@
       "id": "kiro",
       "label": "Kiro",
       "tier": "first-class",
+      "recommended": {
+        "server": "local",
+        "reach": "everything",
+        "manager": "npm"
+      },
       "recipes": {
         "everything": {
           "client": "kiro",
@@ -625,6 +660,11 @@
       "label": "ChatGPT",
       "tier": "first-class",
       "subtitle": "Hosted server only",
+      "recommended": {
+        "server": "hosted",
+        "reach": "everything",
+        "manager": null
+      },
       "recipes": {
         "everything": {
           "client": "chatgpt",
@@ -650,6 +690,11 @@
       "id": "devin",
       "label": "Devin Desktop (formerly Windsurf)",
       "tier": "first-class",
+      "recommended": {
+        "server": "local",
+        "reach": "everything",
+        "manager": "npm"
+      },
       "recipes": {
         "everything": {
           "client": "devin",
@@ -766,6 +811,11 @@
       "label": "Other clients",
       "tier": "first-class",
       "subtitle": "Claude Desktop and .mcp.json",
+      "recommended": {
+        "server": "local",
+        "reach": "everything",
+        "manager": "npm"
+      },
       "recipes": {
         "everything": {
           "client": "json",
@@ -866,6 +916,11 @@
       "id": "goose",
       "label": "goose",
       "tier": "docs",
+      "recommended": {
+        "server": "local",
+        "reach": "everything",
+        "manager": "npm"
+      },
       "recipes": {
         "everything": {
           "client": "goose",
@@ -967,6 +1022,11 @@
       "id": "opencode",
       "label": "OpenCode",
       "tier": "docs",
+      "recommended": {
+        "server": "local",
+        "reach": "everything",
+        "manager": "npm"
+      },
       "recipes": {
         "everything": {
           "client": "opencode",
@@ -1068,6 +1128,11 @@
       "id": "amp",
       "label": "Amp",
       "tier": "docs",
+      "recommended": {
+        "server": "local",
+        "reach": "everything",
+        "manager": "npm"
+      },
       "recipes": {
         "everything": {
           "client": "amp",
@@ -1180,6 +1245,11 @@
       "label": "Android Studio",
       "tier": "docs",
       "subtitle": "Hosted server only",
+      "recommended": {
+        "server": "hosted",
+        "reach": "everything",
+        "manager": null
+      },
       "recipes": {
         "everything": {
           "client": "android-studio",

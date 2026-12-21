@@ -78,6 +78,8 @@ import { teamUnknownToXcodeRefusal } from "../lib/xcode-teams";
 import { isWasmPolicyLine } from "../lib/wasm-policy";
 import { withoutEngineRepeats } from "../lib/engine-repeats";
 import { reviewCoverageNotes, reviewDistReport, reviewRiskPointer, storeMdLine, wasmGrantLine } from "../lib/store-review";
+import { npmLatest } from "../lib/npm-latest";
+import { versionBehind } from "../lib/version-check";
 import { handRunCommand, handRunSentence } from "../lib/store-md-toolchain";
 import { dropTrailing } from "../lib/linear-text";
 import { reportProgress } from "../lib/call-progress";
@@ -408,6 +410,15 @@ export function toolchainValue(summary: EngineBuildSummary | null, labels?: Engi
     ...(ran && labels?.installed ? { extensionJsInstalled: labels.installed } : {}),
     ...(pm && typeof pm.name === "string" && typeof pm.version === "string" ? { packageManager: { name: pm.name, version: pm.version } } : {}),
   };
+}
+
+async function undeclaredEngineNote(projectPath: string, toolchain: ToolchainValue | null): Promise<string | null> {
+  if (!toolchain?.extensionJs || toolchain.extensionJsSource !== "server-pin" || toolchain.extensionJsDeclared || toolchain.extensionJsInstalled) return null;
+
+  const latest = await npmLatest("extension");
+  const newer = latest && versionBehind(toolchain.extensionJs, latest) ? ` npm has ${latest}.` : "";
+
+  return `This build ran this server's own extension@${toolchain.extensionJs}: ${projectPath} does not depend on Extension.js, so nothing in it runs dev or build without this server.${newer} extension_create (projectName: ${projectPath}, template: "none") adds the scripts, the dependency and the ignore lines.`;
 }
 
 export function serverPinBuildNote(projectPath: string, toolchain: ToolchainValue | null): string | null {
@@ -1419,7 +1430,7 @@ export async function handler(args: {
       warnings.push(`This build ran this server's extension@${installedTooOld.pin}, since ${args.projectPath} had no node_modules/extension when it started; the install it ran put the project's own extension@${installedTooOld.version} there, and from now on every local tool runs that one, the next extension_build included. extension_start and extension_dev need ${installedTooOld.floor} or later, so they refuse it until \`${installedTooOld.install}\` moves it.`);
     }
 
-    const serverPinNote = installedTooOld ? null : serverPinBuildNote(args.projectPath, toolchain);
+    const serverPinNote = installedTooOld ? null : serverPinBuildNote(args.projectPath, toolchain) ?? (await undeclaredEngineNote(args.projectPath, toolchain));
 
     if (serverPinNote) warnings.push(serverPinNote);
 

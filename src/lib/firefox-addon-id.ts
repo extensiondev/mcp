@@ -9,6 +9,9 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { pathIdentity } from "./path-project";
+import { localizedMessage, messageKeyOf } from "./publish-localized-name";
+
 type Row = Record<string, unknown>;
 
 /* @invariant
@@ -25,6 +28,7 @@ export interface ProposedGeckoId {
   id: string;
   key: string;
   why: string;
+  placeholder: boolean;
 }
 
 function slugOf(value: unknown): string {
@@ -86,6 +90,19 @@ function readPackage(folders: string[]): Row {
   return {};
 }
 
+function localizedManifestName(manifest: Row, manifestDir: string): string {
+  const key = messageKeyOf(manifest.name);
+  if (!key || typeof manifest.default_locale !== "string") return "";
+
+  try {
+    const file = path.join(manifestDir, "_locales", path.basename(manifest.default_locale), "messages.json");
+
+    return localizedMessage(JSON.parse(fs.readFileSync(file, "utf8")), key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
 export function proposedGeckoId(manifest: Row, view: Row, manifestPath: string | null): ProposedGeckoId {
   const manifestDir = manifestPath ? path.dirname(path.resolve(manifestPath)) : "";
   const projectRoot = path.basename(manifestDir) === "src" ? path.dirname(manifestDir) : manifestDir;
@@ -94,6 +111,7 @@ export function proposedGeckoId(manifest: Row, view: Row, manifestPath: string |
   const packageName = typeof pkg.name === "string" ? pkg.name.slice(pkg.name.lastIndexOf("/") + 1) : "";
   const names: Array<[string, string]> = [
     [slugOf(manifestName), "the manifest name"],
+    [slugOf(manifestPath ? localizedManifestName(manifest, manifestDir) : ""), "the manifest name in _locales"],
     [slugOf(packageName), "the package name"],
     [slugOf(path.basename(projectRoot)), "the project folder's name"],
     ["extension", "a placeholder name"],
@@ -103,15 +121,20 @@ export function proposedGeckoId(manifest: Row, view: Row, manifestPath: string |
     [ownHostOf(pkg.homepage), "the host of the package homepage"],
     [ownHostOf(authorUrlOf(pkg.author)), "the host of the package author URL"],
   ];
+  const origin = manifestPath && !hosts.some(([value]) => value) ? pathIdentity(projectRoot) : null;
+  const repositoryId = origin?.owner && origin.repo ? `${origin.repo}@${origin.owner}.github.io` : "";
   const [slug, nameFrom] = names.find(([value]) => value)!;
   const [host, hostFrom] = hosts.find(([value]) => value) ?? [PLACEHOLDER_HOST, `${PLACEHOLDER_HOST} because the project shows no domain of the owner's`];
   const local = slug.slice(0, ID_MAX - 1 - host.length).split("-").filter(Boolean).join("-");
   const unprefixed = Boolean(manifest.browser_specific_settings) && typeof manifest.browser_specific_settings === "object";
 
+  const fromRepository = repositoryId !== "" && repositoryId.length <= ID_MAX;
+
   return {
-    id: `${local}@${host}`,
+    id: fromRepository ? repositoryId : `${local}@${host}`,
     key: `${unprefixed ? "" : "firefox:"}browser_specific_settings.gecko.id`,
-    why: `${nameFrom}, at ${hostFrom}`,
+    placeholder: !fromRepository && host === PLACEHOLDER_HOST,
+    why: fromRepository ? `the GitHub repository ${origin!.owner}/${origin!.repo}` : `${nameFrom}, at ${hostFrom}`,
   };
 }
 

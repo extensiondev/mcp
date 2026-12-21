@@ -11,6 +11,7 @@ import path from "node:path";
 
 import { extensionCreate } from "extension-create";
 
+import { adoptProject } from "../lib/adopt-project";
 import { engineRefusal, exactVersion } from "../lib/exec";
 import { resolveEngineOverride } from "../lib/engine-override";
 import { captureTemplateSeed } from "../lib/funnel-telemetry";
@@ -32,6 +33,7 @@ import { reportProgress } from "../lib/call-progress";
 import { foldIntoFirstCommit } from "../lib/scaffold-first-commit";
 
 const COMMAND = "extension_create";
+const ADOPT_TEMPLATE = "none";
 
 const TEMPLATE_REF_ENV = "EXTENSION_CREATE_TEMPLATE_REF";
 
@@ -123,19 +125,16 @@ export const schema = {
     properties: {
       projectName: {
         type: "string",
-        description:
-          "Project directory name. Alias: name.",
+        description: "Project directory name. Alias: name.",
       },
       parentDir: {
         type: "string",
-        description:
-          "Where to create it; default the MCP server process cwd. Aliases: parent, into.",
+        description: "Default the MCP server process cwd. Aliases: parent, into.",
       },
       template: {
         type: "string",
         default: DEFAULT_TEMPLATE,
-        description:
-          "Catalog slug, e.g. 'react'.",
+        description: "Catalog slug, e.g. 'react'; 'none' adds Extension.js to projectName.",
       },
       install: {
         type: "boolean",
@@ -145,8 +144,7 @@ export const schema = {
       mcpJson: {
         type: "boolean",
         default: true,
-        description:
-          "Keep the template's .mcp.json, set to this server's features; false leaves none. A folder's own .mcp.json is never overwritten.",
+        description: "Keep the template's .mcp.json, set to this server's features; a folder's own is never overwritten.",
       },
     },
     required: ["projectName"],
@@ -194,6 +192,8 @@ export async function handler(args: {
   mcpJson?: boolean;
 }): Promise<string> {
   const start = Date.now();
+
+  if (args.template === ADOPT_TEMPLATE) return adoptProject(path.resolve(args.parentDir ?? "", args.projectName), { install: args.install ?? true });
 
   if (args.parentDir) {
     const parent = path.resolve(args.parentDir);

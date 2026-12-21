@@ -11,6 +11,10 @@
 - `extension_inspect` on Firefox reads an extension page the manifest does not declare once a tab shows it, and names the `extension_open` call when none does. Ledger 2122.
 - `http://*/*` with `https://*/*`, and `*://*/`, count as access to every site in the store review and in the permission trial, as `<all_urls>` does. Ledger 2119.
 - A project whose one `manifest.json` sits in a folder below the root (`extension/`, `chrome/`, `app/`) is read as `extension build` reads it, by every tool that takes `projectPath`. Several such folders are refused by name, and `extension_project_create` names the `rootDirectory` to pass. Ledger 2124.
+- `extension_create` with `template: "none"` puts Extension.js into the extension at `projectName`: the `dev` and `build` scripts, the current `extension` dev dependency, the ignore lines and a Firefox ID made from the GitHub repository, then the install. `value.wrote` lists each line added. A script name that already means something else is refused before anything is written. Ledger 2118.
+- `extension_build` warns when the project does not depend on Extension.js and the build ran this server's own copy, with the newer version npm has. Ledger 2118.
+- The proposed Firefox ID comes from the GitHub repository when the project shows no domain of its own, and reads a `__MSG_` name from `_locales`. Ledger 2118.
+- `docs/clients.json` names the setup to use when unsure as `recommended` on each client. Ledger 2126.
 
 ## 12.4.4
 

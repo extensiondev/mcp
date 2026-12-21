@@ -34,6 +34,8 @@ vi.mock("../lib/exec", async (importOriginal) => {
   };
 });
 
+vi.mock("../lib/npm-latest", () => ({ npmLatest: async () => "9.9.9" }));
+
 const build = await import("../tools/build");
 const analyze = await import("../tools/analyze");
 const { buildCliAnswer, browserFromCliArgs, writeEngineDist } = await import("./fixtures/engine-answers");
@@ -161,6 +163,18 @@ describe("424: the build answers the toolchain the engine recorded instead of as
     expect(result.value.toolchain).toMatchObject({ extensionJs: "4.4.2", extensionJsSource: "server-pin", extensionJsDeclared: "^4.1.32", extensionJsInstalled: "4.1.32" });
     expect(note).toContain("not the project's own Extension.js");
     expect(note).toContain("declares extension ^4.1.32 and now has extension@4.1.32 in node_modules/extension");
+  });
+
+  it("says a build that ran the server's pin leaves a project with no Extension.js of its own, with the newer version npm has", async () => {
+    const dir = project();
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "fixture", private: true }));
+    summaryOverride = { toolchain: TOOLCHAIN };
+
+    const note = (JSON.parse(await build.handler({ projectPath: dir, browser: "chrome" })).warnings as string[]).find((line) => line.includes("does not depend on Extension.js"));
+
+    expect(note).toContain("extension@4.1.36");
+    expect(note).toContain("npm has 9.9.9");
+    expect(note).toContain('template: "none"');
   });
 
   it("1762: names the server's pin beside the project's own engine when the two differ", () => {

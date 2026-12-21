@@ -39,6 +39,10 @@ function engineVerbIndex(parts: string[]): number {
   return -1;
 }
 
+export function runsExtensionEngine(command: string): boolean {
+  return engineVerbIndex(command.trim().split(/\s+/).filter(Boolean)) >= 0;
+}
+
 function browserFlag(parts: string[]): string | null {
   for (let i = 0; i < parts.length; i += 1) {
     const token = parts[i]!;
