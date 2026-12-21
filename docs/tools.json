@@ -1,6 +1,6 @@
 {
   "generatedFrom": "src/index.ts schemas, src/lib/tool-policy.ts, src/lib/docs-meta.ts; regenerate with pnpm docs:tools",
-  "version": "12.4.2",
+  "version": "12.4.3",
   "count": 53,
   "tools": [
     {
