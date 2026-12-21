@@ -15,6 +15,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { envelope } from "../lib/envelope";
 import { readyContractPath } from "../lib/session-paths";
 import { actVerbAnswer, evalRefusal } from "./fixtures/engine-answers";
+import { writeEvalToken } from "./fixtures/ready-contract";
 
 import type { RdpTab } from "../lib/rdp";
 import type * as ActModule from "../lib/act";
@@ -50,6 +51,7 @@ vi.mock("../lib/cdp-port", async (importOriginal) => {
 const WEB_TAB: RdpTab = { actor: "tab3", url: "http://127.0.0.1:8731/", title: "site", selected: true, browserId: 3 };
 const OTHER_TAB: RdpTab = { actor: "tab1", url: "https://example.com/", title: "Example", browserId: 1 };
 let openTabs: RdpTab[] = [WEB_TAB, OTHER_TAB];
+let popupFrame: Record<string, unknown> | null = null;
 const rdpReads: Array<{ expression: string; picked: RdpTab | null | undefined }> = [];
 
 vi.mock("../lib/rdp", async (importOriginal) => {
@@ -58,6 +60,10 @@ vi.mock("../lib/rdp", async (importOriginal) => {
   return {
     ...actual,
     rdpListTabs: async () => openTabs,
+    rdpEvaluateInAddon: async (_port: number, options: { expression: string; pick?: (frames: Array<Record<string, unknown>>, tabs: RdpTab[]) => string | undefined }) =>
+      options.pick?.(popupFrame ? [popupFrame] : [], openTabs)
+        ? { ok: true, value: options.expression.includes("getViews") ? { toolbarPopup: false, width: 24, height: 30 } : "popup value" }
+        : { ok: false, name: "Unsupported", message: "the add-on announced no document" },
     rdpCollectConsoleMessages: async () => [],
     rdpEvaluateInTab: async (
       _port: number,
@@ -91,7 +97,7 @@ function project(manifestVersion: 2 | 3, command: "start" | "dev" = "start"): st
   fs.mkdirSync(dist, { recursive: true });
   fs.writeFileSync(
     path.join(dist, "manifest.json"),
-    JSON.stringify({ manifest_version: manifestVersion, name: "Lens", background: { scripts: ["background.js"] } }),
+    JSON.stringify({ manifest_version: manifestVersion, name: "Lens", background: { scripts: ["background.js"] }, action: { default_popup: "action/index.html" }, browser_specific_settings: { gecko: { id: "lens@example.com" } } }),
   );
 
   const contract = readyContractPath(dir, "firefox");
@@ -107,6 +113,17 @@ const noScripting = () =>
       code: "E_NOT_IMPLEMENTED",
       name: "Unsupported",
       message: "chrome.scripting is not available on this engine (MV2 has no scripting API); use --context background",
+      engine: "firefox",
+    }),
+    "extension_eval",
+  );
+
+const scriptingMissing = () =>
+  actVerbAnswer(
+    evalRefusal({
+      code: "E_NOT_IMPLEMENTED",
+      name: "Unsupported",
+      message: 'cannot inject into tab 3: this MV3 build\'s manifest has no "scripting" permission, so chrome.scripting is missing (Firefox exposes it only with that permission)',
       engine: "firefox",
     }),
     "extension_eval",
@@ -141,6 +158,7 @@ afterEach(() => {
   calls.length = 0;
   rdpReads.length = 0;
   openTabs = [WEB_TAB, OTHER_TAB];
+  popupFrame = null;
   respond = () => envelope({ ok: true, command: "x", status: "ok", value: 1 });
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
@@ -217,6 +235,43 @@ describe("page reads on a Firefox MV3 start session go over the debugger protoco
     expect(result.value.transport).toBe("rdp");
     expect(result.value.probes[0].count).toBe(1);
     expect(executeScriptCalls()).toHaveLength(0);
+  });
+});
+
+describe("a Firefox start session reads what the engine has no route to", () => {
+  it("reads a web page over the debugger protocol when the engine says chrome.scripting is missing", async () => {
+    const dir = project(3);
+    respond = (cli) => (isListTabs(cli) ? tabList() : scriptingMissing());
+
+    const read = JSON.parse(await evalTool.handler({ projectPath: dir, browser: "firefox", url: WEB_TAB.url, expression: "1 + 1" }));
+    const inspected = JSON.parse(await inspectTool.handler({ projectPath: dir, browser: "firefox", url: "127.0.0.1:8731", probe: ["#h"] }));
+
+    expect([read.ok, read.value, rdpReads[0]?.picked?.actor]).toEqual([true, "hello", "tab3"]);
+    expect([inspected.ok, inspected.value.transport]).toEqual([true, "rdp"]);
+  });
+
+  it("evaluates in the open toolbar popup, answers its size and says a 24 px popup is too narrow", async () => {
+    const dir = project(3);
+    writeEvalToken(dir, "firefox");
+    popupFrame = { consoleActor: "popup-console", browsingContextID: 77, url: "moz-extension://u/action/index.html" };
+    respond = () => envelope({ ok: false, command: "extension_eval", status: "extension-page-unreachable", error: { code: "E_EXTENSION_PAGE_UNREACHABLE", name: "X", message: "no relay" } });
+
+    const result = JSON.parse(await evalTool.handler({ projectPath: dir, browser: "firefox", context: "popup", expression: "document.title" }));
+
+    expect(result.value).toEqual({ result: "popup value", popupSize: { toolbarPopup: true, width: 24, height: 30 } });
+    expect(result.warnings.join(" ")).toContain("The toolbar popup is 24x30, too narrow to use");
+  });
+
+  it("inspects an extension page the manifest does not declare once a tab shows it, and says to open it when none does", async () => {
+    const dir = project(3);
+    fs.writeFileSync(path.join(dir, "dist", "firefox", "page.html"), "<h1>x</h1>");
+    const inspect = async () => JSON.parse(await inspectTool.handler({ projectPath: dir, browser: "firefox", url: "page.html", probe: ["#h"] }));
+    const closed = await inspect();
+    openTabs = [WEB_TAB, { actor: "tab9", url: "moz-extension://u/page.html", title: "Page", browserId: 9 }];
+    const open = await inspect();
+
+    expect([closed.error.code, closed.hint]).toEqual(["E_NO_MATCHING_TARGET", expect.stringContaining('extension_open url: "page.html"')]);
+    expect([open.ok, open.value.transport, rdpReads[rdpReads.length - 1]?.picked?.actor]).toEqual([true, "rdp", "tab9"]);
   });
 });
 

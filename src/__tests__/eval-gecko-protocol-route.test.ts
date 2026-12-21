@@ -938,7 +938,7 @@ describe("1849 and 1848: a Firefox toolbar popup open beside a tab copy of its d
 
     expect(result.value.ranIn).toEqual({ kind: "tab", url: POPUP_URL });
     expect(result.warnings.join(" ")).toContain("No toolbar popup is open, so this ran in the tab copy of the popup document");
-    expect(addonCalls).toHaveLength(0);
+    expect(addonCalls.filter((call) => !call.expression.includes("getViews"))).toHaveLength(0);
   });
 
   it("answers that the tab copy closed when its window.close() ran there while the toolbar popup stays counted", async () => {

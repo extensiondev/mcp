@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changes
+
+- `extension_eval` with `url` or `tab` and no `context` reads that page on Firefox. It ran in the extension's background page before and said nothing. Ledger 2120.
+- Pages and popups are read without the `scripting` permission in more sessions. A Firefox session on Extension.js 4.5.1 reads a web page over the debugger protocol again, a Chromium page eval with no `url` reads the visible tab over the debug port, a Firefox `extension_start` session evaluates in the toolbar popup, and an `extension_dom_snapshot` of a surface on a Chromium `extension_start` session reads it. Ledger 2120.
+- A read of `context: "popup"` answers `value.popupSize`, and warns when the toolbar popup is under 100 px wide or scrolls sideways. When the call opened the popup in a tab, a warning says the tab's size is not the popup's. Ledger 2121.
+- `extension_element_read` reads the open Firefox toolbar popup. Ledger 2121.
+- `extension_inspect` on Firefox reads an extension page the manifest does not declare once a tab shows it, and names the `extension_open` call when none does. Ledger 2122.
+- `http://*/*` with `https://*/*`, and `*://*/`, count as access to every site in the store review and in the permission trial, as `<all_urls>` does. Ledger 2119.
+
 ## 12.4.4
 
 ### Changes

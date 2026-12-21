@@ -52,6 +52,8 @@ describe("reviewDistReport risks", () => {
     manifest({ content_scripts: [{ matches: ["*://*/*"], js: ["c.js"] }] });
     write("c.js", "document.body;");
     expect(codes()).toContain("BROAD_HOST_ACCESS");
+    manifest({ host_permissions: ["http://*/", "https://*/", "https://*.example.com/"] });
+    expect(reviewDistReport(dist, "chrome").risks.find((r) => r.code === "BROAD_HOST_ACCESS")?.permissions).toEqual(["http://*/", "https://*/"]);
   });
 
   it("flags code the package did not ship", () => {

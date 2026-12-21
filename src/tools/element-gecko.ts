@@ -12,6 +12,7 @@ import { urlPatternMatcher } from "../lib/cdp-targets";
 import { textOnce, waitVisible, type ElementOutcome, type ElementRequest, type PageReader } from "../lib/element-act";
 import { envelope, type EnvelopeInit } from "../lib/envelope";
 import { distinctUrls, EXTENSION_PAGE_CONTEXTS, geckoDocumentTab, geckoExtensionTabsByUrl, mayNameExtensionTab } from "../lib/extension-surfaces";
+import { evaluateInToolbarPopup, geckoPopupWithoutCopies, type GeckoSurfaceCopies } from "../lib/gecko-surface-copies";
 import { noSessionEnvelope } from "../lib/production-receipt";
 import { rdpEvaluateInTab, rdpListTabs, type RdpTab } from "../lib/rdp";
 import { AMBIGUOUS_TARGET_HINT, findGeckoTab, geckoRecency, geckoTabRef, identicalPickWarning, targetNotFound } from "../lib/target-pick";
@@ -21,6 +22,7 @@ import type { Picked } from "./element-target";
 import type { PageRead } from "../lib/element-types";
 
 const COMMAND = "extension_element";
+const TOOLBAR_POPUP = "popup";
 
 const refuse = (init: Omit<Extract<EnvelopeInit, { ok: false }>, "ok" | "command">): string => envelope({ ok: false, command: COMMAND, ...init });
 
@@ -44,6 +46,38 @@ function rdpReader(port: number, targetId: string, timeoutMs: number | undefined
       return outcome.value as PageRead;
     },
   };
+}
+
+function popupReader(popup: GeckoSurfaceCopies, timeoutMs: number | undefined): PageReader {
+  return {
+    async read(expression: string): Promise<PageRead> {
+      const read = await evaluateInToolbarPopup(popup, expression, timeoutMs ?? 10_000);
+      if ("thrown" in read) throw new Error(read.thrown);
+      if (!read.outcome.ok) throw new Error(read.outcome.message);
+      if (!read.outcome.value || typeof read.outcome.value !== "object") throw new Error("the popup answered no element read");
+
+      return read.outcome.value as PageRead;
+    },
+  };
+}
+
+/* @invariant THE FIREFOX TOOLBAR POPUP IS READ WHERE IT IS (ledger 2121).
+ * It is no tab, so an element read of context popup answered no-target with
+ * the popup open on screen. A probe through the add-on's own target says
+ * whether one is open; none open leaves the no-target answer as it was. Its
+ * targetId is the word popup, so a handle from the read names it again.
+ */
+async function openToolbarPopup(args: GeckoReadArgs, browser: string): Promise<{ picked: Picked; popup: GeckoSurfaceCopies } | null> {
+  if (args.targetId ? args.targetId !== TOOLBAR_POPUP : args.context !== "popup" || args.url) return null;
+
+  const document = surfaceDocument(args.projectPath, browser, "popup");
+  const popup = document ? await geckoPopupWithoutCopies(args.projectPath, browser, document) : null;
+  const probe = popup ? await evaluateInToolbarPopup(popup, "document.title", 2_000).catch(() => null) : null;
+  if (!popup || !probe || !("outcome" in probe) || !probe.outcome.ok) return null;
+
+  const target = { targetId: TOOLBAR_POPUP, url: probe.url, title: String(probe.outcome.value ?? "") };
+
+  return { popup, picked: { target, where: `the toolbar popup (${probe.url})`, warnings: [] } };
 }
 
 async function readElement(page: PageReader, request: ElementRequest): Promise<ElementOutcome> {
@@ -193,10 +227,12 @@ export async function readElementOnGecko(args: GeckoReadArgs, browser: string): 
     return rdpFailed(`the tabs could not be listed (${error instanceof Error ? error.message : String(error)})`);
   }
 
-  const picked = pickTab(tabs, args, browser);
+  const readTimeout = args.action === "wait" ? undefined : args.timeout;
+  const shown = await openToolbarPopup(args, browser);
+  const picked = shown?.picked ?? pickTab(tabs, args, browser);
   if (typeof picked === "string") return picked;
 
-  const outcome = await readElement(rdpReader(resolved.port, picked.target.targetId, args.action === "wait" ? undefined : args.timeout), {
+  const outcome = await readElement(shown ? popupReader(shown.popup, readTimeout) : rdpReader(resolved.port, picked.target.targetId, readTimeout), {
     action: args.action,
     selector: args.selector,
     timeoutMs: args.timeout,

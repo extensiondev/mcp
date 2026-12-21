@@ -36,7 +36,7 @@ vi.mock("../lib/cdp-port", async (importOriginal) => {
 });
 
 type Target = { id: string; type: string; url: string; title: string };
-type ScriptKind = "locate" | "point" | "dom-click" | "fill" | "text" | "focus" | "visibility";
+type ScriptKind = "size" | "locate" | "point" | "dom-click" | "fill" | "text" | "focus" | "visibility";
 let cdpTargets: Target[] = [];
 const evaluations: Array<{ kind: ScriptKind; expression: string; sessionId?: string }> = [];
 const mouse: Array<Record<string, unknown>> = [];
@@ -50,6 +50,7 @@ let documents: Record<string, string> = {};
 
 function scriptKind(expression: string): ScriptKind {
   if (expression === "document.visibilityState") return "visibility";
+  if (expression.includes("getViews")) return "size";
   if (expression.includes("scrollIntoView")) return "point";
   if (expression.includes("el.click()")) return "dom-click";
   if (expression.includes('new Event("input"')) return "fill";
@@ -111,6 +112,7 @@ vi.mock("../lib/cdp", () => {
 });
 
 let geckoTabs: RdpTab[] = [];
+let toolbarPopupOpen = false;
 const rdpReads: Array<{ kind: ScriptKind; actor?: string }> = [];
 vi.mock("../lib/rdp", async (importOriginal) => {
   const actual = await importOriginal<typeof RdpModule>();
@@ -118,6 +120,13 @@ vi.mock("../lib/rdp", async (importOriginal) => {
   return {
     ...actual,
     rdpListTabs: async () => geckoTabs,
+    rdpEvaluateInAddon: async (_port: number, options: { expression: string }) => {
+      if (!toolbarPopupOpen) return { ok: false, name: "TargetNotFound", message: "no toolbar popup is open" };
+      if (options.expression === "document.title") return { ok: true, value: "Lens" };
+      if (options.expression.includes("getViews")) return { ok: true, value: { toolbarPopup: true, width: 24, height: 30 } };
+
+      return { ok: true, value: pageAnswer(scriptKind(options.expression), 1) };
+    },
     rdpEvaluateInTab: async (_port: number, options: { select: (tabs: RdpTab[]) => RdpTab | null | undefined; expression: string }) => {
       const picked = options.select(geckoTabs);
       if (!picked) return { ok: false, name: "TargetNotFound", message: "no open tab matches" };
@@ -416,7 +425,7 @@ describe("extension_element fill and text", () => {
     expect(result.status).toBe("text");
     expect(result.value.text).toBe("Saved 3 items");
     expect(result.value.truncated).toBe(false);
-    expect(evaluations.map((e) => e.kind)).toEqual(["text"]);
+    expect(evaluations.map((e) => e.kind)).toEqual(["text", "size"]);
     expect(mouse).toEqual([]);
   });
 });
@@ -477,8 +486,8 @@ describe("extension_element wait", () => {
     expect(result.ok).toBe(true);
     expect(result.status).toBe("visible");
     expect(result.value.polls).toBe(3);
-    expect(evaluations.map((e) => e.kind)).toEqual(["locate", "locate", "locate"]);
-    expect(attached).toBe(1);
+    expect(evaluations.map((e) => e.kind)).toEqual(["locate", "locate", "locate", "size"]);
+    expect(attached).toBe(2);
     expect(result.hint).toContain('action: "click"');
   });
 
@@ -712,6 +721,22 @@ describe("extension_element picks its target the way extension_eval and extensio
     expect(click.hint).not.toContain("extension_dom_snapshot still reads");
     expect(attached).toBe(0);
     expect(cliCalls).toEqual([]);
+  });
+
+  it("reads the open Firefox toolbar popup, which is no tab, by context and by the handle that read gave", async () => {
+    const p = project(MV3, "firefox");
+    geckoTabs = [{ actor: "tab1", browserId: 4, url: "https://example.com/", title: "Example" }];
+    toolbarPopupOpen = true;
+    pageAnswer = () => ({ matches: 1, element: { ...button, tag: "body", id: undefined }, text: "Saved", truncated: false });
+    const read = async (named: Record<string, unknown>) => JSON.parse(await element.handler({ projectPath: p.dir, action: "text", browser: "firefox", selector: "body", ...named }));
+    const byContext = await read({ context: "popup" });
+    const byTarget = await read({ targetId: byContext.value.target.targetId });
+    toolbarPopupOpen = false;
+    const closed = await read({ context: "popup" });
+
+    expect(byContext).toMatchObject({ ok: true, value: { text: "Saved", popupSize: { toolbarPopup: true, width: 24 } } });
+    expect(byContext.warnings.join(" ")).toContain("too narrow to use");
+    expect([byTarget.ok, byTarget.value.text, closed.ok, closed.status]).toEqual([true, "Saved", false, "no-target"]);
   });
 
   it("answers no-session when the session has no CDP port", async () => {

@@ -18,6 +18,7 @@ import { STORE_MD_FILENAME } from "./store-md";
 import { REVIEWER_NOTE_BUILD_SHAPE, firefoxNotesLackBuildLine, reviewerNoteBuildSentence } from "./store-md-toolchain";
 import { CONTENT_SCRIPT_SENTENCE, WASM_GRANT, WASM_POLICY_BLOCK, WASM_POLICY_KEY, needsWasmGrant, remoteWasmIn, wasmPolicyOf } from "./wasm-policy";
 import { jsonReadFailure } from "./manifest-path";
+import { coversEverySite } from "./match-patterns";
 
 export type ReviewRiskCode =
   | "BROAD_HOST_ACCESS"
@@ -37,14 +38,6 @@ export interface ReviewRisk {
   files?: string[];
   permissions?: string[];
 }
-
-const BROAD_PATTERNS = new Set([
-  "<all_urls>",
-  "*://*/*",
-  "http://*/*",
-  "https://*/*",
-  "*://*/",
-]);
 
 const API_PERMISSIONS: Record<string, string[]> = {
   alarms: ["alarms"],
@@ -201,7 +194,7 @@ export function reviewRisksReport(input: {
   const notScanned: string[] = [];
   const development = input.development ?? isDevelopmentBuild(input.files);
 
-  const broad = hostPatterns(input.manifest).filter((p) => BROAD_PATTERNS.has(p));
+  const broad = hostPatterns(input.manifest).filter(coversEverySite);
 
   if (broad.length) {
     risks.push({

@@ -6,6 +6,10 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { resolveRdpPort } from "./cdp-port";
 import { geckoDocumentTab } from "./extension-surfaces";
 import { geckoAddonId } from "./gecko-addon";
@@ -21,6 +25,7 @@ export type GeckoSurfaceCopies = {
   identity: GeckoAddonIdentity;
   tabs: RdpTab[];
   popupViews: number | null;
+  folder?: string;
 };
 
 const LIST_TIMEOUT_MS = 2_000;
@@ -63,6 +68,25 @@ export async function geckoSurfaceCopies(
   const counted = context === "popup" ? await geckoPopupViewsAt(resolved.port, identity, 0) : null;
 
   return { context, document, port: resolved.port, identity, tabs, popupViews: counted && "count" in counted ? counted.count : null };
+}
+
+function loadedFromUnder(url: unknown, folder: string): boolean {
+  if (typeof url !== "string" || !url.startsWith("file:")) return false;
+
+  try {
+    const relative = path.relative(fs.realpathSync(folder), fs.realpathSync(fileURLToPath(url)));
+
+    return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+  } catch {
+    return false;
+  }
+}
+
+export async function geckoPopupWithoutCopies(projectPath: string, browser: string, document: string): Promise<GeckoSurfaceCopies | null> {
+  const resolved = await resolveRdpPort(projectPath, browser, { waitMs: 1_000, graceMs: 500 });
+  if (!resolved?.port) return null;
+
+  return { context: "popup", document, port: resolved.port, identity: { addonId: geckoAddonId(projectPath, browser), host: null }, folder: projectPath, tabs: [], popupViews: null };
 }
 
 export async function geckoTabCopiesNow(copies: GeckoSurfaceCopies): Promise<number | null> {
@@ -108,7 +132,11 @@ export async function evaluateInToolbarPopup(
   const evaluated = rdpEvaluateInAddon(copies.port, {
     select: (addons) =>
       addons.find((addon) =>
-        identity.addonId ? addon.id === identity.addonId : String(addon.manifestURL ?? addon.url ?? "").startsWith(`moz-extension://${identity.host}/`),
+        identity.addonId
+          ? addon.id === identity.addonId
+          : copies.folder
+            ? loadedFromUnder(addon.url, copies.folder)
+            : String(addon.manifestURL ?? addon.url ?? "").startsWith(`moz-extension://${identity.host}/`),
       ),
     pick: (frames, tabs) => {
       const frame = toolbarPopupFrame(frames, tabs, copies.document);

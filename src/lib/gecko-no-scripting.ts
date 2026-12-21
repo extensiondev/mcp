@@ -21,7 +21,7 @@ import { cutAt } from "./linear-text";
 
 import type { RdpTab } from "./rdp";
 
-export const NO_SCRIPTING_API = /scripting is not available/i;
+export const NO_SCRIPTING_API = /scripting is (?:not available|missing)/i;
 
 const TAB_ID_ASKED_FOR = /requires a tabId \(content\/page\)/i;
 

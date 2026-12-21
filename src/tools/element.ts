@@ -6,6 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { withPopupSize } from "../lib/popup-size";
 import { LIVE_SESSION_CLAUSE } from "../lib/live-session-words";
 import { SESSION_BROWSER, SESSION_PROJECT_PATH } from "../lib/common-schema";
 import { isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
@@ -331,6 +332,13 @@ function notEditableSentence(args: ElementArgs, outcome: Extract<ElementOutcome,
 }
 
 export async function handler(args: ElementArgs): Promise<string> {
+  const raw = await runElement(args);
+  if (args.context !== "popup" || args.targetId || !isReadAction(args.action)) return raw;
+
+  return withPopupSize(raw, args.projectPath, resolveSessionBrowser(args.projectPath, args.browser).browser);
+}
+
+async function runElement(args: ElementArgs): Promise<string> {
   const ambiguous = ambiguousSessionRefusal(schema.name, args.projectPath, args.browser);
   if (ambiguous) return ambiguous;
 

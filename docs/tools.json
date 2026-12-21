@@ -1301,7 +1301,7 @@
           "name": "context",
           "type": "\"background\" | \"popup\" | \"options\" | \"side-panel\" | \"devtools\" | \"newtab\" | \"history\" | \"bookmarks\" | \"content\" | \"page\"",
           "required": false,
-          "description": "Default page on a Chromium MV3 session, else background; a closed surface is opened first."
+          "description": "Default page on a Chromium MV3 session or with url/tab, else background; closed surfaces open."
         },
         {
           "name": "url",

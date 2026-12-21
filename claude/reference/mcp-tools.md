@@ -306,7 +306,7 @@ Evaluate JavaScript in a background, surface, content script, page or targetId. 
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of an extension_dev, extension_start or hand-run CLI session. |
 | `expression` | string | yes |  | JavaScript expression; its value is the answer. |
-| `context` | "background" \| "popup" \| "options" \| "side-panel" \| "devtools" \| "newtab" \| "history" \| "bookmarks" \| "content" \| "page" | no |  | Default page on a Chromium MV3 session, else background; a closed surface is opened first. |
+| `context` | "background" \| "popup" \| "options" \| "side-panel" \| "devtools" \| "newtab" \| "history" \| "bookmarks" \| "content" \| "page" | no |  | Default page on a Chromium MV3 session or with url/tab, else background; closed surfaces open. |
 | `url` | string | no |  | content/page: the tab by url. |
 | `tab` | number | no |  | chrome.tabs id to break a url tie. |
 | `targetId` | string | no |  | Page targetId (extension_open, listTargets); wins over url. |

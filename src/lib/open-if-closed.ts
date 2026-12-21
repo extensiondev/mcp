@@ -18,6 +18,7 @@ import { envelope } from "./envelope";
 import { surfaceForExtensionUrl } from "./extension-surfaces";
 import { parseFrameObject } from "./frame-json";
 import { cutAt } from "./linear-text";
+import { withPopupSize } from "./popup-size";
 import { isSourceManifest, readBuiltManifest } from "./project-manifest";
 import { resolveSessionBrowser } from "./session-browser";
 import { OVERRIDE_SURFACES } from "./surface-targets";
@@ -242,6 +243,12 @@ async function readAfterOpen(read: () => Promise<string>, loading?: StillLoading
 }
 
 export async function readOpeningIfClosed(read: (afterOpen?: boolean) => Promise<string>, request: OpenRequest | null, loading?: StillLoading): Promise<string> {
+  const answered = await readOrOpen(read, request, loading);
+
+  return request?.surface === "popup" ? withPopupSize(answered, request.projectPath, request.browser) : answered;
+}
+
+async function readOrOpen(read: (afterOpen?: boolean) => Promise<string>, request: OpenRequest | null, loading?: StillLoading): Promise<string> {
   const first = await read();
   if (!request) return first;
 

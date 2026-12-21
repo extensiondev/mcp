@@ -60,6 +60,7 @@ vi.mock("../lib/rdp", async (importOriginal) => {
   return {
     ...actual,
     rdpListTabs: async () => openTabs,
+    rdpEvaluateInAddon: async () => ({ ok: false, name: "TargetNotFound", message: "no toolbar popup is open" }),
     rdpEvaluateInTab: async (
       port: number,
       options: { select: (tabs: RdpTab[]) => RdpTab | null | undefined; expression: string },

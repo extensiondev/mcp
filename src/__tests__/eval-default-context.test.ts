@@ -68,7 +68,7 @@ describe("eval default context", () => {
     const mv2 = project({ "dist/chrome": { manifest_version: 2, name: "F" } });
 
     expect([evalTool.resolveDefaultEvalContext(mv3, "chrome"), evalTool.resolveDefaultEvalContext(mv2, "chrome"), evalTool.resolveDefaultEvalContext(mv3, "firefox")]).toEqual(["page", "background", "background"]);
-    expect(said).toMatch(/^Default page on a Chromium MV3 session, else background;/);
+    expect(said).toMatch(/^Default page on a Chromium MV3 session or with url\/tab, else background;/);
   });
 
   it("defaults to page on a Chromium MV3 session and says why", async () => {
@@ -108,6 +108,15 @@ describe("eval default context", () => {
     expect(calls[0][idx + 1]).toBe("background");
     expect(result.value.defaultedContext).toBeUndefined();
     expect(result.warnings).toEqual([]);
+  });
+
+  it("reads the page a url or tab names on Firefox, never the background", async () => {
+    const dir = project({ "dist/firefox": { manifest_version: 2, name: "F", background: { scripts: ["background.js"] } } });
+
+    await evalTool.handler({ projectPath: dir, expression: "document.title", browser: "firefox", url: "https://example.com/" });
+    await evalTool.handler({ projectPath: dir, expression: "document.title", browser: "firefox", tab: 3 });
+
+    expect(calls.map((cli) => cli[cli.indexOf("--context") + 1])).toEqual(["page", "page"]);
   });
 
   it("keeps the CLI background default on Firefox", async () => {

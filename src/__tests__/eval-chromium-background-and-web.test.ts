@@ -483,6 +483,37 @@ describe("the debug-port eval honors the caller's timeout and says when it ran o
   });
 });
 
+describe("a page eval with no url on a build with no scripting permission", () => {
+  it("evaluates in the one visible web tab over the debug port, and asks for a url when none is visible", async () => {
+    const p = project(MV3);
+    relayReply = () => actVerbAnswer(evalRefusal({ code: "E_NOT_IMPLEMENTED", name: "Unsupported", message: 'cannot inject into tab 7: this MV3 build\'s manifest has no "scripting" permission, so chrome.scripting is missing. Add "scripting" to permissions', engine: "chromium" }), "extension_eval");
+    cdpTargets = [{ id: "web", type: "page", url: "https://example.com/", title: "" }];
+    let visibility = "hidden";
+    evaluateResponse = (params) => ({ result: { type: "string", value: String(params.expression).includes("visibilityState") ? visibility : "Example Domain" } });
+    const read = async () => JSON.parse(await evalTool.handler({ projectPath: p.dir, browser: "chrome", context: "page", expression: "document.title" }));
+    const hidden = await read();
+    visibility = "visible";
+    const shown = await read();
+
+    expect([hidden.error.code, /Pass the page's url as url/.test(hidden.hint)]).toEqual(["E_PAGE_NOT_SCRIPTABLE", true]);
+    expect([shown.ok, shown.value, /manifest needs no change/.test(shown.warnings.join(" "))]).toEqual([true, "Example Domain", true]);
+  });
+});
+
+it("snapshots a surface open in a tab on a Chromium start session, where the engine calls it not open", async () => {
+  const p = project({ ...MV3, action: { default_popup: "action/index.html" } });
+  const contract = path.join(p.dir, "dist", "extension-js", "chrome", "ready.json");
+  fs.writeFileSync(contract, JSON.stringify({ ...JSON.parse(fs.readFileSync(contract, "utf8")), command: "start", pid: process.pid }));
+  relayReply = () => JSON.stringify({ ok: false, error: { code: "E_NOT_FOUND", message: "surface 'popup' is not open" } });
+  cdpTargets = [{ id: "POP", type: "page", url: `chrome-extension://${p.id}/action/index.html`, title: "Lens" }];
+  evaluateResponse = () => ({ result: { type: "object", value: { summary: { bodyChildCount: 1 } } } });
+
+  const { handler } = await import("../tools/dom-snapshot");
+  const result = JSON.parse(await handler({ projectPath: p.dir, context: "popup", browser: "chrome" }));
+
+  expect([result.ok, evaluations.some((read) => read.sessionId === "session-POP")]).toEqual([true, true]);
+});
+
 describe("extension_eval says what a gesture-gated failure needs", () => {
   const openPopupRefused = () => ({ exceptionDetails: { text: "Uncaught", exception: { description: "Error: Could not find an active browser window." } } });
 

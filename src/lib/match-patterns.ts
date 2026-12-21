@@ -71,6 +71,10 @@ export function matchPatternCovers(pattern: string, url: string): boolean {
   return globToRegExp(patternPath).test(path);
 }
 
+export function coversEverySite(pattern: string): boolean {
+  return pattern.trim() === ALL_URLS || /^(\*|https?):\/\/\*\/\*?$/i.test(pattern.trim());
+}
+
 export function isMatchPattern(text: string): boolean {
   return text.trim() === ALL_URLS || PATTERN.test(text.trim());
 }

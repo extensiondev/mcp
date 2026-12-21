@@ -40,6 +40,7 @@ import { schema as inspectSchema } from "./inspect-schema";
 import { declaredSurfaces } from "./open";
 import {
   EXTENSION_ORIGIN,
+  geckoExtensionTabByUrl,
   surfaceForExtensionUrl,
 } from "../lib/extension-surfaces";
 import { scriptLiteral } from "../lib/script-literal";
@@ -275,6 +276,19 @@ async function collectGeckoConsole(
   }
 }
 
+async function openExtensionTab(projectPath: string, browser: string, url: string): Promise<{ targetId?: string } | null> {
+  const resolved = await resolveRdpPort(projectPath, browser, { waitMs: 1_000, graceMs: 500 });
+  if (!resolved?.port) return null;
+
+  try {
+    const tab = geckoExtensionTabByUrl(await rdpListTabs(resolved.port), url);
+
+    return tab ? { targetId: geckoTabRef(tab).targetId } : {};
+  } catch {
+    return null;
+  }
+}
+
 async function readTabByTargetId(
   projectPath: string,
   browser: string,
@@ -421,6 +435,19 @@ export async function inspectViaBridge(
     : null;
 
   if (args.url && !surface && (EXTENSION_ORIGIN.test(args.url) || extensionPageAt(args.projectPath, browser, args.url))) {
+    const open = isGeckoFamily(browser) ? await openExtensionTab(args.projectPath, browser, args.url) : null;
+    if (open?.targetId) return inspectViaBridge({ ...args, url: undefined, targetId: open.targetId }, browser, include, maxBytes);
+
+    if (open) {
+      return envelope({
+        ok: false,
+        command: TOOL,
+        status: "no-matching-target",
+        error: { code: "E_NO_MATCHING_TARGET", name: "NoMatchingTarget", message: `${args.url} is a page inside the extension, and no open tab shows it.` },
+        hint: `Open it with extension_open url: "${args.url}", then repeat this call.`,
+      });
+    }
+
     const declared = declaredSurfaces(args.projectPath, browser) ?? [];
 
     return envelope({

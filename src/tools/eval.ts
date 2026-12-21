@@ -67,7 +67,7 @@ import {
   CDP_PORT_MISSING_HINT,
 } from "../lib/cdp-port";
 import { rdpEvaluateInTab, rdpListTabs, type RdpSettled, type RdpTab } from "../lib/rdp";
-import { evaluateInToolbarPopup, geckoSurfaceCopies, geckoTabCopiesNow, type GeckoSurfaceCopies } from "../lib/gecko-surface-copies";
+import { evaluateInToolbarPopup, geckoPopupWithoutCopies, geckoSurfaceCopies, geckoTabCopiesNow, type GeckoSurfaceCopies } from "../lib/gecko-surface-copies";
 import { observeAfterAct, observeAsked, OBSERVE_PROPERTY } from "../lib/observe-surface";
 import { matchPatternCovers } from "../lib/match-patterns";
 import {
@@ -78,6 +78,7 @@ import {
   BACKGROUND_TARGET_TYPES,
 } from "../lib/cdp-extension-page";
 import { listPageTargets, matchTargetsByUrl } from "../lib/cdp-targets";
+import { CHROMIUM_NO_SCRIPTING, chromiumNoScriptingReason, pickChromiumWebPage } from "../lib/chromium-page-pick";
 import { CDPClient } from "../lib/cdp";
 import { panelPairOf, readSurfaceTargets, wantedWords } from "../lib/surface-targets";
 import { PAUSED_PAGE_HINT, pausedSentence, type PausedDiagnosis } from "../lib/cdp-paused";
@@ -157,7 +158,7 @@ export const schema = {
         type: "string",
         enum: ["background", "popup", "options", "side-panel", "devtools", "newtab", "history", "bookmarks", "content", "page"],
         description:
-          "Default page on a Chromium MV3 session, else background; a closed surface is opened first.",
+          "Default page on a Chromium MV3 session or with url/tab, else background; closed surfaces open.",
       },
       url: { type: "string", description: "content/page: the tab by url." },
       tab: { type: "number", description: "chrome.tabs id to break a url tie." },
@@ -1411,6 +1412,39 @@ async function evaluateExtensionTabBeforeInjection(
   return actFrameJson(parsed);
 }
 
+async function evaluateChromiumPageWithoutScripting(
+  args: ActArgs & { expression: string },
+  browser: string,
+  context: string | undefined,
+  raw: string,
+): Promise<string | null> {
+  if (!isChromiumFamily(browser) || context !== "page") return null;
+
+  const refused = parseFrameObject(raw);
+  if (refused?.ok !== false || !CHROMIUM_NO_SCRIPTING.test(String(refused.error?.message ?? ""))) return null;
+
+  const reason = chromiumNoScriptingReason(browser);
+  const resolved = await resolveCdpPort(args.projectPath, browser, { timeoutMs: args.timeout });
+  const picked = resolved ? await pickChromiumWebPage(resolved.port, args, browser, schema.name) : { why: "the session records no debug port to read it over" };
+
+  if ("why" in picked) {
+    return envelope({
+      ok: false,
+      command: schema.name,
+      status: "page-unreachable",
+      error: { code: "E_PAGE_NOT_SCRIPTABLE", name: "PageUnreachable", message: `Nothing was evaluated: ${reason}, and ${picked.why}.` },
+      hint: "Pass the page's url as url, which is evaluated over the debug port with no permission. The build's manifest needs no change for this.",
+    });
+  }
+
+  const parsed = parseFrameObject(await evaluateByTargetId(args, browser, picked.targetId));
+  if (!parsed) return null;
+
+  addWarning(parsed, `Because ${reason}, this evaluated in ${picked.url} over the debug port (CDP), in the page's own world. The build's manifest needs no change for this.`);
+
+  return actFrameJson(parsed);
+}
+
 async function evaluateThroughExecuteScript(
   args: ActArgs & { expression: string },
   browser: string,
@@ -1810,7 +1844,14 @@ function safariPageRoute(projectPath: string, browser: string): SafariPageRoute 
 
 type EvalArgs = ActArgs & { expression: string; until?: EvalUntil; targetId?: string; observe?: boolean | string };
 
-export async function handler(args: EvalArgs): Promise<string> {
+/* @invariant A CALL THAT NAMES A TAB NEVER RUNS IN THE BACKGROUND. url and
+ * tab pick a page or content tab, and on Firefox a call with one of them and
+ * no context fell to the background default: it evaluated in the generated
+ * background page and answered its empty title with no warning. Such a call
+ * is a page read on every browser.
+ */
+export async function handler(asked: EvalArgs): Promise<string> {
+  const args: EvalArgs = asked.context || asked.targetId || (!asked.url && asked.tab == null) ? asked : { ...asked, context: "page" };
   const { browser } = resolveSessionBrowser(args.projectPath, args.browser);
   const evaluated = await evaluateAndObserve(args);
   const inBackground = !args.targetId && (args.context ?? resolveDefaultEvalContext(args.projectPath, browser)) === "background";
@@ -2082,6 +2123,41 @@ async function surfaceCopiesOf(args: ActArgs & { targetId?: string }, browser: s
   return document ? geckoSurfaceCopies(args.projectPath, browser, context, document) : null;
 }
 
+/* @invariant A PRODUCTION FIREFOX SESSION READS ITS TOOLBAR POPUP. The
+ * build carries no page relay, and the answer called the popup window
+ * unreachable, while the add-on's own debugger target announces that
+ * document. It is evaluated there, and a popup that is not open answers
+ * no-target, so the read opens it as it does on a dev session.
+ */
+async function evaluateInPopupWithoutRelay(
+  args: ActArgs & { expression: string },
+  browser: string,
+  document: string,
+  raw: string,
+): Promise<string | null> {
+  if (!isGeckoFamily(browser) || !productionSessionCommand(args.projectPath, browser)) return null;
+  if (parseFrameObject(raw)?.error?.code !== "E_EXTENSION_PAGE_UNREACHABLE") return null;
+
+  const popup = await geckoPopupWithoutCopies(args.projectPath, browser, document);
+  if (!popup) return null;
+  if (!isOneExpression(args.expression)) return notOneExpression();
+
+  const routed = await evaluateInToolbarPopup(popup, protocolExpression(args.expression), args.timeout ?? 10_000);
+  if ("thrown" in routed) return null;
+
+  if (!routed.outcome.ok && !routed.url) {
+    return envelope({
+      ok: false,
+      command: schema.name,
+      status: "no-target",
+      error: { code: "E_NO_TARGET", name: "NoTarget", message: `The popup (${document}) is not open.` },
+      hint: 'Open it with extension_open surface: "popup", then repeat this call.',
+    });
+  }
+
+  return protocolAnswer(routed.outcome, [], "No toolbar popup is open.");
+}
+
 async function evaluateInOpenToolbarPopup(args: ActArgs & { expression: string }, ran: RanIn): Promise<string | null> {
   const copies = ran.copies;
   if (!copies || copies.context !== "popup" || !copies.popupViews || !isOneExpression(args.expression)) return null;
@@ -2331,16 +2407,17 @@ async function evaluateRouted(
   if (context && EXTENSION_PAGE_CONTEXTS.includes(context)) {
     const document = surfaceDocument(args.projectPath, browser, context);
     const relayed = await evaluateThroughRelay(args, browser, context);
+    if (!document) return relayed;
 
-    return document
-      ? evaluateExtensionPageOverProtocol(
-          args,
-          browser,
-          (tabs) => geckoDocumentTab(tabs, document),
-          `the ${context} document (${document})`,
-          relayed,
-        )
-      : relayed;
+    const overProtocol = await evaluateExtensionPageOverProtocol(
+      args,
+      browser,
+      (tabs) => geckoDocumentTab(tabs, document),
+      `the ${context} document (${document})`,
+      relayed,
+    );
+
+    return context === "popup" ? ((await evaluateInPopupWithoutRelay(args, browser, document, overProtocol)) ?? overProtocol) : overProtocol;
   }
 
   const run = engineEvalRun(args, browser, context);
@@ -2357,6 +2434,9 @@ async function evaluateRouted(
   if (!engine.settled) {
     const extensionTab = await evaluateExtensionTabBeforeInjection(args, browser, context, raw);
     if (extensionTab !== null) return extensionTab;
+
+    const overDebugPort = await evaluateChromiumPageWithoutScripting(args, browser, context, raw);
+    if (overDebugPort !== null) return overDebugPort;
 
     const mv2Fallback = await evaluateThroughExecuteScript(args, browser, context, raw);
     if (mv2Fallback !== null) return mv2Fallback;

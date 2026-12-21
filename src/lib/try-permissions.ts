@@ -6,9 +6,9 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-type Row = Record<string, unknown>;
+import { coversEverySite } from "./match-patterns";
 
-const EVERY_SITE_PATTERNS = new Set(["<all_urls>", "*://*/*", "http://*/*", "https://*/*", "*://*/"]);
+type Row = Record<string, unknown>;
 
 const PLAIN_WORDS: Record<string, string> = {
   tabs: "see the address and title of every tab you open",
@@ -88,7 +88,7 @@ export function readTryPermissions(manifest: Row): TryPermissionFacts {
   const optionalPermissions = unique([...strings(manifest.optional_permissions), ...strings(manifest.optional_host_permissions)]);
   const contentScripts = Array.isArray(manifest.content_scripts) ? manifest.content_scripts.filter(isRow) : [];
   const contentScriptSites = unique(contentScripts.flatMap((script) => strings(script.matches)));
-  const everySite = [...hostEntries, ...contentScriptSites].some((entry) => EVERY_SITE_PATTERNS.has(entry));
+  const everySite = [...hostEntries, ...contentScriptSites].some(coversEverySite);
   const action = [manifest.action, manifest.browser_action, manifest.page_action].find(isRow) ?? null;
   const sidebar = isRow(manifest.side_panel) ? text(manifest.side_panel.default_path) : isRow(manifest.sidebar_action) ? text(manifest.sidebar_action.default_panel) : null;
   const options = isRow(manifest.options_ui) ? text(manifest.options_ui.page) : text(manifest.options_page);
