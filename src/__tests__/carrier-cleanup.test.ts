@@ -103,6 +103,28 @@ describe("any call that names a project", () => {
     expect(fs.existsSync(path.join(outside, MARKER))).toBe(true);
     expect(fs.lstatSync(carrier.carrierPath(linkedFolder)).isSymbolicLink()).toBe(true);
   });
+
+  it("reads no manifest.json that is a link or too large, leaves the folder, and answers as usual", async () => {
+    const { createToolDispatcher } = await import("../lib/tool-dispatch");
+    const validate = await import("../tools/manifest-validate");
+    const handler = vi.fn(async () => JSON.stringify({ ok: true, status: "ok", value: {}, error: null, hint: null, warnings: [] }));
+    const dispatch = createToolDispatcher({ tools: [{ schema: validate.schema, handler } as never], options: { features: ["local"], noShip: true } });
+    const keyed = placedByAnEarlierServer(project(), false);
+    const linked = project();
+    fs.mkdirSync(carrier.carrierPath(linked), { recursive: true });
+    fs.symlinkSync(path.join(keyed, "manifest.json"), path.join(carrier.carrierPath(linked), "manifest.json"));
+    const large = project();
+    fs.mkdirSync(carrier.carrierPath(large), { recursive: true });
+    fs.writeFileSync(path.join(carrier.carrierPath(large), "manifest.json"), JSON.stringify({ key: CARRIER_MANIFEST_KEY, pad: "x".repeat(70 * 1024) }));
+
+    for (const dir of [linked, large]) {
+      const out = JSON.parse((await dispatch({ name: validate.schema.name, arguments: { projectPath: dir } })).content[0]?.text ?? "{}");
+      expect(JSON.stringify(out)).not.toMatch(/carrier/i);
+      expect(fs.existsSync(carrier.carrierPath(dir))).toBe(true);
+    }
+
+    expect(handler).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("a carrier an earlier server placed is still recognized and taken back", () => {

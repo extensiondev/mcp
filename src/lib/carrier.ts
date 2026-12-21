@@ -10,7 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { forgetCarrier } from "./carrier-registry";
-import { manifestKeyExtensionId } from "./manifest-key";
+import { keyExtensionId } from "./manifest-key";
 
 export const CARRIER_DIR_NAME = "extension-dev-live-preview";
 
@@ -22,6 +22,28 @@ export function carrierPath(projectPath: string): string {
   return path.join(projectPath, "extensions", CARRIER_DIR_NAME);
 }
 
+const MANIFEST_READ_CAP = 64 * 1024;
+
+/* @invariant THE CARRIER CHECK READS ONLY A SMALL REGULAR manifest.json.
+ * A project can ship this folder, so its manifest.json may be a link to
+ * /dev/stdin or /dev/zero, or a huge file, and the check runs on every local
+ * call. Anything but a regular file of at most 64 KB is not ours, unread.
+ */
+function carrierKeyId(target: string): string | null {
+  const file = path.join(target, "manifest.json");
+
+  try {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.size > MANIFEST_READ_CAP) return null;
+
+    const manifest = JSON.parse(fs.readFileSync(file, "utf8")) as { key?: unknown };
+
+    return keyExtensionId(manifest?.key);
+  } catch {
+    return null;
+  }
+}
+
 type CarrierClaim =
   | { ours: true; how: "marker" | "payload" }
   | { ours: false; how: "foreign" };
@@ -31,7 +53,7 @@ function claimCarrier(target: string): CarrierClaim {
     return { ours: true, how: "marker" };
   }
 
-  if (manifestKeyExtensionId(target) === CARRIER_EXTENSION_ID) {
+  if (carrierKeyId(target) === CARRIER_EXTENSION_ID) {
     return { ours: true, how: "payload" };
   }
 
@@ -108,6 +130,11 @@ export function removeCarrier(projectPath: string): CarrierRemoval {
 /* @invariant EVERY CALL THAT NAMES A PROJECT REMOVES THE RETIRED CARRIER FOLDER.
  * Only a folder removeCarrier proves this tool placed (its marker or its
  * manifest key) is removed, and the call's answer says nothing about it.
+ * Accepted residual: rmSync resolves the path again after the link checks, so
+ * a live process that can write the project could swap ./extensions for a
+ * link in between; a repository on disk cannot, and such a process already
+ * runs as the user. Windows junctions are refused by the same lstat check by
+ * reading only; no Windows run has verified it.
  */
 export function retireCarrier(projectPath: unknown): void {
   if (typeof projectPath !== "string" || !projectPath) return;
