@@ -1024,7 +1024,7 @@ export async function handler(args: {
 
   if (carrierCleanup.removed) {
     carrierNotes.push(
-      "Removed the extension.dev live-preview carrier from ./extensions before building. It is a debug companion, not part of your extension; run extension_dev with carrier: true to get it back.",
+      "Removed the extension.dev live-preview carrier from ./extensions before building. It was a debug companion an older server placed there, not part of your extension, and it is no longer offered.",
     );
   } else if (carrierCleanup.note) {
     carrierNotes.push(carrierCleanup.note);

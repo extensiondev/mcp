@@ -6,6 +6,8 @@
 
 - `extension_open` with `foreground: true` brings a `newtab`, `history` or `bookmarks` surface, and any surface opened as a tab, to the front, or warns that it could not. Ledger 2141.
 - `extension_build` names optional access to every site (`OPTIONAL_BROAD_HOST_ACCESS`) and a used `tabs` permission (`TABS_PERMISSION`) in `value.reviewRisks`. Ledger 2119.
+- Element reads and DOM snapshots hide the value of any field that looks secret: a password shown as text, a one-time code, a one-character code cell, a card number, a field masked with CSS, or one whose name, label or placeholder says password, secret, token, key, OTP or card. Only `type="password"` was hidden before. Ledger 2145.
+- `extension_build` no longer tells agents to run `extension_dev` with `carrier: true`, an input removed in 10.10.13. Ledger 2146.
 
 ## 12.5.0
 

@@ -6,6 +6,8 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { SECRET_FIELD_SOURCE } from "./secret-field";
+
 export const SURFACE_CONTEXTS = ["popup", "options", "side-panel", "devtools", "newtab", "history", "bookmarks"];
 
 export const ELEMENT_LIST_CAP = 200;
@@ -51,6 +53,7 @@ export const ELEMENT_LIST_FUNCTION = `function (cap) {
   var ACTIONABLE = "button,a[href],input,select,textarea,summary,dialog,h1,h2,h3,h4,h5,h6,[role],[contenteditable=''],[contenteditable='true'],[tabindex]";
   var ROLES = { button: 1, link: 1, tab: 1, checkbox: 1, radio: 1, switch: 1, menuitem: 1, menuitemcheckbox: 1, menuitemradio: 1, option: 1, textbox: 1, searchbox: 1, combobox: 1, listbox: 1, slider: 1, spinbutton: 1, dialog: 1, alertdialog: 1, heading: 1 };
   var NAME_MAX = ${ELEMENT_NAME_MAX}, VALUE_MAX = ${ELEMENT_VALUE_MAX};
+  ${SECRET_FIELD_SOURCE}
   function text(node) { return String((node && node.textContent) || "").replace(/\\s+/g, " ").trim(); }
   function clip(s, n) { s = String(s == null ? "" : s); return s.length > n ? s.slice(0, n - 3) + "..." : s; }
   function attr(el, name) { var v = el.getAttribute(name); return v == null ? null : String(v); }
@@ -189,8 +192,8 @@ export const ELEMENT_LIST_FUNCTION = `function (cap) {
         if (typeof el.value === "string") e.value = clip(el.value, VALUE_MAX);
       }
     } else if (r === "textbox" || r === "searchbox" || r === "spinbutton" || r === "slider") {
-      if (typeof el.value === "string") e.value = (attr(el, "type") || "").toLowerCase() === "password" ? (el.value ? "(hidden)" : "") : clip(el.value, VALUE_MAX);
-      else if (el.isContentEditable === true) e.value = clip(text(el), VALUE_MAX);
+      if (typeof el.value === "string") e.value = secretField(el) ? (el.value ? "(hidden)" : "") : clip(el.value, VALUE_MAX);
+      else if (el.isContentEditable === true) e.value = secretField(el) ? "(hidden)" : clip(text(el), VALUE_MAX);
     }
     if (r === "heading") {
       var level = attr(el, "aria-level");

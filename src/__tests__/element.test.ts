@@ -867,6 +867,7 @@ describe("1689, 1690, 1691 and 1696: act answers the field's value, holds the bu
   it("1689: the element summary carries an input's value, a masked password and a checkbox's checked, and type answers the value after the keys", async () => {
     expect(typed(locateScript("#note"), input("text", { value: "Hello from Claude" }))).toMatchObject({ tag: "input", text: "", value: "Hello from Claude" });
     expect(typed(locateScript("#pw"), input("password", { value: "s3cret" }))).toMatchObject({ value: "(hidden)" });
+    expect(typed(locateScript("#otp"), input("text", { value: "123456", getAttribute: (name: string) => (name === "autocomplete" ? "one-time-code" : null) }))).toMatchObject({ value: "(hidden)" });
     expect(typed(locateScript("#ok"), input("checkbox", { value: "on", checked: true }))).toMatchObject({ checked: true });
     expect(typed(locateScript("#ok"), input("checkbox", { value: "on", checked: true })).value).toBeUndefined();
 

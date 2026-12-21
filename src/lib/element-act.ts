@@ -11,6 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { CDPClient } from "./cdp";
 import { navigatedSince, pageStateOf, type ElementHandle, type PageState, type StaleReason } from "./element-handle";
 import { INPUT_ACTIONS, isInputAction, sendInput, type HeldButton, type InputOutcome, type InputRequest, type MouseButton } from "./element-input";
+import { SECRET_FIELD_SOURCE } from "./secret-field";
 import { unresolved, type ElementSummary, type NotEditableReason, type PageRead, type Point } from "./element-types";
 
 export type { ElementSummary, NotEditableReason, Point } from "./element-types";
@@ -61,7 +62,7 @@ const SUMMARY_SOURCE = `function summary(el) {
     visible: visible,
     rect: { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }
   };
-  if (holdsValue && typeof el.value === "string") out.value = inputType === "password" ? (el.value ? "(hidden)" : "") : el.value.slice(0, 200);
+  if (holdsValue && typeof el.value === "string") out.value = secretField(el) ? (el.value ? "(hidden)" : "") : el.value.slice(0, 200);
   if (inputType === "checkbox" || inputType === "radio") out.checked = el.checked === true;
   if (el.id) out.id = el.id;
   if (el.getAttribute("name")) out.name = el.getAttribute("name");
@@ -80,6 +81,7 @@ const RESOLVE_SOURCE = `function resolve(selector) {
 
 function script(selector: string, body: string): string {
   return `(function () {
+  ${SECRET_FIELD_SOURCE}
   ${SUMMARY_SOURCE}
   ${RESOLVE_SOURCE}
   var found = resolve(${JSON.stringify(selector)});

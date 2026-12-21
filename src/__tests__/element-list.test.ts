@@ -165,6 +165,21 @@ function popup(): { document: FakeRoot; body: FakeNode; el: ReturnType<typeof pa
 }
 
 describe("the element list a page answers", () => {
+  it("hides the value of a field that looks secret, not only of type password", () => {
+    const { document, body, el } = popup();
+    const fields: Array<[Record<string, string>, string]> = [
+      [{ type: "text", name: "password" }, "revealed-pass"],
+      [{ type: "text", autocomplete: "one-time-code" }, "123456"],
+      [{ type: "text", maxlength: "1", "aria-label": "Digit 1" }, "7"],
+      [{ type: "text", placeholder: "Card number" }, "4242424242424242"],
+      [{ type: "text", name: "apiKey" }, "sk-live"],
+      [{ type: "text", name: "keyword" }, "shoes"],
+    ];
+    for (const [attrs, value] of fields) el("input", attrs, "", body).value = value;
+
+    expect(listed(document).elements.map((entry: { value?: string }) => entry.value)).toEqual(["(hidden)", "(hidden)", "(hidden)", "(hidden)", "(hidden)", "shoes"]);
+  });
+
   it("lists the visible interactive elements with role, accessible name, a selector matching one element and their state", () => {
     const { document, body, el } = popup();
     el("h1", {}, "Settings", body);
