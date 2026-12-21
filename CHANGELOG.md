@@ -5,6 +5,7 @@
 ### Changes
 
 - `extension_open` with `foreground: true` brings a `newtab`, `history` or `bookmarks` surface, and any surface opened as a tab, to the front, or warns that it could not. Ledger 2141.
+- `extension_build` names optional access to every site (`OPTIONAL_BROAD_HOST_ACCESS`) and a used `tabs` permission (`TABS_PERMISSION`) in `value.reviewRisks`. Ledger 2119.
 
 ## 12.5.0
 

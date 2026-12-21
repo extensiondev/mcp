@@ -56,6 +56,14 @@ describe("reviewDistReport risks", () => {
     expect(reviewDistReport(dist, "chrome").risks.find((r) => r.code === "BROAD_HOST_ACCESS")?.permissions).toEqual(["http://*/", "https://*/"]);
   });
 
+  it("names optional access to every site as optional, and the tabs permission when a script uses it", () => {
+    write("bg.js", "chrome.tabs.query({}, (tabs) => tabs.map((tab) => tab.url));");
+    manifest({ permissions: ["tabs"], optional_host_permissions: ["*://*/*"] });
+    expect(codes()).toEqual(["OPTIONAL_BROAD_HOST_ACCESS", "TABS_PERMISSION"]);
+    manifest({ host_permissions: ["<all_urls>"], optional_permissions: ["https://*/*"] });
+    expect(codes()).toEqual(["BROAD_HOST_ACCESS"]);
+  });
+
   it("flags code the package did not ship", () => {
     manifest({});
     write("a.js", "const run = (s) => eval(s);");

@@ -18,10 +18,12 @@ import { STORE_MD_FILENAME } from "./store-md";
 import { REVIEWER_NOTE_BUILD_SHAPE, firefoxNotesLackBuildLine, reviewerNoteBuildSentence } from "./store-md-toolchain";
 import { CONTENT_SCRIPT_SENTENCE, WASM_GRANT, WASM_POLICY_BLOCK, WASM_POLICY_KEY, needsWasmGrant, remoteWasmIn, wasmPolicyOf } from "./wasm-policy";
 import { jsonReadFailure } from "./manifest-path";
-import { coversEverySite } from "./match-patterns";
+import { hostAccessRisks, tabsPermissionRisk } from "./access-risks";
 
 export type ReviewRiskCode =
   | "BROAD_HOST_ACCESS"
+  | "OPTIONAL_BROAD_HOST_ACCESS"
+  | "TABS_PERMISSION"
   | "CSP_UNSAFE_EVAL"
   | "REMOTE_CODE"
   | "WASM_GRANT_MISSING"
@@ -79,23 +81,6 @@ const MAX_SCAN_BYTES = 8 * 1024 * 1024;
 
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
-}
-
-function hostPatterns(manifest: Record<string, unknown>): string[] {
-  const found = new Set<string>();
-  for (const pattern of strings(manifest.host_permissions)) found.add(pattern);
-
-  for (const perm of strings(manifest.permissions)) {
-    if (perm.includes("://") || perm === "<all_urls>") found.add(perm);
-  }
-
-  const scripts = Array.isArray(manifest.content_scripts) ? manifest.content_scripts : [];
-
-  for (const entry of scripts) {
-    for (const match of strings((entry as Record<string, unknown>)?.matches)) found.add(match);
-  }
-
-  return [...found];
 }
 
 function readText(distPath: string, rel: string): string | null {
@@ -194,16 +179,7 @@ export function reviewRisksReport(input: {
   const notScanned: string[] = [];
   const development = input.development ?? isDevelopmentBuild(input.files);
 
-  const broad = hostPatterns(input.manifest).filter(coversEverySite);
-
-  if (broad.length) {
-    risks.push({
-      code: "BROAD_HOST_ACCESS",
-      message: `The extension asks for access to every website (${broad.join(", ")}). ${WEBKIT_FAMILY.has(input.browser) ? "App Store" : "Chrome Web Store and Firefox Add-ons"} reviewers ask why, and the review takes longer.`,
-      fix: "List only the sites the extension works on, or use activeTab so access is granted per click; if every site is the point, say why in the listing.",
-      permissions: broad,
-    });
-  }
+  risks.push(...hostAccessRisks(input.manifest, input.browser));
 
   const icon = declaredIcon128(input.manifest).replace(/^\.?\//, "");
 
@@ -331,8 +307,10 @@ export function reviewRisksReport(input: {
 
   const complete = unreadable.length === 0 && notScanned.length === 0;
 
+  let unused: string[] = [];
+
   if (source && complete && !development) {
-    const unused = strings(input.manifest.permissions).filter((perm) => {
+    unused = strings(input.manifest.permissions).filter((perm) => {
       const apis = API_PERMISSIONS[perm];
       if (!apis) return false;
       if (MANIFEST_KEY_USES[perm]?.(input.manifest)) return false;
@@ -349,6 +327,8 @@ export function reviewRisksReport(input: {
       });
     }
   }
+
+  risks.push(...tabsPermissionRisk(input.manifest, unused));
 
   return { risks, unreadable, notScanned, wasmGranted: policy.granted && !policy.unsafeEval };
 }
