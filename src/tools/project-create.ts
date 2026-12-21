@@ -93,7 +93,7 @@ import type { ProjectFoundByRead } from "../lib/created-project-read";
 
 export type UploadSourceRead =
   | { kind: "not-folder" }
-  | { kind: "no-manifest"; candidates?: string[]; rootDirectory?: string }
+  | { kind: "no-manifest"; candidates?: string[]; rootDirectory?: string; notWorkspace?: boolean }
   | { kind: "archive"; archive: SourceArchive; rootDirectory: string; generated?: GeneratedManifest };
 
 export interface ProjectCreateLocal extends BatchCreateLocal {
@@ -375,7 +375,13 @@ function noManifestMessage(root: string, read: Extract<UploadSourceRead, { kind:
   }
 
   if (candidates.length > 1) {
+    if (read.notWorkspace) return `${root} has no manifest.json of its own, and ${candidates.length} folders below it hold one (${candidates.join(", ")}), so which extension to build is not clear and nothing was uploaded. Call again with rootDirectory set to one of them, such as rootDirectory: '${candidates[0]}'.`;
+
     return `${root} is a workspace root with no manifest.json of its own, and ${candidates.length} of its members hold one (${candidates.join(", ")}), so which extension to build is not clear and nothing was uploaded. Call again with rootDirectory set to one of them, such as rootDirectory: '${candidates[0]}', to upload the whole workspace and build that member. Passing the member's folder as projectPath instead uploads that folder alone, which builds only when it imports nothing from its sibling packages.`;
+  }
+
+  if (candidates[0]) {
+    return `${root} holds no manifest.json of its own; the one below it is in ${candidates[0]}, so nothing was uploaded. Call again with rootDirectory: '${candidates[0]}' to upload the whole folder and build the extension there.`;
   }
 
   return `${root} holds no manifest.json (neither ${path.join(root, "manifest.json")} nor ${path.join(root, "src", "manifest.json")} exists), so it is not an extension's source folder and nothing was uploaded. Pass projectPath as the folder extension_create made, or repo '<owner>/<repo>'.`;

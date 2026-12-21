@@ -32,6 +32,9 @@ vi.mock("extension-create", () => ({
 }));
 
 const create = await import("../tools/create");
+const validate = await import("../tools/manifest-validate");
+const { looksLikeExtensionFolder } = await import("../lib/source-archive");
+const { PROJECT_CREATE_LOCAL } = await import("../tools/project-create-local");
 
 const tmpDirs: string[] = [];
 
@@ -75,6 +78,51 @@ describe("extension_create finds the manifest the way the scaffolder does on a m
     fs.mkdirSync(path.join(root, "extension", "src"), { recursive: true });
     fs.writeFileSync(path.join(root, "extension", "src", "manifest.json"), "{}");
     expect(create.findScaffoldManifest(root)).toBe(path.join(root, "extension", "src", "manifest.json"));
+  });
+});
+
+describe("a project whose manifest sits in a subfolder is read as the engine reads it", () => {
+  const write = (root: string, rel: string, content = JSON.stringify({ manifest_version: 3, name: "Lens", version: "1.0.0" })) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), content);
+  };
+
+  const validated = async (root: string) => JSON.parse(await validate.handler({ projectPath: root, browsers: ["chrome"] }));
+
+  it.each([["extension/manifest.json"], ["a/b/src/manifest.json"], ["extensions/lens/manifest.json"]])("reads the one manifest at %s and skips the built copies", async (rel) => {
+    const root = tmpDir();
+    write(root, "package.json", "{}");
+    write(root, "dist/chrome/manifest.json");
+    write(root, "build/manifest.json");
+    write(root, rel);
+
+    expect((await validated(root)).value.valid).toBe(true);
+    expect(looksLikeExtensionFolder(root)).toBe(false);
+  });
+
+  it("names every folder when several hold one, and asks for rootDirectory on an upload", async () => {
+    const root = tmpDir();
+    write(root, "package.json", "{}");
+    write(root, "chrome/manifest.json");
+    const one = PROJECT_CREATE_LOCAL.readUploadSource(root);
+    write(root, "firefox/manifest.json");
+    const out = await validated(root);
+
+    expect([out.ok, out.error.code]).toEqual([false, "E_MANIFEST_NOT_FOUND"]);
+    expect(out.error.message).toContain("(chrome, firefox)");
+    expect(one).toEqual({ kind: "no-manifest", candidates: ["chrome"], notWorkspace: true });
+    expect(PROJECT_CREATE_LOCAL.readUploadSource(root)).toEqual({ kind: "no-manifest", candidates: ["chrome", "firefox"], notWorkspace: true });
+  });
+
+  it("leaves a framework that writes its own manifest and a manifest four folders down alone", async () => {
+    const wxt = tmpDir();
+    write(wxt, "wxt.config.ts", "export default {}");
+    write(wxt, "fixtures/manifest.json");
+    const deep = tmpDir();
+    write(deep, "package.json", "{}");
+    write(deep, "a/b/c/d/manifest.json");
+
+    expect([(await validated(wxt)).ok, (await validated(deep)).ok]).toEqual([false, false]);
   });
 });
 

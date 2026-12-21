@@ -20,7 +20,7 @@ import { heldCreateGrant, holdCreateGrant, releaseCreateGrant } from "../lib/hel
 import { persistTokenResponse } from "../lib/login-flow";
 import { openProjectApi } from "../lib/project-api";
 import { identityHeaders } from "../lib/session-identity";
-import { generatedManifestOf, resolveProjectManifest } from "../lib/project-manifest-resolver";
+import { generatedManifestOf, resolveProjectManifest, workspaceGlobs } from "../lib/project-manifest-resolver";
 import { buildSourceArchive, looksLikeExtensionFolder } from "../lib/source-archive";
 
 import type { ProjectCreateLocal, UploadSourceRead } from "./project-create";
@@ -36,11 +36,12 @@ function readUploadSource(root: string, rootDirectory = ""): UploadSourceRead {
   if (!folder) return { kind: "not-folder" };
 
   const resolved = resolveProjectManifest(root, { rootFirst: true });
-  const candidates = !resolved.ok && resolved.reason === "several-members" ? resolved.candidates : [];
+  const below = resolved.ok && resolved.via === "subfolder" ? [path.relative(root, path.resolve(resolved.extensionRoot)).split(path.sep).join("/")] : [];
+  const candidates = !resolved.ok && resolved.reason === "several-members" ? resolved.candidates : below;
 
   if (rootDirectory) {
     const member = resolveProjectManifest(path.join(root, rootDirectory), { rootFirst: true });
-    if (!member.ok || member.via === "workspace-member") return { kind: "no-manifest", rootDirectory, ...(candidates.length ? { candidates } : {}) };
+    if (!member.ok || member.via === "workspace-member" || member.via === "subfolder") return { kind: "no-manifest", rootDirectory, ...(candidates.length ? { candidates } : {}) };
 
     return { kind: "archive", archive: buildSourceArchive(root), rootDirectory };
   }
@@ -48,7 +49,7 @@ function readUploadSource(root: string, rootDirectory = ""): UploadSourceRead {
   const generated = !resolved.ok && !candidates.length ? generatedManifestOf(root) : null;
   if (generated) return { kind: "archive", archive: buildSourceArchive(root), rootDirectory: "", generated };
 
-  if (!resolved.ok) return candidates.length ? { kind: "no-manifest", candidates } : { kind: "no-manifest" };
+  if (!resolved.ok || below.length) return candidates.length ? { kind: "no-manifest", candidates, ...(workspaceGlobs(root) ? {} : { notWorkspace: true }) } : { kind: "no-manifest" };
 
   const member = resolved.via === "workspace-member" && resolved.workspaceRoot ? path.relative(resolved.workspaceRoot, path.resolve(resolved.extensionRoot)).split(path.sep).join("/") : "";
 

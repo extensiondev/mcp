@@ -10,6 +10,7 @@
 - `extension_element_read` reads the open Firefox toolbar popup. Ledger 2121.
 - `extension_inspect` on Firefox reads an extension page the manifest does not declare once a tab shows it, and names the `extension_open` call when none does. Ledger 2122.
 - `http://*/*` with `https://*/*`, and `*://*/`, count as access to every site in the store review and in the permission trial, as `<all_urls>` does. Ledger 2119.
+- A project whose one `manifest.json` sits in a folder below the root (`extension/`, `chrome/`, `app/`) is read as `extension build` reads it, by every tool that takes `projectPath`. Several such folders are refused by name, and `extension_project_create` names the `rootDirectory` to pass. Ledger 2124.
 
 ## 12.4.4
 

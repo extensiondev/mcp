@@ -262,7 +262,7 @@ export function sourceManifestPath(root: string): string | null {
 }
 
 export function looksLikeExtensionFolder(dir: string): boolean {
-  if (sourceManifestPath(dir)) return true;
+  if (resolveProjectManifest(dir, { rootFirst: true, noSubfolders: true }).ok) return true;
 
   try {
     return fs.readdirSync(dir).some((name) => /^extension\.config\.[^.]+$/.test(name));

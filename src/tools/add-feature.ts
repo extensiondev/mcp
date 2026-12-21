@@ -16,7 +16,7 @@ import {
   templateCatalogUrl,
 } from "../lib/template-artifact-source";
 import { envelope } from "../lib/envelope";
-import { findProjectManifest, jsonReadFailure } from "../lib/manifest-path";
+import { findProjectManifest, jsonReadFailure, manifestNotFoundMessage } from "../lib/manifest-path";
 import { bareManifestKey as bareKey, surfacePresence } from "../lib/surface-presence";
 
 import type { SurfacePresence } from "../lib/surface-presence";
@@ -215,9 +215,9 @@ export async function handler(args: {
       status: "manifest-not-found",
       error: {
         code: "E_MANIFEST_NOT_FOUND",
-        message: `No manifest.json found under ${projectPath} (looked in the root and src/)`,
+        message: manifestNotFoundMessage(projectPath),
       },
-      hint: "Ensure projectPath points to an extension project with manifest.json at its root or in src/",
+      hint: "Ensure projectPath points to an extension project with one manifest.json at its root, in src/ or in one folder below it",
     });
   }
 

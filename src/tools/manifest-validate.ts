@@ -19,7 +19,7 @@ import { icon128Fix } from "../lib/store-review";
 import { geckoIdWarning, proposedGeckoId } from "../lib/firefox-addon-id";
 import { chromeThemeRefusalLines } from "../lib/vendor/chrome-theme/chrome-theme-validate";
 import { chromiumRefusedKeys } from "../lib/chromium-manifest-load";
-import { findProjectManifest, readManifestFile } from "../lib/manifest-path";
+import { findProjectManifest, manifestNotFoundMessage, readManifestFile } from "../lib/manifest-path";
 import { gatedToolPointer } from "../lib/tool-policy";
 import { storeMdPath } from "../lib/session-paths";
 import { listingStoreOf, parseStoreMdListing, type ListingStore } from "../lib/store-md-listing";
@@ -573,7 +573,7 @@ export async function handler(args: {
   if (!manifestPath && !inline) {
     const errors = [
       args.projectPath
-        ? `No manifest.json found under ${args.projectPath} (looked in the root and src/).`
+        ? manifestNotFoundMessage(args.projectPath)
         : "Pass manifestPath (path to manifest.json), projectPath (project root) or manifest (the manifest itself).",
     ];
 

@@ -17,7 +17,7 @@ const PNPM_WORKSPACE = "pnpm-workspace.yaml";
 const PACKAGE_JSON = "package.json";
 const SKIPPED_MEMBERS = new Set(["node_modules"]);
 
-export type ManifestFoundVia = "src" | "root" | "workspace-member";
+export type ManifestFoundVia = "src" | "root" | "workspace-member" | "subfolder";
 
 export interface ManifestFound {
   ok: true;
@@ -57,6 +57,7 @@ const GENERATING_FRAMEWORKS = [
 
 export interface ResolveOptions {
   rootFirst?: boolean;
+  noSubfolders?: boolean;
 }
 
 function isFile(file: string): boolean {
@@ -211,6 +212,98 @@ export function enclosingWorkspaceRoot(projectPath: string): string | null {
   }
 }
 
+const SCAN_SKIPS = ["node_modules", "dist", "public", "extensions"];
+const BUILD_OUTPUT = ["build", "out", "coverage"];
+const BUILT_IN_COMPANIONS = ["extension-js-devtools", "extension-js-theme"];
+const SCANNED_FOLDERS_MAX = 4_000;
+const CANDIDATES_MAX = 10;
+
+function manifestsBelow(root: string, maxDepth: number, skip: readonly string[]): string[] {
+  const found: string[] = [];
+  let scanned = 0;
+
+  const walk = (dir: string, depth: number): void => {
+    if (depth > maxDepth || found.length >= CANDIDATES_MAX || (scanned += 1) > SCANNED_FOLDERS_MAX) return;
+
+    let entries: fs.Dirent[];
+
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+
+    for (const entry of entries) {
+      if (entry.isFile() && entry.name === MANIFEST) found.push(path.join(dir, entry.name));
+      else if (entry.isDirectory() && !entry.name.startsWith(".") && !skip.includes(entry.name)) walk(path.join(dir, entry.name), depth + 1);
+    }
+  };
+
+  walk(root, 0);
+
+  return scanned > SCANNED_FOLDERS_MAX ? [] : found;
+}
+
+function insidePackage(start: string): boolean {
+  for (let dir = start; ; dir = path.dirname(dir)) {
+    if (["package.json", "deno.json", "deno.jsonc"].some((name) => isFile(path.join(dir, name)))) return true;
+    if (path.dirname(dir) === dir) return false;
+  }
+}
+
+/* @invariant A MANIFEST IN A SUBFOLDER IS FOUND AS THE ENGINE FINDS IT
+ * (ledger 2124). Extension.js builds a project whose one manifest sits below
+ * the root, to a depth of three folders with a package.json and five
+ * without, and refuses several by name; this server called the same project
+ * empty. The folders skipped are the engine's. A home folder, a filesystem
+ * root and a framework that writes its own manifest are never searched, and
+ * a folder nobody named (the client's directory) is asked with noSubfolders.
+ */
+function manifestInSubfolder(projectPath: string): string[] {
+  const root = path.resolve(projectPath);
+  if (path.dirname(root) === root || root === path.resolve(os.homedir()) || generatedManifestOf(root)) return [];
+
+  const packaged = insidePackage(root);
+  const depth = packaged ? 3 : 5;
+  const sources = manifestsBelow(root, depth, [...SCAN_SKIPS, ...BUILD_OUTPUT]);
+  if (sources.length) return sources;
+
+  const companions = manifestsBelow(path.join(root, "extensions"), 2, [...SCAN_SKIPS, ...BUILD_OUTPUT]);
+  if (companions.length === 1 && !path.dirname(companions[0]!).split(path.sep).some((part) => BUILT_IN_COMPANIONS.includes(part))) return companions;
+
+  return packaged ? [] : manifestsBelow(root, depth, SCAN_SKIPS).slice(0, 1);
+}
+
+function resolveBelow(projectPath: string, workspaceRoot: string | null): ManifestResolution {
+  const root = path.resolve(projectPath);
+  const found = manifestInSubfolder(projectPath);
+  const [only] = found;
+  if (!only) return { ok: false, reason: "none", workspaceRoot };
+
+  if (found.length === 1) {
+    const relative = path.relative(root, only);
+    const holder = path.dirname(relative);
+
+    return {
+      ok: true,
+      manifestPath: path.join(projectPath, relative),
+      extensionRoot: path.join(projectPath, path.basename(holder) === "src" ? path.dirname(holder) : holder),
+      workspaceRoot,
+      via: "subfolder",
+    };
+  }
+
+  const candidates = found.map((file) => posix(path.relative(root, path.dirname(file))));
+
+  return {
+    ok: false,
+    reason: "several-members",
+    workspaceRoot: root,
+    candidates,
+    message: `${root} has no manifest.json of its own, and ${candidates.length} folders below it hold one (${candidates.join(", ")}), so which extension is meant is not clear. Pass projectPath as that folder, for example ${path.join(root, candidates[0] ?? "")}.`,
+  };
+}
+
 export function resolveProjectManifest(projectPath: string, options: ResolveOptions = {}): ManifestResolution {
   const rootFirst = options.rootFirst === true;
   const own = ownManifest(projectPath, rootFirst);
@@ -220,7 +313,8 @@ export function resolveProjectManifest(projectPath: string, options: ResolveOpti
   }
 
   const globs = workspaceGlobs(path.resolve(projectPath));
-  if (!globs) return { ok: false, reason: "none", workspaceRoot: null };
+  const below = (workspaceRoot: string | null): ManifestResolution => (options.noSubfolders ? { ok: false, reason: "none", workspaceRoot } : resolveBelow(projectPath, workspaceRoot));
+  if (!globs) return below(null);
 
   const workspaceRoot = path.resolve(projectPath);
   const holding = membersOf(workspaceRoot, globs).flatMap((member) => {
@@ -255,7 +349,7 @@ export function resolveProjectManifest(projectPath: string, options: ResolveOpti
     };
   }
 
-  return { ok: false, reason: "none", workspaceRoot };
+  return below(workspaceRoot);
 }
 
 export function sourceManifestFiles(projectPath: string): string[] {

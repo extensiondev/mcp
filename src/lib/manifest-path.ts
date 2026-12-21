@@ -9,7 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { resolveProjectManifest } from "./project-manifest-resolver";
+import { manifestRefusal, resolveProjectManifest } from "./project-manifest-resolver";
 import { failureCode, jsonReadFailure as jsonReadFailureWith, whereItFails } from "./json-read-failure";
 
 /* @invariant A MANIFEST PATH READS ONE FILE: A manifest.json THAT REALLY SITS
@@ -52,6 +52,10 @@ export function findProjectManifest(projectPath: string): string | null {
   const resolved = resolveProjectManifest(path.resolve(projectPath), { rootFirst: true });
 
   return resolved.ok ? resolved.manifestPath : null;
+}
+
+export function manifestNotFoundMessage(projectPath: string): string {
+  return manifestRefusal(path.resolve(projectPath)) ?? `No manifest.json found under ${projectPath} (looked in the root, src/ and the folders below it).`;
 }
 
 export function jsonReadFailure(err: unknown, file: string): string {

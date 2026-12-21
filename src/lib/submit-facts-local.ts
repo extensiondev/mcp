@@ -117,7 +117,7 @@ const clientUnread = new WeakMap<object, string>();
 const clientNoFolder = new WeakSet<object>();
 
 function manifestIn(dir: string): string | null {
-  const resolved = resolveProjectManifest(dir);
+  const resolved = resolveProjectManifest(dir, { noSubfolders: true });
 
   return resolved.ok ? path.relative(dir, resolved.manifestPath).split(path.sep).join("/") : null;
 }
