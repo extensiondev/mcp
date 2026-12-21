@@ -145,7 +145,7 @@ export function retireCarrier(projectPath: unknown): void {
     if (!fs.existsSync(carrierPath(resolved))) return;
 
     const removal = removeCarrier(resolved);
-    if (removal.removed) process.stderr.write(`[extension-mcp] removed the retired carrier folder ${removal.path}\n`);
+    if (removal.removed) process.stderr.write(`[extension-mcp] removed the retired carrier folder ${JSON.stringify(removal.path)}\n`);
   } catch {
   }
 }

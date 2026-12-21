@@ -84,7 +84,7 @@ describe("any call that names a project", () => {
       }
 
       expect(logged.mock.calls.map(([line]) => String(line)).filter((line) => line.includes("carrier"))).toEqual([
-        `[extension-mcp] removed the retired carrier folder ${carrier.carrierPath(path.resolve(ours))}\n`,
+        `[extension-mcp] removed the retired carrier folder ${JSON.stringify(carrier.carrierPath(path.resolve(ours)))}\n`,
       ]);
     } finally {
       logged.mockRestore();
