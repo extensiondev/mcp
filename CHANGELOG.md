@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- `extension_open` with `foreground: true` brings a `newtab`, `history` or `bookmarks` surface, and any surface opened as a tab, to the front, or warns that it could not. Ledger 2141.
+
 ## 12.5.0
 
 ### Changes

@@ -1137,7 +1137,7 @@ async function applyPopupBounds(
   }
 }
 
-type SurfaceTabOptions = { newTab?: boolean; reload?: boolean };
+type SurfaceTabOptions = { newTab?: boolean; reload?: boolean; foreground?: boolean };
 
 function isPopupWindowAnswer(frame: Record<string, any> | null | undefined): boolean {
   return frame?.ok === true && frame.value?.pageKind === "popup-window";
@@ -1157,7 +1157,7 @@ async function openOverriddenBrowserPage(
   tabOptions: SurfaceTabOptions,
 ): Promise<string | null> {
   const pageUrl = overriddenBrowserPageUrl(surface);
-  const parsed = parseFrameObject(await navigateToUrl(projectPath, browser, pageUrl, undefined, { newTab: tabOptions.newTab === true }));
+  const parsed = parseFrameObject(await navigateToUrl(projectPath, browser, pageUrl, undefined, { newTab: tabOptions.newTab === true, foreground: tabOptions.foreground === true, reload: tabOptions.reload === true }));
   const targetId = parsed?.value?.target?.targetId;
   if (parsed?.ok !== true || typeof targetId !== "string") return null;
 
@@ -1180,11 +1180,29 @@ async function openOverriddenBrowserPage(
   return actFrameJson(parsed);
 }
 
+/* @invariant A SURFACE OPENED IN A TAB HONORS foreground OR SAYS IT DID NOT
+ * (ledger 2141). Only the url route passed foreground on, so a new tab page
+ * asked for in front answered "navigated" behind the starting tab, and the
+ * window capture that followed showed the wrong page. A popup window the
+ * person opened is no tab, so it takes no part in this.
+ */
 async function openSurfaceAsTab(
   projectPath: string,
   browser: string,
   surface: string,
   tabOptions: SurfaceTabOptions = {},
+): Promise<string> {
+  const opened = await renderSurfaceAsTab(projectPath, browser, surface, tabOptions);
+  if (tabOptions.foreground !== true || isPopupWindowAnswer(parseFrameObject(opened))) return opened;
+
+  return withForegroundRefusal(opened, projectPath, browser);
+}
+
+async function renderSurfaceAsTab(
+  projectPath: string,
+  browser: string,
+  surface: string,
+  tabOptions: SurfaceTabOptions,
 ): Promise<string> {
   const doc = surfaceDocument(projectPath, browser, surface);
 
@@ -1263,6 +1281,8 @@ async function openSurfaceAsTab(
     reuse: "surface",
     avoidUrls,
     newTab: tabOptions.newTab === true,
+    foreground: tabOptions.foreground === true,
+    reload: tabOptions.reload === true,
     reloadPopupWindow: tabOptions.reload === true,
   });
 
@@ -2145,11 +2165,11 @@ async function openOnce(args: OpenArgs): Promise<string> {
   const AS_TAB_SURFACES = ["popup", "options", "side-panel", ...OVERRIDE_SURFACES];
 
   if (args.surface && OVERRIDE_SURFACES.includes(args.surface)) {
-    return openSurfaceAsTab(args.projectPath, browser, args.surface, { newTab: args.newTab === true });
+    return openSurfaceAsTab(args.projectPath, browser, args.surface, { newTab: args.newTab === true, reload: args.reload === true, foreground: args.foreground === true });
   }
 
   if ((args.asTab || args.newTab === true) && args.surface && AS_TAB_SURFACES.includes(args.surface)) {
-    return openSurfaceAsTab(args.projectPath, browser, args.surface, { newTab: args.newTab === true, reload: args.reload === true });
+    return openSurfaceAsTab(args.projectPath, browser, args.surface, { newTab: args.newTab === true, reload: args.reload === true, foreground: args.foreground === true });
   }
 
   if (!args.surface) {
@@ -2214,7 +2234,7 @@ async function openOnce(args: OpenArgs): Promise<string> {
     !sessionIsHeadless(args.projectPath, browser) &&
     (await browserRunsHeadless(args.projectPath, browser))
   ) {
-    const asTab = await openSurfaceAsTab(args.projectPath, browser, args.surface, { reload: args.reload === true });
+    const asTab = await openSurfaceAsTab(args.projectPath, browser, args.surface, { reload: args.reload === true, foreground: args.foreground === true });
 
     try {
       const parsedTab = JSON.parse(asTab);
@@ -2337,7 +2357,7 @@ async function openOnce(args: OpenArgs): Promise<string> {
       }
     }
 
-    const fallback = await openSurfaceAsTab(args.projectPath, browser, args.surface, { reload: args.reload === true });
+    const fallback = await openSurfaceAsTab(args.projectPath, browser, args.surface, { reload: args.reload === true, foreground: args.foreground === true });
     const parsedFallback = parseFrameObject(fallback);
 
     if (parsedFallback?.status === "no-surface" || parsedFallback?.status === "no-manifest") return fallback;
@@ -2389,7 +2409,7 @@ async function openOnce(args: OpenArgs): Promise<string> {
   const parsedConfirmed = parseFrameObject(confirmed);
   if (parsedConfirmed?.status !== "surface-did-not-open") return noted(confirmed);
 
-  const fallback = await openSurfaceAsTab(args.projectPath, browser, args.surface, { reload: args.reload === true });
+  const fallback = await openSurfaceAsTab(args.projectPath, browser, args.surface, { reload: args.reload === true, foreground: args.foreground === true });
   const parsedFallback = parseFrameObject(fallback);
 
   if (isPopupWindowAnswer(parsedFallback)) return noted(fallback);

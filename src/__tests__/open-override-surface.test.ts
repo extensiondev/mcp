@@ -43,6 +43,8 @@ vi.mock("../lib/cdp-port", async (importOriginal) => {
 });
 
 const navigations: string[] = [];
+const raised: string[] = [];
+let raiseRefused = false;
 let attachedId = "";
 let cdpTargets: Array<{ id: string; type: string; url: string; title?: string }> =
   [];
@@ -72,6 +74,11 @@ vi.mock("../lib/cdp", () => {
       return null;
     }
     async sendCommand(method: string, params?: Record<string, unknown>) {
+      if (method === "Target.activateTarget" || method === "Page.bringToFront") {
+        if (raiseRefused) throw new Error("not allowed");
+        if (method === "Target.activateTarget") raised.push(String(params?.targetId));
+      }
+
       if (method === "Target.createTarget") {
         const url = String(params?.url ?? "");
         navigations.push(url);
@@ -122,12 +129,41 @@ function project(manifest: Record<string, unknown>): { dir: string; id: string }
 afterEach(() => {
   cliCalls.length = 0;
   navigations.length = 0;
+  raised.length = 0;
+  raiseRefused = false;
   cdpTargets = [];
   documentOf = () => null;
 
   for (const dir of tmpDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+describe("a surface opened in a tab honors foreground: true", () => {
+  const F = { manifest_version: 3, name: "F", options_ui: { page: "options/index.html" }, chrome_url_overrides: { newtab: "chrome_url_overrides/newtab.html", history: "chrome_url_overrides/history.html" } };
+
+  it.each([{ surface: "newtab" }, { surface: "history" }, { surface: "options", asTab: true }])("raises the tab of %o, and leaves it where it is unless asked", async (asked) => {
+    const p = project(F);
+    cdpTargets = [{ id: "start", type: "page", url: "https://example.com/" }];
+
+    await open.handler({ projectPath: p.dir, ...asked, newTab: true });
+    expect(raised).toEqual([]);
+
+    const result = JSON.parse(await open.handler({ projectPath: p.dir, ...asked, foreground: true, newTab: true }));
+
+    expect([result.ok, result.value.foreground.activated, raised]).toEqual([true, true, ["created"]]);
+  });
+
+  it("warns when the browser would not raise it", async () => {
+    const p = project(F);
+    cdpTargets = [{ id: "start", type: "page", url: "https://example.com/" }];
+    raiseRefused = true;
+
+    const result = JSON.parse(await open.handler({ projectPath: p.dir, surface: "newtab", foreground: true }));
+
+    expect(result.value.foreground.activated).toBe(false);
+    expect(result.warnings.join(" ")).toContain("not allowed");
+  });
 });
 
 describe("extension_open resolves override pages itself: the engine's open verb does not know them", () => {
