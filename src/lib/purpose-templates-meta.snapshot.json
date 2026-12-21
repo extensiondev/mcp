@@ -2,9 +2,9 @@
   "schema": "templates-catalog/v1",
   "source": {
     "repo": "extensiondev/templates",
-    "commit": "c4ad90709a05e6fcfa2bc05c975725f6f3d5e319"
+    "commit": "0f46f878a225ada798444fab662df27204da00ab"
   },
-  "generatedAt": "2026-12-21T13:09:38.527Z",
+  "generatedAt": "2026-12-21T17:01:49.641Z",
   "workspace": "extension-dev",
   "templates": [
     {
@@ -106,7 +106,7 @@
       ],
       "screenshot": "templates/ai-chat-companion/screenshot.png",
       "icon": "templates/ai-chat-companion/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/ai-chat-companion",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/ai-chat-companion",
       "purpose": "A side panel chat about the current page, using your own API key for the AI provider you pick.",
       "makeItYours": [
         "Add Google Gemini as a third provider next to OpenAI and Anthropic.",
@@ -128,7 +128,7 @@
         "id": "prj_2502e836-ab68-40b3-9164-ba00d2684d7b"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/ai-chat-companion/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/ai-chat-companion/",
         "files": {}
       },
       "downloads": {
@@ -249,7 +249,7 @@
       ],
       "screenshot": "templates/ask-this-page/screenshot.png",
       "icon": "templates/ask-this-page/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/ask-this-page",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/ask-this-page",
       "purpose": "A side panel that summarizes the page you are on or answers your questions about it, using your own Anthropic API key.",
       "makeItYours": [
         "Add a Translate button that rewrites the page summary in the language I pick in Settings.",
@@ -271,7 +271,7 @@
         "id": "prj_2a8b46f8-1e76-404d-bf6c-fce0b107d440"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/ask-this-page/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/ask-this-page/",
         "files": {}
       },
       "downloads": {
@@ -380,7 +380,7 @@
       ],
       "screenshot": "templates/clean-up-youtube/screenshot.png",
       "icon": "templates/clean-up-youtube/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/clean-up-youtube",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/clean-up-youtube",
       "purpose": "Hides YouTube Shorts, the suggested videos sidebar and comments, with three switches in a popup.",
       "makeItYours": [
         "Hide the whole right column on a watch page, not only the suggested videos.",
@@ -402,7 +402,7 @@
         "id": "prj_cdbf82d4-235b-4edd-b82b-90c1c3054ecf"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/clean-up-youtube/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/clean-up-youtube/",
         "files": {}
       },
       "downloads": {
@@ -513,7 +513,7 @@
       ],
       "screenshot": "templates/clip-to-markdown/screenshot.png",
       "icon": "templates/clip-to-markdown/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/clip-to-markdown",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/clip-to-markdown",
       "purpose": "Turns the selection or the whole article on a page into Markdown, then copies it or saves a .md file.",
       "makeItYours": [
         "Add YAML front matter with the title, address and date to every clip.",
@@ -535,7 +535,7 @@
         "id": "prj_214a3c63-1a1d-4a0d-9d12-ee431832d88f"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/clip-to-markdown/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/clip-to-markdown/",
         "files": {}
       },
       "downloads": {
@@ -654,7 +654,7 @@
       ],
       "screenshot": "templates/declutter-reddit/screenshot.png",
       "icon": "templates/declutter-reddit/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/declutter-reddit",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/declutter-reddit",
       "purpose": "Hides promoted posts, the sidebar, Recommended, Popular and chat on Reddit, each behind its own switch.",
       "makeItYours": [
         "Also hide the left navigation menu and the trending searches.",
@@ -676,7 +676,7 @@
         "id": "prj_9c3db686-7e6c-493f-a860-aa5b0366122d"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/declutter-reddit/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/declutter-reddit/",
         "files": {}
       },
       "downloads": {
@@ -794,7 +794,7 @@
       ],
       "screenshot": "templates/focus-gate/screenshot.png",
       "icon": "templates/focus-gate/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/focus-gate",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/focus-gate",
       "purpose": "Puts a short countdown gate in front of the sites you list, with a popup switch to turn focus on or off.",
       "makeItYours": [
         "Only show the gate between 9 and 5 on weekdays.",
@@ -812,29 +812,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "focus-gate",
-        "buildId": "cdb943d",
+        "buildId": "0f46f87",
         "id": "prj_90de2cd0-ad9c-4379-a6f5-3affd4e298d9"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/focus-gate/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/focus-gate/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/focus-gate/builds/cdb943d/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/focus-gate/builds/cdb943d/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/focus-gate/builds/cdb943d/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/focus-gate/builds/0f46f87/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/focus-gate/builds/0f46f87/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/focus-gate/builds/0f46f87/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "9938f5885bb70b3f4857b973b4732faad497bf25b4f00a6fe28b683a3b25c562",
+          "sha256": "0bee24ba3e787db0b006a909e7dddcf3027e20ec41bd2bfc22091b5517281819",
           "size": 15995
         },
         "edge": {
-          "sha256": "9938f5885bb70b3f4857b973b4732faad497bf25b4f00a6fe28b683a3b25c562",
+          "sha256": "0bee24ba3e787db0b006a909e7dddcf3027e20ec41bd2bfc22091b5517281819",
           "size": 15995
         },
         "firefox": {
-          "sha256": "961a2e2bd77f9f195cdfa28d51c89c5f1313d23f2fc56071b5360996009ecd97",
+          "sha256": "ed74bd2418a319fa1972924a1f321763839fcda69f5573e4ea6939374db19030",
           "size": 16065
         }
       }
@@ -924,7 +924,7 @@
       ],
       "screenshot": "templates/form-replay/screenshot.png",
       "icon": "templates/form-replay/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/form-replay",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/form-replay",
       "purpose": "Records the values of a form on the current page and fills them back later on the same site, from a popup.",
       "makeItYours": [
         "Let me rename a recording and pick one to replay with a keyboard shortcut.",
@@ -946,7 +946,7 @@
         "id": "prj_6448938f-a428-4dc4-9061-6b766d6b9469"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/form-replay/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/form-replay/",
         "files": {}
       },
       "downloads": {
@@ -1059,7 +1059,7 @@
       ],
       "screenshot": "templates/gmail-quick-replies/screenshot.png",
       "icon": "templates/gmail-quick-replies/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/gmail-quick-replies",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/gmail-quick-replies",
       "purpose": "Adds a Quick replies button to Gmail's reply box that inserts your saved snippets at the cursor.",
       "makeItYours": [
         "Fill {name} in a snippet with the first name of the person I am replying to.",
@@ -1081,7 +1081,7 @@
         "id": "prj_441a3433-4478-4eb5-95b9-304c4c125ee8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/gmail-quick-replies/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/gmail-quick-replies/",
         "files": {}
       },
       "downloads": {
@@ -1190,7 +1190,7 @@
       ],
       "screenshot": "templates/hide-private-data/screenshot.png",
       "icon": "templates/hide-private-data/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/hide-private-data",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/hide-private-data",
       "purpose": "Hides emails, phone numbers and card numbers on every page behind one switch in a popup.",
       "makeItYours": [
         "Also hide US Social Security numbers and IBAN bank account numbers.",
@@ -1212,7 +1212,7 @@
         "id": "prj_bba33b59-5ddc-4549-b2d1-7e6b248e5d96"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/hide-private-data/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/hide-private-data/",
         "files": {}
       },
       "downloads": {
@@ -1334,7 +1334,7 @@
       ],
       "screenshot": "templates/hn-your-way/screenshot.png",
       "icon": "templates/hn-your-way/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/hn-your-way",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/hn-your-way",
       "purpose": "Mutes Hacker News stories by keyword or domain, highlights the ones you watch, and lets you collapse any top level comment thread.",
       "makeItYours": [
         "Also mute stories from users I list, and show their comments collapsed.",
@@ -1352,30 +1352,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "hn-your-way",
-        "buildId": "cdb943d",
+        "buildId": "0f46f87",
         "id": "prj_738edcec-60c7-4ccf-a5f1-20f5a9427d90"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/hn-your-way/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/hn-your-way/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/hn-your-way/builds/cdb943d/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/hn-your-way/builds/cdb943d/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/hn-your-way/builds/cdb943d/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/hn-your-way/builds/0f46f87/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/hn-your-way/builds/0f46f87/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/hn-your-way/builds/0f46f87/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "bf7b89d4c63e565cfe969aecff552136ddaad82cc975287aea4d4170657bcd6b",
-          "size": 15045
+          "sha256": "18e85ba25d0026fbd08f16ac277f92bf6906ce92a76a545a574c2ed501c5b389",
+          "size": 15046
         },
         "edge": {
-          "sha256": "bf7b89d4c63e565cfe969aecff552136ddaad82cc975287aea4d4170657bcd6b",
-          "size": 15045
+          "sha256": "18e85ba25d0026fbd08f16ac277f92bf6906ce92a76a545a574c2ed501c5b389",
+          "size": 15046
         },
         "firefox": {
-          "sha256": "0d7ebcab5afa12416c0c63f2950a831a600b6f34d613d312e65a6609906919b9",
-          "size": 15115
+          "sha256": "b6ed183110d0b914064b5316380b54066fdf18868557e864a7c39f8a168760d4",
+          "size": 15116
         }
       }
     },
@@ -1474,7 +1474,7 @@
       ],
       "screenshot": "templates/license-check/screenshot.png",
       "icon": "templates/license-check/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/license-check",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/license-check",
       "purpose": "Checks a license key against your own server and unlocks a paid feature in the popup, with a demo mode that needs no account.",
       "makeItYours": [
         "Point it at my license server at https://api.mysite.com/license and turn demo mode off.",
@@ -1496,7 +1496,7 @@
         "id": "prj_b317e675-97e2-44f0-9e8a-a7ec06736c4e"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/license-check/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/license-check/",
         "files": {}
       },
       "downloads": {
@@ -1608,7 +1608,7 @@
       ],
       "screenshot": "templates/linkedin-profile-notes/screenshot.png",
       "icon": "templates/linkedin-profile-notes/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/linkedin-profile-notes",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/linkedin-profile-notes",
       "purpose": "Adds private notes and tags to LinkedIn profiles, kept in your browser and exportable as JSON.",
       "makeItYours": [
         "Add an Import button to the options page that reads a JSON export back in.",
@@ -1630,7 +1630,7 @@
         "id": "prj_f9b28437-126c-4a9d-a1b9-284afc212cf9"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/linkedin-profile-notes/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/linkedin-profile-notes/",
         "files": {}
       },
       "downloads": {
@@ -1736,7 +1736,7 @@
       ],
       "screenshot": "templates/pull-request-helper/screenshot.png",
       "icon": "templates/pull-request-helper/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/pull-request-helper",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/pull-request-helper",
       "purpose": "Lists the changed files on a GitHub pull request and lets you mark each one as reviewed.",
       "makeItYours": [
         "Keep my ticks in step with GitHub's own Viewed checkbox on each file.",
@@ -1758,7 +1758,7 @@
         "id": "prj_79ea2a33-cd86-42b6-99e3-83cb557f681e"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/pull-request-helper/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/pull-request-helper/",
         "files": {}
       },
       "downloads": {
@@ -1872,7 +1872,7 @@
       ],
       "screenshot": "templates/salesforce-record-notes/screenshot.png",
       "icon": "templates/salesforce-record-notes/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/salesforce-record-notes",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/salesforce-record-notes",
       "purpose": "Keeps a private note for each Salesforce record in a side panel, saved only in your browser.",
       "makeItYours": [
         "Add a list of every saved note in the side panel, with a link back to each record.",
@@ -1894,7 +1894,7 @@
         "id": "prj_d6fc29c7-ef8e-41ff-adf9-ee2c82f20f61"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/salesforce-record-notes/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/salesforce-record-notes/",
         "files": {}
       },
       "downloads": {
@@ -2000,7 +2000,7 @@
       ],
       "screenshot": "templates/tab-tidy/screenshot.png",
       "icon": "templates/tab-tidy/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/tab-tidy",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/tab-tidy",
       "purpose": "Lists the current window's tabs by site, closes duplicate and unused tabs, and groups tabs by site into tab groups.",
       "makeItYours": [
         "Add a 1 month choice to the Close tabs older than select.",
@@ -2022,7 +2022,7 @@
         "id": "prj_f6254eeb-53e8-4497-9260-e3f5cd4b0261"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/tab-tidy/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/tab-tidy/",
         "files": {}
       },
       "downloads": {
@@ -2111,7 +2111,7 @@
       ],
       "screenshot": "templates/theme/screenshot.png",
       "icon": "templates/theme/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/theme",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/theme",
       "purpose": "Paints the browser frame, toolbar, tabs and new tab page in your colors on Chrome, Edge and Firefox.",
       "makeItYours": [
         "Make it a dark theme with a blue accent.",
@@ -2133,7 +2133,7 @@
         "id": "prj_c5e7ea63-c16f-4085-9c01-9be1842dca35"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/theme/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/theme/",
         "files": {}
       },
       "downloads": {
@@ -2246,7 +2246,7 @@
       ],
       "screenshot": "templates/ticket-actions/screenshot.png",
       "icon": "templates/ticket-actions/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/ticket-actions",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/ticket-actions",
       "purpose": "Adds an action bar to Jira and Zendesk tickets: copy a Markdown link or a short summary, or open the ticket in a new tab.",
       "makeItYours": [
         "Add the priority and the reporter to the copied summary.",
@@ -2268,7 +2268,7 @@
         "id": "prj_e4160c29-5253-4d88-9c05-a883192540b6"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/ticket-actions/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/ticket-actions/",
         "files": {}
       },
       "downloads": {
@@ -2380,7 +2380,7 @@
       ],
       "screenshot": "templates/word-saver/screenshot.png",
       "icon": "templates/word-saver/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/word-saver",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/word-saver",
       "purpose": "Saves a word you select on any page with its sentence, and lists your words in a popup with search, CSV export and delete.",
       "makeItYours": [
         "Look up each saved word in a free dictionary API and save its definition.",
@@ -2402,7 +2402,7 @@
         "id": "prj_a1f0cffe-bb9a-4c6b-a475-3ab7e20e3c74"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/word-saver/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/word-saver/",
         "files": {}
       },
       "downloads": {
@@ -2519,7 +2519,7 @@
       ],
       "screenshot": "templates/youtube-notes/screenshot.png",
       "icon": "templates/youtube-notes/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/youtube-notes",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0f46f878a225ada798444fab662df27204da00ab/templates/youtube-notes",
       "purpose": "Shows a YouTube video's transcript in a side panel and keeps timestamped notes for each video.",
       "makeItYours": [
         "Add an Export as Markdown button that copies every note with a link to its moment.",
@@ -2541,7 +2541,7 @@
         "id": "prj_318f5b38-57bb-415c-8c7c-7a2146031694"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/c4ad90709a05e6fcfa2bc05c975725f6f3d5e319/templates/youtube-notes/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0f46f878a225ada798444fab662df27204da00ab/templates/youtube-notes/",
         "files": {}
       },
       "downloads": {
