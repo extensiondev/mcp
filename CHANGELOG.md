@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- `extension_manifest_validate` and `extension_build` find a page named with a query or fragment, such as `"default_popup": "ui/popup.html?fail"`, by its file. Ledger 2148.
+
 ## 12.6.0
 
 ### Changes

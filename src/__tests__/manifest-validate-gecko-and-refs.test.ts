@@ -61,6 +61,14 @@ describe("extension_manifest_validate reads the tree the engine builds from", ()
     expect(result.value.errors.filter((e: string) => e.includes("icon-16.png"))).toEqual([]);
   });
 
+  it("finds a page named with a query or fragment by its file", async () => {
+    const dir = project({ ...BASE, action: { default_popup: "ui/popup.html?fail" }, options_page: "ui/options.html#top" }, ["public/images/icon-16.png", "src/ui/popup.html", "src/ui/options.html"]);
+
+    const result = JSON.parse(await manifestValidate.handler({ projectPath: dir, browsers: ["chrome"] }));
+
+    expect(result.value.errors.filter((e: string) => e.includes("ui/"))).toEqual([]);
+  });
+
   it("warns, without blocking, about a web-accessible resource the tree lacks", async () => {
     const dir = project(
       {

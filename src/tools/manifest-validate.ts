@@ -248,7 +248,7 @@ function collectWebAccessibleRefs(m: Record<string, unknown>): string[] {
 function fileResolvesSomewhere(ref: string, roots: string[]): boolean {
   if (!ref || ref.includes("*") || /^(https?:|data:)/i.test(ref)) return true;
 
-  const clean = ref.replace(/^\.?\//, "");
+  const clean = ref.replace(/[?#].*$/, "").replace(/^\.?\//, "");
 
   return roots.some((root) => {
     try {
