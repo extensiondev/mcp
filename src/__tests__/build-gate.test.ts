@@ -771,6 +771,16 @@ describe("1899: a build's STORE.md lines speak of the store it builds for, each 
     expect(chrome.warnings).toContainEqual(expect.stringMatching(/^Chrome Web Store( and Edge Add-ons)?: "### Permissions justification" in STORE\.md gives no reason for <all_urls>/));
     expect(chrome.warnings.filter((line: string) => line.includes("Permissions justification"))).toHaveLength(1);
   });
+
+  it("reads no listing risk from a STORE.md that is the author's own file, with none of the format's headings", async () => {
+    const dir = project({ manifest_version: 3, name: "F", version: "1.0.0", permissions: ["tabs", "storage"] });
+    fs.writeFileSync(path.join(dir, "STORE.md"), "# Chrome Web Store release\n\n1. Bump the version in manifest.json.\n2. Zip the folder and upload it.\n");
+
+    const chrome = JSON.parse(await build.handler({ projectPath: dir, browser: "chrome", zip: true }));
+
+    expect(chrome).toMatchObject({ ok: true });
+    expect(chrome.warnings.join(" ")).not.toContain("Permissions justification");
+  });
 });
 
 describe("extension_build believes the disk, not the exit code", () => {

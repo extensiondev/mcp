@@ -94,6 +94,17 @@ export const STORE_SECTIONS: Record<ListingStore, string> = {
   safari: "## Safari",
 };
 
+/* @invariant A STORE.md IN ANOTHER FORMAT IS THE AUTHOR'S OWN FILE. A
+ * ported repo can carry its own STORE.md, a release checklist with none of
+ * this format's headings. Nothing is read from it and no answer asks to
+ * write listing lines into it (ledger 2114).
+ */
+export function storeMdInOurFormat(content: string): boolean {
+  if (/^# +store metadata\s*$/im.test(content)) return true;
+
+  return [...content.matchAll(/^## +(.+)$/gm)].some(([, heading]) => /^(listing|privacy)/i.test(heading!.trim()) || classifyStore(heading!).length > 0);
+}
+
 export function classifyStore(text: string): ListingStore[] {
   const lower = text.toLowerCase();
   const found: ListingStore[] = [];

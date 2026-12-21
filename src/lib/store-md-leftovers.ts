@@ -196,7 +196,7 @@ export function storeMdLeftovers(parsed: StoreMdListing, store: ListingStore, re
   const fields = STORE_FIELDS[store];
   const { listing } = listingForStore(parsed, store, requests);
 
-  if (requests && fields.includes("permissionJustifications")) {
+  if (requests && !parsed.foreign && fields.includes("permissionJustifications")) {
     const line = justificationLeftover(parsed, store, requests);
     if (line) out.push(line);
   }

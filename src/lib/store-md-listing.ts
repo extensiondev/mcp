@@ -14,6 +14,7 @@ import {
   STORE_SECTIONS,
   SUBSECTION_KEYS,
   classifyStore,
+  storeMdInOurFormat,
   type ListingField,
   type ListingStore,
   type ListingText,
@@ -49,6 +50,7 @@ export interface StoreMdListing {
   screenshotPaths?: string[];
   justificationBullets?: Partial<Record<ListingStore, JustificationBullet[]>>;
   justificationProse?: Partial<Record<ListingStore, string>>;
+  foreign?: true;
 }
 
 export interface UnreadLine {
@@ -443,6 +445,8 @@ export function parseStoreMdListing(content: string): StoreMdListing {
       result.stores[store] = text;
     }
   }
+
+  if (!storeMdInOurFormat(content)) result.foreign = true;
 
   return result;
 }
