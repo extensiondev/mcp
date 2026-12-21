@@ -1,4 +1,6 @@
+import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
@@ -258,13 +260,14 @@ describe("the server fences tools that read a page or an extension", () => {
 
     const twins = Object.entries(TOOL_POLICY).filter(([, policy]) => policy.actsAs && !policy.actsAs.route);
     const fenced: string[] = [];
+    const projectPath = fs.mkdtempSync(path.join(os.tmpdir(), "extdev-twins-"));
 
     expect(twins.length).toBeGreaterThan(10);
 
     for (const [name, policy] of twins) {
       const actsAs = policy.actsAs!;
       const takes = (tools.find((tool) => tool.schema.name === name)!.schema.inputSchema as { properties: Record<string, unknown> }).properties;
-      const args = "projectPath" in takes ? { projectPath: os.tmpdir() } : {};
+      const args = "projectPath" in takes ? { projectPath } : {};
 
       expect(actsAs.refuse(args), name).toBeNull();
 
@@ -277,6 +280,8 @@ describe("the server fences tools that read a page or an extension", () => {
     expect(fenced.filter((name) => !reachesPlatform(TOOL_POLICY[name]!)).sort()).toEqual(
       twins.filter(([, policy]) => TOOL_POLICY[policy.actsAs!.tool]?.untrusted && !reachesPlatform(policy)).map(([name]) => name).sort(),
     );
+
+    fs.rmSync(projectPath, { recursive: true, force: true });
   });
 
   it("fences a build's answer, since a compiler error quotes source someone else may have written", async () => {
