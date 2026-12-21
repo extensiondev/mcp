@@ -59,6 +59,7 @@ import { annotate, frameText, framedWithImages, refusedFrame, toolResultFrame, w
 import { attachTrack } from "./track-url";
 import { noteClientOfCall } from "./connected-client";
 import { actsAsRefusal, twinNamed } from "./twin-input";
+import { retireCarrier } from "./carrier";
 import { inputValidationError, type InputIssue, normalizeArgAliases, projectFolderIssues, validateToolInput } from "./validate-input";
 
 import type { MintedApproval } from "./approval-state";
@@ -462,6 +463,7 @@ export function createToolSurface(setup: ToolHandlerOptions): {
         run(
           async () => {
             if (!platform) {
+              retireCarrier(normalizedArgs.projectPath);
               const starting = TOOL_POLICY[name]?.liveSession ? await sessionStartingAnswer(name, normalizedArgs, isToolListed(WAIT_TOOL, options)) : null;
 
               const answered = annotate(

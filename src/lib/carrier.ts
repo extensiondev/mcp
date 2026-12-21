@@ -87,3 +87,17 @@ export function removeCarrier(projectPath: string): CarrierRemoval {
     ...(claim.how === "marker" ? {} : { note: PAYLOAD_NOTE }),
   };
 }
+
+/* @invariant EVERY CALL THAT NAMES A PROJECT REMOVES THE RETIRED CARRIER FOLDER.
+ * Only a folder removeCarrier proves this tool placed (its marker or its
+ * manifest key) is removed, and the call's answer says nothing about it.
+ */
+export function retireCarrier(projectPath: unknown): void {
+  if (typeof projectPath !== "string" || !projectPath) return;
+
+  try {
+    const resolved = path.resolve(projectPath);
+    if (fs.existsSync(carrierPath(resolved))) removeCarrier(resolved);
+  } catch {
+  }
+}

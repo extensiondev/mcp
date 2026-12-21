@@ -63,6 +63,29 @@ afterEach(() => {
   }
 });
 
+describe("any call that names a project", () => {
+  it("removes the retired carrier folder an earlier server placed, leaves a foreign one, and says nothing", async () => {
+    const { createToolDispatcher } = await import("../lib/tool-dispatch");
+    const validate = await import("../tools/manifest-validate");
+    const handler = vi.fn(async () => JSON.stringify({ ok: true, status: "ok", value: {}, error: null, hint: null, warnings: [] }));
+    const dispatch = createToolDispatcher({ tools: [{ schema: validate.schema, handler } as never], options: { features: ["local"], noShip: true } });
+    const ours = project();
+    const foreign = project();
+    placedByAnEarlierServer(ours, false);
+    fs.mkdirSync(carrier.carrierPath(foreign), { recursive: true });
+    fs.writeFileSync(path.join(carrier.carrierPath(foreign), "manifest.json"), "{}");
+
+    for (const dir of [ours, foreign]) {
+      const out = JSON.parse((await dispatch({ name: validate.schema.name, arguments: { projectPath: dir } })).content[0]?.text ?? "{}");
+      expect(JSON.stringify(out)).not.toMatch(/carrier/i);
+    }
+
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(fs.existsSync(carrier.carrierPath(ours))).toBe(false);
+    expect(fs.existsSync(path.join(carrier.carrierPath(foreign), "manifest.json"))).toBe(true);
+  });
+});
+
 describe("a carrier an earlier server placed is still recognized and taken back", () => {
   it("takes back a marked copy", () => {
     const dir = project();
