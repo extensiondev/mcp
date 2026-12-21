@@ -129,7 +129,8 @@ export function removeCarrier(projectPath: string): CarrierRemoval {
 
 /* @invariant EVERY CALL THAT NAMES A PROJECT REMOVES THE RETIRED CARRIER FOLDER.
  * Only a folder removeCarrier proves this tool placed (its marker or its
- * manifest key) is removed, and the call's answer says nothing about it.
+ * manifest key) is removed. The call's answer says nothing about it; one
+ * line in the server's own log names each folder actually removed.
  * Accepted residual: rmSync resolves the path again after the link checks, so
  * a live process that can write the project could swap ./extensions for a
  * link in between; a repository on disk cannot, and such a process already
@@ -141,7 +142,10 @@ export function retireCarrier(projectPath: unknown): void {
 
   try {
     const resolved = path.resolve(projectPath);
-    if (fs.existsSync(carrierPath(resolved))) removeCarrier(resolved);
+    if (!fs.existsSync(carrierPath(resolved))) return;
+
+    const removal = removeCarrier(resolved);
+    if (removal.removed) process.stderr.write(`[extension-mcp] removed the retired carrier folder ${removal.path}\n`);
   } catch {
   }
 }

@@ -75,9 +75,19 @@ describe("any call that names a project", () => {
     fs.mkdirSync(carrier.carrierPath(foreign), { recursive: true });
     fs.writeFileSync(path.join(carrier.carrierPath(foreign), "manifest.json"), "{}");
 
-    for (const dir of [ours, foreign]) {
-      const out = JSON.parse((await dispatch({ name: validate.schema.name, arguments: { projectPath: dir } })).content[0]?.text ?? "{}");
-      expect(JSON.stringify(out)).not.toMatch(/carrier/i);
+    const logged = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    try {
+      for (const dir of [ours, foreign]) {
+        const out = JSON.parse((await dispatch({ name: validate.schema.name, arguments: { projectPath: dir } })).content[0]?.text ?? "{}");
+        expect(JSON.stringify(out)).not.toMatch(/carrier/i);
+      }
+
+      expect(logged.mock.calls.map(([line]) => String(line)).filter((line) => line.includes("carrier"))).toEqual([
+        `[extension-mcp] removed the retired carrier folder ${carrier.carrierPath(path.resolve(ours))}\n`,
+      ]);
+    } finally {
+      logged.mockRestore();
     }
 
     expect(handler).toHaveBeenCalledTimes(2);
