@@ -215,3 +215,50 @@ describe("449: a page the Safari build drops while the background opens it at ru
     expect(droppedRuntimePages(dir, "safari").map((page) => page.file)).toEqual(["sidebar/index.html"]);
   });
 });
+
+describe("a file the code names by a string path that the build does not ship is named with its fix", () => {
+  function engineShipsOnlyWhatItReaches(...files: string[]): (distDir: string) => void {
+    return (distDir) => files.forEach((file) => fs.rmSync(path.join(distDir, file), { recursive: true, force: true }));
+  }
+
+  it("extension_build warns for a page opened from a constant and a page linked from an HTML page, each with its site and the public/ fix", async () => {
+    const dir = project({ options_ui: { page: "options.html" } }, `${OPENS_THE_PANEL}const API_PANEL = \`\${extOrigin}/api-panel/api-panel.html?providerId=\${id}\`\n`);
+    write(dir, "src/api-panel/api-panel.html", "<html></html>");
+    write(dir, "src/options.html", '<html><body><a href="privacy.html">Privacy</a></body></html>');
+    write(dir, "src/privacy.html", "<html></html>");
+    onDist = engineShipsOnlyWhatItReaches("api-panel", "privacy.html");
+
+    const result = JSON.parse(await build.handler({ projectPath: dir, browser: "chromium" }));
+
+    expect(result.status).toBe("built");
+    expect(result.value.unshippedNamedFiles).toEqual([
+      { file: "src/privacy.html", namedBy: ["src/options.html:1"] },
+      { file: "src/api-panel/api-panel.html", namedBy: ["src/background.ts:5"] },
+    ]);
+
+    const lines = result.warnings.filter((w: string) => w.includes("names it by a string path"));
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("src/options.html:1 names it");
+    expect(lines[1]).toContain("dist/chromium has no copy of it");
+    expect(lines[1]).toContain("Move it to public/api-panel/api-panel.html");
+  });
+
+  it("an imported asset, a remote URL, a release script, a named file the build ships, and a page the safari build drops already said once answer no such line", async () => {
+    const dir = project(PREFIXED_SIDEBAR, `${OPENS_THE_PANEL}import sun from "./sun.svg"\nconst moon = "moon.svg"\nconst star = "https://cdn.example.com/star.svg"\n`);
+    write(dir, "src/sun.svg", "<svg/>");
+    write(dir, "src/moon.svg", "<svg/>");
+    write(dir, "src/star.svg", "<svg/>");
+    write(dir, "src/comet.svg", "<svg/>");
+    write(dir, "scripts/release.mjs", 'import fs from "node:fs"\nfs.readFileSync("comet.svg")\n');
+
+    onDist = (distDir, browser) => {
+      engineShipsOnlyWhatItReaches("sun.svg", "star.svg", "comet.svg")(distDir);
+      engineDropsTheSidebar(distDir, browser);
+    };
+
+    const result = JSON.parse(await build.handler({ projectPath: dir, browser: "safari" }));
+
+    expect(result.value.droppedRuntimePages).toHaveLength(1);
+    expect(result.value.unshippedNamedFiles).toBeUndefined();
+  });
+});

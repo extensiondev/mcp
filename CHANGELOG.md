@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changes
+
+- `extension_build` warns when a page, image or font in the project is named by a string path in code the extension ships, and the build has no copy of it (an options page link, a constant URL, an `<img src>` written from script). Each line names the file, the line that names it and the fix (move it under `public/`), and `value.unshippedNamedFiles` lists them. Ledger 2117.
+
 ## 12.4.3
 
 ### Changes

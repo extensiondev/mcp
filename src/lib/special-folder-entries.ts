@@ -271,7 +271,7 @@ function siblingOf(fromFile: string, specifier: string): string | null {
   return null;
 }
 
-function isNodeToolingScript(file: string, seen = new Set<string>()): boolean {
+export function isNodeToolingScript(file: string, seen = new Set<string>()): boolean {
   if (seen.has(file)) return false;
 
   seen.add(file);

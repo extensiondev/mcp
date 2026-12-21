@@ -58,6 +58,7 @@ import { type Envelope, envelope, isEnvelope } from "../lib/envelope";
 import { platformListed, toolListed } from "../lib/tool-policy";
 import { manifestDivergence } from "../lib/manifest-by-browser";
 import { droppedRuntimePages, engineNamesDroppedPage, isDroppedRuntimePageWarning } from "../lib/dropped-runtime-pages";
+import { unshippedNamedFiles } from "../lib/unshipped-named-files";
 import { specialFolderEntrypoints, specialFolderMissingNote, specialFolderSettings } from "../lib/special-folder-entries";
 import { engineBrowserName } from "../lib/browser-family";
 import { BUNDLE_ID_PATTERN, isSafariTarget } from "../lib/safari-dev-options";
@@ -1369,6 +1370,7 @@ export async function handler(args: {
 
     const distFiles = listDistFiles(distDir);
     const droppedPages = droppedRuntimePages(args.projectPath, browser, distDir);
+    const unshipped = unshippedNamedFiles(args.projectPath, distDir).filter((named) => !droppedPages.some((page) => named.file === page.file || named.file.endsWith(`/${page.file}`)));
     const duplicates = findDuplicateAssets(distDir, distFiles);
     const largestFiles = largestFilesOf(distFiles, duplicates);
     const largestFilesInline = (largestFiles[0]?.size ?? 0) >= LARGE_ASSET_FLOOR || duplicates.length > 0 ? largestFiles : null;
@@ -1459,6 +1461,7 @@ export async function handler(args: {
           : {}),
         ...(divergence.length ? { productionDivergence: divergence } : {}),
         ...(droppedPages.length ? { droppedRuntimePages: droppedPages.map(({ say: _say, ...page }) => page) } : {}),
+        ...(unshipped.length ? { unshippedNamedFiles: unshipped.map(({ say: _say, ...named }) => named) } : {}),
         zip: args.zip ?? false,
         ...(zipPath ? { zipPath } : {}),
         ...(zipSourcePath ? { zipSourcePath } : {}),
@@ -1480,6 +1483,7 @@ export async function handler(args: {
             !(policyByRisk && isWasmPolicyLine(line)),
         ),
         ...droppedPages.map((page) => page.say),
+        ...unshipped.map((named) => named.say),
         ...shownBuildWarnings.filter((line) => !engineNamesDroppedPage(line, droppedPages)),
         ...reviewRiskPointer(risks),
         mode === "development" || !(args.zip || fs.existsSync(storeMdPath(args.projectPath))) ? null : storeMdLine(path.dirname(storeMdPath(args.projectPath)), risks, browser, preflightWarnings),
