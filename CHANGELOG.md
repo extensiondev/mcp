@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 12.4.3
+
 ### Changes
 
 - The engine is Extension.js 4.5.1.
