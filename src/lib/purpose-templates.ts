@@ -11,7 +11,7 @@ import bundledPurposeSnapshot from "./purpose-templates-meta.snapshot.json";
 
 import type { TemplateMeta, TemplateOrigin } from "./types";
 
-export const PURPOSE_PINNED_COMMIT = "0f46f878a225ada798444fab662df27204da00ab";
+export const PURPOSE_PINNED_COMMIT = "a6c90c8f7ebdfd62e96d7ed0a50e3c3e09d96b87";
 
 const PURPOSE_REPO = "extensiondev/templates";
 
