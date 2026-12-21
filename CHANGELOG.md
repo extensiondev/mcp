@@ -17,6 +17,7 @@
 - The proposed Firefox ID comes from the GitHub repository when the project shows no domain of its own, and reads a `__MSG_` name from `_locales`. Ledger 2118.
 - `docs/clients.json` names the setup to use when unsure as `recommended` on each client. Ledger 2126.
 - The ChatGPT setup says it is a custom server that is not in OpenAI's directory yet, as `listing` on the hosted recipe and in the README.
+- The purpose templates catalog is pinned to 0f46f87, 19 templates.
 
 ## 12.4.4
 
