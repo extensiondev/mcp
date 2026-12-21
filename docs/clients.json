@@ -669,6 +669,7 @@
         "everything": {
           "client": "chatgpt",
           "hosted": {
+            "listing": "Custom server, not in OpenAI's directory yet.",
             "steps": [
               "Open https://chatgpt.com/plugins on the web.",
               "Select the plus button, then Add custom MCP server.",

@@ -60,6 +60,7 @@ export interface HostedRecipe {
   command?: string;
   config?: RecipeConfig;
   deeplink?: string;
+  listing?: string;
   steps?: string[];
   login?: string;
   note?: string;
@@ -350,6 +351,7 @@ function hostedRecipes(): Record<ClientId, HostedRecipe> {
     },
     kiro: { deeplink: kiroLink(remote), config: jsonConfig(KIRO_CONFIG_PATH, remote) },
     chatgpt: {
+      listing: "Custom server, not in OpenAI's directory yet.",
       steps: [
         "Open https://chatgpt.com/plugins on the web.",
         "Select the plus button, then Add custom MCP server.",

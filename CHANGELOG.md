@@ -15,6 +15,7 @@
 - `extension_build` warns when the project does not depend on Extension.js and the build ran this server's own copy, with the newer version npm has. Ledger 2118.
 - The proposed Firefox ID comes from the GitHub repository when the project shows no domain of its own, and reads a `__MSG_` name from `_locales`. Ledger 2118.
 - `docs/clients.json` names the setup to use when unsure as `recommended` on each client. Ledger 2126.
+- The ChatGPT setup says it is a custom server that is not in OpenAI's directory yet, as `listing` on the hosted recipe and in the README.
 
 ## 12.4.4
 
