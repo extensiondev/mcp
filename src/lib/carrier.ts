@@ -42,6 +42,19 @@ const PAYLOAD_NOTE = `Its ${MARKER_FILE} marker was missing, but its manifest ke
 
 const FOREIGN_NOTE = `extensions/${CARRIER_DIR_NAME} has no ${MARKER_FILE} marker and does not carry the carrier's own manifest key, so it is not a carrier this tool placed and was left untouched. Nothing here deletes a directory this tool did not write: rename it or move it out of ./extensions yourself.`;
 
+const LINKED_NOTE = `extensions/${CARRIER_DIR_NAME}, or ./extensions itself, is a symbolic link, so it was left untouched: this tool removes only a real folder inside the project's own ./extensions.`;
+
+function insideOwnExtensions(projectPath: string, target: string): boolean {
+  try {
+    const parent = path.dirname(target);
+    if (fs.lstatSync(parent).isSymbolicLink() || fs.lstatSync(target).isSymbolicLink()) return false;
+
+    return path.dirname(fs.realpathSync(target)) === path.join(fs.realpathSync(projectPath), "extensions");
+  } catch {
+    return false;
+  }
+}
+
 export type CarrierRemoval = {
   removed: boolean;
   path: string;
@@ -55,6 +68,10 @@ export function removeCarrier(projectPath: string): CarrierRemoval {
     forgetCarrier(projectPath);
 
     return { removed: false, path: target };
+  }
+
+  if (!insideOwnExtensions(projectPath, target)) {
+    return { removed: false, path: target, note: LINKED_NOTE };
   }
 
   const claim = claimCarrier(target);

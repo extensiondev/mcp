@@ -84,6 +84,25 @@ describe("any call that names a project", () => {
     expect(fs.existsSync(carrier.carrierPath(ours))).toBe(false);
     expect(fs.existsSync(path.join(carrier.carrierPath(foreign), "manifest.json"))).toBe(true);
   });
+
+  it("follows no symbolic link and touches no carrier copy outside the project's ./extensions", async () => {
+    const { createToolDispatcher } = await import("../lib/tool-dispatch");
+    const validate = await import("../tools/manifest-validate");
+    const handler = vi.fn(async () => JSON.stringify({ ok: true, status: "ok", value: {}, error: null, hint: null, warnings: [] }));
+    const dispatch = createToolDispatcher({ tools: [{ schema: validate.schema, handler } as never], options: { features: ["local"], noShip: true } });
+    const elsewhere = project();
+    const outside = placedByAnEarlierServer(elsewhere);
+    const linkedFolder = project();
+    fs.mkdirSync(path.join(linkedFolder, "extensions"));
+    fs.symlinkSync(outside, carrier.carrierPath(linkedFolder), "dir");
+    const linkedParent = project();
+    fs.symlinkSync(path.dirname(outside), path.join(linkedParent, "extensions"), "dir");
+
+    for (const dir of [linkedFolder, linkedParent]) await dispatch({ name: validate.schema.name, arguments: { projectPath: dir } });
+
+    expect(fs.existsSync(path.join(outside, MARKER))).toBe(true);
+    expect(fs.lstatSync(carrier.carrierPath(linkedFolder)).isSymbolicLink()).toBe(true);
+  });
 });
 
 describe("a carrier an earlier server placed is still recognized and taken back", () => {
