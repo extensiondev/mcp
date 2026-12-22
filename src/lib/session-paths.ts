@@ -131,6 +131,17 @@ export function engineProjectRoot(projectPath: string): string {
   return resolvedRoot(projectPath).root;
 }
 
+export function manifestFolderBuildRoot(projectPath: string): string | null {
+  const { start, root } = resolvedRoot(projectPath);
+  const below = path.relative(root, start);
+
+  if (!below || below.startsWith("..") || path.isAbsolute(below)) return null;
+  if (path.basename(start) === "src") return null;
+  if (!isFile(path.join(start, "manifest.json")) || isFile(path.join(start, PACKAGE_MANIFEST))) return null;
+
+  return root;
+}
+
 export function projectRootNote(projectPath: string): string | null {
   const { start, root, besideManifest } = resolvedRoot(projectPath);
   if (root === start) return null;

@@ -16,6 +16,7 @@ import type { SpawnedCli } from "../lib/exec";
 const spawned: ChildProcess[] = [];
 const spawnedArgs: string[][] = [];
 const spawnedEnv: Array<Record<string, string>> = [];
+const builtArgs: string[][] = [];
 
 function fakeCli(): SpawnedCli {
   const logDir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-fake-cli-"));
@@ -51,6 +52,14 @@ vi.mock("../lib/exec", async (importOriginal) => {
 
       return fakeCli();
     },
+    runExtensionCli: async (args: string[]) => {
+      builtArgs.push(args);
+      const dist = path.join(path.dirname(path.dirname(args[1])), "dist", args[3]);
+      fs.mkdirSync(dist, { recursive: true });
+      fs.writeFileSync(path.join(dist, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Z", version: "1", background: { service_worker: "background/service_worker.js" } }));
+
+      return { code: 0, stdout: "", stderr: "" };
+    },
   };
 });
 
@@ -84,6 +93,7 @@ afterEach(() => {
 
   spawnedArgs.length = 0;
   spawnedEnv.length = 0;
+  builtArgs.length = 0;
 
   for (const dir of tmpDirs.splice(0)) {
     try {
@@ -136,6 +146,19 @@ describe("extension_start runs a prebuilt unpacked extension through the engine'
     expect(spawnedArgs[0][0]).toBe("start");
     expect(spawnedArgs[0]).not.toContain("--output-path");
     expect(spawnedArgs[0]).not.toContain("--polyfill");
+  });
+
+  it("launches the package's build, never the source, for a manifest folder inside a package that lists extension (ledger 2163)", async () => {
+    const repo = tmpProject();
+    const entry = path.join(repo, "src", "entry-points");
+    fs.mkdirSync(entry, { recursive: true });
+    fs.writeFileSync(path.join(repo, "package.json"), JSON.stringify({ name: "r", devDependencies: { extension: "4.4.4" } }));
+    fs.writeFileSync(path.join(entry, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "Z", version: "1", background: { service_worker: "background/main.ts" } }));
+
+    await start.handler({ wait: false, projectPath: entry, browser: "chrome", allowControl: true, headless: true });
+
+    const launch = spawnedArgs[0] ?? [];
+    expect([builtArgs.map((args) => args[0]), launch[0], launch[launch.indexOf("--output-path") + 1]]).toEqual([["build"], "preview", path.join(repo, "dist", "chrome")]);
   });
 
   it("hands the engine the polyfill choice either way, since 4.1.40 leaves it off unless asked", async () => {

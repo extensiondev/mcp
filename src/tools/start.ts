@@ -35,7 +35,7 @@ import {
 } from "../lib/profile-carryover";
 import { engineBrowserName, isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
 import { buildWithoutBackground } from "../lib/no-background";
-import { engineProjectRoot } from "../lib/session-paths";
+import { engineProjectRoot, manifestFolderBuildRoot } from "../lib/session-paths";
 import { removeCarrier } from "../lib/carrier";
 import { envelope, isEnvelope, type Envelope, reframed } from "../lib/envelope";
 import { buildIsolatedRun, isolatedEngineRefusal, isolatedSentence, openIsolatedRun, readIsolatedMarker, removeIsolatedRun, type IsolatedRun } from "../lib/isolated-run";
@@ -43,7 +43,8 @@ import { productionLaunchEvidence, readFreshContract, readLoadOverDebugPort } fr
 import { exitSettled } from "../lib/exit-settled";
 import { awaitStartLanding, engineExitAfterBoot, startAnswer } from "../lib/start-answer";
 import { controlledCopyPath, controlledIdentity, grantExtensionIds, resolveLoadedId, sessionIdentityWarnings, settledIdentity } from "../lib/controlled-identity";
-import { spawnExtensionCli, spawnFailedEnvelope, type SpawnedCli } from "../lib/exec";
+import { runExtensionCli, spawnExtensionCli, spawnFailedEnvelope, type SpawnedCli } from "../lib/exec";
+import { buildBudgetMs } from "../lib/safari-build-options";
 import { sessionInstallGate } from "../lib/project-install";
 import { DEV_ENGINE_FLOOR, engineUpgradeCommand, readProjectEngine, runEngineTooOld } from "../lib/project-engine-check";
 import { compareVersions } from "../lib/engine-version";
@@ -190,7 +191,8 @@ export async function handler(
   }
 
   const building = args.build !== false && !outputPath;
-  const command = building ? "start" : "preview";
+  const buildRoot = building ? manifestFolderBuildRoot(args.projectPath) : null;
+  const command = building && !buildRoot ? "start" : "preview";
 
   if (browser === "safari" || browser === "webkit-based") {
     return envelope({
@@ -205,22 +207,24 @@ export async function handler(
     });
   }
 
-  if (!building && (args.host || args.publicHost)) {
+  if (command === "preview" && (args.host || args.publicHost)) {
     return envelope({
       ok: false,
       command: schema.name,
       status: "bad-request",
       error: {
         code: "E_BAD_REQUEST",
-        message: `host and publicHost are not options of the engine's preview verb, which build: false and outputPath run; they apply only when start builds.`,
+        message: buildRoot
+          ? `host and publicHost are not options of the engine's preview verb, which launches ${args.projectPath} once it is built: that folder sits inside the package at ${buildRoot}, whose build lands in its dist, so this server builds first and launches that build.`
+          : `host and publicHost are not options of the engine's preview verb, which build: false and outputPath run; they apply only when start builds.`,
       },
-      hint: "Drop host and publicHost, or let extension_start build (build: true, no outputPath).",
+      hint: buildRoot ? `Drop host and publicHost, or pass projectPath: "${buildRoot}" if its manifest is the one to run.` : "Drop host and publicHost, or let extension_start build (build: true, no outputPath).",
     });
   }
 
   const cliArgs = [command, args.projectPath, "--browser", browser];
   if (outputPath) cliArgs.push("--output-path", outputPath);
-  if (building && args.polyfill !== undefined) cliArgs.push("--polyfill", String(args.polyfill));
+  if (command === "start" && args.polyfill !== undefined) cliArgs.push("--polyfill", String(args.polyfill));
   if (args.port !== undefined) cliArgs.push("--port", String(args.port));
   if (args.noBrowser) cliArgs.push("--no-browser");
 
@@ -235,7 +239,7 @@ export async function handler(
   const identity = controlledIdentity({
     projectPath: args.projectPath,
     browser,
-    outputPath,
+    outputPath: buildRoot ? path.join(buildRoot, "dist", engineBrowserName(browser)) : outputPath,
     allowControl,
     startingUrl: args.startingUrl,
   });
@@ -303,9 +307,15 @@ export async function handler(
     });
   }
 
+  const built = buildRoot ? await buildManifestFolder(args.projectPath, buildRoot, browser, args.polyfill) : null;
+  if (built && "refusal" in built) return built.refusal;
+  if (built) cliArgs.push("--output-path", built.dist);
+
+  const launchOutput = built?.dist ?? outputPath;
+
   const workerCacheCleared =
-    !building && keptProfile && !args.noBrowser && isChromiumFamily(browser) && carryover.profilePath
-      ? clearStaleWorkerCache(carryover.profilePath, outputPath ?? path.join(engineProjectRoot(args.projectPath), "dist", engineBrowserName(browser)))
+    command === "preview" && keptProfile && !args.noBrowser && isChromiumFamily(browser) && carryover.profilePath
+      ? clearStaleWorkerCache(carryover.profilePath, launchOutput ?? path.join(engineProjectRoot(args.projectPath), "dist", engineBrowserName(browser)))
       : false;
 
   const plan = asked.length && grantProfile ? grantPlan(grantProfile, asked) : null;
@@ -377,7 +387,7 @@ export async function handler(
       return buildOnlyAnswer({
         projectPath: args.projectPath,
         browser,
-        verb: command,
+        verb: built ? "start" : command,
         distPath: readFreshContract(args.projectPath, browser, spawnedAt)?.distPath,
         output: cleanOutput,
         warnings: boot.warnings,
@@ -545,7 +555,7 @@ export async function handler(
     });
   }
 
-  const settled = settledIdentity(identity, { projectPath: args.projectPath, browser, outputPath, allowControl });
+  const settled = settledIdentity(identity, { projectPath: args.projectPath, browser, outputPath: launchOutput, allowControl });
   const loaded = resolveLoadedId(settled, freshContract);
   const evidence = productionLaunchEvidence(freshContract, allowControl, { projectPath: args.projectPath, browser });
   const launch = await readLoadOverDebugPort(freshContract, {
@@ -599,7 +609,7 @@ export async function handler(
         ? freshContract.distPath
         : `dist/extension-js/${browser}/controlled`,
     noBackground: buildWithoutBackground(
-      freshContract?.status === "ready" ? freshContract.distPath : building ? null : outputPath ?? path.join(engineProjectRoot(args.projectPath), "dist", engineBrowserName(browser)),
+      freshContract?.status === "ready" ? freshContract.distPath : command === "start" ? null : launchOutput ?? path.join(engineProjectRoot(args.projectPath), "dist", engineBrowserName(browser)),
       browser,
     ),
     identity: settled.copyId && isGeckoFamily(browser)
@@ -635,6 +645,61 @@ export async function handler(
         `${stale.note} A Live Preview carrier is still in ./extensions and the engine loads that folder, so this run has the debug companion beside your extension.`,
     ],
   });
+}
+
+async function buildManifestFolder(
+  projectPath: string,
+  root: string,
+  browser: string,
+  polyfill: boolean | undefined,
+): Promise<{ dist: string } | { refusal: string }> {
+  const expected = path.join(root, "dist", engineBrowserName(browser));
+  const where = `${projectPath} is a manifest folder inside the package at ${root}, whose package.json lists extension, so the engine builds it into ${expected} and its start verb would launch ${projectPath}, the source, as if it were that build.`;
+
+  reportProgress(`Building ${projectPath} for ${browser}`);
+  const since = Date.now();
+  const result = await runExtensionCli(
+    ["build", projectPath, "--browser", browser, ...(polyfill !== undefined ? ["--polyfill", String(polyfill)] : [])],
+    { cwd: projectPath, timeoutMs: buildBudgetMs(browser) },
+  );
+
+  if (result.code !== 0) {
+    const tail = `${result.stdout}\n${result.stderr}`.trim().split("\n").slice(-20).join("\n");
+
+    return {
+      refusal: envelope({
+        ok: false,
+        command: schema.name,
+        status: "build-failed",
+        error: {
+          code: "E_COMPILE",
+          message: `${where} This server builds it first and launches that build, and the build ${result.timedOut ? "timed out" : `failed (${result.signal ? `signal ${result.signal}` : `exit code ${result.code}`})`}, so nothing was launched.`,
+        },
+        value: { projectPath, browser, projectRoot: root, distPath: expected, output: tail },
+        hint: "Fix the error in value.output and call extension_start again.",
+      }),
+    };
+  }
+
+  const reported = readFreshContract(projectPath, browser, since)?.distPath;
+  const dist = [reported, expected].find((dir): dir is string => typeof dir === "string" && dir.length > 0 && fs.existsSync(path.join(dir, "manifest.json")));
+
+  if (dist) return { dist };
+
+  return {
+    refusal: envelope({
+      ok: false,
+      command: schema.name,
+      status: "no-unpacked-extension",
+      error: {
+        code: "E_NO_DIST",
+        name: "NoUnpackedExtension",
+        message: `${where} The build exited cleanly but ${typeof reported === "string" && reported && reported !== expected ? `neither ${reported}, the folder the engine reported, nor ${expected}` : expected} holds a manifest.json, so nothing was launched rather than load the source.`,
+      },
+      value: { projectPath, browser, projectRoot: root, distPath: typeof reported === "string" && reported ? reported : expected },
+      hint: `Build the package at ${root} and call extension_start with outputPath set to the folder that holds the built manifest.json.`,
+    }),
+  };
 }
 
 const ENGINE_COPY_LIMIT =
