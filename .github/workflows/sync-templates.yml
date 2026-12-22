@@ -13,7 +13,10 @@ name: Sync template catalog
 # pins, and on 2026-10-19 the nightly snapshot sat at ba1bab33 while the pin
 # was 8e23368. Moving the pin is the only way to move this file. The document
 # carries the per-browser download URLs the registry serves, which the raw
-# upstream templates-meta.json never had (switched 2026-10-20).
+# upstream templates-meta.json never had (switched 2026-10-20). When the
+# channel pointer names the pinned commit, its catalog path is read, the way
+# the resolver reads it, so a trimmed document at the same commit reaches the
+# snapshot without a pin move.
 
 on:
   schedule:
@@ -43,9 +46,22 @@ jobs:
 
       - name: Fetch the registry catalog document at the pinned commit
         run: |
-          curl -fsSL \
-            "https://registry.extension.land/extension-dev/catalog/${{ steps.pin.outputs.commit }}.json" \
-            -o /tmp/templates-meta-latest.json
+          PIN="${{ steps.pin.outputs.commit }}"
+          BASE="https://registry.extension.land/extension-dev/catalog"
+          DOC="$(curl -fsSL "$BASE/latest.json" | node -e "
+            let raw = '';
+            process.stdin.on('data', (chunk) => (raw += chunk)).on('end', () => {
+              const [pin, base] = process.argv.slice(1);
+              const pointer = JSON.parse(raw);
+              const fallback = base + '/' + pin + '.json';
+              const named = String(pointer.catalog || '').trim();
+              const url = named && pointer.commit === pin ? new URL(named, base + '/latest.json') : null;
+              const inside = url && url.origin === new URL(base).origin && url.pathname.startsWith(new URL(base).pathname + '/') && url.pathname.endsWith('.json') && !url.search;
+              process.stdout.write(inside ? url.href : fallback);
+            });
+          " "$PIN" "$BASE")"
+          echo "Catalog document: $DOC"
+          curl -fsSL "$DOC" -o /tmp/templates-meta-latest.json
           node -e "
             const doc = require('/tmp/templates-meta-latest.json');
             if (doc.schema !== 'templates-catalog/v1') throw new Error('not a templates-catalog/v1 document: ' + doc.schema);
