@@ -81,7 +81,7 @@ import { reviewCoverageNotes, reviewDistReport, reviewRiskPointer, storeMdLine, 
 import { npmLatest } from "../lib/npm-latest";
 import { versionBehind } from "../lib/version-check";
 import { handRunCommand, handRunSentence } from "../lib/store-md-toolchain";
-import { dropTrailing } from "../lib/linear-text";
+import { dropTrailing, cutAt  } from "../lib/linear-text";
 import { reportProgress } from "../lib/call-progress";
 import { ruleDuration } from "../lib/time-rule";
 
@@ -567,7 +567,7 @@ function builtEntrypoints(
     out.push({
       role,
       path: ref,
-      present: fs.existsSync(path.join(distDir, ref.replace(/^\.?\//, ""))),
+      present: fs.existsSync(path.join(distDir, cutAt(ref, "?#").replace(/^\.?\//, ""))),
     });
   };
 

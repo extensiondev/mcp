@@ -291,6 +291,19 @@ describe("extension_build validation gate", () => {
     expect(result.error.message).toContain("refuse to load");
   });
 
+  it("finds a built page named with a query or fragment by its file", async () => {
+    const dir = project({ manifest_version: 3, name: "Fixture", version: "1.0.0", action: { default_popup: "popup.html?fail" } }, ["popup.html"]);
+    const distDir = path.join(dir, "dist", "chrome");
+    fs.mkdirSync(path.join(distDir, "action"), { recursive: true });
+    fs.writeFileSync(path.join(distDir, "action", "index.html"), "<!doctype html>");
+    fs.writeFileSync(path.join(distDir, "manifest.json"), JSON.stringify({ action: { default_popup: "action/index.html?fail#top" } }));
+
+    const result = JSON.parse(await build.handler({ projectPath: dir }));
+
+    expect(result.status).not.toBe("entrypoint-missing");
+    expect(result.ok).toBe(true);
+  });
+
   it("reports success when every declared entrypoint is present in dist", async () => {
     const dir = project(
       {
