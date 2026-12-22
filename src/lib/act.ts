@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { runExtensionCli } from "./exec";
+import { killTree, runExtensionCli } from "./exec";
 import { engineUpgradeCommand } from "./project-engine-check";
 import { canonicalSurfaceName } from "./surface-names";
 import { nameRefusedInjection } from "./injection-refusal";
@@ -313,12 +313,16 @@ function wrapLegacyFrame(frame: any, command: string): Record<string, unknown> {
  */
 const ENGINE_CONTEXT_NAMES: Readonly<Record<string, string>> = { "side-panel": "sidebar" };
 
+function stopOnAbort(stop: AbortSignal): (pid: number) => void {
+  return (pid) => stop.addEventListener("abort", () => killTree(pid, "SIGTERM"), { once: true });
+}
+
 export async function runActVerb(
   args: string[],
   projectPath: string,
   timeoutMs?: number,
   tool?: string,
-  options: { wake?: boolean } = {},
+  options: { wake?: boolean; signal?: AbortSignal } = {},
 ): Promise<string> {
   const command = commandNamePerD6(args[0], tool);
   const separatorAt = args.indexOf("--");
@@ -335,6 +339,7 @@ export async function runActVerb(
   const { code, stdout, stderr, timedOut, signal } = await runExtensionCli(cliArgs, {
     cwd: projectPath,
     timeoutMs,
+    onSpawn: options.signal ? stopOnAbort(options.signal) : undefined,
   });
   const out = stdout.trim();
 

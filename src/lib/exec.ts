@@ -70,7 +70,7 @@ export function killWindowsTree(pid: number): string | null {
   }
 }
 
-function killTree(pid: number | undefined, signal: NodeJS.Signals): void {
+export function killTree(pid: number | undefined, signal: NodeJS.Signals): void {
   if (!pid) return;
 
   if (process.platform === "win32") {

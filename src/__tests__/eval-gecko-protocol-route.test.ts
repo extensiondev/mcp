@@ -12,9 +12,9 @@ import type * as ActModule from "../lib/act";
 import type * as CdpPortModule from "../lib/cdp-port";
 import type * as RdpModule from "../lib/rdp";
 
-type Call = { cli: string[]; expression: string };
+type Call = { cli: string[]; expression: string; signal?: AbortSignal };
 const calls: Call[] = [];
-let respond: (call: Call, index: number) => string = () =>
+let respond: (call: Call, index: number) => string | Promise<string> = () =>
   envelope({ ok: true, command: "extension_eval", status: "ok", value: 1 });
 
 vi.mock("../lib/act", async (importOriginal) => {
@@ -22,9 +22,9 @@ vi.mock("../lib/act", async (importOriginal) => {
 
   return {
     ...actual,
-    runActVerb: async (cli: string[]) => {
+    runActVerb: async (cli: string[], _projectPath: string, _timeout?: number, _tool?: string, options?: { signal?: AbortSignal }) => {
       const at = cli.indexOf("--");
-      const call = { cli, expression: at === -1 ? "" : cli[at + 1] };
+      const call = { cli, expression: at === -1 ? "" : cli[at + 1], signal: options?.signal };
       calls.push(call);
 
       return respond(call, calls.length - 1);
@@ -56,6 +56,8 @@ const addonCalls: Array<{ expression: string; consoleActor: string | undefined }
 
 let evalToken = true;
 let protocolReads = 0;
+let debuggerAnswers: Array<() => unknown> = [];
+let debuggerProbes = 0;
 
 vi.mock("../lib/session-paths", async (importOriginal) => {
   const original = await importOriginal<{ evalTokenPresent: (projectPath: string, browser: string) => boolean }>();
@@ -71,6 +73,12 @@ vi.mock("../lib/rdp", async (importOriginal) => {
 
   return {
     ...actual,
+    rdpListAddons: async () => {
+      const answer = debuggerAnswers[debuggerProbes] ?? (() => []);
+      debuggerProbes += 1;
+
+      return answer();
+    },
     rdpEvaluateInParentProcess: async () => {
       protocolReads += 1;
 
@@ -178,6 +186,8 @@ afterEach(() => {
   addonCalls.length = 0;
   evalToken = true;
   protocolReads = 0;
+  debuggerAnswers = [];
+  debuggerProbes = 0;
   respond = () => value(1);
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
 });
@@ -1037,5 +1047,60 @@ describe("1849 and 1848: a Firefox toolbar popup open beside a tab copy of its d
     expect(calls).toHaveLength(0);
     expect(addonCalls).toHaveLength(0);
     expect(protocolReads).toBe(0);
+  });
+});
+
+describe("2157: a Firefox MV3 background eval whose debugger stops answering", () => {
+  const cliTimeout = () =>
+    envelope({
+      ok: false,
+      command: "extension_eval",
+      status: "cli-timeout",
+      error: { code: "E_CLI", name: "CliTimeout", message: "This server stopped the extension CLI after 25s (a signal) before it answered.", retry: "after-read" },
+    });
+
+  const liveSession = () => {
+    const projectPath = project({ manifest_version: 3, name: "Imports", background: { scripts: ["background/import-scripts.js", "background/service_worker.js"] } });
+    const sessionDir = path.join(projectPath, "dist", "extension-js", "firefox");
+    fs.mkdirSync(sessionDir, { recursive: true });
+    fs.writeFileSync(path.join(sessionDir, "ready.json"), JSON.stringify({ status: "ready", command: "start", browser: "firefox", rdpPort: 9391, controlPort: 58219, distPath: path.join(projectPath, "dist", "firefox") }));
+
+    return { projectPath, actions: path.join(sessionDir, "actions.ndjson") };
+  };
+
+  it("refuses in the first second, naming the debugger port, when the debugger greets no one while the engine waits on it", async () => {
+    const { projectPath } = liveSession();
+    debuggerAnswers = [() => { throw new Error("RDP connect timed out after 1s"); }];
+    respond = (call) =>
+      new Promise<string>((resolve) => {
+        const later = setImmediate(() => resolve(cliTimeout()));
+
+        call.signal?.addEventListener("abort", () => { clearImmediate(later); resolve(cliTimeout()); });
+      });
+
+    const result = JSON.parse(await evalTool.handler({ projectPath, browser: "firefox", context: "background", expression: "1+1", timeout: 25000 }));
+
+    expect(result.status).toBe("debugger-unresponsive");
+    expect(result.error.message).toContain("Firefox debugger on port 9391");
+    expect(result.error.message).toContain("RDP connect timed out after 1s");
+    expect(calls[0].signal?.aborted).toBe(true);
+  });
+
+  it("names the control bridge's refusal and the silent debugger when the engine runs out its budget", async () => {
+    const { projectPath, actions } = liveSession();
+    debuggerAnswers = [() => [], () => { throw new Error("RDP request listAddons to root timed out after 1s"); }];
+
+    respond = () => {
+      fs.writeFileSync(actions, `${JSON.stringify({ v: 1, ts: new Date().toISOString(), op: "eval", target: { context: "background" }, ok: false, durationMs: 1, principal: "controller", errorName: "Unsupported" })}\n`);
+
+      return cliTimeout();
+    };
+
+    const result = JSON.parse(await evalTool.handler({ projectPath, browser: "firefox", context: "background", expression: "1+1", timeout: 25000 }));
+
+    expect(result.status).toBe("cli-timeout");
+    expect(result.error.message).toContain("the control bridge refused it in 1 ms (Unsupported)");
+    expect(result.error.message).toContain("the Firefox debugger on port 9391");
+    expect(result.error.message).toContain("RDP request listAddons to root timed out after 1s");
   });
 });

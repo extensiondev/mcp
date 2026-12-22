@@ -56,6 +56,7 @@ vi.mock("../lib/rdp", async (importOriginal) => {
   return {
     ...actual,
     rdpListTabs: async () => [WEB_TAB],
+    rdpListAddons: async () => [],
     rdpEvaluateInTab: async (_port: number, options: { select: (tabs: RdpTab[]) => RdpTab | null | undefined }) => {
       const picked = options.select([WEB_TAB]);
 

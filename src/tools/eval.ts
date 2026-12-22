@@ -136,6 +136,7 @@ import { contextWords, hostAccess, hostAccessCause, HOST_ACCESS_REFUSED, popupPe
 import { lastWarnings } from "../lib/local-state";
 import { withSplitWorkerWarning } from "../lib/split-worker";
 import { readReadyContract } from "../lib/stop-ended";
+import { evalWatchingGeckoDebugger } from "../lib/gecko-eval-stall";
 import { ruleDuration } from "../lib/time-rule";
 
 import type { RdpPortRead } from "../lib/rdp-port-notes";
@@ -752,19 +753,28 @@ function engineEvalRun(
   browser: string,
   context: string | undefined,
 ): EngineRun {
+  const route = {
+    projectPath: args.projectPath,
+    browser,
+    context: context ?? resolveDefaultEvalContext(args.projectPath, browser),
+    budgetMs: args.timeout,
+  };
+
   return (expression) =>
-    runActVerb(
-      [
-        "eval",
-        ...commonFlags({ ...args, context, browser }),
-        "--",
-        expression,
+    evalWatchingGeckoDebugger(route, (signal) =>
+      runActVerb(
+        [
+          "eval",
+          ...commonFlags({ ...args, context, browser }),
+          "--",
+          expression,
+          args.projectPath,
+        ],
         args.projectPath,
-      ],
-      args.projectPath,
-      args.timeout,
-      schema.name,
-    );
+        args.timeout,
+        schema.name,
+        { signal },
+      ));
 }
 
 async function settleThroughEngine(

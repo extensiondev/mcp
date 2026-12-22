@@ -11,6 +11,7 @@
 - Each listed element carries a `ref` such as `@e7`. `extension_element_read` and `extension_element_act` take it in place of `selector` while the node lives, and `extension_dom_snapshot` takes one as `within` to list inside that element. `selector` stays. Ledger 2144.
 - `extension_release_read` with `include: ["audience"]` names a channel's per-browser pins (`byBrowser`) in its next step, such as Firefox on build #35 and every other browser on #41.
 - `extension_project_create` resumed with `deviceCode` and a project but no source answers `SourceNotKept` and asks for the same source as the first call, instead of the first-call "Name the source" refusal. Ledger 2149.
+- `extension_eval` in a Firefox MV3 background or extension page answers `debugger-unresponsive` within a second when the Firefox debugger it must go through does not answer, naming its port, instead of a bare `cli-timeout` after the whole timeout. A run that still times out names what it waited on: the control bridge's answer from `actions.ndjson` and the debugger port. Ledger 2157.
 
 ## 12.6.0
 

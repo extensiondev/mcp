@@ -60,6 +60,7 @@ vi.mock("../lib/rdp", async (importOriginal) => {
   return {
     ...actual,
     rdpListTabs: async () => openTabs,
+    rdpListAddons: async () => [],
     rdpEvaluateInAddon: async (_port: number, options: { expression: string; pick?: (frames: Array<Record<string, unknown>>, tabs: RdpTab[]) => string | undefined }) =>
       options.pick?.(popupFrame ? [popupFrame] : [], openTabs)
         ? { ok: true, value: options.expression.includes("getViews") ? { toolbarPopup: false, width: 24, height: 30 } : "popup value" }
