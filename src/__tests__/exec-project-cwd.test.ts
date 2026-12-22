@@ -12,7 +12,8 @@ import {
   spawnExtensionCli,
   type SpawnedCli,
 } from "../lib/exec";
-import { readProjectEngine, runningEngine } from "../lib/project-engine-check";
+import { engineUpgradeCommand, readProjectEngine, runningEngine } from "../lib/project-engine-check";
+import { shellPath } from "../lib/shell-words";
 
 const cleanups: Array<() => void> = [];
 const NPX_CLI = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
@@ -102,7 +103,7 @@ describe("the engine runs in the project, not where the MCP client started the s
   });
 });
 
-describe("2164: a manifest subfolder or a built folder runs the engine installed at the package root", () => {
+describe("a manifest subfolder or a built folder runs the engine installed at the package root", () => {
   posixOnly("walks up the node_modules folders to the nearest installed extension and names it", () => {
     const root = fakeProject("exit 0");
     const engineDir = path.join(root, "node_modules", "extension");
@@ -116,6 +117,7 @@ describe("2164: a manifest subfolder or a built folder runs the engine installed
       expect(resolveExtensionInvocation(folder)).toEqual({ command: path.join(root, "node_modules", ".bin", "extension"), prefixArgs: [] });
       expect(readProjectEngine(folder)?.version).toBe("9.9.9-local.1");
       expect(runningEngine(folder)).toEqual({ source: "project", version: "9.9.9-local.1", path: fs.realpathSync(engineDir) });
+      expect(engineUpgradeCommand(folder, "9.9.9")).toBe(`(cd ${shellPath(root)} && npm i -D extension@9.9.9)`);
     }
   });
 });

@@ -231,10 +231,11 @@ export type DevEngineVerdict =
 export const DOCTOR_ENGINE_FLOOR = OUTPUT_JSON_FLOOR.doctor;
 
 export function engineUpgradeCommand(projectPath: string, target = "latest"): string {
-  const manager = findWorkspaceMember(projectPath)?.manager ?? lockfileManager(projectPath) ?? pinnedManager(projectPath) ?? "npm";
+  const home = projectEngineHome(projectPath) ?? projectPath;
+  const manager = findWorkspaceMember(home)?.manager ?? lockfileManager(home) ?? pinnedManager(home) ?? "npm";
   const add = manager === "npm" ? "npm i -D" : `${manager} add -D`;
 
-  return `(cd ${shellPath(projectPath)} && ${add} extension@${target})`;
+  return `(cd ${shellPath(home)} && ${add} extension@${target})`;
 }
 
 export function pinTarget(): string {
