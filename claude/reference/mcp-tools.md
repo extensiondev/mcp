@@ -766,7 +766,7 @@ Browse the template catalog or read a template's files. Answers slugs with surfa
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `action` | "list" \| "source" | no | `"list"` | list searches; source reads one template's files. |
-| `slug` | string | no |  | source: the template, e.g. 'content-react'. |
+| `slug` | string | no |  | source: the template, e.g. 'content'. |
 | `files` | array of string | no |  | source: paths to read; omit for the listing. |
 | `query` | string | no |  | list: keywords or a natural phrase. |
 | `surface` | "content" \| "sidebar" \| "newtab" \| "background" | no |  | list: surface; for a popup use query:'action'. |

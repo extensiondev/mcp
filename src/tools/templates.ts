@@ -26,7 +26,7 @@ export const schema = {
       slug: {
         type: "string",
         description:
-          "source: the template, e.g. 'content-react'.",
+          "source: the template, e.g. 'content'.",
       },
       files: {
         type: "array",

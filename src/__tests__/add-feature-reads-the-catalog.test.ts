@@ -133,6 +133,28 @@ describe("the catalog is read for every surface", () => {
   });
 });
 
+describe("a framework the map names no template for", () => {
+  it("references a template the trimmed catalog still ships, for every surface and framework", async () => {
+    const kept = new Set(["javascript", "typescript", "react", "preact", "vue", "svelte", "init", "action", "content", "newtab", "devtools", "sidebar-shadcn", "transformers-js", "content-main-world", "action-locales", "sidebar-monorepo-turborepo"]);
+    const all = rows.splice(0);
+    rows.push(...all.filter((t) => kept.has(t.slug)));
+
+    try {
+      const root = project({ manifest_version: 3, name: "x", version: "1.0" });
+
+      for (const feature of Object.keys(addFeature.FEATURE_TEMPLATE_MAP)) {
+        for (const framework of ["react", "vue", "svelte", "preact", "vanilla"]) {
+          const out = JSON.parse(await addFeature.handler({ projectPath: root, feature, framework }));
+
+          expect(kept.has(out.value.referenceTemplate?.slug), `${feature} ${framework}: ${out.value.referenceTemplate?.slug}`).toBe(true);
+        }
+      }
+    } finally {
+      rows.splice(0, rows.length, ...all);
+    }
+  });
+});
+
 describe("the plan ends at a build and follows the project", () => {
   const plain = { manifest_version: 3, name: "x", version: "1.0" };
   const paths = (out: { value: { filesToCreate: Array<{ path: string }> } }): string[] =>
