@@ -240,6 +240,12 @@ describe("extension_project_create", () => {
     expect(out.hint).toContain(`import page at ${out.value.importUrl} takes a repository`);
     expect(calls.some((c) => c.url.endsWith("/api/cli/device/code"))).toBe(true);
     expect(calls.some((c) => c.url.endsWith("/api/cli/device/token"))).toBe(false);
+
+    const resumed = JSON.parse(await handler({ project: "acme/ghost-app", deviceCode: "dev-resume-1" }));
+
+    expect(resumed).toMatchObject({ ok: false, status: "bad-request", error: { name: "SourceNotKept" }, value: { needs: "source", deviceCode: "dev-resume-1" } });
+    expect(resumed.error.message).not.toContain("Neither was given");
+    expect(resumed.hint).toContain("the same project and source as the first call");
   });
 
   it("489: refuses a projectPath with no manifest.json before any network call, naming the path", async () => {

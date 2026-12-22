@@ -5,6 +5,7 @@
 ### Changes
 
 - `extension_release_read` with `include: ["audience"]` names a channel's per-browser pins (`byBrowser`) in its next step, such as Firefox on build #35 and every other browser on #41.
+- `extension_project_create` resumed with `deviceCode` and a project but no source answers `SourceNotKept` and asks for the same source as the first call, instead of the first-call "Name the source" refusal. Ledger 2149.
 
 ## 12.6.0
 
