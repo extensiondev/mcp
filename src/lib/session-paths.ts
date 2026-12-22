@@ -12,7 +12,7 @@ import path from "node:path";
 
 import * as bridge from "extension-develop/bridge";
 
-import { readPackageVersion, resolveEngineOverride } from "./engine-override";
+import { projectEngineHome, readPackageVersion, resolveEngineOverride } from "./engine-override";
 import { resolveProjectManifest } from "./project-manifest-resolver";
 import { STORE_MD_FILENAME } from "./store-md";
 
@@ -67,23 +67,12 @@ function bundledEngineRoot(start: string): string {
   }
 }
 
-function isExecutable(file: string): boolean {
-  try {
-    fs.accessSync(file, fs.constants.X_OK);
-
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function runningEngineVersion(start: string): string | null {
   const override = resolveEngineOverride();
   if (override) return override.packageDir ? readPackageVersion(override.packageDir) : null;
 
-  const modules = path.join(start, "node_modules");
-  const bin = path.join(modules, ".bin", process.platform === "win32" ? "extension.cmd" : "extension");
-  if (isExecutable(bin)) return readPackageVersion(path.join(modules, "extension"));
+  const home = projectEngineHome(start);
+  if (home) return readPackageVersion(path.join(home, "node_modules", "extension"));
 
   return String(process.env.EXTENSION_MCP_CLI_VERSION || "").trim() || String(devDependencies["extension-develop"] ?? "");
 }

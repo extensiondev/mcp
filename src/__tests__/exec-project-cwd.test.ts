@@ -12,6 +12,7 @@ import {
   spawnExtensionCli,
   type SpawnedCli,
 } from "../lib/exec";
+import { readProjectEngine, runningEngine } from "../lib/project-engine-check";
 
 const cleanups: Array<() => void> = [];
 const NPX_CLI = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
@@ -98,6 +99,24 @@ describe("the engine runs in the project, not where the MCP client started the s
     expect({ command, prefixArgs }).toEqual(npxFallback(prefixArgs[prefixArgs.length - 1]!));
     expect(prefixArgs[prefixArgs.length - 1]).toMatch(/^extension@\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
     expect(described).toBe(`${command} ${prefixArgs.join(" ")} (this server's pinned engine; the project has no node_modules/.bin/extension)`);
+  });
+});
+
+describe("2164: a manifest subfolder or a built folder runs the engine installed at the package root", () => {
+  posixOnly("walks up the node_modules folders to the nearest installed extension and names it", () => {
+    const root = fakeProject("exit 0");
+    const engineDir = path.join(root, "node_modules", "extension");
+    fs.mkdirSync(engineDir, { recursive: true });
+    fs.writeFileSync(path.join(engineDir, "package.json"), JSON.stringify({ name: "extension", version: "9.9.9-local.1" }));
+
+    for (const folder of [path.join(root, "apps"), path.join(root, "ex-out", "edge")]) {
+      fs.mkdirSync(folder, { recursive: true });
+      fs.writeFileSync(path.join(folder, "manifest.json"), JSON.stringify({ manifest_version: 3, name: "x", version: "1.0.0" }));
+
+      expect(resolveExtensionInvocation(folder)).toEqual({ command: path.join(root, "node_modules", ".bin", "extension"), prefixArgs: [] });
+      expect(readProjectEngine(folder)?.version).toBe("9.9.9-local.1");
+      expect(runningEngine(folder)).toEqual({ source: "project", version: "9.9.9-local.1", path: fs.realpathSync(engineDir) });
+    }
   });
 });
 

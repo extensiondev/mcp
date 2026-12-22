@@ -21,6 +21,7 @@ import { ruleDuration } from "./time-rule";
 
 import type { ChildProcess } from "node:child_process";
 import type { ProductionLaunchEvidence } from "./production-launch";
+import type { RunningEngine } from "./project-engine-check";
 import type { FailedBootStop } from "./boot-failed-stop";
 import type { ToolbarPin } from "./toolbar-pin";
 import type { ReadyContract } from "./types";
@@ -53,6 +54,7 @@ export async function awaitStartLanding(projectPath: string, browser: string): P
 export interface StartFacts {
   command: string;
   verb: "start" | "preview";
+  engine?: RunningEngine;
   projectPath: string;
   browser: string;
   pid: number;
@@ -162,6 +164,7 @@ function sessionValue(facts: StartFacts): Record<string, unknown> {
     browser: facts.browser,
     projectPath: facts.projectPath,
     verb: facts.verb,
+    ...(facts.engine ? { engine: facts.engine } : {}),
     ...(runCommand ? { runCommand } : {}),
     ...(facts.noBrowser ? {} : { profileReused: facts.profileReused }),
     ...(facts.profile && !facts.noBrowser ? { profile: facts.profile.fact } : {}),

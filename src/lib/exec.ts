@@ -16,7 +16,9 @@ import crossSpawn from "cross-spawn";
 
 import {
   describeEngineOverride,
+  ENGINE_BIN_NAME,
   engineOverrideRefusal,
+  projectEngineHome,
   resolveEngineOverride,
 } from "./engine-override";
 import { envelope } from "./envelope";
@@ -187,22 +189,13 @@ export function resolveExtensionInvocation(projectDir?: string): ExtensionInvoca
       : { command: override.expectedBin, prefixArgs: [], refusal: engineOverrideRefusal(override) };
   }
 
-  if (projectDir) {
-    const bin = path.join(
-      projectDir,
-      "node_modules",
-      ".bin",
-      process.platform === "win32" ? "extension.cmd" : "extension",
-    );
+  const home = projectDir ? projectEngineHome(projectDir) : null;
 
-    try {
-      fs.accessSync(bin, fs.constants.X_OK);
+  if (home) {
+    const bin = path.join(home, "node_modules", ".bin", ENGINE_BIN_NAME);
+    const entry = process.platform === "win32" ? engineEntry(path.join(home, "node_modules", "extension")) : null;
 
-      const entry = process.platform === "win32" ? engineEntry(path.join(projectDir, "node_modules", "extension")) : null;
-
-      return entry ? { command: process.execPath, prefixArgs: [entry], ownProject: true } : { command: bin, prefixArgs: [] };
-    } catch {
-    }
+    return entry ? { command: process.execPath, prefixArgs: [entry], ownProject: true } : { command: bin, prefixArgs: [] };
   }
 
   const version = pinnedCliVersion();

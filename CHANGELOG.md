@@ -5,6 +5,7 @@
 ### Changes
 
 - The engine is Extension.js 4.5.2.
+- `extension_start` and `extension_dev` on a manifest subfolder or a built folder run the `extension` installed nearest above it, found up the `node_modules` folders the way Node finds a package, instead of this server's pinned engine, and name it in `value.engine` as `{ source, version, path }`. A built folder loads as it is with `outputPath`. Ledger 2164.
 - `extension_project_create` no longer has a `create-needs-github` answer. extension.dev lets a signed-in person with no GitHub login create a project that needs no repository, so the platform no longer sends that refusal.
 - `extension_eval` with `context: "background"` on an extension whose manifest declares no background answers `no-surface` at once and names the contexts it has, instead of trying to wake a service worker. Ledger 2158.
 - `extension_start` on a manifest folder inside a package whose `package.json` lists `extension`, such as `src/entry-points`, builds the package and launches the build from its `dist/<browser>`, so the controlled copy holds the built files instead of the source. A build with no `manifest.json` where the engine reported it is refused, naming that folder. Ledger 2163.

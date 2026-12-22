@@ -14,12 +14,13 @@ import {
   engineOverrideRefusal,
   insideNodeModules,
   localEngineSentence,
+  projectEngineHome,
   readLocalEngineFacts,
   readPackageVersion,
   resolveEngineOverride,
 } from "./engine-override";
 import { driftRemediation, readDeclaredDrift, readDeclaredEngine, type DeclaredRead } from "./engine-declared";
-import { compareVersions, engineDrift, OUTPUT_JSON_FLOOR } from "./engine-version";
+import { compareVersions, engineDrift, OUTPUT_JSON_FLOOR, parseVersion } from "./engine-version";
 import { pinnedCliVersion, resolveExtensionInvocation } from "./exec";
 import { shellPath } from "./shell-words";
 import { findWorkspaceMember, lockfileManager, pinnedManager } from "./workspace-member";
@@ -33,6 +34,47 @@ export function extensionEngineSource(projectPath?: string): ExtensionEngineSour
   if (ownProject) return "project";
 
   return pinnedVersion || prefixArgs.length ? "server-pin" : "project";
+}
+
+export interface RunningEngine {
+  source: ExtensionEngineSource;
+  version: string | null;
+  path: string | null;
+}
+
+function realFolder(dir: string): string {
+  try {
+    return fs.realpathSync(dir);
+  } catch {
+    return dir;
+  }
+}
+
+export function runningEngine(projectPath: string): RunningEngine {
+  const override = resolveEngineOverride();
+
+  if (override) {
+    return { source: "override", version: override.packageDir ? readPackageVersion(override.packageDir) : null, path: override.packageDir ?? override.expectedBin };
+  }
+
+  const own = projectEngineHome(projectPath);
+
+  if (own) {
+    const packageDir = path.join(own, "node_modules", "extension");
+
+    return { source: "project", version: readPackageVersion(packageDir), path: realFolder(packageDir) };
+  }
+
+  const { prefixArgs, pinnedVersion } = resolveExtensionInvocation(projectPath);
+  const cachedBin = pinnedVersion ? prefixArgs[0] : null;
+  const cachedPackage = path.join("node_modules", "extension");
+  const at = cachedBin ? cachedBin.lastIndexOf(cachedPackage) : -1;
+
+  return {
+    source: "server-pin",
+    version: parseVersion(pinnedVersion ?? pinnedCliVersion()),
+    path: cachedBin && at >= 0 ? cachedBin.slice(0, at + cachedPackage.length) : cachedBin ?? null,
+  };
 }
 
 export interface ProjectEngineCheck {
@@ -80,7 +122,7 @@ function withDeclared(projectPath: string, check: ProjectEngineCheck, declared: 
 }
 
 export function readProjectEngine(projectPath: string): ProjectEngineRead | null {
-  const packageDir = path.resolve(projectPath, "node_modules", "extension");
+  const packageDir = path.join(projectEngineHome(projectPath) ?? path.resolve(projectPath), "node_modules", "extension");
   const version = readPackageVersion(packageDir);
   if (version === null) return null;
 

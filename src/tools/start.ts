@@ -46,7 +46,7 @@ import { controlledCopyPath, controlledIdentity, grantExtensionIds, resolveLoade
 import { runExtensionCli, spawnExtensionCli, spawnFailedEnvelope, type SpawnedCli } from "../lib/exec";
 import { buildBudgetMs } from "../lib/safari-build-options";
 import { sessionInstallGate } from "../lib/project-install";
-import { DEV_ENGINE_FLOOR, engineUpgradeCommand, readProjectEngine, runEngineTooOld } from "../lib/project-engine-check";
+import { DEV_ENGINE_FLOOR, engineUpgradeCommand, readProjectEngine, runEngineTooOld, runningEngine } from "../lib/project-engine-check";
 import { compareVersions } from "../lib/engine-version";
 import { geckoAddonId } from "../lib/gecko-addon";
 import {
@@ -378,7 +378,8 @@ export async function handler(
   if (themeWithoutControl) boot.warnings.push(THEME_STARTS_WITHOUT_CONTROL(Boolean(args.allowEval)));
 
   const cleanOutput = boot.evidenceTail;
-  const session = { projectPath: args.projectPath, browser, pid };
+  const engine = runningEngine(args.projectPath);
+  const session = { projectPath: args.projectPath, browser, pid, engine };
 
   if (boot.verdict.kind === "exited") {
     const { exitCode: code, signal } = boot.verdict;
@@ -593,6 +594,7 @@ export async function handler(
   return startAnswer({
     command: schema.name,
     verb: command,
+    engine,
     toolbarPin,
     projectPath: args.projectPath,
     browser,

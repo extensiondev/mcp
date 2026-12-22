@@ -22,7 +22,7 @@ import { pollBootVerdict,
   bootFailureMessage,
 } from "../lib/boot-verdict";
 import { engineLaunchNotes } from "../lib/legacy-stdout";
-import { devEngineVerdict, type DevEngineVerdict } from "../lib/project-engine-check";
+import { devEngineVerdict, runningEngine, type DevEngineVerdict } from "../lib/project-engine-check";
 import { isDeadContractCode, stopFailedBoot } from "../lib/boot-failed-stop";
 import {
   profileCarryoverBeforeLaunch,
@@ -31,7 +31,6 @@ import {
 } from "../lib/profile-carryover";
 import { envelope } from "../lib/envelope";
 import {
-  describeExtensionInvocation,
   spawnExtensionCli,
   type SpawnedCli,
   spawnFailedEnvelope,
@@ -650,7 +649,7 @@ export async function handler(
         ...(isSafariTarget(browser) ? {} : { headless: visibility.headless }),
         idleMinutes,
         capabilities,
-        engine: describeExtensionInvocation(args.projectPath),
+        engine: runningEngine(args.projectPath),
         logPath,
       },
       warnings: [portNote, portKeptNote, ...boot.warnings, markerWarning, idleWarning],
@@ -676,7 +675,7 @@ export async function handler(
         headless: visibility.headless,
         idleMinutes,
         capabilities,
-        engine: describeExtensionInvocation(args.projectPath),
+        engine: runningEngine(args.projectPath),
         logPath,
       },
       warnings: [portNote, portKeptNote, ...boot.warnings, markerWarning, idleWarning],
@@ -734,7 +733,7 @@ export async function handler(
       ...(safariEnable ? { safari: safariEnable.safari } : {}),
       ...(firefoxConfig ? { config: firefoxConfig } : {}),
       capabilities,
-      engine: describeExtensionInvocation(args.projectPath),
+      engine: runningEngine(args.projectPath),
       ...(args.noBrowser ? {} : { runCommand }),
       logPath,
     },

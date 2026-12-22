@@ -16,6 +16,23 @@ export const ENGINE_BIN_ENV = "EXTENSION_MCP_ENGINE_BIN";
 const BIN_UNDER_PACKAGE = path.join("bin", "extension.cjs");
 const PACKAGE_UNDER_CHECKOUT = path.join("programs", "extension");
 
+export const ENGINE_BIN_NAME = process.platform === "win32" ? "extension.cmd" : "extension";
+
+export function projectEngineHome(projectDir: string): string | null {
+  for (let dir = path.resolve(projectDir); ; dir = path.dirname(dir)) {
+    if (path.basename(dir) !== "node_modules") {
+      try {
+        fs.accessSync(path.join(dir, "node_modules", ".bin", ENGINE_BIN_NAME), fs.constants.X_OK);
+
+        return dir;
+      } catch {
+      }
+    }
+
+    if (path.dirname(dir) === dir) return null;
+  }
+}
+
 export interface EngineOverride {
   env: string;
   given: string;
