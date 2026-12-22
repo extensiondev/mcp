@@ -711,8 +711,16 @@ export async function handler(args: ReadArgs): Promise<string> {
   return withHtmlCap(outlineNamed(namedNoTab(await readOpeningIfClosed(read, surfaceOpening(schema.name, args)), args), args), args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, readLess);
 }
 
-function outlineNamed(raw: string, args: ReadArgs): string {
-  if (!args.include?.includes("outline")) return raw;
+const OUTLINE_FLAG_WORDS: Array<[RegExp, string]> = [
+  [/with --root (@e\d+)/g, "with within: $1"],
+  [/without --root/g, "without within"],
+  [/--max-chars/g, "maxBytes"],
+];
+
+function outlineNamed(answer: string, args: ReadArgs): string {
+  if (!args.include?.includes("outline")) return answer;
+
+  const raw = OUTLINE_FLAG_WORDS.reduce((text, [flag, input]) => text.replace(flag, input), answer);
 
   try {
     const parsed = JSON.parse(raw);

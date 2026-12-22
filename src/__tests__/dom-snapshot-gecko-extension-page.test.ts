@@ -359,17 +359,18 @@ describe("1575: withConsole by targetId answers the page's lines from the sessio
 });
 
 describe("the engine's page outline", () => {
-  const outline = '@e1 [navigation]\n  @e2 [link] "Home"\n@e3 [main]\n  @e4 [textbox] "Email"';
+  const outline = '@e3 [main]\n  @e4 [textbox] "Email"\n… 2 lines omitted (2 interactive): @e1 [navigation] 2. Read one container with --root @e1, or raise --max-chars.';
+  const named = '@e3 [main]\n  @e4 [textbox] "Email"\n… 2 lines omitted (2 interactive): @e1 [navigation] 2. Read one container with within: @e1, or raise maxBytes.';
 
   it("asks the engine for the outline with its cap and root, and keeps what the engine answers", async () => {
-    respond = () => JSON.stringify({ ok: true, value: { context: "page", url: "https://example.com/", outline, outlineLines: 4, outlineOmitted: 0, outlineTruncated: false } });
+    respond = () => JSON.stringify({ ok: true, value: { context: "page", url: "https://example.com/", outline, outlineLines: 4, outlineOmitted: 2, outlineTruncated: true }, warnings: ["outline cut to 2 of 4 lines by --max-chars. Its last line names what was left out"] });
 
     const result = JSON.parse(await domSnapshot.handler({ projectPath: "/p", browser: "firefox", url: "https://example.com/", context: "page", include: ["outline"], maxBytes: 700, within: "@e3" }));
     const cli = calls[calls.length - 1]!;
 
     expect(cli.slice(cli.indexOf("--include"), cli.indexOf("--browser"))).toEqual(["--include", "outline", "--max-bytes", "700", "--max-chars", "700", "--root", "@e3"]);
-    expect(result.value.outline).toBe(outline);
-    expect(result.warnings ?? []).not.toContainEqual(expect.stringContaining("include outline"));
+    expect(result.value.outline).toBe(named);
+    expect(result.warnings).toEqual(["outline cut to 2 of 4 lines by maxBytes. Its last line names what was left out"]);
   });
 
   it("never sends a selector or an element-list ref as the outline root", async () => {
