@@ -268,7 +268,7 @@ describe("extension_eval on a relay surface never hands the relay a promise", ()
   });
 
   it("does not wrap the background context, which awaits on its own", async () => {
-    const dir = project(GECKO);
+    const dir = project({ ...GECKO, background: { scripts: ["background.js"] } });
 
     await evalTool.handler({
       projectPath: dir,

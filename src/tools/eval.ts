@@ -2334,6 +2334,41 @@ function nameThrowingContext(raw: string, context: string, browser: string): str
   return actFrameJson(frame);
 }
 
+function declaresNoBackground(projectPath: string, browser: string): boolean {
+  const read = readBuiltManifest(projectPath, browser);
+  if (!read) return false;
+
+  const background = read.manifest.background as Record<string, unknown> | undefined;
+  if (!background || typeof background !== "object") return true;
+
+  const scripts = background.scripts;
+
+  return !background.service_worker && !background.page && !(Array.isArray(scripts) && scripts.length > 0);
+}
+
+function noBackground(projectPath: string, browser: string): string {
+  const declared = declaredSurfaces(projectPath, browser) ?? [];
+  const read = readBuiltManifest(projectPath, browser);
+  const contentScripts = Array.isArray(read?.manifest.content_scripts) && read.manifest.content_scripts.length > 0;
+  const steps = [
+    ...declared.map((surface) => `context: "${surface}"`),
+    ...(contentScripts ? ['context: "content" with the url of a page its content scripts match'] : []),
+    'context: "page" with a url',
+  ];
+
+  return envelope({
+    ok: false,
+    command: schema.name,
+    status: "no-surface",
+    error: {
+      code: "E_NO_SURFACE_DOCUMENT",
+      name: "NoSurfaceDocument",
+      message: "This extension declares no background: nothing in its manifest sets background.service_worker, background.scripts or background.page, so there is no background to evaluate in.",
+    },
+    hint: `Evaluate where the extension runs instead: ${steps.join(", or ")}. To add a background, set background.service_worker in the manifest and rebuild.`,
+  });
+}
+
 async function evaluateRouted(
   args: ActArgs & { expression: string; targetId?: string },
   browser: string,
@@ -2349,6 +2384,8 @@ async function evaluateRouted(
     !args.context &&
     resolveDefaultEvalContext(args.projectPath, browser) === "page";
   const context = defaulted ? "page" : args.context;
+
+  if (context === "background" && declaresNoBackground(args.projectPath, browser)) return noBackground(args.projectPath, browser);
 
   const tokenPresent = evalTokenPresent(args.projectPath, browser);
 

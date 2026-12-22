@@ -162,6 +162,7 @@ describe("Safari sessions over the dev window's WebDriver connection", () => {
         name: "Demo",
         version: "1.0.0",
         manifest_version: 3,
+        background: { service_worker: "background.js" },
         content_scripts: [
           { matches: ["https://example.test/*"], js: ["content.js"] },
         ],

@@ -173,6 +173,29 @@ describe("extension_eval context background picks the background the manifest de
   });
 });
 
+describe("extension_eval context background on an extension that declares no background", () => {
+  it("answers no-surface and names the contexts that exist, without waking a worker", async () => {
+    const p = project({
+      manifest_version: 3,
+      name: "F",
+      content_scripts: [{ matches: ["https://github.com/*"], js: ["content.js"] }],
+    });
+    cdpTargets = [{ id: "tab", type: "page", url: "https://github.com/", title: "GitHub" }];
+
+    const result = JSON.parse(
+      await evalTool.handler({ projectPath: p.dir, browser: "chrome", context: "background", expression: "1" }),
+    );
+
+    expect(result).toMatchObject({ ok: false, status: "no-surface", error: { code: "E_NO_SURFACE_DOCUMENT" } });
+    expect(result.error.message).toContain("declares no background");
+    expect(result.hint).toContain('context: "content"');
+    expect(result.hint).toContain('context: "page"');
+    expect(otherCommands).not.toContain("ServiceWorker.startWorker");
+    expect(evaluations).toEqual([]);
+    expect(cliCalls).toEqual([]);
+  });
+});
+
 describe("extension_eval context page on Chromium keeps the url fragment when picking the page", () => {
   const pdfTab = (id: string, name: string): Target => ({
     id: name,
