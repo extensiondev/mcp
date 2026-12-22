@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- `extension_release_read` with `include: ["audience"]` names a channel's per-browser pins (`byBrowser`) in its next step, such as Firefox on build #35 and every other browser on #41.
+
 ## 12.6.0
 
 ### Changes

@@ -54,6 +54,18 @@ function versionOf(build: unknown): string {
   return isRow(build) && text(build.version) ? text(build.version) : "an unversioned build";
 }
 
+const BROWSER_NAMES: Record<string, string> = { chrome: "Chrome", firefox: "Firefox", edge: "Edge", safari: "Safari" };
+
+function heldPhrase(row: Row): string {
+  const pins = (Array.isArray(row.byBrowser) ? row.byBrowser : []).filter((pin): pin is Row => isRow(pin) && isRow(pin.build) && Boolean(BROWSER_NAMES[text(pin.browser)]));
+  if (!pins.length) return buildPhrase(row.has);
+
+  const whole = (row.byBrowser as unknown[]).find((pin): pin is Row => isRow(pin) && text(pin.browser) === "all" && isRow(pin.build));
+  const named = pins.map((pin) => `${BROWSER_NAMES[text(pin.browser)]} on ${buildPhrase(pin.build)}`);
+
+  return `${named.join(", ")}${whole ? ` and every other browser on ${buildPhrase(whole.build)}` : ""}`;
+}
+
 function channelStep(row: Row, newest: unknown): string {
   const id = text(row.id);
   const sha = isRow(newest) ? text(newest.sha) : "";
@@ -61,7 +73,7 @@ function channelStep(row: Row, newest: unknown): string {
 
   if (text(row.nextStep) === "first-release") return `To give ${channelPhrase(id)} its first build, ${buildPhrase(newest)}, call ${call}.`;
 
-  return `To move ${channelPhrase(id)} from ${buildPhrase(row.has)} to ${buildPhrase(newest)}, call ${call}.`;
+  return `To move ${channelPhrase(id)} from ${heldPhrase(row)} to ${buildPhrase(newest)}, call ${call}.`;
 }
 
 function storeStep(row: Row, newest: unknown): string {
