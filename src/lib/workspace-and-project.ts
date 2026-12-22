@@ -133,15 +133,6 @@ export function pairRefusal(
         closedFor: closedForOf(poll.body),
         atApproval: refusedAtApproval(poll.body),
       });
-    case "CREATE_NEEDS_GITHUB":
-      return refused(
-        "create-needs-github",
-        "CreateNeedsGithub",
-        "E_AUTH_DENIED",
-        said || "Creating from the terminal needs a GitHub connection on the approving account.",
-        `The account that approved has no GitHub connection, so neither ${workspace} nor ${name} was created and this code is closed. Once GitHub is connected to that account (the message names the page), ${NEW_CODE}.`,
-        value,
-      );
     case "PROVISION_APPROVER_UNRECORDED":
       return refused(
         "create-failed",
