@@ -354,6 +354,21 @@ function sourceRequired(apiBase: string, local: ProjectCreateLocal): string {
   });
 }
 
+function resumeSourceRequired(deviceCode: string): string {
+  return envelope({
+    ok: false,
+    command: COMMAND,
+    status: "bad-request",
+    error: {
+      code: "E_BAD_REQUEST",
+      name: "SourceNotKept",
+      message: "This call resumes a create by its deviceCode alone, and this server keeps no source between calls, so there is nothing to create from yet.",
+    },
+    value: { needs: "source", deviceCode },
+    hint: `Call extension_project_create again with deviceCode "${deviceCode}" and the same project and source as the first call: projectPath, repo or template.`,
+  });
+}
+
 function unstoredRootDirectory(sent: string, stored: unknown): string | null {
   if (!sent) return null;
 
@@ -768,8 +783,8 @@ export async function createProject(args: ProjectCreateArgs, local: ProjectCreat
     }
   }
 
-  const refusal = source ? null : sourceRequired(apiBase, local);
   const resumeDeviceCode = String(args.deviceCode || "").trim();
+  const refusal = source ? null : resumeDeviceCode ? resumeSourceRequired(resumeDeviceCode) : sourceRequired(apiBase, local);
   const newWorkspace = args.newWorkspace === true;
   const workspaceName = String(args.workspaceName || "").trim();
 

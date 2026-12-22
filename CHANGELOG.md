@@ -7,6 +7,8 @@
 - `extension_manifest_validate` and `extension_build` find a page named with a query or fragment, such as `"default_popup": "ui/popup.html?fail"`, by its file. Ledger 2148.
 - `extension_dom_snapshot` with `include: ["elements"]` fills its 200 entries by importance (an open dialog, then `main`, then forms, with a quarter kept for headings) and prints them in page order. A cut list answers `omitted`: how many were left out, how many were interactive, and the biggest containers by ref. Ledger 2143.
 - Each listed element carries a `ref` such as `@e7`. `extension_element_read` and `extension_element_act` take it in place of `selector` while the node lives, and `extension_dom_snapshot` takes one as `within` to list inside that element. `selector` stays. Ledger 2144.
+- `extension_release_read` with `include: ["audience"]` names a channel's per-browser pins (`byBrowser`) in its next step, such as Firefox on build #35 and every other browser on #41.
+- `extension_project_create` resumed with `deviceCode` and a project but no source answers `SourceNotKept` and asks for the same source as the first call, instead of the first-call "Name the source" refusal. Ledger 2149.
 
 ## 12.6.0
 

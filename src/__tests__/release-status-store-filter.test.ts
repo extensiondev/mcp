@@ -21,7 +21,7 @@ import { installPlatformKernelHooks } from "../lib/platform-kernel-hooks";
 import { createToolDispatcher, type ToolModule } from "../lib/tool-dispatch";
 import { readAudience } from "../lib/release-audience";
 import * as releaseStatus from "../tools/release-status";
-import { AUDIENCE_NEWEST, audienceAnswer } from "./fixtures/platform-answers";
+import { AUDIENCE_NEWEST, AUDIENCE_SAFARI_CANDIDATE, audienceAnswer } from "./fixtures/platform-answers";
 
 installPlatformKernelHooks();
 
@@ -245,6 +245,16 @@ describe("extension_release_read include audience answers the platform's reconci
     expect(out.hint).toContain('To reach Firefox Add-ons, connect it first: extension_submit {action: "connect", store: "firefox"}.');
     expect(out.hint).toContain('Edge Add-ons is reviewing 1.3.0 (in-review); read it later with extension_submission_read {action: "status", browsers: ["edge"]}.');
     expect(out.hint).not.toMatch(/Testers channel|Chrome Web Store/);
+  });
+
+  it("names a channel's per-browser pins in its step, and the whole-channel pin as every other browser", async () => {
+    const pinned = { kind: "channel", id: "stable", has: AUDIENCE_SAFARI_CANDIDATE, audience: "public", nextStep: "update", byBrowser: [{ browser: "firefox", build: { sha: "fff3535", buildNumber: 35, version: "1.2.0" } }, { browser: "all", build: AUDIENCE_SAFARI_CANDIDATE }] };
+    serveAudience(() => new Response(JSON.stringify(audienceAnswer({ destinations: [pinned] })), { status: 200 }));
+
+    const out = await read();
+
+    expect(out.value.destinations).toEqual([pinned]);
+    expect(out.hint).toContain("To move the Everyone channel (stable) from Firefox on release build 1.2.0 (#35, fff3535) and every other browser on release build 1.3.0 (#41, def5678) to release build 1.4.0 (#42, abc1234)");
   });
 
   it("sends a store the build it can take, not the newest, when the newest failed its lane", async () => {

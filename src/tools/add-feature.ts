@@ -60,16 +60,11 @@ export const schema = {
 export const FEATURE_TEMPLATE_MAP: Record<string, Record<string, string>> = {
   sidebar: {
     react: "sidebar-shadcn",
-    vanilla: "sidebar",
     vue: "vue",
     svelte: "svelte",
     preact: "preact",
   },
   "content-script": {
-    react: "content-react",
-    vue: "content-vue",
-    svelte: "content-svelte",
-    preact: "content-preact",
     vanilla: "content",
   },
   popup: {
@@ -80,10 +75,6 @@ export const FEATURE_TEMPLATE_MAP: Record<string, Record<string, string>> = {
     preact: "action",
   },
   newtab: {
-    react: "newtab-react",
-    vue: "newtab-vue",
-    svelte: "newtab-svelte",
-    preact: "newtab-preact",
     vanilla: "newtab",
   },
   background: {

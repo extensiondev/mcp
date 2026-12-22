@@ -3435,7 +3435,7 @@
           "name": "slug",
           "type": "string",
           "required": false,
-          "description": "source: the template, e.g. 'content-react'."
+          "description": "source: the template, e.g. 'content'."
         },
         {
           "name": "files",
