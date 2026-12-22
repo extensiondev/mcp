@@ -88,13 +88,13 @@ const RDP_ACTOR_NOTE =
   "actor is an RDP tab descriptor actor id, NOT a chrome.tabs id: do not pass it as `tab`. " +
   "Target a tab with `targetId` (its browserId, listed as targetId), `tabUrl` (URL substring) or `url`; if you need a numeric tab id, call extension_dom_snapshot with listTabs: true.";
 
-const READ_LESS = 'call extension_dom_snapshot with include: ["elements"] for the interactive elements with a selector each, then extension_element_read with action: "text" and one selector';
+const READ_LESS = 'call extension_dom_snapshot with include: ["outline"] for the page as lines with refs, or include: ["elements"] for the interactive elements with a selector each, then extension_element_read with action: "text" and one selector';
 const READ_LESS_OFF_CHROMIUM = 'pass a smaller maxBytes, or include: ["summary"] alone for the counts';
 
 export const schema = {
   name: "extension_dom_snapshot",
   description:
-    `Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or elements; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. ${LIVE_SESSION_CLAUSE}`,
+    `Read the DOM of one open extension surface or targetId, or list what is open (listTargets on the debug port, listTabs). Answers counts, html, elements or outline; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. ${LIVE_SESSION_CLAUSE}`,
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -104,40 +104,40 @@ export const schema = {
       tabUrl: {
         type: "string",
         description:
-          "The tab by url from the target list.",
+          "A tab url from the target list.",
       },
       targetId: TARGET_ID_PROPERTY,
       listTargets: {
         type: "boolean",
         default: false,
         description:
-          "List pages and out-of-process frames (parentId: their page) and return. A same-process frame has no targetId; capture its page.",
+          "List pages and out-of-process frames (parentId: their page). A same-process frame has no targetId; capture its page.",
       },
       listTabs: {
         type: "boolean",
         default: false,
         description:
-          "List tabs with ids and return.",
+          "List tabs with ids.",
       },
       context: {
         type: "string",
         enum: ["content", "page", "popup", "options", "side-panel", "devtools", "newtab", "history", "bookmarks"],
         default: "content",
         description:
-          "A closed surface is opened first (opened: true).",
+          "A closed surface opens first (opened: true).",
       },
       include: {
         type: "array",
-        items: { type: "string", enum: ["summary", "html", "elements"] },
+        items: { type: "string", enum: ["summary", "html", "elements", "outline"] },
         default: ["summary"],
-        description: "summary: counts. html: markup to maxBytes. elements: interactive elements with ref, role, name, selector, state.",
+        description: "summary: counts. html: markup. elements: controls with ref, role, name, selector, state. outline: lines with @e refs, no debug port.",
       },
-      maxBytes: { type: "number", default: HTML_DEFAULT_MAX_BYTES, description: "Byte cap on the html." },
-      within: { type: "string", description: "elements: under this @e ref or selector." },
+      maxBytes: { type: "number", default: HTML_DEFAULT_MAX_BYTES, description: "Cap on html or outline." },
+      within: { type: "string", description: "Under this @e ref, or selector for elements." },
       withConsole: {
         type: ["number", "boolean"],
         description:
-          "Console lines: a count, or true for 50.",
+          "Console lines: a count, or true (50).",
       },
       browser: SESSION_BROWSER,
       timeout: CALL_TIMEOUT,
@@ -147,6 +147,7 @@ export const schema = {
 };
 
 const GECKO_EXTENSION_URL = /^moz-extension:\/\//;
+const OUTLINE_REF = /^@e\d+$/;
 
 const sameDocumentUrl = (a: unknown, b: string): boolean =>
   cutAt(String(a ?? ""), "?#") === cutAt(b, "?#");
@@ -707,7 +708,28 @@ export async function handler(args: ReadArgs): Promise<string> {
   const readLess = isChromiumFamily(browser) || isGeckoFamily(browser) ? READ_LESS : READ_LESS_OFF_CHROMIUM;
   const read = () => readOpeningUrl(urlOpening(args, browser), () => snapshot(args), noTabShowsUrl);
 
-  return withHtmlCap(namedNoTab(await readOpeningIfClosed(read, surfaceOpening(schema.name, args)), args), args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, readLess);
+  return withHtmlCap(outlineNamed(namedNoTab(await readOpeningIfClosed(read, surfaceOpening(schema.name, args)), args), args), args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, readLess);
+}
+
+function outlineNamed(raw: string, args: ReadArgs): string {
+  if (!args.include?.includes("outline")) return raw;
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed?.ok !== true || typeof parsed.value?.outline === "string") return raw;
+    if ((parsed.warnings ?? []).some((line: unknown) => String(line).includes("outline"))) return raw;
+
+    addWarning(
+      parsed,
+      args.targetId
+        ? "include outline is read by the engine and targetId reads over the debug port, so this answer holds no outline. Call again with url or tab in place of targetId."
+        : "include outline is read by the engine, which could not read this page, so this answer came over the debug port and holds no outline.",
+    );
+
+    return actFrameJson(parsed);
+  } catch {
+    return raw;
+  }
 }
 
 async function snapshot(
@@ -720,6 +742,7 @@ async function snapshot(
     listTabs?: boolean;
     include?: string[];
     maxBytes?: number;
+    within?: string;
     withConsole?: number | boolean;
   },
 ): Promise<string> {
@@ -994,6 +1017,12 @@ async function snapshot(
   else if (wantsElements(args.include)) cli.push("--include", "summary");
 
   if (args.maxBytes != null || engineInclude.includes("html")) cli.push("--max-bytes", String(args.maxBytes ?? HTML_DEFAULT_MAX_BYTES));
+
+  if (engineInclude.includes("outline")) {
+    if (args.maxBytes != null) cli.push("--max-chars", String(args.maxBytes));
+    if (args.within && OUTLINE_REF.test(args.within) && !wantsElements(args.include)) cli.push("--root", args.within);
+  }
+
   if (withConsole != null) cli.push("--with-console", String(withConsole));
 
   cli.push("--browser", resolveSessionBrowser(args.projectPath, args.browser).browser);
@@ -1077,7 +1106,7 @@ async function elementsOverDebugPort(
     patchValue(parsed, { elements: null });
     addWarning(
       parsed,
-      `include elements reads the page over a browser debug port (CDP on Chromium, the debugger protocol on Firefox), which ${browser} does not expose, so value.elements is null and a retry here cannot fill it; the rest of this answer holds. For selectors on ${browser}, start the session with allowEval: true and call extension_eval with a document.querySelectorAll expression; extension_element_read and extension_element_act do not run here either.`,
+      `include elements reads the page over a browser debug port (CDP on Chromium, the debugger protocol on Firefox), which ${browser} does not expose, so value.elements is null and a retry here cannot fill it; the rest of this answer holds. For selectors on ${browser}, start the session with allowEval: true and call extension_eval with a document.querySelectorAll expression; extension_element_read and extension_element_act do not run here either. include: ["outline"] reads the page as lines with refs and needs no debug port.`,
     );
 
     return actFrameJson(parsed);
@@ -1103,7 +1132,7 @@ async function elementsOverDebugPort(
     patchValue(parsed, { elements: null });
     addWarning(
       parsed,
-      `include elements could not be read over the debug port for ${read.target.label}: ${read.unavailable}. The engine's snapshot carries no element list, so this answer holds the rest. Retry with ${snapshotCallFor(read.target, surface)} once it is reachable.`,
+      `include elements could not be read over the debug port for ${read.target.label}: ${read.unavailable}. The engine's snapshot carries no element list, so this answer holds the rest. Retry with ${snapshotCallFor(read.target, surface)} once it is reachable, or pass include: ["outline"], which needs no debug port.`,
     );
   } else {
     patchValue(parsed, { ...read.list });

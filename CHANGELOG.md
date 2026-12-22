@@ -5,6 +5,7 @@
 ### Changes
 
 - The engine is Extension.js 4.5.2.
+- `extension_dom_snapshot` with `include: ["outline"]` answers the page as indented lines, one per control, landmark, heading and text block, each with an `@e` ref, on every browser the engine drives and with no debug port. `maxChars` caps it and `within: "@eN"` reads one container of an earlier outline. Outline refs are their own list: `extension_element_act` takes refs from `include: ["elements"]`. Ledger 2147.
 - `extension_manifest_validate` and `extension_build` find a page named with a query or fragment, such as `"default_popup": "ui/popup.html?fail"`, by its file. Ledger 2148.
 - `extension_dom_snapshot` with `include: ["elements"]` fills its 200 entries by importance (an open dialog, then `main`, then forms, with a quarter kept for headings) and prints them in page order. A cut list answers `omitted`: how many were left out, how many were interactive, and the biggest containers by ref. Ledger 2143.
 - Each listed element carries a `ref` such as `@e7`. `extension_element_read` and `extension_element_act` take it in place of `selector` while the node lives, and `extension_dom_snapshot` takes one as `within` to list inside that element. `selector` stays. Ledger 2144.

@@ -239,22 +239,22 @@ Diagnose a dev session leg by leg, each with its remediation. Answers each check
 
 ## extension_dom_snapshot
 
-Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or elements; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Needs a running session; extension_dev starts one.
+Read the DOM of one open extension surface or targetId, or list what is open (listTargets on the debug port, listTabs). Answers counts, html, elements or outline; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of an extension_dev, extension_start or hand-run CLI session. |
 | `tab` | number | no |  | chrome.tabs id; else url, else the active tab. |
 | `url` | string | no |  | content/page: the tab by url. |
-| `tabUrl` | string | no |  | The tab by url from the target list. |
+| `tabUrl` | string | no |  | A tab url from the target list. |
 | `targetId` | string | no |  | Page targetId (extension_open, listTargets); wins over url. |
-| `listTargets` | boolean | no | `false` | List pages and out-of-process frames (parentId: their page) and return. A same-process frame has no targetId; capture its page. |
-| `listTabs` | boolean | no | `false` | List tabs with ids and return. |
-| `context` | "content" \| "page" \| "popup" \| "options" \| "side-panel" \| "devtools" \| "newtab" \| "history" \| "bookmarks" | no | `"content"` | A closed surface is opened first (opened: true). |
-| `include` | array of "summary" \| "html" \| "elements" | no | `["summary"]` | summary: counts. html: markup to maxBytes. elements: interactive elements with ref, role, name, selector, state. |
-| `maxBytes` | number | no | `32768` | Byte cap on the html. |
-| `within` | string | no |  | elements: under this @e ref or selector. |
-| `withConsole` | number \| boolean | no |  | Console lines: a count, or true for 50. |
+| `listTargets` | boolean | no | `false` | List pages and out-of-process frames (parentId: their page). A same-process frame has no targetId; capture its page. |
+| `listTabs` | boolean | no | `false` | List tabs with ids. |
+| `context` | "content" \| "page" \| "popup" \| "options" \| "side-panel" \| "devtools" \| "newtab" \| "history" \| "bookmarks" | no | `"content"` | A closed surface opens first (opened: true). |
+| `include` | array of "summary" \| "html" \| "elements" \| "outline" | no | `["summary"]` | summary: counts. html: markup. elements: controls with ref, role, name, selector, state. outline: lines with @e refs, no debug port. |
+| `maxBytes` | number | no | `32768` | Cap on html or outline. |
+| `within` | string | no |  | Under this @e ref, or selector for elements. |
+| `withConsole` | number \| boolean | no |  | Console lines: a count, or true (50). |
 | `browser` | string | no |  | Session browser if several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 

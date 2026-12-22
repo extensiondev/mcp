@@ -982,7 +982,7 @@
       "name": "extension_dom_snapshot",
       "tier": "see",
       "group": "local",
-      "description": "Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or elements; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Needs a running session; extension_dev starts one.",
+      "description": "Read the DOM of one open extension surface or targetId, or list what is open (listTargets on the debug port, listTabs). Answers counts, html, elements or outline; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Needs a running session; extension_dev starts one.",
       "gate": "a dev session, which carries control unless started with allowControl: false",
       "samplePrompt": "Snapshot the popup and tell me what it rendered",
       "readOnly": true,
@@ -1013,7 +1013,7 @@
           "name": "tabUrl",
           "type": "string",
           "required": false,
-          "description": "The tab by url from the target list."
+          "description": "A tab url from the target list."
         },
         {
           "name": "targetId",
@@ -1026,49 +1026,49 @@
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "List pages and out-of-process frames (parentId: their page) and return. A same-process frame has no targetId; capture its page."
+          "description": "List pages and out-of-process frames (parentId: their page). A same-process frame has no targetId; capture its page."
         },
         {
           "name": "listTabs",
           "type": "boolean",
           "required": false,
           "default": false,
-          "description": "List tabs with ids and return."
+          "description": "List tabs with ids."
         },
         {
           "name": "context",
           "type": "\"content\" | \"page\" | \"popup\" | \"options\" | \"side-panel\" | \"devtools\" | \"newtab\" | \"history\" | \"bookmarks\"",
           "required": false,
           "default": "content",
-          "description": "A closed surface is opened first (opened: true)."
+          "description": "A closed surface opens first (opened: true)."
         },
         {
           "name": "include",
-          "type": "array of \"summary\" | \"html\" | \"elements\"",
+          "type": "array of \"summary\" | \"html\" | \"elements\" | \"outline\"",
           "required": false,
           "default": [
             "summary"
           ],
-          "description": "summary: counts. html: markup to maxBytes. elements: interactive elements with ref, role, name, selector, state."
+          "description": "summary: counts. html: markup. elements: controls with ref, role, name, selector, state. outline: lines with @e refs, no debug port."
         },
         {
           "name": "maxBytes",
           "type": "number",
           "required": false,
           "default": 32768,
-          "description": "Byte cap on the html."
+          "description": "Cap on html or outline."
         },
         {
           "name": "within",
           "type": "string",
           "required": false,
-          "description": "elements: under this @e ref or selector."
+          "description": "Under this @e ref, or selector for elements."
         },
         {
           "name": "withConsole",
           "type": "number | boolean",
           "required": false,
-          "description": "Console lines: a count, or true for 50."
+          "description": "Console lines: a count, or true (50)."
         },
         {
           "name": "browser",

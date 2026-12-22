@@ -305,7 +305,7 @@ describe("the element list rides every protocol read of extension_dom_snapshot",
   };
 
   it("offers include: elements and asks the page for the list only when the caller did", async () => {
-    expect(domSnapshot.schema.inputSchema.properties.include.items.enum).toEqual(["summary", "html", "elements"]);
+    expect(domSnapshot.schema.inputSchema.properties.include.items.enum).toEqual(["summary", "html", "elements", "outline"]);
 
     respond = missingHostPermission;
     openTabs = [{ actor: "tab2", url: PANEL, title: "panel" }];
@@ -355,5 +355,38 @@ describe("1575: withConsole by targetId answers the page's lines from the sessio
 
     expect(web.value.console).toBeUndefined();
     expect(web.warnings.join(" ")).toContain('extension_logs_read {"url": "https://example.com/", "limit": 5}');
+  });
+});
+
+describe("the engine's page outline", () => {
+  const outline = '@e1 [navigation]\n  @e2 [link] "Home"\n@e3 [main]\n  @e4 [textbox] "Email"';
+
+  it("asks the engine for the outline with its cap and root, and keeps what the engine answers", async () => {
+    respond = () => JSON.stringify({ ok: true, value: { context: "page", url: "https://example.com/", outline, outlineLines: 4, outlineOmitted: 0, outlineTruncated: false } });
+
+    const result = JSON.parse(await domSnapshot.handler({ projectPath: "/p", browser: "firefox", url: "https://example.com/", context: "page", include: ["outline"], maxBytes: 700, within: "@e3" }));
+    const cli = calls[calls.length - 1]!;
+
+    expect(cli.slice(cli.indexOf("--include"), cli.indexOf("--browser"))).toEqual(["--include", "outline", "--max-bytes", "700", "--max-chars", "700", "--root", "@e3"]);
+    expect(result.value.outline).toBe(outline);
+    expect(result.warnings ?? []).not.toContainEqual(expect.stringContaining("include outline"));
+  });
+
+  it("never sends a selector or an element-list ref as the outline root", async () => {
+    await domSnapshot.handler({ projectPath: "/p", browser: "firefox", url: "https://example.com/", context: "page", include: ["outline"], within: "#main" });
+    await domSnapshot.handler({ projectPath: "/p", browser: "firefox", url: "https://example.com/", context: "page", include: ["outline", "elements"], within: "@e3" });
+
+    expect(calls.flat()).not.toContain("--root");
+  });
+
+  it("says an answer read over the protocol holds no outline, and how to get one", async () => {
+    respond = missingHostPermission;
+    openTabs = [{ actor: "tab2", url: PANEL, title: "panel" }];
+
+    const result = JSON.parse(await domSnapshot.handler({ projectPath: "/p", browser: "firefox", url: PANEL, include: ["outline"] }));
+
+    expect(result.ok).toBe(true);
+    expect(result.value.outline).toBeUndefined();
+    expect(result.warnings).toContainEqual(expect.stringContaining("could not read this page, so this answer came over the debug port and holds no outline"));
   });
 });
