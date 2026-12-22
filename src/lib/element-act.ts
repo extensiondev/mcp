@@ -11,6 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { CDPClient } from "./cdp";
 import { navigatedSince, pageStateOf, type ElementHandle, type PageState, type StaleReason } from "./element-handle";
 import { INPUT_ACTIONS, isInputAction, sendInput, type HeldButton, type InputOutcome, type InputRequest, type MouseButton } from "./element-input";
+import { ELEMENT_REFS_SOURCE } from "./element-refs";
 import { SECRET_FIELD_SOURCE } from "./secret-field";
 import { unresolved, type ElementSummary, type NotEditableReason, type PageRead, type Point } from "./element-types";
 
@@ -73,7 +74,8 @@ const SUMMARY_SOURCE = `function summary(el) {
 
 const RESOLVE_SOURCE = `function resolve(selector) {
   var list;
-  try { list = document.querySelectorAll(selector); } catch (e) { return { invalidSelector: String((e && e.message) || e) }; }
+  if (/^@e\\d+$/.test(selector)) { var held = nodeForRef(selector); if (!held) return { matches: 0, goneRef: selector }; list = [held]; }
+  else try { list = document.querySelectorAll(selector); } catch (e) { return { invalidSelector: String((e && e.message) || e) }; }
   if (list.length === 0) return { matches: 0 };
   if (list.length > 1) return { matches: list.length, elements: Array.prototype.slice.call(list, 0, 5).map(summary) };
   return { matches: 1, el: list[0], element: summary(list[0]) };
@@ -82,6 +84,7 @@ const RESOLVE_SOURCE = `function resolve(selector) {
 function script(selector: string, body: string): string {
   return `(function () {
   ${SECRET_FIELD_SOURCE}
+  ${ELEMENT_REFS_SOURCE}
   ${SUMMARY_SOURCE}
   ${RESOLVE_SOURCE}
   var found = resolve(${JSON.stringify(selector)});

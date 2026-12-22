@@ -6,6 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { ELEMENT_REFS_SOURCE } from "./element-refs";
 import { SECRET_FIELD_SOURCE } from "./secret-field";
 
 export const SURFACE_CONTEXTS = ["popup", "options", "side-panel", "devtools", "newtab", "history", "bookmarks"];
@@ -21,6 +22,7 @@ export interface ListedElement {
   role: string;
   name: string;
   selector: string;
+  ref?: string;
   host?: string;
   disabled?: true;
   readOnly?: true;
@@ -34,10 +36,18 @@ export interface ListedElement {
   count?: number;
 }
 
+export interface OmittedElements {
+  count: number;
+  interactive: number;
+  containers: Array<{ ref: string; role: string; omitted: number }>;
+}
+
 export interface ElementList {
   elements: ListedElement[];
   elementCount: number;
   elementsTruncated: boolean;
+  omitted?: OmittedElements;
+  rootMissing?: string;
 }
 
 export interface Observation extends ElementList {
@@ -49,11 +59,12 @@ export interface Observation extends ElementList {
   textTruncated?: true;
 }
 
-export const ELEMENT_LIST_FUNCTION = `function (cap) {
+export const ELEMENT_LIST_FUNCTION = `function (cap, rootRef) {
   var ACTIONABLE = "button,a[href],input,select,textarea,summary,dialog,h1,h2,h3,h4,h5,h6,[role],[contenteditable=''],[contenteditable='true'],[tabindex]";
   var ROLES = { button: 1, link: 1, tab: 1, checkbox: 1, radio: 1, switch: 1, menuitem: 1, menuitemcheckbox: 1, menuitemradio: 1, option: 1, textbox: 1, searchbox: 1, combobox: 1, listbox: 1, slider: 1, spinbutton: 1, dialog: 1, alertdialog: 1, heading: 1 };
   var NAME_MAX = ${ELEMENT_NAME_MAX}, VALUE_MAX = ${ELEMENT_VALUE_MAX};
   ${SECRET_FIELD_SOURCE}
+  ${ELEMENT_REFS_SOURCE}
   function text(node) { return String((node && node.textContent) || "").replace(/\\s+/g, " ").trim(); }
   function clip(s, n) { s = String(s == null ? "" : s); return s.length > n ? s.slice(0, n - 3) + "..." : s; }
   function attr(el, name) { var v = el.getAttribute(name); return v == null ? null : String(v); }
@@ -206,30 +217,76 @@ export const ELEMENT_LIST_FUNCTION = `function (cap) {
     return a.role === b.role && a.name === b.name && a.host === b.host && a.disabled === b.disabled && a.readOnly === b.readOnly &&
       a.checked === b.checked && a.selected === b.selected && a.value === b.value && a.level === b.level;
   }
-  var out = [], total = 0, dropped = 0;
-  function walk(root, host) {
-    var all = root.querySelectorAll("*");
+  var LANDMARKS = "nav,header,footer,aside,[role='navigation'],[role='banner'],[role='contentinfo'],[role='complementary']";
+  var BOXES = "nav,ul,ol,menu,table,form,aside,section,main,[role='list'],[role='navigation'],[role='menu'],[role='listbox'],[role='grid'],[role='tablist']";
+  function near(el, selector) { try { return el.closest ? el.closest(selector) : null; } catch (e) { return null; } }
+  function rank(el, e) {
+    var r = 3;
+    if (e.role === "dialog" || e.role === "alertdialog" || near(el, "dialog[open],[role='dialog'],[role='alertdialog'],[role='alert']")) r = 0;
+    else if (near(el, "main,[role='main']")) r = 1;
+    else if (near(el, "form,[role='search'],[role='form']")) r = 2;
+    else if (near(el, LANDMARKS)) r = 4;
+    if (el.ownerDocument && el.ownerDocument.activeElement === el) r -= 0.5;
+    if (e.checked === true || e.selected === true || attr(el, "aria-invalid") === "true") r -= 0.25;
+    return r;
+  }
+  var cand = [], total = 0;
+  function walk(scope, selRoot, host) {
+    var all = scope.querySelectorAll("*");
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
       if (typeof el.matches === "function" && el.matches(ACTIONABLE)) {
-        var e = entry(el, root, host);
+        var e = entry(el, selRoot, host);
         if (e) {
           total++;
-          var last = out[out.length - 1];
-          if (last && same(last, e)) last.count = (last.count || 1) + 1;
-          else if (out.length < cap) out.push(e);
-          else dropped++;
+          var last = cand[cand.length - 1];
+          if (last && same(last.e, e)) last.e.count = (last.e.count || 1) + 1;
+          else cand.push({ e: e, el: el, i: cand.length, rank: rank(el, e) });
         }
       }
-      if (el.shadowRoot) walk(el.shadowRoot, (host ? host + " >>> " : "") + selectorFor(el, root));
+      if (el.shadowRoot) walk(el.shadowRoot, el.shadowRoot, (host ? host + " >>> " : "") + selectorFor(el, selRoot));
     }
   }
-  walk(document, "");
-  return { elements: out, elementCount: total, elementsTruncated: dropped > 0 };
+  var start = document;
+  if (rootRef) {
+    start = /^@e\\d+$/.test(rootRef) ? nodeForRef(rootRef) : (function () { try { return document.querySelectorAll(rootRef)[0] || null; } catch (e) { return null; } })();
+    if (!start) return { elements: [], elementCount: 0, elementsTruncated: false, rootMissing: String(rootRef) };
+  }
+  walk(start, document, "");
+  var byRank = function (a, b) { return a.rank - b.rank || a.i - b.i; };
+  if (cand.length > cap) {
+    var heads = cand.filter(function (c) { return c.e.role === "heading"; }).sort(byRank).slice(0, Math.floor(cap / 4));
+    for (var h = 0; h < heads.length; h++) heads[h].keep = true;
+    var rest = cand.filter(function (c) { return !c.keep; }).sort(byRank);
+    for (var k = 0; k < rest.length && k < cap - heads.length; k++) rest[k].keep = true;
+  } else {
+    for (var a = 0; a < cand.length; a++) cand[a].keep = true;
+  }
+  var out = [], left = [];
+  for (var c = 0; c < cand.length; c++) {
+    if (cand[c].keep) { cand[c].e.ref = refFor(cand[c].el); out.push(cand[c].e); } else left.push(cand[c]);
+  }
+  var list = { elements: out, elementCount: total, elementsTruncated: left.length > 0 };
+  if (left.length) {
+    var boxes = [], counts = [], count = 0, interactive = 0;
+    for (var d = 0; d < left.length; d++) {
+      var n = left[d].e.count || 1;
+      count += n;
+      if (left[d].e.role !== "heading") interactive += n;
+      var box = near(left[d].el, BOXES);
+      if (!box) continue;
+      var at = boxes.indexOf(box);
+      if (at < 0) { boxes.push(box); counts.push(n); } else counts[at] += n;
+    }
+    var ranked = boxes.map(function (b, x) { return { ref: refFor(b), role: attr(b, "role") || b.tagName.toLowerCase(), omitted: counts[x] }; })
+      .sort(function (p, q) { return q.omitted - p.omitted; }).slice(0, 3);
+    list.omitted = { count: count, interactive: interactive, containers: ranked };
+  }
+  return list;
 }`;
 
-export function elementListExpression(cap: number = ELEMENT_LIST_CAP): string {
-  return `(${ELEMENT_LIST_FUNCTION})(${Math.max(1, Math.floor(cap))})`;
+export function elementListExpression(cap: number = ELEMENT_LIST_CAP, root?: string): string {
+  return `(${ELEMENT_LIST_FUNCTION})(${Math.max(1, Math.floor(cap))}, ${JSON.stringify(root ?? "")})`;
 }
 
 export function settleWaitWithin(timeoutMs: number | undefined): number {
@@ -306,13 +363,15 @@ function isListedElement(item: unknown): item is ListedElement {
 export function readElementList(value: unknown): ElementList | null {
   if (!value || typeof value !== "object") return null;
 
-  const { elements, elementCount, elementsTruncated } = value as Record<string, unknown>;
+  const { elements, elementCount, elementsTruncated, omitted, rootMissing } = value as Record<string, unknown>;
   if (!Array.isArray(elements) || !elements.every(isListedElement)) return null;
 
   return {
     elements,
     elementCount: typeof elementCount === "number" ? elementCount : elements.length,
     elementsTruncated: elementsTruncated === true,
+    ...(omitted && typeof omitted === "object" ? { omitted: omitted as OmittedElements } : {}),
+    ...(typeof rootMissing === "string" ? { rootMissing } : {}),
   };
 }
 
@@ -334,4 +393,4 @@ export function readObservation(value: unknown): Observation | null {
 }
 
 export const ELEMENTS_INCLUDE_NOTE =
-  "elements lists the visible interactive elements (buttons, links, inputs, selects, tabs, dialogs, headings) with role, accessible name, a selector that matches exactly one element in its document (host names the shadow host when the element sits in an open shadow root) and its disabled, readOnly, checked, value and open state; runs of identical elements collapse into one entry with count, a select is one entry with its options count, and the list stops at 200 entries with elementsTruncated: true and elementCount the real total.";
+  "elements lists the visible interactive elements (buttons, links, inputs, selects, tabs, dialogs, headings) with role, accessible name, a selector that matches exactly one element in its document (host names the shadow host when the element sits in an open shadow root) and its disabled, readOnly, checked, value and open state; runs of identical elements collapse into one entry with count, a select is one entry with its options count, each entry has a ref such as @e7 that extension_element_read and extension_element_act take in place of selector while the node lives. Past 200 entries the list keeps an open dialog, then main, then forms, with a quarter for headings, printed in page order, and omitted names what was left out, its biggest containers by ref, for a call with within: that ref.";

@@ -152,7 +152,9 @@ function page(): { document: FakeRoot; el: (tag: string, attrs?: Attrs, text?: s
 const { elementListExpression, observeExpression, readElementList, readObservation, settleWaitWithin } = await import("../lib/element-list");
 
 function listed(document: FakeRoot): Record<string, any> {
-  return vm.runInNewContext(elementListExpression(), { document });
+  const snap = vm.runInNewContext(elementListExpression(), { document });
+
+  return { ...snap, elements: snap.elements.map(({ ref: _ref, ...rest }: Record<string, unknown>) => rest) };
 }
 
 function popup(): { document: FakeRoot; body: FakeNode; el: ReturnType<typeof page>["el"] } {
@@ -255,6 +257,30 @@ describe("the element list a page answers", () => {
     expect(capped.elementCount).toBe(255);
   });
 
+  it("keeps the dialog, main and forms of a long page, says what it left out, and reads a left-out container by its ref", () => {
+    const { document, body, el } = popup();
+    const nav = el("nav", {}, "", body);
+    for (let i = 0; i < 250; i++) el("a", { href: `/p${i}` }, `Page ${i}`, nav);
+    const main = el("main", {}, "", body);
+    const form = el("form", {}, "", main);
+    el("input", { type: "text", name: "query" }, "", form);
+    el("button", { id: "go" }, "Search", form);
+    const context = vm.createContext({ document });
+    const run = (root?: string) => vm.runInContext(elementListExpression(undefined, root), context);
+
+    const snap = run();
+
+    expect(snap.elements).toHaveLength(200);
+    expect(snap.elements.slice(-2).map((e: { name: string }) => e.name)).toEqual(["query", "Search"]);
+    expect(snap.omitted).toMatchObject({ count: 52, interactive: 52, containers: [{ role: "nav", omitted: 52 }] });
+
+    const inside = run(snap.omitted.containers[0].ref);
+    expect(inside.elementCount).toBe(250);
+    expect(run("main").elements.map((e: { name: string }) => e.name)).toEqual(["query", "Search"]);
+    expect(run("main").elements.map((e: { ref: string }) => e.ref)).toEqual(snap.elements.slice(-2).map((e: { ref: string }) => e.ref));
+    expect(run("@e99999")).toMatchObject({ elements: [], rootMissing: "@e99999" });
+  });
+
   it("reaches into open shadow roots and names the host", () => {
     const { document, body, el } = popup();
     const host = el("x-card", { id: "card" }, "", body);
@@ -294,7 +320,7 @@ describe("the observation a page answers once it settled", () => {
 
     const snap = await observed(document, 100);
 
-    expect(snap).toEqual({ elements: [{ role: "button", name: "OK", selector: "#ok" }], elementCount: 1, elementsTruncated: false, settled: true, url: "chrome-extension://abc/popup.html", title: "Popup", text: "OK" });
+    expect(snap).toEqual({ elements: [{ role: "button", name: "OK", selector: "#ok", ref: "@e1" }], elementCount: 1, elementsTruncated: false, settled: true, url: "chrome-extension://abc/popup.html", title: "Popup", text: "OK" });
 
     expect(readObservation(snap)).toEqual({ ...snap, scope: "interactive" });
   });

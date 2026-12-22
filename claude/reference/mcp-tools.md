@@ -239,7 +239,7 @@ Diagnose a dev session leg by leg, each with its remediation. Answers each check
 
 ## extension_dom_snapshot
 
-Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or visible interactive elements with selectors; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Needs a running session; extension_dev starts one.
+Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or elements; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -251,8 +251,9 @@ Take a DOM snapshot of one open extension surface or targetId, or list what is o
 | `listTargets` | boolean | no | `false` | List pages and out-of-process frames (parentId: their page) and return. A same-process frame has no targetId; capture its page. |
 | `listTabs` | boolean | no | `false` | List tabs with ids and return. |
 | `context` | "content" \| "page" \| "popup" \| "options" \| "side-panel" \| "devtools" \| "newtab" \| "history" \| "bookmarks" | no | `"content"` | A closed surface is opened first (opened: true). |
-| `include` | array of "summary" \| "html" \| "elements" | no | `["summary"]` | summary: counts. html: markup to maxBytes. elements: visible interactive elements with role, name, unique selector and state. |
+| `include` | array of "summary" \| "html" \| "elements" | no | `["summary"]` | summary: counts. html: markup to maxBytes. elements: interactive elements with ref, role, name, selector, state. |
 | `maxBytes` | number | no | `32768` | Byte cap on the html. |
+| `within` | string | no |  | elements: under this @e ref or selector. |
 | `withConsole` | number \| boolean | no |  | Console lines: a count, or true for 50. |
 | `browser` | string | no |  | Session browser if several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
@@ -265,7 +266,7 @@ Click or fill one element by CSS selector, or send trusted mouse and key input t
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of an extension_dev, extension_start or hand-run CLI session. |
 | `action` | "click" \| "fill" \| "move" \| "press" \| "release" \| "type" \| "key" \| "scroll" | no | `"click"` | click (a real mouse press) and fill; move, press, release, type, key and scroll send trusted input. |
-| `selector` | string | no |  | CSS selector of exactly one element; the input point, focused before type and key. |
+| `selector` | string | no |  | CSS selector or @e ref of one element; the input point. |
 | `value` | string | no |  | fill: the value to set. |
 | `x` | number | no |  | press, release, scroll: viewport x in CSS pixels, when no selector. |
 | `y` | number | no |  | The point's y, with x. |

@@ -11,6 +11,7 @@ import path from "node:path";
 
 import { engineManifestView } from "../lib/engine-manifest-view";
 import { CHROMIUM_FAMILY, GECKO_FAMILY, WEBKIT_FAMILY, isChromiumFamily, isGeckoFamily } from "../lib/browser-family";
+import { cutAt } from "../lib/linear-text";
 import { listTemplates } from "../lib/templates-cache";
 import { envelope, okOrRefusal } from "../lib/envelope";
 import { apiUsesIn, chromePromiseUsesIn, resolveNamespaceAliases, type ApiUse, type ChromePromiseUse } from "../lib/guarded-api-uses";
@@ -248,7 +249,7 @@ function collectWebAccessibleRefs(m: Record<string, unknown>): string[] {
 function fileResolvesSomewhere(ref: string, roots: string[]): boolean {
   if (!ref || ref.includes("*") || /^(https?:|data:)/i.test(ref)) return true;
 
-  const clean = ref.replace(/[?#].*$/, "").replace(/^\.?\//, "");
+  const clean = cutAt(ref, "?#").replace(/^\.?\//, "");
 
   return roots.some((root) => {
     try {

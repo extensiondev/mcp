@@ -264,8 +264,8 @@ async function evaluateOnTarget(target: ObserveTarget, expression: string, timeo
 
 export type ElementsRead = { list: ElementList; target: ObserveTarget } | { unavailable: string; target: ObserveTarget };
 
-export async function readElementsOn(target: ObserveTarget, timeoutMs?: number): Promise<ElementsRead> {
-  const read = await evaluateOnTarget(target, elementListExpression(), timeoutMs);
+export async function readElementsOn(target: ObserveTarget, timeoutMs?: number, root?: string): Promise<ElementsRead> {
+  const read = await evaluateOnTarget(target, elementListExpression(undefined, root), timeoutMs);
   if (!read.ok) return { unavailable: read.message, target };
 
   const list = readElementList(read.value);

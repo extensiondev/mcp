@@ -982,7 +982,7 @@
       "name": "extension_dom_snapshot",
       "tier": "see",
       "group": "local",
-      "description": "Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or visible interactive elements with selectors; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Needs a running session; extension_dev starts one.",
+      "description": "Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or elements; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. Needs a running session; extension_dev starts one.",
       "gate": "a dev session, which carries control unless started with allowControl: false",
       "samplePrompt": "Snapshot the popup and tell me what it rendered",
       "readOnly": true,
@@ -1049,7 +1049,7 @@
           "default": [
             "summary"
           ],
-          "description": "summary: counts. html: markup to maxBytes. elements: visible interactive elements with role, name, unique selector and state."
+          "description": "summary: counts. html: markup to maxBytes. elements: interactive elements with ref, role, name, selector, state."
         },
         {
           "name": "maxBytes",
@@ -1057,6 +1057,12 @@
           "required": false,
           "default": 32768,
           "description": "Byte cap on the html."
+        },
+        {
+          "name": "within",
+          "type": "string",
+          "required": false,
+          "description": "elements: under this @e ref or selector."
         },
         {
           "name": "withConsole",
@@ -1108,7 +1114,7 @@
           "name": "selector",
           "type": "string",
           "required": false,
-          "description": "CSS selector of exactly one element; the input point, focused before type and key."
+          "description": "CSS selector or @e ref of one element; the input point."
         },
         {
           "name": "value",

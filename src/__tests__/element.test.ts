@@ -5,6 +5,7 @@ import vm from "node:vm";
 
 import { describe, it, expect, afterEach, vi } from "vitest";
 
+import { ELEMENT_REFS_SOURCE } from "../lib/element-refs";
 import { unpackedExtensionId } from "../lib/extension-identity";
 import { registerSession, removeSession, removeSessionMarker } from "../lib/process-manager";
 import { evalTokenPresent } from "../lib/session-paths";
@@ -868,6 +869,15 @@ describe("1689, 1690, 1691 and 1696: act answers the field's value, holds the bu
     expect(typed(locateScript("#note"), input("text", { value: "Hello from Claude" }))).toMatchObject({ tag: "input", text: "", value: "Hello from Claude" });
     expect(typed(locateScript("#pw"), input("password", { value: "s3cret" }))).toMatchObject({ value: "(hidden)" });
     expect(typed(locateScript("#otp"), input("text", { value: "123456", getAttribute: (name: string) => (name === "autocomplete" ? "one-time-code" : null) }))).toMatchObject({ value: "(hidden)" });
+    const named: Record<string, unknown> = input("text", { value: "kept", isConnected: true });
+    const other = input("text", { value: "other", isConnected: true });
+    const surface = vm.createContext({ document: { querySelectorAll: () => [other] } });
+    surface.window = surface;
+    surface.window.getComputedStyle = () => ({ visibility: "visible", display: "block" });
+    const ref = vm.runInContext(`(function () { ${ELEMENT_REFS_SOURCE}; return refFor(el); })()`, Object.assign(surface, { el: named }));
+    expect(vm.runInContext(locateScript(ref), surface)).toMatchObject({ matches: 1, element: { value: "kept" } });
+    named.isConnected = false;
+    expect(vm.runInContext(locateScript(ref), surface)).toEqual({ matches: 0, goneRef: ref });
     expect(typed(locateScript("#ok"), input("checkbox", { value: "on", checked: true }))).toMatchObject({ checked: true });
     expect(typed(locateScript("#ok"), input("checkbox", { value: "on", checked: true })).value).toBeUndefined();
 

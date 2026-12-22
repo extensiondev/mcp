@@ -94,7 +94,7 @@ const READ_LESS_OFF_CHROMIUM = 'pass a smaller maxBytes, or include: ["summary"]
 export const schema = {
   name: "extension_dom_snapshot",
   description:
-    `Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or visible interactive elements with selectors; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. ${LIVE_SESSION_CLAUSE}`,
+    `Take a DOM snapshot of one open extension surface or targetId, or list what is open (listTargets on the debug port or listTabs). Answers counts, html or elements; extension_inspect reads a web page, extension_element_act acts, extension_eval runs code, extension_logs_read has console history. ${LIVE_SESSION_CLAUSE}`,
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -130,9 +130,10 @@ export const schema = {
         type: "array",
         items: { type: "string", enum: ["summary", "html", "elements"] },
         default: ["summary"],
-        description: "summary: counts. html: markup to maxBytes. elements: visible interactive elements with role, name, unique selector and state.",
+        description: "summary: counts. html: markup to maxBytes. elements: interactive elements with ref, role, name, selector, state.",
       },
       maxBytes: { type: "number", default: HTML_DEFAULT_MAX_BYTES, description: "Byte cap on the html." },
+      within: { type: "string", description: "elements: under this @e ref or selector." },
       withConsole: {
         type: ["number", "boolean"],
         description:
@@ -158,6 +159,7 @@ export function protocolSnapshotExpression(
   wantHtml: boolean,
   maxBytes: number,
   wantElements = false,
+  root?: string,
 ): string {
   return `(function () {
   var doc = document;
@@ -185,16 +187,18 @@ export function protocolSnapshotExpression(
     if (cap > 0 && html.length > cap) { snap.html = html.slice(0, cap); snap.htmlTruncated = true; }
     else { snap.html = html; }
   }
-  ${wantElements ? elementsBlock() : ""}
+  ${wantElements ? elementsBlock(root) : ""}
   return snap;
 })()`;
 }
 
-function elementsBlock(): string {
-  return `var listed = (${ELEMENT_LIST_FUNCTION})(${ELEMENT_LIST_CAP});
+function elementsBlock(root?: string): string {
+  return `var listed = (${ELEMENT_LIST_FUNCTION})(${ELEMENT_LIST_CAP}, ${JSON.stringify(root ?? "")});
   snap.elements = listed.elements;
   snap.elementCount = listed.elementCount;
-  snap.elementsTruncated = listed.elementsTruncated;`;
+  snap.elementsTruncated = listed.elementsTruncated;
+  if (listed.omitted) snap.omitted = listed.omitted;
+  if (listed.rootMissing) snap.rootMissing = listed.rootMissing;`;
 }
 
 function extensionPageTarget(
@@ -227,7 +231,7 @@ function extensionPageTarget(
 }
 
 async function snapshotExtensionPageOverProtocol(
-  args: ActArgs & { include?: string[]; maxBytes?: number },
+  args: ActArgs & { include?: string[]; maxBytes?: number; within?: string },
   browser: string,
   url: string | undefined,
   raw: string,
@@ -262,7 +266,7 @@ async function snapshotExtensionPageOverProtocol(
   try {
     const outcome = await rdpEvaluateInTab(resolved.port, {
       select: target.select,
-      expression: protocolSnapshotExpression(wantHtml, args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, wantsElements(args.include)),
+      expression: protocolSnapshotExpression(wantHtml, args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, wantsElements(args.include), args.within),
       timeoutMs: args.timeout ?? 10_000,
     });
 
@@ -293,7 +297,7 @@ async function snapshotExtensionPageOverProtocol(
 }
 
 async function snapshotWithoutScripting(
-  args: ActArgs & { include?: string[]; maxBytes?: number; tab?: number },
+  args: ActArgs & { include?: string[]; maxBytes?: number; tab?: number; within?: string },
   browser: string,
   raw: string,
   consoleAsked: boolean,
@@ -314,7 +318,7 @@ async function snapshotWithoutScripting(
   const read = await readGeckoTabWithoutScripting(
     args,
     browser,
-    protocolSnapshotExpression(args.include?.includes("html") === true, args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, wantsElements(args.include)),
+    protocolSnapshotExpression(args.include?.includes("html") === true, args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, wantsElements(args.include), args.within),
     schema.name,
     ...(mv2 ? [mv2NoScriptingReason(browser), MV2_NO_PORT_HINT] : []),
   );
@@ -373,7 +377,7 @@ async function chromiumPageWithoutScripting(
   ], consoleCount);
 }
 
-type SnapshotArgs = ActArgs & { include?: string[]; maxBytes?: number; targetId?: string };
+type SnapshotArgs = ActArgs & { include?: string[]; maxBytes?: number; targetId?: string; within?: string };
 
 type TargetConsole = { lines?: Array<Record<string, unknown>>; note: string | null };
 
@@ -447,7 +451,7 @@ async function snapshotByTargetId(
   consoleCount?: number,
   context?: string,
 ): Promise<string> {
-  const expression = protocolSnapshotExpression(args.include?.includes("html") === true, args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, wantsElements(args.include));
+  const expression = protocolSnapshotExpression(args.include?.includes("html") === true, args.maxBytes ?? HTML_DEFAULT_MAX_BYTES, wantsElements(args.include), args.within);
 
   if (isGeckoFamily(browser)) {
     const resolved = await resolveRdpPort(args.projectPath, browser);
@@ -1093,7 +1097,7 @@ async function elementsOverDebugPort(
     },
     { surfaceDocument, resolveExtensionId },
   );
-  const read = await readElementsOn(target, args.timeout);
+  const read = await readElementsOn(target, args.timeout, args.within);
 
   if ("unavailable" in read) {
     patchValue(parsed, { elements: null });

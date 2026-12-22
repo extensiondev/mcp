@@ -6,6 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { ELEMENT_REF_PATTERN } from "../lib/element-refs";
 import { withPopupSize } from "../lib/popup-size";
 import { LIVE_SESSION_CLAUSE } from "../lib/live-session-words";
 import { SESSION_BROWSER, SESSION_PROJECT_PATH } from "../lib/common-schema";
@@ -37,7 +38,7 @@ export const schema = {
         enum: [...ELEMENT_ACTIONS],
         description: "click (a real mouse press), fill, text, wait (until visible); move, press, release, type, key, scroll send trusted input.",
       },
-      selector: { type: "string", description: "CSS selector of exactly one element; the input point, focused before type and key." },
+      selector: { type: "string", description: "CSS selector or @e ref of one element; the input point." },
       value: { type: "string", description: "fill: the value to set." },
       x: { type: "number", description: "press, release, scroll: viewport x in CSS pixels, when no selector." },
       y: { type: "number", description: "The point's y, with x." },
@@ -243,11 +244,15 @@ function answer(args: ElementArgs, picked: Picked, outcome: ElementOutcome, hand
         error: {
           code: "E_ELEMENT_NOT_FOUND",
           name: "ElementNotFound",
-          message: `No element matches ${JSON.stringify(args.selector)} in ${picked.where}, so nothing was done.`,
+          message: ELEMENT_REF_PATTERN.test(String(args.selector))
+            ? `${args.selector} no longer names an element in ${picked.where}: the page removed or replaced it, so nothing was done.`
+            : `No element matches ${JSON.stringify(args.selector)} in ${picked.where}, so nothing was done.`,
         },
         value: { ...base, matches: 0 },
         warnings: picked.pairSentence ? [picked.pairSentence] : warnings,
-        hint: `extension_dom_snapshot (include: ["html"]) on the same context shows the markup to pick a selector from; if the element renders late, call extension_element_read with action: "wait" first.`,
+        hint: ELEMENT_REF_PATTERN.test(String(args.selector))
+          ? 'Take a new extension_dom_snapshot with include: ["elements"] on the same context and use the ref it gives now.'
+          : `extension_dom_snapshot (include: ["html"]) on the same context shows the markup to pick a selector from; if the element renders late, call extension_element_read with action: "wait" first.`,
       });
     case "ambiguous":
       return refuse({
