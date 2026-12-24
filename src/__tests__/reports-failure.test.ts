@@ -283,7 +283,7 @@ describe("build reports failure when the artifact is unusable", () => {
         "pages/preview.dev.html": "x",
         "pages/skipped.html": "x",
         "public/pages/static.html": "x",
-        "scripts/standalone.ts": "export const standalone = 1;",
+        "scripts/standalone.ts": "chrome.runtime.getURL(\"\");\nexport const standalone = 1;",
         "scripts/shared.ts": "export const shared = 1;",
         "scripts/release.ts": "export const release = 1;",
         "scripts/legacy.ts": "export const legacy = 1;",
@@ -499,6 +499,8 @@ describe("build reports failure when the artifact is unusable", () => {
     nodeOnly.forEach((name, index) => {
       sources[`scripts/node-only-${index}.js`] = `import "${name}";`;
     });
+
+    sources["scripts/orphan.ts"] = "export const orphan = 1;";
 
     referenceExtensions.forEach((extension, index) => {
       sources[`scripts/named-${index}.ts`] = "export const named = 1;";
