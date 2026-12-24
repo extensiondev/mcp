@@ -2,9 +2,9 @@
   "schema": "templates-catalog/v1",
   "source": {
     "repo": "extensiondev/templates",
-    "commit": "db3ec2f7974ab54d76855dabd5c828ac09ba20d5"
+    "commit": "0cba62ae181b20c18503660e5e793f83b37d87b2"
   },
-  "generatedAt": "2026-12-22T17:01:50.066Z",
+  "generatedAt": "2026-12-24T01:08:57.789Z",
   "workspace": "extension-dev",
   "templates": [
     {
@@ -106,7 +106,7 @@
       ],
       "screenshot": "templates/ai-chat-companion/screenshot.png",
       "icon": "templates/ai-chat-companion/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/ai-chat-companion",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/ai-chat-companion",
       "purpose": "A side panel chat about the current page, using your own API key for the AI provider you pick.",
       "makeItYours": [
         "Add Google Gemini as a third provider next to OpenAI and Anthropic.",
@@ -125,30 +125,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "ai-chat-companion",
-        "buildId": "db3ec2f",
+        "buildId": "0cba62a",
         "id": "prj_2502e836-ab68-40b3-9164-ba00d2684d7b"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/ai-chat-companion/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/ai-chat-companion/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/db3ec2f/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/db3ec2f/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/db3ec2f/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "261794222a379afc87dca3391fb736dedb769c108c051940b6a224d7da0c78c0",
-          "size": 23960
+          "sha256": "c0ec30a1c633569eaff2a9256068f0d1094822e643e1503d905b0efadc0d1df0",
+          "size": 23959
         },
         "edge": {
-          "sha256": "261794222a379afc87dca3391fb736dedb769c108c051940b6a224d7da0c78c0",
-          "size": 23960
+          "sha256": "c0ec30a1c633569eaff2a9256068f0d1094822e643e1503d905b0efadc0d1df0",
+          "size": 23959
         },
         "firefox": {
-          "sha256": "c2fb150c616141cc501febe8d4bb14dd1048e90e69463a8350ff4abfdccee098",
-          "size": 24020
+          "sha256": "65776196d0aedf1044b106327ab4131cce3d2a814dc3785f91b1afc699912db7",
+          "size": 24021
         }
       }
     },
@@ -250,7 +250,7 @@
       ],
       "screenshot": "templates/ask-this-page/screenshot.png",
       "icon": "templates/ask-this-page/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/ask-this-page",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/ask-this-page",
       "purpose": "A side panel that summarizes the page you are on or answers your questions about it, using your own Anthropic API key.",
       "makeItYours": [
         "Add a Translate button that rewrites the page summary in the language I pick in Settings.",
@@ -269,30 +269,310 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "ask-this-page",
-        "buildId": "db3ec2f",
+        "buildId": "0cba62a",
         "id": "prj_2a8b46f8-1e76-404d-bf6c-fce0b107d440"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/ask-this-page/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/ask-this-page/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/ask-this-page/builds/db3ec2f/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/ask-this-page/builds/db3ec2f/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/ask-this-page/builds/db3ec2f/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/ask-this-page/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ask-this-page/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ask-this-page/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "82d201b19d692229e22633c553fc53d19a4178abab1356ada6e986292f951b05",
+          "sha256": "502fac9c5c3308683c832d7cecdb98610b53ce30593b60a4e0fd173dc7e39032",
           "size": 36236
         },
         "edge": {
-          "sha256": "82d201b19d692229e22633c553fc53d19a4178abab1356ada6e986292f951b05",
+          "sha256": "502fac9c5c3308683c832d7cecdb98610b53ce30593b60a4e0fd173dc7e39032",
           "size": 36236
         },
         "firefox": {
-          "sha256": "0e446d93093249b750af98eb8136d2b684ab851efcd7327a0f88a6e0b56c3551",
+          "sha256": "4da640824af6fc786877d15cbdd629ad916c0e1b964c8bf24b41c1e3d214dc36",
           "size": 36296
+        }
+      }
+    },
+    {
+      "slug": "chess-puzzle-new-tab",
+      "name": "chess-puzzle-new-tab",
+      "title": "Chess puzzle new tab",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Replaces the new tab page with the Lichess daily chess puzzle, played right on the page.",
+      "uiContext": [
+        "newtab",
+        "action",
+        "background"
+      ],
+      "surfaces": [
+        "action",
+        "newtab",
+        "background"
+      ],
+      "entrypoints": [
+        "newtab/index.html",
+        "background.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "new-tab",
+        "chess",
+        "lichess",
+        "games",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open a new tab to see today's puzzle",
+        "Click a piece, then the square to move it to"
+      ],
+      "useCases": [
+        "Solve one chess puzzle a day every time you open a tab",
+        "Starting point for a new tab page that calls a public API once a day",
+        "A small board you can reuse for any FEN position"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/chess-puzzle-new-tab/extension.config.js",
+        "templates/chess-puzzle-new-tab/src/background.ts",
+        "templates/chess-puzzle-new-tab/src/board.ts",
+        "templates/chess-puzzle-new-tab/src/images/icon-128.png",
+        "templates/chess-puzzle-new-tab/src/images/icon-16.png",
+        "templates/chess-puzzle-new-tab/src/images/icon-32.png",
+        "templates/chess-puzzle-new-tab/src/images/icon-48.png",
+        "templates/chess-puzzle-new-tab/src/manifest.json",
+        "templates/chess-puzzle-new-tab/src/newtab/index.html",
+        "templates/chess-puzzle-new-tab/src/newtab/scripts.ts",
+        "templates/chess-puzzle-new-tab/src/newtab/styles.css",
+        "templates/chess-puzzle-new-tab/src/puzzle.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/chess-puzzle-new-tab/screenshot.png",
+      "icon": "templates/chess-puzzle-new-tab/src/images/icon-128.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/chess-puzzle-new-tab",
+      "purpose": "Replaces the new tab page with the Lichess daily chess puzzle, played right on the page.",
+      "makeItYours": [
+        "Keep a streak of the days I solved the puzzle and show it above the board.",
+        "Add a dark and a light board theme switch saved in storage.",
+        "Show a search box under the board so the new tab still works for searching."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "standInUrl": null,
+      "target": "Lichess",
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "standInSha256": null,
+      "opensOnStandIn": false,
+      "moreStandIns": [],
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "chess-puzzle-new-tab",
+        "buildId": "0cba62a",
+        "id": "prj_00ba7429-5f2c-4faf-aa2c-7ca75f345acf"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/chess-puzzle-new-tab/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/chess-puzzle-new-tab/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/chess-puzzle-new-tab/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/chess-puzzle-new-tab/builds/0cba62a/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "1699344713881c6fd980f5e4ff98c146033a5d2b834788125b913e33e6d93bb9",
+          "size": 16975
+        },
+        "edge": {
+          "sha256": "1699344713881c6fd980f5e4ff98c146033a5d2b834788125b913e33e6d93bb9",
+          "size": 16975
+        },
+        "firefox": {
+          "sha256": "b433199ead17673a08887013bc23e876bf3cd26604c3e3e0ba9c4d958724172e",
+          "size": 17021
+        }
+      }
+    },
+    {
+      "slug": "claim-check",
+      "name": "claim-check",
+      "title": "Claim check",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "A side panel that lists the main claims of the page you read and marks those with no source, using your own Anthropic API key.",
+      "uiContext": [
+        "sidebar",
+        "action",
+        "options",
+        "background"
+      ],
+      "surfaces": [
+        "action",
+        "sidebar",
+        "options",
+        "background"
+      ],
+      "entrypoints": [
+        "sidebar/index.html",
+        "options/index.html",
+        "background.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage",
+        "activeTab",
+        "scripting",
+        "sidePanel"
+      ],
+      "host_permissions": [
+        "https://api.anthropic.com/*"
+      ],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "ai",
+        "side-panel",
+        "wikipedia",
+        "research",
+        "options",
+        "typescript"
+      ],
+      "difficulty": "intermediate",
+      "timeToFirstSuccessMinutes": 3,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open Settings from the side panel and paste your Anthropic API key",
+        "Open a Wikipedia article, click the toolbar button and press Find claims"
+      ],
+      "useCases": [
+        "See at a glance which claims in an article have no citation next to them",
+        "Jump from a claim in the panel to the sentence on the page",
+        "Starting point for a side panel that asks a model for JSON and checks the answer against the page"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/claim-check/extension.config.js",
+        "templates/claim-check/src/anthropic.ts",
+        "templates/claim-check/src/background.ts",
+        "templates/claim-check/src/claims.ts",
+        "templates/claim-check/src/images/icon-128.png",
+        "templates/claim-check/src/images/icon-16.png",
+        "templates/claim-check/src/images/icon-32.png",
+        "templates/claim-check/src/images/icon-48.png",
+        "templates/claim-check/src/manifest.json",
+        "templates/claim-check/src/options/index.html",
+        "templates/claim-check/src/options/scripts.ts",
+        "templates/claim-check/src/options/styles.css",
+        "templates/claim-check/src/page.ts",
+        "templates/claim-check/src/settings.ts",
+        "templates/claim-check/src/sidebar/index.html",
+        "templates/claim-check/src/sidebar/scripts.ts",
+        "templates/claim-check/src/sidebar/styles.css"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/claim-check/screenshot.png",
+      "icon": "templates/claim-check/src/images/icon-128.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/claim-check",
+      "purpose": "A side panel that lists the main claims of the page you read and marks those with no source, using your own Anthropic API key.",
+      "makeItYours": [
+        "Add a Copy button that copies the claims with no source as a list I can paste into a talk page.",
+        "Also mark a claim when its citation points to a source older than ten years.",
+        "Remember the claims found for each article and show the date I checked it."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "standInUrl": null,
+      "target": "Wikipedia",
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "standInSha256": null,
+      "opensOnStandIn": false,
+      "moreStandIns": [],
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "claim-check",
+        "buildId": "0cba62a",
+        "id": "prj_62f924d2-751d-4235-8b2a-bd991782529e"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/claim-check/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/claim-check/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/claim-check/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/claim-check/builds/0cba62a/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "f19a3a2e7fa3798ae59a9dec7df713ff56a5e7ce97eabfaf3534727ce0545fef",
+          "size": 49803
+        },
+        "edge": {
+          "sha256": "f19a3a2e7fa3798ae59a9dec7df713ff56a5e7ce97eabfaf3534727ce0545fef",
+          "size": 49803
+        },
+        "firefox": {
+          "sha256": "6a4f4e3d08391e2656a8117942cc23228626501bba939959aecceb30b8c82c93",
+          "size": 49864
         }
       }
     },
@@ -382,7 +662,7 @@
       ],
       "screenshot": "templates/clean-up-youtube/screenshot.png",
       "icon": "templates/clean-up-youtube/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/clean-up-youtube",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/clean-up-youtube",
       "purpose": "Hides YouTube Shorts, the suggested videos sidebar and comments, with three switches in a popup.",
       "makeItYours": [
         "Hide the whole right column on a watch page, not only the suggested videos.",
@@ -401,29 +681,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "clean-up-youtube",
-        "buildId": "db3ec2f",
+        "buildId": "0cba62a",
         "id": "prj_cdbf82d4-235b-4edd-b82b-90c1c3054ecf"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/clean-up-youtube/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/clean-up-youtube/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/db3ec2f/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/db3ec2f/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/db3ec2f/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "2f757f0a824228d3a11cb2da0c37e81dc79425a828ffbedfea1f09c0b6fc1422",
+          "sha256": "c656871ada9fd264d2e2de575bc088c0c41f6374954aa120837cbf5e3258a94c",
           "size": 17514
         },
         "edge": {
-          "sha256": "2f757f0a824228d3a11cb2da0c37e81dc79425a828ffbedfea1f09c0b6fc1422",
+          "sha256": "c656871ada9fd264d2e2de575bc088c0c41f6374954aa120837cbf5e3258a94c",
           "size": 17514
         },
         "firefox": {
-          "sha256": "8b709ee10421df5c3f3b6cb83f328595afb3dcd4798b9c119946d29c2fd7cddc",
+          "sha256": "5be562edcebf24b10ffa56d25b763e9ed3eb0faf77962be0c9d8a98fd7e9440d",
           "size": 17583
         }
       }
@@ -516,7 +796,7 @@
       ],
       "screenshot": "templates/clip-to-markdown/screenshot.png",
       "icon": "templates/clip-to-markdown/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/clip-to-markdown",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/clip-to-markdown",
       "purpose": "Turns the selection or the whole article on a page into Markdown, then copies it or saves a .md file.",
       "makeItYours": [
         "Add YAML front matter with the title, address and date to every clip.",
@@ -535,30 +815,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "clip-to-markdown",
-        "buildId": "db3ec2f",
+        "buildId": "0cba62a",
         "id": "prj_214a3c63-1a1d-4a0d-9d12-ee431832d88f"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/clip-to-markdown/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/clip-to-markdown/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/db3ec2f/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/db3ec2f/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/db3ec2f/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "ca591a2f481f2df226c3a0e95da0374a970563c7d6b157784cf3fc6ecce527d9",
+          "sha256": "789c8e6bb12ef81a19b0311e0840a07772dfbb797e7fd5ce0247c311a2a3f92f",
           "size": 14396
         },
         "edge": {
-          "sha256": "ca591a2f481f2df226c3a0e95da0374a970563c7d6b157784cf3fc6ecce527d9",
+          "sha256": "789c8e6bb12ef81a19b0311e0840a07772dfbb797e7fd5ce0247c311a2a3f92f",
           "size": 14396
         },
         "firefox": {
-          "sha256": "eea6ec3d39875b0f5413993689076050ab127d612eef47496f31a83b0fb61363",
-          "size": 14441
+          "sha256": "a3ccb066524e7142551f81e825ad17d3e5e1903e640b0502ddf2d1a74f43f6f9",
+          "size": 14442
         }
       }
     },
@@ -658,7 +938,7 @@
       ],
       "screenshot": "templates/declutter-reddit/screenshot.png",
       "icon": "templates/declutter-reddit/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/declutter-reddit",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/declutter-reddit",
       "purpose": "Hides promoted posts, the sidebar, Recommended, Popular and chat on Reddit, each behind its own switch.",
       "makeItYours": [
         "Also hide the left navigation menu and the trending searches.",
@@ -677,30 +957,322 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "declutter-reddit",
-        "buildId": "db3ec2f",
+        "buildId": "0cba62a",
         "id": "prj_9c3db686-7e6c-493f-a860-aa5b0366122d"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/declutter-reddit/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/declutter-reddit/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/declutter-reddit/builds/db3ec2f/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/declutter-reddit/builds/db3ec2f/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/declutter-reddit/builds/db3ec2f/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/declutter-reddit/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/declutter-reddit/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/declutter-reddit/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "60ffcebc47b53e610b19085549dda4f5b88c1a6edaccb981e87bff7582e811d6",
+          "sha256": "646d7bab7c1df03b5afd254bc77d3ffba1d98bca25b4f5dcb2889e5da54d9119",
           "size": 47711
         },
         "edge": {
-          "sha256": "60ffcebc47b53e610b19085549dda4f5b88c1a6edaccb981e87bff7582e811d6",
+          "sha256": "646d7bab7c1df03b5afd254bc77d3ffba1d98bca25b4f5dcb2889e5da54d9119",
           "size": 47711
         },
         "firefox": {
-          "sha256": "fd8dd8902d77eebd41aa19c8fab609768ccf2a3c0542dd93b6ae0d2c61278d06",
+          "sha256": "de05df3e1ea3692254547e254b295531d6e6f3b2482e29169e31a7dfbbb37b90",
           "size": 47780
+        }
+      }
+    },
+    {
+      "slug": "explain-this-code",
+      "name": "explain-this-code",
+      "title": "Explain this code",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "A side panel that explains the GitHub file, pull request or code selection you are reading, using your own Anthropic API key.",
+      "uiContext": [
+        "sidebar",
+        "action",
+        "options",
+        "background"
+      ],
+      "surfaces": [
+        "action",
+        "sidebar",
+        "options",
+        "background"
+      ],
+      "entrypoints": [
+        "sidebar/index.html",
+        "options/index.html",
+        "background.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage",
+        "activeTab",
+        "scripting",
+        "sidePanel"
+      ],
+      "host_permissions": [
+        "https://api.anthropic.com/*"
+      ],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "ai",
+        "side-panel",
+        "github",
+        "code",
+        "options",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 3,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open Settings from the side panel and paste your Anthropic API key",
+        "Open a file on github.com, click the toolbar button and press Explain"
+      ],
+      "useCases": [
+        "Understand an unfamiliar file on GitHub before changing it",
+        "Ask how a pull request's changes fit together with your own Anthropic key",
+        "Starting point for a side panel that reads code or a selection on a button press"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/explain-this-code/extension.config.js",
+        "templates/explain-this-code/src/anthropic.ts",
+        "templates/explain-this-code/src/background.ts",
+        "templates/explain-this-code/src/code.ts",
+        "templates/explain-this-code/src/images/icon-128.png",
+        "templates/explain-this-code/src/images/icon-16.png",
+        "templates/explain-this-code/src/images/icon-32.png",
+        "templates/explain-this-code/src/images/icon-48.png",
+        "templates/explain-this-code/src/manifest.json",
+        "templates/explain-this-code/src/options/index.html",
+        "templates/explain-this-code/src/options/scripts.ts",
+        "templates/explain-this-code/src/options/styles.css",
+        "templates/explain-this-code/src/settings.ts",
+        "templates/explain-this-code/src/sidebar/index.html",
+        "templates/explain-this-code/src/sidebar/scripts.ts",
+        "templates/explain-this-code/src/sidebar/styles.css"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/explain-this-code/screenshot.png",
+      "icon": "templates/explain-this-code/src/images/icon-128.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/explain-this-code",
+      "purpose": "A side panel that explains the GitHub file, pull request or code selection you are reading, using your own Anthropic API key.",
+      "makeItYours": [
+        "Add an Explain like I'm new button that also defines every library and pattern the code uses.",
+        "Read the files the open file imports from the same repository and add them to the prompt.",
+        "Keep the last explanation for each file path and show it again when I come back to that file."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "standInUrl": null,
+      "target": "GitHub",
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "standInSha256": null,
+      "opensOnStandIn": false,
+      "moreStandIns": [],
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "explain-this-code",
+        "buildId": "0cba62a",
+        "id": "prj_f5605e50-e90f-48df-8e7b-50e3af598b3f"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/explain-this-code/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/explain-this-code/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/explain-this-code/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/explain-this-code/builds/0cba62a/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "7266b96b340268e0e7faf2dc8bea031287afcafc02c9958624ee71e3aea1f26d",
+          "size": 24263
+        },
+        "edge": {
+          "sha256": "7266b96b340268e0e7faf2dc8bea031287afcafc02c9958624ee71e3aea1f26d",
+          "size": 24263
+        },
+        "firefox": {
+          "sha256": "0e46f96271c001bfba0095bb149bf8249aaab41c1daa45e9b7e61c4117779946",
+          "size": 24325
+        }
+      }
+    },
+    {
+      "slug": "explain-this-paper",
+      "name": "explain-this-paper",
+      "title": "Explain this paper",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "A side panel that explains the arXiv paper you are reading in plain words and answers follow-ups, using your own Anthropic API key.",
+      "uiContext": [
+        "sidebar",
+        "action",
+        "options",
+        "background"
+      ],
+      "surfaces": [
+        "action",
+        "sidebar",
+        "options",
+        "background"
+      ],
+      "entrypoints": [
+        "sidebar/index.html",
+        "options/index.html",
+        "background.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage",
+        "activeTab",
+        "scripting",
+        "sidePanel"
+      ],
+      "host_permissions": [
+        "https://api.anthropic.com/*"
+      ],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "ai",
+        "side-panel",
+        "arxiv",
+        "research",
+        "options",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 3,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open Settings from the side panel and paste your Anthropic API key",
+        "Open a paper on arxiv.org, click the toolbar button and press Explain"
+      ],
+      "useCases": [
+        "Get a plain explanation of a research paper before reading it in full",
+        "Ask follow-up questions about a paper's method with your own Anthropic key",
+        "Starting point for a side panel that reads one site's page structure on a button press"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/explain-this-paper/extension.config.js",
+        "templates/explain-this-paper/src/anthropic.ts",
+        "templates/explain-this-paper/src/background.ts",
+        "templates/explain-this-paper/src/images/icon-128.png",
+        "templates/explain-this-paper/src/images/icon-16.png",
+        "templates/explain-this-paper/src/images/icon-32.png",
+        "templates/explain-this-paper/src/images/icon-48.png",
+        "templates/explain-this-paper/src/manifest.json",
+        "templates/explain-this-paper/src/options/index.html",
+        "templates/explain-this-paper/src/options/scripts.ts",
+        "templates/explain-this-paper/src/options/styles.css",
+        "templates/explain-this-paper/src/paper.ts",
+        "templates/explain-this-paper/src/settings.ts",
+        "templates/explain-this-paper/src/sidebar/index.html",
+        "templates/explain-this-paper/src/sidebar/scripts.ts",
+        "templates/explain-this-paper/src/sidebar/styles.css"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/explain-this-paper/screenshot.png",
+      "icon": "templates/explain-this-paper/src/images/icon-128.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/explain-this-paper",
+      "purpose": "A side panel that explains the arXiv paper you are reading in plain words and answers follow-ups, using your own Anthropic API key.",
+      "makeItYours": [
+        "Add a Glossary button that lists every technical term in the paper with a one-line meaning.",
+        "Keep a reading list of the papers I explained, with the date and the arXiv link, in the side panel.",
+        "Read the paper's HTML version when I am on its abstract page, so the explanation covers the whole text."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "standInUrl": null,
+      "target": "arXiv",
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "standInSha256": null,
+      "opensOnStandIn": false,
+      "moreStandIns": [],
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "explain-this-paper",
+        "buildId": "0cba62a",
+        "id": "prj_1a40e8a7-202c-4431-a79d-504b73b32818"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/explain-this-paper/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/explain-this-paper/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/explain-this-paper/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/explain-this-paper/builds/0cba62a/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "216c4bd0fb994c47c6c0389afe04a6de8a6abeb8027689128e540a299497d903",
+          "size": 21185
+        },
+        "edge": {
+          "sha256": "216c4bd0fb994c47c6c0389afe04a6de8a6abeb8027689128e540a299497d903",
+          "size": 21185
+        },
+        "firefox": {
+          "sha256": "b496bd82cc153e87a56746282725742e77252f5c695659b7b02f203745229a42",
+          "size": 21247
         }
       }
     },
@@ -799,7 +1371,7 @@
       ],
       "screenshot": "templates/focus-gate/screenshot.png",
       "icon": "templates/focus-gate/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/focus-gate",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/focus-gate",
       "purpose": "Puts a short countdown gate in front of the sites you list, with a popup switch to turn focus on or off.",
       "makeItYours": [
         "Only show the gate between 9 and 5 on weekdays.",
@@ -818,29 +1390,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "focus-gate",
-        "buildId": "0f1bda0",
+        "buildId": "0cba62a",
         "id": "prj_90de2cd0-ad9c-4379-a6f5-3affd4e298d9"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/focus-gate/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/focus-gate/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/focus-gate/builds/0f1bda0/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/focus-gate/builds/0f1bda0/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/focus-gate/builds/0f1bda0/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/focus-gate/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/focus-gate/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/focus-gate/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "52d6890bc9616b92c527d8c30168484997d5596034c0379532257fd26a8b00c4",
+          "sha256": "addf4c67c77cd861369f25b13a8290e6051e16316098442d6585518fae0581e9",
           "size": 15995
         },
         "edge": {
-          "sha256": "52d6890bc9616b92c527d8c30168484997d5596034c0379532257fd26a8b00c4",
+          "sha256": "addf4c67c77cd861369f25b13a8290e6051e16316098442d6585518fae0581e9",
           "size": 15995
         },
         "firefox": {
-          "sha256": "20f1a5440f39b3ba91086c223178dec68150fb1eebea4c3b8d3ef44a0cb5ea9a",
+          "sha256": "701a00769d55738de7128c03bb06c4cb3788f76cb6585b70393ea8863d529f48",
           "size": 16066
         }
       }
@@ -930,7 +1502,7 @@
       ],
       "screenshot": "templates/form-replay/screenshot.png",
       "icon": "templates/form-replay/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/form-replay",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/form-replay",
       "purpose": "Records the values of a form on the current page and fills them back later on the same site, from a popup.",
       "makeItYours": [
         "Let me rename a recording and pick one to replay with a keyboard shortcut.",
@@ -949,29 +1521,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "form-replay",
-        "buildId": "a6c90c8",
+        "buildId": "0cba62a",
         "id": "prj_6448938f-a428-4dc4-9061-6b766d6b9469"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/form-replay/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/form-replay/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/form-replay/builds/a6c90c8/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/form-replay/builds/a6c90c8/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/form-replay/builds/a6c90c8/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/form-replay/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/form-replay/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/form-replay/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "7144e15a6d5696ec4f69e0fb613f63aebef2725487d9f190755363bf7f60df10",
+          "sha256": "c2451f4736018320647aa237514a032791c289b2711b93f98b60ecf1c896cadf",
           "size": 20609
         },
         "edge": {
-          "sha256": "7144e15a6d5696ec4f69e0fb613f63aebef2725487d9f190755363bf7f60df10",
+          "sha256": "c2451f4736018320647aa237514a032791c289b2711b93f98b60ecf1c896cadf",
           "size": 20609
         },
         "firefox": {
-          "sha256": "b27e1a7ff9596be89c2f47a25a94243d60b2a60e07eb3ed52ca85dc22f9e5b0b",
+          "sha256": "98f3f001243acefa99d694a18ea9d7e373aa88532631b8ad927a7102fd149450",
           "size": 20675
         }
       }
@@ -1066,7 +1638,7 @@
       ],
       "screenshot": "templates/gmail-quick-replies/screenshot.png",
       "icon": "templates/gmail-quick-replies/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/gmail-quick-replies",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/gmail-quick-replies",
       "purpose": "Adds a Quick replies button to Gmail's reply box that inserts your saved snippets at the cursor.",
       "makeItYours": [
         "Fill {name} in a snippet with the first name of the person I am replying to.",
@@ -1085,30 +1657,162 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "gmail-quick-replies",
-        "buildId": "db3ec2f",
+        "buildId": "0cba62a",
         "id": "prj_441a3433-4478-4eb5-95b9-304c4c125ee8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/gmail-quick-replies/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/gmail-quick-replies/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/db3ec2f/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/db3ec2f/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/db3ec2f/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "df290ef7a469ced6f072b6fe6a726d21b71a9f7f9b634b28e839e9facf780630",
+          "sha256": "b874e531f5bd8e272313b4d4cb04465941d0720991cdbaea8d5c43a20911eb82",
           "size": 23104
         },
         "edge": {
-          "sha256": "df290ef7a469ced6f072b6fe6a726d21b71a9f7f9b634b28e839e9facf780630",
+          "sha256": "b874e531f5bd8e272313b4d4cb04465941d0720991cdbaea8d5c43a20911eb82",
           "size": 23104
         },
         "firefox": {
-          "sha256": "153780fbdcac679dc0f851b4a5863f89add4fa3720def06b5777e365d63e9f80",
+          "sha256": "fa3e27b5e80213e10628aeeb09f83c51b7addde099cbe8b1f132c61b8803223c",
           "size": 23156
+        }
+      }
+    },
+    {
+      "slug": "go-links",
+      "name": "go-links",
+      "title": "Go links",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Opens short go links from the address bar: type go and a name, and the new tab page lists, searches and edits your links.",
+      "uiContext": [
+        "newtab",
+        "action",
+        "background"
+      ],
+      "surfaces": [
+        "action",
+        "newtab",
+        "background"
+      ],
+      "entrypoints": [
+        "newtab/index.html",
+        "background.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "new-tab",
+        "omnibox",
+        "links",
+        "productivity",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open a new tab and add a link, for example docs and its address",
+        "Type go, a space and docs in the address bar, then press Enter"
+      ],
+      "useCases": [
+        "Give the links your team uses every day short names like go/standup",
+        "Share a set of go links with a team as one JSON file",
+        "Starting point for an address bar keyword with suggestions"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/go-links/extension.config.js",
+        "templates/go-links/src/background.ts",
+        "templates/go-links/src/images/icon-128.png",
+        "templates/go-links/src/images/icon-16.png",
+        "templates/go-links/src/images/icon-32.png",
+        "templates/go-links/src/images/icon-48.png",
+        "templates/go-links/src/links.ts",
+        "templates/go-links/src/manifest.json",
+        "templates/go-links/src/newtab/index.html",
+        "templates/go-links/src/newtab/scripts.ts",
+        "templates/go-links/src/newtab/styles.css"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/go-links/screenshot.png",
+      "icon": "templates/go-links/src/images/icon-128.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/go-links",
+      "purpose": "Opens short go links from the address bar: type go and a name, and the new tab page lists, searches and edits your links.",
+      "makeItYours": [
+        "Let a link hold a %s that is replaced by what I type after its name, like go/jira 123.",
+        "Count how often each link is opened and sort the list by it.",
+        "Load the team's links from a JSON file at an address I set in settings, once a day."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "standInUrl": null,
+      "target": null,
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "standInSha256": null,
+      "opensOnStandIn": false,
+      "moreStandIns": [],
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "go-links",
+        "buildId": "0cba62a",
+        "id": "prj_04c77f32-39bc-4f55-a15f-ee171d5b7730"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/go-links/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/go-links/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/go-links/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/go-links/builds/0cba62a/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "7c3b1f7bd9319e22558ebd70a0ead9f9f425a2719199b2c8f2785eee4db0cb54",
+          "size": 15494
+        },
+        "edge": {
+          "sha256": "7c3b1f7bd9319e22558ebd70a0ead9f9f425a2719199b2c8f2785eee4db0cb54",
+          "size": 15494
+        },
+        "firefox": {
+          "sha256": "c1dbfc165d20e957aa72dea3494e8c21d245481b62229a5cb88d948bc3b5ee3b",
+          "size": 15543
         }
       }
     },
@@ -1198,7 +1902,7 @@
       ],
       "screenshot": "templates/hide-private-data/screenshot.png",
       "icon": "templates/hide-private-data/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/hide-private-data",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/hide-private-data",
       "purpose": "Hides emails, phone numbers and card numbers on every page behind one switch in a popup.",
       "makeItYours": [
         "Also hide US Social Security numbers and IBAN bank account numbers.",
@@ -1217,29 +1921,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "hide-private-data",
-        "buildId": "0f1bda0",
+        "buildId": "0cba62a",
         "id": "prj_bba33b59-5ddc-4549-b2d1-7e6b248e5d96"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/hide-private-data/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/hide-private-data/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/hide-private-data/builds/0f1bda0/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/hide-private-data/builds/0f1bda0/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/hide-private-data/builds/0f1bda0/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/hide-private-data/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/hide-private-data/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/hide-private-data/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "6c5c8e8357c69f2dbeaa480e09a9b3ea75a3363614a8dd0ac3c26558e51bea2f",
+          "sha256": "e63bce2cfb8bf059c0f2e1da79f378080f9c8b3d316fa76fbe19c3c809a3495c",
           "size": 10599
         },
         "edge": {
-          "sha256": "6c5c8e8357c69f2dbeaa480e09a9b3ea75a3363614a8dd0ac3c26558e51bea2f",
+          "sha256": "e63bce2cfb8bf059c0f2e1da79f378080f9c8b3d316fa76fbe19c3c809a3495c",
           "size": 10599
         },
         "firefox": {
-          "sha256": "a6a98f1bff65cced2017c5ccc4ee7a1e5a19b6e3eff5e9244ae21f35ccf3c987",
+          "sha256": "106385b8003cab7b825008df6202d0f28efd46bac001b7092db8580b7ff67260",
           "size": 10671
         }
       }
@@ -1343,7 +2047,7 @@
       ],
       "screenshot": "templates/hn-your-way/screenshot.png",
       "icon": "templates/hn-your-way/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/hn-your-way",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/hn-your-way",
       "purpose": "Mutes Hacker News stories by keyword or domain, highlights the ones you watch, and lets you collapse any top level comment thread.",
       "makeItYours": [
         "Also mute stories from users I list, and show their comments collapsed.",
@@ -1362,29 +2066,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "hn-your-way",
-        "buildId": "db3ec2f",
+        "buildId": "0cba62a",
         "id": "prj_738edcec-60c7-4ccf-a5f1-20f5a9427d90"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/hn-your-way/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/hn-your-way/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/hn-your-way/builds/db3ec2f/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/hn-your-way/builds/db3ec2f/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/hn-your-way/builds/db3ec2f/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/hn-your-way/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/hn-your-way/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/hn-your-way/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "6224912a3f562e10b86d7724028b22154e2c20229a5f81a86f9e8d590edf5675",
+          "sha256": "4e8d66a1fb1a3b7213d427c253cd811688aa76428fedbb4f4062e4b861bab6b5",
           "size": 19508
         },
         "edge": {
-          "sha256": "6224912a3f562e10b86d7724028b22154e2c20229a5f81a86f9e8d590edf5675",
+          "sha256": "4e8d66a1fb1a3b7213d427c253cd811688aa76428fedbb4f4062e4b861bab6b5",
           "size": 19508
         },
         "firefox": {
-          "sha256": "89fa88e321ff041c565d9fbc2724d36320126be3c84e5124e7587871999a3044",
+          "sha256": "6d8985a0012a98e0dc24e99dab3b379dd9c99db35c1bb66e3bd110d5b9c810ae",
           "size": 19578
         }
       }
@@ -1484,7 +2188,7 @@
       ],
       "screenshot": "templates/license-check/screenshot.png",
       "icon": "templates/license-check/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/license-check",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/license-check",
       "purpose": "Checks a license key against your own server and unlocks a paid feature in the popup, with a demo mode that needs no account.",
       "makeItYours": [
         "Point it at my license server at https://api.mysite.com/license and turn demo mode off.",
@@ -1503,29 +2207,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "license-check",
-        "buildId": "a6c90c8",
+        "buildId": "0cba62a",
         "id": "prj_b317e675-97e2-44f0-9e8a-a7ec06736c4e"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/license-check/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/license-check/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/license-check/builds/a6c90c8/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/license-check/builds/a6c90c8/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/license-check/builds/a6c90c8/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/license-check/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/license-check/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/license-check/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "1f85f8b9bd4b71769b7a5387f2559fb5b944c249b359e4415e1d5e1e87b322fc",
+          "sha256": "3c4c94972d231c5a35c97e13fac706169752f30dd7faaa086f67c7bab59f0cc8",
           "size": 28299
         },
         "edge": {
-          "sha256": "1f85f8b9bd4b71769b7a5387f2559fb5b944c249b359e4415e1d5e1e87b322fc",
+          "sha256": "3c4c94972d231c5a35c97e13fac706169752f30dd7faaa086f67c7bab59f0cc8",
           "size": 28299
         },
         "firefox": {
-          "sha256": "47f27db51a091400b0153c3a21507e7148f42387a84cac2b023107e1ab2af2a5",
+          "sha256": "8ea4e09a5c0e14262299d321f38cda29055b684696146c3d3ef94ec1295c17f1",
           "size": 28535
         }
       }
@@ -1619,7 +2323,7 @@
       ],
       "screenshot": "templates/linkedin-profile-notes/screenshot.png",
       "icon": "templates/linkedin-profile-notes/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/linkedin-profile-notes",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/linkedin-profile-notes",
       "purpose": "Adds private notes and tags to LinkedIn profiles, kept in your browser and exportable as JSON.",
       "makeItYours": [
         "Add an Import button to the options page that reads a JSON export back in.",
@@ -1638,30 +2342,164 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "linkedin-profile-notes",
-        "buildId": "db3ec2f",
+        "buildId": "0cba62a",
         "id": "prj_f9b28437-126c-4a9d-a1b9-284afc212cf9"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/linkedin-profile-notes/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/linkedin-profile-notes/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/db3ec2f/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/db3ec2f/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/db3ec2f/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "6ec79009db71e2bf8d804225f6ee4fc13df85760a3732818c37bfb3a75428a52",
-          "size": 21393
+          "sha256": "65d4c34c8cfddc4b57093ac7d2aa9838bec1995e6b6ec429131e0b6ab5bb27b3",
+          "size": 21394
         },
         "edge": {
-          "sha256": "6ec79009db71e2bf8d804225f6ee4fc13df85760a3732818c37bfb3a75428a52",
-          "size": 21393
+          "sha256": "65d4c34c8cfddc4b57093ac7d2aa9838bec1995e6b6ec429131e0b6ab5bb27b3",
+          "size": 21394
         },
         "firefox": {
-          "sha256": "ee521fb680ff8a50aad4980798198cc686ba5e1be90cbc44992edd153501d4f5",
+          "sha256": "f69744ef3a63666bfc4765e773e525c690bda5aa370b0ef9c24133fff6575337",
           "size": 21463
+        }
+      }
+    },
+    {
+      "slug": "page-notes",
+      "name": "page-notes",
+      "title": "Page notes",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "A side panel that keeps a note for the page you are on and one for the whole site, with a count on the toolbar button.",
+      "uiContext": [
+        "sidebar",
+        "action",
+        "background"
+      ],
+      "surfaces": [
+        "action",
+        "sidebar",
+        "background"
+      ],
+      "entrypoints": [
+        "sidebar/index.html",
+        "background.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage",
+        "tabs",
+        "sidePanel"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "side-panel",
+        "sidebar",
+        "notes",
+        "docs",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Open a page on developer.mozilla.org and click the toolbar button",
+        "Type a note for the page and one for the site, then come back to see them"
+      ],
+      "useCases": [
+        "Keep your own notes beside the docs pages you return to",
+        "See from the toolbar button which pages already have a note",
+        "Starting point for a side panel that follows the active tab and a per-tab badge"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/page-notes/extension.config.js",
+        "templates/page-notes/src/background.ts",
+        "templates/page-notes/src/images/icon-128.png",
+        "templates/page-notes/src/images/icon-16.png",
+        "templates/page-notes/src/images/icon-32.png",
+        "templates/page-notes/src/images/icon-48.png",
+        "templates/page-notes/src/manifest.json",
+        "templates/page-notes/src/notes.ts",
+        "templates/page-notes/src/sidebar/index.html",
+        "templates/page-notes/src/sidebar/scripts.ts",
+        "templates/page-notes/src/sidebar/styles.css"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/page-notes/screenshot.png",
+      "icon": "templates/page-notes/src/images/icon-128.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/page-notes",
+      "purpose": "A side panel that keeps a note for the page you are on and one for the whole site, with a count on the toolbar button.",
+      "makeItYours": [
+        "Add an Export button that downloads every note as one Markdown file grouped by site.",
+        "Let me tag notes and filter the other pages on this site by tag.",
+        "Show a small dot in the page's corner when it has a note, with a content script."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "standInUrl": null,
+      "target": "MDN",
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "standInSha256": null,
+      "opensOnStandIn": false,
+      "moreStandIns": [],
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "page-notes",
+        "buildId": "0cba62a",
+        "id": "prj_5dae8c5e-21c0-4f70-b569-3780e28b1083"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/page-notes/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/page-notes/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/page-notes/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/page-notes/builds/0cba62a/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "fc45b0d042b17e258e7ad7fd00cf464ca656214ffb7b138aeb27b6b516a61226",
+          "size": 12926
+        },
+        "edge": {
+          "sha256": "fc45b0d042b17e258e7ad7fd00cf464ca656214ffb7b138aeb27b6b516a61226",
+          "size": 12926
+        },
+        "firefox": {
+          "sha256": "4009b88ea8e53335dafc0ea7eda63a3352e96b38897e01884d0455c9b11fd987",
+          "size": 12990
         }
       }
     },
@@ -1748,7 +2586,7 @@
       ],
       "screenshot": "templates/pull-request-helper/screenshot.png",
       "icon": "templates/pull-request-helper/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/pull-request-helper",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/pull-request-helper",
       "purpose": "Lists the changed files on a GitHub pull request and lets you mark each one as reviewed.",
       "makeItYours": [
         "Keep my ticks in step with GitHub's own Viewed checkbox on each file.",
@@ -1767,30 +2605,166 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "pull-request-helper",
-        "buildId": "db3ec2f",
+        "buildId": "0cba62a",
         "id": "prj_79ea2a33-cd86-42b6-99e3-83cb557f681e"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/pull-request-helper/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/pull-request-helper/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/pull-request-helper/builds/db3ec2f/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/pull-request-helper/builds/db3ec2f/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/pull-request-helper/builds/db3ec2f/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/pull-request-helper/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/pull-request-helper/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/pull-request-helper/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "d61e87013a98d9e7ab866ae049ea1466125a101e71611593425857fa216921dd",
-          "size": 22044
+          "sha256": "b2b2fc0a0bc9eaa6d2fa88250441fbba0970e09e012084991d8f56b1171c4698",
+          "size": 22043
         },
         "edge": {
-          "sha256": "d61e87013a98d9e7ab866ae049ea1466125a101e71611593425857fa216921dd",
-          "size": 22044
+          "sha256": "b2b2fc0a0bc9eaa6d2fa88250441fbba0970e09e012084991d8f56b1171c4698",
+          "size": 22043
         },
         "firefox": {
-          "sha256": "e6a3e0ade0034ca03f4ff3a2dd87ed981482429e3da11833bc32df41c9475c80",
+          "sha256": "1c1a9a5ae21d91131a982c3f1774312c97c75d4213bb5fa97b83748d4ea7be62",
           "size": 22114
+        }
+      }
+    },
+    {
+      "slug": "reading-trail",
+      "name": "reading-trail",
+      "title": "Reading trail",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "A side panel that draws the trail of pages you followed while reading, as a tree you can click to jump back.",
+      "uiContext": [
+        "sidebar",
+        "action",
+        "background"
+      ],
+      "surfaces": [
+        "action",
+        "sidebar",
+        "background"
+      ],
+      "entrypoints": [
+        "sidebar/index.html",
+        "background.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage",
+        "tabs",
+        "webNavigation",
+        "sidePanel"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "side-panel",
+        "sidebar",
+        "reading",
+        "history",
+        "tabs",
+        "typescript"
+      ],
+      "difficulty": "intermediate",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Click the toolbar button to open the trail panel",
+        "Open a Wikipedia article and follow a few links, some in new tabs"
+      ],
+      "useCases": [
+        "Find your way back through a long research session on Wikipedia or the docs",
+        "See which page led to which, across tabs",
+        "Starting point for a side panel fed by webNavigation and tab events in the background"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/reading-trail/extension.config.js",
+        "templates/reading-trail/src/background.ts",
+        "templates/reading-trail/src/images/icon-128.png",
+        "templates/reading-trail/src/images/icon-16.png",
+        "templates/reading-trail/src/images/icon-32.png",
+        "templates/reading-trail/src/images/icon-48.png",
+        "templates/reading-trail/src/manifest.json",
+        "templates/reading-trail/src/sidebar/index.html",
+        "templates/reading-trail/src/sidebar/scripts.ts",
+        "templates/reading-trail/src/sidebar/styles.css",
+        "templates/reading-trail/src/trail.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/reading-trail/screenshot.png",
+      "icon": "templates/reading-trail/src/images/icon-128.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/reading-trail",
+      "purpose": "A side panel that draws the trail of pages you followed while reading, as a tree you can click to jump back.",
+      "makeItYours": [
+        "Add an Export button that saves the trail as a Markdown outline with links.",
+        "Keep one trail per day and add a day picker at the top of the panel.",
+        "Only record pages on the sites I list in a settings page."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "standInUrl": null,
+      "target": "Wikipedia",
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "standInSha256": null,
+      "opensOnStandIn": false,
+      "moreStandIns": [],
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "reading-trail",
+        "buildId": "0cba62a",
+        "id": "prj_f6b59023-607d-41a2-99d0-88994dc00a32"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/reading-trail/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/reading-trail/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/reading-trail/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/reading-trail/builds/0cba62a/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "2c85f3b64139c28f3ad2061039a1fff5a4fcae0b79154ba349ee81a6538ec192",
+          "size": 44990
+        },
+        "edge": {
+          "sha256": "2c85f3b64139c28f3ad2061039a1fff5a4fcae0b79154ba349ee81a6538ec192",
+          "size": 44990
+        },
+        "firefox": {
+          "sha256": "b28ef98618490a5a86e148b7f2e810b94332fc66557ff34704bde785259e240b",
+          "size": 45051
         }
       }
     },
@@ -1885,7 +2859,7 @@
       ],
       "screenshot": "templates/salesforce-record-notes/screenshot.png",
       "icon": "templates/salesforce-record-notes/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/salesforce-record-notes",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/salesforce-record-notes",
       "purpose": "Keeps a private note for each Salesforce record in a side panel, saved only in your browser.",
       "makeItYours": [
         "Add a list of every saved note in the side panel, with a link back to each record.",
@@ -1904,29 +2878,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "salesforce-record-notes",
-        "buildId": "db3ec2f",
+        "buildId": "0cba62a",
         "id": "prj_d6fc29c7-ef8e-41ff-adf9-ee2c82f20f61"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/salesforce-record-notes/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/salesforce-record-notes/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/db3ec2f/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/db3ec2f/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/db3ec2f/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "23f45f68bcf923a6de2a8d1f5b3837b599a8f6d3c258f9d06cd9320f4fab70f7",
+          "sha256": "a77f9db8d48c47e8f1f54fb4edc31bf81efda26a11a08b29abf4125660d8a5a9",
           "size": 21072
         },
         "edge": {
-          "sha256": "23f45f68bcf923a6de2a8d1f5b3837b599a8f6d3c258f9d06cd9320f4fab70f7",
+          "sha256": "a77f9db8d48c47e8f1f54fb4edc31bf81efda26a11a08b29abf4125660d8a5a9",
           "size": 21072
         },
         "firefox": {
-          "sha256": "65ad742042b99f45357efff61081915ac94742e9323ea65ab5e52d819489512b",
+          "sha256": "8fcd8742d3ca5897dd4202bf5ac6712e00f5698334978b5b6e4ecf47ad9234b4",
           "size": 21130
         }
       }
@@ -2014,7 +2988,7 @@
       ],
       "screenshot": "templates/tab-tidy/screenshot.png",
       "icon": "templates/tab-tidy/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/tab-tidy",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/tab-tidy",
       "purpose": "Lists the current window's tabs by site, closes duplicate and unused tabs, and groups tabs by site into tab groups.",
       "makeItYours": [
         "Add a 1 month choice to the Close tabs older than select.",
@@ -2033,30 +3007,164 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "tab-tidy",
-        "buildId": "a6c90c8",
+        "buildId": "0cba62a",
         "id": "prj_f6254eeb-53e8-4497-9260-e3f5cd4b0261"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/tab-tidy/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/tab-tidy/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/tab-tidy/builds/a6c90c8/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/tab-tidy/builds/a6c90c8/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/tab-tidy/builds/a6c90c8/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/tab-tidy/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/tab-tidy/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/tab-tidy/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "7c5b80a44d44cf3c920fa2d97d0457a999ebb3964359ecbe3f163648ce0e2398",
+          "sha256": "80a56d16cac041908f187ab6174b100d73f9e1d67ca1e7e199182e8d65a30963",
           "size": 9181
         },
         "edge": {
-          "sha256": "7c5b80a44d44cf3c920fa2d97d0457a999ebb3964359ecbe3f163648ce0e2398",
+          "sha256": "80a56d16cac041908f187ab6174b100d73f9e1d67ca1e7e199182e8d65a30963",
           "size": 9181
         },
         "firefox": {
-          "sha256": "d5947417a3c565022516bc06dc096a766063ca30d8d47c13cf9b0f3eca0f16dc",
+          "sha256": "f6db403f17324dbd1886152b8c47ce64774123c37447059fcdaad56566148bb8",
           "size": 9236
+        }
+      }
+    },
+    {
+      "slug": "tab-tree",
+      "name": "tab-tree",
+      "title": "Tab tree",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "A side panel that lists the window's tabs as a tree, each tab under the tab that opened it, with click to switch and close.",
+      "uiContext": [
+        "sidebar",
+        "action",
+        "background"
+      ],
+      "surfaces": [
+        "action",
+        "sidebar",
+        "background"
+      ],
+      "entrypoints": [
+        "sidebar/index.html",
+        "background.ts"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [
+        "tsconfig.json",
+        "extension.config.js"
+      ],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {
+          "dev": "extension dev",
+          "build": "extension build"
+        },
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage",
+        "tabs",
+        "sidePanel"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "side-panel",
+        "sidebar",
+        "tabs",
+        "productivity",
+        "typescript"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 2,
+      "firstSteps": [
+        "Run npm run dev to open a browser with the extension",
+        "Click the toolbar button to open the tree",
+        "Open a few links in new tabs and watch them nest under the page that opened them"
+      ],
+      "useCases": [
+        "See which tab opened which when a research session sprawls",
+        "Close a tab together with every tab it opened",
+        "Starting point for a side panel that mirrors live tab events"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/tab-tree/extension.config.js",
+        "templates/tab-tree/src/background.ts",
+        "templates/tab-tree/src/images/icon-128.png",
+        "templates/tab-tree/src/images/icon-16.png",
+        "templates/tab-tree/src/images/icon-32.png",
+        "templates/tab-tree/src/images/icon-48.png",
+        "templates/tab-tree/src/manifest.json",
+        "templates/tab-tree/src/sidebar/index.html",
+        "templates/tab-tree/src/sidebar/scripts.ts",
+        "templates/tab-tree/src/sidebar/styles.css",
+        "templates/tab-tree/src/tree.ts"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/tab-tree/screenshot.png",
+      "icon": "templates/tab-tree/src/images/icon-128.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/tab-tree",
+      "purpose": "A side panel that lists the window's tabs as a tree, each tab under the tab that opened it, with click to switch and close.",
+      "makeItYours": [
+        "Add a search box at the top that filters the tree by tab title or address.",
+        "Show the number of tabs under each collapsed branch next to its title.",
+        "Add a Move to new window button that moves a tab and the tabs it opened together."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "standInUrl": null,
+      "target": null,
+      "shelf": "purpose",
+      "builtWith": "mcp",
+      "standInSha256": null,
+      "opensOnStandIn": false,
+      "moreStandIns": [],
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "tab-tree",
+        "buildId": "0cba62a",
+        "id": "prj_afce0637-5279-434b-9d7e-5a6c24e30af8"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/tab-tree/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/tab-tree/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/tab-tree/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/tab-tree/builds/0cba62a/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "ea11fd43a4b594c884007d61ccac26ef7f6c9b34ec4644b2470a5cbf1c61d710",
+          "size": 14102
+        },
+        "edge": {
+          "sha256": "ea11fd43a4b594c884007d61ccac26ef7f6c9b34ec4644b2470a5cbf1c61d710",
+          "size": 14102
+        },
+        "firefox": {
+          "sha256": "4d3ccb5dd717d28b2635eb7fb703a78c0f1584cb3af6fd6dd87bf691b0e93fe2",
+          "size": 14165
         }
       }
     },
@@ -2126,7 +3234,7 @@
       ],
       "screenshot": "templates/theme/screenshot.png",
       "icon": "templates/theme/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/theme",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/theme",
       "purpose": "Paints the browser frame, toolbar, tabs and new tab page in your colors on Chrome, Edge and Firefox.",
       "makeItYours": [
         "Make it a dark theme with a blue accent.",
@@ -2145,29 +3253,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "theme",
-        "buildId": "0f1bda0",
+        "buildId": "0cba62a",
         "id": "prj_c5e7ea63-c16f-4085-9c01-9be1842dca35"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/theme/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/theme/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/theme/builds/0f1bda0/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/theme/builds/0f1bda0/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/theme/builds/0f1bda0/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/theme/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/theme/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/theme/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "2344667837d996ee40cd25438305a23ee96ba9f2f17f89f2cdf5ab7c04afdba1",
+          "sha256": "ba77a52282610674ad62d5719a8a2f5ddbc09d307ebb5a47997cbf9ec127116c",
           "size": 23869
         },
         "edge": {
-          "sha256": "2344667837d996ee40cd25438305a23ee96ba9f2f17f89f2cdf5ab7c04afdba1",
+          "sha256": "ba77a52282610674ad62d5719a8a2f5ddbc09d307ebb5a47997cbf9ec127116c",
           "size": 23869
         },
         "firefox": {
-          "sha256": "15a72278a7c2c645fe0f8ee62e3c35691ef2de3218a52a20456ef63c747eb018",
+          "sha256": "1c0bb24bd91d8b45f1c65462c8fd76a82b44746d2afc1e1854e81a4e07d71d63",
           "size": 23884
         }
       }
@@ -2262,7 +3370,7 @@
       ],
       "screenshot": "templates/ticket-actions/screenshot.png",
       "icon": "templates/ticket-actions/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/ticket-actions",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/ticket-actions",
       "purpose": "Adds an action bar to Jira and Zendesk tickets: copy a Markdown link or a short summary, or open the ticket in a new tab.",
       "makeItYours": [
         "Add the priority and the reporter to the copied summary.",
@@ -2287,30 +3395,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "ticket-actions",
-        "buildId": "db3ec2f",
+        "buildId": "0cba62a",
         "id": "prj_e4160c29-5253-4d88-9c05-a883192540b6"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/ticket-actions/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/ticket-actions/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/ticket-actions/builds/db3ec2f/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/ticket-actions/builds/db3ec2f/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/ticket-actions/builds/db3ec2f/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/ticket-actions/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ticket-actions/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ticket-actions/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "ad08cf02bf968d9bc105dedd43c5b8e32387a864ab44932ea1076ca48a54d586",
+          "sha256": "057d64e5351ddd9cc608afc414dee96022e9b326cabadf053a8e52f949b3ee93",
           "size": 25279
         },
         "edge": {
-          "sha256": "ad08cf02bf968d9bc105dedd43c5b8e32387a864ab44932ea1076ca48a54d586",
+          "sha256": "057d64e5351ddd9cc608afc414dee96022e9b326cabadf053a8e52f949b3ee93",
           "size": 25279
         },
         "firefox": {
-          "sha256": "dbb8ace1c1772a77529d9471308b53bd5d7d9bd0f22337161d57ec3e2e3aa216",
-          "size": 25348
+          "sha256": "fe73e65c9880fe1e8c819388c49e97223536fe929aefe7c0c5d05a25944131e3",
+          "size": 25349
         }
       }
     },
@@ -2403,7 +3511,7 @@
       ],
       "screenshot": "templates/word-saver/screenshot.png",
       "icon": "templates/word-saver/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/word-saver",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/word-saver",
       "purpose": "Saves a word you select on any page with its sentence, and lists your words in a popup with search, CSV export and delete.",
       "makeItYours": [
         "Look up each saved word in a free dictionary API and save its definition.",
@@ -2422,29 +3530,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "word-saver",
-        "buildId": "0f1bda0",
+        "buildId": "0cba62a",
         "id": "prj_a1f0cffe-bb9a-4c6b-a475-3ab7e20e3c74"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/word-saver/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/word-saver/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/word-saver/builds/0f1bda0/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/word-saver/builds/0f1bda0/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/word-saver/builds/0f1bda0/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/word-saver/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/word-saver/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/word-saver/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "71fbda77407f75af06183404df6331058d7bc8c95d6988c43c6d0a710f51e080",
+          "sha256": "fd3cffbcfb0d7127ba6452f4fc90c4944c081e486f2f769e9a59b16b4d863ae8",
           "size": 9075
         },
         "edge": {
-          "sha256": "71fbda77407f75af06183404df6331058d7bc8c95d6988c43c6d0a710f51e080",
+          "sha256": "fd3cffbcfb0d7127ba6452f4fc90c4944c081e486f2f769e9a59b16b4d863ae8",
           "size": 9075
         },
         "firefox": {
-          "sha256": "c3b1f85d5499c78a6133067242bc2318a6ab696a7700e33c8d5ce7bd60b10353",
+          "sha256": "a91b17549f9ad0376d0686dde3f36ca892c43d92ea04dd9a2905cb1f30af5329",
           "size": 9118
         }
       }
@@ -2543,7 +3651,7 @@
       ],
       "screenshot": "templates/youtube-notes/screenshot.png",
       "icon": "templates/youtube-notes/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/youtube-notes",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/youtube-notes",
       "purpose": "Shows a YouTube video's transcript in a side panel and keeps timestamped notes for each video.",
       "makeItYours": [
         "Add an Export as Markdown button that copies every note with a link to its moment.",
@@ -2562,29 +3670,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "youtube-notes",
-        "buildId": "db3ec2f",
+        "buildId": "0cba62a",
         "id": "prj_318f5b38-57bb-415c-8c7c-7a2146031694"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/db3ec2f7974ab54d76855dabd5c828ac09ba20d5/templates/youtube-notes/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/0cba62ae181b20c18503660e5e793f83b37d87b2/templates/youtube-notes/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/youtube-notes/builds/db3ec2f/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/youtube-notes/builds/db3ec2f/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/youtube-notes/builds/db3ec2f/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/youtube-notes/builds/0cba62a/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/youtube-notes/builds/0cba62a/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/youtube-notes/builds/0cba62a/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "840861a2934a0865e98612bbeea474638ab772e5cd366bda310ba91087f20639",
+          "sha256": "a295e2279ab5b2441239aa74401f8337e28fb2c5720afdd10389fe76b56fe3c9",
           "size": 18629
         },
         "edge": {
-          "sha256": "840861a2934a0865e98612bbeea474638ab772e5cd366bda310ba91087f20639",
+          "sha256": "a295e2279ab5b2441239aa74401f8337e28fb2c5720afdd10389fe76b56fe3c9",
           "size": 18629
         },
         "firefox": {
-          "sha256": "d2e9fc388008ce0b62d5b05acb2e451576304dcd5ff0ef86fbfd8f365d0d4f9b",
+          "sha256": "db65dd82439b4e1e3fbf7b906027386e2ff88b507864642754b12f767c7c6a27",
           "size": 18678
         }
       }
