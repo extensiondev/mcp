@@ -541,7 +541,7 @@ describe("build reports failure when the artifact is unusable", () => {
       const engineKeeps = (["pages", "scripts"] as const)
         .flatMap((folder) => Object.entries(data[folder]).flatMap(([key, value]) => [value].flat().map((file) => `${path.relative(dir, file).split(path.sep).join("/")} -> ${key}`)))
         .sort();
-      const handCopyKeeps = specialFolderEntrypoints([dir], path.join(dir, "dist", "never-built"), settings)
+      const handCopyKeeps = specialFolderEntrypoints([dir], path.join(dir, "dist", "never-built"), settings, engineVersion)
         .map((entry) => `${entry.role} -> ${entry.path.slice(0, -path.extname(entry.path).length)}`)
         .sort();
 
@@ -549,6 +549,29 @@ describe("build reports failure when the artifact is unusable", () => {
       expect(engineKeeps.length, browser).toBeGreaterThan(referenceExtensions.length);
     }
   }, 60_000);
+
+  it.each([
+    ["4.5.2", ["scripts/named.ts", "scripts/standalone.ts", "scripts/uses-chrome.ts"]],
+    ["4.6.0", ["scripts/named.ts", "scripts/uses-chrome.ts"]],
+  ])("follows the scripts-folder rule of Extension.js %s for an unnamed script beside a Node-only one", (engineVersion, kept) => {
+    const dir = tmpProject();
+    const files: Record<string, string> = {
+      "manifest.json": JSON.stringify({ manifest_version: 3, name: "F", version: "1.0.0" }),
+      "src/popup.html": '<script src="scripts/named.js"></script>',
+      "scripts/named.ts": "export const named = 1;",
+      "scripts/standalone.ts": "export const standalone = 1;",
+      "scripts/uses-chrome.ts": "chrome.runtime.getURL('x');",
+      "scripts/zip.mjs": 'import fs from "node:fs";\nfs.existsSync(".");',
+      "package.json": JSON.stringify({ name: "f" }),
+    };
+
+    for (const [file, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), text);
+    }
+
+    expect(specialFolderEntrypoints([dir], path.join(dir, "dist", "never-built"), {}, engineVersion).map((entry) => entry.role).sort()).toEqual(kept);
+  });
 
   it("propagates a non-zero build exit as a failure", async () => {
     const dir = projectWithManifest({

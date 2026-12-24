@@ -15,7 +15,7 @@ import { engineBrowserName } from "../lib/browser-family";
 import { readBuildType } from "../lib/build-type";
 import { reviewCoverageNotes, reviewRiskWarnings, reviewRisksReport, storeMdLine, wasmGrantLine } from "../lib/store-review";
 import { productionBuildDir } from "../lib/project-manifest";
-import { engineProjectRoot, sourceManifestPath, statedProjectRoot, storeMdPath, storeMdRepositoryNote } from "../lib/session-paths";
+import { buildSummaryPath, engineProjectRoot, sourceManifestPath, statedProjectRoot, storeMdPath, storeMdRepositoryNote } from "../lib/session-paths";
 import { specialFolderEntrypoints, specialFolderSettings } from "../lib/special-folder-entries";
 import { manifestByBrowser } from "../lib/manifest-by-browser";
 import { formatBytes } from "../lib/format-bytes";
@@ -24,10 +24,21 @@ import { jsonReadFailure } from "../lib/manifest-path";
 
 const COMMAND = "extension_analyze";
 
+function builtWithEngine(projectPath: string, browser: string): string | null {
+  try {
+    const ran: unknown = JSON.parse(fs.readFileSync(buildSummaryPath(projectPath, engineBrowserName(browser)), "utf8"))?.toolchain?.extension_js;
+
+    return typeof ran === "string" && ran ? ran : null;
+  } catch {
+    return null;
+  }
+}
+
 /* @invariant `browser` NAMES ONE FOLDER UNDER dist: it is joined into the
  * path that is walked, so the schema holds it to letters and dashes and the
  * handler to the browsers a build can target, before the disk is touched
  * (1058). The schema names no list because tools/list has a size budget. */
+
 export const schema = {
   name: "extension_analyze",
   description:
@@ -281,7 +292,7 @@ export async function handler(args: {
 
   const specialRoots = [engineProjectRoot(args.projectPath), args.projectPath];
 
-  for (const entry of specialFolderEntrypoints(specialRoots, distPath, specialFolderSettings(specialRoots, engineBrowserName(browser)))) addEntry(entry.role, entry.path);
+  for (const entry of specialFolderEntrypoints(specialRoots, distPath, specialFolderSettings(specialRoots, engineBrowserName(browser)), builtWithEngine(args.projectPath, browser))) addEntry(entry.role, entry.path);
 
   const PROMO_RE =
     /(screenshot|promo|marquee|tile|banner|preview)[-_.]?\d*\.(png|jpe?g|webp|gif)$/i;

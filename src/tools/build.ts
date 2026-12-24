@@ -1279,7 +1279,7 @@ export async function handler(args: {
     const preflightWarnings = preflight ? withListingAfterBuild(preflight, (await import("./manifest-validate")).storeListingLines(args.projectPath, [browser])) : [];
     const manifestEntrypoints = builtEntrypoints(distDir);
     const specialRoots = [engineProjectRoot(args.projectPath), args.projectPath];
-    const specialEntrypoints = specialFolderEntrypoints(specialRoots, distDir, specialFolderSettings(specialRoots, engineBrowserName(browser)));
+    const specialEntrypoints = specialFolderEntrypoints(specialRoots, distDir, specialFolderSettings(specialRoots, engineBrowserName(browser)), engineSummary?.toolchain?.extension_js ?? null);
     const entrypoints = [...manifestEntrypoints, ...specialEntrypoints];
     const specialFolderNote = specialFolderMissingNote(specialEntrypoints, distDir);
     const review = reviewDistReport(distDir, browser, sourceManifestPath(args.projectPath));

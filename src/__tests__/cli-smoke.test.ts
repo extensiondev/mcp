@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
 import { runExtensionCli } from "../lib/exec";
 import { handler as build } from "../tools/build";
@@ -31,6 +31,10 @@ function missingKeys(fixture: Record<string, unknown>, real: Record<string, unkn
 }
 
 describe.skipIf(!process.env.RUN_CLI_SMOKE)("real-CLI smoke (npx pin)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("builds a fixture project through the pinned extension CLI", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mcp-cli-smoke-"));
 
@@ -65,6 +69,12 @@ describe.skipIf(!process.env.RUN_CLI_SMOKE)("real-CLI smoke (npx pin)", () => {
 
   it("reads the pinned engine's own build answer and matches the fixtures to it", async () => {
     const dir = fixtureProject("cli-smoke-json");
+    const guarded = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) =>
+      String(input) === "https://registry.npmjs.org/extension"
+        ? Promise.resolve(new Response(JSON.stringify({ "dist-tags": { latest: "999.0.0" } }), { status: 200 }))
+        : guarded(input, init),
+    );
 
     try {
       const result = JSON.parse(await build({ projectPath: dir, browser: "chrome" } as never));

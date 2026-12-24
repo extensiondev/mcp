@@ -10,7 +10,9 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+import { pinnedCliVersion } from "./exec";
 import { resolveProjectManifest } from "./project-manifest-resolver";
+import { versionBehind } from "./version-check";
 
 export interface SpecialFolderEntry {
   role: string;
@@ -242,6 +244,38 @@ const REFERENCE_SKIP_DIRS = new Set(["node_modules", "dist", "build", "out", ".o
 const REFERENCE_MAX_FILES = 4000;
 const REFERENCE_MAX_BYTES = 12_582_912;
 const COMPILED_TO_JS_EXTENSIONS = new Set([".ts", ".tsx", ".jsx", ".mts", ".cts", ".mjs", ".cjs"]);
+const BROWSER_GLOBAL = /\b(?:window|document|chrome|browser|navigator)\s*[.[]/;
+export const NAMED_SCRIPTS_RULE_FROM = "4.6.0";
+
+function usesBrowserGlobals(file: string): boolean {
+  try {
+    return BROWSER_GLOBAL.test(fs.readFileSync(file, "utf8"));
+  } catch {
+    return true;
+  }
+}
+
+function referenceSpellings(relative: string): string[] {
+  const extension = path.extname(relative).toLowerCase();
+
+  return COMPILED_TO_JS_EXTENSIONS.has(extension) ? [relative, `${relative.slice(0, -extension.length)}.js`] : [relative];
+}
+
+function unnamedBesideTooling(root: string, found: Array<{ file: string }>, tooling: Array<{ file: string }>, engineVersion: string): Set<string> {
+  const dropped = new Set<string>();
+  if (!tooling.length || versionBehind(engineVersion, NAMED_SCRIPTS_RULE_FROM)) return dropped;
+
+  const corpus = referenceCorpus(root);
+  if (corpus === "") return dropped;
+
+  for (const { file } of found) {
+    const relative = path.relative(root, file).split(path.sep).join("/");
+
+    if (!referenceSpellings(relative).some((spelling) => corpus.includes(spelling)) && !usesBrowserGlobals(file)) dropped.add(file);
+  }
+
+  return dropped;
+}
 
 function insideDir(dir: string, file: string): boolean {
   const relative = path.relative(dir, file);
@@ -381,7 +415,10 @@ function packageToolingScripts(root: string, scripts: Array<{ file: string; key:
  * drops from pages/ and scripts/ a file under the public folder, a file
  * exclude names, a .dev. file in a production build, a script that imports
  * Node-only modules, and a script a package.json script runs that nothing in
- * the extension names (finalizeSpecialFoldersData, ledger 740). A .dev. file
+ * the extension names (finalizeSpecialFoldersData, ledger 740). From
+ * Extension.js 4.6.0, once scripts/ holds a Node-only script, a script there
+ * that nothing in the extension names and that touches no browser global is
+ * dropped too; the engine that built decides which rule applies. A .dev. file
  * stays listed when the dist holds it, since that dist came from a dev run.
  */
 function manifestClaims(root: string): Set<string> {
@@ -410,7 +447,8 @@ function manifestClaims(root: string): Set<string> {
   return claims;
 }
 
-export function specialFolderEntrypoints(projectRoots: string[], distDir: string, settings: SpecialFolderSettings = {}): SpecialFolderEntry[] {
+export function specialFolderEntrypoints(projectRoots: string[], distDir: string, settings: SpecialFolderSettings = {}, engineVersion: string | null = null): SpecialFolderEntry[] {
+  const engine = engineVersion ?? pinnedCliVersion();
   const roots = [...new Set(projectRoots.map((root) => path.resolve(root)))];
   const excluded = new Set(roots.flatMap((root) => (settings.exclude ?? []).map((entry) => path.resolve(root, entry))));
   const seen = new Set<string>();
@@ -429,7 +467,10 @@ export function specialFolderEntrypoints(projectRoots: string[], distDir: string
 
         return { file, emitted, key: emitted.slice(0, -folder.emits.length) };
       });
-      const scripts = folder.name === "scripts" ? found.filter((entry) => !isNodeToolingScript(entry.file)) : found;
+      const nodeOnly = folder.name === "scripts" ? found.filter((entry) => isNodeToolingScript(entry.file)) : [];
+      const named = found.filter((entry) => !nodeOnly.includes(entry));
+      const unnamed = folder.name === "scripts" ? unnamedBesideTooling(root, named, nodeOnly, engine) : new Set<string>();
+      const scripts = named.filter((entry) => !unnamed.has(entry.file));
       const tooling = folder.name === "scripts" ? packageToolingScripts(root, scripts) : new Set<string>();
 
       for (const { file, emitted } of scripts) {
