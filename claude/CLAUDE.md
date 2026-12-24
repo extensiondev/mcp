@@ -11,7 +11,7 @@ You are working on a browser extension project built with the [extension.dev](ht
 
 ## Template catalog
 
-The extension.dev platform ships 50+ templates in the [templates](https://github.com/extension-js/templates) repo. The canonical registry is `templates-meta.json` published as a GitHub release asset and committed to the repo.
+The extension.dev catalog ships 16 framework templates from the [templates](https://github.com/extension-js/templates) repo. The canonical registry is `templates-meta.json` published as a GitHub release asset and committed to the repo.
 
 **How templates work:**
 
@@ -21,21 +21,22 @@ The extension.dev platform ships 50+ templates in the [templates](https://github
 
 **Key templates by surface:**
 
-| Surface        | Vanilla      | React            | Vue           | Svelte           | AI               |
-| -------------- | ------------ | ---------------- | ------------- | ---------------- | ---------------- |
-| Content script | `content`    | `content-react`  | `content-vue` | `content-svelte` | n/a              |
-| Sidebar        | `sidebar`    | `sidebar-shadcn` | n/a           | n/a              | `ai-claude`, `ai-chatgpt` |
-| Action popup   | `action`     | n/a              | n/a           | n/a              | n/a              |
-| New tab        | `newtab`     | `newtab-react`   | `newtab-vue`  | `newtab-svelte`  | n/a              |
-| DevTools       | `devtools`   | `devtools-react` | `devtools-vue`| `devtools-svelte`| n/a              |
-| Full framework | `javascript` | `react`          | `vue`         | `svelte`         | n/a              |
+| Surface        | Template |
+| -------------- | -------- |
+| Content script | `content`, `content-main-world` (runs in the page's own world) |
+| Sidebar        | `sidebar-shadcn` (React), `sidebar-monorepo-turborepo` |
+| Action popup   | `action`, `action-locales` |
+| New tab        | `newtab` |
+| DevTools       | `devtools` |
+| On-device AI   | `transformers-js` |
+| Full framework | `javascript`, `typescript`, `react`, `preact`, `vue`, `svelte`, `init` |
 
 **When recommending a template:**
 
 1. Match the user's desired surface (sidebar, content script, popup, etc.)
 2. Match their framework preference
 3. Prefer `featured: true` templates for common use cases
-4. For AI-powered extensions, start from `ai-claude` or `ai-chatgpt`
+4. For an extension that runs a model in the browser, start from `transformers-js`
 
 **To browse all available templates:**
 

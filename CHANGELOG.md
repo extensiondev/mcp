@@ -4,6 +4,7 @@
 
 ### Changes
 
+- The bundled template catalog is the 16 framework templates extension.dev keeps (javascript, typescript, react, preact, vue, svelte, init, action, action-locales, content, content-main-world, newtab, devtools, sidebar-shadcn, sidebar-monorepo-turborepo, transformers-js), pinned at extension-js/templates 54a2429, where `transformers-js` runs on wasm when the browser has no WebGPU adapter. `extension_templates_read` lists and ranks only these, beside the purpose templates.
 - A pending approval's status says when an account that cannot decide it had the approval page open (`value.page.blockedAt`, `blockedAs`, `blockedCount`) and which role to sign in as, instead of saying the click never reached the platform. Declined and revoked answers name the approver role the platform states, not always "a workspace owner". Ledger 2173.
 - The engine is Extension.js 4.6.0. From 4.6.0, once `scripts/` holds a Node-only script, a script there that nothing in the extension names and that touches no browser global is not built, and the build and analyze entry lists follow the engine that built.
 - `extension_start` and `extension_dev` on a manifest subfolder or a built folder run the `extension` installed nearest above it, found up the `node_modules` folders the way Node finds a package, instead of this server's pinned engine, and name it in `value.engine` as `{ source, version, path }`. A built folder loads as it is with `outputPath`. Ledger 2164.

@@ -311,8 +311,10 @@ describe("template similarity counts every surface the manifest declares", () =>
     const result = JSON.parse(await manifestValidate.handler({ projectPath: dir, browsers: ["chrome"], include: ["similarTemplates"] }));
     const slugs: string[] = result.value.similarTemplates.map((t: { slug: string }) => t.slug);
 
+    const devtoolsTemplates = snapshot.templates.filter((t) => t.slug.startsWith("devtools")).length;
+
     expect(slugs[0]).toMatch(/^devtools/);
-    expect(slugs.filter((s) => s.startsWith("devtools")).length).toBeGreaterThanOrEqual(3);
+    expect(slugs.filter((s) => s.startsWith("devtools")).length).toBeGreaterThanOrEqual(Math.min(3, devtoolsTemplates));
     expect(slugs.filter((s) => s.startsWith("ai-"))).toEqual([]);
   });
 

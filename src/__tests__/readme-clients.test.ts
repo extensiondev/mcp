@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { LOGO_HEADER, renderReadmeSetup, spliceReadmeSetup, vscodeInstallLink } from "../clients/readme";
 
+import purposeSnapshot from "../lib/purpose-templates-meta.snapshot.json";
 import snapshot from "../lib/templates-meta.snapshot.json";
 
 const readmePath = path.resolve(
@@ -114,10 +115,10 @@ describe("the README tables state what the repository's own data says", () => {
       counted[framework] = (counted[framework] ?? 0) + 1;
     }
 
-    const stated = Object.fromEntries([...readme.matchAll(/\| \*\*(\w+)\*\* \((\d+) templates\) \|/g)].map((match) => [match[1].toLowerCase(), Number(match[2])]));
+    const stated = Object.fromEntries([...readme.matchAll(/\| \*\*(\w+)\*\* \((\d+) templates?\) \|/g)].map((match) => [match[1].toLowerCase(), Number(match[2])]));
 
     expect(stated).toEqual(counted);
-    expect(Number(/from (\d+)\+ \[templates\]/.exec(readme)?.[1])).toBeLessThanOrEqual(snapshot.templates.length);
+    expect(Number(/from (\d+)\+ \[templates\]/.exec(readme)?.[1])).toBeLessThanOrEqual(snapshot.templates.length + purposeSnapshot.templates.length);
   });
 });
 
