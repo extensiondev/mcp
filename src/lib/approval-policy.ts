@@ -71,7 +71,7 @@ export const APPROVAL_POLICY = {
   "extension_builds.configure-channel": "plain",
   "extension_project.visibility": "plain",
   "extension_settings.project": "plain",
-  "extension_settings.environment": "plain",
+  "extension_settings.environment": "approval",
   "extension_shares.create": "plain",
   extension_submit: "approval",
   "extension_submit.version": "approval",

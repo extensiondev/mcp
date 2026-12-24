@@ -13,7 +13,7 @@ const RULED_TABLE: Array<[keyof typeof APPROVAL_POLICY, "plain" | "approval" | "
   ["extension_builds.configure-channel", "plain"],
   ["extension_project.visibility", "plain"],
   ["extension_settings.project", "plain"],
-  ["extension_settings.environment", "plain"],
+  ["extension_settings.environment", "approval"],
   ["extension_shares.create", "plain"],
   ["extension_submit", "approval"],
   ["extension_submit.version", "approval"],
@@ -146,7 +146,7 @@ describe("the approval policy table holds Cezar's ruling of 2026-10-23 (ledger 1
     expect(approvalVerdict("extension_settings.project")).toBe("plain");
     expect(approvalVerdict("extension_settings.project", { audience: "private" })).toBe("plain");
     expect(approvalVerdict("extension_settings.project", { audience: "public" })).toBe("approval");
-    expect(approvalVerdict("extension_settings.environment")).toBe("plain");
+    expect(approvalVerdict("extension_settings.environment")).toBe("approval");
     expect(approvalVerdict("extension_settings.environment-secret")).toBe("console");
   });
 

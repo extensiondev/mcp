@@ -75,6 +75,15 @@ describe("410: an approval names the call that spends it with its tool and the r
     expect(out.error.message).toContain(DESCRIPTION);
   });
 
+  it("names an owner or admin when the platform says an admin may approve, as a build variable save does", async () => {
+    const gate = await evaluateApproval(
+      input({ action: "extension_settings.environment", scope: { section: "environment", settingsDigest: "d".repeat(64) }, fetchImpl: answering(201, { approvalId: APPROVAL_ID, approvalUrl: `${API}/device/approve/${APPROVAL_ID}`, description: DESCRIPTION, approverRole: "admin" }) }),
+    );
+    const out = JSON.parse((gate as { envelope: string }).envelope);
+
+    expect(out.hint).toContain("reads whether a workspace owner or admin has approved it");
+  });
+
   it("names the tool whose handler ran when the caller gave no arguments to render", async () => {
     const gate = await evaluateApproval(input({ command: "extension_builds", action: "extension_settings.build", scope: { settingsDigest: "a".repeat(64) } }));
     const out = JSON.parse((gate as { envelope: string }).envelope);

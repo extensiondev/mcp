@@ -61,7 +61,7 @@ export function nextCallSentence(input: Pick<ApprovalGateInput, "command" | "nex
     : `${input.command} with the same arguments and approvalId ${approvalId}`;
 }
 
-const APPROVERS: Record<string, string> = { owner: "a workspace owner", member: "a workspace member" };
+const APPROVERS: Record<string, string> = { owner: "a workspace owner", admin: "a workspace owner or admin", member: "a workspace member" };
 
 /* @invariant THE SENTENCE NAMES THE ROLE THE PLATFORM SAYS THE ACT NEEDS. A
  * share revoke, a share create and a source replace are approved by any
