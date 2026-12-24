@@ -4,7 +4,7 @@
 
 ### Changes
 
-- The engine is Extension.js 4.5.2.
+- The engine is Extension.js 4.6.0. From 4.6.0, once `scripts/` holds a Node-only script, a script there that nothing in the extension names and that touches no browser global is not built, and the build and analyze entry lists follow the engine that built.
 - `extension_start` and `extension_dev` on a manifest subfolder or a built folder run the `extension` installed nearest above it, found up the `node_modules` folders the way Node finds a package, instead of this server's pinned engine, and name it in `value.engine` as `{ source, version, path }`. A built folder loads as it is with `outputPath`. Ledger 2164.
 - `extension_project_create` no longer has a `create-needs-github` answer. extension.dev lets a signed-in person with no GitHub login create a project that needs no repository, so the platform no longer sends that refusal.
 - `extension_eval` with `context: "background"` on an extension whose manifest declares no background answers `no-surface` at once and names the contexts it has, instead of trying to wake a service worker. Ledger 2158.
