@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 12.6.1
 
 ### Changes
 
@@ -18,10 +18,6 @@
 - `extension_release_read` with `include: ["audience"]` names a channel's per-browser pins (`byBrowser`) in its next step, such as Firefox on build #35 and every other browser on #41.
 - `extension_project_create` resumed with `deviceCode` and a project but no source answers `SourceNotKept` and asks for the same source as the first call, instead of the first-call "Name the source" refusal. Ledger 2149.
 - `extension_eval` in a Firefox MV3 background or extension page answers `debugger-unresponsive` within a second when the Firefox debugger it must go through does not answer, naming its port, instead of a bare `cli-timeout` after the whole timeout. A run that still times out names what it waited on: the control bridge's answer from `actions.ndjson` and the debugger port. Ledger 2157.
-
-## 12.6.0
-
-### Changes
 
 - `extension_open` with `foreground: true` brings a `newtab`, `history` or `bookmarks` surface, and any surface opened as a tab, to the front, or warns that it could not. Ledger 2141.
 - `extension_build` names optional access to every site (`OPTIONAL_BROAD_HOST_ACCESS`) and a used `tabs` permission (`TABS_PERMISSION`) in `value.reviewRisks`. Ledger 2119.
