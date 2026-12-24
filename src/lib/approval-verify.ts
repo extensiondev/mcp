@@ -15,7 +15,7 @@ import {
   pendingApproval,
 } from "./approval-outcome";
 import { loginRefusedOnApproval } from "./approval-login";
-import { pageTraceSentence, readPageTrace } from "./approval-page-trace";
+import { approverOf, pageTraceSentence, readPageTrace } from "./approval-page-trace";
 import { mintedProjectMatches } from "./approval-record";
 import { linesSentence, presentableActions, readLines } from "./approval-lines";
 import { readTokenClaims } from "./credential-source";
@@ -184,7 +184,7 @@ export function revokedBlock(input: Pick<ApprovalGateInput, "command" | "action"
     APPROVAL_REVOKED_STATUS,
     "E_APPROVAL_REJECTED",
     "ApprovalRevoked",
-    `Approval ${approvalId} was revoked${revokedBy ? ` by ${revokedBy}` : " by a workspace owner"}${revokedAt ? ` at ${revokedAt}` : ""}, so nothing was executed and it can never be used.`,
+    `Approval ${approvalId} was revoked${revokedBy ? ` by ${revokedBy}` : approverOf(data.approverRole) ? ` by ${approverOf(data.approverRole)}` : ""}${revokedAt ? ` at ${revokedAt}` : ""}, so nothing was executed and it can never be used.`,
     { action: input.action, approvalId, ...(revokedBy ? { revokedBy } : {}), ...(revokedAt ? { revokedAt } : {}) },
     `Ask the person whether they still want this before requesting a fresh approval by calling this tool with no approvalId.`,
   );
@@ -387,7 +387,7 @@ export async function verifyApproval(params: {
       APPROVAL_DECLINED_STATUS,
       "E_APPROVAL_REJECTED",
       "ApprovalDeclined",
-      `Approval ${approvalId} was declined by a workspace owner, so nothing was executed.`,
+      `Approval ${approvalId} was declined${approverOf(data.approverRole) ? ` by ${approverOf(data.approverRole)}` : ""}, so nothing was executed.`,
       { action: input.action, approvalId },
       `Ask the person whether they still want it before requesting a fresh approval by calling this tool with no approvalId.`,
     );
@@ -439,7 +439,7 @@ export async function verifyApproval(params: {
       envelope: pendingApproval({
         command: input.command,
         approvalId,
-        message: `Approval ${approvalId} has not been granted yet: ${describedBy(input, minted, data)}${pageTraceSentence(trace)}`,
+        message: `Approval ${approvalId} has not been granted yet: ${describedBy(input, minted, data)}${pageTraceSentence(trace, data.approverRole)}`,
         undone: "Nothing was executed.",
         api: input.api,
         approvalUrl: (typeof data.approvalUrl === "string" ? data.approvalUrl.trim() : "") || minted?.approvalUrl || undefined,

@@ -24,7 +24,7 @@ export type { ApprovalGateInput, ApprovalScope } from "./lib/approval-gate";
 export { VERSION_ACTION, lineId, linesSentence, readLines, retryStores, storesInState, versionScopeFor } from "./lib/approval-lines";
 export type { ApprovalLineRow } from "./lib/approval-lines";
 export { APPROVAL_REQUIRED_STATUS, approvalRoundTrip, approvalUrlFor } from "./lib/approval-outcome";
-export { pageTraceSentence, readPageTrace } from "./lib/approval-page-trace";
+export { approverOf, pageTraceSentence, readPageTrace } from "./lib/approval-page-trace";
 export { APPROVAL_POLICY, approvalVerdict, leavesDryRun, publicSubmissionModeConsequence, verdictOfAction } from "./lib/approval-policy";
 export type { ApprovalVerdict, PolicyWrite } from "./lib/approval-policy";
 export type { ApprovalState, HeldBatch, MintedApproval, PendingCreate, RememberApprovalArgs, StandingApprovalArgs } from "./lib/approval-state";

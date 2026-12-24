@@ -4,6 +4,7 @@
 
 ### Changes
 
+- A pending approval's status says when an account that cannot decide it had the approval page open (`value.page.blockedAt`, `blockedAs`, `blockedCount`) and which role to sign in as, instead of saying the click never reached the platform. Declined and revoked answers name the approver role the platform states, not always "a workspace owner". Ledger 2173.
 - The engine is Extension.js 4.6.0. From 4.6.0, once `scripts/` holds a Node-only script, a script there that nothing in the extension names and that touches no browser global is not built, and the build and analyze entry lists follow the engine that built.
 - `extension_start` and `extension_dev` on a manifest subfolder or a built folder run the `extension` installed nearest above it, found up the `node_modules` folders the way Node finds a package, instead of this server's pinned engine, and name it in `value.engine` as `{ source, version, path }`. A built folder loads as it is with `outputPath`. Ledger 2164.
 - `extension_project_create` no longer has a `create-needs-github` answer. extension.dev lets a signed-in person with no GitHub login create a project that needs no repository, so the platform no longer sends that refusal.

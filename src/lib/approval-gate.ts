@@ -13,6 +13,7 @@ import { APPROVAL_GATE_ENV, approvalGateEnabled } from "./approval-gate-env";
 import { readLines } from "./approval-lines";
 import { loginRefusedBeforeApproval } from "./approval-login";
 import { approvalUrlFor } from "./approval-outcome";
+import { approverOf } from "./approval-page-trace";
 import { verdictOfAction } from "./approval-policy";
 import { actCall, directRunWhenApproved } from "./approvals-request";
 import { askingOnly } from "./ask-only";
@@ -61,8 +62,6 @@ export function nextCallSentence(input: Pick<ApprovalGateInput, "command" | "nex
     : `${input.command} with the same arguments and approvalId ${approvalId}`;
 }
 
-const APPROVERS: Record<string, string> = { owner: "a workspace owner", admin: "a workspace owner or admin", member: "a workspace member" };
-
 /* @invariant THE SENTENCE NAMES THE ROLE THE PLATFORM SAYS THE ACT NEEDS. A
  * share revoke, a share create and a source replace are approved by any
  * member, and the sentence said "a workspace owner" for all of them. The
@@ -72,7 +71,7 @@ const APPROVERS: Record<string, string> = { owner: "a workspace owner", admin: "
  */
 export function approvalLandedSentence(input: Pick<ApprovalGateInput, "nextCall">, approvalId: string, approverRole?: unknown): string {
   const waits = input.nextCall?.waits ? `, and that ${input.nextCall.tool} call with waitSeconds waits for the approval before it runs` : "";
-  const approver = typeof approverRole === "string" ? APPROVERS[approverRole] : undefined;
+  const approver = approverOf(approverRole);
 
   return `extension_approvals_read {action: "status", approvalId: "${approvalId}"} reads whether ${approver ? `${approver} has approved it` : "it has been approved"}${waits}.`;
 }
