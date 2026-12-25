@@ -100,7 +100,7 @@ export function firstBuildSentence(
 }
 
 function runOnPage(buildUrl: string): string {
-  return `Once it succeeds, extension_preview_web makes a See it link that opens it in a practice browser on extension.dev, with nothing to install; a member approves it once. A signed-in member of this workspace can also run it with no approval: open ${buildUrl}, press "Run in your browser", then "Try it live" on the page that opens.`;
+  return `Once it succeeds, a signed-in member of this workspace opens ${buildUrl}, presses "Run in your browser", then "Try it live" on the page that opens: it runs the build in a practice browser on extension.dev, with no approval and nothing to install. To show it to someone outside the workspace, extension_preview_web makes a See it link; a member approves it once.`;
 }
 
 export function reseedBuildSentence(
