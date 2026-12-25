@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { PURPOSE_PINNED_COMMIT } from "../lib/purpose-templates";
 import { PINNED_COMMIT } from "../lib/template-artifact-source";
@@ -144,6 +144,12 @@ describe("the corpus pin floor is non-degenerate, and every copy of it agrees wi
 });
 
 describe("the corpus pin agrees across every declaration", () => {
+  let swept = new Map<string, string[]>();
+
+  beforeAll(() => {
+    if (monorepoRoot) swept = sweepDeclarations(monorepoRoot);
+  }, 60_000);
+
   it("compares enough sites that a partial checkout cannot hollow it out", () => {
     if (!monorepoRoot) {
       expect(DECLARED_SOURCES.length).toBeGreaterThan(1);
@@ -173,9 +179,8 @@ describe("the corpus pin agrees across every declaration", () => {
   it("discovers no pin site that nobody declared", (ctx) => {
     if (!monorepoRoot) return ctx.skip(NO_SUPERPROJECT);
 
-    const swept = [...sweepDeclarations(monorepoRoot).keys()].sort();
     expect(
-      swept,
+      [...swept.keys()].sort(),
       "A file under the scanned roots carries a 40-character commit sha and is not a declared pin site. Advancing the corpus has to move every one of these together, so declare it here or stop hardcoding the sha there.",
     ).toEqual([...DECLARED_SOURCES, ...DECLARED_PURPOSE_SOURCES].sort());
   });
@@ -183,7 +188,6 @@ describe("the corpus pin agrees across every declaration", () => {
   it("reads exactly one sha, and the same one, from every source", (ctx) => {
     if (!monorepoRoot) return ctx.skip(NO_SUPERPROJECT);
 
-    const swept = sweepDeclarations(monorepoRoot);
     expect(swept.size).toBe(DECLARED_SOURCES.length + DECLARED_PURPOSE_SOURCES.length);
 
     for (const [relative, shas] of swept) {
