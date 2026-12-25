@@ -643,6 +643,31 @@ describe("extension_project_create", () => {
     expect(JSON.parse(await handler({ project: "acme/ghost-app", template: "javascript", shareLink: true, newWorkspace: true })).error.code).toBe("E_BAD_REQUEST");
   });
 
+  it("2184: plans a first project whose icons are drawn as renders, and nothing else under the render folder", () => {
+    const manifest = { manifest_version: 3, name: "Tab Counter", version: "1.0.0", icons: { 16: "icons/icon-16.png", 48: "icons/icon-48.png" }, browser_specific_settings: { gecko: { id: "tab-counter@example.dev" } } };
+    const svg = (png: string) => `.extension-dev/render/${png}.svg`;
+    const row = (png: string, side: number) => ({ path: png, svg: svg(png), width: side, height: side });
+    const recipe = (rows: unknown) => ({ path: ".extension-dev/render.json", data: Buffer.from(JSON.stringify(rows)) });
+    const tree = (extra: Array<{ path: string; data: Buffer }>) => sourcePlanOf([
+      { path: "manifest.json", data: Buffer.from(JSON.stringify(manifest)) },
+      { path: "background.js", data: Buffer.from("chrome.tabs.query({}, () => {});") },
+      ...extra,
+    ]);
+    const drawn = [{ path: svg("icons/icon-16.png"), data: Buffer.from("<svg/>") }, { path: svg("icons/icon-48.png"), data: Buffer.from("<svg/>") }];
+    const rows = [row("icons/icon-16.png", 16), row("icons/icon-48.png", 48)];
+
+    expect(tree([...drawn, recipe({ png: rows })])!.paths).toContain(".extension-dev/render.json");
+    expect(tree([...drawn, recipe({ png: rows }), { path: ".extension-dev/run.js", data: Buffer.from("x") }])).toBeNull();
+    expect(tree([...drawn, recipe({ png: rows, run: "x" })])).toBeNull();
+    expect(tree([...drawn, recipe({ png: [rows[0]] })])).toBeNull();
+    expect(tree([drawn[0]!, recipe({ png: rows })])).toBeNull();
+    expect(tree([...drawn, recipe({ png: [{ ...rows[0], svg: svg("icons/other.png") }, rows[1]] })])).toBeNull();
+    expect(tree([...drawn, recipe({ png: [{ ...rows[0], width: 9000 }, rows[1]] })])).toBeNull();
+    expect(tree([...drawn, recipe({ png: [{ ...rows[0], extra: 1 }, rows[1]] })])).toBeNull();
+    expect(tree([...drawn, { path: "icons/icon-16.png", data: Buffer.from("png") }, recipe({ png: rows })])).toBeNull();
+    expect(tree(drawn)).toBeNull();
+  });
+
   it("1993: carries every host a manifest declares into the plan, never cut to fit a page", () => {
     const hosts = [...Array.from({ length: 50 }, (_, i) => `*://a${String(i).padStart(2, "0")}.example.com/*`), "https://*/*"];
     const plan = sourcePlanOf([{ path: "manifest.json", data: Buffer.from(JSON.stringify({ manifest_version: 3, name: "Solar", version: "1.0.0", host_permissions: hosts })) }]);

@@ -253,7 +253,73 @@ const PLAN_FILE = /\.(?:html|css|js|mjs|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|ot
  * JSX and framework components are refused, so nothing in the archive can
  * run as build or engine code and rewrite what the page printed.
  */
+const RENDER_RECIPE_PATH = ".extension-dev/render.json";
+
+const RENDER_SVG_ROOT = ".extension-dev/render/";
+
+const RENDER_LIMITS = { files: 16, side: 8192, pixels: 16_777_216, svgBytes: 1_048_576 };
+
+function renderedPng(path: string): string | null {
+  if (!path.startsWith(RENDER_SVG_ROOT) || !path.endsWith(".png.svg")) return null;
+
+  const png = path.slice(RENDER_SVG_ROOT.length, -".svg".length);
+
+  return allowedPlanFile(png) ? png : null;
+}
+
+/* @invariant A PLAN TAKES A RENDERED ICON AS ITS RECIPE AND ITS SVG, AND
+ * NOTHING ELSE UNDER A DOT-FOLDER (ledger 2184, General's ruling of
+ * 2026-12-25 for the hosted owner's allowlist). A model gives a PNG it
+ * cannot draw as render {from: "svg"}, which the create stores as
+ * .extension-dev/render/<png>.svg and one recipe at .extension-dev/render.json,
+ * so a first project with drawn icons fell out of the connect window. The
+ * recipe must be exactly {png: [{path, svg, width, height}]}, every row a
+ * plan-allowed .png path the tree does not also carry, its svg at that
+ * path's own render address and present, whole sides within the renderer's
+ * caps, at most sixteen rows, and every SVG under the render folder named by
+ * exactly one row; anything else under .extension-dev, or a recipe that
+ * does not read that way, means no plan.
+ */
+function rendersPlanable(files: ReadonlyArray<{ path: string; data: Buffer }>): boolean {
+  const svgs = files.filter((file) => file.path.startsWith(RENDER_SVG_ROOT));
+  const recipe = files.find((file) => file.path === RENDER_RECIPE_PATH);
+
+  if (!recipe) return svgs.length === 0;
+  if (files.some((file) => file.path.startsWith(".extension-dev/") && file.path !== RENDER_RECIPE_PATH && !renderedPng(file.path))) return false;
+
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(recipe.data.toString("utf8"));
+  } catch {
+    return false;
+  }
+
+  const rows = parsed && typeof parsed === "object" && !Array.isArray(parsed) && Object.keys(parsed).length === 1 ? (parsed as { png?: unknown }).png : null;
+
+  if (!Array.isArray(rows) || rows.length < 1 || rows.length > RENDER_LIMITS.files) return false;
+
+  const paths = new Set(files.map((file) => file.path));
+  const named = new Set<string>();
+
+  for (const row of rows as Array<Record<string, unknown>>) {
+    if (!row || typeof row !== "object" || Object.keys(row).sort().join(",") !== "height,path,svg,width") return false;
+
+    const { path, svg, width, height } = row as { path: unknown; svg: unknown; width: unknown; height: unknown };
+
+    if (typeof path !== "string" || typeof svg !== "string" || !Number.isInteger(width) || !Number.isInteger(height)) return false;
+    if (svg !== `${RENDER_SVG_ROOT}${path}.svg` || renderedPng(svg) !== path || paths.has(path) || !paths.has(svg) || named.has(svg)) return false;
+    if ((width as number) < 1 || (height as number) < 1 || (width as number) > RENDER_LIMITS.side || (height as number) > RENDER_LIMITS.side || (width as number) * (height as number) > RENDER_LIMITS.pixels) return false;
+
+    named.add(svg);
+  }
+
+  return svgs.length === named.size && svgs.every((file) => named.has(file.path) && file.data.length <= RENDER_LIMITS.svgBytes);
+}
+
 function allowedPlanFile(path: string): boolean {
+  if (path === RENDER_RECIPE_PATH || (path.startsWith(RENDER_SVG_ROOT) && renderedPng(path))) return true;
+
   const segments = path.split("/");
   const name = segments[segments.length - 1]!;
 
@@ -367,7 +433,7 @@ export function sourcePlanOf(files: ReadonlyArray<{ path: string; data: Buffer }
   const readText = (path: string) => sorted.find((file) => file.path === path)?.data.toString("utf8") ?? null;
   const manifestDir = manifestFile ? manifestFile.path.slice(0, manifestFile.path.lastIndexOf("/") + 1) : "";
   const named = resolvedPlanName(manifest, readText, manifestDir);
-  const grants = planableFiles(sorted.map((file) => file.path), manifest, manifestText) && named ? planGrants(manifest) : null;
+  const grants = planableFiles(sorted.map((file) => file.path), manifest, manifestText) && rendersPlanable(sorted) && named ? planGrants(manifest) : null;
 
   if (!grants || !named) return null;
 
