@@ -80,7 +80,7 @@ function storeSentence(store: ListingStore, rows: LocaleRow[]): string {
   }
 
   if (store === "edge") {
-    return `For edge, the ${languages} listing${one ? " was" : "s were"} not sent: the Edge Add-ons API takes no listing text. In Partner Center, open Store listings, add the language and paste its name, short description and description from ${sources}.`;
+    return `For edge, the ${languages} listing${one ? " was" : "s were"} not sent: the Edge Add-ons API takes no listing text. extension_submit {action: "first-submission", store: "edge"} opens the guided window, which adds each language on Store listings and fills its name, short description and description from ${sources}.`;
   }
 
   return `For safari, the ${languages} listing${one ? " was" : "s were"} not sent: the App Store push writes the default language only. Add the localization in App Store Connect and paste it from ${sources}.`;

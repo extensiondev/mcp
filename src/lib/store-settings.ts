@@ -255,7 +255,7 @@ function readStoreSettingsRow(store: StoreSettingsStore, raw: Row): StoreSetting
     const itemId = address?.itemId.toLowerCase() ?? "";
 
     if (!address || !publisherId || !CHROME_ITEM_ID.test(itemId)) {
-      return { problem: `storeSettings.storeUrl for chrome must be the item's address from the Chrome Web Store developer dashboard (${CHROME_DASHBOARD_FORM}), which names the publisher id and the item id together; got "${text(raw.storeUrl)}".` };
+      return { problem: `storeSettings.storeUrl for chrome must be the item's address (${CHROME_DASHBOARD_FORM}), which names the publisher id and the item id together; got "${text(raw.storeUrl)}". ${savedBy("chrome", "the item")}` };
     }
 
     if (patch.storeId && patch.storeId !== itemId) {
@@ -448,6 +448,10 @@ function readChromePublisherId(value: unknown): string {
   return isChromePublisherId(fromAddress) ? fromAddress : "";
 }
 
+function savedBy(store: string, what: string): string {
+  return `extension_submit {action: "first-submission", store: "${store}"} saves ${what} on the project by itself.`;
+}
+
 function readStoreId(store: StoreSettingsStore, raw: Row): { key: string; storeId: string } | { problem: string } | null {
   const key = Object.keys(ID_KEYS).find((name) => name in raw && ID_KEYS[name] === store);
   if (!key) return null;
@@ -459,24 +463,24 @@ function readStoreId(store: StoreSettingsStore, raw: Row): { key: string; storeI
 
     return CHROME_ITEM_ID.test(bare)
       ? { key, storeId: bare }
-      : { problem: `chromeItemId must be the item's 32-letter id, or the item's address from the Chrome Web Store developer dashboard (chrome.google.com/webstore/devconsole/<publisher>/<item>); got "${value}".` };
+      : { problem: `chromeItemId must be the item's 32-letter id, or the item's address (chrome.google.com/webstore/devconsole/<publisher>/<item>); got "${value}". ${savedBy("chrome", "the item")}` };
   }
 
   if (store === "edge") {
     return EDGE_PRODUCT_ID.test(value)
       ? { key, storeId: value.toLowerCase() }
-      : { problem: `edgeProductId must be the Product ID GUID from Partner Center (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx); got "${value}".` };
+      : { problem: `edgeProductId must be the Product ID GUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx); got "${value}". ${savedBy("edge", "the Product ID")}` };
   }
 
   if (store === "safari") {
     return APP_STORE_ID.test(value)
       ? { key, storeId: value }
-      : { problem: `appStoreId must be the App Store id of the app record: the 6 to 15 digit Apple ID shown under App Information in App Store Connect; got "${value}".` };
+      : { problem: `appStoreId must be the App Store id of the app record, its 6 to 15 digit Apple ID; got "${value}". ${savedBy("safari", "the Apple ID")}` };
   }
 
   return value.length <= 255 && AMO_GUID.test(value)
     ? { key, storeId: value }
-    : { problem: `firefoxAddonGuid "${value}" is not a Firefox add-on GUID. Enter the GUID from your manifest or your add-on's page in the AMO Developer Hub, in the form name@example.com or {xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}. ${AMO_GUID_RULING}` };
+    : { problem: `firefoxAddonGuid "${value}" is not a Firefox add-on GUID. Enter the GUID from your manifest's browser_specific_settings.gecko.id, in the form name@example.com or {xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx}. ${AMO_GUID_RULING}` };
 }
 
 /* @invariant THE CLIENT HASHES THE BYTES THE SERVER HASHES. The approval is

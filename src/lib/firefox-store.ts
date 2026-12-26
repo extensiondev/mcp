@@ -61,6 +61,10 @@ export function firefoxKeyPairState(json: Row): FirefoxKeyPairState {
   return connection.healthy === true ? null : "unverified";
 }
 
+function keyPairCause(cause: string | undefined): string {
+  return cause === "issuer-unknown" ? "Mozilla no longer knows the issuer on file, so the key was revoked or regenerated" : "the issuer and secret do not match";
+}
+
 function keyPairFix(cause: string | undefined): string {
   return cause === "issuer-unknown"
     ? `Mozilla no longer knows the issuer on file, so the key was revoked or regenerated at ${AMO_API_KEY_PAGE}; take the current pair from there (or generate one)`
@@ -73,7 +77,7 @@ export function firefoxKeyPairFailedSentences(reason: string, connectUrl: string
 
 export function firefoxWorkspaceKeyPairSentences(state: "failed" | "unverified", reason: string, accountsUrl: string, cause?: string): string {
   return state === "failed"
-    ? `${failedCheckSentence(reason, "firefox", "workspace")} That pair is the workspace's Firefox Add-ons account, which every project without its own key uses; ${keyPairFix(cause).replace(/^The /, "the ")} and connect it again on the workspace's Store accounts page at ${accountsUrl}, replacing the pair on file, then say preflight again.`
+    ? `${failedCheckSentence(reason, "firefox", "workspace")} That pair is the workspace's Firefox Add-ons account, which every project without its own key uses; ${keyPairCause(cause)}. Call extension_submit {action: "connect", store: "firefox", replace: true}: its guided window makes a new pair on Firefox Add-ons and the console checks it against Mozilla before it replaces the one on file, so no key is copied by hand; the workspace's Store accounts page at ${accountsUrl} shows the result. Then say preflight again.`
     : `The workspace's Firefox Add-ons account has not been checked against Mozilla yet; connect it again on the workspace's Store accounts page at ${accountsUrl}, where the console checks the pair against Mozilla before it saves it, then say preflight again.`;
 }
 
@@ -90,7 +94,7 @@ export function firefoxConnectUrl(ref: ProjectRef | null, api?: string): string 
 }
 
 export function firefoxConnectSentences(connectUrl: string): string {
-  return `Firefox Add-ons is not connected to this project yet. Mozilla issues the two values once at ${AMO_API_KEY_PAGE}: the JWT issuer and the JWT secret, as the console form labels them. Paste them, with the add-on id or its AMO Developer Hub address, into the Firefox store settings at ${connectUrl}; store publishing is turned on there or with extension_submit action:"configure-store" store:"firefox" storeSettings:{enabled:true} (one owner approval); then say preflight again. I upload to the unlisted channel unless the project saved a release channel, and sign it for self distribution.`;
+  return `Firefox Add-ons is not connected to this project yet. Call extension_submit {action: "connect", store: "firefox"}: its guided window opens the Firefox Add-ons API credentials page, where the extension.dev panel creates the key pair and sends it to the console, which checks it with Mozilla, so no key is copied by hand; the person only logs in to Firefox Add-ons. The add-on id is the GUID in the manifest; a project with none on file sets it with extension_submit action:"configure-store" store:"firefox" storeSettings:{firefoxAddonGuid:"<guid>"}. Store publishing is turned on in the Firefox store settings at ${connectUrl} or with extension_submit action:"configure-store" store:"firefox" storeSettings:{enabled:true} (one owner approval); then say preflight again. I upload to the unlisted channel unless the project saved a release channel, and sign it for self distribution.`;
 }
 
 const SOURCE_ARCHIVE_CHECK = "store.firefox_source_archive";

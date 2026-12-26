@@ -70,6 +70,7 @@ describe("extension_submit says per action which calls only read (ledger 360)", 
     expect(submitAsks({ action: "listing-visibility", hidden: true })).toBe(true);
     expect(submitAsks({ action: "listing-visibility" })).toBe(false);
     expect(ONE_STORE_ACTS["listing-visibility"]).toMatchObject({ store: "firefox", does: "hides or shows a Firefox add-on's public listing" });
+    expect(ONE_STORE_ACTS["listing-visibility"]?.elsewhere?.chrome).toBe('A Chrome item\'s visibility is the `- Visibility:` line in STORE.md\'s Chrome section, which extension_submit {action: "first-submission", store: "chrome"} sets on the first listing.');
     expect(Object.keys((read.inputSchema as { properties: object }).properties)).not.toContain("hidden");
     expect(JSON.stringify(read.inputSchema)).not.toContain("listing-visibility");
   });

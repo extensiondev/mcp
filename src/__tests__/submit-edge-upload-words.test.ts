@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { actionFingerprint } from "../lib/approval-gate";
 import { writeCredentials } from "../lib/credentials";
-import { doneStep, PUBLISH_SENTENCE, submitFailedStep, submitStep, uploadStopsAtDraft } from "../lib/store-connection";
+import { connectSentences, doneStep, PUBLISH_SENTENCE, submitFailedStep, submitStep, uploadStopsAtDraft } from "../lib/store-connection";
 import { WORLD_API, usePlatformWorld, type World } from "./fixtures/platform-world";
 
 const SUBMIT = /^POST \/api\/cli\/stores\/submit$/;
@@ -125,6 +125,17 @@ describe("the Edge package operation reaches the record with its source and mess
     expect(uploadStopsAtDraft("chrome", "draft")).toBe(true);
     expect(doneStep(["chrome"], "", [], { chrome: "draft" }).kind).toBe("publish");
     expect(uploadStopsAtDraft("chrome", "public")).toBe(false);
+  });
+
+  it("says a Chrome item's visibility is the STORE.md line the guided first listing sets, never a dashboard step", () => {
+    const line = "the `- Visibility:` line in STORE.md's Chrome section";
+    const chrome = submitStep(["chrome"], { chrome: "draft" });
+
+    expect(chrome.say).toContain(line);
+    expect(connectSentences("https://console.example/stores?connect=chrome")).toContain(line);
+    expect(submitStep(["edge"], { edge: "draft" }).say).not.toContain("Visibility");
+
+    for (const say of [chrome.say, connectSentences("https://console.example/stores?connect=chrome")]) expect(say).not.toMatch(/dashboard/);
   });
 });
 

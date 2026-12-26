@@ -154,6 +154,13 @@ describe("STORE.md fills the store listing", () => {
     expect(performance.now() - started).toBeLessThan(2_000);
   });
 
+  it("routes the Privacy & Data Use answers of a CHROMEWEBSTORE.md to the guided first submission, never to the dashboard", () => {
+    const [why] = parseChromeWebStoreMd("## Privacy & Data Use\n\n**Does the extension collect user data?** No\n").notMapped;
+
+    expect(why).toContain('extension_submit {action: "first-submission", store: "chrome"} opens the guided window');
+    expect(why).not.toContain("dashboard's Privacy tab");
+  });
+
   it("897: reads an email address by the same rule as before", () => {
     for (const [value, shaped] of [["a@b.co", true], ["first.last@mail.example.org", true], ["a@.b.c", true], ["a@b", false], ["a@b.", false], ["a@.b", false], ["@b.co", false], ["a@b@c.co", false], ["a b@c.co", false], ["", false]] as const) {
       expect(emailShaped(value), value).toBe(shaped);
@@ -667,6 +674,8 @@ describe("a STORE.md listing in more than one language", () => {
     }
 
     expect(chrome.localized?.sentence).toContain('extension_submit {action: "first-submission", store: "chrome"} opens the guided window, which picks each language on Store listing and fills its description');
+    expect(edge.localized?.sentence).toContain('extension_submit {action: "first-submission", store: "edge"} opens the guided window, which adds each language on Store listings');
+    expect(edge.localized?.sentence).not.toContain("In Partner Center");
   });
 
   it("names a translated line over its limit instead of sending it", () => {

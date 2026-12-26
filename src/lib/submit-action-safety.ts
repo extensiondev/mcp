@@ -38,7 +38,7 @@ export const ONE_STORE_ACTS: Readonly<Record<string, { store: "chrome" | "safari
   "listing-visibility": {
     store: "firefox",
     does: "hides or shows a Firefox add-on's public listing",
-    elsewhere: { chrome: "A Chrome item's visibility is set on the item in the Chrome Web Store dashboard." },
+    elsewhere: { chrome: "A Chrome item's visibility is the `- Visibility:` line in STORE.md's Chrome section, which extension_submit {action: \"first-submission\", store: \"chrome\"} sets on the first listing." },
   },
 });
 

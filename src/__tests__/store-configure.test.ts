@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { actionFingerprint } from "../lib/approval-gate";
-import { firefoxSourceArchiveLine, firefoxSourcesOutcome } from "../lib/firefox-store";
+import { firefoxConnectSentences, firefoxSourceArchiveLine, firefoxSourcesOutcome, firefoxWorkspaceKeyPairSentences } from "../lib/firefox-store";
 import { approvalVerdict } from "../lib/approval-policy";
 import { STORE_SETTINGS_ACTION, modeToPatch, readStoreSettingsChange, requestedLines, storeSettingsDigest } from "../lib/store-settings";
 import { submitCheckRefused } from "../lib/submit-action-safety";
@@ -123,7 +123,7 @@ describe("extension_submit configure-store changes a store's settings as a plain
     const chrome = readStoreSettingsChange("chrome", { storeUrl: "https://chromewebstore.google.com/detail/abc" });
     const firefox = readStoreSettingsChange("firefox", { storeUrl: "https://addons.mozilla.org/addon/widget" });
 
-    expect("problem" in chrome && chrome.problem).toMatch(/storeUrl for chrome must be the item's address from the Chrome Web Store developer dashboard/);
+    expect("problem" in chrome && chrome.problem).toMatch(/storeUrl for chrome must be the item's address \(https:\/\/chrome\.google\.com\/webstore\/devconsole/);
     expect("problem" in firefox && firefox.problem).toMatch(/"storeUrl", which is a raw platform field/);
   });
 
@@ -151,6 +151,39 @@ describe("extension_submit configure-store changes a store's settings as a plain
 
     expect(readStoreSettingsChange("chrome", { publisherId: `https://chrome.google.com/u/0/webstore/devconsole/${PUBLISHER}` })).toMatchObject({ patch: { publisherId: PUBLISHER } });
     expect(readStoreSettingsChange("chrome", { publisherId: PUBLISHER, chromeItemId: ITEM })).toMatchObject({ patch: { storeId: ITEM, publisherId: PUBLISHER } });
+  });
+
+  it("names the guided first submission that saves a listing id, never the store's own dashboard", () => {
+    const problemOf = (store: "chrome" | "edge" | "safari" | "firefox", settings: Record<string, unknown>): string => {
+      const read = readStoreSettingsChange(store, settings);
+
+      return "problem" in read ? read.problem : "";
+    };
+
+    const refusals = {
+      chrome: problemOf("chrome", { chromeItemId: "short" }),
+      edge: problemOf("edge", { edgeProductId: "not-a-guid" }),
+      safari: problemOf("safari", { appStoreId: "12" }),
+    };
+
+    for (const [store, problem] of Object.entries(refusals)) {
+      expect(problem, store).toContain(`extension_submit {action: "first-submission", store: "${store}"} saves`);
+      expect(problem, store).not.toMatch(/developer dashboard|from Partner Center|in App Store Connect/);
+    }
+
+    expect(problemOf("chrome", { storeUrl: "https://chromewebstore.google.com/detail/abc" })).toContain('extension_submit {action: "first-submission", store: "chrome"} saves the item');
+    expect(problemOf("firefox", { firefoxAddonGuid: "widget-slug" })).toContain("browser_specific_settings.gecko.id");
+    expect(problemOf("firefox", { firefoxAddonGuid: "widget-slug" })).not.toContain("AMO Developer Hub");
+  });
+
+  it("sends a Firefox connect and a failed workspace key pair to the guided connect, never to copying keys from Mozilla's page", () => {
+    const connect = firefoxConnectSentences("https://console.example/acme/widget/project-settings/stores?connect=firefox");
+    const workspace = firefoxWorkspaceKeyPairSentences("failed", "Mozilla refused the pair.", "https://console.example/acme/settings/store-accounts", "issuer-unknown");
+
+    expect(connect).toContain('Call extension_submit {action: "connect", store: "firefox"}: its guided window');
+    expect(workspace).toContain('Call extension_submit {action: "connect", store: "firefox", replace: true}: its guided window');
+
+    for (const say of [connect, workspace]) expect(say).not.toMatch(/addons\.mozilla\.org|Paste them|take the current pair/);
   });
 
   it("918: keeps the enabled refusal, since the check tool's schema types storeSettings as a bare object and a mode that may leave a dry run goes to the lane", () => {

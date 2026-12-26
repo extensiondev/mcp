@@ -26,6 +26,13 @@ describe("the draft refusal hints name the store of the call", () => {
 describe("extension_submit publish for Safari with the TestFlight build named", () => {
   const platform = useProjectRoutes("extdev-safari-publish-build-number-");
 
+  it("routes a release mode change to the STORE.md Release line and sync-listing, never to App Store Connect", () => {
+    const hint = String(shipRefusalHint("SAFARI_RELEASE_NOT_MANUAL", undefined, "safari"));
+
+    expect(hint).toContain('The release mode is the `- Release:` line under `## Safari` in STORE.md; extension_submit {action: "sync-listing", browsers: ["safari"]} carries it');
+    expect(hint).not.toContain("is changed in App Store Connect");
+  });
+
   it("names the withdrawal that clears a version Apple holds in review", () => {
     expect(shipRefusalHint("SAFARI_VERSION_IN_REVIEW", undefined, "safari")).toContain('extension_approvals_request {act: "extension_submit", args: {action: "cancel", store: "safari", submissionId: value.heldSubmissionId}}');
   });

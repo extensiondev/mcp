@@ -82,7 +82,7 @@ const NOT_MAPPED_BOLD: Array<{ key: RegExp; why: string }> = [
 
 const NOT_MAPPED_SECTIONS: Array<{ heading: RegExp; why: string }> = [
   { heading: GRAPHICS_SECTION, why: "Graphics & Assets: STORE.md carries no image; extension_screenshot and sync-listing take the screenshots, the build the icon" },
-  { heading: PRIVACY_SECTION, why: "the Privacy & Data Use answers are yours to give on the dashboard's Privacy tab; this server never copies a data-use answer" },
+  { heading: PRIVACY_SECTION, why: "the Privacy & Data Use answers are yours: extension_submit {action: \"first-submission\", store: \"chrome\"} opens the guided window, whose panel fills Privacy from the listing and leaves each data-use certification for you to tick there; this server never copies a data-use answer" },
   { heading: /^version history/, why: "Version History is the build's own record on extension.dev" },
   { heading: /^review notes/, why: "Review Notes are your own record; the Chrome Web Store takes no reviewer note" },
 ];

@@ -12,7 +12,7 @@ import { approvalSubjectPhrase, subjectOf } from "./approval-subject";
 import { consoleBase, consoleProjectUrl } from "./console-urls";
 import { composedDashboardUrl } from "./dashboard-url-meter";
 import { envelope, isEnvelope, reframed } from "./envelope";
-import { handUploadSentence, platformVersionNote, sourceFirstSentence } from "./hand-upload";
+import { platformVersionNote, sourceFirstSentence } from "./hand-upload";
 import { itemPackageUrl, packageAddressMode, packageFileOf, packagePathOf, type PackageScope } from "./package-address";
 import { isRow, text } from "./row";
 import { dropTrailing } from "./linear-text";
@@ -77,6 +77,8 @@ export interface NextStep {
 }
 
 const DRAFT_STORES = new Set(["chrome", "edge"]);
+
+export const CHROME_VISIBILITY_LINE = "The item's visibility is the `- Visibility:` line in STORE.md's Chrome section; the guided first listing sets it on Distribution, and a first draft is never public.";
 
 const OPEN_SHEET_STATES: ReadonlySet<string> = new Set(["first-submission-to-do", "first-submission-waiting"]);
 
@@ -181,7 +183,7 @@ function laneSubmitStep(stores: string[], modes: ModeIds): NextStep {
   return nextStep(
     "submit",
     drafts
-      ? `Every check for ${storeNames(stores)} is green. I upload it as a store draft after one owner approval; a draft is not published and nothing goes to review until you publish. Whether the item is public or unlisted is set once in the store's own dashboard (a new Chrome item defaults to public), not by this upload.`
+      ? `Every check for ${storeNames(stores)} is green. I upload it as a store draft after one owner approval; a draft is not published and nothing goes to review until you publish.${stores.includes("chrome") ? ` This upload leaves the Chrome item's visibility as it is. ${CHROME_VISIBILITY_LINE}` : ""}`
       : broad.length > 0
         ? `Every check for ${storeNames(stores)} is green. ${broad.map((store) => broadModeSentence(store, String(modes[store]))).join(" ")} I submit it after one owner approval.`
         : `Every check for ${storeNames(stores)} is green. I submit it after one owner approval.`,
@@ -382,10 +384,10 @@ export function withApproveStep(out: string, reviewSentence: boolean | string): 
 
 export function linkItemSentences(urls: ItemLinkUrls): string {
   const parsed = packageFileOf(urls.packageUrl);
-  const upload = { browser: parsed?.browser || "chrome", sha: parsed?.sha ?? "", address: parsed ? urls.packageUrl : "", head: urls.head, headRoute: urls.headRoute };
+  const upload = { browser: parsed?.browser || "chrome", sha: parsed?.sha ?? "", head: urls.head, headRoute: urls.headRoute };
   const first = sourceFirstSentence(upload);
 
-  return `${first ? `${first} Then one step is yours, once` : "One step is yours, once"}: create the item in the Chrome Web Store dashboard at ${urls.newItemUrl}. ${handUploadSentence(upload)} ${platformVersionNote()} Then fill its Store listing and Privacy tabs there (your synced listing text is on the extension.dev store settings page to copy) and paste the item's dashboard address at ${urls.linkItemUrl}. After that I upload every build as a draft that is not published, and nothing goes to review until you publish; set the item's visibility (public or unlisted) once in that dashboard, since no store API sets it.`;
+  return `${first ? `${first} Then one step is left, once` : "One step is left, once"}: the Chrome Web Store item. Call extension_submit {action: "first-submission", store: "chrome"}: its guided window creates the item, attaches the platform's verified package, fills Store listing, Privacy and Distribution from the listing on extension.dev and saves the item on the project; the person only signs in and presses the panel's button. The project's stores page in the console at ${urls.linkItemUrl} shows the same first submission. ${platformVersionNote()} After that I upload every build as a draft that is not published, and nothing goes to review until you publish. ${CHROME_VISIBILITY_LINE}`;
 }
 
 export function itemLinkUrls(rows: unknown[], settingsUrl: string, scope?: PackageScope): ItemLinkUrls {
@@ -401,7 +403,7 @@ export function itemLinkUrls(rows: unknown[], settingsUrl: string, scope?: Packa
 }
 
 export function connectSentences(connectUrl: string): string {
-  return `Connect your Chrome Web Store account once at ${connectUrl}; Google asks for one click. Then I upload it as a draft that is not published, and nothing goes to review until you publish; the item's visibility (public or unlisted) is set once in the Chrome Web Store dashboard, since no store API sets it.`;
+  return `Connect your Chrome Web Store account once at ${connectUrl}; Google asks for one click. Then I upload it as a draft that is not published, and nothing goes to review until you publish. ${CHROME_VISIBILITY_LINE}`;
 }
 
 const ENABLED_CHECK = "store.enabled";
