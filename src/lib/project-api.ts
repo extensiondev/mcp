@@ -495,7 +495,7 @@ export function projectApiReadFailure(
     name: string;
     value?: Record<string, unknown>;
     notFound?: string;
-    context?: { workspace?: string; project?: string };
+    context?: { workspace?: string; project?: string; storePage?: string };
   },
 ): string {
   if (read.held) {

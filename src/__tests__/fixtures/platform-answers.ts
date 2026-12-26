@@ -347,7 +347,29 @@ export function liveSharesFullAnswer(reason: "count" | "bytes"): Body {
   };
 }
 
+export function connectSessionAnswer(overrides: Body = {}, session: Body = {}): Body {
+  return {
+    ok: true,
+    session: {
+      id: "cs_9f2c1d8e0b7a4c55",
+      store: "edge",
+      projectId: "prj_1",
+      status: "pending",
+      userCode: "WXYZ-KMNP",
+      actor: "usr_owner",
+      expiresAt: "2026-12-26T21:00:00.000Z",
+      intervalSeconds: 5,
+      values: ["credentials"],
+      done: [],
+      askedThrough: { verified: false },
+      ...session,
+    },
+    ...overrides,
+  };
+}
+
 export const PLATFORM_WRITERS = {
+  connectSessionAnswer: "www src/app/api/projects/[projectId]/stores/[store]/connect-session/connect-session-route.handlers.ts, console slice 1: the 201 a POST answers with the session view; consoleUrl is present only for a connected app, so a CLI token reads none",
   liveSharesFullAnswer: "www src/app/api/artifacts/route.ts handlePost, the 507 a share answers when checkArtifactQuota refuses the owner's count or bytes",
   shareAnswer: "www src/app/api/artifacts/route.ts handlePost since 9c2dbe83f5, the 201 a dist share answers; liveShares counts the new share and is left out when the owner's usage could not be read",
   workspaceFullAtApprovalAnswer: "www src/app/api/cli/device/token/route.ts with workspaceFullRefusal of src/app/api/clone/core/project-cap.ts since 3dc41f216, the 403 a poll reads after the device page refused a full workspace",

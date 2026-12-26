@@ -39,9 +39,14 @@ const STORE_TOOLS = new Set([
   "extension_submit",
   "extension_submit_check",
   "extension_submission_read",
+  "extension_submit_read",
   "extension_approvals_request",
   "extension_publish",
   "extension_release_promote",
+  "extension_release_read",
+  "extension_release_status",
+  "extension_workspace",
+  "extension_workspace_read",
   "extension_workspace_configure",
 ]);
 

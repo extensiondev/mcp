@@ -20,11 +20,12 @@ export interface TokenRefusal {
  * way forward for an agent: another login, a login for another workspace or
  * project, a member who still belongs, or the console for a change a token
  * may never make. A code this table does not know falls through to the plain
- * status mapping below.
+ * status mapping below. A connected app refused on a store connect is given
+ * the project's store settings page in the console, where the key is typed.
  */
 export function tokenRefusal(
   platformCode: string,
-  context: { workspace?: string; project?: string } = {},
+  context: { workspace?: string; project?: string; storePage?: string } = {},
 ): TokenRefusal | null {
   const workspace = context.workspace || "<workspace>";
   const project = context.project || `${workspace}/<project>`;
@@ -57,7 +58,9 @@ export function tokenRefusal(
         status: "refused",
         code: "E_AUTH_DENIED",
         name: "ConnectedAppScope",
-        hint: "This connection reads only the projects picked for it. Members, invites, access tokens, the team, the activity log, store accounts, usage and the plan are read in the console, or with your own login in the local server (npx -y @extension.dev/mcp@latest).",
+        hint: context.storePage
+          ? `A store is connected in the extension.dev console, not through this connection: give the person ${context.storePage}, the project's store settings, where they connect the store and type its key, then read the connection again once they say it is done. Never ask for a key or take one pasted in the chat: a key is typed only in the extension.dev console.`
+          : "This connection reads only the projects picked for it. Members, invites, access tokens, the team, the activity log, store accounts, usage and the plan are read in the console, or with your own login in the local server (npx -y @extension.dev/mcp@latest).",
       };
     case "FORBIDDEN":
       return {
