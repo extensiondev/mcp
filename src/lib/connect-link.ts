@@ -22,6 +22,10 @@ export const CONNECT_LINK_STORES = new Set(["chrome", "edge", "firefox", "safari
 
 export const CONNECT_SESSION_NOT_FOUND = "CONNECT_SESSION_NOT_FOUND";
 
+export const REFUSAL_MAX = 200;
+
+export const ACCOUNT_MAX = 120;
+
 export const KEY_IN_CONSOLE_ONLY = "A key is typed only in the extension.dev console, never in this chat.";
 
 export interface ConnectLink {
@@ -31,6 +35,12 @@ export interface ConnectLink {
   status: "pending" | "connected";
   connectedAs?: string;
   lastRefusal?: string;
+}
+
+function oneLine(value: string, max: number): string {
+  const line = value.replace(/\s+/g, " ").trim();
+
+  return line.length > max ? `${line.slice(0, max - 3).trimEnd()}...` : line;
 }
 
 function projectRef(project: string): { workspace: string; project: string } | null {
@@ -60,9 +70,11 @@ export function storePageUrl(project: string, api?: string): string {
  * read into four facts only: the console address the platform built for it
  * (kept only on the console's own origin), the short code, when it expires
  * and whether the store is pending or connected (with who it connected as,
- * and the store's last refusal words). Without a platform address the link
- * is the project's store settings page in the console; no session id or
- * code is ever put into an address here, and nothing redirects.
+ * and the store's last refusal words, each cut to one line of fixed length
+ * because a store wrote them and a model reads them). Without a platform
+ * address the link is the project's store settings page in the console.
+ * This server never composes a connect address and redirects nowhere; the
+ * platform's own address carries its session and code by its own design.
  */
 export function connectLinkOf(view: Row, project: string, api?: string): ConnectLink | null {
   const session = isRow(view.session) ? view.session : view;
@@ -72,8 +84,8 @@ export function connectLinkOf(view: Row, project: string, api?: string): Connect
   if (!userCode || !expiresAt || !url) return null;
 
   const status = text(session.status) === "connected" ? "connected" : "pending";
-  const connectedAs = text(session.connectedAs);
-  const refusal = isRow(session.lastRefusal) ? text(session.lastRefusal.message) : "";
+  const connectedAs = oneLine(text(session.connectedAs), ACCOUNT_MAX);
+  const refusal = isRow(session.lastRefusal) ? oneLine(text(session.lastRefusal.message), REFUSAL_MAX) : "";
 
   return { url, userCode, expiresAt, status, ...(connectedAs ? { connectedAs } : {}), ...(refusal ? { lastRefusal: refusal } : {}) };
 }
