@@ -1009,6 +1009,43 @@ describe("the forwarder", () => {
     }
   });
 
+  it("carries the console link of the lane's connect session on every pending connect, from the platform or the store settings page, guided window or not", async () => {
+    const restore = setApprovalOpener(() => true);
+    const storePage = "https://console.extension.dev/acme/web/project-settings/stores";
+    const session = { connectSession: "cs_1", userCode: "WXYZ-KMNP", expiresAt: "2026-12-26T21:00:00.000Z", connectUrl: "https://console.extension.dev/acme/web/submissions/edge/connect?session=cs_1", lastRefusal: { message: "Partner Center refused the key.", at: "2026-12-26T20:40:00.000Z" } };
+    const pending = (store: string, value: Record<string, unknown> = {}) =>
+      JSON.parse(envelopeOf({ ok: true, command: "extension_submit", status: "connect-pending", value: { store, project: "acme/web", opened: false, ...session, ...value } }));
+    const link = { url: storePage, userCode: "WXYZ-KMNP", expiresAt: "2026-12-26T21:00:00.000Z", status: "pending", lastRefusal: "Partner Center refused the key." };
+    const handed: any[] = [];
+
+    const guide = async (answer: string) => {
+      handed.push(JSON.parse(answer));
+
+      return envelopeOf({ ok: true, command: "extension_submit", status: "workspace-connect-guided", value: { workspace: "acme" }, hint: "The window opened." });
+    };
+
+    const local = vi.fn(async () => "local");
+
+    try {
+      stubLane([pending("chrome"), pending("chrome", { consoleUrl: "https://elsewhere.example/connect" }), pending("chrome", { consoleUrl: "https://console.extension.dev/connect/abc" }), pending("edge")]);
+
+      const plain = JSON.parse(await forwardCall("extension_submit", { action: "connect", store: "chrome", project: "acme/web" }, local, FORWARDING));
+      const foreign = JSON.parse(await forwardCall("extension_submit", { action: "connect", store: "chrome", project: "acme/web" }, local, FORWARDING));
+      const platform = JSON.parse(await forwardCall("extension_submit", { action: "connect", store: "chrome", project: "acme/web" }, local, FORWARDING));
+      const guided = JSON.parse(await forwardCall("extension_submit", { action: "connect", store: "edge", project: "acme/web" }, local, { ...FORWARDING, platform: "darwin", guideStoreConnect: guide }));
+
+      expect(plain.value.connectLink).toEqual(link);
+      expect(foreign.value.connectLink).toEqual(link);
+      expect(platform.value.connectLink).toEqual({ ...link, url: "https://console.extension.dev/connect/abc" });
+      expect(handed[0]?.value.connectLink).toEqual(link);
+      expect(guided).toMatchObject({ status: "workspace-connect-guided", value: { workspace: "acme", connectLink: link } });
+      expect(guided.hint).toContain(`If the window does not show, give the person value.connectLink instead: ${storePage}, code WXYZ-KMNP.`);
+      expect(JSON.stringify([plain.value.connectLink, guided.value.connectLink])).not.toContain("cs_1");
+    } finally {
+      restore();
+    }
+  });
+
   it("732: asks the lane for the words of a page that did not open, as the session it began, when the open command does not start", async () => {
     const restore = setApprovalOpener(() => false);
     const connectUrl = "https://console.extension.dev/acme/web/submissions/firefox/connect";

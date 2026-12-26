@@ -18,6 +18,8 @@ import { readStoreSettingsChange } from "../lib/store-settings";
 import { secretArgumentRefusal, secretArgumentWarning } from "../lib/secret-arguments";
 import { logsPath } from "../lib/session-paths";
 import { normalizeArgAliases, validateToolInput } from "../lib/validate-input";
+import { tools } from "../lib/tool-registry";
+import { TOOL_POLICY } from "../lib/tool-policy";
 import { handler as logs, schema as logsSchema } from "../tools/logs";
 import { API, PROJECT_ROUTE, useProjectRoutes } from "./fixtures/project-routes";
 import { logEvent, logFile } from "./fixtures/engine-answers";
@@ -183,6 +185,16 @@ describe("a store key in a store tool's arguments is refused, rotated and sent t
     expect(answer.value.rotate).toBe(true);
     expect(answer.hint).toContain("A store key is typed only in the extension.dev console (console.extension.dev)");
     expect(JSON.stringify(answer)).not.toContain(token);
+  });
+
+  it("refuses a field named like a secret on every registered store tool: one taking a store, its listing or settings, and every name that acts as one or that one acts as", () => {
+    const guarded = (name: string) => secretArgumentRefusal(name, { apiKey: "plain-value" }) !== null;
+    const takesStore = (name: string, properties: Record<string, unknown>) => TOOL_POLICY[name]?.group === "platform" && ["store", "storeSettings", "listing"].some((key) => key in properties);
+    const seeds = new Set(tools.filter((tool) => guarded(tool.schema.name) || takesStore(tool.schema.name, (tool.schema.inputSchema as { properties?: Record<string, unknown> }).properties ?? {})).map((tool) => tool.schema.name));
+    const actsAs = (name: string) => TOOL_POLICY[name]?.actsAs?.tool ?? "";
+    const storeTools = new Set([...seeds, ...[...seeds].map(actsAs).filter(Boolean), ...tools.map((tool) => tool.schema.name).filter((name) => seeds.has(actsAs(name)))]);
+
+    expect([...storeTools].filter((name) => !guarded(name))).toEqual([]);
   });
 
   it("passes a JWT-shaped string on a tool that is not a store tool, without calling it a store key", () => {

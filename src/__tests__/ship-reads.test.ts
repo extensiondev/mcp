@@ -24,4 +24,12 @@ describe("a route closed to logins names the one that is open, or the person who
     expect(known?.status).toBe("refused");
     expect(known?.hint).toContain(next);
   });
+
+  it("gives a connected app refused on a store connect the project's store settings page, where the key is typed", () => {
+    const page = "https://console.extension.dev/acme/web/project-settings/stores";
+    const known = tokenRefusal("CONNECTED_APP_SCOPE", { workspace: "acme", project: "acme/web", storePage: page });
+
+    expect(known?.hint).toContain(`give the person ${page}, the project's store settings, where they connect the store and type its key`);
+    expect(known?.hint).toContain("Never ask for a key or take one pasted in the chat: a key is typed only in the extension.dev console.");
+  });
 });

@@ -14,6 +14,7 @@ import { APPROVALS_REQUEST_TOOL, actCall } from "./approvals-request";
 import { PACKAGE_HOLD_FACT } from "./build-inputs";
 import { localPackageHolds } from "./build-inputs-local";
 import { resolveCredential, type CredentialRef } from "./credential-source";
+import { CONNECT_LINK_STATUS, connectLinkOf } from "./connect-link";
 import { composedRefusal, relayedAnswer } from "./composed-refusal";
 import { NO_TOKEN_MESSAGE, expiredLoginsInWorkspace, loginStep, noStoredLoginHint, workspaceOfBareProject } from "./credentials";
 import { envelope, isEnvelope, reframed } from "./envelope";
@@ -202,11 +203,35 @@ async function guidedProjectConnect(command: string, args: Args, shown: Args, de
   if (!workspace || !guide) return null;
 
   const api = text(args.api) || undefined;
-  const answer = await guide(workspaceConnectAnswer(command, workspace, [store], api, project), { ...args, browsers: [store] });
+  const asked = workspaceConnectAnswer(command, workspace, [store], api, project);
+  const link = value.connectLink && typeof value.connectLink === "object" ? (value.connectLink as Args) : null;
+  const shaped = readAnswer(asked);
+  const answer = await guide(link && shaped ? JSON.stringify({ ...shaped, value: { ...(shaped.value as Args), connectLink: link } }) : asked, { ...args, browsers: [store] });
 
-  const status = laneStatus(readAnswer(answer));
+  const read = readAnswer(answer);
+  const status = laneStatus(read);
 
-  return status === GUIDED_STATUS || status === CONNECTED_STATUS ? answer : null;
+  if (status === GUIDED_STATUS && link && read && isEnvelope(read)) {
+    return reframed({ ...read, value: { ...(read.value as Args), connectLink: link }, hint: [text(read.hint), `If the window does not show, give the person value.connectLink instead: ${text(link.url)}, code ${text(link.userCode)}.`].join(" ") });
+  }
+
+  return status === GUIDED_STATUS || status === CONNECTED_STATUS || status === CONNECT_LINK_STATUS ? answer : null;
+}
+
+/* @invariant EVERY CONNECT THE HOSTED LANE OPENS CARRIES ITS CONSOLE LINK.
+ * A connect the lane answers pending carries value.connectLink: the console
+ * address the platform built for the session (or the project's store
+ * settings page in the console), its code, when it expires and its status,
+ * read from the lane's answer and never composed here, so the person can
+ * always type the key in the console whatever window opens or does not.
+ */
+function withConnectLink(command: string, args: Args, body: Args): Args {
+  const value = body.value && typeof body.value === "object" && !Array.isArray(body.value) ? (body.value as Args) : null;
+  if (command !== "extension_submit" || actionOf(args, "") !== "connect" || !value || laneStatus(body) !== "connect-pending") return body;
+
+  const link = connectLinkOf(value, text(value.project), text(args.api) || undefined);
+
+  return link ? { ...body, value: { ...value, connectLink: link } } : body;
 }
 
 const GUIDED_LISTING_STATUS = "first-listing-guided";
@@ -1209,7 +1234,7 @@ async function forwardedAnswer(asked: { command: string; tool: string; rule: For
   body = laneStampApart(withOneNotice(body));
   if (rule.settled) body = (await rule.settled(args, body)) as Args;
 
-  const relayed = windowedAnswer(command, args, (rule.answered ? rule.answered(args, body) : body) as Args);
+  const relayed = withConnectLink(command, args, windowedAnswer(command, args, (rule.answered ? rule.answered(args, body) : body) as Args));
   if (rehearsal) return laneEnvelope(command, await rehearsedAnswer(call, args, relayed, deps), deps);
 
   const guided = (await guidedProjectConnect(command, args, relayed, deps)) ?? (await guidedFirstListing(call, args, relayed, deps));
