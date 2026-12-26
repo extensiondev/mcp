@@ -1,10 +1,10 @@
 {
   "repository": "https://github.com/extensiondev/skill",
-  "commit": "7e831b73a3ad62eb67d711f9575d063dd5607b53",
+  "commit": "73dea3b09ae42dacfa1e90477d98a7a8eea23ebf",
   "skills": {
     "browser-extension": {
       "version": "2.0.2",
-      "bytes": 186243,
+      "bytes": 185753,
       "files": {
         "SKILL.md": {
           "sha256": "76ba5088bf6d1a0a275429ad6fdff0704a69d1756406c5002502c37316b2af3c",
@@ -19,8 +19,8 @@
           "size": 14762
         },
         "references/debugging.md": {
-          "sha256": "c8a38e37ef1bf09a238fe7609a5ea770ac0153f51cd735bf1a0643303345e290",
-          "size": 20446
+          "sha256": "21417881fcf1c6df266db5174f7caa006041245be5a8c73bff771fafe0f9c05d",
+          "size": 18347
         },
         "references/migrating-from-frameworks.md": {
           "sha256": "2a9119d7e834f91a3988904b249bf79eaf806ea9ced0ab8047dbb43647f22f5b",
@@ -35,12 +35,12 @@
           "size": 9496
         },
         "references/publishing.md": {
-          "sha256": "231b65e21b92083304914407c3efa2346c5eb29a3bf49253e78376ca8fd73168",
-          "size": 32999
+          "sha256": "11b8cf8f81f48633263fdb120722a70aca9b3d49a4ff269cf8092199ab7a1be7",
+          "size": 33854
         },
         "references/store-md.md": {
-          "sha256": "48da3db35a0d6b24844f66948738f9c0f175964ee49ccbd60c1e6962226668c0",
-          "size": 35773
+          "sha256": "ecfe87e9d0cdcc57e79d220d49c27324c40b8e709522d0f0a6153ff6b228ed27",
+          "size": 36527
         },
         "references/surface-content.md": {
           "sha256": "16bccdb915479ccc35344293548d68381141f01b69d0d7f3db85752cd71f6d77",
