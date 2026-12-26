@@ -216,17 +216,17 @@ describe("extension_templates_read list emission", () => {
     }
   });
 
-  it("a query no template matches says so, and a theme ask says none is listed yet, names the coming one-call create and today's theme editor", async () => {
+  it("a query no template matches says so, and a theme ask on a catalog read without the theme template points to the theme editor", async () => {
     const kept = ROWS.splice(0);
 
     try {
       const theme = JSON.parse(await searchTemplates({ query: "browser theme colors" }));
 
       expect(theme.value.count).toBe(0);
-      expect(theme.hint).toMatch(/^No theme template is in the catalog yet: /);
-      expect(theme.hint).toContain('extension_create {template: "theme"} will make one in one call');
+      expect(theme.hint).toMatch(/^No theme template is in this catalog read: /);
+      expect(theme.hint).toContain('extension_create {template: "theme"} makes one once the catalog lists it');
       expect(theme.hint).toContain("chromium:theme and firefox:theme");
-      expect(theme.hint).toContain("Until it is listed, the theme editor at https://themes.extension.dev makes one");
+      expect(theme.hint).toContain("Until then, the theme editor at https://themes.extension.dev makes one");
       expect(theme.hint).toContain('No template matches "browser theme colors".');
 
       const other = JSON.parse(await searchTemplates({ query: "weather radar" }));
@@ -234,6 +234,22 @@ describe("extension_templates_read list emission", () => {
       expect(other.hint).toBe('No template matches "weather radar". Call extension_templates_read without query for the whole catalog.');
     } finally {
       ROWS.push(...kept);
+    }
+  });
+
+  it("a theme ask the filters leave empty says the theme template is listed and names its one-call create, never that it is coming", async () => {
+    ROWS.push({ ...ROWS[0]!, slug: "theme", uiFramework: "", surfaces: [], shelf: "purpose" } as (typeof ROWS)[number]);
+
+    try {
+      const theme = JSON.parse(await searchTemplates({ query: "dark theme", framework: "react" }));
+
+      expect(theme.value.count).toBe(0);
+      expect(theme.hint).toMatch(/^The "theme" template is in the catalog /);
+      expect(theme.hint).toContain('extension_create {template: "theme"} makes one in one call');
+      expect(theme.hint).not.toContain("coming");
+      expect(theme.hint).not.toContain("No theme template");
+    } finally {
+      ROWS.splice(1);
     }
   });
 });

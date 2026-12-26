@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { listTemplatesWithSource } from "../lib/templates-cache";
+import { listTemplates, listTemplatesWithSource } from "../lib/templates-cache";
 import { DEFAULT_TEMPLATE, templateCatalogUrl } from "../lib/template-artifact-source";
 import { ANSWER_VALUE_CHAR_LIMIT } from "../lib/answer-cap";
 import { envelope } from "../lib/envelope";
@@ -15,10 +15,13 @@ import { mcpOrigins } from "../lib/origins";
 const THEME_ASK = /\bthemes?\b/i;
 const OVERRIDE_PAGE_ASK = /\b(history|bookmarks?)\b/i;
 
-function noMatchHint(query: string): string {
-  const theme = THEME_ASK.test(query)
-    ? `No theme template is in the catalog yet: a "theme" template (a manifest.json with chromium:theme and firefox:theme keys, icons, no code) is coming, and extension_create {template: "theme"} will make one in one call. Until it is listed, the theme editor at ${mcpOrigins().themes} makes one, exports it and creates its extension.dev project; extension_theme_verify reads the colors a theme manifest paints. `
-    : "";
+async function noMatchHint(query: string): Promise<string> {
+  if (!THEME_ASK.test(query)) return `No template matches "${query}". Call extension_templates_read without query for the whole catalog.`;
+
+  const listed = (await listTemplates()).some((t) => t.slug === "theme");
+  const theme = listed
+    ? `The "theme" template is in the catalog (a manifest.json with chromium:theme and firefox:theme keys, icons, no code), but this query or filter left it out: extension_create {template: "theme"} makes one in one call, and extension_theme_verify reads the colors a theme manifest paints. `
+    : `No theme template is in this catalog read: a "theme" template (a manifest.json with chromium:theme and firefox:theme keys, icons, no code) is published, and extension_create {template: "theme"} makes one once the catalog lists it. Until then, the theme editor at ${mcpOrigins().themes} makes one, exports it and creates its extension.dev project; extension_theme_verify reads the colors a theme manifest paints. `;
 
   return `${theme}No template matches "${query}". Call extension_templates_read without query for the whole catalog.`;
 }
@@ -132,7 +135,7 @@ export async function searchTemplates(args: {
     },
     warnings: note ? [note] : [],
     ...(filtered && results.length > 0 && !cut ? { hint: filterLine(results.length, read.total, filter) } : {}),
-    ...(results.length === 0 && query ? { hint: overrideAsk?.length ? overrideHint(query, overrideAsk) : noMatchHint(query) } : {}),
+    ...(results.length === 0 && query ? { hint: overrideAsk?.length ? overrideHint(query, overrideAsk) : await noMatchHint(query) } : {}),
     ...(cut
       ? {
           truncated: true,
