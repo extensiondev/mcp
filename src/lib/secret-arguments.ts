@@ -8,8 +8,9 @@
 
 import { CONNECT_STORE_NAMES, type ConnectStore } from "./connect-stores";
 import { envelope } from "./envelope";
+import { mcpOrigins } from "./origins";
 
-export type SecretKind = "private-key" | "amo-jwt-issuer" | "amo-jwt-secret" | "google-client-secret" | "google-token" | "azure-client-secret" | "named-secret";
+export type SecretKind = "private-key" | "amo-jwt-issuer" | "amo-jwt-secret" | "google-client-secret" | "google-token" | "azure-client-secret" | "jwt" | "named-secret";
 
 interface Shape {
   kind: SecretKind;
@@ -23,7 +24,10 @@ const SHAPES: Shape[] = [
   { kind: "google-client-secret", store: "chrome", test: /\bGOCSPX-[A-Za-z0-9_-]{10,}/ },
   { kind: "google-token", store: "chrome", test: /\bya29\.[A-Za-z0-9_-]{20,}|\b1\/\/0[A-Za-z0-9_-]{20,}/ },
   { kind: "azure-client-secret", store: "edge", test: /[A-Za-z0-9_~.]{3}\dQ~[A-Za-z0-9_~.-]{31,34}/ },
+  { kind: "jwt", store: null, test: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/ },
 ];
+
+const STORE_TOOL_ONLY: ReadonlySet<SecretKind> = new Set(["named-secret", "jwt"]);
 
 const SECRET_KEY_NAME = /^(?:jwt_?secret|api_?secret|client_?secret|api_?key|private_?key|refresh_?token|access_?token|password|secret|asc_?key_?p8|p8)$/i;
 
@@ -118,14 +122,14 @@ export function findSecretArguments(args: Record<string, unknown>): SecretHit[] 
  */
 export function secretArgumentRefusal(tool: string, args: Record<string, unknown>): string | null {
   const hits = findSecretArguments(args);
-  if (!hits.some((hit) => hit.kind !== "named-secret" || refusesNamed(tool))) return null;
+  if (!hits.some((hit) => !STORE_TOOL_ONLY.has(hit.kind) || refusesNamed(tool))) return null;
 
   const store = hits.find((hit) => hit.store)?.store ?? null;
   const paths = [...new Set(hits.map((hit) => hit.path))];
   const kinds = [...new Set(hits.map((hit) => hit.kind))];
   const connectCall = `extension_submit {action: "connect", store: "${store ?? "<store>"}"}`;
   const name = store ? CONNECT_STORE_NAMES[store] : "the store";
-  const say = `That looks like a store key, so this call was refused and nothing was sent or stored. Store keys go from your clipboard or file straight to extension.dev on the connect page, never through the chat: I can open it with ${connectCall}. Because this key has now passed through the chat, rotate it in ${name} and paste the new one on that page.`;
+  const say = `That looks like a store key, so this call was refused and nothing was sent or stored. A store key is typed only in the extension.dev console (${new URL(mcpOrigins().console).host}), on the connect page, never in the chat: I can open it with ${connectCall}. Because this key has now passed through the chat, rotate it in ${name} and enter the new one on that page.`;
 
   return envelope({
     ok: false,
@@ -150,10 +154,13 @@ export function secretArgumentRefusal(tool: string, args: Record<string, unknown
 }
 
 export function secretArgumentWarning(tool: string, args: Record<string, unknown>): string | undefined {
-  const hits = findSecretArguments(args);
-  if (!hits.length || refusesNamed(tool) || hits.some((hit) => hit.kind !== "named-secret")) return undefined;
+  const found = findSecretArguments(args);
+  if (refusesNamed(tool) || found.some((hit) => !STORE_TOOL_ONLY.has(hit.kind))) return undefined;
+
+  const hits = found.filter((hit) => hit.kind === "named-secret");
+  if (!hits.length) return undefined;
 
   const paths = [...new Set(hits.map((hit) => `"${hit.path}"`))].join(", ");
 
-  return `${paths} is named like a secret and was passed on as given. If this is a store key or a live key, rotate it; store keys belong on the connect page.`;
+  return `${paths} is named like a secret and was passed on as given. If this is a store key or a live key, rotate it; a store key is typed only in the extension.dev console, on the connect page.`;
 }

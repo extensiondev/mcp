@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { writeCredentials } from "../lib/credentials";
 import { envelope } from "../lib/envelope";
 import { readStoreSettingsChange } from "../lib/store-settings";
+import { secretArgumentRefusal, secretArgumentWarning } from "../lib/secret-arguments";
 import { logsPath } from "../lib/session-paths";
 import { normalizeArgAliases, validateToolInput } from "../lib/validate-input";
 import { handler as logs, schema as logsSchema } from "../tools/logs";
@@ -168,5 +169,26 @@ describe("configure-store reads an unambiguous storeId as the store's listing id
 
     expect("problem" in bundleLike && bundleLike.problem).toMatch(/"storeId", which is a raw platform field/);
     expect("problem" in conflicting && conflicting.problem).toMatch(/"storeId", which is a raw platform field/);
+  });
+});
+
+describe("a store key in a store tool's arguments is refused, rotated and sent to console, and its text never comes back", () => {
+  const token = ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJzdG9yZS1rZXkifQ", "c2lnbmF0dXJlLWJ5dGVz"].join(".");
+
+  it("refuses a JWT-shaped string on a store tool and says the extension.dev console is the only place to type a key", () => {
+    const answer = JSON.parse(secretArgumentRefusal("extension_submit", { action: "sync-listing", listing: { description: `use ${token}` } }) ?? "null");
+
+    expect(answer.status).toBe("credentials-console-only");
+    expect(answer.value.kinds).toEqual(["jwt"]);
+    expect(answer.value.rotate).toBe(true);
+    expect(answer.hint).toContain("A store key is typed only in the extension.dev console (console.extension.dev)");
+    expect(JSON.stringify(answer)).not.toContain(token);
+  });
+
+  it("passes a JWT-shaped string on a tool that is not a store tool, without calling it a store key", () => {
+    const args = { key: "session", value: token };
+
+    expect(secretArgumentRefusal("extension_storage_write", args)).toBeNull();
+    expect(secretArgumentWarning("extension_storage_write", args)).toBeUndefined();
   });
 });
