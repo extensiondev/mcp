@@ -11,8 +11,8 @@ switches add, all on in production: release (10 tools), stateless (2), project (
 lists the seven alone. That production has all four on is the monorepo's record of it
 (`hosted-reach.json`, `"live": ["base", "stateless", "project", "browser", "release"]`, pinned to
 the code by the hosted server's unit spec); the Vercel environment itself was not read for this
-page. This page is the audit of those 43 against the Claude connector review
-(https://claude.com/docs/connectors/building/review-criteria, read 2026-11-11) and the OpenAI
+page. This page is the audit of those 43 against a connector directory's review criteria
+(read 2026-11-11) and the OpenAI
 plugin review (https://developers.openai.com/apps-sdk/app-submission-guidelines, read 2026-11-11).
 It is kept current by the hosted server's endpoint spec, which pins the title and the four hints
 of every hosted tool.
