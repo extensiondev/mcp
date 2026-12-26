@@ -14,6 +14,7 @@ import path from "node:path";
 import { findManagedBinary, findSystemBinary } from "../tools/detect-browsers";
 import { autoOpenBlock, openableUrl } from "./approval-open";
 import { credentialsPath } from "./credentials";
+import { connectLinkAnswer, givenConnectLink, openConnectLink } from "./connect-link";
 import { envelope, isEnvelope } from "./envelope";
 import { connectedAnswer, readStoreAccount, replacing, storeAccountsUrl, waitedConnectedAnswer, workspaceToken, type StoreAccountView } from "./guided-connect-account";
 import { spawnExtensionCli } from "./exec";
@@ -499,6 +500,27 @@ function plainAnswer(parsed: { command: string; value: Args; hint: string }, not
   });
 }
 
+/* @invariant NO GUIDED WINDOW MEANS A CONSOLE LINK, NEVER A KEY IN CHAT.
+ * When the guided window cannot open for a project's store connect, the
+ * answer is a connect link: the one the hosted lane already opened when it
+ * came with the call, or else a connect session this call opens on the
+ * platform for that project and store. The person opens the link in the
+ * extension.dev console and types the key there. A connect that names no
+ * project, or a session the platform did not open, keeps the workspace's
+ * Store accounts page and says why no link came.
+ */
+async function linkAnswer(facts: { command: string; workspace: string; project: string; store: string; api?: string; given: unknown; note: string }, answer: { command: string; value: Args; hint: string }): Promise<string> {
+  const { project, store, api } = facts;
+  if (!project || !store) return plainAnswer(answer, facts.note);
+
+  const given = givenConnectLink(facts.given, project, api);
+  const opened = given ? { link: given } : await openConnectLink({ command: facts.command, project, store, api });
+
+  if ("unopened" in opened) return plainAnswer(answer, `${facts.note} No connect link was opened: ${opened.unopened.replace(/\.$/, "")}.`);
+
+  return connectLinkAnswer(facts.command, { workspace: facts.workspace, project, store, api, note: facts.note }, opened.link);
+}
+
 /* @invariant A WORKSPACE STORE CONNECT OPENS THE MCP'S OWN BROWSER WITH
  * EXTENSION.DEV TOOLS LOADED (Cezar, 2026-11-24, "go A"). On the person's
  * machine the connect answer is turned into a launch: the browser the person
@@ -584,7 +606,7 @@ async function guidedAnswer(result: string, args: Args, runtime: GuidedConnectRu
 
   if (!isEnvelope(parsed) || parsed.status !== WORKSPACE_CONNECT_STATUS || !isRow(parsed.value)) return result;
 
-  const value = parsed.value;
+  const { connectLink: laneLink, ...value } = parsed.value;
   const workspace = text(value.workspace);
   const project = text(value.project);
   const base = text(value.storeAccountsUrl);
@@ -614,7 +636,7 @@ async function guidedAnswer(result: string, args: Args, runtime: GuidedConnectRu
     });
   }
 
-  if (!opened.opened) return plainAnswer(answer, opened.note);
+  if (!opened.opened) return linkAnswer({ command: parsed.command, workspace, project, store, api: text(args.api) || undefined, given: laneLink, note: opened.note }, answer);
 
   const { choice, label, extension, landing, launched, profileDir, onStorePage: onKeyPage } = opened;
 
