@@ -29,6 +29,7 @@ import { DATA_COLLECTION_CONFIRM, dataCollectionDeclared, firefoxManifestOf } fr
 import { kernelHook, registeredKernelHooks } from "./kernel-hooks";
 import { expiredLoginRefusal } from "./login-expired";
 import { resolveApiBase, safeApiBase } from "./login-flow";
+import { mcpOrigins } from "./origins";
 import { outcomeClock } from "./outcome-clock";
 import { resolveProjectIdentity } from "./project-identity";
 import { bearerFetch, unreachedBy } from "./platform-fetch";
@@ -294,16 +295,18 @@ async function rehearsedAnswer(call: LaneCall, args: Args, shown: Args, deps: Fo
   if (!value) return body;
 
   const named = Array.isArray(value[OPEN_PAGES_KEY]) ? (value[OPEN_PAGES_KEY] as unknown[]).filter(personPage) : [];
-  const kept = Object.fromEntries(Object.entries(value).filter(([key]) => key !== OPEN_PAGES_KEY));
+  const kept = Object.fromEntries(Object.entries(value).filter(([key]) => key !== OPEN_PAGES_KEY && (!first || key !== "dashboardUrl")));
   if (!first) return named.length ? { ...body, value: { ...kept, opened: false, wouldOpen: named } } : body;
 
   const status = laneStatus(body);
   const opens = !stale && FIRST_SUBMISSION_WAITING.has(status) && Number(args.waitSeconds ?? 0) <= 0;
-  const pages = opens ? [...new Set([...named, text(value.dashboardUrl), text(value.pageUrl)].filter(Boolean))] : [];
+  const candidates = opens ? [...new Set([...named, text(value.dashboardUrl), text(value.pageUrl)].filter(Boolean))] : [];
+  const pages = candidates.filter((page) => onConsole(page, text(args.api)));
+  const opening = [...pages, ...(candidates.length > pages.length ? ["the store's own page"] : [])];
   const guided = Boolean(deps.guideFirstListing ?? registeredKernelHooks().includes("guideFirstListing"));
   const held = status === FIRST_SUBMISSION_BLOCKED || Boolean(stale);
   const said = opens
-    ? `Dry run: no window or page was opened and nothing was written. Without dryRun this call opens ${pages.length ? pages.join(" and ") : "the store's page"}${guided ? " in the guided browser window" : ""}; no row blocks it.`
+    ? `Dry run: no window or page was opened and nothing was written. Without dryRun this call opens ${opening.length ? opening.join(" and ") : "the store's page"}${guided ? " in the guided browser window" : ""}; no row blocks it.`
     : held
       ? "Dry run: no window or page was opened and nothing was written. Without dryRun this call opens nothing either, until the rows this answer names are done."
       : "";
@@ -831,6 +834,14 @@ export { forgetApprovalHolders };
 
 export async function forwardedApproval(command: string, args: Args, deps: ForwarderDeps = {}): Promise<MintedApproval | null> {
   return FORWARDED_TOOLS[command] ? approvalHeldByPerson(args, deps) : null;
+}
+
+function onConsole(url: string, api: string): boolean {
+  try {
+    return new URL(url).origin === new URL(mcpOrigins(api || undefined).console).origin;
+  } catch {
+    return false;
+  }
 }
 
 function personPage(url: unknown): url is string {

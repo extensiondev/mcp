@@ -1187,9 +1187,11 @@ describe("the forwarder", () => {
       const todo = await ask({ action: "first-submission", store: "chrome" });
 
       expect(lane()[0]!.body.args.local.pageOpening).toEqual({ block: "dryRun is true, so this call opens no page and no window" });
-      expect(todo).toMatchObject({ ok: true, status: "first-submission-to-do", value: { dryRun: true, written: false, opened: false, wouldOpen: [dashboardUrl, pageUrl] } });
+      expect(todo).toMatchObject({ ok: true, status: "first-submission-to-do", value: { dryRun: true, written: false, opened: false, wouldOpen: [pageUrl] } });
       expect(todo.value).not.toHaveProperty("openPages");
-      expect(todo.hint).toBe(`Dry run: no window or page was opened and nothing was written. Without dryRun this call opens ${dashboardUrl} and ${pageUrl} in the guided browser window; no row blocks it. The lane's own hint.`);
+      expect(todo.value).not.toHaveProperty("dashboardUrl");
+      expect(JSON.stringify(todo)).not.toContain("chrome.google.com");
+      expect(todo.hint).toBe(`Dry run: no window or page was opened and nothing was written. Without dryRun this call opens ${pageUrl} and the store's own page in the guided browser window; no row blocks it. The lane's own hint.`);
 
       const blocked = await ask({ action: "first-submission", store: "chrome" });
 
