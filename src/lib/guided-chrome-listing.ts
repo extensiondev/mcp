@@ -346,7 +346,7 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
   const updating = chromeItemLive(status, value);
 
   const command = text(parsed.command) || "extension_submit";
-  const kept = Object.fromEntries(Object.entries(value).filter(([key]) => !["opened", "openedNote", "openPages", "nextStep", "sayToPerson"].includes(key)));
+  const kept = Object.fromEntries(Object.entries(value).filter(([key]) => !["opened", "openedNote", "openPages", "dashboardUrl", "nextStep", "sayToPerson"].includes(key)));
   const prior = liveRun(slug);
   const restart = Boolean(prior && !prior.progress.running) && replacing(args);
   const live = prior && !restart ? prior : null;

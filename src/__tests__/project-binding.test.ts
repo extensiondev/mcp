@@ -33,7 +33,7 @@ import { GUIDED_KEY_PAGES, LAUNCH_HANDOFF_PAGE, guideStoreConnect, guidedConnect
 import { guidedCopy } from "../lib/guided-copy-build";
 import { endGuidedWindow, launchFacts, launchWord, runningOwner, type GuidedProcess } from "../lib/guided-window-end";
 import { reloadGuidedTools, type ToolsReloadDriver } from "../lib/guided-tools-reload";
-import { APP_STORE_CONNECT_APPS, PARTNER_CENTER_OVERVIEW, guideFirstListing } from "../lib/guided-first-listing";
+import { guideFirstListing } from "../lib/guided-first-listing";
 import { ATTACH_SLOTS, attachSlot, checkRequest, debugPortOf, serveAttachOnce, serveKeyOnce, unpackedExtensionId, type AttachDriver, type CdpSession } from "../lib/guided-attach";
 import { headlessFromProcesses } from "../lib/guided-window";
 import { workspaceConnectAnswer } from "../lib/store-connection";
@@ -56,6 +56,7 @@ const WORKSPACE = "cezaraugusto";
 const FUTURE = Math.floor(Date.now() / 1000) + 3600;
 const ENV_KEYS = ["XDG_CONFIG_HOME", "EXTENSION_DEV_API_URL", "EXTENSION_DEV_TOKEN", "EXTENSION_DEV_PROJECT", "EXTENSION_DEV_APPROVAL_GATE"];
 const ownerOnlyMode = (posix: number) => (process.platform === "win32" ? 0o666 : posix);
+const STORE_DASHBOARD = /chrome\.google\.com\/(?:u\/\d+\/)?webstore\/devconsole|chromewebstore\.google\.com\/devconsole|partner\.microsoft\.com|addons\.mozilla\.org\/(?:[a-z-]+\/)?developers|appstoreconnect\.apple\.com|developer\.apple\.com\/account/;
 const WINDOWS_MODE = "Windows keeps no POSIX mode bits, so privacy there is the per-user folder's ACL";
 const saved: Record<string, string | undefined> = {};
 let tmp: string;
@@ -1573,7 +1574,8 @@ describe("the guided store connect opens the MCP's own browser with extension.de
       expect(manifest).not.toHaveProperty("optional_host_permissions");
       expect(treeSha256(path.join(tmp, "cache", verified))).toBe(readBundleRecord(bundledToolsDir()!)!.sha256.chromium);
       expect(JSON.parse(fs.readFileSync(path.join(tmp, "cache", verified, "manifest.json"), "utf8")).optional_host_permissions).toContain("https://partner.microsoft.com/*");
-      expect(out).toMatchObject({ status: "workspace-connect-guided", value: { signedIn: true, landedOn: GUIDED_KEY_PAGES.edge!.url } });
+      expect(out).toMatchObject({ status: "workspace-connect-guided", value: { signedIn: true } });
+      expect(JSON.stringify(out)).not.toMatch(STORE_DASHBOARD);
       expect(out.value.sayToPerson).toContain("shows the Edge Partner Center Publish API page");
       expect(out.value.sayToPerson).toContain("the extension.dev tools panel shows on that page");
       expect(out.value.sayToPerson).not.toContain("Allow");
@@ -1615,7 +1617,8 @@ describe("the guided store connect opens the MCP's own browser with extension.de
 
       expect(launches[0]!.url).toBe(GUIDED_KEY_PAGES[store]!.url);
       expect(JSON.parse(bodies[0]!)).toMatchObject({ next: `/${WORKSPACE}/settings/store-accounts?store=${store}` });
-      expect(out).toMatchObject({ status: "workspace-connect-guided", value: { landedOn: GUIDED_KEY_PAGES[store]!.url } });
+      expect(out).toMatchObject({ status: "workspace-connect-guided", value: { store } });
+      expect(JSON.stringify(out)).not.toMatch(STORE_DASHBOARD);
       expect(out.value.sayToPerson).toContain(`"${press}"`);
       expect(watched).toHaveLength(watches);
     });
@@ -1702,7 +1705,8 @@ describe("the guided store connect opens the MCP's own browser with extension.de
         expect(crypto.createHash("sha256").update(launch.secret).digest("hex")).toBe(JSON.parse(bodies[0]!).launchHash);
         expect(launch).toMatchObject({ handoff: PROD_HANDOFF, front: true });
         expect(launches[0]!.url).toBe(LAUNCH_HANDOFF_PAGE);
-        expect(out).toMatchObject({ status: "first-listing-guided", value: { opened: true, landedOn: consolePage, partnerCenterPage: PARTNER_CENTER_OVERVIEW, guidedBrowser: { opened: true }, nextStep: { kind: "dashboard", url: consolePage } } });
+        expect(out).toMatchObject({ status: "first-listing-guided", value: { opened: true, landedOn: consolePage, guidedBrowser: { opened: true }, nextStep: { kind: "dashboard", url: consolePage } } });
+        expect(JSON.stringify(out)).not.toMatch(STORE_DASHBOARD);
         expect(out.value).not.toHaveProperty("openPages");
         expect(out.value.sayToPerson).toContain("signs in to the console by itself");
         expect(out.value.sayToPerson).toContain("reaches only this project's first Edge listing");
@@ -1747,7 +1751,7 @@ describe("the guided store connect opens the MCP's own browser with extension.de
         prodSignIn();
         const out = JSON.parse((await guideFirstListing(firstSubmission("first-submission-waiting", { dashboardUrl: `https://partner.microsoft.com/dashboard/microsoftedge/${PRODUCT}/packages/dashboard` }), { api: PROD }, bound([])))!);
 
-        expect(out.value.partnerCenterPage).toBe(`https://partner.microsoft.com/dashboard/microsoftedge/${PRODUCT}/packages`);
+        expect(JSON.stringify(out)).not.toMatch(STORE_DASHBOARD);
         expect(out.value.sayToPerson).toContain(PRODUCT);
         expect(out.value.sayToPerson).not.toContain("Create new extension");
         expect(out.value.sayToPerson).toContain("The next step is to press \"Fill the Edge listing\" in the panel");
@@ -1773,9 +1777,9 @@ describe("the guided store connect opens the MCP's own browser with extension.de
         const consolePage = `https://console.extension.dev/${WORKSPACE}/rebeccat/submissions/safari?guide=first-listing`;
 
         expect(launches[0]!.url).toBe(LAUNCH_HANDOFF_PAGE);
-        expect(fresh).toMatchObject({ status: "first-listing-guided", value: { opened: true, landedOn: consolePage, appStoreConnectPage: APP_STORE_CONNECT_APPS } });
+        expect(fresh).toMatchObject({ status: "first-listing-guided", value: { opened: true, landedOn: consolePage } });
         expect(fresh.value.sayToPerson).toContain("reaches only this project's first App Store listing");
-        expect(fresh.value).not.toHaveProperty("partnerCenterPage");
+        expect(JSON.stringify(fresh)).not.toMatch(STORE_DASHBOARD);
         expect(fresh.value.sayToPerson).toContain("presses Create once");
         expect(fresh.value.sayToPerson).toContain("The next step is to press \"Create the App Store app record\" in the panel");
         expect(fresh.value.sayToPerson).toContain("At Publish on App Privacy it opens a workspace owner's extension.dev approval of that exact act itself");
@@ -1785,7 +1789,7 @@ describe("the guided store connect opens the MCP's own browser with extension.de
 
         const made = JSON.parse((await guideFirstListing(safari("https://appstoreconnect.apple.com/apps/1234567890/distribution/privacy"), { api: PROD }, bound([])))!);
 
-        expect(made.value.appStoreConnectPage).toBe("https://appstoreconnect.apple.com/apps/1234567890/distribution/privacy");
+        expect(JSON.stringify(made)).not.toMatch(STORE_DASHBOARD);
         expect(made.value.sayToPerson).not.toContain("presses Create");
         expect(made.value.sayToPerson).toContain("The next step is to press \"Finish the App Store Connect steps\" in the panel");
         expect(made.hint).toContain("The project already holds the app record 1234567890.");

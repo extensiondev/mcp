@@ -137,13 +137,12 @@ export function firefoxAgreementCheck(read: AgreementRead | null, now = Date.now
   if (read?.accepted === true) return null;
 
   const inForce = now >= Date.parse(`${ENTERPRISE_CHANNEL_DATE}T00:00:00Z`);
-  const accept = `Accept it at ${FIREFOX_AGREEMENT_URL} with the connected Firefox Add-ons account, then call preflight again`;
+  const accept = "Accept the updated Firefox Add-on Distribution Agreement with the connected Firefox Add-ons account, then call preflight again";
   const base = {
     id: FIREFOX_AGREEMENT_CHECK,
     label: "The updated Firefox Add-on Distribution Agreement is accepted",
     stage: "integration",
     owner: "you",
-    docsUrl: FIREFOX_AGREEMENT_URL,
     expected: `an acceptance Mozilla dates ${ENTERPRISE_CHANNEL_DATE} or later`,
   };
 
@@ -173,7 +172,7 @@ export function firefoxAgreementCheck(read: AgreementRead | null, now = Date.now
           status: "warn",
           severity: "warning",
           actual: dated,
-          message: `${dated}. ${AGREEMENT_SENTENCE}; Firefox Add-ons takes this submission today and prompts for the updated agreement from that day. Accept it at ${FIREFOX_AGREEMENT_URL} when Mozilla prompts.`,
+          message: `${dated}. ${AGREEMENT_SENTENCE}; Firefox Add-ons takes this submission today and prompts for the updated agreement from that day. Accept it in Firefox Add-ons when Mozilla prompts.`,
         };
   }
 
@@ -186,7 +185,7 @@ export function firefoxAgreementCheck(read: AgreementRead | null, now = Date.now
     severity: "warning",
     actual: `acceptance could not be read${why}`,
     message: inForce
-      ? `${unread[0]!.toUpperCase()}${unread.slice(1)}, so this submission is not held on it. ${AGREEMENT_SENTENCE}, and that day has passed: Firefox Add-ons takes no submission from an account that has not accepted it. Read and accept it at ${FIREFOX_AGREEMENT_URL} with the connected Firefox Add-ons account.`
-      : `${unread[0]!.toUpperCase()}${unread.slice(1)}. ${AGREEMENT_SENTENCE}. Accept it at ${FIREFOX_AGREEMENT_URL} when Mozilla prompts.`,
+      ? `${unread[0]!.toUpperCase()}${unread.slice(1)}, so this submission is not held on it. ${AGREEMENT_SENTENCE}, and that day has passed: Firefox Add-ons takes no submission from an account that has not accepted it. Read and accept it with the connected Firefox Add-ons account.`
+      : `${unread[0]!.toUpperCase()}${unread.slice(1)}. ${AGREEMENT_SENTENCE}. Accept it in Firefox Add-ons when Mozilla prompts.`,
   };
 }

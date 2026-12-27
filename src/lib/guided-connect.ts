@@ -651,7 +651,6 @@ async function guidedAnswer(result: string, args: Args, runtime: GuidedConnectRu
       guidedBrowser: { opened: true, browser: choice.browser, why: choice.why, profile: profileDir, reused: launched.reused, ...launchFacts(launched) },
       toolsExtension: { source: extension.source, version: extension.version, note: extension.note },
       signedIn: landing.signedIn,
-      ...(onKeyPage && keyPage ? { landedOn: keyPage.url } : {}),
       ...accountState,
       ...(waited ? { waited: { seconds: waited.seconds, readFrom, read: waited.last } } : {}),
       sayToPerson: say,

@@ -129,7 +129,7 @@ export const schema = {
           },
           publisherId: {
             type: "string",
-            description: "Chrome: publisher id after /devconsole/.",
+            description: "Chrome: publisher id, never the item id.",
           },
           edgeProductId: {
             type: "string",

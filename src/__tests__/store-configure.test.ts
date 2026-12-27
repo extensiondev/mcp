@@ -123,7 +123,7 @@ describe("extension_submit configure-store changes a store's settings as a plain
     const chrome = readStoreSettingsChange("chrome", { storeUrl: "https://chromewebstore.google.com/detail/abc" });
     const firefox = readStoreSettingsChange("firefox", { storeUrl: "https://addons.mozilla.org/addon/widget" });
 
-    expect("problem" in chrome && chrome.problem).toMatch(/storeUrl for chrome must be the item's address \(https:\/\/chrome\.google\.com\/webstore\/devconsole/);
+    expect("problem" in chrome && chrome.problem).toMatch(/storeUrl for chrome must name the publisher id and the 32-letter item id together, as the console's Chrome form labels them/);
     expect("problem" in firefox && firefox.problem).toMatch(/"storeUrl", which is a raw platform field/);
   });
 
@@ -137,11 +137,11 @@ describe("extension_submit configure-store changes a store's settings as a plain
       return "problem" in read ? read.problem : "";
     };
 
-    expect(problemOf({ publisherId: ITEM })).toMatch(/^publisherId must be the Chrome Web Store publisher id, the token after \/devconsole\//);
-    expect(problemOf({ storeUrl: `https://chrome.google.com/webstore/devconsole/${ITEM}/${ITEM}/edit` })).toMatch(/storeUrl for chrome must be the item's address/);
+    expect(problemOf({ publisherId: ITEM })).toMatch(/^publisherId must be the Chrome Web Store publisher id, as the console's Chrome form labels it, never the 32-letter item id/);
+    expect(problemOf({ storeUrl: `https://chrome.google.com/webstore/devconsole/${ITEM}/${ITEM}/edit` })).toMatch(/storeUrl for chrome must name the publisher id and the 32-letter item id together/);
     expect(problemOf({ chromeItemId: `${ITEM.slice(0, 31)}q` })).toMatch(/^chromeItemId must be the item's 32-letter id/);
     expect(readStoreSettingsChange("chrome", { chromeItemId: ITEM.toUpperCase() })).toMatchObject({ patch: { storeId: ITEM } });
-    expect(problemOf({ storeUrl: `https://evil.example/chrome.google.com/webstore/devconsole/${PUBLISHER}/${ITEM}` })).toMatch(/storeUrl for chrome must be the item's address/);
+    expect(problemOf({ storeUrl: `https://evil.example/chrome.google.com/webstore/devconsole/${PUBLISHER}/${ITEM}` })).toMatch(/storeUrl for chrome must name the publisher id and the 32-letter item id together/);
     expect(problemOf({ publisherId: `https://evil.example/webstore/devconsole/${PUBLISHER}` })).toMatch(/^publisherId must be/);
 
     for (const address of [`https://chrome.google.com/u/1/webstore/devconsole/${PUBLISHER}/${ITEM}/edit`, `chrome.google.com/webstore/devconsole/${PUBLISHER}/${ITEM}?hl=en`]) {
@@ -150,6 +150,18 @@ describe("extension_submit configure-store changes a store's settings as a plain
     }
 
     expect(readStoreSettingsChange("chrome", { publisherId: `https://chrome.google.com/u/0/webstore/devconsole/${PUBLISHER}` })).toMatchObject({ patch: { publisherId: PUBLISHER } });
+    expect(readStoreSettingsChange("chrome", { publisherId: PUBLISHER, chromeItemId: ITEM })).toMatchObject({ patch: { storeId: ITEM, publisherId: PUBLISHER } });
+  });
+
+  it("describes the Chrome ids in words in every refusal and names no store dashboard address, while a good id is kept", () => {
+    const ITEM = "abcdefghijklmnopabcdefghijklmnop";
+    const PUBLISHER = "1a2b3c4d-1a2b-4c3d-8e9f-1a2b3c4d5e6f";
+    const dashboard = /chrome\.google\.com\/(?:u\/\d+\/)?webstore\/devconsole|chromewebstore\.google\.com\/devconsole|partner\.microsoft\.com|addons\.mozilla\.org\/(?:[a-z-]+\/)?developers|appstoreconnect\.apple\.com|developer\.apple\.com\/account|\/devconsole\//;
+    const refusals = [{ publisherId: ITEM }, { publisherId: "not a publisher id!" }, { chromeItemId: "short" }, { storeUrl: "https://chromewebstore.google.com/detail/abc" }].map((settings) => readStoreSettingsChange("chrome", settings));
+
+    for (const read of refusals) expect("problem" in read && read.problem).toMatch(/publisher id|32-letter id/);
+    expect(JSON.stringify(refusals)).not.toMatch(dashboard);
+    expect(refusals[0]).toEqual({ problem: expect.stringContaining(`got "${ITEM}"`) });
     expect(readStoreSettingsChange("chrome", { publisherId: PUBLISHER, chromeItemId: ITEM })).toMatchObject({ patch: { storeId: ITEM, publisherId: PUBLISHER } });
   });
 

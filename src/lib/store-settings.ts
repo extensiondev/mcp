@@ -8,7 +8,6 @@
 
 import crypto from "node:crypto";
 
-import { composedDashboardUrl } from "./dashboard-url-meter";
 import { edgeListingUrlOf } from "./edge-listing";
 import { isRow, text } from "./row";
 
@@ -72,7 +71,6 @@ function readChromeDashboardAddress(value: string): { publisherId: string; itemI
   return match ? { publisherId: match[1] ?? "", itemId: match[2] ?? "" } : null;
 }
 
-const CHROME_DASHBOARD_FORM = composedDashboardUrl("https://chrome.google.com/webstore/devconsole/<publisherId>/<itemId>/edit");
 const EDGE_PRODUCT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const AMO_GUID = /^(?:\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}|[a-z0-9._-]*@[a-z0-9._-]+)$/i;
 const APP_STORE_ID = /^[1-9]\d{5,14}$/;
@@ -241,7 +239,7 @@ function readStoreSettingsRow(store: StoreSettingsStore, raw: Row): StoreSetting
     const publisherId = readChromePublisherId(raw.publisherId);
 
     if (!publisherId) {
-      return { problem: `publisherId must be the Chrome Web Store publisher id, the token after /devconsole/ in the item's dashboard address (${CHROME_DASHBOARD_FORM}), or that address itself; got "${text(raw.publisherId)}".` };
+      return { problem: `publisherId must be the Chrome Web Store publisher id, as the console's Chrome form labels it, never the 32-letter item id; got "${text(raw.publisherId)}".` };
     }
 
     patch.publisherId = publisherId;
@@ -254,7 +252,7 @@ function readStoreSettingsRow(store: StoreSettingsStore, raw: Row): StoreSetting
     const itemId = address?.itemId.toLowerCase() ?? "";
 
     if (!address || !publisherId || !CHROME_ITEM_ID.test(itemId)) {
-      return { problem: `storeSettings.storeUrl for chrome must be the item's address (${CHROME_DASHBOARD_FORM}), which names the publisher id and the item id together; got "${text(raw.storeUrl)}". ${savedBy("chrome", "the item")}` };
+      return { problem: `storeSettings.storeUrl for chrome must name the publisher id and the 32-letter item id together, as the console's Chrome form labels them; got "${text(raw.storeUrl)}". ${savedBy("chrome", "the item")}` };
     }
 
     if (patch.storeId && patch.storeId !== itemId) {
@@ -462,7 +460,7 @@ function readStoreId(store: StoreSettingsStore, raw: Row): { key: string; storeI
 
     return CHROME_ITEM_ID.test(bare)
       ? { key, storeId: bare }
-      : { problem: `chromeItemId must be the item's 32-letter id, or the item's address (chrome.google.com/webstore/devconsole/<publisher>/<item>); got "${value}". ${savedBy("chrome", "the item")}` };
+      : { problem: `chromeItemId must be the item's 32-letter id, as the console's Chrome form labels it; got "${value}". ${savedBy("chrome", "the item")}` };
   }
 
   if (store === "edge") {

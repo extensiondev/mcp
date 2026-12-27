@@ -20,7 +20,6 @@ import {
 import { envelope } from "../lib/envelope";
 import { AMO_API_KEY_PAGE } from "../lib/firefox-store";
 import { chromeItemUrl } from "../lib/store-connection";
-import { readStoreSettingsChange } from "../lib/store-settings";
 
 type Sent = { event: string; properties: Record<string, unknown> };
 
@@ -214,22 +213,6 @@ describe("a store dashboard address this server composes is counted once per ans
     expect(inSentence).toMatchObject({ stores: "firefox", dashboard_hosts: "addons.mozilla.org", count: 1 });
     expect(none).toBeNull();
     expect(sent).toHaveLength(1);
-  });
-
-  it("counts the Chrome dashboard address form a store settings refusal names in its sentence", async () => {
-    const form = "https://chrome.google.com/webstore/devconsole/<publisherId>/<itemId>/edit";
-    const read = readStoreSettingsChange("chrome", { publisherId: "not a publisher id!" });
-    const problem = "problem" in read ? String(read.problem) : "";
-
-    expect(problem).toContain(`dashboard address (${form}), or that address itself`);
-    expect(composedDashboardUrls()).toContain(form);
-
-    const properties = await meterComposedDashboardUrls(
-      { command: "extension_submit", status: "bad-request", error: { code: "E_BAD_REQUEST", name: "StoreSettingsInputError", message: problem } },
-      capture,
-    );
-
-    expect(properties).toMatchObject({ tool: "extension_submit", status: "bad-request", stores: "chrome", dashboard_hosts: "chrome.google.com", count: 1 });
   });
 
   it("fires one PostHog event through the funnel channel from the envelope itself, and none while telemetry is off", async () => {

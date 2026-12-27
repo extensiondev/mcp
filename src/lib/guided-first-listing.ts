@@ -19,18 +19,12 @@ export const FIRST_LISTING_STATUS = "first-listing-guided";
 
 export const FIRST_LISTING_GUIDE = "first-listing";
 
-export const PARTNER_CENTER_OVERVIEW = "https://partner.microsoft.com/dashboard/microsoftedge/overview";
-
 const PRODUCT_IN_URL = /\/microsoftedge\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|$)/i;
-
-export const APP_STORE_CONNECT_APPS = "https://appstoreconnect.apple.com/apps";
 
 const APP_IN_URL = /^https:\/\/appstoreconnect\.apple\.com\/apps\/(\d{6,12})(?:[/?#]|$)/i;
 
-export function appRecordStart(dashboardUrl: unknown): { url: string; productId: string } {
-  const productId = APP_IN_URL.exec(text(dashboardUrl))?.[1] ?? "";
-
-  return productId ? { url: `${APP_STORE_CONNECT_APPS}/${productId}/distribution/privacy`, productId } : { url: APP_STORE_CONNECT_APPS, productId: "" };
+export function appRecordStart(dashboardUrl: unknown): { productId: string } {
+  return { productId: APP_IN_URL.exec(text(dashboardUrl))?.[1] ?? "" };
 }
 
 export function signInSentence(args: { label: string; slug: string; storeName: string; signedIn: boolean }): string {
@@ -45,10 +39,8 @@ export function appRecordSay(args: { label: string; productId: string; slug: str
   return `${signInSentence({ label: args.label, slug: args.slug, storeName: "App Store", signedIn: args.signedIn === true })} Once the page loads signed in, it opens ${args.productId ? `App Privacy of the app ${args.productId}` : "Apps"} in App Store Connect with the extension.dev tools panel open on its one button; sign in to App Store Connect there if it asks. The next step is to press ${args.productId ? '"Finish the App Store Connect steps"' : '"Create the App Store app record"'} in the panel: it ${create}answers App Privacy's data collection question only when STORE.md says the app collects no data, and presses Save. At Publish on App Privacy it opens a workspace owner's extension.dev approval of that exact act itself (this app and the answers STORE.md records) and presses Publish once only after it reads approved; when STORE.md records no answer, the person answers and presses Publish. App Store Connect's API cannot create an app or answer App Privacy, so these are the only steps on the website; every version then goes to review through the API. If no panel shows, ask the person what the console page says. ${GUIDED_WINDOW_STAYS}`;
 }
 
-export function firstListingStart(dashboardUrl: unknown): { url: string; productId: string } {
-  const productId = PRODUCT_IN_URL.exec(text(dashboardUrl))?.[1]?.toLowerCase() ?? "";
-
-  return productId ? { url: `https://partner.microsoft.com/dashboard/microsoftedge/${productId}/packages`, productId } : { url: PARTNER_CENTER_OVERVIEW, productId: "" };
+export function firstListingStart(dashboardUrl: unknown): { productId: string } {
+  return { productId: PRODUCT_IN_URL.exec(text(dashboardUrl))?.[1]?.toLowerCase() ?? "" };
 }
 
 export function firstListingSay(args: { label: string; productId: string; slug: string; signedIn?: boolean }): string {
@@ -137,7 +129,7 @@ export async function guideFirstListing(result: string, args: Args, runtime: Gui
     const note = "install" in opened
       ? `No guided window was opened: ${opened.install.why} ${guidedInstallAsk(opened.install.install, "call this again")}`
       : `No guided window was opened, so nothing on ${apple ? "App Store Connect" : "Partner Center"} was filled: ${opened.note.replace(/^No (?:browser was opened|window is showing): /, "")}`;
-    const left = Object.fromEntries(Object.entries(value).filter(([key]) => !["opened", "openedNote", "openPages"].includes(key)));
+    const left = Object.fromEntries(Object.entries(value).filter(([key]) => !["opened", "openedNote", "openPages", "dashboardUrl"].includes(key)));
 
     return envelope({
       ok: true,
@@ -153,7 +145,7 @@ export async function guideFirstListing(result: string, args: Args, runtime: Gui
   const unspent = apple ? null : unspentApprovalOf(value.unspentApproval);
   const say = (apple ? appRecordSay : firstListingSay)({ label: opened.label, productId: start.productId, slug, signedIn: opened.landing.signedIn });
   const consolePage = `${pageUrl.split("?")[0]}${guideQuery}`;
-  const kept = Object.fromEntries(Object.entries(value).filter(([key]) => !["opened", "openedNote", "openPages", "nextStep", "sayToPerson"].includes(key)));
+  const kept = Object.fromEntries(Object.entries(value).filter(([key]) => !["opened", "openedNote", "openPages", "dashboardUrl", "nextStep", "sayToPerson"].includes(key)));
 
   return envelope({
     ok: true,
@@ -165,7 +157,6 @@ export async function guideFirstListing(result: string, args: Args, runtime: Gui
       guidedBrowser: { opened: true, browser: opened.choice.browser, why: opened.choice.why, profile: opened.profileDir, reused: opened.launched.reused, ...launchFacts(opened.launched) },
       toolsExtension: { source: opened.extension.source, version: opened.extension.version, note: opened.extension.note },
       landedOn: consolePage,
-      ...(apple ? { appStoreConnectPage: start.url } : { partnerCenterPage: start.url }),
       sayToPerson: say,
       nextStep: nextStep("dashboard", "Say value.sayToPerson to the person; the press on the panel is theirs.", consolePage),
     },

@@ -65,7 +65,7 @@ const build = await import("../tools/build");
 const dev = await import("../tools/dev");
 const start = await import("../tools/start");
 const { buildSummaryPath } = await import("../lib/session-paths");
-const { firefoxManifestOf } = await import("../lib/firefox-enterprise");
+const { FIREFOX_AGREEMENT_CHECK, firefoxAgreementCheck, firefoxManifestOf } = await import("../lib/firefox-enterprise");
 const { storeManifestRead } = await import("../lib/project-manifest");
 const { installRecordPath, installStoppedPath, installerUnder, isInstallCommand, runningInstall, takeInstallTurn } = await import("../lib/project-install");
 const { processStartedAt, procfs } = await import("../lib/process-identity");
@@ -1789,5 +1789,24 @@ describe("1758: a project with a lockfile is installed from it as it is, and the
     expect(cliCalls).toEqual([]);
     expect(result).toMatchObject({ ok: false, status: "lockfile-out-of-step", value: { started: false, lockfile: path.join(dir, "package-lock.json") } });
     expect(result.error).toMatchObject({ name: "LockfileOutOfStep", retry: "no" });
+  });
+});
+
+describe("the Firefox agreement check names a step, never a store dashboard address", () => {
+  it("says the updated agreement step in plain words with no Firefox Add-ons dashboard address, before and after the day", () => {
+    const dashboard = /addons\.mozilla\.org\/(?:[a-z-]+\/)?developers|chrome\.google\.com\/(?:u\/\d+\/)?webstore\/devconsole|chromewebstore\.google\.com\/devconsole|partner\.microsoft\.com|appstoreconnect\.apple\.com|developer\.apple\.com\/account/;
+    const reads = [
+      { accepted: false as const, acceptedAt: "", detail: "" },
+      { accepted: false as const, acceptedAt: "2025-03-01T00:00:00Z", detail: "" },
+      { accepted: "unknown" as const, acceptedAt: "", detail: "AMO did not answer." },
+    ];
+    const checks = [Date.parse("2026-11-20T00:00:00Z"), Date.parse("2026-12-20T00:00:00Z")].flatMap((now) => reads.map((read) => firefoxAgreementCheck(read, now)));
+
+    for (const check of checks) {
+      expect(check).toMatchObject({ id: FIREFOX_AGREEMENT_CHECK, owner: "you" });
+      expect(String(check!.message)).toMatch(/[Aa]ccept (?:it|the updated Firefox Add-on Distribution Agreement) (?:with the connected Firefox Add-ons account|in Firefox Add-ons)/);
+    }
+
+    expect(JSON.stringify(checks)).not.toMatch(dashboard);
   });
 });
