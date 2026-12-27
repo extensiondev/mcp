@@ -978,9 +978,10 @@ async function retoldUnopened(call: LaneCall, shaped: Args, facts: Args | null, 
  * names as closed.
  */
 export async function forwardCall(command: string, given: Args, local: (args: Args) => Promise<string>, deps: ForwarderDeps = {}): Promise<string> {
+  if (isAcceptAgreement(command, given)) return acceptAgreementAnswer(command, given, deps.env ?? process.env, !forwardSession());
+
   const rule = FORWARDED_TOOLS[command];
   if (!rule || forwardSession()) return local(given);
-  if (isAcceptAgreement(command, given)) return acceptAgreementAnswer(command, given, deps.env ?? process.env);
 
   const stored = submitStoreArgs(command, withClientProjectPath(command, given));
   if ("refused" in stored) return stored.refused;

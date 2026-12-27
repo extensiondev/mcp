@@ -20,6 +20,16 @@ export const ACCEPT_AGREEMENT_STATUS = "firefox-agreement-page";
 
 const ALLOWED_KEYS = new Set(["action", "store"]);
 
+const KNOWN_STORES = new Set(["chrome", "edge", "firefox", "safari"]);
+
+const REOPEN_AFTER_MS = 60_000;
+
+let lastOpenedAt: number | null = null;
+
+export function forgetAgreementOpen(): void {
+  lastOpenedAt = null;
+}
+
 const WHAT = "Mozilla's updated Firefox Add-on Distribution Agreement takes one acceptance, from your own Firefox Add-ons account, on Mozilla's site, and nothing else is done there";
 
 const READ_AGAIN = 'extension_submission_read {action: "preflight", browsers: ["firefox"]}';
@@ -48,23 +58,32 @@ export function isFailedAgreementRow(row: Args): boolean {
  * answer says the page opened and what the person does, never that it was
  * accepted: only the next preflight read knows. The person signs in on that
  * page; nothing asks for a password or a code in chat. The action takes store
- * "firefox" and nothing else; any other argument is refused, never ignored.
+ * "firefox" and nothing else; any other argument is refused, never ignored,
+ * and the refusal quotes no call text but one of the four store names. A
+ * model in a loop opens it at most once a minute per process, and a call
+ * made inside another tool's local step opens nothing.
  */
-export function acceptAgreementAnswer(command: string, args: Args, env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env): string {
-  const extra = Object.keys(args).filter((key) => !ALLOWED_KEYS.has(key));
+export function acceptAgreementAnswer(command: string, args: Args, env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env, mayOpen = true, now: number = Date.now()): string {
+  const extra = Object.keys(args).some((key) => !ALLOWED_KEYS.has(key));
   const store = text(args.store).toLowerCase();
 
-  if (store !== "firefox" || extra.length) {
-    const why = store !== "firefox" ? `${ACCEPT_AGREEMENT_ACTION} is for store "firefox" only${store ? `, not "${store}"` : ""}` : `${ACCEPT_AGREEMENT_ACTION} takes action and store only, not ${extra.join(", ")}`;
+  if (store !== "firefox" || extra) {
+    const named = KNOWN_STORES.has(store) ? `, not "${store}"` : "";
+    const why = store !== "firefox" ? `${ACCEPT_AGREEMENT_ACTION} is for store "firefox" only${named}` : `${ACCEPT_AGREEMENT_ACTION} takes action and store only`;
 
     return envelope({ ok: false, command, status: "invalid-arguments", error: { code: "E_INPUT_VALIDATION", message: `${why}.` }, hint: `Call extension_submit {action: "${ACCEPT_AGREEMENT_ACTION}", store: "firefox"}.` });
   }
 
-  const blocked = autoOpenBlock({ noShip: false }, env);
+  const recent = lastOpenedAt !== null && now - lastOpenedAt < REOPEN_AFTER_MS;
+  const blocked = !mayOpen ? "this call runs inside another tool's local step" : recent ? "it is already open, opened less than a minute ago" : autoOpenBlock({ noShip: false }, env);
   const opened = !blocked && openUrl(FIREFOX_AGREEMENT_URL);
+  if (opened) lastOpenedAt = now;
+
   const say = opened
     ? `Mozilla's agreement page is open in your browser. Sign in to Firefox Add-ons there if it asks, and accept the updated agreement yourself. ${WHAT}. Tell me once you have, and I'll read the store again.`
-    : `${WHAT}. Accept it there with your own click, then tell me, and I'll read the store again.`;
+    : recent
+      ? `Mozilla's agreement page is already open in your browser. ${WHAT}. Accept it there with your own click, then tell me, and I'll read the store again.`
+      : `${WHAT}. Accept it there with your own click, then tell me, and I'll read the store again.`;
 
   return envelope({
     ok: true,
