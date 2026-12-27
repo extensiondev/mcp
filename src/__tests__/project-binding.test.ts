@@ -1908,13 +1908,14 @@ describe("the guided store connect opens the MCP's own browser with extension.de
       return JSON.parse(await guideStoreConnect(JSON.stringify({ ...base, value: { ...base.value, ...value } }), { browsers: ["edge"], api: API }, blocked()));
     }
 
-    it("opens a connect session and gives the store settings page, the code and when it expires, and asks for no key", async () => {
+    it("opens a connect session and, with no console address from the platform, gives the store settings page without a code the page never takes, and asks for no key", async () => {
       platformAnswers(connectSessionAnswer());
       const out = await connect();
 
       expect(posts).toEqual([{ url: `${API}/api/projects/prj_1/stores/edge/connect-session`, body: {} }]);
       expect(out).toMatchObject({ ok: true, status: "store-connect-link", value: { project: `${WORKSPACE}/rebeccat`, store: "edge", connectLink: { url: STORE_PAGE, userCode: "WXYZ-KMNP", expiresAt: "2026-12-26T21:00:00.000Z", status: "pending" }, nextStep: { kind: "connect", url: STORE_PAGE } } });
-      expect(out.value.sayToPerson).toMatch(new RegExp(`^Open the store settings of ${WORKSPACE}/rebeccat at ${STORE_PAGE} in the extension\\.dev console and enter the code WXYZ-KMNP to connect Edge Add-ons\\. A key is typed only in the extension\\.dev console, never in this chat\\.`));
+      expect(out.value.sayToPerson).toMatch(new RegExp(`^Open the store settings of ${WORKSPACE}/rebeccat at ${STORE_PAGE} in the extension\\.dev console and connect Edge Add-ons there\\. A key is typed only in the extension\\.dev console, never in this chat\\.`));
+      expect(out.value.sayToPerson).not.toMatch(/WXYZ-KMNP|code/);
       expect(out.hint).toMatch(/^No browser was opened: CI is set in this server's environment\./);
       expect(JSON.stringify(out)).not.toContain("cs_9f2c1d8e0b7a4c55");
       expect(launches).toEqual([]);

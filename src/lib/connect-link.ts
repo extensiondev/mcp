@@ -122,11 +122,11 @@ export function connectLinkSay(store: string, project: string, link: ConnectLink
   if (link.status === "connected") return `${name} is connected to ${project}${link.connectedAs ? ` as ${link.connectedAs}` : ""}.`;
 
   const open = fromPlatform
-    ? `Open ${link.url} to connect ${name} to ${project} in the extension.dev console; if it asks for a code, enter ${link.userCode}.`
-    : `Open the store settings of ${project} at ${link.url} in the extension.dev console and enter the code ${link.userCode} to connect ${name}.`;
+    ? `Open ${link.url} to connect ${name} to ${project} in the extension.dev console; if it asks for a code, enter ${link.userCode}. The code works until ${localMoment(link.expiresAt)}.`
+    : `Open the store settings of ${project} at ${link.url} in the extension.dev console and connect ${name} there.`;
   const refused = link.lastRefusal ? ` The last try was refused: "${link.lastRefusal}".` : "";
 
-  return `${open} ${KEY_IN_CONSOLE_ONLY} The code works until ${localMoment(link.expiresAt)}.${refused}`;
+  return `${open} ${KEY_IN_CONSOLE_ONLY}${refused}`;
 }
 
 export function connectReadBack(project: string, store: string): string {
