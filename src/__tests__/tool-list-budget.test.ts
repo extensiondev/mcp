@@ -52,9 +52,14 @@ import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-c
  * is pulled and pushed here when the hosted connector is not reachable.
  * Ledger 2080 raised it to 99,650 the same day for grantPermissions on
  * extension_start, the only way a local session answers a microphone or
- * camera prompt for the extension before it shows. */
+ * camera prompt for the extension before it shows. Ledger 2224 and 2227
+ * raised it to 99,750 on 2026-12-27 for the store undo and Chrome take-down
+ * rule on extension_submit and the rollback line on
+ * extension_release_promote, Cezar's rulings for what a model says when a
+ * person asks for either; 263 characters of submit input text were cut to
+ * make room. */
 const PER_TOOL = 6_000;
-const WHOLE_LIST = 99_650;
+const WHOLE_LIST = 99_750;
 
 type Listed = Awaited<ReturnType<EraConnection["client"]["listTools"]>>["tools"][number];
 

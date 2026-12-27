@@ -514,7 +514,7 @@ Publish and share a build through extension.dev: answers the tester link, a page
 
 ## extension_release_promote
 
-Release a build to a channel, cut a version bump, or roll back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. The Testers channel (preview) needs no promote: it gets each build unless pinned. The Everyone channel (stable) and others take release builds (production). Stores: extension_submit; extension_release_read answers status.
+Release a build to a channel, cut a version bump, or roll back. Each act needs an owner's approval every time; a call without approvalId, or extension_approvals_request, asks it. The Testers channel (preview) needs no promote: it gets each build unless pinned. The Everyone channel (stable) and others take release builds (production). Stores: extension_submit; extension_release_read answers status. Its rollback moves a channel, never a store version.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -724,40 +724,40 @@ Read a project's store state. Answers preflight, status or a dry run, as action 
 | `action` | "preflight" \| "status" \| "dry-run" | no | `"preflight"` | preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed. |
 | `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
 | `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | The stores to read; without it, Chrome alone, and no other store is in the answer. |
-| `buildSha` | string | no |  | Commit sha of a completed build (extension_builds_read). |
+| `buildSha` | string | no |  | A completed build's sha (extension_builds_read). |
 | `version` | string | no |  | Label; default the built manifest's version. |
 | `projectPath` | string | no |  | Folder with manifest.json or package.json. |
-| `detail` | boolean \| array | no |  | true or ["chrome"]: those readiness rows in full. |
+| `detail` | boolean \| array | no |  | true or ["chrome"]: full readiness rows. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 
 ## extension_submit
 
-Submit an extension.dev build to the browser stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_release_read answers reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.
+Submit an extension.dev build to the stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_release_read answers reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise. Asked to undo a store update, offer to rebuild the earlier source as a higher version with the usual approvals; it is a new version, not an undo. Taking an extension off the Chrome Web Store is done in Chrome's own developer dashboard; extension.dev cannot do it, so give no link and no steps.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `action` | "submit" \| "sync-listing" \| "patch-listing" \| "cancel" \| "rollout" \| "release" \| "publish" \| "review" \| "configure-store" \| "connect" \| "first-submission" \| "mint-signing" \| "listing-visibility" | no | `"submit"` | An act with no approvalId runs only on an owner's approval of that exact act: it answers the approval link, or a client showing the link holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): signing assets. listing-visibility: hidden. |
+| `action` | "submit" \| "sync-listing" \| "patch-listing" \| "cancel" \| "rollout" \| "release" \| "publish" \| "review" \| "configure-store" \| "connect" \| "first-submission" \| "mint-signing" \| "listing-visibility" | no | `"submit"` | Without approvalId: the approval link, or a client showing it holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's rollout. connect: key-entry page. first-submission: first listing. mint-signing (Safari): signing assets. listing-visibility: hidden. |
 | `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
 | `workspace` | string | no |  | connect: a workspace's shared account. |
-| `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Stores; submit, publish, sync-listing take several under one approval. |
-| `buildSha` | string | no |  | Commit sha of a completed build (extension_builds_read). |
+| `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Stores; submit, publish, sync-listing take several per approval. |
+| `buildSha` | string | no |  | A completed build's sha (extension_builds_read). |
 | `version` | string | no |  | Label; default the built manifest's version. |
-| `dryRun` | boolean | no |  | Omitted: submit dry runs, other actions run. true sends nothing (sync-listing: what it would write). false submits once approved and stops at the draft under the default modes. |
-| `projectPath` | string | no |  | sync-listing: project root; nothing local is uploaded. |
+| `dryRun` | boolean | no |  | Omitted: submit dry runs, other actions run. true sends nothing (sync-listing: what it would write). false submits and stops at the draft under the default modes. |
+| `projectPath` | string | no |  | sync-listing: project root, never uploaded. |
 | `approvalId` | string | no |  | Once approved, same arguments; a real submission needs a workspace owner's approval every time. |
-| `screenshots` | array of string | no |  | sync-listing: PNG screenshots in projectPath. |
+| `screenshots` | array of string | no |  | sync-listing: PNGs in projectPath. |
 | `useBuild` | string | no |  | sync-listing: build sha for icons. |
 | `listing` | object | no |  | patch-listing fields. |
-| `detail` | boolean \| array | no |  | true or ["chrome"]: those readiness rows in full. |
+| `detail` | boolean \| array | no |  | true or ["chrome"]: full readiness rows. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
-| `store` | "chrome" \| "firefox" \| "edge" \| "safari" | no |  | cancel, rollout, release, configure-store: the one store. |
-| `storeSettings` | object | no |  | configure-store: only what changes; a publishing mode asks approval; Safari release mode is STORE.md's `- Release:` line; TestFlight contact: betaReviewContactName, Email, Phone. |
-| `submissionId` | string | no |  | cancel, publish, release: the submission; default newest. |
+| `store` | "chrome" \| "firefox" \| "edge" \| "safari" | no |  | cancel, rollout, release, configure-store: one store. |
+| `storeSettings` | object | no |  | configure-store: only what changes; publishing modes ask approval; Safari release mode: STORE.md `- Release:`; TestFlight contact: betaReviewContactName, Email, Phone. |
+| `submissionId` | string | no |  | cancel, publish, release: submission; default newest. |
 | `buildNumber` | integer | no |  | Safari publish, release: build number; default newest. |
-| `deployPercentage` | number | no |  | rollout: new user share, 1 to 100. |
+| `deployPercentage` | number | no |  | rollout: new user share, 1-100. |
 | `hidden` | boolean | no |  | true hides Firefox's listing, false shows it, omitted reads. |
 | `connectSession` | string | no |  | connect: value.connectSession to wait on. |
-| `replace` | boolean | no |  | connect: true replaces a working key. first-submission: true refills a stopped or finished fill. |
+| `replace` | boolean | no |  | connect: replaces a working key; first-submission: refills a stopped or done fill. |
 | `waitSeconds` | number | no |  | Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval; connect, first-submission: 0; a guided connect: 180); hosted waits at most 45 and warns. |
 
 ## extension_templates_read

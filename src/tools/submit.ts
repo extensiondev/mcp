@@ -17,7 +17,7 @@ import type { InputIssue } from "../lib/validate-input";
 
 export const schema = {
   name: "extension_submit",
-  description: "Submit an extension.dev build to the browser stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_release_read answers reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise.",
+  description: "Submit an extension.dev build to the stores. A call without approvalId, or extension_approvals_request, asks an owner to approve that exact act; the call carrying it runs it, every time; extension_release_read answers reviews, extension_release_promote channels. Uploads land least public (Chrome and Edge drafts, Firefox unlisted, Safari TestFlight) unless a saved store mode says otherwise. Asked to undo a store update, offer to rebuild the earlier source as a higher version with the usual approvals; it is a new version, not an undo. Taking an extension off the Chrome Web Store is done in Chrome's own developer dashboard; extension.dev cannot do it, so give no link and no steps.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -39,7 +39,7 @@ export const schema = {
           "listing-visibility",
         ],
         default: "submit",
-        description: `${SUBMIT_WRITE_SAFETY} submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's staged rollout. configure-store: storeSettings. connect: page where the person gives the key. first-submission: a store's first listing. mint-signing (Safari): signing assets. listing-visibility: hidden.`,
+        description: `${SUBMIT_WRITE_SAFETY} submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's rollout. connect: key-entry page. first-submission: first listing. mint-signing (Safari): signing assets. listing-visibility: hidden.`,
       },
       project: PROJECT_TOKEN_INPUT,
       workspace: {
@@ -52,11 +52,11 @@ export const schema = {
           type: "string",
           enum: ["chrome", "firefox", "edge", "safari"],
         },
-        description: "Stores; submit, publish, sync-listing take several under one approval.",
+        description: "Stores; submit, publish, sync-listing take several per approval.",
       },
       buildSha: {
         type: "string",
-        description: "Commit sha of a completed build (extension_builds_read).",
+        description: "A completed build's sha (extension_builds_read).",
       },
       version: {
         type: "string",
@@ -68,7 +68,7 @@ export const schema = {
       },
       projectPath: {
         type: "string",
-        description: "sync-listing: project root; nothing local is uploaded.",
+        description: "sync-listing: project root, never uploaded.",
       },
       approvalId: {
         type: "string",
@@ -79,7 +79,7 @@ export const schema = {
         items: {
           type: "string",
         },
-        description: "sync-listing: PNG screenshots in projectPath.",
+        description: "sync-listing: PNGs in projectPath.",
       },
       useBuild: {
         type: "string",
@@ -94,20 +94,20 @@ export const schema = {
         items: {
           type: "string",
         },
-        description: "true or [\"chrome\"]: those readiness rows in full.",
+        description: "true or [\"chrome\"]: full readiness rows.",
       },
       api: API_BASE,
       store: {
         type: "string",
         enum: ["chrome", "firefox", "edge", "safari"],
-        description: "cancel, rollout, release, configure-store: the one store.",
+        description: "cancel, rollout, release, configure-store: one store.",
       },
       storeSettings: {
         type: "object",
         properties: {
           enabled: {
             type: "boolean",
-            description: "Submit to this store at all.",
+            description: "Use this store.",
           },
           submissionMode: {
             type: "string",
@@ -160,11 +160,11 @@ export const schema = {
             description: "Chrome: dashboard-only fields pasted.",
           },
         },
-        description: "configure-store: only what changes; a publishing mode asks approval; Safari release mode is STORE.md's `- Release:` line; TestFlight contact: betaReviewContactName, Email, Phone.",
+        description: "configure-store: only what changes; publishing modes ask approval; Safari release mode: STORE.md `- Release:`; TestFlight contact: betaReviewContactName, Email, Phone.",
       },
       submissionId: {
         type: "string",
-        description: "cancel, publish, release: the submission; default newest.",
+        description: "cancel, publish, release: submission; default newest.",
       },
       buildNumber: {
         type: "integer",
@@ -173,7 +173,7 @@ export const schema = {
       },
       deployPercentage: {
         type: "number",
-        description: "rollout: new user share, 1 to 100.",
+        description: "rollout: new user share, 1-100.",
       },
       hidden: {
         type: "boolean",
@@ -185,7 +185,7 @@ export const schema = {
       },
       replace: {
         type: "boolean",
-        description: "connect: true replaces a working key. first-submission: true refills a stopped or finished fill.",
+        description: "connect: replaces a working key; first-submission: refills a stopped or done fill.",
       },
       waitSeconds: SUBMIT_WAIT_SECONDS,
     },

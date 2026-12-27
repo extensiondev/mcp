@@ -29,7 +29,11 @@ import { TOOL_RENAMES, TOOL_TWINS } from "../lib/tool-twins";
  * Ledger 1965 raised every tool that needs a live session once, on
  * 2026-12-12, for the one clause that says so and names extension_dev, so a
  * cold first call is not spent on a refusal; inspect, eval and open were cut
- * to stay under the cap.
+ * to stay under the cap. Ledger 2224 and 2227 raised extension_submit once,
+ * on 2026-12-27, for Cezar's rulings that a store undo is a new, higher
+ * version and that a Chrome take-down is done in Chrome's own dashboard
+ * with no link, and extension_release_promote for the one line that its
+ * rollback moves a channel, never a store version.
  */
 const CEILINGS: Record<string, number> = {
   extension_feature_plan: 380,
@@ -69,7 +73,7 @@ const CEILINGS: Record<string, number> = {
   extension_preview_web: 400,
   extension_project_create: 480,
   extension_publish: 400,
-  extension_release_promote: 400,
+  extension_release_promote: 455,
   extension_release_read: 310,
   extension_reload: 330,
   extension_screenshot: 290,
@@ -83,7 +87,7 @@ const CEILINGS: Record<string, number> = {
   extension_storage: 360,
   extension_storage_read: 260,
   extension_storage_write: 260,
-  extension_submit: 500,
+  extension_submit: 690,
   extension_submit_check: 340,
   extension_approvals_request: 395,
   extension_submission_read: 200,

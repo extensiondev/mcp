@@ -288,7 +288,7 @@ const ADJACENT_SETS = [
   ...Object.values(TOOL_TWINS.reduce<Record<string, string[]>>((pairs, twin) => ({ ...pairs, [twin.of]: [...(pairs[twin.of] ?? []), twin.name] }), {})).filter((pair) => pair.length > 1),
 ];
 
-const DEFAULT_DESCRIPTION_CAP = 400;
+const DESCRIPTION_CAPS: Record<string, number> = { default: 400, extension_submit: 690, extension_release_promote: 455 };
 
 const STEERING = [
   /instead of a package script or bundler/i,
@@ -329,7 +329,7 @@ describe("1106 and 1109: a description a grader reads cold says what the tool an
   it.each(ALL_TOOLS.filter((tool) => isToolListed(tool.schema.name, DEFAULT_SERVER_OPTIONS)).map((tool) => [tool.schema.name]))(
     "%s, listed by default, stays under the length cap",
     (name) => {
-      expect(description(name).length, name).toBeLessThanOrEqual(DEFAULT_DESCRIPTION_CAP);
+      expect(description(name).length, name).toBeLessThanOrEqual(DESCRIPTION_CAPS[name] ?? DESCRIPTION_CAPS.default!);
     },
   );
 

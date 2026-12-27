@@ -31,6 +31,15 @@ describe("a token promote and a real submission always ask a human", () => {
     expect(approvalIdOf(submit)).toContain("needs a workspace owner's approval every time");
   });
 
+  it("says an undo is a new higher version and a Chrome take-down is outside extension.dev, naming no address", () => {
+    const takeDown = submit.description.split(/(?<=\.)\s+/).find((sentence) => sentence.includes("off the Chrome Web Store")) ?? "";
+
+    expect(submit.description).toContain("Asked to undo a store update, offer to rebuild the earlier source as a higher version with the usual approvals; it is a new version, not an undo.");
+    expect(takeDown).toContain("done in Chrome's own developer dashboard; extension.dev cannot do it, so give no link and no steps.");
+    expect(takeDown).not.toMatch(/https?:|www\.|google\.com|\//);
+    expect(promote.description).toContain("Its rollback moves a channel, never a store version.");
+  });
+
   it("785: says a share revoke needs a member's approval, the role the platform asks, never an owner's", () => {
     expect(shares.description).toContain("A revoke is permanent and needs a workspace member's approval.");
     expect(`${shares.description} ${TOOL_DOCS.extension_shares.gate}`).not.toMatch(/owner/i);
