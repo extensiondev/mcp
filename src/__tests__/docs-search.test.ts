@@ -269,6 +269,7 @@ describe("1633, 1872: the first result carries its whole section as its snippet"
   });
 
   it("names no store dashboard address in a section, a snippet or a result, keeping its link words and every docs link", async () => {
+    const CREDENTIALS = "https://extension.js.org/docs/publishing/chrome-credentials";
     const page = [
       "## Prerequisites",
       "Register at the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) and read [the publishing guide](https://developer.chrome.com/docs/webstore/publish).",
@@ -286,7 +287,7 @@ describe("1633, 1872: the first result carries its whole section as its snippet"
         calls.push(String(url));
 
         return String(url).includes("/api/docs/search")
-          ? Response.json({ results: [{ title: "publishing/chrome-credentials > Prerequisites", url: PAGE, snippet: "Register at ...", score: 9 }, dashboardHit, mentioning] })
+          ? Response.json({ results: [{ title: "publishing/chrome-credentials > Prerequisites", url: CREDENTIALS, snippet: "Register at ...", score: 9 }, dashboardHit, mentioning] })
           : markdown(page)();
       }),
     );
@@ -294,12 +295,13 @@ describe("1633, 1872: the first result carries its whole section as its snippet"
     const out = JSON.parse(await handler({ query: "publish to chrome" }));
     const text = JSON.stringify(out);
 
-    expect(out.value.results.map((hit: { url: string }) => hit.url)).toEqual([PAGE, mentioning.url]);
+    expect(out.value.results.map((hit: { url: string }) => hit.url)).toEqual([CREDENTIALS, mentioning.url]);
     expect(out.value.results[0].snippet).toContain("Register at the Chrome Web Store Developer Dashboard and read [the publishing guide](https://developer.chrome.com/docs/webstore/publish).");
     expect(out.value.results[0].snippet).toContain("Your item lives at the store's own dashboard; Edge keys sit at the store's own dashboard.");
     expect(out.value.results[0].snippet).toContain("https://chromewebstore.google.com/detail/abcdefghijklmnopabcdefghijklmnop");
     expect(out.value.results[0].snippet).toContain("Older items: the store's own dashboard. Apple keys: the store's own dashboard; read https://developer.apple.com/documentation/safariservices first.");
     expect(out.value.results[1].snippet).toBe("Keys at the store's own dashboard and App Store Connect at the store's own dashboard.");
+    expect(out.hint).toContain("On extension.dev you don't need your own Google Cloud client: connect the Chrome Web Store from the project's store settings in console.");
     expect(text).not.toMatch(/devconsole|developer\/dashboard|developer\.apple\.com\/account|partner\.microsoft\.com|addons\.mozilla\.org\/[^"]*developers|appstoreconnect/);
   });
 

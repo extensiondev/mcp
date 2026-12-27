@@ -97,6 +97,24 @@ function retryAfterSeconds(res: Response, body: { retryAfterSeconds?: unknown })
   return Number.isFinite(fromHeader) && fromHeader > 0 ? Math.ceil(fromHeader) : 60;
 }
 
+export const CHROME_OWN_CLIENT_LINE = "On extension.dev you don't need your own Google Cloud client: connect the Chrome Web Store from the project's store settings in console.";
+
+const CHROME_CREDENTIALS_PAGE = /(?:^|[/\s>])publishing\/chrome-credentials(?![\w-])/i;
+
+/* @invariant A DOCS ANSWER THAT SERVES THE UPSTREAM CHROME CREDENTIALS PAGE
+ * SAYS ONCE THAT EXTENSION.DEV NEEDS NO GOOGLE CLOUD CLIENT. General's
+ * ruling of 2026-12-27 (delegated): Extension.js's
+ * publishing/chrome-credentials page tells a person to make their own OAuth
+ * client, a step extension.dev users no longer take because the Chrome
+ * connect runs on the platform's own client. The page is not edited; any
+ * served hit whose url, path, title or source names that page, on any host,
+ * puts CHROME_OWN_CLIENT_LINE in the answer's hint once, the same rule and
+ * text as the hosted server's docs-chrome-client.ts.
+ */
+export function namesChromeCredentialsPage(row: Record<string, unknown>): boolean {
+  return ["url", "path", "title", "source"].some((field) => typeof row[field] === "string" && CHROME_CREDENTIALS_PAGE.test(row[field]));
+}
+
 async function withTopSection(results: Result[]): Promise<{ results: Array<Result | SectionResult>; hint: string }> {
   const [top, ...others] = results;
   if (!top) return { results, hint: "" };
@@ -225,7 +243,7 @@ export async function handler(args: {
     return served ? [served] : [];
   });
   const held = heldBackPlatformPages(body.heldBack);
-  const hint = [results.length ? cutHint : NO_MATCH, held ? holdFiltered(held) : results.length ? "" : HOLD_MAY_FILTER].filter(Boolean).join(" ");
+  const hint = [results.length ? cutHint : NO_MATCH, results.some((hit) => namesChromeCredentialsPage(hit as Record<string, unknown>)) ? CHROME_OWN_CLIENT_LINE : "", held ? holdFiltered(held) : results.length ? "" : HOLD_MAY_FILTER].filter(Boolean).join(" ");
 
   return envelope({
     ok: true,
