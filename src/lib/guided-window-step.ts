@@ -8,6 +8,7 @@
 
 import { CHROME_PRIVATE_LABEL, declaredPrivate } from "./chrome-listing-plan";
 import { isEnvelope, reframed } from "./envelope";
+import { AGREEMENT_ROW_HOW, isFailedAgreementRow } from "./firefox-agreement-open";
 import { dropTrailing } from "./linear-text";
 import { isRow, text } from "./row";
 import { nextStep, type NextStep } from "./store-connection";
@@ -122,15 +123,20 @@ function stringsWithout(value: string, olds: string[]): string {
   return olds.reduce((said, old) => (old && said.includes(old) ? said.split(old).join(" ") : said), value).replace(/\s{2,}/g, " ").trim();
 }
 
-function rewriteRows(value: unknown, project: string, found: Map<string, WindowStore>): unknown {
-  if (Array.isArray(value)) return value.map((entry) => rewriteRows(entry, project, found));
+function rewriteRows(value: unknown, project: string, found: Map<string, WindowStore>, agreement: { seen: boolean }): unknown {
+  if (Array.isArray(value)) return value.map((entry) => rewriteRows(entry, project, found, agreement));
   if (!isRow(value)) return value;
 
   const id = text(value.id);
   const store = ITEM_ROWS[id];
   const out: Row = {};
 
-  for (const [key, entry] of Object.entries(value)) out[key] = rewriteRows(entry, project, found);
+  for (const [key, entry] of Object.entries(value)) out[key] = rewriteRows(entry, project, found, agreement);
+
+  if (isFailedAgreementRow(value)) {
+    agreement.seen = true;
+    out.how = AGREEMENT_ROW_HOW;
+  }
 
   if (store && text(value.status) !== "have" && typeof value.how === "string") {
     if (value.how.trim()) found.set(value.how.trim(), store);
@@ -176,14 +182,15 @@ export function withGuidedWindow(body: Row, args: Row): Row {
   const value = body.value;
   const project = text(value.project) || text(args.project);
   const found = new Map<string, WindowStore>();
-  const rows = rewriteRows(value, project, found) as Row;
+  const agreement = { seen: false };
+  const rows = rewriteRows(value, project, found, agreement) as Row;
   const handed = handedStoreOf(text(body.status), value);
   const step = isRow(value.nextStep) ? value.nextStep : null;
   const stepSay = text(step?.say);
   const olds = [...found.keys(), ...(handed && stepSay ? [stepSay] : [])];
   const stepStore = handed?.store ?? [...found.entries()].find(([old]) => stepSay.includes(old))?.[1] ?? null;
 
-  if (!stepStore && !found.size) return body;
+  if (!stepStore && !found.size) return agreement.seen ? { ...body, value: rows } : body;
 
   const stores = isRow(value.stores) ? value.stores : {};
   const first = stepStore ? staleBuildClause(isRow(stores[stepStore]) ? stores[stepStore].packageBuild : null) : "";

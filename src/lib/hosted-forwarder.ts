@@ -15,6 +15,7 @@ import { PACKAGE_HOLD_FACT } from "./build-inputs";
 import { localPackageHolds } from "./build-inputs-local";
 import { resolveCredential, type CredentialRef } from "./credential-source";
 import { CONNECT_LINK_STATUS, connectLinkOf } from "./connect-link";
+import { acceptAgreementAnswer, isAcceptAgreement } from "./firefox-agreement-open";
 import { composedRefusal, relayedAnswer } from "./composed-refusal";
 import { NO_TOKEN_MESSAGE, expiredLoginsInWorkspace, loginStep, noStoredLoginHint, workspaceOfBareProject } from "./credentials";
 import { envelope, isEnvelope, reframed } from "./envelope";
@@ -979,6 +980,7 @@ async function retoldUnopened(call: LaneCall, shaped: Args, facts: Args | null, 
 export async function forwardCall(command: string, given: Args, local: (args: Args) => Promise<string>, deps: ForwarderDeps = {}): Promise<string> {
   const rule = FORWARDED_TOOLS[command];
   if (!rule || forwardSession()) return local(given);
+  if (isAcceptAgreement(command, given)) return acceptAgreementAnswer(command, given, deps.env ?? process.env);
 
   const stored = submitStoreArgs(command, withClientProjectPath(command, given));
   if ("refused" in stored) return stored.refused;

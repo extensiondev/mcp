@@ -35,11 +35,12 @@ export const schema = {
           "configure-store",
           "connect",
           "first-submission",
+          "accept-agreement",
           "mint-signing",
           "listing-visibility",
         ],
         default: "submit",
-        description: `${SUBMIT_WRITE_SAFETY} submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's rollout. connect: key-entry page. first-submission: first listing. mint-signing (Safari): signing assets. listing-visibility: hidden.`,
+        description: `${SUBMIT_WRITE_SAFETY} submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: Chrome rollout. connect: key-entry page. first-submission: first listing. mint-signing (Safari): signing assets. listing-visibility: hidden.`,
       },
       project: PROJECT_TOKEN_INPUT,
       workspace: {
@@ -60,7 +61,7 @@ export const schema = {
       },
       version: {
         type: "string",
-        description: "Label; default the built manifest's version.",
+        description: "Label; default: manifest version.",
       },
       dryRun: {
         type: "boolean",

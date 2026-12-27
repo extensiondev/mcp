@@ -725,7 +725,7 @@ Read a project's store state. Answers preflight, status or a dry run, as action 
 | `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
 | `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | The stores to read; without it, Chrome alone, and no other store is in the answer. |
 | `buildSha` | string | no |  | A completed build's sha (extension_builds_read). |
-| `version` | string | no |  | Label; default the built manifest's version. |
+| `version` | string | no |  | Label; default: manifest version. |
 | `projectPath` | string | no |  | Folder with manifest.json or package.json. |
 | `detail` | boolean \| array | no |  | true or ["chrome"]: full readiness rows. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
@@ -736,12 +736,12 @@ Submit an extension.dev build to the stores. A call without approvalId, or exten
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `action` | "submit" \| "sync-listing" \| "patch-listing" \| "cancel" \| "rollout" \| "release" \| "publish" \| "review" \| "configure-store" \| "connect" \| "first-submission" \| "mint-signing" \| "listing-visibility" | no | `"submit"` | Without approvalId: the approval link, or a client showing it holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's rollout. connect: key-entry page. first-submission: first listing. mint-signing (Safari): signing assets. listing-visibility: hidden. |
+| `action` | "submit" \| "sync-listing" \| "patch-listing" \| "cancel" \| "rollout" \| "release" \| "publish" \| "review" \| "configure-store" \| "connect" \| "first-submission" \| "accept-agreement" \| "mint-signing" \| "listing-visibility" | no | `"submit"` | Without approvalId: the approval link, or a client showing it holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: Chrome rollout. connect: key-entry page. first-submission: first listing. mint-signing (Safari): signing assets. listing-visibility: hidden. |
 | `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
 | `workspace` | string | no |  | connect: a workspace's shared account. |
 | `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Stores; submit, publish, sync-listing take several per approval. |
 | `buildSha` | string | no |  | A completed build's sha (extension_builds_read). |
-| `version` | string | no |  | Label; default the built manifest's version. |
+| `version` | string | no |  | Label; default: manifest version. |
 | `dryRun` | boolean | no |  | Omitted: submit dry runs, other actions run. true sends nothing (sync-listing: what it would write). false submits and stops at the draft under the default modes. |
 | `projectPath` | string | no |  | sync-listing: project root, never uploaded. |
 | `approvalId` | string | no |  | Once approved, same arguments; a real submission needs a workspace owner's approval every time. |

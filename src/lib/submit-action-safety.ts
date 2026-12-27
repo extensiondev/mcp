@@ -21,7 +21,7 @@ export const SUBMIT_SHIP_ACTIONS = ["publish", "review", "cancel", "rollout", "r
 
 export const SUBMIT_SETTING_ACTIONS = ["configure-store"] as const;
 
-export const SUBMIT_CONNECT_ACTIONS = ["connect", "first-submission"] as const;
+export const SUBMIT_CONNECT_ACTIONS = ["connect", "first-submission", "accept-agreement"] as const;
 
 /* @invariant AN ACT ONLY ONE STORE HAS NAMES THAT STORE IN ONE TABLE
  * (ledger 1797). release puts an approved App Store version on sale, rollout

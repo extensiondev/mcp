@@ -3235,7 +3235,7 @@
           "name": "version",
           "type": "string",
           "required": false,
-          "description": "Label; default the built manifest's version."
+          "description": "Label; default: manifest version."
         },
         {
           "name": "projectPath",
@@ -3272,10 +3272,10 @@
       "inputs": [
         {
           "name": "action",
-          "type": "\"submit\" | \"sync-listing\" | \"patch-listing\" | \"cancel\" | \"rollout\" | \"release\" | \"publish\" | \"review\" | \"configure-store\" | \"connect\" | \"first-submission\" | \"mint-signing\" | \"listing-visibility\"",
+          "type": "\"submit\" | \"sync-listing\" | \"patch-listing\" | \"cancel\" | \"rollout\" | \"release\" | \"publish\" | \"review\" | \"configure-store\" | \"connect\" | \"first-submission\" | \"accept-agreement\" | \"mint-signing\" | \"listing-visibility\"",
           "required": false,
           "default": "submit",
-          "description": "Without approvalId: the approval link, or a client showing it holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: raise Chrome's rollout. connect: key-entry page. first-submission: first listing. mint-signing (Safari): signing assets. listing-visibility: hidden."
+          "description": "Without approvalId: the approval link, or a client showing it holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: Chrome rollout. connect: key-entry page. first-submission: first listing. mint-signing (Safari): signing assets. listing-visibility: hidden."
         },
         {
           "name": "project",
@@ -3305,7 +3305,7 @@
           "name": "version",
           "type": "string",
           "required": false,
-          "description": "Label; default the built manifest's version."
+          "description": "Label; default: manifest version."
         },
         {
           "name": "dryRun",

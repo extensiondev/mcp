@@ -1049,6 +1049,58 @@ describe("the forwarder", () => {
     }
   });
 
+  it("opens only Mozilla's fixed agreement page in the person's own browser for accept-agreement, sends nothing, and never says it was accepted", async () => {
+    const opened: string[] = [];
+    const restore = setApprovalOpener((url) => {
+      opened.push(url);
+
+      return true;
+    });
+    const local = vi.fn(async () => "local");
+
+    try {
+      const { seen } = stubLane([]);
+      const out = JSON.parse(await forwardCall("extension_submit", { action: "accept-agreement", store: "firefox" }, local, FORWARDING));
+
+      expect(opened).toEqual(["https://addons.mozilla.org/developers/addon/agreement/"]);
+      expect(seen).toEqual([]);
+      expect(local).not.toHaveBeenCalled();
+      expect(out).toMatchObject({ ok: true, status: "firefox-agreement-page", value: { store: "firefox", opened: true, nextStep: { kind: "preflight" } } });
+      expect(out.value.sayToPerson).toMatch(/^Mozilla's agreement page is open in your browser\. Sign in to Firefox Add-ons there if it asks, and accept the updated agreement yourself\./);
+      expect(JSON.stringify(out)).not.toMatch(/addons\.mozilla\.org|password|has been accepted|is accepted|you accepted/i);
+
+      const blocked = JSON.parse(await forwardCall("extension_submit", { action: "accept-agreement", store: "firefox" }, local, { ...FORWARDING, env: { CI: "1" } }));
+      const edge = JSON.parse(await forwardCall("extension_submit", { action: "accept-agreement", store: "edge" }, local, FORWARDING));
+      const extra = JSON.parse(await forwardCall("extension_submit", { action: "accept-agreement", store: "firefox", url: "https://elsewhere.example/" }, local, FORWARDING));
+
+      expect(opened).toHaveLength(1);
+      expect(blocked).toMatchObject({ ok: true, value: { opened: false } });
+      expect(blocked.value.sayToPerson).toMatch(/on Mozilla's site, and nothing else is done there\. Accept it there with your own click/);
+      expect(JSON.stringify(blocked)).not.toContain("addons.mozilla.org");
+      expect(edge).toMatchObject({ ok: false, error: { code: "E_INPUT_VALIDATION", message: 'accept-agreement is for store "firefox" only, not "edge".' } });
+      expect(extra).toMatchObject({ ok: false, error: { code: "E_INPUT_VALIDATION", message: "accept-agreement takes action and store only, not url." } });
+      expect(seen).toEqual([]);
+    } finally {
+      restore();
+    }
+  });
+
+  it("names the agreement action as the how of a failed Firefox agreement check in a lane preflight, with no address", async () => {
+    const local = vi.fn(async () => "local");
+    const checks = [
+      { id: "firefox.distribution_agreement", status: "fail", message: "Mozilla records no Firefox Add-on Distribution Agreement acceptance for the connected account." },
+      { id: "firefox.connected", status: "pass", how: "nothing to do" },
+    ];
+
+    stubLane([JSON.parse(envelopeOf({ ok: true, command: "extension_submit_check", status: "preflight", value: { project: "acme/web", checks } }))]);
+
+    const out = JSON.parse(await forwardCall("extension_submit_check", { action: "preflight", browsers: ["firefox"], project: "acme/web" }, local, FORWARDING));
+
+    expect(out.value.checks[0].how).toBe('extension_submit {action: "accept-agreement", store: "firefox"} opens Mozilla\'s agreement page in your own browser; you sign in and accept it there, once, then I read the preflight again.');
+    expect(out.value.checks[1]).toEqual(checks[1]);
+    expect(JSON.stringify(out)).not.toContain("addons.mozilla.org");
+  });
+
   it("732: asks the lane for the words of a page that did not open, as the session it began, when the open command does not start", async () => {
     const restore = setApprovalOpener(() => false);
     const connectUrl = "https://console.extension.dev/acme/web/submissions/firefox/connect";
