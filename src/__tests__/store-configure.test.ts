@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { actionFingerprint } from "../lib/approval-gate";
-import { firefoxConnectSentences, firefoxSourceArchiveLine, firefoxSourcesOutcome, firefoxWorkspaceKeyPairSentences } from "../lib/firefox-store";
+import { firefoxConnectSentences, firefoxKeyPairFailedSentences, firefoxSourceArchiveLine, firefoxSourcesOutcome, firefoxWorkspaceKeyPairSentences } from "../lib/firefox-store";
 import { approvalVerdict } from "../lib/approval-policy";
-import { STORE_SETTINGS_ACTION, modeToPatch, readStoreSettingsChange, requestedLines, storeSettingsDigest } from "../lib/store-settings";
+import { CREDENTIAL_LABELS, STORE_SETTINGS_ACTION, modeToPatch, readStoreSettingsChange, requestedLines, storeSettingsDigest } from "../lib/store-settings";
 import { submitCheckRefused } from "../lib/submit-action-safety";
 import { TOOL_POLICY } from "../lib/tool-policy";
 import { validateToolInput } from "../lib/validate-input";
@@ -184,6 +184,19 @@ describe("extension_submit configure-store changes a store's settings as a plain
     expect(workspace).toContain('Call extension_submit {action: "connect", store: "firefox", replace: true}: its guided window');
 
     for (const say of [connect, workspace]) expect(say).not.toMatch(/addons\.mozilla\.org|Paste them|take the current pair/);
+  });
+
+  it("sends a refused project key pair and the Firefox key label to the console form, never to Mozilla's key page", () => {
+    const connectUrl = "https://console.example/acme/widget/project-settings/stores?connect=firefox";
+    const said = [
+      firefoxKeyPairFailedSentences("Mozilla refused the pair.", connectUrl, "issuer-unknown"),
+      firefoxKeyPairFailedSentences("Mozilla refused the pair.", connectUrl, "secret-mismatch"),
+      CREDENTIAL_LABELS.firefox,
+    ];
+
+    for (const say of said) expect(say).not.toContain("addons.mozilla.org");
+    for (const say of said.slice(0, 2)) expect(say).toContain(`console's Firefox form says Mozilla shows`);
+    for (const say of said.slice(0, 2)) expect(say).toContain(`connect Firefox Add-ons again at ${connectUrl}`);
   });
 
   it("918: keeps the enabled refusal, since the check tool's schema types storeSettings as a bare object and a mode that may leave a dry run goes to the lane", () => {

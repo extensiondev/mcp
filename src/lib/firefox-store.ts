@@ -67,8 +67,8 @@ function keyPairCause(cause: string | undefined): string {
 
 function keyPairFix(cause: string | undefined): string {
   return cause === "issuer-unknown"
-    ? `Mozilla no longer knows the issuer on file, so the key was revoked or regenerated at ${AMO_API_KEY_PAGE}; take the current pair from there (or generate one)`
-    : `The issuer and secret do not match; re-copy both from ${AMO_API_KEY_PAGE}`;
+    ? "Mozilla no longer knows the issuer on file, so the key was revoked or regenerated; take the current pair (or generate one) where the console's Firefox form says Mozilla shows it,"
+    : "The issuer and secret do not match; copy both again from where the console's Firefox form says Mozilla shows them,";
 }
 
 export function firefoxKeyPairFailedSentences(reason: string, connectUrl: string, cause?: string): string {

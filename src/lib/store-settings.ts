@@ -10,7 +10,6 @@ import crypto from "node:crypto";
 
 import { composedDashboardUrl } from "./dashboard-url-meter";
 import { edgeListingUrlOf } from "./edge-listing";
-import { AMO_API_KEY_PAGE } from "./firefox-store";
 import { isRow, text } from "./row";
 
 type Row = Record<string, unknown>;
@@ -100,7 +99,7 @@ export type StoreSettingsPatch = Partial<Record<(typeof PATCH_KEYS)[number], boo
 
 export const CREDENTIAL_LABELS: Record<StoreSettingsStore, string> = {
   chrome: "the Chrome Web Store connection (Connect Chrome Web Store; Google asks for one click)",
-  firefox: `the JWT issuer and the JWT secret, as the console form labels them, issued once at ${AMO_API_KEY_PAGE}`,
+  firefox: "the JWT issuer and the JWT secret, as the console form labels them and where it says Mozilla shows them",
   edge: "the Publish API Client ID, the Publish API key and the Product ID (GUID) from Partner Center, as the console form labels them",
   safari: "the App Store Connect issuer ID, the App Store Connect key ID and the App Store Connect private key (.p8), as the console form labels them",
 };
