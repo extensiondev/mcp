@@ -336,7 +336,8 @@ describe("the guided Chrome first listing answer", () => {
     const out = JSON.parse((await guideChromeListing(sheetAnswer("first-submission-to-do"), {}, runtime(launches, tmp), deps))!);
 
     expect(launches.map((plan) => [plan.choice.browser, plan.url])).toEqual([["chromium", DASHBOARD_HOME]]);
-    expect(out).toMatchObject({ status: "first-listing-guided", value: { opened: true, landedOn: DASHBOARD_HOME, guidedBrowser: { browser: "chromium" }, nextStep: { kind: "dashboard", url: DASHBOARD_HOME } } });
+    expect(out).toMatchObject({ status: "first-listing-guided", value: { opened: true, guidedBrowser: { browser: "chromium" }, nextStep: { kind: "dashboard", url: expect.stringMatching(/\/extensiondev\/extension-dev-tools\/submissions\/chrome$/) } } });
+    expect(JSON.stringify([out.value, out.hint])).not.toContain("webstore/devconsole");
     expect(out.value).not.toHaveProperty("openPages");
     expect(out.value.sayToPerson).toContain(signInLine(""));
     expect(out.value.sayToPerson).toContain("the next step is to press \"Create and fill the Chrome listing\" in the panel");

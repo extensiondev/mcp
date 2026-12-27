@@ -9,10 +9,13 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { ConsoleProjectPage } from "@extension.dev/urls/paths";
+
 import { CDPConnection } from "./cdp-connection";
 import { chromeLocalesOf } from "./chrome-listing-languages";
 import { CHROME_PRIVATE_LABEL, chromePlan, type ChromePlan, type ChromeVisibilityPick, type FetchBytes } from "./chrome-listing-plan";
 import { clientProjectDir } from "./client-roots";
+import { consoleProjectUrl } from "./console-urls";
 import { DASHBOARD_HOME, DASHBOARD_PAGE, itemUrl, newRun, panelSource, panelTick, submitRow, type ChromeRun, type ItemSave, type SubmittedMark } from "./chrome-panel";
 import { envelope } from "./envelope";
 import { guidedEngine, guidedInstallAsk } from "./guided-browser";
@@ -338,6 +341,8 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
   if (value.action !== "first-submission" || value.store !== "chrome" || !workspace || !project) return null;
   if (!listingFillable("chrome", status, value)) return null;
 
+  const storesPage = consoleProjectUrl({ workspace, project }, ConsoleProjectPage.store("chrome"), text(args.api) || undefined);
+
   const updating = chromeItemLive(status, value);
 
   const command = text(parsed.command) || "extension_submit";
@@ -360,7 +365,7 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
       ok: true,
       command,
       status: CHROME_LISTING_STATUS,
-      value: { ...kept, opened: true, progress: progressOf(live), sayToPerson: say, nextStep: live.progress.submitted ? nextStep("watch", `Read the review with ${statusCall(slug)}.`) : live.progress.finished ? nextStep("publish", submitRow(live)) : nextStep("dashboard", say, live.progress.itemId ? itemUrl(live.progress) : DASHBOARD_HOME) },
+      value: { ...kept, opened: true, progress: progressOf(live), sayToPerson: say, nextStep: live.progress.submitted ? nextStep("watch", `Read the review with ${statusCall(slug)}.`) : live.progress.finished ? nextStep("publish", submitRow(live)) : nextStep("dashboard", say, storesPage) },
       hint: `${hint}${saveItemStep(live, slug)}${submittedStep(live, slug)}`,
     });
   }
@@ -412,10 +417,9 @@ export async function guideChromeListing(result: string, args: Args, runtime: Gu
       ...kept,
       opened: true,
       guidedBrowser: { opened: true, browser: opened.choice.browser, why: opened.choice.why, profile: opened.profileDir, reused: opened.launched.reused, ...launchFacts(opened.launched) },
-      landedOn: start,
       progress: progressOf(run),
       sayToPerson: say,
-      nextStep: nextStep("dashboard", "Say value.sayToPerson to the person; the press on the panel is theirs.", start),
+      nextStep: nextStep("dashboard", "Say value.sayToPerson to the person; the press on the panel is theirs.", storesPage),
     },
     hint: [
       restarted,

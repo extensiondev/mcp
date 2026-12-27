@@ -14,6 +14,7 @@ import { composedDashboardUrl } from "./dashboard-url-meter";
 import { envelope, isEnvelope, reframed } from "./envelope";
 import { platformVersionNote, sourceFirstSentence } from "./hand-upload";
 import { itemPackageUrl, packageAddressMode, packageFileOf, packagePathOf, type PackageScope } from "./package-address";
+import { mcpOrigins } from "./origins";
 import { isRow, text } from "./row";
 import { dropTrailing } from "./linear-text";
 import { localMoment } from "./device-wait";
@@ -27,6 +28,16 @@ export const NOT_CONNECTED_CODES = new Set(["STORE_NOT_CONNECTED", "STORE_CONNEC
 export const ITEM_NOT_LINKED_CODE = "STORE_ITEM_NOT_LINKED";
 
 const CHROME_DASHBOARD = "https://chrome.google.com/webstore/devconsole";
+
+function consolePageOnly(url: string, consoleUrl: string): string {
+  try {
+    const page = new URL(url);
+
+    return page.origin === new URL(consoleUrl).origin ? page.href : "";
+  } catch {
+    return "";
+  }
+}
 
 export type ConnectionSource = "project" | "workspace";
 
@@ -295,7 +306,7 @@ export function runPublishRefusedStep(refusals: Array<{ store: string; message: 
   );
 }
 
-export function doneStep(stores: string[], itemUrl: string, taken: string[] = [], modes: ModeIds = {}): NextStep {
+export function doneStep(stores: string[], _itemUrl: string, taken: string[] = [], modes: ModeIds = {}): NextStep {
   const publishing = stores.filter((store) => runPublishesAfterUpload(store, modes));
   if (publishing.length > 0 && publishing.length === stores.length) return runPublishesStep(publishing, modes, true);
 
@@ -320,7 +331,6 @@ export function doneStep(stores: string[], itemUrl: string, taken: string[] = []
     drafts
       ? `${uploaded} To send the next upload on to review, set the store's submission mode: extension_approvals_request {act: "extension_submit", args: {action: "configure-store", ...}} asks for the one owner approval and extension_submit with that approvalId saves it; or save it in the project's store settings on extension.dev.`
       : `The platform recorded the submission for ${storeNames(stores)}; each store's own review comes after this.`,
-    drafts ? undefined : itemUrl || undefined,
   );
 }
 
@@ -394,9 +404,9 @@ export function itemLinkUrls(rows: unknown[], settingsUrl: string, scope?: Packa
   const pick = (key: string) => rows.map((row) => (isRow(row) ? text(row[key]) : "")).find(Boolean) ?? "";
 
   return {
-    newItemUrl: pick("newItemUrl") || composedDashboardUrl(CHROME_DASHBOARD),
+    newItemUrl: consolePageOnly(pick("newItemUrl"), settingsUrl) || `${settingsUrl}?connect=chrome`,
     packageUrl: itemPackageUrl(rows, scope, settingsUrl),
-    linkItemUrl: pick("linkItemUrl") || `${settingsUrl}?connect=chrome`,
+    linkItemUrl: consolePageOnly(pick("linkItemUrl"), settingsUrl) || `${settingsUrl}?connect=chrome`,
     ...(text(scope?.head) ? { head: text(scope?.head) } : {}),
     ...(text(scope?.headRoute) ? { headRoute: text(scope?.headRoute) } : {}),
   };
@@ -486,13 +496,12 @@ export function connectionOf(json: Row, apiHint?: string): (StoreConnection & Pa
   const row = json.connection;
   const kind = text(row.kind) || null;
   const reason = text(row.reason) || text(row.message) || text(row.lastCheckMessage);
-  const itemUrl = chromeItemUrl(row);
   const connectUrl = text(json.connectUrl) || text(row.connectUrl);
   const source = connectionSourceOf(row.source) ?? connectionSourceOf(json.connectionSource);
   const packageAnswered = text(row.packageUrl) || text(json.packageUrl);
   const packageKey = packageAddressMode(apiHint) === "path" ? "packageUrl" : "packageFile";
   const links = [
-    ...["newItemUrl", "linkItemUrl"].map((key) => [key, text(row[key]) || text(json[key])] as const),
+    ...["newItemUrl", "linkItemUrl"].map((key) => [key, consolePageOnly(text(row[key]) || text(json[key]), mcpOrigins(apiHint).console)] as const),
     [packageKey, packageKey === "packageUrl" ? packageAnswered : packagePathOf(packageAnswered)] as const,
   ].filter(([, url]) => url);
 
@@ -510,7 +519,6 @@ export function connectionOf(json: Row, apiHint?: string): (StoreConnection & Pa
     ...(typeof row.itemLinked === "boolean" ? { itemLinked: row.itemLinked } : {}),
     ...Object.fromEntries(links),
     ...(reason ? { reason } : {}),
-    ...(itemUrl ? { itemUrl } : {}),
     ...(connectUrl ? { connectUrl } : {}),
   };
 }

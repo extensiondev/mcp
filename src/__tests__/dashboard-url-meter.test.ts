@@ -19,7 +19,7 @@ import {
 } from "../lib/dashboard-url-meter";
 import { envelope } from "../lib/envelope";
 import { AMO_API_KEY_PAGE } from "../lib/firefox-store";
-import { chromeItemUrl, itemLinkUrls } from "../lib/store-connection";
+import { chromeItemUrl } from "../lib/store-connection";
 import { readStoreSettingsChange } from "../lib/store-settings";
 
 type Sent = { event: string; properties: Record<string, unknown> };
@@ -193,8 +193,8 @@ describe("a store dashboard address this server composes is counted once per ans
   });
 
   it("counts nothing for a dashboard address the platform sent, even one the composed address prefixes", async () => {
-    const newItem = itemLinkUrls([], "https://console.extension.dev/acme/widget/settings");
-    const received = `${newItem.newItemUrl}/pub-1/item-1/edit`;
+    const home = chromeItemUrl({ itemId: "item-1" });
+    const received = `${home}/pub-1/item-1/edit`;
 
     const properties = await meterComposedDashboardUrls(
       { command: "extension_submit", status: "preflight", value: { dashboardUrl: received, itemUrl: received }, hint: `The item's dashboard is ${received}.` },

@@ -113,7 +113,7 @@ describe("the package address helper", () => {
 
   it("a connection record keeps the package as a path, never the tokened address, except in local path mode", () => {
     const record = connectionOf(notLinked(TOKENED), PROD);
-    expect(record).toMatchObject({ packageFile: `builds/${SHA}/chrome.zip`, newItemUrl: NEW_ITEM, linkItemUrl: LINK_ITEM });
+    expect(record).toMatchObject({ packageFile: `builds/${SHA}/chrome.zip`, linkItemUrl: LINK_ITEM });
     expect(JSON.stringify(record)).not.toMatch(LEAK);
     expect(connectionOf(notLinked(LOCAL_TOKENED), LOCAL)).toMatchObject({ packageUrl: LOCAL_TOKENED });
   });
