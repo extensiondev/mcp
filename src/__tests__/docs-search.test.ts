@@ -268,6 +268,41 @@ describe("1633, 1872: the first result carries its whole section as its snippet"
     expect(out.value.results[0].cut).toBe(true);
   });
 
+  it("names no store dashboard address in a section, a snippet or a result, keeping its link words and every docs link", async () => {
+    const page = [
+      "## Prerequisites",
+      "Register at the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) and read [the publishing guide](https://developer.chrome.com/docs/webstore/publish).",
+      "Your item lives at `chrome.google.com/webstore/devconsole/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b`; Edge keys sit at https://partner.microsoft.com/en-us/dashboard/microsoftedge/overview.",
+      "Listing: https://chromewebstore.google.com/detail/abcdefghijklmnopabcdefghijklmnop",
+      "Older items: https://chrome.google.com/webstore/developer/dashboard. Apple keys: https://developer.apple.com/account/resources/certificates; read https://developer.apple.com/documentation/safariservices first.",
+      "## Next",
+      "Read on.",
+    ].join("\n\n");
+    const dashboardHit = { title: "Open the dashboard", url: "https://addons.mozilla.org/en-US/developers/addons", snippet: "Sign in.", score: 5 };
+    const mentioning = { title: "publishing/firefox", url: "https://extension.js.org/docs/publishing/firefox", snippet: "Keys at <https://addons.mozilla.org/developers/addon/api/key/> and App Store Connect at appstoreconnect.apple.com.", score: 3 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        calls.push(String(url));
+
+        return String(url).includes("/api/docs/search")
+          ? Response.json({ results: [{ title: "publishing/chrome-credentials > Prerequisites", url: PAGE, snippet: "Register at ...", score: 9 }, dashboardHit, mentioning] })
+          : markdown(page)();
+      }),
+    );
+
+    const out = JSON.parse(await handler({ query: "publish to chrome" }));
+    const text = JSON.stringify(out);
+
+    expect(out.value.results.map((hit: { url: string }) => hit.url)).toEqual([PAGE, mentioning.url]);
+    expect(out.value.results[0].snippet).toContain("Register at the Chrome Web Store Developer Dashboard and read [the publishing guide](https://developer.chrome.com/docs/webstore/publish).");
+    expect(out.value.results[0].snippet).toContain("Your item lives at the store's own dashboard; Edge keys sit at the store's own dashboard.");
+    expect(out.value.results[0].snippet).toContain("https://chromewebstore.google.com/detail/abcdefghijklmnopabcdefghijklmnop");
+    expect(out.value.results[0].snippet).toContain("Older items: the store's own dashboard. Apple keys: the store's own dashboard; read https://developer.apple.com/documentation/safariservices first.");
+    expect(out.value.results[1].snippet).toBe("Keys at the store's own dashboard and App Store Connect at the store's own dashboard.");
+    expect(text).not.toMatch(/devconsole|developer\/dashboard|developer\.apple\.com\/account|partner\.microsoft\.com|addons\.mozilla\.org\/[^"]*developers|appstoreconnect/);
+  });
+
   it.each<[string, () => Response | Promise<Response>, string?]>([
     ["cannot be reached", () => Promise.reject(new Error("offline"))],
     ["answers an error", () => new Response("## Open it\n\nOpen the panel.", { status: 503, headers: { "content-type": "text/markdown" } })],

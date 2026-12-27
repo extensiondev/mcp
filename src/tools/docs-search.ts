@@ -7,6 +7,7 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { API_BASE } from "../lib/common-schema";
+import { servedDocsHit } from "../lib/docs-dashboards";
 import { docsSection } from "../lib/docs-section";
 import { envelope } from "../lib/envelope";
 import { optionalKernelHook } from "../lib/kernel-hooks";
@@ -212,7 +213,17 @@ export async function handler(args: {
     });
   }
 
-  const { results, hint: cutHint } = await withTopSection(body.results);
+  const listed = body.results.flatMap((hit) => {
+    const served = hit && typeof hit === "object" ? servedDocsHit(hit) : null;
+
+    return served ? [served] : [];
+  });
+  const { results: sectioned, hint: cutHint } = await withTopSection(listed);
+  const results = sectioned.flatMap((hit) => {
+    const served = servedDocsHit(hit);
+
+    return served ? [served] : [];
+  });
   const held = heldBackPlatformPages(body.heldBack);
   const hint = [results.length ? cutHint : NO_MATCH, held ? holdFiltered(held) : results.length ? "" : HOLD_MAY_FILTER].filter(Boolean).join(" ");
 
