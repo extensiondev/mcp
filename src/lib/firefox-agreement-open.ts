@@ -63,7 +63,15 @@ export function isFailedAgreementRow(row: Args): boolean {
  * model in a loop opens it at most once a minute per process, and a call
  * made inside another tool's local step opens nothing.
  */
-export function acceptAgreementAnswer(command: string, args: Args, env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env, mayOpen = true, now: number = Date.now()): string {
+interface OpenContext {
+  env: NodeJS.ProcessEnv | Record<string, string | undefined>;
+  platform: NodeJS.Platform;
+  mayOpen: boolean;
+  now?: number;
+}
+
+export function acceptAgreementAnswer(command: string, args: Args, context: OpenContext): string {
+  const { env, platform, mayOpen, now = Date.now() } = context;
   const extra = Object.keys(args).some((key) => !ALLOWED_KEYS.has(key));
   const store = text(args.store).toLowerCase();
 
@@ -75,7 +83,7 @@ export function acceptAgreementAnswer(command: string, args: Args, env: NodeJS.P
   }
 
   const recent = lastOpenedAt !== null && now - lastOpenedAt < REOPEN_AFTER_MS;
-  const blocked = !mayOpen ? "this call runs inside another tool's local step" : recent ? "it is already open, opened less than a minute ago" : autoOpenBlock({ noShip: false }, env);
+  const blocked = !mayOpen ? "this call runs inside another tool's local step" : recent ? "it is already open, opened less than a minute ago" : autoOpenBlock({ noShip: false }, env, platform);
   const opened = !blocked && openUrl(FIREFOX_AGREEMENT_URL);
   if (opened) lastOpenedAt = now;
 

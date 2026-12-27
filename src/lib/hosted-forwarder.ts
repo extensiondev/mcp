@@ -978,7 +978,7 @@ async function retoldUnopened(call: LaneCall, shaped: Args, facts: Args | null, 
  * names as closed.
  */
 export async function forwardCall(command: string, given: Args, local: (args: Args) => Promise<string>, deps: ForwarderDeps = {}): Promise<string> {
-  if (isAcceptAgreement(command, given)) return acceptAgreementAnswer(command, given, deps.env ?? process.env, !forwardSession());
+  if (isAcceptAgreement(command, given)) return acceptAgreementAnswer(command, given, { env: deps.env ?? process.env, platform: deps.platform ?? process.platform, mayOpen: !forwardSession() });
 
   const rule = FORWARDED_TOOLS[command];
   if (!rule || forwardSession()) return local(given);
