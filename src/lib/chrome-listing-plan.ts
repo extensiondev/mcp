@@ -75,7 +75,14 @@ export function imageSize(bytes: Buffer): { type: "png" | "jpeg"; width: number;
   return null;
 }
 
-export function itemOf(dashboardUrl: unknown): { publisherId: string; itemId: string } | null {
+export function itemOf(dashboardUrl: unknown, storeItem?: unknown): { publisherId: string; itemId: string } | null {
+  if (isRow(storeItem) && storeItem.store === "chrome") {
+    const publisherId = text(storeItem.publisherId);
+    const itemId = text(storeItem.itemId).toLowerCase();
+
+    if (/^[\w-]{1,128}$/.test(publisherId) && /^[a-p]{32}$/.test(itemId)) return { publisherId, itemId };
+  }
+
   const match = ITEM_ADDRESS.exec(text(dashboardUrl));
 
   return match?.[1] && match[2] ? { publisherId: match[1], itemId: match[2].toLowerCase() } : null;
@@ -213,7 +220,7 @@ export async function chromePlan(read: unknown, fetchBytes: FetchBytes, tempRoot
 
   return {
     dir,
-    item: itemOf(body.dashboardUrl),
+    item: itemOf(body.dashboardUrl, body.storeItem),
     fields,
     labels,
     justifications,

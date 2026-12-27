@@ -88,6 +88,14 @@ describe("the Chrome first-listing sheet", () => {
     expect(plan.notes.some((note) => note.startsWith("STORE.md asks for Public"))).toBe(true);
     expect(plan.item).toEqual({ publisherId: "pub-1", itemId: "abcdefghijklmnopabcdefghijklmnop" });
   });
+
+  it("reads the item from the platform's tagged store ids when no dashboard address is sent, and ignores ids of the wrong shape or store", async () => {
+    const read = (body: Record<string, unknown>) => chromePlan(sheet({ dashboardUrl: null, ...body }, "Unlisted"), async (url) => ({ ok: true, bytes: served[url]! }), tmp);
+
+    expect((await read({ storeItem: { store: "chrome", publisherId: "pub-1", itemId: "ABCDEFGHIJKLMNOPABCDEFGHIJKLMNOP" } })).item).toEqual({ publisherId: "pub-1", itemId: "abcdefghijklmnopabcdefghijklmnop" });
+    expect((await read({ storeItem: { store: "chrome", publisherId: "pub/1", itemId: "abcdefghijklmnopabcdefghijklmnop" } })).item).toBeNull();
+    expect((await read({ storeItem: { store: "edge", productId: "abcdefghijklmnopabcdefghijklmnop" } })).item).toBeNull();
+  });
 });
 
 async function planned(): Promise<ChromePlan> {

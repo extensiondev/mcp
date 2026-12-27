@@ -1757,6 +1757,21 @@ describe("the guided store connect opens the MCP's own browser with extension.de
         expect(out.value.sayToPerson).toContain("The next step is to press \"Fill the Edge listing\" in the panel");
       });
 
+      it("reads the Edge product and the App Store app from the platform's tagged store ids when no dashboard address is sent, and ignores an id of the wrong shape", async () => {
+        prodSignIn();
+        const ask = async (extra: Record<string, unknown>) => JSON.parse((await guideFirstListing(firstSubmission("first-submission-waiting", extra), { api: PROD }, bound([])))!);
+        const edge = await ask({ storeItem: { store: "edge", productId: PRODUCT.toUpperCase() } });
+        const safariPage = `https://console.extension.dev/${WORKSPACE}/rebeccat/submissions/safari`;
+        const safari = await ask({ store: "safari", pageUrl: safariPage, storeItem: { store: "safari", appId: "1234567890" } });
+        const wrong = await ask({ storeItem: { store: "edge", productId: "not-a-product" } });
+
+        expect(edge.value.sayToPerson).toContain(PRODUCT);
+        expect(edge.value.sayToPerson).not.toContain("Create new extension");
+        expect(safari.hint).toContain("The project already holds the app record 1234567890.");
+        expect(wrong.value.sayToPerson).toContain("Create new extension");
+        for (const out of [edge, safari, wrong]) expect(JSON.stringify(out)).not.toMatch(STORE_DASHBOARD);
+      });
+
       it("1307: names an approved, unspent approval of the latest build's package and never asks for another", async () => {
         prodSignIn();
         const unspentApproval = { approvalId: "apr_6Xss4619BN1uIB5ie0Q2Vdacz6gebG16", buildSha: "c1d7afe", packageSha256: "e7d2df4d6fe9".padEnd(64, "0"), approvalUrl: "https://www.extension.dev/device/approve/apr_6Xss4619BN1uIB5ie0Q2Vdacz6gebG16" };

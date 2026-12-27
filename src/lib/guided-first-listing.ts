@@ -23,8 +23,14 @@ const PRODUCT_IN_URL = /\/microsoftedge\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0
 
 const APP_IN_URL = /^https:\/\/appstoreconnect\.apple\.com\/apps\/(\d{6,12})(?:[/?#]|$)/i;
 
-export function appRecordStart(dashboardUrl: unknown): { productId: string } {
-  return { productId: APP_IN_URL.exec(text(dashboardUrl))?.[1] ?? "" };
+function storeItemId(storeItem: unknown, store: string, key: string, shape: RegExp): string {
+  const id = isRow(storeItem) && storeItem.store === store ? text(storeItem[key]) : "";
+
+  return shape.test(id) ? id : "";
+}
+
+export function appRecordStart(dashboardUrl: unknown, storeItem?: unknown): { productId: string } {
+  return { productId: storeItemId(storeItem, "safari", "appId", /^\d{6,12}$/) || (APP_IN_URL.exec(text(dashboardUrl))?.[1] ?? "") };
 }
 
 export function signInSentence(args: { label: string; slug: string; storeName: string; signedIn: boolean }): string {
@@ -39,8 +45,8 @@ export function appRecordSay(args: { label: string; productId: string; slug: str
   return `${signInSentence({ label: args.label, slug: args.slug, storeName: "App Store", signedIn: args.signedIn === true })} Once the page loads signed in, it opens ${args.productId ? `App Privacy of the app ${args.productId}` : "Apps"} in App Store Connect with the extension.dev tools panel open on its one button; sign in to App Store Connect there if it asks. The next step is to press ${args.productId ? '"Finish the App Store Connect steps"' : '"Create the App Store app record"'} in the panel: it ${create}answers App Privacy's data collection question only when STORE.md says the app collects no data, and presses Save. At Publish on App Privacy it opens a workspace owner's extension.dev approval of that exact act itself (this app and the answers STORE.md records) and presses Publish once only after it reads approved; when STORE.md records no answer, the person answers and presses Publish. App Store Connect's API cannot create an app or answer App Privacy, so these are the only steps on the website; every version then goes to review through the API. If no panel shows, ask the person what the console page says. ${GUIDED_WINDOW_STAYS}`;
 }
 
-export function firstListingStart(dashboardUrl: unknown): { productId: string } {
-  return { productId: PRODUCT_IN_URL.exec(text(dashboardUrl))?.[1]?.toLowerCase() ?? "" };
+export function firstListingStart(dashboardUrl: unknown, storeItem?: unknown): { productId: string } {
+  return { productId: storeItemId(storeItem, "edge", "productId", /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i).toLowerCase() || (PRODUCT_IN_URL.exec(text(dashboardUrl))?.[1]?.toLowerCase() ?? "") };
 }
 
 export function firstListingSay(args: { label: string; productId: string; slug: string; signedIn?: boolean }): string {
@@ -121,7 +127,7 @@ export async function guideFirstListing(result: string, args: Args, runtime: Gui
   if (status !== "first-submission-to-do" && status !== "first-submission-waiting") return null;
 
   const apple = value.store === "safari";
-  const start = apple ? appRecordStart(value.dashboardUrl) : firstListingStart(value.dashboardUrl);
+  const start = apple ? appRecordStart(value.dashboardUrl, value.storeItem) : firstListingStart(value.dashboardUrl, value.storeItem);
   const guideQuery = `?guide=${FIRST_LISTING_GUIDE}`;
   const opened = await openGuided({ workspace, next: `/${workspace}/${project}/submissions/${value.store}${guideQuery}`, plainUrl: `${pageUrl.split("?")[0]}${guideQuery}`, storePage: null, api: text(args.api) || undefined, runtime, projectPath: text(args.projectPath) });
 
