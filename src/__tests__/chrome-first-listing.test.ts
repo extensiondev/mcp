@@ -232,7 +232,8 @@ describe("the tools panel the MCP places on the Chrome dashboard (1277)", () => 
     expect(await answerPanel(run, { type: "tools:product" }, { tabUrl: `${DASHBOARD_HOME}/pub-1/${ITEM}/edit`, save })).toEqual({ ok: true, connectedAs: "" });
     expect(await answerPanel(run, { type: "tools:product" }, { tabUrl: `${DASHBOARD_HOME}/pub-1/${ITEM}/edit`, save })).toEqual({ ok: true, connectedAs: "" });
     expect(saved).toEqual([{ itemId: ITEM, publisherId: "pub-1" }]);
-    expect(submitRow(run)).toMatch(/^Submit for review: this item was made in the dashboard/);
+    expect(submitRow(run)).toMatch(/^Submit for review: first the person turns on "Pasted in the Chrome dashboard" on the project's Chrome store page in the extension\.dev console, which a first Chrome review needs and only they can say \(the publish is refused until they do\); then this item was made in the dashboard/);
+    expect(submitRow(run)).not.toMatch(/dashboardPasted|configure-store/);
   });
 
   it("1886: marks the first submission once, only for this run's finished item the project holds, and never for an item Chrome serves", async () => {
@@ -382,7 +383,7 @@ describe("the guided Chrome first listing answer", () => {
 
     const open = JSON.parse((await guideChromeListing(sheetAnswer("first-submission-to-do"), {}, runtime(launches, tmp), deps))!);
 
-    expect(open.value.progress.checklist).toEqual(["Data usage disclosures on Privacy: yours to answer", expect.stringMatching(/^Submit for review: extension_approvals_request /)]);
+    expect(open.value.progress.checklist).toEqual(["Data usage disclosures on Privacy: yours to answer", expect.stringMatching(/^Submit for review: first the person turns on "Pasted in the Chrome dashboard" on the project's Chrome store page in the extension\.dev console, which a first Chrome review needs and only they can say \(the publish is refused until they do\); then extension_approvals_request /)]);
     expect(open.value.sayToPerson).toMatch(/^The Chrome draft is filled and saved, and it stays a draft;/);
 
     finished.progress.missing = [];
@@ -390,12 +391,12 @@ describe("the guided Chrome first listing answer", () => {
 
     const after = JSON.parse((await guideChromeListing(sheetAnswer("first-submission-to-do"), {}, runtime(launches, tmp), deps))!);
 
-    expect(after.value.progress).toMatchObject({ filled: ["Data usage disclosures, answered on the page (Privacy)"], checklist: [expect.stringMatching(/^Submit for review: extension_approvals_request /)] });
+    expect(after.value.progress).toMatchObject({ filled: ["Data usage disclosures, answered on the page (Privacy)"], checklist: [expect.stringMatching(/^Submit for review: first the person turns on "Pasted in the Chrome dashboard" on the project's Chrome store page in the extension\.dev console, which a first Chrome review needs and only they can say \(the publish is refused until they do\); then extension_approvals_request /)] });
     expect(after.value.sayToPerson).toMatch(/ready for review; the one step left is the approval-gated publish call\.$/);
 
     expect(launches).toHaveLength(1);
-    expect(after.value.nextStep).toMatchObject({ kind: "publish", say: expect.stringMatching(/^Submit for review: extension_approvals_request \{act: "extension_submit", args: \{action: "publish", project: "extensiondev\/extension-dev-tools", browsers: \["chrome"\]\}\}/) });
-    expect(after.hint).toMatch(/^The guided Chrome run finished and this read changed nothing\. To send the saved draft to review, extension_approvals_request/);
+    expect(after.value.nextStep).toMatchObject({ kind: "publish", say: expect.stringMatching(/^Submit for review: first the person turns on "Pasted in the Chrome dashboard" on the project's Chrome store page in the extension\.dev console, which a first Chrome review needs and only they can say \(the publish is refused until they do\); then extension_approvals_request \{act: "extension_submit", args: \{action: "publish", project: "extensiondev\/extension-dev-tools", browsers: \["chrome"\]\}\}/) });
+    expect(after.hint).toMatch(/^The guided Chrome run finished and this read changed nothing\. To send the saved draft to review, first the person turns on "Pasted in the Chrome dashboard" on the project's Chrome store page in the extension\.dev console.+then extension_approvals_request/);
     expect(after.hint).toContain(GUIDED_WINDOW_CLOSE);
 
     const refilled = JSON.parse((await guideChromeListing(sheetAnswer("first-submission-to-do"), { replace: true }, runtime(launches, tmp), deps))!);

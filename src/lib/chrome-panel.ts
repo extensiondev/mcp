@@ -343,10 +343,21 @@ export async function panelTick(run: ChromeRun, page: PanelPage, context: PanelC
   return true;
 }
 
+/* @invariant A FINISHED GUIDED CHROME RUN SAYS THE PERSON'S PASTE MARK COMES
+ * FIRST, AND NEVER SETS IT. The platform refuses a first Chrome review until
+ * the person turns on "Pasted in the Chrome dashboard" on the project's
+ * Chrome store page in the console; that mark is the person's own word and
+ * never rides a chat (a connected app's configure-store carrying it is
+ * refused), and a guided run is only this server's account of a window. So
+ * the submit row tells the person to turn it on there before the publish,
+ * instead of letting the publish be refused first, and names no call that
+ * sets it.
+ */
 export function submitRow(run: Pick<ChromeRun, "slug" | "progress">): string {
   const publish = `extension_approvals_request {act: "extension_submit", args: {action: "publish", project: "${run.slug}", browsers: ["chrome"]}}`;
+  const pasted = `first the person turns on "Pasted in the Chrome dashboard" on the project's Chrome store page in the extension.dev console, which a first Chrome review needs and only they can say (the publish is refused until they do); then `;
 
-  if (run.progress.created) return `Submit for review: this item was made in the dashboard, so the platform holds no draft record of it to send yet; extension_approvals_request {act: "extension_submit", args: {action: "submit", project: "${run.slug}", browsers: ["chrome"], buildSha: "<the build's sha>"}} records the build as the item's draft once a workspace owner approves it, and then ${publish} sends it to review the same way`;
+  if (run.progress.created) return `Submit for review: ${pasted}this item was made in the dashboard, so the platform holds no draft record of it to send yet; extension_approvals_request {act: "extension_submit", args: {action: "submit", project: "${run.slug}", browsers: ["chrome"], buildSha: "<the build's sha>"}} records the build as the item's draft once a workspace owner approves it, and then ${publish} sends it to review the same way`;
 
-  return `Submit for review: ${publish} asks a workspace owner to approve it on extension.dev, and extension_submit with the same arguments and that approvalId sends this saved draft to Chrome's review through the Chrome Web Store API under the project's saved Chrome mode, then reads the review state back; nothing is pressed on the page`;
+  return `Submit for review: ${pasted}${publish} asks a workspace owner to approve it on extension.dev, and extension_submit with the same arguments and that approvalId sends this saved draft to Chrome's review through the Chrome Web Store API under the project's saved Chrome mode, then reads the review state back; nothing is pressed on the page`;
 }
