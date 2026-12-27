@@ -32,4 +32,11 @@ describe("a route closed to logins names the one that is open, or the person who
     expect(known?.hint).toContain(`give the person ${page}, the project's store settings, where they connect the store and type its key`);
     expect(known?.hint).toContain("Never ask for a key or take one pasted in the chat: a key is typed only in the extension.dev console.");
   });
+
+  it("names no command, package or terminal when a connected app reads outside its projects", () => {
+    const hint = tokenRefusal("CONNECTED_APP_SCOPE")?.hint ?? "";
+
+    expect(hint).toContain("are read in the extension.dev console.");
+    expect(hint).not.toMatch(/npx|@extension\.dev\/mcp|terminal|local server/i);
+  });
 });

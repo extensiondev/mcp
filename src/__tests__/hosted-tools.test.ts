@@ -2288,7 +2288,7 @@ describe("1175 and 2076: the stored source tools reach /mcp through the tools en
     expect(stuck.pages).toEqual([["popup.js"]]);
   });
 
-  it("1178: answers on the hosted server with the group off that stored source is not open there yet, and names the local server", async () => {
+  it("1178: answers on the hosted server with the group off that stored source is not open there yet, and names no command, package or terminal", async () => {
     const { seen } = stubLane([]);
     const hostedTools = tools.filter((tool) => !(HOSTED_ONLY_TOOL_NAMES as readonly string[]).includes(tool.schema.name));
     const dispatch = createToolDispatcher({ tools: hostedTools, options: { features: ["platform"], noShip: false }, refuse: () => null, openApprovals: false });
@@ -2301,7 +2301,8 @@ describe("1175 and 2076: the stored source tools reach /mcp through the tools en
       expect(body, name).toMatchObject({ ok: false, command: name, status: "hosted-unavailable", error: { code: "E_TOOL_DISABLED" }, value: { hosted: true } });
       expect(body.error.message, name).toContain("not open on this server yet");
       expect(body.error.message, name).not.toContain("https://mcp.extension.dev/mcp");
-      expect(body.hint, name).toContain("npx -y @extension.dev/mcp");
+      expect(body.hint, name).toContain("not open on this connection yet");
+      expect(body.hint, name).not.toMatch(/npx|@extension\.dev\/mcp|terminal|local server/i);
     }
 
     expect(seen).toEqual([]);

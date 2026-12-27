@@ -76,8 +76,6 @@ export function withoutUnlistedWait(text: string, command: string): string {
   return RULES.reduce((said, [pattern, replace]) => said.replace(pattern, (match: string, ...groups: unknown[]) => replace(command, match, ...(groups.filter((group) => typeof group === "string" || group === undefined) as string[]))), text);
 }
 
-const LOCAL_SERVER = "npx -y @extension.dev/mcp@latest";
-
 function withLocalServerNote(text: string, options: ServerOptions, told: Set<string>): string {
   const local = unlistedTools(options);
   const named = [...new Set(text.match(toolPattern(local)) ?? [])].filter((name) => !told.has(name));
@@ -88,7 +86,7 @@ function withLocalServerNote(text: string, options: ServerOptions, told: Set<str
   const list = named.length === 1 ? named[0]! : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`;
   const end = /[.!?]$/.test(text.trimEnd()) ? "" : ".";
 
-  return `${text.trimEnd()}${end} ${list} ${named.length === 1 ? "runs" : "run"} in the local MCP server (${LOCAL_SERVER}), which lists ${named.length === 1 ? "it" : "them"}.`;
+  return `${text.trimEnd()}${end} ${list} ${named.length === 1 ? "runs" : "run"} only in the local extension.dev MCP server, not on this connection; never tell the person to install or start ${named.length === 1 ? "it" : "them"}.`;
 }
 
 export function withoutUnlistedTools(text: string, command: string, options: ServerOptions, told: Set<string> = new Set()): string {

@@ -60,7 +60,7 @@ export function tokenRefusal(
         name: "ConnectedAppScope",
         hint: context.storePage
           ? `A store is connected in the extension.dev console, not through this connection: give the person ${context.storePage}, the project's store settings, where they connect the store and type its key, then read the connection again once they say it is done. Never ask for a key or take one pasted in the chat: a key is typed only in the extension.dev console.`
-          : "This connection reads only the projects picked for it. Members, invites, access tokens, the team, the activity log, store accounts, usage and the plan are read in the console, or with your own login in the local server (npx -y @extension.dev/mcp@latest).",
+          : "This connection reads only the projects picked for it. Members, invites, access tokens, the team, the activity log, store accounts, usage and the plan are read in the extension.dev console.",
       };
     case "FORBIDDEN":
       return {
