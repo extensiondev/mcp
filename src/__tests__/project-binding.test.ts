@@ -1905,6 +1905,7 @@ describe("the guided store connect opens the MCP's own browser with extension.de
 
   describe("a project's store connect with no window to open answers a console connect link", () => {
     const STORE_PAGE = "http://console.extension.localhost/cezaraugusto/rebeccat/project-settings/stores";
+    const CONNECT_PAGE = "http://console.extension.localhost/cezaraugusto/rebeccat/connect/edge";
     const blocked = () => ({ ...runtime("edge", () => new Response("", { status: 404 })), launchBlock: () => "CI is set in this server's environment" });
     let posts: Array<{ url: string; body: unknown }>;
 
@@ -1927,30 +1928,34 @@ describe("the guided store connect opens the MCP's own browser with extension.de
       return JSON.parse(await guideStoreConnect(JSON.stringify({ ...base, value: { ...base.value, ...value } }), { browsers: ["edge"], api: API }, blocked()));
     }
 
-    it("opens a connect session and, with no console address from the platform, gives the store settings page without a code the page never takes, and asks for no key", async () => {
+    it("opens a connect session and gives the console's connect page with the code said beside it, never inside it, and asks for no key", async () => {
       platformAnswers(connectSessionAnswer());
       const out = await connect();
 
       expect(posts).toEqual([{ url: `${API}/api/projects/prj_1/stores/edge/connect-session`, body: {} }]);
-      expect(out).toMatchObject({ ok: true, status: "store-connect-link", value: { project: `${WORKSPACE}/rebeccat`, store: "edge", connectLink: { url: STORE_PAGE, userCode: "WXYZ-KMNP", expiresAt: "2026-12-26T21:00:00.000Z", status: "pending" }, nextStep: { kind: "connect", url: STORE_PAGE } } });
-      expect(out.value.sayToPerson).toMatch(new RegExp(`^Open the store settings of ${WORKSPACE}/rebeccat at ${STORE_PAGE} in the extension\\.dev console and connect Edge Add-ons there\\. A key is typed only in the extension\\.dev console, never in this chat\\.`));
-      expect(out.value.sayToPerson).not.toMatch(/WXYZ-KMNP|code/);
+      expect(out).toMatchObject({ ok: true, status: "store-connect-link", value: { project: `${WORKSPACE}/rebeccat`, store: "edge", connectLink: { url: CONNECT_PAGE, userCode: "WXYZ-KMNP", expiresAt: "2026-12-26T21:00:00.000Z", status: "pending" }, nextStep: { kind: "connect", url: CONNECT_PAGE } } });
+      expect(out.value.sayToPerson).toMatch(new RegExp(`^Open ${CONNECT_PAGE} to connect Edge Add-ons to ${WORKSPACE}/rebeccat in the extension\\.dev console and enter the code WXYZ-KMNP there\\. The code works until .+\\. A key is typed only in the extension\\.dev console, never in this chat\\.`));
       expect(out.hint).toMatch(/^No browser was opened: CI is set in this server's environment\./);
-      expect(JSON.stringify(out)).not.toContain("cs_9f2c1d8e0b7a4c55");
+      expect(JSON.stringify(out)).not.toMatch(/cs_9f2c1d8e0b7a4c55|connect\/edge\?/);
       expect(launches).toEqual([]);
     });
 
-    it("keeps the platform's console address only on the console's own origin, and reads connected and the last refusal", async () => {
-      platformAnswers(connectSessionAnswer({ consoleUrl: "http://console.extension.localhost/connect/WXYZ-KMNP" }, { lastRefusal: { message: "Partner Center refused the key.", at: "2026-12-26T20:40:00.000Z" } }));
+    it("never reads an address the platform sends, gives the store settings page with no code when the code lacks the platform's shape, and reads connected and the last refusal", async () => {
+      platformAnswers(connectSessionAnswer({ consoleUrl: "http://console.extension.localhost/cezaraugusto/rebeccat/connect/edge?session=cs_9f2c1d8e0b7a4c55&code=WXYZ-KMNP" }, { lastRefusal: { message: "Partner Center refused the key.", at: "2026-12-26T20:40:00.000Z" } }));
       const own = await connect();
 
-      platformAnswers(connectSessionAnswer({ consoleUrl: "https://elsewhere.example/connect" }, { status: "connected", connectedAs: "Rebeccat Corp" }));
-      const foreign = await connect();
+      platformAnswers(connectSessionAnswer({ consoleUrl: "https://elsewhere.example/connect" }, { userCode: "WXYZ-KMN1/../../x" }));
+      const odd = await connect();
 
-      expect(own.value.connectLink).toEqual({ url: "http://console.extension.localhost/connect/WXYZ-KMNP", userCode: "WXYZ-KMNP", expiresAt: "2026-12-26T21:00:00.000Z", status: "pending", lastRefusal: "Partner Center refused the key." });
+      platformAnswers(connectSessionAnswer({}, { status: "connected", connectedAs: "Rebeccat Corp" }));
+      const connected = await connect();
+
+      expect(own.value.connectLink).toEqual({ url: CONNECT_PAGE, userCode: "WXYZ-KMNP", expiresAt: "2026-12-26T21:00:00.000Z", status: "pending", lastRefusal: "Partner Center refused the key." });
       expect(own.value.sayToPerson).toContain('The last try was refused: "Partner Center refused the key."');
-      expect(foreign.value.connectLink).toMatchObject({ url: STORE_PAGE, status: "connected", connectedAs: "Rebeccat Corp" });
-      expect(foreign.value.sayToPerson).toBe(`Edge Add-ons is connected to ${WORKSPACE}/rebeccat as Rebeccat Corp.`);
+      expect(odd.value.connectLink).toEqual({ url: STORE_PAGE, status: "pending" });
+      expect(odd.value.sayToPerson).toMatch(new RegExp(`^Open the store settings of ${WORKSPACE}/rebeccat at ${STORE_PAGE} in the extension\\.dev console and connect Edge Add-ons there\\.`));
+      expect(JSON.stringify(odd)).not.toMatch(/WXYZ|elsewhere/);
+      expect(connected.value.sayToPerson).toBe(`Edge Add-ons is connected to ${WORKSPACE}/rebeccat as Rebeccat Corp.`);
     });
 
     it("cuts the store's refusal words and account name to one line of fixed length before a model reads them", async () => {
@@ -1967,13 +1972,13 @@ describe("the guided store connect opens the MCP's own browser with extension.de
       expect(answer.value.sayToPerson).not.toContain("\n");
     });
 
-    it("uses the link the hosted lane already opened instead of opening a second session", async () => {
+    it("uses the session the hosted lane already opened instead of opening a second one, and composes its link rather than reading the lane's", async () => {
       platformAnswers(connectSessionAnswer());
-      const out = await connect({ connectLink: { url: STORE_PAGE, userCode: "LANE-CODE", expiresAt: "2026-12-26T21:30:00.000Z", status: "pending" } });
+      const out = await connect({ connectLink: { url: "https://elsewhere.example/connect", userCode: "ABCD-EFGH", expiresAt: "2026-12-26T21:30:00.000Z", status: "pending" } });
 
       expect(posts).toEqual([]);
       expect(out.status).toBe("store-connect-link");
-      expect(out.value.connectLink).toEqual({ url: STORE_PAGE, userCode: "LANE-CODE", expiresAt: "2026-12-26T21:30:00.000Z", status: "pending" });
+      expect(out.value.connectLink).toEqual({ url: CONNECT_PAGE, userCode: "ABCD-EFGH", expiresAt: "2026-12-26T21:30:00.000Z", status: "pending" });
     });
 
     it("says why no link came when the platform refuses the session, and keeps the Store accounts page", async () => {

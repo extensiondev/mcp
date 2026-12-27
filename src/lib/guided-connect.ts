@@ -513,7 +513,7 @@ async function linkAnswer(facts: { command: string; workspace: string; project: 
   const { project, store, api } = facts;
   if (!project || !store) return plainAnswer(answer, facts.note);
 
-  const given = givenConnectLink(facts.given, project, api);
+  const given = givenConnectLink(facts.given, project, store, api);
   const opened = given ? { link: given } : await openConnectLink({ command: facts.command, project, store, api });
 
   if ("unopened" in opened) return plainAnswer(answer, `${facts.note} No connect link was opened: ${opened.unopened.replace(/\.$/, "")}.`);

@@ -1009,13 +1009,14 @@ describe("the forwarder", () => {
     }
   });
 
-  it("carries the console link of the lane's connect session on every pending connect, from the platform or the store settings page, guided window or not", async () => {
+  it("composes the console connect page of every pending connect from fixed parts, says the code beside it, and never reads an address the lane sends", async () => {
     const restore = setApprovalOpener(() => true);
     const storePage = "https://console.extension.dev/acme/web/project-settings/stores";
+    const page = (store: string) => `https://console.extension.dev/acme/web/connect/${store}`;
     const session = { connectSession: "cs_1", userCode: "WXYZ-KMNP", expiresAt: "2026-12-26T21:00:00.000Z", connectUrl: "https://console.extension.dev/acme/web/submissions/edge/connect?session=cs_1", lastRefusal: { message: "Partner Center refused the key.", at: "2026-12-26T20:40:00.000Z" } };
     const pending = (store: string, value: Record<string, unknown> = {}) =>
       JSON.parse(envelopeOf({ ok: true, command: "extension_submit", status: "connect-pending", value: { store, project: "acme/web", opened: false, ...session, ...value } }));
-    const link = { url: storePage, userCode: "WXYZ-KMNP", expiresAt: "2026-12-26T21:00:00.000Z", status: "pending", lastRefusal: "Partner Center refused the key." };
+    const link = (store: string) => ({ url: page(store), userCode: "WXYZ-KMNP", expiresAt: "2026-12-26T21:00:00.000Z", status: "pending", lastRefusal: "Partner Center refused the key." });
     const handed: any[] = [];
 
     const guide = async (answer: string) => {
@@ -1027,20 +1028,22 @@ describe("the forwarder", () => {
     const local = vi.fn(async () => "local");
 
     try {
-      stubLane([pending("chrome"), pending("chrome", { consoleUrl: "https://elsewhere.example/connect" }), pending("chrome", { consoleUrl: "https://console.extension.dev/connect/abc" }), pending("edge")]);
+      stubLane([pending("chrome"), pending("chrome", { consoleUrl: "https://elsewhere.example/connect" }), pending("chrome", { consoleUrl: "https://console.extension.dev/acme/web/connect/chrome?session=cs_1&code=WXYZ-KMNP" }), pending("chrome", { userCode: "wxyz-kmnp?next=https://elsewhere.example" }), pending("edge")]);
 
       const plain = JSON.parse(await forwardCall("extension_submit", { action: "connect", store: "chrome", project: "acme/web" }, local, FORWARDING));
       const foreign = JSON.parse(await forwardCall("extension_submit", { action: "connect", store: "chrome", project: "acme/web" }, local, FORWARDING));
       const platform = JSON.parse(await forwardCall("extension_submit", { action: "connect", store: "chrome", project: "acme/web" }, local, FORWARDING));
+      const odd = JSON.parse(await forwardCall("extension_submit", { action: "connect", store: "chrome", project: "acme/web" }, local, FORWARDING));
       const guided = JSON.parse(await forwardCall("extension_submit", { action: "connect", store: "edge", project: "acme/web" }, local, { ...FORWARDING, platform: "darwin", guideStoreConnect: guide }));
 
-      expect(plain.value.connectLink).toEqual(link);
-      expect(foreign.value.connectLink).toEqual(link);
-      expect(platform.value.connectLink).toEqual({ ...link, url: "https://console.extension.dev/connect/abc" });
-      expect(handed[0]?.value.connectLink).toEqual(link);
-      expect(guided).toMatchObject({ status: "workspace-connect-guided", value: { workspace: "acme", connectLink: link } });
-      expect(guided.hint).toContain(`If the window does not show, give the person value.connectLink instead: ${storePage}, code WXYZ-KMNP.`);
-      expect(JSON.stringify([plain.value.connectLink, guided.value.connectLink])).not.toContain("cs_1");
+      expect(plain.value.connectLink).toEqual(link("chrome"));
+      expect(foreign.value.connectLink).toEqual(link("chrome"));
+      expect(platform.value.connectLink).toEqual(link("chrome"));
+      expect(odd.value.connectLink).toEqual({ url: storePage, status: "pending", lastRefusal: "Partner Center refused the key." });
+      expect(handed[0]?.value.connectLink).toEqual(link("edge"));
+      expect(guided).toMatchObject({ status: "workspace-connect-guided", value: { workspace: "acme", connectLink: link("edge") } });
+      expect(guided.hint).toContain(`If the window does not show, give the person value.connectLink instead: ${page("edge")}, code WXYZ-KMNP.`);
+      expect(JSON.stringify([plain.value.connectLink, platform.value.connectLink, guided.value.connectLink])).not.toMatch(/cs_1|\?/);
     } finally {
       restore();
     }
