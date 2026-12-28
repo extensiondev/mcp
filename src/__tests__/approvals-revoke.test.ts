@@ -102,14 +102,17 @@ describe("the approval gate refuses a revoked approval plainly", () => {
   });
 
   it("answers an approval another connection holds with www's sentence and a fresh ask from this one", () => {
-    for (const platformCode of ["APPROVAL_BOUND_ELSEWHERE", "APPROVAL_ASKED_ELSEWHERE"]) {
-      const message = "This approval was asked for by another connection of this project, and only a connection that asked before a person decided it can use it.";
-      const out = JSON.parse(approvalRoundTrip({ command: "extension_submit", platformCode, message, approvalId: ID, undone: "Nothing was submitted." })!);
+    const message = "This approval was asked for by another connection of this project, and only a connection that asked before a person decided it can use it.";
+    const answer = (platformCode: string) => JSON.parse(approvalRoundTrip({ command: "extension_submit", platformCode, message, approvalId: ID, undone: "Nothing was submitted." })!);
+    const bound = answer("APPROVAL_BOUND_ELSEWHERE");
+    const asked = answer("APPROVAL_ASKED_ELSEWHERE");
 
-      expect(out).toMatchObject({ ok: false, status: "approval-rejected", error: { name: "ApprovalElsewhere", platformCode } });
-      expect(out.error.message).toContain(message);
-      expect(out.hint).toContain("request a fresh approval from this connection");
-    }
+    expect(bound).toMatchObject({ ok: false, status: "approval-rejected", error: { name: "ApprovalBoundElsewhere", platformCode: "APPROVAL_BOUND_ELSEWHERE" } });
+    expect(bound.hint).toContain("request a fresh approval from this connection");
+    expect(asked).toMatchObject({ ok: false, status: "approval-rejected", error: { name: "ApprovalAskedElsewhere", platformCode: "APPROVAL_ASKED_ELSEWHERE" } });
+    expect(asked.hint).toContain("refused the same way until it ends");
+    expect(asked.hint).not.toContain("calling again with no approvalId");
+    for (const out of [bound, asked]) expect(out.error.message).toContain(message);
   });
 
   it("reads an approvalId with no action as status in extension_approvals_read (ledger 1422)", () => {
