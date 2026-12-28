@@ -95,10 +95,29 @@ function stateKey(entries: Watched[]): string {
   return key;
 }
 
+/* @invariant A STORE'S STATE WORD IS SAID ONLY FROM A CLOSED LIST. The
+ * wait's sentence is relayed to the person, so the review or signing state a
+ * store reports is printed only when it is one of the states the four stores
+ * are known to answer, in its listed spelling; any other word reads "a state
+ * it has not named", and the store, id and status print only in their
+ * closed sets or shapes.
+ */
+const KNOWN_STORE_STATES = new Set(["UNREVIEWED", "AWAITING_REVIEW", "NOMINATED", "APPROVED", "PUBLIC", "DISABLED", "REJECTED", "PENDING_REVIEW", "IN_REVIEW", "STAGED", "PUBLISHED", "PUBLISHED_TO_TESTERS", "CANCELLED", "DRAFT", "IN_PROGRESS", "SUCCEEDED", "FAILED", "WAITING_FOR_REVIEW", "PENDING_DEVELOPER_RELEASE", "READY_FOR_SALE", "DEVELOPER_REJECTED", "METADATA_REJECTED", "PROCESSING_FOR_APP_STORE", "PREPARE_FOR_SUBMISSION", "INVALID_BINARY"]);
+
+const WAIT_STORES = new Set(["chrome", "edge", "firefox", "safari"]);
+
+const PLAIN_TOKEN = /^[A-Za-z0-9_-]{1,40}$/;
+
+function storeStateWord(state: string): string {
+  const known = state.trim().toUpperCase();
+
+  return KNOWN_STORE_STATES.has(known) ? known : "a state it has not named";
+}
+
 function spoken(entries: Watched[]): string {
   const said = entries
     .filter((entry) => entry.id)
-    .map((entry) => `${entry.store} submission ${entry.id.slice(0, 8)} (${entry.status || "no status"}${entry.storeState ? `, the store says ${entry.storeState}` : ""})`);
+    .map((entry) => `${WAIT_STORES.has(entry.store) ? entry.store : "a store"} submission ${PLAIN_TOKEN.test(entry.id) ? entry.id.slice(0, 8) : ""} (${PLAIN_TOKEN.test(entry.status) ? entry.status : "no status"}${entry.storeState ? `, the store says ${storeStateWord(entry.storeState)}` : ""})`.replace("submission  (", "submission ("));
 
   return said.length ? said.join("; ") : "the stores' review and signing state";
 }
