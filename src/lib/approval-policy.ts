@@ -58,6 +58,10 @@ export type ApprovalVerdict = "plain" | "approval" | "console";
  * cannot undo.
  * A connected app starting a real browser session (extension_browser.start,
  * scope {browser}) keeps the page.
+ * Reading a rejected store's own words (extension_store.reason_read, scope
+ * {store}, bound by the platform to one submission) keeps the page every
+ * time: the words leave console for a chat, and the standing approval never
+ * covers it.
  * The platform holds the same table in www src/services/registry/approval-policy.ts;
  * a row changed on one side is changed on both.
  */
@@ -97,6 +101,7 @@ export const APPROVAL_POLICY = {
   "extension_project.delete": "approval",
   "extension_browsers.captures": "approval",
   "extension_store.mint": "approval",
+  "extension_store.reason_read": "approval",
   "extension_browser.start": "approval",
   "extension_store.disconnect": "console",
   "extension_builds.delete-channel": "console",
