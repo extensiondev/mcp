@@ -58,7 +58,7 @@ import { withComposedRefusals } from "./composed-refusal";
 import { annotate, frameText, framedWithImages, refusedFrame, toolResultFrame, wireFrame, withImages, withStructuredContent } from "./tool-frames";
 import { attachTrack } from "./track-url";
 import { noteClientOfCall } from "./connected-client";
-import { actsAsRefusal, twinNamed } from "./twin-input";
+import { actFitsIn, actsAsRefusal, twinNamed } from "./twin-input";
 import { retireCarrier } from "./carrier";
 import { inputValidationError, type InputIssue, normalizeArgAliases, projectFolderIssues, validateToolInput } from "./validate-input";
 
@@ -195,6 +195,12 @@ function aliasNoted(frame: ToolFrame, call: RebuiltCall, served: (name: string) 
 
   return { ...frame, content: noted ? content : [...content, { type: "text", text: sentence }] };
 }
+
+/* @invariant A TOOL NAME NO TOOL HAS IS PRINTED ONLY IN A TOOL NAME'S SHAPE.
+ * The unknown-tool answer runs before any input is checked, so a name that
+ * is not lowercase letters, digits and underscores is said as "that tool".
+ */
+const TOOL_NAME_SHAPE = /^[a-z0-9_]{1,64}$/;
 
 export function createToolDispatcher(setup: ToolHandlerOptions): (call: RebuiltCall) => Promise<ToolFrame> {
   return createToolSurface(setup).dispatch;
@@ -336,14 +342,16 @@ export function createToolSurface(setup: ToolHandlerOptions): {
 
       if ((HOSTED_ONLY_TOOL_NAMES as readonly string[]).includes(name) && !options.features.includes(HOSTED_FEATURE_GROUP)) return refused(setup.refuse ? storedSourceClosed(name) : hostedServerOnly(name));
 
+      const shownName = TOOL_NAME_SHAPE.test(name) ? name : null;
+
       return refused(
         envelope({
           ok: false,
-          command: name,
+          command: shownName ?? "that tool",
           status: "unknown-tool",
           error: {
             code: "E_UNKNOWN_TOOL",
-            message: `Unknown tool: ${name}`,
+            message: `Unknown tool: ${shownName ?? "that tool"}`,
           },
           value: {
             availableTools: tools
@@ -363,16 +371,16 @@ export function createToolSurface(setup: ToolHandlerOptions): {
 
     if (disabled) return refused(disabled);
 
-    const secret = secretArgumentRefusal(name, aliasedArgs) ?? bulkDeleteRefusal(name, aliasedArgs);
+    const secret = secretArgumentRefusal(name, aliasedArgs, tool.schema.inputSchema) ?? bulkDeleteRefusal(name, aliasedArgs);
 
     if (secret) return refused(secret);
 
-    const namedSecret = secretArgumentWarning(name, aliasedArgs);
+    const namedSecret = secretArgumentWarning(name, aliasedArgs, tool.schema.inputSchema);
 
     const actsAs = TOOL_POLICY[name]?.actsAs;
 
     if (actsAs) {
-      const refusal = actsAsRefusal(name, tool.schema.inputSchema, aliasedArgs, actsAs.refuse, tool.invalidArgumentsHint ?? toolMap.get(actsAs.tool)?.invalidArgumentsHint);
+      const refusal = actsAsRefusal(name, tool.schema.inputSchema, aliasedArgs, (given) => actsAs.refuse(given, actFitsIn(toolMap)), tool.invalidArgumentsHint ?? toolMap.get(actsAs.tool)?.invalidArgumentsHint);
 
       if (refusal) return refused(refusal);
 

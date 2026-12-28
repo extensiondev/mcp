@@ -12,7 +12,7 @@ import { givenValue } from "./given-value";
 import { sameStoredProject } from "./project-identity";
 import { submitCheckRefused, submitShips } from "./submit-action-safety";
 import { TOOL_ANNOTATIONS, type ToolAnnotations } from "./tool-annotations";
-import { APPROVALS_REQUEST_TOOL, approvalsRequestRefused, requestedArgs } from "./approvals-request";
+import { APPROVALS_REQUEST_TOOL, type ActFits, approvalsRequestRefused, requestedArgs } from "./approvals-request";
 import { TOOL_RENAMES, TOOL_TWINS, TWIN_ALIASES, twinArgs, twinRefusal } from "./tool-twins";
 
 export type { ToolAnnotations } from "./tool-annotations";
@@ -38,7 +38,7 @@ export interface ToolPolicy {
   untrusted?: true;
   onThisMachine?: true;
   liveSession?: true;
-  actsAs?: { tool: string; route?: (args: Args) => string; refuse: (args: Args) => string | null; args?: (args: Args) => Args; askingOnly?: true };
+  actsAs?: { tool: string; route?: (args: Args) => string; refuse: (args: Args, fits?: ActFits) => string | null; args?: (args: Args) => Args; askingOnly?: true };
   aliasOf?: string[];
 }
 

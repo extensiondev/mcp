@@ -10,7 +10,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 import { askingOnly } from "./ask-only";
 import { envelope, isEnvelope, reframed } from "./envelope";
-import { SUBMIT_APPROVED_READS, SUBMIT_SETTING_ACTIONS, SUBMIT_SHIP_ACTIONS, submitCheckRefusal } from "./submit-action-safety";
+import { SUBMIT_APPROVED_READS, SUBMIT_SETTING_ACTIONS, SUBMIT_SHIP_ACTIONS, checkedAction, checkedApprovalId, submitCheckRefusal } from "./submit-action-safety";
 import { TOOL_TWINS } from "./tool-twins";
 import { fenceUntrusted } from "./untrusted-fence";
 
@@ -120,7 +120,16 @@ function refusal(message: string, value: Args = {}): string {
   });
 }
 
-export function approvalsRequestRefused(args: Args): string | null {
+export type ActFits = (act: string, args: Args) => boolean;
+
+const namedAction = (action: string): string => (!action ? "with no action" : TOOL_TWINS.some((twin) => twin.actions.includes(action)) || checkedAction(action) ? action : "with the action sent");
+
+/* @invariant THE NESTED ARGS ARE CHECKED BEFORE ANY OF THEM IS PRINTED. A
+ * request is refused before its own input is validated, so args that do not
+ * fit the named act's input schema are refused in fixed words, and an
+ * approval id or action from args is printed only in its checked shape.
+ */
+export function approvalsRequestRefused(args: Args, fits?: ActFits): string | null {
   const act = typeof args.act === "string" ? args.act : "";
   const actions = REQUESTABLE_ACTS[act];
 
@@ -128,14 +137,20 @@ export function approvalsRequestRefused(args: Args): string | null {
 
   const inner = requestedArgs(args);
 
+  if (fits && !fits(act, inner)) {
+    return refusal(`args does not fit the input ${act} takes, so none of it was read: call ${act} with the same args to see which argument it refuses.`, { useTool: act });
+  }
+
   if (typeof inner.approvalId === "string" && inner.approvalId.trim()) {
-    return refusal(`args carries approvalId ${inner.approvalId.trim()}, which is already the approval: call ${act} with these args to run it.`, { useTool: act });
+    const approvalId = checkedApprovalId(inner.approvalId.trim());
+
+    return refusal(`args carries ${approvalId ? `approvalId ${approvalId}` : "an approvalId"}, which is already the approval: call ${act} with these args to run it.`, { useTool: act });
   }
 
   const action = actionOf(inner) || DEFAULT_ACTION[act] || "";
 
   if (actions.length && !actions.includes(action) && !ASKS_ONLY_AS_REQUEST[act]?.(inner)) {
-    return refusal(`${act} ${action || "with no action"} runs without an approval page, so call ${act} directly. The actions that ask are ${actions.join(", ")}.`, { useTool: act, actions });
+    return refusal(`${act} ${namedAction(action)} runs without an approval page, so call ${act} directly. The actions that ask are ${actions.join(", ")}.`, { useTool: act, actions });
   }
 
   if (act === "extension_submit") {

@@ -273,7 +273,7 @@ function ofTakes(twin: ToolTwin, action: string): boolean {
   return LISTED_OF_ACTIONS[twin.of]?.includes(action) ?? false;
 }
 
-function unknownAction(twin: ToolTwin, action: string): string {
+function unknownAction(twin: ToolTwin): string {
   const siblings = TOOL_TWINS.filter((candidate) => candidate.of === twin.of);
   const listedOf = LISTED_OF_ACTIONS[twin.of]?.filter((name) => !siblings.some((sibling) => sibling.actions.includes(name)));
   const actions: Record<string, string[]> = Object.fromEntries([
@@ -288,7 +288,7 @@ function unknownAction(twin: ToolTwin, action: string): string {
     status: "unknown-action",
     error: {
       code: "E_INPUT_VALIDATION",
-      message: `No tool takes action ${action}: ${twin.name} takes ${twin.actions.join(", ")}, and nothing ran.`,
+      message: `No tool takes that action: ${twin.name} takes ${twin.actions.join(", ")}, and nothing ran.`,
     },
     hint: [typeof own === "string" ? `${twin.name} ${own}` : "", ...Object.entries(actions).filter(([name]) => name !== twin.name).map(([name, names]) => `${name} takes ${names.join(", ")}.`)].filter(Boolean).join(" "),
     value: { actions },
@@ -304,7 +304,7 @@ export function twinRefusal(twin: ToolTwin): (args: Record<string, unknown>) => 
     const other = TOOL_TWINS.find((candidate) => candidate.of === twin.of && candidate.actions.includes(action as string));
     const moved = twin.of === "extension_builds" ? movedActHint(String(action)) : undefined;
 
-    if (!other && !moved && !ofTakes(twin, String(action))) return unknownAction(twin, String(action));
+    if (!other && !moved && !ofTakes(twin, String(action))) return unknownAction(twin);
 
     return envelope({
       ok: false,

@@ -197,25 +197,43 @@ export function plainSettingAsk(store: string): string {
   return `This ${store} settings change is a plain write the platform makes at once under the owner's own token with no approval page (only a submission mode that takes the store out of its dry run, or that sends the next upload to a review that publishes it, asks for one, as does a change of the store version source), so ${SUBMIT_CHECK_TOOL} cannot ask for it; that call ${RUN_THERE}`;
 }
 
+export const APPROVAL_ID_SHAPE = /^apr_[A-Za-z0-9_-]{32}$/;
+
+const STORE_NAMES = new Set(["chrome", "edge", "firefox", "safari"]);
+
+/* @invariant A REFUSAL BEFORE VALIDATION SAYS ONLY CHECKED VALUES. These
+ * reasons are built before the input is checked, so an action is printed
+ * only when it is one of this file's actions, a store only when it is one of
+ * the four stores and an approval id only when it has the approval id's
+ * shape; anything else is named in fixed words.
+ */
+export const checkedAction = (action: string): string | null => (CHECKS.has(action) ? action : null);
+
+export const checkedStore = (store: unknown): string | null => (typeof store === "string" && STORE_NAMES.has(store) ? store : null);
+
+export const checkedApprovalId = (approvalId: string): string | null => (APPROVAL_ID_SHAPE.test(approvalId) ? approvalId : null);
+
 export function submitCheckRefusal(args: Args): string | null {
   const action = actionOf(args);
 
-  if (!CHECKS.has(action)) {
-    return `${SUBMIT_CHECK_TOOL} only reads and asks for approval, and '${action}' is not an action of extension_submit. Nothing was sent.`;
+  if (!checkedAction(action)) {
+    return `${SUBMIT_CHECK_TOOL} only reads and asks for approval, and the action sent is not an action of extension_submit. Nothing was sent.`;
   }
 
   if (typeof args.approvalId === "string" && args.approvalId.trim()) {
-    return `${SUBMIT_CHECK_TOOL} never spends an approval: the call carrying approvalId ${args.approvalId.trim()} runs the ${action} it approved, so it ${RUN_THERE}`;
+    const approvalId = checkedApprovalId(args.approvalId.trim());
+
+    return `${SUBMIT_CHECK_TOOL} never spends an approval: the call carrying ${approvalId ? `approvalId ${approvalId}` : "that approvalId"} runs the ${action} it approved, so it ${RUN_THERE}`;
   }
 
   if (action === "configure-store" && plainSetting(args)) {
-    return plainSettingAsk(String(args.store ?? "store"));
+    return plainSettingAsk(checkedStore(args.store) ?? "store");
   }
 
   return null;
 }
 
-export function checkRefused(action: string, reason: string): string {
+export function checkRefused(action: string | null, reason: string): string {
   return envelope({
     ok: false,
     command: SUBMIT_CHECK_TOOL,
@@ -229,7 +247,7 @@ export function checkRefused(action: string, reason: string): string {
 export function submitCheckRefused(args: Args): string | null {
   const reason = submitCheckRefusal(args);
 
-  return reason ? checkRefused(actionOf(args), reason) : null;
+  return reason ? checkRefused(checkedAction(actionOf(args)), reason) : null;
 }
 
 /* @invariant AN ANSWER NAMES THE TOOL THAT WAS CALLED. The check tool runs

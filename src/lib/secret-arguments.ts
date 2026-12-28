@@ -125,12 +125,47 @@ export function findSecretArguments(args: Record<string, unknown>): SecretHit[] 
  * browser's storage.local, as store key material and asked the person to
  * rotate it in the store (ledger 2030).
  */
-export function secretArgumentRefusal(tool: string, args: Record<string, unknown>): string | null {
+type Schema = Record<string, unknown>;
+
+function declared(path: string, schema: Schema | undefined): boolean {
+  let at: Schema | undefined = schema;
+
+  for (const [, key, index] of path.matchAll(/([^.[\]]+)|\[(\d+)\]/g)) {
+    if (!at) return false;
+
+    if (index !== undefined) {
+      at = at.items && typeof at.items === "object" ? (at.items as Schema) : undefined;
+      continue;
+    }
+
+    const properties = at.properties && typeof at.properties === "object" ? (at.properties as Record<string, Schema>) : {};
+    if (!Object.prototype.hasOwnProperty.call(properties, key!)) return false;
+
+    at = properties[key!];
+  }
+
+  return Boolean(path);
+}
+
+/* @invariant A KEY NAME PRINTED BEFORE VALIDATION IS ONE THE SCHEMA DECLARES.
+ * This refusal runs before the input is checked, so a key the tool's input
+ * schema does not declare is counted, never quoted, in the message, the hint
+ * and value.refusedArguments.
+ */
+export function namedPaths(paths: string[], schema: Schema | undefined): { shown: string[]; others: number; said: string } {
+  const shown = paths.filter((path) => declared(path, schema));
+  const others = paths.length - shown.length;
+  const counted = others ? [`${others} ${shown.length ? "other " : ""}argument${others === 1 ? "" : "s"}`] : [];
+
+  return { shown, others, said: [...shown.map((path) => `"${path}"`), ...counted].join(", ") };
+}
+
+export function secretArgumentRefusal(tool: string, args: Record<string, unknown>, schema?: Schema): string | null {
   const hits = findSecretArguments(args);
   if (!hits.some((hit) => !STORE_TOOL_ONLY.has(hit.kind) || refusesNamed(tool))) return null;
 
   const store = hits.find((hit) => hit.store)?.store ?? null;
-  const paths = [...new Set(hits.map((hit) => hit.path))];
+  const paths = namedPaths([...new Set(hits.map((hit) => hit.path))], schema);
   const kinds = [...new Set(hits.map((hit) => hit.kind))];
   const connectCall = `extension_submit {action: "connect", store: "${store ?? "<store>"}"}`;
   const name = store ? CONNECT_STORE_NAMES[store] : "the store";
@@ -141,7 +176,8 @@ export function secretArgumentRefusal(tool: string, args: Record<string, unknown
     command: tool,
     status: "credentials-console-only",
     value: {
-      refusedArguments: paths,
+      refusedArguments: paths.shown,
+      ...(paths.others ? { otherArguments: paths.others } : {}),
       kinds,
       ...(store ? { store } : {}),
       connectCall,
@@ -152,20 +188,20 @@ export function secretArgumentRefusal(tool: string, args: Record<string, unknown
     error: {
       code: "E_CONSOLE_ONLY",
       name: "SecretArgumentRefused",
-      message: `${paths.map((path) => `"${path}"`).join(", ")} carries what reads as store key material, which this server never takes, stores or forwards. Nothing was sent.`,
+      message: `${paths.said} ${paths.shown.length + paths.others > 1 ? "carry" : "carries"} what reads as store key material, which this server never takes, stores or forwards. Nothing was sent.`,
     },
     hint: say,
   });
 }
 
-export function secretArgumentWarning(tool: string, args: Record<string, unknown>): string | undefined {
+export function secretArgumentWarning(tool: string, args: Record<string, unknown>, schema?: Schema): string | undefined {
   const found = findSecretArguments(args);
   if (refusesNamed(tool) || found.some((hit) => !STORE_TOOL_ONLY.has(hit.kind))) return undefined;
 
   const hits = found.filter((hit) => hit.kind === "named-secret");
   if (!hits.length) return undefined;
 
-  const paths = [...new Set(hits.map((hit) => `"${hit.path}"`))].join(", ");
+  const paths = namedPaths([...new Set(hits.map((hit) => hit.path))], schema);
 
-  return `${paths} is named like a secret and was passed on as given. If this is a store key or a live key, rotate it; a store key is typed only in the extension.dev console, on the connect page.`;
+  return `${paths.said} ${paths.shown.length + paths.others > 1 ? "are" : "is"} named like a secret and was passed on as given. If this is a store key or a live key, rotate it; a store key is typed only in the extension.dev console, on the connect page.`;
 }

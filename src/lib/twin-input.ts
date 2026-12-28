@@ -6,9 +6,9 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { APPROVALS_REQUEST_TOOL } from "./approvals-request";
-import { TOOL_TWINS } from "./tool-twins";
-import { inputValidationError, type InputIssue, projectFolderIssues, validateToolInput } from "./validate-input";
+import { APPROVALS_REQUEST_TOOL, type ActFits } from "./approvals-request";
+import { TOOL_TWINS, acceptedSchema, answersUnlistedValue, twinArgs } from "./tool-twins";
+import { inputValidationError, type InputIssue, normalizeArgAliases, projectFolderIssues, validateToolInput } from "./validate-input";
 
 type Args = Record<string, unknown>;
 type Schema = Record<string, unknown>;
@@ -42,6 +42,19 @@ export function actsAsRefusal(name: string, schema: Schema, args: Args, refuse: 
   if (TWIN_OF.has(name) && typeof args.action === "string") return refuse(args) ?? ownInputRefusal(name, schema, args, hint);
 
   return ownInputRefusal(name, schema, args, hint) ?? refuse(args);
+}
+
+export function actFitsIn(toolMap: ReadonlyMap<string, { schema: { inputSchema: Schema } }>): ActFits {
+  return (act, actArgs) => {
+    const twin = toolMap.has(act) ? undefined : TOOL_TWINS.find((candidate) => candidate.name === act);
+    const host = twin ? twin.of : act;
+    const actTool = toolMap.get(host);
+    if (!actTool) return true;
+
+    const callArgs = normalizeArgAliases(actTool.schema.inputSchema, twin ? twinArgs(twin, actArgs) : actArgs);
+
+    return validateToolInput(acceptedSchema(host, actTool.schema.inputSchema), callArgs).every((issue) => answersUnlistedValue(host, issue.path, callArgs));
+  };
 }
 
 const SAID = ["message", "hint"] as const;
