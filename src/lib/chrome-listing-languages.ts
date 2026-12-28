@@ -14,7 +14,7 @@ import { storeMdPath } from "./session-paths";
 import { storeScreenshotsDir, storeScreenshotsFolder } from "./store-capture";
 import { STORE_MD_FILENAME } from "./store-md";
 import { localeSection } from "./store-md-declarations";
-import { readText } from "./store-facts-local";
+import { readStoreMdText } from "./store-facts-local";
 import { parseStoreMdListing } from "./store-md-listing";
 
 const IMAGE = /\.(?:png|jpe?g)$/i;
@@ -54,7 +54,7 @@ function localeShots(projectPath: string, locale: string, dir: string, notes: st
  * since Chrome reads them from the package's _locales.
  */
 export function chromeLocalesOf(projectPath: string, dir: string): { locales: ChromeLocale[]; notes: string[] } {
-  const content = projectPath ? readText(storeMdPath(projectPath)) : null;
+  const content = projectPath ? readStoreMdText(storeMdPath(projectPath)) : null;
   if (!content) return { locales: [], notes: [] };
 
   const notes: string[] = [];

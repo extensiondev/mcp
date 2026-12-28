@@ -1155,19 +1155,24 @@ describe("the forwarder", () => {
     writeCredentials({ version: 1, token: "disk-token", workspaceSlug: "acme", projectSlug: "web", expiresAt: 4102444800, api: WWW });
     const dispatch = createToolDispatcher({ tools, options: { features: ["local", "platform"], noShip: false }, openApprovals: false });
 
+    const frames: string[] = [];
+
     const read = async (args: Record<string, unknown>) => {
       const frame = await dispatch({ name: "extension_submission_read", arguments: { project: "acme/web", projectPath: root, ...args } });
       const text = frame.content[0]?.text ?? "{}";
+      frames.push(text);
 
-      return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+      return JSON.parse(text);
     };
 
     const summary = await read({ action: "preflight", browsers: ["chrome"], field: "chrome.summary" });
     const several = await read({ action: "preflight", browsers: ["chrome", "edge"], field: "chrome.summary" });
     const wrong = await read({ action: "preflight", browsers: ["edge"], field: "chrome.summary" });
 
+    expect(frames[0]).toContain('"untrustedEnd"');
+    expect(frames[0]!.indexOf('"untrusted"')).toBeLessThan(frames[0]!.indexOf("Groups your open tabs by site."));
     expect(summary).toMatchObject({ ok: true, status: "store-field", value: { store: "chrome", id: "chrome.summary", value: "Groups your open tabs by site.", limit: 250, next: "chrome.description" } });
-    expect(summary.hint).toMatch(/^Give the person this Summary to paste\. The next field is chrome\.description\./);
+    expect(summary.hint).toMatch(/^Show the person this Summary; they paste it on the store's page themselves, and nothing here sends it anywhere\. The next field is chrome\.description\./);
     expect(several).toMatchObject({ ok: false, error: { code: "E_INPUT_VALIDATION", message: "field reads one store at a time." } });
     expect(wrong).toMatchObject({ ok: false, error: { message: "edge has no field with that id." } });
     expect(wrong.hint).toMatch(/^Its fields: edge\.name, edge\.short_description,/);

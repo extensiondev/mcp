@@ -6,13 +6,13 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import fs from "node:fs";
 import path from "node:path";
 
 import { clientProjectDir } from "./client-roots";
 import { envelope } from "./envelope";
 import { namedStores } from "./submit-action-safety";
-import { STORE_MD_FILENAME } from "./store-md";
+import { storeMdPath } from "./session-paths";
+import { readStoreMdText } from "./store-facts-local";
 import { listingStoreOf } from "./store-md-declarations";
 import { fieldAnswer } from "./store-md-first-listing";
 import { text } from "./row";
@@ -36,7 +36,7 @@ function refused(command: string, message: string, hint: string): string {
  * here the call goes on to the platform, which reads the project's stored
  * copy the same way. Nothing is sent or written.
  */
-export function oneFieldAnswer(command: string, args: Args, readFile: (file: string) => string | null = readStoreMd): string | null {
+export function oneFieldAnswer(command: string, args: Args, readFile: (file: string) => string | null = readStoreMdText): string | null {
   if (text(args.action) !== "preflight") return refused(command, "field is read only with action preflight.", 'Call extension_submission_read {action: "preflight", browsers: [<one store>], field: <id>}.');
 
   const browsers = namedStores({ browsers: args.browsers });
@@ -44,7 +44,7 @@ export function oneFieldAnswer(command: string, args: Args, readFile: (file: str
   if (!store) return refused(command, "field reads one store at a time.", 'Name exactly one store, as browsers: ["chrome"].');
 
   const dir = text(args.projectPath) || clientProjectDir() || "";
-  const content = dir ? readFile(path.join(path.resolve(dir), STORE_MD_FILENAME)) : null;
+  const content = dir ? readFile(storeMdPath(path.resolve(dir))) : null;
   if (content === null) return null;
 
   const answer = fieldAnswer(content, store, text(args.field));
@@ -52,15 +52,8 @@ export function oneFieldAnswer(command: string, args: Args, readFile: (file: str
 
   const { ok: _ok, ...row } = answer;
   const next = row.next ? ` The next field is ${row.next}.` : " That was the last field.";
-  const say = row.value === null ? `STORE.md has no ${row.label} for ${store} yet; draft the ${row.line} line with the person and write it only on their yes.` : `Give the person this ${row.label} to paste.`;
+  const say = row.value === null ? `STORE.md has no ${row.label} for ${store} yet; draft the ${row.line} line with the person and write it only on their yes.` : `Show the person this ${row.label}; they paste it on the store's page themselves, and nothing here sends it anywhere.`;
 
   return envelope({ ok: true, command, status: FIELD_READ_STATUS, value: { store, ...row }, hint: `${say}${next}` });
 }
 
-function readStoreMd(file: string): string | null {
-  try {
-    return fs.readFileSync(file, "utf8");
-  } catch {
-    return null;
-  }
-}

@@ -24,7 +24,7 @@ import {
   manifestLocalesOf,
   manifestUpdateUrlOf,
   onboardingFactsOf,
-  readText,
+  readStoreMdText,
   safariDescriptionOf,
   storeMdAt,
   toolchainFactsOf,
@@ -74,7 +74,7 @@ function readProjectFacts(args: SubmitFactsArgs, action: string): ProjectFacts {
   const asked = askedOf(args);
   const stores = [...new Set([...STORES, ...browsersOf(args), ...asked])];
   const exists = fs.existsSync(projectPath);
-  const storeMd = readText(storeMdPath(projectPath));
+  const storeMd = readStoreMdText(storeMdPath(projectPath));
   const preflight = action === "preflight";
   const listing = action === "sync-listing" ? listingStoresOf(asked) : null;
 
@@ -235,7 +235,7 @@ export function readLocalListing(projectPath: string, store: ListingStore, scree
     {
       projectPath: path.resolve(projectPath),
       storeMdFile: storeMdFileFact(projectPath),
-      storeMd: readText(storeMdPath(projectPath)),
+      storeMd: readStoreMdText(storeMdPath(projectPath)),
       chromeWebStoreMd: chromeWebStoreMdText(projectPath),
       icons: { [store]: localIcon(projectPath, store) },
       manifestLocales: manifestLocalesOf(projectPath),

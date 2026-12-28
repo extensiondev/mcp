@@ -42,10 +42,29 @@ export function readText(file: string): string | null {
   }
 }
 
+export const STORE_MD_MAX_BYTES = 256 * 1024;
+
+/* @invariant A STORE.md IS READ ONLY AS A SMALL REGULAR FILE. A folder can
+ * hold anything under that name: a link, a device or a file of any size. A
+ * STORE.md that is not a regular file, or is over STORE_MD_MAX_BYTES, is read
+ * as if no STORE.md were there, so no read on this machine follows a link out
+ * of the folder or pulls something large into an answer.
+ */
+export function readStoreMdText(file: string): string | null {
+  try {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.size > STORE_MD_MAX_BYTES) return null;
+
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+}
+
 export function storeMdAt(dir: string): StoreMdRead {
   const file = path.join(dir, STORE_MD_FILENAME);
 
-  return { file, content: readText(file) };
+  return { file, content: readStoreMdText(file) };
 }
 
 export function chromeWebStoreMdText(projectPath: string): string | null {

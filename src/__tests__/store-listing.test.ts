@@ -10,6 +10,7 @@ import { stripHtmlComments } from "../lib/html-comments";
 import { parseStoreMd } from "../lib/store-md";
 import { emailShaped } from "../lib/store-md-bounded";
 import { listingDigest, writeBody } from "../lib/store-listing-media";
+import { STORE_MD_MAX_BYTES, readStoreMdText } from "../lib/store-facts-local";
 import { fieldAnswer, readFirstListingLines } from "../lib/store-md-first-listing";
 import { STORE_FIELDS, derivedListingFields, listingForStore, parseStoreMdListing } from "../lib/store-md-listing";
 import { TOOL_POLICY } from "../lib/tool-policy";
@@ -749,6 +750,29 @@ describe("a first listing guided one field at a time", () => {
     expect(fieldAnswer(md, "safari", "safari.content_rights")).toMatchObject({ ok: true, value: null, line: "- Content rights:" });
     expect(fieldAnswer(md, "safari", "safari.age_rating")).toMatchObject({ ok: true, line: "### Age rating", limit: null });
     expect(Object.keys(listingForStore(parseStoreMdListing(md), "safari").listing)).not.toEqual(expect.arrayContaining(["language", "matureContent", "contentRights", "priceAndAvailability", "ageRating"]));
+  });
+
+  it("reads a STORE.md only as a small regular file, never through a link or past the size cap", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "store-md-cap-"));
+    const real = path.join(dir, "STORE.md");
+    const outside = path.join(dir, "outside.md");
+    const linked = path.join(dir, "linked.md");
+    const big = path.join(dir, "big.md");
+
+    try {
+      fs.writeFileSync(real, md);
+      fs.writeFileSync(outside, "- Name: Not this one\n");
+      fs.symlinkSync(outside, linked);
+      fs.writeFileSync(big, "x".repeat(STORE_MD_MAX_BYTES + 1));
+
+      expect(readStoreMdText(real)).toBe(md);
+      expect(readStoreMdText(linked)).toBeNull();
+      expect(readStoreMdText(big)).toBeNull();
+      expect(readStoreMdText(dir)).toBeNull();
+      expect(readStoreMdText(path.join(dir, "absent.md"))).toBeNull();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("refuses an id the store does not have with the ids it has", () => {
