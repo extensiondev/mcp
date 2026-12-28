@@ -3197,7 +3197,7 @@
       "name": "extension_submission_read",
       "tier": "platform",
       "group": "platform",
-      "description": "Read a project's store state. Answers preflight, status or a dry run, as action picks; extension_approvals_request asks approvals; extension_submit runs them.",
+      "description": "Read store state. Answers preflight, status or a dry run; extension_approvals_request asks approvals; extension_submit runs them.",
       "gate": "the server started with --features=local,platform, and a login; dryRun: false, cancel, rollout, release, publish, sync-listing and configure-store need a workspace owner's approval",
       "samplePrompt": "Is my extension ready for the Chrome Web Store?",
       "readOnly": true,
@@ -3254,6 +3254,12 @@
           "type": "string",
           "required": false,
           "description": "API URL (EXTENSION_DEV_API_URL, else extension.dev)."
+        },
+        {
+          "name": "field",
+          "type": "string",
+          "required": false,
+          "description": "preflight, one store: one STORE.md field, as chrome.summary."
         }
       ]
     },

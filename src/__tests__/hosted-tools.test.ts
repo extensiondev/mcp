@@ -1147,6 +1147,33 @@ describe("the forwarder", () => {
     }
   });
 
+  it("answers a one-field preflight read from the folder's STORE.md through the listed read, never the lane, and refuses it without one store", async () => {
+    const { seen } = stubLane([]);
+    const root = path.join(tmp, "field-proj");
+    fs.mkdirSync(root, { recursive: true });
+    fs.writeFileSync(path.join(root, "STORE.md"), "# Store metadata\n\n## Listing\n\n- Name: Tab Tidy\n- Summary: Groups your open tabs by site.\n");
+    writeCredentials({ version: 1, token: "disk-token", workspaceSlug: "acme", projectSlug: "web", expiresAt: 4102444800, api: WWW });
+    const dispatch = createToolDispatcher({ tools, options: { features: ["local", "platform"], noShip: false }, openApprovals: false });
+
+    const read = async (args: Record<string, unknown>) => {
+      const frame = await dispatch({ name: "extension_submission_read", arguments: { project: "acme/web", projectPath: root, ...args } });
+      const text = frame.content[0]?.text ?? "{}";
+
+      return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+    };
+
+    const summary = await read({ action: "preflight", browsers: ["chrome"], field: "chrome.summary" });
+    const several = await read({ action: "preflight", browsers: ["chrome", "edge"], field: "chrome.summary" });
+    const wrong = await read({ action: "preflight", browsers: ["edge"], field: "chrome.summary" });
+
+    expect(summary).toMatchObject({ ok: true, status: "store-field", value: { store: "chrome", id: "chrome.summary", value: "Groups your open tabs by site.", limit: 250, next: "chrome.description" } });
+    expect(summary.hint).toMatch(/^Give the person this Summary to paste\. The next field is chrome\.description\./);
+    expect(several).toMatchObject({ ok: false, error: { code: "E_INPUT_VALIDATION", message: "field reads one store at a time." } });
+    expect(wrong).toMatchObject({ ok: false, error: { message: "edge has no field with that id." } });
+    expect(wrong.hint).toMatch(/^Its fields: edge\.name, edge\.short_description,/);
+    expect(seen).toEqual([]);
+  });
+
   it("sends an ask-only call under the check tool's name, so the lane's dispatcher marks it asking only", async () => {
     const { lane } = stubLane([LISTED, LISTED]);
     writeCredentials({ version: 1, token: "disk-token", workspaceSlug: "acme", projectSlug: "web", expiresAt: 4102444800, api: WWW });

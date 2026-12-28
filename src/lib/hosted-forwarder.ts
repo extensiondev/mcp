@@ -16,6 +16,7 @@ import { localPackageHolds } from "./build-inputs-local";
 import { resolveCredential, type CredentialRef } from "./credential-source";
 import { CONNECT_LINK_STATUS, connectLinkOf } from "./connect-link";
 import { acceptAgreementAnswer, isAcceptAgreement } from "./firefox-agreement-open";
+import { asksOneField, oneFieldAnswer } from "./store-field-read";
 import { composedRefusal, relayedAnswer } from "./composed-refusal";
 import { NO_TOKEN_MESSAGE, expiredLoginsInWorkspace, loginStep, noStoredLoginHint, workspaceOfBareProject } from "./credentials";
 import { envelope, isEnvelope, reframed } from "./envelope";
@@ -978,6 +979,11 @@ async function retoldUnopened(call: LaneCall, shaped: Args, facts: Args | null, 
  * names as closed.
  */
 export async function forwardCall(command: string, given: Args, local: (args: Args) => Promise<string>, deps: ForwarderDeps = {}): Promise<string> {
+  if (asksOneField(command, given)) {
+    const field = oneFieldAnswer(command, withClientProjectPath(command, given));
+    if (field) return field;
+  }
+
   if (isAcceptAgreement(command, given)) return acceptAgreementAnswer(command, given, { env: deps.env ?? process.env, platform: deps.platform ?? process.platform, mayOpen: !forwardSession() });
 
   const rule = FORWARDED_TOOLS[command];

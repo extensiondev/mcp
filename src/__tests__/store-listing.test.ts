@@ -10,6 +10,7 @@ import { stripHtmlComments } from "../lib/html-comments";
 import { parseStoreMd } from "../lib/store-md";
 import { emailShaped } from "../lib/store-md-bounded";
 import { listingDigest, writeBody } from "../lib/store-listing-media";
+import { fieldAnswer, readFirstListingLines } from "../lib/store-md-first-listing";
 import { STORE_FIELDS, derivedListingFields, listingForStore, parseStoreMdListing } from "../lib/store-md-listing";
 import { TOOL_POLICY } from "../lib/tool-policy";
 import { readLocalListing } from "../lib/submit-facts-local";
@@ -696,5 +697,65 @@ describe("a STORE.md listing in more than one language", () => {
 
     expect(listingDigest({ listing, locales: {} })).toBe("e660d01dee637ba0e15fc7a0f938f3ead7a8e6683239b9460649ee5af0a3b732");
     expect(listingDigest({ listing: { title: "PII Shield" }, locales: { "pt-BR": { title: "PII Shield BR", shortDescription: "Esconda." } } })).toBe("15bfdea0de67f20afb204f6135e4b054fca2ea59a87ccb0c9858e1cf26db4c7e");
+  });
+});
+
+describe("a first listing guided one field at a time", () => {
+  const md = [
+    "# Store metadata",
+    "",
+    "## Listing",
+    "",
+    "- Name: Tab Tidy",
+    "- Summary: Groups your open tabs by site. Old link https://chrome.google.com/webstore/devconsole/abc/def",
+    "- Category: Productivity",
+    "- Language: English (United States)",
+    "",
+    "## Edge Add-ons",
+    "",
+    "- Mature content: no",
+    "",
+    "## Safari",
+    "",
+    "- Language: English (U.K.)",
+    "- Price and availability: free, worldwide",
+    "",
+    "### Age rating",
+    "",
+    "- Violence: NONE",
+    "- Gambling: no",
+    "",
+  ].join("\n");
+
+  it("answers one store's one field as that store reads it, with its limit, its STORE.md line and the next id, and no dashboard address", () => {
+    expect(fieldAnswer(md, "chrome", "chrome.summary")).toEqual({
+      ok: true,
+      id: "chrome.summary",
+      label: "Summary",
+      value: "Groups your open tabs by site. Old link the store's own dashboard",
+      line: "- Summary:",
+      limit: 250,
+      next: "chrome.description",
+    });
+
+    expect(fieldAnswer(md, "chrome", "chrome.description")).toMatchObject({ ok: true, value: null, line: "- Description:" });
+    expect(fieldAnswer(md, "safari", "safari.whats_new")).toMatchObject({ ok: true, line: "### Release notes", next: null });
+  });
+
+  it("reads language, mature content, content rights, price and availability and age rating apart from the synced listing, with no default for an absent line", () => {
+    expect(readFirstListingLines(md, "chrome")).toEqual({ language: "English (United States)" });
+    expect(readFirstListingLines(md, "edge")).toEqual({ language: "English (United States)", matureContent: "no" });
+    expect(readFirstListingLines(md, "safari")).toEqual({ language: "English (U.K.)", priceAndAvailability: "free, worldwide", ageRating: "Violence: NONE\nGambling: no" });
+    expect(fieldAnswer(md, "safari", "safari.content_rights")).toMatchObject({ ok: true, value: null, line: "- Content rights:" });
+    expect(fieldAnswer(md, "safari", "safari.age_rating")).toMatchObject({ ok: true, line: "### Age rating", limit: null });
+    expect(Object.keys(listingForStore(parseStoreMdListing(md), "safari").listing)).not.toEqual(expect.arrayContaining(["language", "matureContent", "contentRights", "priceAndAvailability", "ageRating"]));
+  });
+
+  it("refuses an id the store does not have with the ids it has", () => {
+    const refused = fieldAnswer(md, "firefox", "chrome.summary");
+
+    expect(refused.ok).toBe(false);
+    expect(!refused.ok && refused.valid[0]).toBe("firefox.name");
+    expect(!refused.ok && refused.valid).not.toContain("chrome.summary");
   });
 });

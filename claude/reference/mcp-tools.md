@@ -717,7 +717,7 @@ Write extension storage without eval. Answers the area read back; extension_stor
 
 ## extension_submission_read
 
-Read a project's store state. Answers preflight, status or a dry run, as action picks; extension_approvals_request asks approvals; extension_submit runs them.
+Read store state. Answers preflight, status or a dry run; extension_approvals_request asks approvals; extension_submit runs them.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -729,6 +729,7 @@ Read a project's store state. Answers preflight, status or a dry run, as action 
 | `projectPath` | string | no |  | Folder with manifest.json or package.json. |
 | `detail` | boolean \| array | no |  | true or ["chrome"]: full readiness rows. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `field` | string | no |  | preflight, one store: one STORE.md field, as chrome.summary. |
 
 ## extension_submit
 

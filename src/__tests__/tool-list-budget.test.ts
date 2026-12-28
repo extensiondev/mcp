@@ -57,9 +57,12 @@ import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-c
  * rule on extension_submit and the rollback line on
  * extension_release_promote, Cezar's rulings for what a model says when a
  * person asks for either; 263 characters of submit input text were cut to
- * make room. */
+ * make room. Ledger 2246 raised it to 99,800 on 2026-12-27 for field on
+ * extension_submission_read, the one-field read a first listing guided in
+ * chat answers from (Claude my man's R4 under Cezar's first-listing ruling),
+ * after 46 characters of that tool's own text were cut. */
 const PER_TOOL = 6_000;
-const WHOLE_LIST = 99_750;
+const WHOLE_LIST = 99_800;
 
 type Listed = Awaited<ReturnType<EraConnection["client"]["listTools"]>>["tools"][number];
 

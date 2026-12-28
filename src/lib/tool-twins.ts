@@ -38,6 +38,7 @@ export interface ToolTwin {
   rewrites?: Record<string, Record<string, unknown>>;
   defaultWhen?: Record<string, string>;
   params: Record<string, Record<string, unknown>>;
+  adds?: Record<string, Record<string, unknown>>;
 }
 
 const reads = (openWorldHint = false): ToolAnnotations => ({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint });
@@ -204,8 +205,9 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "platform",
     title: "Read a store submission",
     annotations: reads(),
-    description: "Read a project's store state. Answers preflight, status or a dry run, as action picks; extension_approvals_request asks approvals; extension_submit runs them.",
+    description: "Read store state. Answers preflight, status or a dry run; extension_approvals_request asks approvals; extension_submit runs them.",
     params: { action: { description: "preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed." }, browsers: { description: "The stores to read; without it, Chrome alone, and no other store is in the answer." }, projectPath: PROJECT_PATH },
+    adds: { field: { type: "string", description: "preflight, one store: one STORE.md field, as chrome.summary." } },
   },
   {
     name: "extension_builds_read",
@@ -333,6 +335,8 @@ export function twinSchema(twin: ToolTwin, of: { inputSchema: Record<string, unk
     if (properties[name]) properties[name] = { ...properties[name], ...over };
   }
 
+  for (const [name, added] of Object.entries(twin.adds ?? {})) properties[name] = added;
+
   properties.action = { ...properties.action, enum: twin.actions, default: twin.actions[0] };
   const required = (input.required ?? []).filter((name) => name !== "action" && !twin.drop?.includes(name));
 
@@ -387,9 +391,12 @@ export function acceptedSchema(name: string, schema: Record<string, unknown>): R
   const properties = schema.properties as Record<string, { enum?: unknown[] }> | undefined;
   const action = properties?.action;
 
-  if (!moved.length || !action?.enum) return schema;
+  const added = Object.assign({}, ...TOOL_TWINS.filter((twin) => twin.of === name).map((twin) => twin.adds ?? {})) as Record<string, unknown>;
+  const widened = Object.keys(added).length ? { ...schema, properties: { ...added, ...properties } } : schema;
 
-  return { ...schema, properties: { ...properties, action: { ...action, enum: [...action.enum, ...moved.filter((read) => !action.enum!.includes(read))] } } };
+  if (!moved.length || !action?.enum) return widened;
+
+  return { ...widened, properties: { ...(widened.properties as Record<string, unknown>), action: { ...action, enum: [...action.enum, ...moved.filter((read) => !action.enum!.includes(read))] } } };
 }
 
 /* @invariant A TOOL LISTS ONLY THE ACTS IT CAN RUN, AND STILL ANSWERS THE
