@@ -18,7 +18,7 @@ export const APPROVAL_REJECTED_STATUS = "approval-rejected";
 export const APPROVAL_REVOKED_STATUS = "approval-revoked";
 export const APPROVAL_PENDING_RETRY_SECONDS = 10;
 
-export type ApprovalOutcomeKind = "pending" | "declined" | "revoked" | "expired" | "used" | "unverifiable" | "mismatch";
+export type ApprovalOutcomeKind = "pending" | "declined" | "revoked" | "expired" | "used" | "unverifiable" | "mismatch" | "elsewhere";
 
 const KIND_OF_CODE: Record<string, ApprovalOutcomeKind> = {
   APPROVAL_PENDING: "pending",
@@ -31,6 +31,8 @@ const KIND_OF_CODE: Record<string, ApprovalOutcomeKind> = {
   APPROVAL_USED: "used",
   APPROVAL_NOT_FOUND: "unverifiable",
   APPROVAL_SCOPE_MISMATCH: "mismatch",
+  APPROVAL_BOUND_ELSEWHERE: "elsewhere",
+  APPROVAL_ASKED_ELSEWHERE: "elsewhere",
 };
 
 const STATE_READ = "{stateRead}";
@@ -57,6 +59,11 @@ const OUTCOMES: Record<Exclude<ApprovalOutcomeKind, "pending">, { status: string
     status: APPROVAL_REJECTED_STATUS,
     name: "ApprovalScopeMismatch",
     next: "That approval covers a different act, or what this act would do changed since it was approved; request a fresh one by calling again with no approvalId.",
+  },
+  elsewhere: {
+    status: APPROVAL_REJECTED_STATUS,
+    name: "ApprovalElsewhere",
+    next: "That approval belongs to another connection, so nothing happened here. Tell the person, then request a fresh approval from this connection by calling again with no approvalId.",
   },
 };
 
