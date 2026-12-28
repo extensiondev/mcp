@@ -12,6 +12,7 @@ export { envelope, isEnvelope, okOrRefusal, reframed, type Envelope, type Parsed
 export { fenceUntrusted } from "./lib/untrusted-fence";
 export { composedRefusal } from "./lib/composed-refusal";
 export { REFUSAL_MESSAGES } from "./lib/refusal-hints";
+export { ACT_VERB_STATUSES, DISPATCHER_STATUSES, TOOL_STATUSES, TWIN_STATUSES } from "./lib/tool-statuses";
 export { requestCredential, uncoveredRef, withRequestCredential, type RequestCredential, type ScopedProject } from "./lib/credential-scope";
 export { installRequestFetch } from "./lib/request-fetch";
 export type { ServerOptions, ToolAnnotations } from "./lib/tool-policy";

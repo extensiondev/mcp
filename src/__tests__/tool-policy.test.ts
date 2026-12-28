@@ -6,6 +6,10 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import fs from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createServer, tools } from "../index";
@@ -13,7 +17,8 @@ import { envToken } from "../lib/credential-scope";
 import { envelope } from "../lib/envelope";
 import { createToolDispatcher } from "../lib/tool-dispatch";
 import { noShipClause } from "../lib/listed-tools";
-import { TOOL_RENAMES } from "../lib/tool-twins";
+import { TOOL_RENAMES, TOOL_TWINS } from "../lib/tool-twins";
+import { ACT_VERB_STATUSES, DISPATCHER_STATUSES, TOOL_STATUSES, TWIN_STATUSES } from "../lib/tool-statuses";
 import { DEFAULT_SERVER_OPTIONS, FEATURE_GROUPS, TOOL_POLICY, disabledToolEnvelope, isServerFlag, isToolListed, resolveServerOptions, runsOnPlatform, type ServerOptions, toolTitle } from "../lib/tool-policy";
 import { BROWSER_TOOL_NAMES } from "../tool-exports";
 import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-client";
@@ -754,5 +759,103 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     expect(named.error.message).toBe("Unknown tool: extension_nothing_here");
     expect(JSON.stringify([action, tool])).not.toContain("untrusted-data-x");
     expect(ran).not.toHaveBeenCalled();
+  });
+});
+
+const SOURCE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const KEBAB = /"([a-z][a-z0-9]*(?:-[a-z0-9]+)*)"/g;
+
+function stringConstants(text: string): Record<string, string> {
+  return Object.fromEntries([...text.matchAll(/const\s+([A-Z][A-Z0-9_]*)\s*=\s*"([a-z][a-z0-9-]*)"/g)].map((m) => [m[1], m[2]]));
+}
+
+function writtenStatuses(relative: string): string[] {
+  const file = join(SOURCE_ROOT, relative);
+  const raw = fs.readFileSync(file, "utf8");
+  const imported = [...raw.matchAll(/from\s+"(\.[^"]+)"/g)].map((m) => `${resolve(dirname(file), m[1]!)}.ts`).filter((dep) => fs.existsSync(dep));
+  const constants = Object.assign({}, ...imported.map((dep) => stringConstants(fs.readFileSync(dep, "utf8"))), stringConstants(raw)) as Record<string, string>;
+  const text = raw.replace(/[!=]==\s*"[^"]*"/g, "");
+  const found = new Set<string>();
+
+  for (const [, expression] of text.matchAll(/\bstatus(?::\s|\s=\s)\s*([^,\n;}]*)/g)) {
+    if (/^\s*\{/.test(expression!)) continue;
+
+    for (const [, word] of expression!.matchAll(KEBAB)) found.add(word!);
+
+    for (const [, name] of expression!.matchAll(/\b([A-Z][A-Z0-9_]+)\b/g)) if (constants[name!]) found.add(constants[name!]!);
+  }
+
+  for (const [, other, word] of text.matchAll(/(?:\?\s*"([a-z][a-z0-9-]*)"\s*:\s*)?"([a-z][a-z0-9]*(?:-[a-z0-9]+)*)",\s*(?:[^,\n"]*\?\s*)?"E_[A-Z0-9_]+"/g)) {
+    if (other) found.add(other);
+
+    found.add(word!);
+  }
+
+  return [...found].sort();
+}
+
+const DISPATCHER_SOURCES = ["lib/tool-dispatch.ts", "lib/validate-input.ts", "lib/tool-policy.ts", "lib/secret-arguments.ts", "lib/session-starting.ts", "lib/tool-frames.ts", "lib/approval-record.ts", "lib/approval-login.ts"];
+const ACT_SOURCES = ["lib/act.ts", "lib/injection-refusal.ts"];
+const OPEN_SOURCES = [
+  "tools/open.ts",
+  ...ACT_SOURCES,
+  "lib/session-browser.ts",
+  "lib/production-receipt.ts",
+  "lib/close-tab.ts",
+  "tools/open-menu-item.ts",
+  "lib/safari-base-url.ts",
+  "lib/bridge-tabs.ts",
+  "lib/gecko-permission-grant.ts",
+  "lib/gecko-toolbar-click.ts",
+  "lib/chromium-toolbar-click.ts",
+  "lib/gecko-sidebar.ts",
+  "lib/gecko-action-gesture.ts",
+];
+const OPENED_IF_CLOSED_SOURCES = [...OPEN_SOURCES, "lib/open-if-closed.ts", "lib/target-pick.ts", "lib/extension-surfaces.ts"];
+const ELEMENT_SOURCES = ["tools/element.ts", "tools/element-gecko.ts", "tools/element-target.ts", "lib/target-pick.ts", "lib/session-browser.ts", "lib/production-receipt.ts"];
+const NETWORK_SOURCES = ["tools/network.ts", "lib/bulk-delete.ts", "lib/session-browser.ts"];
+const STORAGE_SOURCES = ["tools/storage.ts", ...ACT_SOURCES, "lib/session-browser.ts"];
+
+const TOOL_SOURCES: Record<string, string[]> = {
+  extension_reload: ["tools/reload.ts", ...ACT_SOURCES, "lib/session-browser.ts"],
+  extension_open: OPEN_SOURCES,
+  extension_installed_read: ["tools/list-extensions.ts", "lib/session-browser.ts", "lib/production-receipt.ts"],
+  extension_screenshot: [...OPENED_IF_CLOSED_SOURCES, "tools/screenshot.ts", "lib/os-window-capture.ts"],
+  extension_eval: [...OPENED_IF_CLOSED_SOURCES, "tools/eval.ts", "lib/eval-until.ts", "lib/safari-eval.ts", "lib/gecko-eval-stall.ts", "lib/gecko-no-scripting.ts"],
+  extension_dom_snapshot: [...OPENED_IF_CLOSED_SOURCES, "tools/dom-snapshot.ts", "lib/gecko-no-scripting.ts"],
+  extension_element: ELEMENT_SOURCES,
+  extension_element_read: ELEMENT_SOURCES,
+  extension_element_act: ELEMENT_SOURCES,
+  extension_network: NETWORK_SOURCES,
+  extension_network_read: NETWORK_SOURCES,
+  extension_network_stub: NETWORK_SOURCES,
+  extension_storage: STORAGE_SOURCES,
+  extension_storage_read: STORAGE_SOURCES,
+  extension_storage_write: STORAGE_SOURCES,
+  extension_logs_read: ["tools/logs.ts", "lib/session-browser.ts", "lib/production-receipt.ts"],
+  extension_inspect: [...OPENED_IF_CLOSED_SOURCES, "tools/inspect.ts", "tools/inspect-gecko.ts", "lib/gecko-no-scripting.ts"],
+  extension_assert: ["tools/assert.ts", "lib/session-browser.ts", "lib/stale-local.ts"],
+};
+
+describe("the statuses each forwarded browser tool can answer", () => {
+  const missing = (tool: string, words: readonly string[]): string[] => words.filter((word) => !TOOL_STATUSES[tool]!.includes(word));
+
+  it("lists a set for every forwarded tool and no other", () => expect(Object.keys(TOOL_STATUSES).sort()).toEqual(Object.keys(TOOL_SOURCES).sort()));
+
+  it.each(Object.entries(TOOL_SOURCES))("names in %s's set every status its modules can write", (tool, sources) => {
+    expect(Object.fromEntries(sources.map((source) => [source, missing(tool, writtenStatuses(source))]).filter(([, words]) => words!.length))).toEqual({});
+  });
+
+  it("names the dispatcher's refusals in every set, the twin refusals in every twin's, and the act command's statuses wherever the act answer is returned", () => {
+    const dispatcher = DISPATCHER_SOURCES.flatMap(writtenStatuses);
+    const twin = writtenStatuses("lib/tool-twins.ts");
+    const twins = new Set(TOOL_TWINS.map((entry) => entry.name));
+
+    expect(dispatcher.filter((word) => !(DISPATCHER_STATUSES as readonly string[]).includes(word))).toEqual([]);
+    expect(twin.filter((word) => !(TWIN_STATUSES as readonly string[]).includes(word))).toEqual([]);
+
+    for (const [tool, sources] of Object.entries(TOOL_SOURCES)) {
+      expect({ tool, missing: missing(tool, [...DISPATCHER_STATUSES, ...(twins.has(tool) ? TWIN_STATUSES : []), ...(sources.includes("lib/act.ts") ? ACT_VERB_STATUSES : [])]) }).toEqual({ tool, missing: [] });
+    }
   });
 });
