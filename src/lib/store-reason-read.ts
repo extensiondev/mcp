@@ -24,7 +24,7 @@ export interface StoreWords {
   at: string;
 }
 
-export type ReasonReadRefusalCode = "NOT_REJECTED" | "NO_STORE_REASON" | "SUBMISSION_CHANGED" | "NOT_FOUND" | "RATE_LIMITED";
+export type ReasonReadRefusalCode = "NOT_REJECTED" | "NO_STORE_REASON" | "SUBMISSION_CHANGED" | "SUBMISSION_NOT_FOUND" | "RATE_LIMITED";
 
 interface ReasonReadPlace {
   command: string;
@@ -68,8 +68,8 @@ const REFUSALS: Record<ReasonReadRefusalCode, (label: string, page: string) => s
   NOT_REJECTED: (label) => `The latest ${label} submission is not rejected, so there are no rejection words to read. Nothing was asked.`,
   NO_STORE_REASON: (label, page) => `The latest rejected ${label} submission has no words from the store. Nothing was asked; its console page shows the submission: ${page}`,
   SUBMISSION_CHANGED: (label) => `A newer ${label} submission replaced the one the owner approved, so nothing was read and the approval was not used. Ask again for the new one.`,
-  NOT_FOUND: (label) => `No ${label} submission of this project can be read with this sign-in.`,
-  RATE_LIMITED: (label, page) => `This project's ${label} rejection reads are at their limit for now. Nothing was read; the words are on console: ${page}`,
+  SUBMISSION_NOT_FOUND: (label) => `No ${label} submission of this project can be read with this sign-in. Nothing was read.`,
+  RATE_LIMITED: (label, page) => `This project's ${label} rejection reads are at their limit for now. Nothing was read and the approval was not used; the words are on console: ${page}`,
 };
 
 export function reasonReadRefusal(place: ReasonReadPlace, code: ReasonReadRefusalCode): string {
