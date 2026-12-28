@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { RESERVED_MINT_SLUGS } from "@extension.dev/urls/reserved-slugs";
 
-import { ADD_PROJECT_SENTENCE, addProjectLink } from "../lib/console-urls";
+import { ADD_PROJECT_PATH, ADD_PROJECT_SENTENCE, addProjectLink } from "../lib/console-urls";
 import { consoleBase, consoleProjectUrl, registryBase, registryFileUrl } from "../lib/registry";
 
 const ENV_KEYS = [
@@ -42,8 +43,9 @@ describe("console/registry origin resolution", () => {
   });
 
   it("answers one fixed add-project page that names no project, in every environment", () => {
-    expect(addProjectLink()).toBe("https://console.extension.dev/connections/add-project");
-    expect(addProjectLink("http://localhost:3100")).toBe("http://console.extension.localhost/connections/add-project");
+    expect(addProjectLink()).toBe("https://console.extension.dev/new/connection-project");
+    expect(addProjectLink("http://localhost:3100")).toBe("http://console.extension.localhost/new/connection-project");
+    expect(RESERVED_MINT_SLUGS.has(ADD_PROJECT_PATH.split("/")[1])).toBe(true);
     expect(ADD_PROJECT_SENTENCE).not.toMatch(/added|\{|\$/);
   });
 

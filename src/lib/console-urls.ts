@@ -37,9 +37,10 @@ export function consoleProjectUrl(
  * project it does not cover gets one fixed console page and one fixed
  * sentence, the same whether the project exists, is private or is nobody's,
  * so the answer never tells which; the page reads the signed-in person and
- * lists what they hold. The sentence never says the project was added.
+ * lists what they hold. The sentence never says the project was added. Its
+ * first segment is a reserved slug, so no workspace can own that address.
  */
-export const ADD_PROJECT_PATH = "/connections/add-project";
+export const ADD_PROJECT_PATH = "/new/connection-project";
 
 export const ADD_PROJECT_SENTENCE = "This connection does not cover that project yet. To add it, open this page signed in to extension.dev, pick the project and approve it, then ask me again.";
 
