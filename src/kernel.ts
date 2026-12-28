@@ -39,7 +39,7 @@ export type { CaptureBrowser, CapturesRead } from "./lib/browser-captures";
 export { API_BASE, PROJECT_PATH, REAL_BROWSERS } from "./lib/common-schema";
 export { CONNECT_STORES, CONNECT_STORE_NAMES } from "./lib/connect-stores";
 export type { ConnectStore } from "./lib/connect-stores";
-export { billingUrl, consoleBase, consoleProjectUrl } from "./lib/console-urls";
+export { ADD_PROJECT_PATH, ADD_PROJECT_SENTENCE, addProjectLink, billingUrl, consoleBase, consoleProjectUrl } from "./lib/console-urls";
 export { CREATE_CEILING_SENTENCE, CREATE_STUCK_AFTER_SECONDS, creatingAgeAt, creatingForWords } from "./lib/create-ceiling-words";
 export type { CreatingAge } from "./lib/create-ceiling-words";
 export { envToken } from "./lib/credential-scope";

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { ADD_PROJECT_SENTENCE, addProjectLink } from "../lib/console-urls";
 import { consoleBase, consoleProjectUrl, registryBase, registryFileUrl } from "../lib/registry";
 
 const ENV_KEYS = [
@@ -38,6 +39,12 @@ describe("console/registry origin resolution", () => {
     );
 
     expect(registryBase()).toBe("https://registry.extension.land");
+  });
+
+  it("answers one fixed add-project page that names no project, in every environment", () => {
+    expect(addProjectLink()).toBe("https://console.extension.dev/connections/add-project");
+    expect(addProjectLink("http://localhost:3100")).toBe("http://console.extension.localhost/connections/add-project");
+    expect(ADD_PROJECT_SENTENCE).not.toMatch(/added|\{|\$/);
   });
 
   it("derives the local console host when the platform base is localhost", () => {

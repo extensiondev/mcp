@@ -32,3 +32,17 @@ export function consoleProjectUrl(
 
   return `${base}${consoleProjectPath(ref, page)}`;
 }
+
+/* @invariant THE ADD-PROJECT LINK NAMES NO PROJECT. A connection asked about a
+ * project it does not cover gets one fixed console page and one fixed
+ * sentence, the same whether the project exists, is private or is nobody's,
+ * so the answer never tells which; the page reads the signed-in person and
+ * lists what they hold. The sentence never says the project was added.
+ */
+export const ADD_PROJECT_PATH = "/connections/add-project";
+
+export const ADD_PROJECT_SENTENCE = "This connection does not cover that project yet. To add it, open this page signed in to extension.dev, pick the project and approve it, then ask me again.";
+
+export function addProjectLink(apiHint?: string): string {
+  return `${consoleBase(apiHint)}${ADD_PROJECT_PATH}`;
+}
