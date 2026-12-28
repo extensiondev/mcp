@@ -60,9 +60,12 @@ import { ERAS, connectEra, type Era, type EraConnection } from "./fixtures/era-c
  * make room. Ledger 2246 raised it to 99,800 on 2026-12-27 for field on
  * extension_submission_read, the one-field read a first listing guided in
  * chat answers from (Claude my man's R4 under Cezar's first-listing ruling),
- * after 46 characters of that tool's own text were cut. */
+ * after 46 characters of that tool's own text were cut. The rejection read
+ * raised it to 99,900 on 2026-12-28: reason and its approvalId on
+ * extension_submission_read, the store's own rejection words an owner
+ * approves once (Cezar's 12-26 ruling), after 16 characters were cut. */
 const PER_TOOL = 6_000;
-const WHOLE_LIST = 99_800;
+const WHOLE_LIST = 99_900;
 
 type Listed = Awaited<ReturnType<EraConnection["client"]["listTools"]>>["tools"][number];
 

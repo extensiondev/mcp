@@ -721,12 +721,13 @@ Read store state. Answers preflight, status or a dry run; extension_approvals_re
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `action` | "preflight" \| "status" \| "dry-run" | no | `"preflight"` | preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed. |
+| `action` | "preflight" \| "status" \| "dry-run" \| "reason" | no | `"preflight"` | preflight: what each store still needs; status: each store's verdict; dry-run: buildSha's store send rehearsed; reason: a rejection's store words, owner-approved. |
 | `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
 | `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | The stores to read; without it, Chrome alone, and no other store is in the answer. |
 | `buildSha` | string | no |  | A completed build's sha (extension_builds_read). |
 | `version` | string | no |  | Label; default: manifest version. |
 | `projectPath` | string | no |  | Folder with manifest.json or package.json. |
+| `approvalId` | string | no |  | reason, once approved. |
 | `detail` | boolean \| array | no |  | true or ["chrome"]: full readiness rows. |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
 | `field` | string | no |  | preflight, one store: one STORE.md field, as chrome.summary. |

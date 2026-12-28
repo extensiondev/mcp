@@ -129,6 +129,8 @@ export { localizedListingFor } from "./lib/store-md-locales";
 export type { LocaleRow, LocalizedListing, LocalizedRead, ManifestLocales } from "./lib/store-md-locales";
 export { LISTING_STORES, classifyStore, derivedListingFields, listingForStore, parseStoreMdListing } from "./lib/store-md-listing";
 export { FIRST_LISTING_FIELDS, fieldAnswer, readFirstListingLines } from "./lib/store-md-first-listing";
+export { REASON_READ_ACTION, reasonReadAnswer, reasonReadRefusal } from "./lib/store-reason-read";
+export type { ReasonReadRefusalCode, StoreWords } from "./lib/store-reason-read";
 export type { FieldAnswer, FirstListingLine } from "./lib/store-md-first-listing";
 export type { StoreListingRead, StoreMdListing, StoreMdPrivacy, UnreadLine } from "./lib/store-md-listing";
 export { manifestRequestsOf } from "./lib/store-md-justifications";

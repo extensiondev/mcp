@@ -3208,10 +3208,10 @@
       "inputs": [
         {
           "name": "action",
-          "type": "\"preflight\" | \"status\" | \"dry-run\"",
+          "type": "\"preflight\" | \"status\" | \"dry-run\" | \"reason\"",
           "required": false,
           "default": "preflight",
-          "description": "preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed."
+          "description": "preflight: what each store still needs; status: each store's verdict; dry-run: buildSha's store send rehearsed; reason: a rejection's store words, owner-approved."
         },
         {
           "name": "project",
@@ -3242,6 +3242,12 @@
           "type": "string",
           "required": false,
           "description": "Folder with manifest.json or package.json."
+        },
+        {
+          "name": "approvalId",
+          "type": "string",
+          "required": false,
+          "description": "reason, once approved."
         },
         {
           "name": "detail",

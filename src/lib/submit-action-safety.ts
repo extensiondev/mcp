@@ -17,6 +17,14 @@ export const SUBMIT_CHECK_TOOL = "extension_submit_check";
 
 export const SUBMIT_READ_ACTIONS = ["preflight", "status"] as const;
 
+/* @invariant THE STORE'S REJECTION WORDS ARE A READ THAT ASKS. "reason"
+ * changes nothing on extension.dev or a store, so it never ships and
+ * --no-ship lets it through, yet the words leave console for a chat, so it
+ * runs only on an owner's approval of that one read, which the standing
+ * approval never covers (Cezar 2026-12-26; hub-cleared design 2026-12-27).
+ */
+export const SUBMIT_APPROVED_READS = ["reason"] as const;
+
 export const SUBMIT_SHIP_ACTIONS = ["publish", "review", "cancel", "rollout", "release", "sync-listing", "patch-listing", "mint-signing", "listing-visibility"] as const;
 
 export const SUBMIT_SETTING_ACTIONS = ["configure-store"] as const;
@@ -158,7 +166,7 @@ export const SUBMIT_CHECK_ACTIONS = [...SUBMIT_READ_ACTIONS, "submit", ...SUBMIT
 
 export const SUBMIT_CHECK_LISTED_ACTIONS = SUBMIT_CHECK_ACTIONS.filter((action) => !(SUBMIT_READ_ACTIONS as readonly string[]).includes(action));
 
-const CHECKS = new Set<string>(SUBMIT_CHECK_ACTIONS);
+const CHECKS = new Set<string>([...SUBMIT_CHECK_ACTIONS, ...SUBMIT_APPROVED_READS]);
 
 const RUN_THERE = "runs through extension_submit with the same arguments. Nothing was sent.";
 

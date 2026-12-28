@@ -585,7 +585,7 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
 
     expect(actions("extension_submit")).not.toEqual(expect.arrayContaining(["preflight"]));
     expect(actions("extension_submit").filter((action) => action === "preflight" || action === "status")).toEqual([]);
-    expect(actions("extension_submission_read")).toEqual(["preflight", "status", "dry-run"]);
+    expect(actions("extension_submission_read")).toEqual(["preflight", "status", "dry-run", "reason"]);
 
     for (const name of ["extension_submit", "extension_submit_check"]) {
       const out = await call(client, name, { action: "preflight", browsers: ["chrome"] });
@@ -727,7 +727,7 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
     expect(refused.isError).toBe(true);
     expect(refused.body).toMatchObject({ command: "extension_submission_read", status: "unknown-action", error: { code: "E_INPUT_VALIDATION" } });
     expect(refused.body.value.useTool).toBeUndefined();
-    expect(refused.body.value.actions.extension_submission_read).toEqual(["preflight", "status", "dry-run"]);
+    expect(refused.body.value.actions.extension_submission_read).toEqual(["preflight", "status", "dry-run", "reason"]);
     expect(refused.body.value.actions.extension_submit).toContain("submit");
     expect(refused.body.value.actions.extension_submit).not.toContain("requirements");
     expect(refused.body.hint).toContain("preflight: what each store still needs");

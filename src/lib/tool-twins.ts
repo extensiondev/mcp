@@ -198,15 +198,15 @@ export const TOOL_TWINS: ToolTwin[] = [
   },
   {
     name: "extension_submission_read",
-    drop: ["dryRun", "approvalId", "screenshots", "storeSettings", "buildNumber", "deployPercentage", "connectSession", "replace", "waitSeconds", "workspace", "useBuild", "listing", "store", "submissionId", "hidden"],
+    drop: ["dryRun", "screenshots", "storeSettings", "buildNumber", "deployPercentage", "connectSession", "replace", "waitSeconds", "workspace", "useBuild", "listing", "store", "submissionId", "hidden"],
     of: "extension_submit",
-    actions: ["preflight", "status", "dry-run"],
+    actions: ["preflight", "status", "dry-run", "reason"],
     rewrites: { "dry-run": { action: "submit", dryRun: true } },
     group: "platform",
     title: "Read a store submission",
     annotations: reads(),
     description: "Read store state. Answers preflight, status or a dry run; extension_approvals_request asks approvals; extension_submit runs them.",
-    params: { action: { description: "preflight: what each store still needs; status: each store's word on the submissions; dry-run: buildSha's store send rehearsed." }, browsers: { description: "The stores to read; without it, Chrome alone, and no other store is in the answer." }, projectPath: PROJECT_PATH },
+    params: { action: { description: "preflight: what each store still needs; status: each store's verdict; dry-run: buildSha's store send rehearsed; reason: a rejection's store words, owner-approved." }, approvalId: { description: "reason, once approved." }, browsers: { description: "The stores to read; without it, Chrome alone, and no other store is in the answer." }, projectPath: PROJECT_PATH },
     adds: { field: { type: "string", description: "preflight, one store: one STORE.md field, as chrome.summary." } },
   },
   {
@@ -361,7 +361,7 @@ export interface MovedRead {
 
 export const MOVED_READS: Record<string, MovedRead[]> = {
   extension_submit: [
-    { actions: ["preflight", "status"], to: "extension_submission_read" },
+    { actions: ["preflight", "status", "reason"], to: "extension_submission_read" },
     { actions: ["submit"], to: "extension_submission_read", dryRun: true },
   ],
   extension_submit_check: [{ actions: ["preflight", "status"], to: "extension_submission_read" }],

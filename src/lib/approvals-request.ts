@@ -10,7 +10,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 import { askingOnly } from "./ask-only";
 import { envelope, isEnvelope, reframed } from "./envelope";
-import { SUBMIT_SETTING_ACTIONS, SUBMIT_SHIP_ACTIONS, submitCheckRefusal } from "./submit-action-safety";
+import { SUBMIT_APPROVED_READS, SUBMIT_SETTING_ACTIONS, SUBMIT_SHIP_ACTIONS, submitCheckRefusal } from "./submit-action-safety";
 import { TOOL_TWINS } from "./tool-twins";
 import { fenceUntrusted } from "./untrusted-fence";
 
@@ -33,7 +33,7 @@ export const APPROVALS_REQUEST_TOOL = "extension_approvals_request";
  * performs a plain write.
  */
 export const REQUESTABLE_ACTS: Readonly<Record<string, readonly string[]>> = {
-  extension_submit: ["submit", ...SUBMIT_SHIP_ACTIONS, ...SUBMIT_SETTING_ACTIONS],
+  extension_submit: ["submit", ...SUBMIT_SHIP_ACTIONS, ...SUBMIT_SETTING_ACTIONS, ...SUBMIT_APPROVED_READS],
   extension_release_promote: [],
   extension_workspace_configure: ["set-visibility", "configure-project", "rename-slug", "delete-project"],
   extension_shares_manage: ["revoke", "extend"],
