@@ -117,7 +117,7 @@ function storeStateWord(state: string): string {
 function spoken(entries: Watched[]): string {
   const said = entries
     .filter((entry) => entry.id)
-    .map((entry) => `${WAIT_STORES.has(entry.store) ? entry.store : "a store"} submission ${PLAIN_TOKEN.test(entry.id) ? entry.id.slice(0, 8) : ""} (${PLAIN_TOKEN.test(entry.status) ? entry.status : "no status"}${entry.storeState ? `, the store says ${storeStateWord(entry.storeState)}` : ""})`.replace("submission  (", "submission ("));
+    .map((entry) => `${WAIT_STORES.has(entry.store) ? entry.store : "a store"} submission ${PLAIN_TOKEN.test(entry.id) ? entry.id.slice(0, 8) : ""} (${!entry.status ? "no status" : PLAIN_TOKEN.test(entry.status) ? entry.status : "a status it has not named"}${entry.storeState ? `, the store says ${storeStateWord(entry.storeState)}` : ""})`.replace("submission  (", "submission ("));
 
   return said.length ? said.join("; ") : "the stores' review and signing state";
 }
