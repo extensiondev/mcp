@@ -124,7 +124,9 @@ export async function openClosedSurface(request: OpenRequest): Promise<SurfaceOp
 }
 
 export function openFailedSentence(answer: Record<string, any>): string {
-  return `extension_open answered ${String(answer.status ?? "nothing")}: ${String(answer.error?.message ?? "no reason was given")}`;
+  const undrawn = answer.value?.drawn === false ? "the popup loaded but was not drawn over the window" : "no reason was given";
+
+  return `extension_open answered ${String(answer.status ?? "nothing")}: ${String(answer.error?.message ?? undrawn)}`;
 }
 
 function openFailedRefusal(request: OpenRequest, read: Record<string, any> | null, answer: Record<string, any>): string {
@@ -260,7 +262,7 @@ async function readOrOpen(read: (afterOpen?: boolean) => Promise<string>, reques
   let open = await openClosedSurface(request);
   let clickMissed: string | null = null;
 
-  if (!open.opened && clickTried) {
+  if ((!open.opened || open.answer.value?.drawn === false) && clickTried) {
     const copy = await openClosedSurface({ ...request, asTab: true });
 
     if (copy.opened) {

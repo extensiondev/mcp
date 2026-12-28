@@ -286,6 +286,7 @@ describe("extension_screenshot on Chromium captures the page over CDP", () => {
     ["a closed sidebar the way extension_open does", "side-panel", "sidebar/index.html", false, undefined, 'surface: "side-panel" does'],
     ["a closed popup with Chrome's toolbar click, so it is the real popup", "popup", "action/index.html", false, "toolbar-popup", 'surface: "popup" does'],
     ["the popup's tab copy when the toolbar click does not land, saying why", "popup", "action/index.html", true, "tab", 'surface: "popup", asTab: true does'],
+    ["the popup's tab copy when the clicked popup loaded but was never drawn", "popup", "action/index.html", "undrawn", "tab", 'surface: "popup", asTab: true does'],
   ])("518: opens %s, captures it and says opened: true", async (_name, context, document, clickMisses, renderedAs, openedWords) => {
     const targets: Array<{ id: string; type: string; url: string }> = [];
     const { dir, id } = await chromeSession(() => targets);
@@ -293,7 +294,7 @@ describe("extension_screenshot on Chromium captures the page over CDP", () => {
     const call = { projectPath: dir, browser: "chrome", surface: context, timeout: undefined };
 
     opens.answer = (args) => {
-      if (clickMisses && !args.asTab) return openRefusal("popup-did-not-open", "E_SURFACE_DID_NOT_OPEN", "its window did not have the focus.");
+      if (clickMisses && !args.asTab) return clickMisses === "undrawn" ? JSON.stringify({ ok: true, command: "extension_open", status: "popup-not-drawn", value: { gesture: "simulated-toolbar-click", pageKind: "popup-window", drawn: false } }) : openRefusal("popup-did-not-open", "E_SURFACE_DID_NOT_OPEN", "its window did not have the focus.");
 
       targets.push({ id: "S1", type: "page", url });
 
@@ -305,7 +306,7 @@ describe("extension_screenshot on Chromium captures the page over CDP", () => {
 
     expect(opens.calls).toEqual(clickMisses ? [call, { ...call, asTab: true }] : [call]);
     expect([out.ok, out.value.opened, out.value.url, out.value.renderedAs]).toEqual([true, true, url, renderedAs]);
-    expect([said(`opened it the way extension_open ${openedWords}`), said('surface: "action"'), said("The toolbar click did not open the popup (extension_open answered popup-did-not-open: its window")]).toEqual([true, false, clickMisses]);
+    expect([said(`opened it the way extension_open ${openedWords}`), said('surface: "action"'), said(`The toolbar click did not open the popup (extension_open answered ${clickMisses === "undrawn" ? "popup-not-drawn: the popup loaded but was not drawn" : "popup-did-not-open: its window"}`)]).toEqual([true, false, Boolean(clickMisses)]);
   });
 
   it("518: refuses with the open's own reason when the closed sidebar does not open, writing nothing", async () => {
