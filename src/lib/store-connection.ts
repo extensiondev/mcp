@@ -232,43 +232,6 @@ export function uploadedStepFailedStep(stores: string[], step: string, trackUrl:
   );
 }
 
-/* @invariant A FAILED RECORD NEVER GETS THE DONE SENTENCE.
- *
- * On 2026-10-26 Rebeccat's first listed Firefox upload answered submit-failed
- * with AMO's own refusal in error.message while nextStep still said "The
- * platform recorded the submission for Firefox AMO; each store's own review
- * comes after this", because the step was judged before the failed statuses
- * were. A record that reads failed says so with the store's own words, that
- * nothing is in review, and that the same build is submitted again once the
- * cause is fixed; the track page holds the run's words.
- *
- * A RUN THAT STOPPED AT ITS OWN STEP IS NOT THE STORE'S ANSWER. The lane
- * records a run that failed before its submit step as `The step "<name>"
- * failed: <its line>`, and no store was called on it, so that failure names
- * the step and says the store was never called; only a failure the store
- * gave reads "the store answered" (ledger 876).
- */
-const RUN_STEP_FAILURE = /^([a-z]+): The step "([^"]+)" failed(?:: ([\s\S]*))?$/;
-
-export function submitFailedStep(failures: string[], trackUrl: string): NextStep {
-  const lines = failures.map((line) => dropTrailing(line.trim(), ".", { whitespace: true }));
-  const stopped = lines.map((line) => RUN_STEP_FAILURE.exec(line)).filter((match) => match !== null);
-  const answered = lines.filter((line) => !RUN_STEP_FAILURE.test(line));
-  const stores = answered.map((line) => line.split(":")[0]?.trim() ?? "").filter(Boolean);
-  const stoppedSay = stopped
-    .map((match) => `The ${match[1]} submit run stopped at its own step "${match[2]}" before the store was called${match[3] ? `; the step said: ${match[3]}` : ""}.`)
-    .join(" ");
-  const answeredSay = answered.length
-    ? `The submission did not reach ${storeNames(stores)}; nothing is in review. The store answered: ${answered.join("; ")}.`
-    : "Nothing was sent to a store and nothing is in review.";
-
-  return nextStep(
-    "resubmit",
-    `${stoppedSay ? `${stoppedSay} ` : ""}${answeredSay} Fix the cause, then submit the same build again; ${trackUrl} holds the run's own words.`,
-    trackUrl,
-  );
-}
-
 export function runPublishesAfterUpload(store: string, modes: ModeIds = {}): boolean {
   return DRAFT_STORES.has(store) && !uploadStopsAtDraft(store, modes[store]);
 }
@@ -294,16 +257,6 @@ export function runPublishesStep(stores: string[], modes: ModeIds, confirmed: bo
     : `${landed} as a draft; under ${savedModeClause(stores, modes)} the run sends it on to review next, and the record had not confirmed that when this call stopped waiting. Read the store's word with ${STORES_STATUS_READ}; do not submit again and do not ask for a publish approval.`;
 
   return nextStep(confirmed ? "done" : "watch", say, trackUrl);
-}
-
-export function runPublishRefusedStep(refusals: Array<{ store: string; message: string }>, trackUrl: string): NextStep {
-  const lines = refusals.map((row) => `${row.store}: ${row.message || "no reason given"}`).join("; ");
-
-  return nextStep(
-    "watch",
-    `The upload landed as a draft, and the run's own publish step was refused by the store (${lines}); nothing is in review. Fix the cause, then say publish for that draft; ${trackUrl} holds the store's words.`,
-    trackUrl,
-  );
 }
 
 export function doneStep(stores: string[], _itemUrl: string, taken: string[] = [], modes: ModeIds = {}): NextStep {
