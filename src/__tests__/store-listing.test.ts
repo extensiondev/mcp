@@ -772,11 +772,11 @@ describe("a first listing guided one field at a time", () => {
       expect(readStoreMdText(dir)).toBeNull();
       expect(readStoreMdText(path.join(dir, "absent.md"))).toBeNull();
 
-      const project = path.join(dir, "linked-project");
-      fs.mkdirSync(project);
-      fs.symlinkSync(outside, path.join(project, "STORE.md"));
+      const linkedProject = path.join(dir, "linked-project");
+      fs.mkdirSync(linkedProject);
+      fs.symlinkSync(outside, path.join(linkedProject, "STORE.md"));
 
-      expect(storeMdRepositoryNote(project)).toBe(`STORE.md at ${path.join(project, "STORE.md")} is a link, which is not read; put the file itself there.`);
+      expect(storeMdRepositoryNote(linkedProject)).toBe(`STORE.md at ${path.join(linkedProject, "STORE.md")} is a link, which is not read; put the file itself there.`);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

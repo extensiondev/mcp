@@ -329,13 +329,11 @@ export function twinArgs(twin: ToolTwin, args: Record<string, unknown>): Record<
 
 export function twinSchema(twin: ToolTwin, of: { inputSchema: Record<string, unknown> }): { name: string; description: string; inputSchema: Record<string, unknown> } {
   const input = of.inputSchema as { properties?: Record<string, Record<string, unknown>>; required?: string[] };
-  const properties = Object.fromEntries(Object.entries(input.properties ?? {}).filter(([name]) => !twin.drop?.includes(name)));
+  const properties = { ...Object.fromEntries(Object.entries(input.properties ?? {}).filter(([name]) => !twin.drop?.includes(name))), ...twin.adds };
 
   for (const [name, over] of Object.entries(twin.params)) {
     if (properties[name]) properties[name] = { ...properties[name], ...over };
   }
-
-  for (const [name, added] of Object.entries(twin.adds ?? {})) properties[name] = added;
 
   properties.action = { ...properties.action, enum: twin.actions, default: twin.actions[0] };
   const required = (input.required ?? []).filter((name) => name !== "action" && !twin.drop?.includes(name));
@@ -388,15 +386,10 @@ export function movedReadSentence(name: string, args: Record<string, unknown>, s
 
 export function acceptedSchema(name: string, schema: Record<string, unknown>): Record<string, unknown> {
   const moved = (MOVED_READS[name] ?? []).flatMap((read) => (read.dryRun ? [] : read.actions));
-  const properties = schema.properties as Record<string, { enum?: unknown[] }> | undefined;
-  const action = properties?.action;
+  const properties = { ...Object.assign({}, ...TOOL_TWINS.filter((twin) => twin.of === name).map((twin) => twin.adds ?? {})), ...(schema.properties as Record<string, { enum?: unknown[] }> | undefined) };
+  const action = properties.action as { enum?: unknown[] } | undefined;
 
-  const added = Object.assign({}, ...TOOL_TWINS.filter((twin) => twin.of === name).map((twin) => twin.adds ?? {})) as Record<string, unknown>;
-  const widened = Object.keys(added).length ? { ...schema, properties: { ...added, ...properties } } : schema;
-
-  if (!moved.length || !action?.enum) return widened;
-
-  return { ...widened, properties: { ...(widened.properties as Record<string, unknown>), action: { ...action, enum: [...action.enum, ...moved.filter((read) => !action.enum!.includes(read))] } } };
+  return { ...schema, properties: moved.length && action?.enum ? { ...properties, action: { ...action, enum: [...action.enum, ...moved.filter((read) => !action.enum!.includes(read))] } } : properties };
 }
 
 /* @invariant A TOOL LISTS ONLY THE ACTS IT CAN RUN, AND STILL ANSWERS THE
