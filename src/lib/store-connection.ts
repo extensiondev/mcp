@@ -62,12 +62,19 @@ export const WORKSPACE_RECONNECT_STATE = "workspace-reconnect-required";
  * sentence in reason. On 2026-10-25 the preflight read it as not connected and
  * told Rebeccat's owner to generate a new AMO key, which revokes the old one
  * for every sibling project. So the answer is the platform's sentence and the
- * workspace's Store accounts page, never a store's key page.
+ * workspace's Store accounts page, never a store's key page. The platform's
+ * sentence can name the account label an owner saved, so it rides in the
+ * value and the line said to the person is this module's own.
  */
-export function workspaceReconnectSentences(reason: string, accountsUrl: string): string {
-  const said = reason.trim() || "This project uses a workspace store account saved before the platform kept store keys itself, so no run can read it yet. A workspace owner reconnects it once in the workspace's Store accounts with the same key the workspace already uses.";
+export interface ReconnectSay {
+  say: string;
+  value: { reconnectReason?: string };
+}
 
-  return `${said} The workspace's Store accounts page is ${accountsUrl}; then say preflight again.`;
+export function workspaceReconnectSentences(reason: string, accountsUrl: string): ReconnectSay {
+  const said = "This project uses a workspace store account saved before the platform kept store keys itself, so no run can read it yet. A workspace owner reconnects it once in the workspace's Store accounts with the same key the workspace already uses.";
+
+  return { say: `${said} The workspace's Store accounts page is ${accountsUrl}; then say preflight again.`, value: reason.trim() ? { reconnectReason: reason.trim() } : {} };
 }
 
 export interface ItemLinkUrls {

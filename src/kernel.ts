@@ -118,7 +118,7 @@ export type { CategoryRead, StoreCategoryRow } from "./lib/store-categories";
 export { accessFacts, dataCollectionFacts, networkFacts, remoteCodeFacts } from "./lib/store-code-facts";
 export type { CodeFacts } from "./lib/store-code-facts";
 export { ITEM_NOT_LINKED_CODE, NOT_CONNECTED_CODES, PUBLISH_APPROVAL_SENTENCE, REVIEW_PROMISE, WORKSPACE_RECONNECT_STATE, broadModeSentence, chromeItemUrl, connectSentences, connectionOf, connectionSourceOf, dispatchedStep, doneStep, failedCheckSentence, fallbackConnectUrl, itemLinkUrls, linkItemSentences, nextStep, reportConnectionSource, runPublishesAfterUpload, runPublishesStep, storeSettingsUrl, storeSwitchOff, storeSwitchSentences, submitStep, uploadStopsAtDraft, uploadedStepFailedStep, withApproveStep, withReviewPromise, withoutSecretNames, workspaceAccountSentence, workspaceReconnectSentences, workspaceStoreAccountsUrl, storeLabel } from "./lib/store-connection";
-export type { CheckFailed, ConnectionSource, ItemLinkUrls, ModeIds, NextStep, OffLaneSubmits, StoreConnection } from "./lib/store-connection";
+export type { CheckFailed, ConnectionSource, ItemLinkUrls, ModeIds, NextStep, OffLaneSubmits, ReconnectSay, StoreConnection } from "./lib/store-connection";
 export { runPublishRefusedStep, submitFailedStep } from "./lib/store-failed-step";
 export type { PublishOutcome, StoreFailedStep, StoreMessage, SubmissionPlace, SubmitOutcome } from "./lib/store-failed-step";
 export { MAX_SCREENSHOT_MASTER_BYTES, STORE_LISTING_ACTION, approvalBody, declaredIcon128, icon128FromBytes, listingDigest, listingWithLocales, screenshotRefusal, screenshotRule, writeBody } from "./lib/store-listing-media";
