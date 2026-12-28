@@ -1256,6 +1256,54 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
     }
   });
 
+  it("refuses a headed Edge toolbarClick whose popup loaded but was never drawn, and takes no picture of it", async () => {
+    quickSleeps = true;
+    const p = project("edge", ["scripting"]);
+    const done = launched(p, "edge", { headless: false });
+    tabTargets = [web("page", "https://example.com/", true, 0)];
+    cdpTargets = [
+      { id: "page-doc", type: "page", url: "https://example.com/" },
+      { id: "pop", type: "page", url: `chrome-extension://${p.id}/action/index.html`, title: "Popup" },
+    ];
+
+    let visibility = "hidden";
+
+    backgroundAnswer = (expression) => {
+      if (expression === "document.visibilityState") return { ok: true, value: visibility };
+      if (expression.includes("getPopup")) return { ok: true, value: { access: null, popup: "action/index.html", panel: false } };
+      if (expression.includes("chrome.windows.get")) return { ok: true, value: { tabId: 42, active: true, status: "complete", windowFocused: true } };
+
+      return { ok: true, value: "popup-window" };
+    };
+
+    try {
+      const hidden = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, foreground: true, observe: true }));
+
+      expect(hidden).toMatchObject({
+        ok: false,
+        status: "popup-not-drawn",
+        error: { code: "E_SURFACE_DID_NOT_OPEN", name: "PopupNotDrawn" },
+        value: { gesture: "simulated-toolbar-click", granted: false, pageKind: "popup-window", drawn: false, target: { targetId: "pop" } },
+      });
+
+      expect(hidden.error.message).toBe(
+        'The toolbar click was sent to https://example.com/ and the browser loaded the popup document, but did not draw it over the window: its document.visibilityState read "hidden" for 1s, so a screenshot shows no popup. Edge has been seen to do this for an extension whose manifest declares no activeTab, as this one does not.',
+      );
+
+      expect(hidden.hint).toContain('call extension_open with surface: "popup" and asTab: true, then extension_screenshot on that tab');
+      expect(shotCalls).toEqual([]);
+
+      visibility = "visible";
+      const drawn = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, foreground: true }));
+
+      expect(drawn).toMatchObject({ ok: true, status: "triggered", value: { pageKind: "popup-window", target: { targetId: "pop" } } });
+      expect(drawn.value.drawn).toBeUndefined();
+    } finally {
+      quickSleeps = false;
+      done();
+    }
+  });
+
   it("1761: refuses a headed toolbarClick on an unfocused window before the click and any wait, naming foreground: true", async () => {
     const p = project("chrome", ["activeTab"]);
     const done = launched(p, "chrome", { headless: false });

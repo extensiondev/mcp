@@ -40,6 +40,7 @@ const AS_TAB_ROUTE = 'For the popup\'s document without the click, call extensio
 const ASK_PERSON = "Ask the person to click the extension's toolbar button on that tab instead.";
 
 const POPUP_WAIT_MS = 3_000;
+const DRAW_WAIT_MS = 1_000;
 
 const NO_POPUP_HINT = {
   onClicked: "The button has no popup, so the click fired action.onClicked with that tab. Read what the listener did with extension_logs_read.",
@@ -514,6 +515,35 @@ export async function openPopupWindow(port: number, url: string): Promise<boolea
   return false;
 }
 
+/* @invariant A HEADED TOOLBAR POPUP COUNTS AS SHOWN ONLY WHEN IT IS DRAWN.
+ * In headed Edge the click answered triggered, pageKind "popup-window", for
+ * extensions without activeTab while no popup showed over the window: the
+ * popup document loaded with document.visibilityState "hidden", so a picture
+ * of it showed no popup. After a headed click that found the popup view, its
+ * visibilityState is read for up to DRAW_WAIT_MS; while it stays "hidden" the
+ * answer is popup-not-drawn with drawn: false, never triggered, and names the
+ * tab copy for a picture. An unread state keeps triggered. toolbarClick: true
+ * makes it ok: false; the default call stays ok with the reason as a warning.
+ */
+async function popupHidden(port: number, targetId: string): Promise<boolean> {
+  for (let waited = 0; ; waited += 250) {
+    const read = await evaluateOnExtensionPage(port, targetId, "document.visibilityState", 1_500).catch(() => null);
+    if (!read?.ok || read.value !== "hidden") return false;
+    if (waited >= DRAW_WAIT_MS) return true;
+
+    await sleep(250);
+  }
+}
+
+function notDrawnWords(projectPath: string, browser: string, url: string): { message: string; hint: string } {
+  const edge = /edge/i.test(browser) && !declaresActiveTab(projectPath, browser);
+
+  return {
+    message: `The toolbar click was sent to ${url} and the browser loaded the popup document, but did not draw it over the window: its document.visibilityState read "hidden" for ${DRAW_WAIT_MS / 1000}s, so a screenshot shows no popup.${edge ? " Edge has been seen to do this for an extension whose manifest declares no activeTab, as this one does not." : ""}`,
+    hint: `Its document still answers extension_eval and extension_dom_snapshot with context: "popup". For a picture of the popup, call extension_open with surface: "popup" and asTab: true, then extension_screenshot on that tab: the same document, without the click or its activeTab grant. For the real toolbar popup, ${ASK_PERSON.charAt(0).toLowerCase()}${ASK_PERSON.slice(1)}`,
+  };
+}
+
 export async function simulateToolbarClick(
   projectPath: string,
   browser: string,
@@ -633,6 +663,28 @@ export async function simulateToolbarClick(
   const pageTargetId = await pageTargetOf(port, chosen.url);
   const raiseWords = raised ? [toolbarRaiseSentence(raised)] : [];
   const missed = hasPopup && !opened ? await missedPopup(port, worker, chosen.url, tab, pageTargetId, extensionId, popup, raised !== null, popupWait !== 0) : null;
+  const hidden = opened?.pageKind === "popup-window" && !headless && (await popupHidden(port, opened.targetId)) ? notDrawnWords(projectPath, browser, chosen.url) : null;
+  const shownTarget = opened ? { targetId: opened.targetId, title: opened.title, url: opened.url } : null;
+
+  if (hidden && strict) {
+    return envelope({
+      ok: false,
+      command: TOOL,
+      status: "popup-not-drawn",
+      error: { code: "E_SURFACE_DID_NOT_OPEN", name: "PopupNotDrawn", message: hidden.message },
+      value: {
+        gesture: SIMULATED_CLICK,
+        granted,
+        tab: { ...(pageTargetId ? { targetId: pageTargetId } : {}), url: chosen.url },
+        pageKind: opened!.pageKind,
+        drawn: false,
+        target: shownTarget,
+        ...(raised ? { foreground: raised } : {}),
+      },
+      warnings: [...raiseWords, `Simulated toolbar click: Chrome's own toolbar action (Extensions.triggerAction) ran on ${chosen.url}. ${grantWords(projectPath, browser, chosen.url, granted)}`],
+      hint: hidden.hint,
+    });
+  }
 
   if (missed && strict) {
     return envelope({
@@ -656,14 +708,14 @@ export async function simulateToolbarClick(
   return envelope({
     ok: true,
     command: TOOL,
-    status: missed ? "triggered-no-popup" : "triggered",
+    status: missed ? "triggered-no-popup" : hidden ? "popup-not-drawn" : "triggered",
     value: {
       gesture: SIMULATED_CLICK,
       granted,
       tab: { ...(pageTargetId ? { targetId: pageTargetId } : {}), url: chosen.url },
       ...(hasPopup
         ? opened
-          ? { pageKind: opened.pageKind, target: { targetId: opened.targetId, title: opened.title, url: opened.url } }
+          ? { pageKind: opened.pageKind, ...(hidden ? { drawn: false } : {}), target: shownTarget }
           : { target: null, ...(missed ? { clickedTab: missed.clickedTab } : {}) }
         : { triggered }),
       ...(panel?.target ? { target: { targetId: panel.target.id, title: panel.target.title ?? "", url: panel.target.url } } : {}),
@@ -674,12 +726,15 @@ export async function simulateToolbarClick(
       ...raiseWords,
       `Simulated toolbar click: Chrome's own toolbar action (Extensions.triggerAction) ran on ${chosen.url}. ${grantWords(projectPath, browser, chosen.url, granted)} It is a test step; a store user still clicks the button themselves.`,
       ...(missed ? [missed.message] : []),
+      ...(hidden ? [hidden.message] : []),
       ...(!hasPopup && triggered === "nothing"
         ? ["The button has no popup, no onClicked listener and no side panel set to open on a click, so the click did nothing. Register an action.onClicked listener at the top level of the background script."]
         : []),
     ],
     hint: missed
       ? missed.hint
+      : hidden
+      ? hidden.hint
       : hasPopup
       ? CLICKED_POPUP_HINT
       : panel?.target

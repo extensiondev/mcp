@@ -1955,7 +1955,7 @@ async function observeOpened(raw: string, args: OpenArgs, browser: string): Prom
   const closed = value.gesture === SIMULATED_CLICK && !panel && targetId && frame.value?.observation === null;
   if (closed) addWarning(frame, `The popup closed before it could be observed. ${POPUP_CLOSES}`);
 
-  if (targetId && !closed && (panel || value.pageKind === "popup-window")) await screenshotWhileOpen(frame, args, browser, targetId, panel);
+  if (targetId && !closed && value.drawn !== false && (panel || value.pageKind === "popup-window")) await screenshotWhileOpen(frame, args, browser, targetId, panel);
 
   return actFrameJson(frame);
 }
