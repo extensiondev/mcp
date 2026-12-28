@@ -21,6 +21,7 @@ import { declaredToolbarButton, geckoPopupViewCount, POPUP_VIEW_WAIT_MS, replayT
 import { activateAppByPid } from "./frontmost-window";
 import { findSessionInfo } from "./process-manager";
 import { sidePanelPath } from "./side-panel-click";
+import { rememberOpenedSurface } from "./surface-targets";
 import { raiseSessionWindow, sessionBrowserPid, toolbarRaiseSentence, type Foreground } from "./tab-foreground";
 import { tabsWorker, tabsWorkers } from "./tab-switch-worker";
 
@@ -516,10 +517,9 @@ export async function openPopupWindow(port: number, url: string): Promise<boolea
 }
 
 /* @invariant A HEADED TOOLBAR POPUP COUNTS AS SHOWN ONLY WHEN IT IS DRAWN.
- * In headed Edge the click answered triggered, pageKind "popup-window", for
- * extensions without activeTab while no popup showed over the window: the
- * popup document loaded with document.visibilityState "hidden", so a picture
- * of it showed no popup. After a headed click that found the popup view, its
+ * A popup view whose document.visibilityState stays "hidden" is not over the
+ * window, so a picture of it shows no popup. After a headed click that found
+ * the popup view, its
  * visibilityState is read for up to DRAW_WAIT_MS; while it stays "hidden" the
  * answer is popup-not-drawn with drawn: false, never triggered, and names the
  * tab copy for a picture. An unread state keeps triggered. toolbarClick: true
@@ -535,11 +535,9 @@ async function popupHidden(port: number, targetId: string): Promise<boolean> {
   }
 }
 
-function notDrawnWords(projectPath: string, browser: string, url: string): { message: string; hint: string } {
-  const edge = /edge/i.test(browser) && !declaresActiveTab(projectPath, browser);
-
+function notDrawnWords(url: string): { message: string; hint: string } {
   return {
-    message: `The toolbar click was sent to ${url} and the browser loaded the popup document, but did not draw it over the window: its document.visibilityState read "hidden" for ${DRAW_WAIT_MS / 1000}s, so a screenshot shows no popup.${edge ? " Edge has been seen to do this for an extension whose manifest declares no activeTab, as this one does not." : ""}`,
+    message: `The toolbar click was sent to ${url} and the browser loaded the popup document, but did not draw it over the window: its document.visibilityState read "hidden" for ${DRAW_WAIT_MS / 1000}s, so a screenshot shows no popup.`,
     hint: `Its document still answers extension_eval and extension_dom_snapshot with context: "popup". For a picture of the popup, call extension_open with surface: "popup" and asTab: true, then extension_screenshot on that tab: the same document, without the click or its activeTab grant. For the real toolbar popup, ${ASK_PERSON.charAt(0).toLowerCase()}${ASK_PERSON.slice(1)}`,
   };
 }
@@ -654,7 +652,20 @@ export async function simulateToolbarClick(
   const popup = panel ? null : (button?.popup ?? (read?.popup || null));
 
   if (!opened && popup && (panelUrl || !button?.popup)) opened = await popupTarget(port, extensionId, popup, waitBudget);
-  if (opened) rememberClickedPopup(opened.targetId);
+
+  /* @invariant THE POPUP A CLICK OPENED IS THE POPUP EVERY LATER READ USES.
+   * A tab copy of the popup that an earlier read opened stayed the target
+   * extension_open "opened last", so after a click drew the real popup,
+   * extension_eval context: "popup" read the hidden copy (visibilityState
+   * "hidden" at the tab's viewport) and extension_screenshot showed the copy,
+   * switching to its tab, which closed the real popup: on headed Edge the
+   * drawn popup was reported as never drawn. The clicked popup is now the
+   * surface opened last; once it closes, reads fall back to the copy and say
+   * it is one. */
+  if (opened) {
+    rememberClickedPopup(opened.targetId);
+    rememberOpenedSurface(projectPath, browser, "popup", opened.targetId);
+  }
 
   const hasPopup = !panel && Boolean(opened || (read ? read.popup : button?.popup));
   const listening = hasPopup || panel || !worker ? null : await evaluateOnExtensionPage(port, worker, LISTENING_SCRIPT, 3_000).catch(() => null);
@@ -663,7 +674,7 @@ export async function simulateToolbarClick(
   const pageTargetId = await pageTargetOf(port, chosen.url);
   const raiseWords = raised ? [toolbarRaiseSentence(raised)] : [];
   const missed = hasPopup && !opened ? await missedPopup(port, worker, chosen.url, tab, pageTargetId, extensionId, popup, raised !== null, popupWait !== 0) : null;
-  const hidden = opened?.pageKind === "popup-window" && !headless && (await popupHidden(port, opened.targetId)) ? notDrawnWords(projectPath, browser, chosen.url) : null;
+  const hidden = opened?.pageKind === "popup-window" && !headless && (await popupHidden(port, opened.targetId)) ? notDrawnWords(chosen.url) : null;
   const shownTarget = opened ? { targetId: opened.targetId, title: opened.title, url: opened.url } : null;
 
   if (hidden && strict) {

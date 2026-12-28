@@ -233,6 +233,7 @@ provideSurfaceCapture(async (args) => {
 
 const { targetNotFound } = await import("../lib/target-pick");
 const { recordToolbarClick, reloadEndedGrantWarning } = await import("../lib/active-tab-grant");
+const { readSurfaceTargets, rememberOpenedSurface } = await import("../lib/surface-targets");
 
 const dirs: string[] = [];
 
@@ -1287,7 +1288,7 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
       });
 
       expect(hidden.error.message).toBe(
-        'The toolbar click was sent to https://example.com/ and the browser loaded the popup document, but did not draw it over the window: its document.visibilityState read "hidden" for 1s, so a screenshot shows no popup. Edge has been seen to do this for an extension whose manifest declares no activeTab, as this one does not.',
+        'The toolbar click was sent to https://example.com/ and the browser loaded the popup document, but did not draw it over the window: its document.visibilityState read "hidden" for 1s, so a screenshot shows no popup.',
       );
 
       expect(hidden.hint).toContain('call extension_open with surface: "popup" and asTab: true, then extension_screenshot on that tab');
@@ -1298,6 +1299,44 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
 
       expect(drawn).toMatchObject({ ok: true, status: "triggered", value: { pageKind: "popup-window", target: { targetId: "pop" } } });
       expect(drawn.value.drawn).toBeUndefined();
+    } finally {
+      quickSleeps = false;
+      done();
+    }
+  });
+
+  it("reads the popup a headed Edge click drew, never a tab copy an earlier read left open", async () => {
+    quickSleeps = true;
+    const p = project("edge", ["scripting"]);
+    const done = launched(p, "edge", { headless: false });
+    const popupUrl = `chrome-extension://${p.id}/action/index.html`;
+    tabTargets = [web("page", "https://example.com/", true, 0)];
+    cdpTargets = [
+      { id: "page-doc", type: "page", url: "https://example.com/" },
+      { id: "copy", type: "page", url: popupUrl, title: "Popup" },
+      { id: "pop", type: "page", url: popupUrl, title: "Popup" },
+    ];
+
+    rememberOpenedSurface(p.dir, "edge", "popup", "copy");
+
+    backgroundAnswer = (expression) => {
+      const copy = backgroundEvals[backgroundEvals.length - 1] === "copy";
+
+      if (expression === "document.visibilityState") return { ok: true, value: copy ? "hidden" : "visible" };
+      if (expression.includes("getPopup")) return { ok: true, value: { access: null, popup: "action/index.html", panel: false } };
+      if (expression.includes("chrome.windows.get")) return { ok: true, value: { tabId: 42, active: true, status: "complete", windowFocused: true } };
+
+      return { ok: true, value: copy ? "tab" : "popup-window" };
+    };
+
+    try {
+      const clicked = JSON.parse(await open.handler({ projectPath: p.dir, surface: "popup", toolbarClick: true, foreground: true }));
+
+      expect(clicked).toMatchObject({ ok: true, status: "triggered", value: { pageKind: "popup-window", target: { targetId: "pop" } } });
+
+      const read = await readSurfaceTargets(9222, { projectPath: p.dir, browser: "edge", surface: "popup" }, popupUrl);
+
+      expect("targets" in read && read.targets.map((t) => t.targetId)).toEqual(["pop", "copy"]);
     } finally {
       quickSleeps = false;
       done();
