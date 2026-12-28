@@ -14,7 +14,7 @@ import * as bridge from "extension-develop/bridge";
 
 import { projectEngineHome, readPackageVersion, resolveEngineOverride } from "./engine-override";
 import { resolveProjectManifest } from "./project-manifest-resolver";
-import { STORE_MD_FILENAME } from "./store-md";
+import { STORE_MD_FILENAME, STORE_MD_MAX_BYTES } from "./store-md";
 
 import { devDependencies } from "../../package.json";
 
@@ -223,8 +223,22 @@ export function storeMdPath(projectPath: string): string {
   return storeMdRead(projectPath).file;
 }
 
+function storeMdNotRead(file: string): string {
+  try {
+    const stat = fs.lstatSync(file);
+    if (stat.isSymbolicLink()) return `${STORE_MD_FILENAME} at ${file} is a link, which is not read; put the file itself there.`;
+    if (stat.isFile() && stat.size > STORE_MD_MAX_BYTES) return `${STORE_MD_FILENAME} at ${file} is over ${STORE_MD_MAX_BYTES / 1024} KB, which is not read.`;
+  } catch {
+    return "";
+  }
+
+  return "";
+}
+
 export function storeMdRepositoryNote(projectPath: string): string | null {
   const { file, fromRepository, fromWorkspace } = storeMdRead(projectPath);
+  const notRead = storeMdNotRead(file);
+  if (notRead) return notRead;
 
   if (fromWorkspace) {
     return `${STORE_MD_FILENAME} read: ${file}, at the workspace root, because the extension's folder ${fromWorkspace} holds none. A ${STORE_MD_FILENAME} in the extension's own folder is read first.`;

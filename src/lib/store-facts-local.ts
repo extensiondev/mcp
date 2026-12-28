@@ -15,7 +15,7 @@ import { sourceManifestFiles, sourceManifestLabel } from "./project-manifest-res
 import { isRow, text } from "./row";
 import { engineProjectRoot } from "./session-paths";
 import { iconFromDist, iconFromSource } from "./store-listing-media";
-import { CHROMEWEBSTORE_MD_FILENAME, STORE_MD_FILENAME } from "./store-md";
+import { CHROMEWEBSTORE_MD_FILENAME, STORE_MD_FILENAME, STORE_MD_MAX_BYTES } from "./store-md";
 import { manifestRequestsOf, type ManifestRequests } from "./store-md-justifications";
 import { detectPackageManager, firefoxBuildScript, localBuildToolchain } from "./store-md-toolchain";
 import { staleSentence, type LocalIcon, type OnboardingFacts, type SafariDescriptionRead, type StoreMdRead, type ToolchainFacts } from "./submit-facts";
@@ -41,8 +41,6 @@ export function readText(file: string): string | null {
     return null;
   }
 }
-
-export const STORE_MD_MAX_BYTES = 256 * 1024;
 
 /* @invariant A STORE.md IS READ ONLY AS A SMALL REGULAR FILE. A folder can
  * hold anything under that name: a link, a device or a file of any size. A

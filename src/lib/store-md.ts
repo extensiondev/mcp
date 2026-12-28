@@ -9,6 +9,8 @@
 import { stripHtmlComments } from "./html-comments";
 
 export const STORE_MD_FILENAME = "STORE.md";
+
+export const STORE_MD_MAX_BYTES = 256 * 1024;
 export const CHROMEWEBSTORE_MD_FILENAME = "CHROMEWEBSTORE.md";
 
 export interface StoreMdData {

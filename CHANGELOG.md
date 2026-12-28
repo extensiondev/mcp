@@ -4,6 +4,9 @@
 
 ### Changes
 
+- `extension_submission_read` with `field` (action `preflight`, one store) answers that store's one listing field from STORE.md: the value, the STORE.md line to write when it is missing, the store's limit and the next field. STORE.md also carries `- Language:`, Edge's `- Mature content:` and Safari's `- Content rights:` and `- Price and availability:` lines for a first listing.
+- `extension_submit` with `action: "accept-agreement"` and `store: "firefox"` opens Mozilla's updated agreement page in your own browser, so you accept it yourself; the next preflight reads whether Mozilla recorded it.
+- STORE.md is read only as a regular file of at most 256 KB. A STORE.md that is a link, which some monorepos use to share one file, is no longer read, and the preflight says so in place of reporting no STORE.md.
 - The bundled template catalog is the 16 framework templates extension.dev keeps (javascript, typescript, react, preact, vue, svelte, init, action, action-locales, content, content-main-world, newtab, devtools, sidebar-shadcn, sidebar-monorepo-turborepo, transformers-js), pinned at extension-js/templates 54a2429, where `transformers-js` runs on wasm when the browser has no WebGPU adapter. `extension_templates_read` lists and ranks only these, beside the purpose templates.
 - A pending approval's status says when an account that cannot decide it had the approval page open (`value.page.blockedAt`, `blockedAs`, `blockedCount`) and which role to sign in as, instead of saying the click never reached the platform. Declined and revoked answers name the approver role the platform states, not always "a workspace owner". Ledger 2173.
 - The engine is Extension.js 4.6.0. From 4.6.0, once `scripts/` holds a Node-only script, a script there that nothing in the extension names and that touches no browser global is not built, and the build and analyze entry lists follow the engine that built.

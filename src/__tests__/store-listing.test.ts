@@ -7,10 +7,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { actionFingerprint } from "../lib/approval-gate";
 import { CHROMEWEBSTORE_MD_PREFILL_CALL, parseChromeWebStoreMd } from "../lib/chromewebstore-md";
 import { stripHtmlComments } from "../lib/html-comments";
-import { parseStoreMd } from "../lib/store-md";
+import { parseStoreMd, STORE_MD_MAX_BYTES } from "../lib/store-md";
 import { emailShaped } from "../lib/store-md-bounded";
 import { listingDigest, writeBody } from "../lib/store-listing-media";
-import { STORE_MD_MAX_BYTES, readStoreMdText } from "../lib/store-facts-local";
+import { storeMdRepositoryNote } from "../lib/session-paths";
+import { readStoreMdText } from "../lib/store-facts-local";
 import { fieldAnswer, readFirstListingLines } from "../lib/store-md-first-listing";
 import { STORE_FIELDS, derivedListingFields, listingForStore, parseStoreMdListing } from "../lib/store-md-listing";
 import { TOOL_POLICY } from "../lib/tool-policy";
@@ -770,6 +771,12 @@ describe("a first listing guided one field at a time", () => {
       expect(readStoreMdText(big)).toBeNull();
       expect(readStoreMdText(dir)).toBeNull();
       expect(readStoreMdText(path.join(dir, "absent.md"))).toBeNull();
+
+      const project = path.join(dir, "linked-project");
+      fs.mkdirSync(project);
+      fs.symlinkSync(outside, path.join(project, "STORE.md"));
+
+      expect(storeMdRepositoryNote(project)).toBe(`STORE.md at ${path.join(project, "STORE.md")} is a link, which is not read; put the file itself there.`);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
