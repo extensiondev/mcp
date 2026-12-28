@@ -523,7 +523,7 @@ describe("Safari sessions over the dev window's WebDriver connection", () => {
     expect(dropTrailing(`${"/".repeat(size)}x`, "/")).toHaveLength(size + 1);
     expect(dropTrailing(`${"\t".repeat(size)}x`, ".", { whitespace: true })).toHaveLength(size + 1);
     expect(resolveApiBase(`https://a.test${"/".repeat(size)}x${"/".repeat(size)}`)).toBe(`https://a.test${"/".repeat(size)}x`);
-    expect(failedCheckSentence(`${". ".repeat(size)}x`)).toContain("x");
+    expect(failedCheckSentence(`${". ".repeat(size)}x`).value.checkReason).toContain("x");
     expect(geckoPanelClosed("no ".repeat(size))).toBe(false);
     expect(performance.now() - started).toBeLessThan(400);
 

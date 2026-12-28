@@ -8,7 +8,7 @@
 
 import { composedDashboardUrl } from "./dashboard-url-meter";
 import { isRow, text } from "./row";
-import { connectionOf, failedCheckSentence, fallbackConnectUrl } from "./store-connection";
+import { connectionOf, failedCheckSentence, fallbackConnectUrl, type CheckFailed } from "./store-connection";
 
 import type { ProjectRef } from "./registry";
 
@@ -71,14 +71,27 @@ function keyPairFix(cause: string | undefined): string {
     : "The issuer and secret do not match; copy both again from where the console's Firefox form says Mozilla shows them,";
 }
 
-export function firefoxKeyPairFailedSentences(reason: string, connectUrl: string, cause?: string): string {
-  return `${failedCheckSentence(reason, "firefox")} ${keyPairFix(cause)} and connect Firefox Add-ons again at ${connectUrl}, replacing the pair on file, where the console checks the pair against Mozilla before it saves it; then say preflight again. Nothing is submitted to Firefox until Mozilla answers that check.`;
+export function firefoxKeyPairFailedSentences(reason: string, connectUrl: string, cause?: string): CheckFailed {
+  const check = failedCheckSentence(reason, "firefox");
+
+  return {
+    value: check.value,
+    say: `${check.say} ${keyPairFix(cause)} and connect Firefox Add-ons again at ${connectUrl}, replacing the pair on file, where the console checks the pair against Mozilla before it saves it; then say preflight again. Nothing is submitted to Firefox until Mozilla answers that check.`,
+  };
 }
 
-export function firefoxWorkspaceKeyPairSentences(state: "failed" | "unverified", reason: string, accountsUrl: string, cause?: string): string {
+export function firefoxWorkspaceKeyPairSentences(state: "failed" | "unverified", reason: string, accountsUrl: string, cause?: string): CheckFailed {
+  const check = failedCheckSentence(reason, "firefox", "workspace");
+
   return state === "failed"
-    ? `${failedCheckSentence(reason, "firefox", "workspace")} That pair is the workspace's Firefox Add-ons account, which every project without its own key uses; ${keyPairCause(cause)}. Call extension_submit {action: "connect", store: "firefox", replace: true}: its guided window makes a new pair on Firefox Add-ons and the console checks it against Mozilla before it replaces the one on file, so no key is copied by hand; the workspace's Store accounts page at ${accountsUrl} shows the result. Then say preflight again.`
-    : `The workspace's Firefox Add-ons account has not been checked against Mozilla yet; connect it again on the workspace's Store accounts page at ${accountsUrl}, where the console checks the pair against Mozilla before it saves it, then say preflight again.`;
+    ? {
+        value: check.value,
+        say: `${check.say} That pair is the workspace's Firefox Add-ons account, which every project without its own key uses; ${keyPairCause(cause)}. Call extension_submit {action: "connect", store: "firefox", replace: true}: its guided window makes a new pair on Firefox Add-ons and the console checks it against Mozilla before it replaces the one on file, so no key is copied by hand; the workspace's Store accounts page at ${accountsUrl} shows the result. Then say preflight again.`,
+      }
+    : {
+        value: {},
+        say: `The workspace's Firefox Add-ons account has not been checked against Mozilla yet; connect it again on the workspace's Store accounts page at ${accountsUrl}, where the console checks the pair against Mozilla before it saves it, then say preflight again.`,
+      };
 }
 
 export function firefoxKeyPairUnverifiedSentences(connectUrl: string, refused: boolean): string {

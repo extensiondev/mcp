@@ -224,8 +224,8 @@ export async function answerOnceStoresMove(args: Args, call: (args: Args) => Pro
 
       return withStoreWait(
         last,
-        { waitedSeconds: seconds, changed: false, waitingOn, endedEarly: true },
-        `This call waited ${ruleDuration(seconds * 1000, { sentence: true })} for the store's review or signing state to change and ended early: the login was refused on the next read (${frame.error?.message ?? frame.status}). This is the last read.`,
+        { waitedSeconds: seconds, changed: false, waitingOn, endedEarly: true, loginRefusal: text(frame.error?.message) || text(frame.status) },
+        `This call waited ${ruleDuration(seconds * 1000, { sentence: true })} for the store's review or signing state to change and ended early: the login was refused on the next read, and value.storeWait.loginRefusal holds the refusal's own words. This is the last read.`,
       );
     }
 

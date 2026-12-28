@@ -404,15 +404,23 @@ export function storeSwitchSentences(store: string, settingsUrl: string): string
  * it, answered by the platform as `connection.source: "workspace"`. A failing
  * check on such a connection is the workspace's account failing, so the
  * sentence names the workspace's account and its Store accounts settings,
- * where a workspace owner reconnects it once for every covered project.
+ * where a workspace owner reconnects it once for every covered project. The
+ * check's own reason rides in value.checkReason, never in the sentence.
  */
-export function failedCheckSentence(reason: string, store = "chrome", source?: ConnectionSource | null): string {
-  const said = dropTrailing(reason, ".", { whitespace: true }) || "no reason was recorded";
-  const name = (STORE_NAMES[store] ?? store).replace(/^the /, "");
+export interface CheckFailed {
+  say: string;
+  value: { checkReason?: string };
+}
 
-  return source === "workspace"
-    ? `The workspace's ${name} account failed its last check: ${said}. A workspace owner reconnects it once in the workspace's Store accounts settings, and every project that uses it is covered again.`
-    : `Your ${name} connection failed its last check: ${said}.`;
+export function failedCheckSentence(reason: string, store = "chrome", source?: ConnectionSource | null): CheckFailed {
+  const checkReason = dropTrailing(reason, ".", { whitespace: true });
+  const name = (STORE_NAMES[store] ?? store).replace(/^the /, "");
+  const say =
+    source === "workspace"
+      ? `The workspace's ${name} account failed its last check. A workspace owner reconnects it once in the workspace's Store accounts settings, and every project that uses it is covered again.`
+      : `Your ${name} connection failed its last check.`;
+
+  return { say, value: { checkReason } };
 }
 
 export function connectionSourceOf(value: unknown): ConnectionSource | null {
