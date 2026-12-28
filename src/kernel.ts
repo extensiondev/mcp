@@ -111,7 +111,7 @@ export { inlineSourceArchive } from "./lib/inline-source";
 export { PROJECT_LIMIT_CODE, PROJECT_LIMIT_STATUS, projectLimitCounts, projectLimitRefusal, readProjectRoom } from "./lib/project-room";
 export type { ProjectLimitStage, ProjectRoom } from "./lib/project-room";
 export type { SourceArchive } from "./lib/source-archive";
-export { STORE_ACT_NOT_ON_LANE_CODE, byHandFields, byHandSentence, offLaneHandOf } from "./lib/store-act-by-hand";
+export { HAND_GROUPS, STORE_ACT_NOT_ON_LANE_CODE, byHandFields, byHandSentence, offLaneHandOf } from "./lib/store-act-by-hand";
 export type { ByHandFields, StoreActByHand } from "./lib/store-act-by-hand";
 export { captureRecipe, storeScreenshotsFolder } from "./lib/store-capture";
 export { STORE_CATEGORY_NAMES, STORE_LABELS, amoCategoriesOf, categoriesSentences, categoryOrigin } from "./lib/store-categories";

@@ -4,6 +4,7 @@ import { actionFingerprint } from "../lib/approval-gate";
 import { VERSION_ACTION, versionScopeFor } from "../lib/approval-lines";
 import { runAsAct } from "../lib/approvals-request";
 import { openShipApi, runShipAct, shipRefusalHint } from "../lib/ship-act";
+import { byHandFields, byHandSentence } from "../lib/store-act-by-hand";
 import { TOOL_POLICY } from "../lib/tool-policy";
 import { versionNotHigherAnswer } from "../lib/version-not-higher";
 import { handler as status } from "../tools/release-status";
@@ -110,6 +111,20 @@ describe("extension_submit withdraws a submission, raises a staged rollout and c
     });
 
     expect(platform.sent("POST", APPROVALS)).toHaveLength(1);
+  });
+
+  it.each([
+    ["ours", "Raising the rollout is done in this project's Chrome page in the console.", "Raising the rollout is done in this project's Chrome page in the console.", "https://console.example/acme/web/stores/chrome"],
+    ["store-limit", "The Chrome Web Store only takes this in its own dashboard. Once it is done, ask for the status again.", "The Chrome Web Store only takes this in its own dashboard. Tell me when it is done and I will read the new status.", "https://console.example/acme/web/stores/chrome"],
+    ["not-yet", "That is not available from here yet.", "That is not available from here yet.", null],
+    ["setup", "Finish the App Store setup from this project's App Store page in the console, then submit again.", "Finish the App Store setup from this project's App Store page in the console, then submit again.", null],
+  ])("says the %s group's own sentence and never the group word as a path", (handPath, message, said, url) => {
+    const hand = { handPath, handUrl: "https://console.example/acme/web/stores/chrome" };
+    const say = byHandSentence(message, hand);
+
+    expect(say).toBe(said);
+    expect(say).not.toContain("To do it now");
+    expect(byHandFields(say, hand).nextStep.url).toBe(url);
   });
 
   it("610: a Firefox publish off the lane says Firefox has no publish act and AMO reviews a version when it is submitted", () => {
