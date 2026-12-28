@@ -11,6 +11,7 @@ import path from "node:path";
 import { CDPClient } from "./cdp";
 import { evaluateOnExtensionPage, matchExtensionPageTargets } from "./cdp-extension-page";
 import { devtoolsTargets, listDocumentTargets, type PageTarget } from "./cdp-targets";
+import { extensionPageKind } from "./extension-page-kind";
 import { cutAt } from "./linear-text";
 import { openedSurfaces } from "./local-state";
 
@@ -56,10 +57,18 @@ async function servedHere(port: number, candidates: PageTarget[], documentUrl: s
   return new Set(shown.filter((id): id is string => id !== null));
 }
 
-function pickNote(surface: string, targets: PageTarget[], openedLast: boolean): string | null {
+type PickReason = "popup-window" | "opened-last" | "recent";
+
+const PICK_WHY: Record<PickReason, string> = {
+  "popup-window": "the open toolbar popup, read before any copy of it in a tab",
+  "opened-last": "the one extension_open opened last",
+  recent: "the most recently active one (Chromium lists its targets by last activity)",
+};
+
+function pickNote(surface: string, targets: PageTarget[], reason: PickReason): string | null {
   if (targets.length < 2) return null;
 
-  const why = openedLast ? "the one extension_open opened last" : "the most recently active one (Chromium lists its targets by last activity)";
+  const why = PICK_WHY[reason];
 
   return `${targets.length} open tabs show the ${surface} (${targets.map((t) => `${t.targetId} at ${t.url}`).join(", ")}); this used targetId ${targets[0]!.targetId}, ${why}. Pass targetId to pick another.`;
 }
@@ -180,10 +189,36 @@ export async function readSurfaceTargets(
   const served = await servedHere(port, shown, documentUrl);
   const matched = listed.filter((t) => own.has(t.targetId) || served.has(t.targetId));
   const opened = openedSurfaceTarget(session.projectPath, session.browser, session.surface);
-  const first = matched.find((t) => t.targetId === opened);
-  const targets = first ? [first, ...matched.filter((t) => t !== first)] : matched;
 
-  return { targets, wanted, note: pickNote(session.surface, targets, Boolean(first)) };
+  const byOpened = (list: PageTarget[]): PageTarget[] => {
+    const first = list.find((t) => t.targetId === opened);
+
+    return first ? [first, ...list.filter((t) => t !== first)] : list;
+  };
+
+  const windows = await popupWindows(port, session.surface, matched);
+  const targets = [...byOpened(matched.filter((t) => windows.has(t.targetId))), ...byOpened(matched.filter((t) => !windows.has(t.targetId)))];
+  const head = targets[0]?.targetId;
+  const reason: PickReason = head === opened ? "opened-last" : head && windows.has(head) ? "popup-window" : "recent";
+
+  return { targets, wanted, note: pickNote(session.surface, targets, reason) };
+}
+
+/* @invariant AN OPEN TOOLBAR POPUP IS READ BEFORE ANY TAB COPY OF IT. With a
+ * tab copy and the real popup both showing the popup document, the copy won
+ * whenever it was the target extension_open opened last or the most recently
+ * active one, so after the person's own toolbar click, or any popup this
+ * server did not record, reads answered the hidden copy and a screenshot
+ * switched to its tab, closing the real popup. When more than one target
+ * shows the popup, each says whether it is a popup view; popup views come
+ * first, and "opened last" orders the targets within each kind.
+ */
+async function popupWindows(port: number, surface: string, matched: PageTarget[]): Promise<Set<string>> {
+  if (surface !== "popup" || matched.length < 2) return new Set();
+
+  const kinds = await Promise.all(matched.map(async (t) => ((await extensionPageKind(port, t.targetId, t.url)) === "popup-window" ? t.targetId : null)));
+
+  return new Set(kinds.filter((id): id is string => id !== null));
 }
 
 export function wantedWords(wanted: string[]): string {

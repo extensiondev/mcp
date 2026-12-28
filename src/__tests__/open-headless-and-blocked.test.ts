@@ -117,7 +117,7 @@ vi.mock("../lib/cdp-port", async (importOriginal) => {
 });
 
 const backgroundEvals: string[] = [];
-let backgroundAnswer: (expression: string) => { ok: true; value: unknown } | { ok: false; message: string; thrown: boolean } = () => ({ ok: true, value: { windowId: 7 } });
+let backgroundAnswer: (expression: string, targetId?: string) => { ok: true; value: unknown } | { ok: false; message: string; thrown: boolean } = () => ({ ok: true, value: { windowId: 7 } });
 vi.mock("../lib/cdp-extension-page", async (importOriginal) => {
   const actual = await importOriginal<typeof CdpExtensionPageModule>();
 
@@ -126,7 +126,7 @@ vi.mock("../lib/cdp-extension-page", async (importOriginal) => {
     evaluateOnExtensionPage: async (_port: number, targetId: string, expression: string) => {
       backgroundEvals.push(targetId);
 
-      return backgroundAnswer(expression);
+      return backgroundAnswer(expression, targetId);
     },
   };
 });
@@ -1341,6 +1341,24 @@ describe("extension_open toolbarClick simulates the toolbar click on Chromium", 
       quickSleeps = false;
       done();
     }
+  });
+
+  it("reads a popup the person opened before any tab copy, and orders copies by the one opened last", async () => {
+    const p = project("edge", ["scripting"]);
+    const popupUrl = `chrome-extension://${p.id}/action/index.html`;
+    cdpTargets = [
+      { id: "copy-a", type: "page", url: popupUrl, title: "Popup" },
+      { id: "copy-b", type: "page", url: popupUrl, title: "Popup" },
+      { id: "pop", type: "page", url: popupUrl, title: "Popup" },
+    ];
+
+    rememberOpenedSurface(p.dir, "edge", "popup", "copy-b");
+    backgroundAnswer = (_expression, targetId) => ({ ok: true, value: targetId === "pop" ? "popup-window" : "tab" });
+
+    const read = await readSurfaceTargets(9222, { projectPath: p.dir, browser: "edge", surface: "popup" }, popupUrl);
+
+    expect("targets" in read && read.targets.map((t) => t.targetId)).toEqual(["pop", "copy-b", "copy-a"]);
+    expect("note" in read && read.note).toContain("this used targetId pop, the open toolbar popup, read before any copy of it in a tab");
   });
 
   it("1761: refuses a headed toolbarClick on an unfocused window before the click and any wait, naming foreground: true", async () => {

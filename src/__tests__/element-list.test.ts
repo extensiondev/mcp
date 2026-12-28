@@ -440,6 +440,7 @@ const bridge = vi.hoisted(() => ({ tabs: [] as Array<{ tabId: number | null; url
 vi.mock("../lib/bridge-tabs", () => ({ listBridgeTabs: async () => ({ tabs: bridge.tabs }) }));
 
 const { attachObservation, observeAfterAct, observeAsked, readObservationOn, resolveObserveTarget } = await import("../lib/observe-surface");
+const { EXTENSION_PAGE_KIND_SCRIPT } = await import("../lib/extension-page-kind");
 
 const surfaces = {
   surfaceDocument: (_projectPath: string, _browser: string, surface: string) => (surface === "popup" ? "popup.html" : null),
@@ -556,7 +557,7 @@ describe("resolving what an act touched to a page the debug port can read", () =
 
     await observeAfterAct(frame, { on: true, context: "popup" }, { projectPath: "/p", browser: "chrome" }, surfaces, "write to storage.local");
 
-    expect(cdp.evaluated.filter((entry) => entry.expression !== "performance.timeOrigin").map((entry) => entry.targetId)).toEqual(["fresh"]);
+    expect(cdp.evaluated.filter((entry) => entry.expression !== "performance.timeOrigin" && entry.expression !== EXTENSION_PAGE_KIND_SCRIPT).map((entry) => entry.targetId)).toEqual(["fresh"]);
     expect(frame.value.observedTarget).toEqual({ targetId: "fresh", url: "chrome-extension://abc/popup.html", openCopies: 2 });
     expect(frame.warnings.join(" ")).toContain(
       'observe read the popup already open at chrome-extension://abc/popup.html (targetId fresh), the most recently loaded of 2 open copies; it was not re-rendered after the write to storage.local, so observation shows the write only if that page reads storage again (a storage.onChanged listener). To see a render that reads the new value, call extension_open {surface: "popup", asTab: true, newTab: true, observe: true}.',
