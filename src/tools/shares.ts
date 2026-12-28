@@ -19,7 +19,7 @@ import { SHARES_LOCAL, listRecordedShares } from "./shares-local";
 
 export const schema = {
   name: "extension_shares",
-  description: "List, create and revoke emulator preview links for a tester, and list and revoke build links. Answers each link and its status. Links come from extension_publish (a build link or channel link) and extension_preview_web (an emulator link). A revoke is permanent and needs a workspace member's approval.",
+  description: "List, create and revoke a tester's emulator preview links, and list and revoke build links. Answers each link and its status; extension_publish makes build and channel links. A revoke is permanent; a link this login or connection made turns off with no approval, any other needs a workspace member's approval.",
   inputSchema: {
     type: "object" as const,
     properties: {

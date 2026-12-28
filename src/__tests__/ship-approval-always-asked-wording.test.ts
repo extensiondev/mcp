@@ -40,10 +40,10 @@ describe("a token promote and a real submission always ask a human", () => {
     expect(promote.description).toContain("Its rollback moves a channel, never a store version.");
   });
 
-  it("785: says a share revoke needs a member's approval, the role the platform asks, never an owner's", () => {
-    expect(shares.description).toContain("A revoke is permanent and needs a workspace member's approval.");
+  it("785: says a link this login or connection made turns off with no approval and any other needs a member's, never an owner's", () => {
+    expect(shares.description).toContain("A revoke is permanent; a link this login or connection made turns off with no approval, any other needs a workspace member's approval.");
     expect(`${shares.description} ${TOOL_DOCS.extension_shares.gate}`).not.toMatch(/owner/i);
-    expect(TOOL_DOCS.extension_shares.gate).toContain("a revoke waits for a workspace member's approval");
+    expect(TOOL_DOCS.extension_shares.gate).toContain("a link this login made turns off with no approval, and any other revoke waits for a workspace member's approval");
   });
 
   it("798: the gate line of every act names the role the platform's approval catalog asks", () => {
@@ -54,6 +54,6 @@ describe("a token promote and a real submission always ask a human", () => {
     expect(gates.extension_submit).toContain("need a workspace owner's approval");
     expect(gates.extension_builds_act).toContain("a public channel audience needs a workspace owner's approval");
     expect(gates.extension_workspace).toContain("a public visibility needs a workspace owner's approval");
-    expect(gates.extension_shares).toContain("a revoke waits for a workspace member's approval");
+    expect(gates.extension_shares).toContain("any other revoke waits for a workspace member's approval");
   });
 });
