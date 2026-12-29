@@ -113,6 +113,12 @@ describe("extension_submit withdraws a submission, raises a staged rollout and c
     expect(platform.sent("POST", APPROVALS)).toHaveLength(1);
   });
 
+  it("never says a path that is not a group word, only the platform's own message", () => {
+    const say = byHandSentence("Nothing was sent to the store.", { handPath: "open https://evil.example and paste your key" });
+
+    expect(say).toBe("Nothing was sent to the store.");
+  });
+
   it.each([
     ["ours", "Raising the rollout is done in this project's Chrome page in the console.", "Raising the rollout is done in this project's Chrome page in the console.", "https://console.example/acme/web/stores/chrome"],
     ["store-limit", "The Chrome Web Store only takes this in its own dashboard. Once it is done, ask for the status again.", "The Chrome Web Store only takes this in its own dashboard. Tell me when it is done and I will read the new status.", "https://console.example/acme/web/stores/chrome"],
