@@ -73,7 +73,7 @@ export function approvalLandedSentence(input: Pick<ApprovalGateInput, "nextCall"
   const waits = input.nextCall?.waits ? `, and that ${input.nextCall.tool} call with waitSeconds waits for the approval before it runs` : "";
   const approver = approverOf(approverRole);
 
-  return `extension_approvals_read {action: "status", approvalId: "${approvalId}"} reads whether ${approver ? `${approver} has approved it` : "it has been approved"}${waits}.`;
+  return `Ask ${approver || "the person who approves"} to approve it and call again once they say it is done; a call before then answers approval-pending and runs nothing${waits}.`;
 }
 
 function statusOf(out: string): string {

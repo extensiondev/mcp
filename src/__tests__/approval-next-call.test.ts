@@ -58,18 +58,19 @@ function report() {
   };
 }
 
-describe("410: an approval names the call that spends it with its tool and the read that tells whether it landed", () => {
-  it("renders the next call with the caller's arguments and approvalId, and names extension_approvals status and the waitSeconds wait", async () => {
+describe("410: an approval names the call that spends it with its tool, and says to call it once the person approves", () => {
+  it("renders the next call with the caller's arguments and approvalId, sends no status poll and names the waitSeconds wait", async () => {
     const gate = await evaluateApproval(
       input({ nextCall: { tool: "extension_submit", args: { action: "submit", dryRun: false, browsers: ["chrome", "edge", "firefox"], buildSha: "c2b67f5" }, waits: true } }),
     );
     const out = JSON.parse((gate as { envelope: string }).envelope);
     const call = `extension_submit {action: "submit", dryRun: false, browsers: ["chrome","edge","firefox"], buildSha: "c2b67f5", approvalId: "${APPROVAL_ID}"}`;
-    const read = `extension_approvals_read {action: "status", approvalId: "${APPROVAL_ID}"} reads whether a workspace owner has approved it, and that extension_submit call with waitSeconds waits for the approval before it runs.`;
+    const read = "Ask a workspace owner to approve it and call again once they say it is done; a call before then answers approval-pending and runs nothing, and that extension_submit call with waitSeconds waits for the approval before it runs.";
 
     expect(out.error.message).toContain(`then call ${call}. ${read} Nothing was executed.`);
     expect(out.hint).toBe(`Approve at ${API}/device/approve/${APPROVAL_ID}; then ${call} runs it. ${read}`);
     expect(out.error.message).not.toContain("call this tool again");
+    expect(`${out.error.message} ${out.hint}`).not.toContain("extension_approvals_read");
     expect(out.hint).not.toContain("re-run with the same arguments");
     expect(out.value.description).toBe(DESCRIPTION);
     expect(out.error.message).toContain(DESCRIPTION);
@@ -81,14 +82,14 @@ describe("410: an approval names the call that spends it with its tool and the r
     );
     const out = JSON.parse((gate as { envelope: string }).envelope);
 
-    expect(out.hint).toContain("reads whether a workspace owner or admin has approved it");
+    expect(out.hint).toContain("Ask a workspace owner or admin to approve it");
   });
 
   it("names the tool whose handler ran when the caller gave no arguments to render", async () => {
     const gate = await evaluateApproval(input({ command: "extension_builds", action: "extension_settings.build", scope: { settingsDigest: "a".repeat(64) } }));
     const out = JSON.parse((gate as { envelope: string }).envelope);
 
-    expect(out.error.message).toContain(`then call extension_builds with the same arguments and approvalId ${APPROVAL_ID}. extension_approvals_read {action: "status", approvalId: "${APPROVAL_ID}"} reads whether a workspace owner has approved it. Nothing was executed.`);
+    expect(out.error.message).toContain(`then call extension_builds with the same arguments and approvalId ${APPROVAL_ID}. Ask a workspace owner to approve it and call again once they say it is done; a call before then answers approval-pending and runs nothing. Nothing was executed.`);
     expect(out.error.message).not.toContain("waitSeconds");
   });
 
@@ -106,14 +107,14 @@ describe("410: an approval names the call that spends it with its tool and the r
       return JSON.parse((gate as { envelope: string }).envelope) as { error: { message: string }; hint: string };
     };
 
-    const read = `extension_approvals_read {action: "status", approvalId: "${APPROVAL_ID}"} reads whether`;
+    const read = "Ask";
     const member = await answered({ approverRole: "member" });
     const unnamed = await answered({});
 
-    expect(member.error.message).toContain(`${read} a workspace member has approved it.`);
-    expect(member.hint).toContain(`${read} a workspace member has approved it.`);
+    expect(member.error.message).toContain(`${read} a workspace member to approve it`);
+    expect(member.hint).toContain(`${read} a workspace member to approve it`);
     expect(`${member.error.message} ${member.hint}`).not.toContain("workspace owner");
-    expect(unnamed.error.message).toContain(`${read} it has been approved.`);
+    expect(unnamed.error.message).toContain(`${read} the person who approves to approve it`);
     expect(`${unnamed.error.message} ${unnamed.hint}`).not.toMatch(/workspace (owner|member)/);
   });
 
@@ -138,6 +139,13 @@ describe("478: the approve step names the call that spends the approval, with it
     expect(out.value.nextStep.kind).toBe("approve");
     expect(out.value.nextStep.say).toBe(`Approval ${APPROVAL_ID} is still waiting for a workspace owner at ${API}/device/approve/${APPROVAL_ID}. ${FOLLOW_UP}`);
     expect(out.value.sayToPerson).toBe(out.value.nextStep.say);
+  });
+
+  it("tells the agent to end the turn on a waiting approval and call again once the person says it is approved, never to poll", () => {
+    const out = JSON.parse(pendingApproval({ command: "extension_submit", approvalId: APPROVAL_ID, message: "Approval has not been granted yet.", undone: "Nothing was executed.", api: API }));
+
+    expect(out.hint).toContain(`Give the person that link and end the turn; once they say it is approved, call again with the same arguments and approvalId ${APPROVAL_ID}.`);
+    expect(out.hint).not.toMatch(/check back/);
   });
 
   it("1359: says the approval's deadline in the machine's local time with its offset and keeps the ISO value for code", () => {

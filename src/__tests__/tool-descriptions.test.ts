@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { serverInstructions, tools as ALL_TOOLS } from "../index";
 import { renderPrompt } from "../lib/prompts";
 import { DEFAULT_SERVER_OPTIONS, TOOL_POLICY, isToolListed } from "../lib/tool-policy";
-import { approvalLandedSentence } from "../lib/approval-gate";
 import { bulkDeleteRefusal } from "../lib/bulk-delete";
 import { TOOL_RENAMES, TOOL_TWINS, namedForForwarder, renamedSentence } from "../lib/tool-twins";
 import { createToolDispatcher, listedTools } from "../lib/tool-dispatch";
@@ -417,7 +416,7 @@ describe("1198: every tool an answer tells the agent to call is one its reader s
   });
 
   it("names the tool a forwarder from before the split serves, for every twin and, 1106, every renamed tool", () => {
-    const answer = { hint: approvalLandedSentence({}, "apr_1"), value: { next: TOOL_TWINS.map((twin) => `${twin.name} {action: "${twin.actions[0]}"}`) } };
+    const answer = { hint: 'extension_approvals_read {action: "status", approvalId: "apr_1"} reads whether it has been approved.', value: { next: TOOL_TWINS.map((twin) => `${twin.name} {action: "${twin.actions[0]}"}`) } };
     const old = JSON.stringify(namedForForwarder(answer, "11.3.0"));
 
     expect(called(old).filter((name) => !BEFORE_SPLIT.has(name))).toEqual([]);
