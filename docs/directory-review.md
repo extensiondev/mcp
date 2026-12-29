@@ -1,17 +1,17 @@
 # Directory review: the hosted server
 
-The hosted server at `https://mcp.extension.dev/mcp` lists 43 tools in production: the seven
+The hosted server at `https://mcp.extension.dev/mcp` lists 44 tools in production: the seven
 every deployment lists, from its own platform code (`BASE_PROJECTIONS` in
 `apps/web/mcp.extension.dev/server/mcp-platform.ts` in the extension.dev monorepo; this
 package's `src/hosted.ts` and `./hosted` export left with 11.0.0), and the four groups its
-switches add, all on in production: release (10 tools), stateless (2), project (5) and browser
+switches add, all on in production: release (11 tools), stateless (2), project (5) and browser
 (19). The list is `hostedToolNames()` over `GROUP_PROJECTIONS` in that file, and the switches are
 `MCP_HOSTED_RELEASE_TOOLS`, `MCP_HOSTED_STATELESS_TOOLS`, `MCP_HOSTED_PROJECT_TOOLS` and
 `MCP_HOSTED_BROWSER_TOOLS` in the hosted server's `config.ts`. A deployment with no switch on
 lists the seven alone. That production has all four on is the monorepo's record of it
 (`hosted-reach.json`, `"live": ["base", "stateless", "project", "browser", "release"]`, pinned to
 the code by the hosted server's unit spec); the Vercel environment itself was not read for this
-page. This page is the audit of those 43 against a connector directory's review criteria
+page. This page is the audit of those 44 against a connector directory's review criteria
 (read 2026-11-11) and the OpenAI
 plugin review (https://developers.openai.com/apps-sdk/app-submission-guidelines, read 2026-11-11).
 It is kept current by the hosted server's endpoint spec, which pins the title and the four hints
@@ -59,6 +59,7 @@ RO = `readOnlyHint`, D = `destructiveHint`, I = `idempotentHint`, OW = `openWorl
 | `extension_shares_read` | release | 21 | List share links | true | false | true | false | No: `list` alone | None |
 | `extension_shares_manage` | release | 23 | Manage share links | false | true | false | true | No: `create`, `extend` and `revoke` all write | None |
 | `extension_submission_read` | release | 25 | Read a store submission | true | false | true | false | No: `preflight` and `status`, both reads | None |
+| `extension_listing_save` | release | 22 | Save the store listing draft | false | false | false | true | No: `patch-listing` alone, Chrome, Edge and Firefox; Safari is refused toward `extension_submit` before anything is sent | None |
 | `extension_submit` | release | 16 | Submit to the stores | false | true | false | true | No: `submit`, `sync-listing`, `cancel`, `rollout`, `release`, `publish`, `review`, `configure-store`, `connect`, `first-submission`, `mint-signing` all write | None; a spent allowance or a plan boundary (`MACOS_RUNNER_NOT_INCLUDED`, `MACOS_NOTARIZATION_NOT_INCLUDED`) answers what the plan does not include and the billing page, never a price or an upgrade link (open item 2) |
 | `extension_publish` | release | 17 | Publish a build link | false | false | false | true | No: `publish` alone | None; the answer counts the share link against the workspace's monthly tally |
 | `extension_workspace_create` | release | 26 | Create a workspace | false | false | false | true | No: one operation | None |
@@ -97,7 +98,7 @@ spoken line in the hosted server's endpoint spec).
 Every tool lists its title as the tool's `title` (MCP 2025-06-18), and `annotations.title`
 repeats it beside the four hints, so a client that reads only `annotations.title` shows the same
 words. Every hint is an explicit boolean (`listedToolEntry` in `src/lib/tool-dispatch.ts`). The
-three base read projections, the ten release tools, `extension_build` and `extension_preview_web`
+three base read projections, the eleven release tools, `extension_build` and `extension_preview_web`
 name their own title and hints in the hosted server's `mcp-platform.ts`; `extension_project_create`, `extension_builds_act`,
 `extension_release_read`, `extension_release_promote`, the stateless tools, the theme check, the
 stored source tools and the browser tools take theirs from this package's
@@ -115,7 +116,7 @@ list no `offset`. Session browsers are Chromium, Firefox and Edge; there is no S
 The Firefox `listing-visibility` act is not among `extension_submit`'s actions on the hosted
 server until its pin carries it, and neither directory listing names it.
 
-The release, project and browser rows are read from the code and its specs; those 34 tools have
+The release, project and browser rows are read from the code and its specs; those 35 tools have
 not yet been replayed against production with the reviewer account (the 2026-12-03 replay below
 covered the base and stateless rows).
 
