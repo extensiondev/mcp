@@ -436,6 +436,16 @@ describe("the hosted server offers a prompt only where every tool it names is li
     expect(renderPrompt("verify-change", ARGS["verify-change"], HOSTED, every).text).toContain('browser: "chromium"');
   });
 
+  it("has the hosted create prompt send the written files in the create call, with a template only on the person's ask", () => {
+    const text = renderPrompt("create-extension", { idea: "counts tabs", project: "acme/lamp" }, HOSTED, every).text;
+    const steps = text.split("\n").filter((line) => /^\d+\. /.test(line));
+
+    expect(steps[0]).toContain('extension_project_create {project: "acme/lamp", files: [{path, content}]}');
+    expect(steps[0]).toContain("only when the person asks for one");
+    expect(steps.findIndex((line) => line.includes("extension_templates_read"))).toBe(0);
+    expect(text).not.toMatch(/pick the closest template slug/);
+  });
+
   it("lists a no-argument first prompt first, with the connect page's tabs ask, and argument help with no jargon", () => {
     const offered = offeredPrompts(HOSTED, every);
     const first = offered[0];

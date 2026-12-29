@@ -139,9 +139,7 @@ export const PROMPTS: ServerPrompt[] = [
           `Create a browser extension on extension.dev that does this: ${args.idea}`,
           "Use the extension-dev tools in this order:",
           numbered([
-            "extension_templates_read with query set to the idea, and pick the closest template slug.",
-            `extension_project_create with project${args.project ? `: "${args.project}"` : ""} and that template.`,
-            `Change the stored source so it does what was asked: ${writeSource}`,
+            `Write the extension's files for the idea, a manifest.json with plain JavaScript, HTML and CSS, and send them in one call: extension_project_create {project${args.project ? `: "${args.project}"` : ""}, files: [{path, content}]}. Use a template (extension_templates_read, then extension_project_create with template) only when the person asks for one.`,
             startSession(args),
             "extension_assert with the expectations that prove the idea: content-script-injected {url} for a content script, surface-rendered {surface} for a popup, side panel or options page, and console-errors-empty.",
           ]),
