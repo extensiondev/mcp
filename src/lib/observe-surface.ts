@@ -52,7 +52,7 @@ export const OBSERVE_PROPERTY = {
   type: ["boolean", "string"],
   default: false,
   description:
-    "true adds value.observation (settled controls, text); a surface name picks one.",
+    "true adds value.observation; a surface name picks one.",
 };
 
 export type ObserveAsk = { on: false } | { on: true; context?: string; refused?: string };

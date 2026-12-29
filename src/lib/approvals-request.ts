@@ -131,6 +131,9 @@ const namedAction = (action: string): string => (!action ? "with no action" : TO
  */
 export function approvalsRequestRefused(args: Args, fits?: ActFits): string | null {
   const act = typeof args.act === "string" ? args.act : "";
+  const twinRefused = TOOL_TWINS.find((twin) => twin.name === act)?.refuse?.(requestedArgs(args));
+  if (twinRefused) return twinRefused;
+
   const actions = REQUESTABLE_ACTS[act];
 
   if (!actions) return refusal(`act names the tool that runs the act once approved: ${REQUESTABLE_TOOLS.join(", ")}.`, { acts: REQUESTABLE_TOOLS });

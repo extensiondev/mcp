@@ -39,6 +39,7 @@ const STORE_TOOLS = new Set([
   "extension_submit",
   "extension_submit_check",
   "extension_submission_read",
+  "extension_listing_save",
   "extension_submit_read",
   "extension_approvals_request",
   "extension_publish",

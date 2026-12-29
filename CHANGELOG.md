@@ -4,6 +4,7 @@
 
 ### Changes
 
+- `extension_listing_save` saves the Chrome, Edge and Firefox listing text extension.dev holds, the fields `extension_submit {action: "patch-listing"}` took: a call without `approvalId` answers a workspace owner's approval link, and the same call with it saves. A store gets the text only when `extension_submit` sends a build. A call naming Safari is refused before anything is asked or sent, since Safari's listing text goes on to App Store Connect when saved; `extension_submit {action: "patch-listing", browsers: ["safari"]}` saves it. Its title and annotations name a draft save, not a store submission, and it is not marked destructive. `extension_submit {action: "patch-listing"}` still answers.
 - `extension_submission_read` with `field` (action `preflight`, one store) answers that store's one listing field from STORE.md: the value, the STORE.md line to write when it is missing, the store's limit and the next field. STORE.md also carries `- Language:`, Edge's `- Mature content:` and Safari's `- Content rights:` and `- Price and availability:` lines for a first listing.
 - `extension_submit` with `action: "accept-agreement"` and `store: "firefox"` opens Mozilla's updated agreement page in your own browser, so you accept it yourself; the next preflight reads whether Mozilla recorded it.
 - STORE.md is read only as a regular file of at most 256 KB. A STORE.md that is a link, which some monorepos use to share one file, is no longer read, and the preflight says so in place of reporting no STORE.md.

@@ -89,6 +89,7 @@ const TWIN_PROMPTS: Record<string, string> = {
   extension_browsers_read: "Which browsers are installed here?",
   extension_browsers_install: "Install Firefox for the dev session",
   extension_submission_read: "Is my extension ready for the Chrome Web Store?",
+  extension_listing_save: "Save my listing description and category",
   extension_builds_read: "Why did the last build fail? Show me the Firefox log",
   extension_builds_download: "Download the last Chrome build to this machine",
   extension_element_read: "Read the status line of the popup",
@@ -97,6 +98,7 @@ const TWIN_PROMPTS: Record<string, string> = {
 
 const TWIN_GATES: Record<string, string> = {
   extension_submission_read: `${LOGIN}; preflight and status need no approval, and action: "reason" needs a workspace owner's approval every time`,
+  extension_listing_save: `${LOGIN}; every save needs a workspace owner's approval`,
 };
 
 for (const twin of TOOL_TWINS) {

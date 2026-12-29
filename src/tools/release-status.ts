@@ -38,7 +38,7 @@ export const schema = {
         },
         description: "stores: re-read now (once per 2m).",
       },
-      waitSeconds: waitSecondsInput(`stores: seconds to wait for a review or signing change, read every ${ruleDuration(STORE_STATE_POLL_MS, { sentence: true })} (with refresh, the check too)`, "0"),
+      waitSeconds: waitSecondsInput(`stores: seconds to wait for a review or signing change, read every ${ruleDuration(STORE_STATE_POLL_MS, { sentence: true })}`, "0"),
       submissionId: {
         type: "string",
         description: "stores: one submission by id or 8-char prefix.",

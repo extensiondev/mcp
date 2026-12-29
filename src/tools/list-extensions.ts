@@ -36,7 +36,7 @@ import { listSafariExtensions } from "../lib/safari-enable-read";
 export const schema = {
   name: "extension_installed_read",
   description:
-    `List the extensions installed in a running session's browser. Answers id, name and version per row, ownExtension:true on the project's own; extension_doctor diagnoses a failing session. ${LIVE_SESSION_CLAUSE}`,
+    `List the extensions installed in the session's browser. Answers id, name and version per row, ownExtension:true on the project's own; extension_doctor diagnoses a failing session. ${LIVE_SESSION_CLAUSE}`,
   inputSchema: {
     type: "object" as const,
     properties: {

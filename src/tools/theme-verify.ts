@@ -33,15 +33,15 @@ const SEND_BACK_CODES = { "bad-request": "E_BAD_REQUEST", "not-found": "E_PLATFO
 export const schema = {
   name: "extension_theme_verify",
   description:
-    "Verify a Chrome or Firefox theme manifest. Answers the colors the browser paints, the keys it drops, colors a live session applied and what a person checks; extension_manifest_validate covers extension manifests.",
+    "Verify a Chrome or Firefox theme manifest. Answers the colors the browser paints, the keys it drops and the colors a live session applied; extension_manifest_validate covers extension manifests.",
   inputSchema: {
     type: "object" as const,
     properties: {
       manifest: { type: "object", description: "Theme manifest object; or manifestPath." },
       manifestPath: { type: "string", description: "Path to a theme manifest.json." },
       browser: { type: "string", enum: ["chrome", "firefox"], description: "Default: from the manifest." },
-      themeEditorUrl: { type: "string", description: "share.themeEditorUrl from extension_preview_web share:true; named in the check left for a person." },
-      sendBack: { type: "string", description: "Theme editor send-back link or gen_ id: verifies it merged into manifest (pass it to keep name, version); answers files to write." },
+      themeEditorUrl: { type: "string", description: "share.themeEditorUrl from extension_preview_web share:true." },
+      sendBack: { type: "string", description: "Theme editor send-back link or gen_ id: verifies it merged into manifest; answers files to write." },
       takeIcons: { type: "boolean", default: false, description: "Takes the sent-back theme's icons; ask the person first." },
     },
     required: [],

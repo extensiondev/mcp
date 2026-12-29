@@ -86,7 +86,7 @@ export const SUBMIT_WAIT_SECONDS = waitSecondsInput(ACT_WAITS_FOR, `${ACT_OMITTE
 export const API_BASE = {
   type: "string",
   description:
-    "API URL (EXTENSION_DEV_API_URL, else extension.dev).",
+    "API URL (EXTENSION_DEV_API_URL).",
 } as const;
 
 export const LAUNCH_BROWSER = {

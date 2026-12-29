@@ -51,7 +51,7 @@ export const schema = {
       },
       buildSha: {
         type: "string",
-        description: "Build sha, 7 to 40 hex (an unreadable index echoes the sha back unverified); not with channel.",
+        description: "Build sha, 7 to 40 hex (an unreadable index echoes the sha back); not with channel.",
       },
       channel: {
         type: "string",

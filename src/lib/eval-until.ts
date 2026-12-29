@@ -28,7 +28,7 @@ const MIN_POLL_TIMEOUT_MS = 300;
 export const EVAL_UNTIL_PROPERTY = {
   type: "object",
   description:
-    "Re-run until the value is truthy; {} for the default interval and limit.",
+    "Re-run until the value is truthy; {} takes the defaults.",
   properties: {
     timeoutMs: {
       type: "number",

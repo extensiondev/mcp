@@ -229,5 +229,5 @@ export function firstCallWaitWarning(tool: string, bound: number): string {
 }
 
 export function deviceWaitDescription(): string {
-  return `With deviceCode, seconds the call blocks for approval (0 to ${DEVICE_WAIT_MAX_SECONDS}); pass ${DEVICE_WAIT_SUGGESTED_SECONDS} to 90 and call again with the same deviceCode while pending, since many clients end a call at 2m.`;
+  return `With deviceCode, seconds the call blocks for approval (0 to ${DEVICE_WAIT_MAX_SECONDS}); pass ${DEVICE_WAIT_SUGGESTED_SECONDS} to 90 and call again with the same deviceCode while pending.`;
 }

@@ -132,11 +132,11 @@ export const schema = {
       },
       template: {
         type: "string",
-        description: "A slug extension_templates_read lists, such as 'javascript', copied into the project with no GitHub repository.",
+        description: "A slug extension_templates_read lists, such as 'javascript'; no GitHub repository.",
       },
       projectPath: {
         type: "string",
-        description: `Folder holding manifest.json, uploaded as is (absolute or relative to the server cwd; default: the cwd when it holds manifest.json or extension.config.*). ${SOURCE_SKIPPED_FOLDERS.join(", ")}, ${SOURCE_SKIPPED_EXTENSIONS.join(", ")}, .env*, key files and .gitignore entries stay out; 4 MB zipped at most. On an uploaded project with a login, re-seeds and rebuilds after an approval; extension_builds_act rebuild skips the upload.`,
+        description: `Folder holding manifest.json, uploaded as is (default: the cwd when it holds manifest.json or extension.config.*). ${SOURCE_SKIPPED_FOLDERS.join(", ")}, ${SOURCE_SKIPPED_EXTENSIONS.join(", ")}, .env*, key files and .gitignore entries stay out; 4 MB zipped at most. On an uploaded project with a login, re-seeds and rebuilds after an approval; extension_builds_act rebuild skips the upload.`,
       },
       repo: {
         type: "string",
@@ -227,7 +227,7 @@ export const schema = {
       },
       workspaceName: {
         type: "string",
-        description: "With newWorkspace: its name on the approval page (default the slug).",
+        description: "With newWorkspace: its name on the approval page.",
       },
       api: API_BASE,
     },

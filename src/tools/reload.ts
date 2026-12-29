@@ -32,7 +32,7 @@ import { ruleDuration } from "../lib/time-rule";
 export const schema = {
   name: "extension_reload",
   description:
-    `Reload a running session's background or one tab over the control channel (allowControl); answers once it is back. extension_wait waits for the rebuild after an edit; extension_dev and extension_start launch, extension_open opens a surface, extension_stop ends the session. ${LIVE_SESSION_CLAUSE}`,
+    `Reload a session's background or one tab over the control channel (allowControl); answers once it is back. extension_wait waits for the rebuild after an edit; extension_dev and extension_start launch, extension_open opens a surface, extension_stop ends the session. ${LIVE_SESSION_CLAUSE}`,
   inputSchema: {
     type: "object" as const,
     properties: {

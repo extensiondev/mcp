@@ -11,7 +11,7 @@ import { BUILDS_ACT_TOOL, movedActHint } from "./builds-split";
 import { oneItemPerCall } from "./bulk-delete";
 import { PROJECT_PATH, START_UNLISTED_BROWSERS } from "./common-schema";
 import { envelope } from "./envelope";
-import { SUBMIT_ACTIONS } from "../tools/submit";
+import { LISTING_SAVE_TWIN, SUBMIT_ACTIONS } from "../tools/submit";
 
 import type { FeatureGroup } from "./tool-policy";
 import type { ToolAnnotations } from "./tool-annotations";
@@ -39,6 +39,7 @@ export interface ToolTwin {
   defaultWhen?: Record<string, string>;
   params: Record<string, Record<string, unknown>>;
   adds?: Record<string, Record<string, unknown>>;
+  refuse?: (args: Record<string, unknown>) => string | null;
 }
 
 const reads = (openWorldHint = false): ToolAnnotations => ({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint });
@@ -53,7 +54,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Read extension storage",
     annotations: reads(true),
-    description: `Read extension storage without eval. Answers a key's value, or the whole area as value.items beside value.area; extension_storage_write sets, removes or clears. Needs the control channel (on by default). ${LIVE_SESSION_CLAUSE}`,
+    description: `Read extension storage without eval. Answers a key's value, or the whole area as value.items; extension_storage_write sets, removes or clears. ${LIVE_SESSION_CLAUSE}`,
     params: { action: { description: "get: a key, or the whole area with no key." }, key: { type: "string", description: "Key to read." } },
   },
   {
@@ -63,7 +64,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Write extension storage",
     annotations: writes({ destructiveHint: true, openWorldHint: true }),
-    description: `Write extension storage without eval. Answers the area read back; extension_storage_read reads. Needs the control channel (on by default). ${LIVE_SESSION_CLAUSE}`,
+    description: `Write extension storage without eval. Answers the area read back; extension_storage_read reads. ${LIVE_SESSION_CLAUSE}`,
     params: { action: { description: "set: one key; remove: key(s); clear: all." }, key: { description: "Key, or keys to remove." }, area: { enum: ["local", "sync", "session"], description: "local (this device), sync (the browser account) or session (until restart)." } },
   },
   {
@@ -193,7 +194,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "extras",
     title: "Install and remove browsers",
     annotations: writes({ destructiveHint: true, openWorldHint: true }),
-    description: "Install or remove a managed browser Extension.js launches; install downloads hundreds of MB in one blocking call, and uninstall never touches a system install. Answers the binary installed or removed; extension_browsers_read finds them.",
+    description: "Install or remove a managed browser Extension.js launches; install downloads hundreds of MB in one blocking call; uninstall leaves system installs. Answers the binary installed or removed; extension_browsers_read finds them.",
     params: { action: { description: "install downloads a managed browser; uninstall removes one." }, browser: { description: "The managed binary." } },
   },
   {
@@ -205,10 +206,11 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "platform",
     title: "Read a store submission",
     annotations: reads(),
-    description: "Read store state. Answers preflight, status or a dry run; extension_approvals_request asks approvals; extension_submit runs them.",
+    description: "Read store state. Answers preflight, status or a dry run; extension_approvals_request asks approvals; extension_submit runs them; extension_listing_save saves listing text.",
     params: { action: { description: "preflight: what each store still needs; status: each store's verdict; dry-run: buildSha's store send rehearsed; reason: a rejection's store words, owner-approved." }, approvalId: { description: "reason, once approved." }, browsers: { description: "The stores to read; without it, Chrome alone, and no other store is in the answer." }, projectPath: PROJECT_PATH },
     adds: { field: { type: "string", description: "preflight, one store: one STORE.md field, as chrome.summary." } },
   },
+  LISTING_SAVE_TWIN,
   {
     name: "extension_builds_read",
     drop: ["to"],
@@ -250,7 +252,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     group: "local",
     title: "Act on an element",
     annotations: writes({ destructiveHint: true, openWorldHint: true }),
-    description: `Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, without code or allowEval. Answers the element's state after; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only. ${LIVE_SESSION_CLAUSE}`,
+    description: `Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page. Answers the element's state after; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only. ${LIVE_SESSION_CLAUSE}`,
     params: { action: { description: "click (a real mouse press) and fill; move, press, release, type, key and scroll send trusted input." }, timeout: { description: "Timeout ms (default 10000, max 30000)." } },
   },
 ];
@@ -269,9 +271,7 @@ function twinDefaultAction(twin: ToolTwin, args: Record<string, unknown>): strin
 
 const LISTED_OF_ACTIONS: Record<string, readonly string[]> = { extension_submit: SUBMIT_ACTIONS };
 
-function ofTakes(twin: ToolTwin, action: string): boolean {
-  return LISTED_OF_ACTIONS[twin.of]?.includes(action) ?? false;
-}
+const ofTakes = (twin: ToolTwin, action: string): boolean => LISTED_OF_ACTIONS[twin.of]?.includes(action) ?? false;
 
 function unknownAction(twin: ToolTwin): string {
   const siblings = TOOL_TWINS.filter((candidate) => candidate.of === twin.of);

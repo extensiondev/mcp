@@ -594,7 +594,7 @@ async function shareSignInFirst(args: PreviewWebArgs): Promise<string | ShareSig
 export const schema = {
   name: "extension_preview_web",
   description:
-    "Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing, on any account's sign-in. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
+    "Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -621,7 +621,7 @@ export const schema = {
       hostUrl: {
         type: "string",
         description:
-          "Origin of a local preview dev server instead of localLink, for developing extension.dev itself.",
+          "A local preview dev server's origin, for developing extension.dev itself.",
       },
       probe: {
         type: "boolean",
@@ -647,7 +647,7 @@ export const schema = {
       },
       deviceCode: {
         type: "string",
-        description: "share: resume a share sign-in with the deviceCode its first answer gave.",
+        description: "share: resume a share sign-in.",
       },
       share: {
         type: "boolean",

@@ -199,10 +199,10 @@ describe("resolveServerOptions", () => {
 describe("the default start lists the local and platform groups and leaves extras off", () => {
   const MOVED = { extension_try: "platform", extension_theme_verify: "extras", extension_network: "extras" } as const;
 
-  it("lists exactly 42 tools on a bare start, extension_try among them and neither extras tool (ledgers 1106, 1108, 1733 and 2076)", async () => {
+  it("lists exactly 43 tools on a bare start, extension_try among them and neither extras tool (ledgers 1106, 1108, 1733 and 2076)", async () => {
     const listed = (await (await connected()).listTools()).tools.map((t) => t.name);
 
-    expect(listed).toHaveLength(42);
+    expect(listed).toHaveLength(43);
     expect(listed).toContain("extension_try");
     expect(listed).not.toContain("extension_theme_verify");
     expect(listed).not.toContain("extension_network");
@@ -231,20 +231,20 @@ describe("the default start lists the local and platform groups and leaves extra
     const groups = Object.values(TOOL_POLICY).filter((policy) => !policy.aliasOf).map((policy) => policy.group);
 
     expect(groups.filter((group) => group === "local")).toHaveLength(20);
-    expect(groups.filter((group) => group === "platform")).toHaveLength(22);
+    expect(groups.filter((group) => group === "platform")).toHaveLength(23);
     expect(groups.filter((group) => group === "extras")).toHaveLength(11);
   });
 
-  it("lists 42 with the platform group and all 53 once extras is named", async () => {
+  it("lists 43 with the platform group and all 54 once extras is named", async () => {
     const platform = (await (await connected({ features: ["local", "platform"], noShip: false })).listTools()).tools.map((t) => t.name);
     const everything = (await (await connected({ features: ["local", "platform", "extras"], noShip: false })).listTools()).tools.map((t) => t.name);
 
-    expect(platform).toHaveLength(42);
+    expect(platform).toHaveLength(43);
     expect(platform).toContain("extension_try");
     expect(platform).not.toContain("extension_network");
     expect(platform).not.toContain("extension_theme_verify");
     expect(everything.sort()).toEqual(registered.filter((name) => !TOOL_POLICY[name]!.aliasOf));
-    expect(everything).toHaveLength(53);
+    expect(everything).toHaveLength(54);
   });
 
   it("runs a local web preview on the default start and keeps its upload behind the platform group", () => {
@@ -683,6 +683,69 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
 
     return { ran, call: async (name: string, args: Record<string, unknown>) => JSON.parse((await dispatch({ name, arguments: args })).content[0]!.text) };
   };
+
+  it("lists the listing save as its own write tool, never destructive, and the submit tool sends a listing save there", async () => {
+    const listed = (await (await connected(ALL)).listTools()).tools;
+    const save = listed.find((tool) => tool.name === "extension_listing_save")!;
+    const submit = listed.find((tool) => tool.name === "extension_submit")!;
+    const properties = save.inputSchema.properties as Record<string, { enum?: string[]; description?: string }>;
+
+    expect(save).toMatchObject({ title: "Save the store listing draft", annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true } });
+    expect(save._meta).toBeUndefined();
+    expect(properties.action!.enum).toEqual(["patch-listing"]);
+    expect(Object.keys(properties).sort()).toEqual(["action", "api", "approvalId", "browsers", "listing", "project"]);
+    expect(properties.listing!.description).toContain("categories, searchTerms");
+    expect((submit.inputSchema.properties as Record<string, { description: string }>).action.description).toContain("patch-listing: extension_listing_save.");
+  });
+
+  it("runs a listing save as the submit tool's patch-listing with the same arguments, and its approval answer names the listing save", async () => {
+    const asked = { approvalId: "apr_1", approvalUrl: "https://www.extension.dev/device/approve/apr_1" };
+    const required = (args: Record<string, unknown>) =>
+      envelope({
+        ok: false,
+        command: "extension_submit",
+        status: "approval-required",
+        error: { code: "E_APPROVAL_REQUIRED", message: `Open ${asked.approvalUrl}, then call extension_submit with the same arguments and approvalId apr_1.` },
+        hint: "Approve, then extension_submit with approvalId apr_1 runs it.",
+        value: { ...asked, runWhenApproved: { tool: "extension_submit", arguments: { ...args, approvalId: "apr_1" } } },
+      });
+    const { ran, call: spied } = spiedDispatch("");
+    ran.mockImplementation(async (args: Record<string, unknown>) => required(args));
+    const given = { project: "acme/moss-lantern", browsers: ["chrome", "edge"], listing: { fullDescription: "Counts tabs.", categories: ["Tools"] } };
+
+    const saved = await spied("extension_listing_save", given);
+    const old = await spied("extension_submit", { action: "patch-listing", ...given });
+    const [[viaSave], [viaSubmit]] = ran.mock.calls as unknown as Array<[Record<string, unknown>]>;
+
+    expect(viaSave).toEqual({ action: "patch-listing", ...given });
+    expect(viaSave).toEqual(viaSubmit);
+    expect(saved).toMatchObject({ command: "extension_listing_save", status: "approval-required", value: { runWhenApproved: { tool: "extension_listing_save" } } });
+    expect(`${saved.error.message} ${saved.hint}`).not.toMatch(/\bextension_submit\b/);
+    expect(saved.error.message).toContain("call extension_listing_save with the same arguments and approvalId apr_1");
+    expect(old).toMatchObject({ command: "extension_submit", value: { runWhenApproved: { tool: "extension_submit" } } });
+    expect(await spied("extension_submission_read", { action: "patch-listing", ...given })).toMatchObject({ status: "action-not-here", value: { useTool: "extension_listing_save" } });
+  });
+
+  it("refuses a listing save that names Safari, alone or beside another store, before any approval or platform call, and names the submit tool that saves Safari's listing", async () => {
+    const { ran, call: spied } = spiedDispatch(envelope({ ok: true, command: "extension_submit", status: "ran" }));
+    const listing = { fullDescription: "Counts tabs." };
+
+    const calls: Array<[string, Record<string, unknown>]> = [
+      ...[{ browsers: ["safari"] }, { browsers: ["chrome", "safari"] }, { store: "safari" }, { browsers: "safari" }, { browsers: " Safari " }, { browser: "SAFARI" }].map((args): [string, Record<string, unknown>] => ["extension_listing_save", { project: "acme/moss-lantern", listing, ...args }]),
+      ["extension_approvals_request", { act: "extension_listing_save", args: { project: "acme/moss-lantern", listing, browsers: ["safari"] } }],
+    ];
+
+    for (const [name, args] of calls) {
+      const refused = await spied(name, args);
+
+      expect(refused, JSON.stringify(args)).toMatchObject({ ok: false, value: { useTool: "extension_submit" } });
+      expect(refused.error.message).toContain('save it with extension_submit {action: "patch-listing", browsers: ["safari"]}');
+    }
+
+    expect(ran).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await spied("extension_listing_save", { project: "acme/moss-lantern", browsers: ["chrome", "edge", "firefox"], listing })).status).toBe("ran");
+  });
 
   it("1670: refuses a twin's action that is not a string, or an argument its own schema refuses, and runs nothing", async () => {
     const { ran, call: spied } = spiedDispatch(envelope({ ok: true, command: "extension_storage", status: "ran" }));

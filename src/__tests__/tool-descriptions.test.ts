@@ -41,6 +41,7 @@ const IMPERATIVE_VERBS = [
   "Reload",
   "Revoke",
   "Run",
+  "Save",
   "Search",
   "Sign",
   "Stop",

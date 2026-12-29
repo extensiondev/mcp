@@ -39,6 +39,9 @@ function ownInputRefusal(name: string, schema: Schema, args: Args, hint?: IssueH
 }
 
 export function actsAsRefusal(name: string, schema: Schema, args: Args, refuse: (args: Args) => string | null, hint?: IssueHint): string | null {
+  const own = TOOL_TWINS.find((twin) => twin.name === name)?.refuse?.(args);
+  if (own) return own;
+
   if (TWIN_OF.has(name) && typeof args.action === "string") return refuse(args) ?? ownInputRefusal(name, schema, args, hint);
 
   return ownInputRefusal(name, schema, args, hint) ?? refuse(args);
@@ -59,6 +62,14 @@ export function actFitsIn(toolMap: ReadonlyMap<string, { schema: { inputSchema: 
 
 const SAID = ["message", "hint"] as const;
 
+function runsHere(name: string, of: string, value: unknown): Args | null {
+  const run = value && typeof value === "object" ? ((value as Args).runWhenApproved as Args | undefined) : undefined;
+  const args = run?.arguments && typeof run.arguments === "object" ? (run.arguments as Args) : null;
+  const twin = TOOL_TWINS.find((candidate) => candidate.name === name);
+
+  return run?.tool === of && args && twin?.actions.includes(String(args.action ?? twin.actions[0])) ? { ...(value as Args), runWhenApproved: { ...run, tool: name } } : null;
+}
+
 export function twinNamed(name: string): <T extends Args>(frame: T) => T {
   const of = TWIN_OF.get(name);
 
@@ -68,11 +79,13 @@ export function twinNamed(name: string): <T extends Args>(frame: T) => T {
     const parent = new RegExp(`\\b${of}\\b`, "g");
     const renamed = (value: unknown): unknown => (typeof value === "string" ? value.replace(parent, name) : value);
     const error = frame.error && typeof frame.error === "object" ? (frame.error as Args) : null;
+    const value = runsHere(name, of, frame.value);
 
     return {
       ...frame,
       ...(error ? { error: { ...error, ...Object.fromEntries(SAID.filter((key) => key in error).map((key) => [key, renamed(error[key])])) } } : {}),
       ...("hint" in frame ? { hint: renamed(frame.hint) } : {}),
+      ...(value ? { value } : {}),
     };
   };
 }

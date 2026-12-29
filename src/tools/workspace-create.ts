@@ -64,14 +64,14 @@ export interface WorkspaceCreateLocal {
 export const schema = {
   name: COMMAND,
   description:
-    "Create a missing extension.dev workspace, before extension_project_create; the personal workspace always exists. The first call answers a code and URL, and whoever approves becomes its owner; resume with deviceCode and waitSeconds.",
+    "Create a missing extension.dev workspace, before extension_project_create. The first call answers a code and URL, and whoever approves becomes its owner; resume with deviceCode and waitSeconds.",
   inputSchema: {
     type: "object" as const,
     properties: {
       workspace: {
         type: "string",
         description:
-          "New slug (lowercase, digits, hyphens); your personal one exists.",
+          "New slug (lowercase, digits, hyphens).",
       },
       displayName: {
         type: "string",

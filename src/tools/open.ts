@@ -1504,7 +1504,7 @@ export const schema = {
         type: "string",
         enum: SURFACES,
         description:
-          "Surface to open. On Chromium, popup and action send Chrome's toolbar click to the active tab, which grants activeTab and can bring a headed window forward; where it cannot be sent, the answer says why and opens a copy (granted: false). command replays; devtools is Chromium only.",
+          "On Chromium, popup and action send Chrome's toolbar click to the active tab, which grants activeTab and can bring a headed window forward; where it cannot be sent, the answer says why and opens a copy (granted: false). command replays; devtools is Chromium only.",
       },
       name: {
         type: "string",
@@ -1528,7 +1528,7 @@ export const schema = {
         type: "boolean",
         default: false,
         description:
-          "devtools: reload the inspected tab; popup or url: reload the toolbar popup the person opened, or a tab foreground: true would only raise.",
+          "devtools: reload the inspected tab; popup or url: reload the toolbar popup the person opened.",
       },
       url: {
         type: "string",
@@ -1554,7 +1554,7 @@ export const schema = {
       },
       toolbarClick: {
         type: "boolean",
-        description: "popup or action: refuse when the toolbar click cannot be sent or opens no popup, with no fallback. A headed window not in front needs foreground: true.",
+        description: "popup or action: refuse when the toolbar click cannot be sent or opens no popup. A headed window not in front needs foreground: true.",
       },
       asTab: {
         type: "boolean",

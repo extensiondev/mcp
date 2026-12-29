@@ -86,7 +86,7 @@ const KNOWN_PERMISSIONS = new Set<string>([
 export const schema = {
   name: "extension_manifest_validate",
   description:
-    "Validate manifest.json against each browser: per-browser errors, permissions the code calls but lacks, and buildBlocking errors. Answers valid, errors, warnings and browserSupport; extension_build refuses the same errors, and a theme manifest is extension_theme_verify's. Reads files only.",
+    "Validate manifest.json against each browser: per-browser errors, permissions the code calls but lacks, and buildBlocking errors. Answers valid, errors, warnings and browserSupport; extension_build refuses the same errors, and a theme manifest is extension_theme_verify's.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -117,7 +117,7 @@ export const schema = {
       include: {
         type: "array",
         items: { type: "string", enum: ["similarTemplates", "storeReadiness"] },
-        description: "similarTemplates adds up to five catalog templates with the same surfaces; storeReadiness adds the store listing lines.",
+        description: "similarTemplates adds up to five catalog templates; storeReadiness adds the store listing lines.",
       },
     },
     required: [],

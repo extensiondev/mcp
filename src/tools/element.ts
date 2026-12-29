@@ -45,7 +45,7 @@ export const schema = {
       points: {
         type: "array",
         items: { type: "object", properties: { x: { type: "number", description: "CSS pixels." }, y: { type: "number", description: "CSS pixels." } }, required: ["x", "y"] },
-        description: "move: the path, one trusted mousemove per point; a selector's center goes first.",
+        description: "move: the path, one trusted mousemove per point.",
       },
       button: { type: "string", enum: [...MOUSE_BUTTONS], description: "press, release: the mouse button (default left)." },
       text: { type: "string", description: "type: the characters, one key down and up each; a newline is Enter." },
@@ -60,7 +60,7 @@ export const schema = {
       },
       url: { type: "string", description: "A web page's tab by url." },
       targetId: TARGET_ID_PROPERTY,
-      handle: { type: "string", description: "value.handle of an extension_element_read answer: its page and selector; a changed page answers E_TARGET_STALE." },
+      handle: { type: "string", description: "value.handle of an extension_element_read answer: its page and selector." },
       browser: SESSION_BROWSER,
       timeout: { type: "number", description: `Timeout ms; wait polls until it (default ${WAIT_DEFAULT_MS}, max ${WAIT_MAX_MS}).` },
     },

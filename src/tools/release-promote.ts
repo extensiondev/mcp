@@ -53,7 +53,7 @@ export const schema = {
       },
       releaseNotes: {
         type: "string",
-        description: "Markdown, shown on the approval page and the build's public What's New, ahead of the store listing's notes.",
+        description: "Markdown, shown on the approval page and the build's public What's New.",
       },
       dryRun: {
         type: "boolean",

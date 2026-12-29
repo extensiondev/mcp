@@ -7,13 +7,15 @@
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
 import { API_BASE, SUBMIT_WAIT_SECONDS } from "../lib/common-schema";
-import { ENVELOPE_OUTPUT_SCHEMA } from "../lib/envelope";
+import { ENVELOPE_OUTPUT_SCHEMA, envelope } from "../lib/envelope";
 import { PROJECT_TOKEN_INPUT } from "../lib/credentials";
 import { hostedOnly } from "../lib/hosted-only";
 import { SUBMIT_READ_ACTIONS, SUBMIT_WRITE_SAFETY } from "../lib/submit-action-safety";
 import { SUBMIT_DRY_RUN_TEXT } from "../lib/submit-dry-run";
+import { LISTING_LIST_LIMITS, LISTING_TEXT_LIMITS } from "../lib/store-md-declarations";
 
 import type { InputIssue } from "../lib/validate-input";
+import type { ToolTwin } from "../lib/tool-twins";
 
 export const schema = {
   name: "extension_submit",
@@ -40,7 +42,7 @@ export const schema = {
           "listing-visibility",
         ],
         default: "submit",
-        description: `${SUBMIT_WRITE_SAFETY} submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: Chrome rollout. connect: key-entry page. first-submission: first listing. mint-signing (Safari): signing assets. listing-visibility: hidden.`,
+        description: `${SUBMIT_WRITE_SAFETY} submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: extension_listing_save. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: Chrome rollout. connect: key-entry page. first-submission: first listing. mint-signing (Safari): signing assets. listing-visibility: hidden.`,
       },
       project: PROJECT_TOKEN_INPUT,
       workspace: {
@@ -205,6 +207,42 @@ export const schema = {
 };
 
 export const SUBMIT_ACTIONS = [...schema.inputSchema.properties.action.enum, ...SUBMIT_READ_ACTIONS];
+
+const LISTING_SAVE_STORES = ["chrome", "edge", "firefox"];
+
+function listingSaveRefused(args: Record<string, unknown>): string | null {
+  const named = ["browsers", "browser", "browserName", "store", "stores"].map((key) => JSON.stringify(args[key] ?? ""));
+  if (!named.some((value) => /\bsafari\b/i.test(value))) return null;
+
+  return envelope({
+    ok: false,
+    command: "extension_listing_save",
+    status: "action-not-here",
+    error: { code: "E_INPUT_VALIDATION", message: "extension_listing_save saves the Chrome, Edge and Firefox listings only, and nothing was sent. Safari's listing text goes on to App Store Connect when saved, so save it with extension_submit {action: \"patch-listing\", browsers: [\"safari\"]}." },
+    hint: 'Call extension_submit {action: "patch-listing", browsers: ["safari"]} with the same listing for Safari, and extension_listing_save for the other stores.',
+    value: { useTool: schema.name },
+  });
+}
+
+const LISTING_FIELDS = [...Object.keys(LISTING_TEXT_LIMITS), ...Object.keys(LISTING_LIST_LIMITS).filter((field) => field !== "permissionJustifications")];
+
+export const LISTING_SAVE_TWIN: ToolTwin = {
+  name: "extension_listing_save",
+  drop: ["workspace", "buildSha", "version", "dryRun", "projectPath", "screenshots", "useBuild", "detail", "store", "storeSettings", "submissionId", "buildNumber", "deployPercentage", "hidden", "connectSession", "replace", "waitSeconds"],
+  of: schema.name,
+  actions: ["patch-listing"],
+  group: "platform",
+  title: "Save the store listing draft",
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  description: "Save Chrome, Edge and Firefox listing text on extension.dev; a store gets it only when extension_submit sends a build. No approvalId: an owner's approval link; with it, it saves. Safari's: extension_submit. extension_submission_read reads.",
+  refuse: listingSaveRefused,
+  params: {
+    action: { description: "patch-listing only." },
+    listing: { description: `Only the fields to change, one text for every store in browsers. Fields: ${LISTING_FIELDS.join(", ")}; the last two are lists of strings. Others are refused.` },
+    browsers: { items: { type: "string", enum: LISTING_SAVE_STORES }, description: "Stores; one call and one approval cover every store named." },
+    approvalId: { description: "Once approved, the same call with it saves." },
+  },
+};
 
 export function invalidArgumentsHint(issues: InputIssue[]): string | undefined {
   if (!issues.some((issue) => issue.path === "action")) return undefined;

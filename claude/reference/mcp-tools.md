@@ -2,11 +2,11 @@
 
 Generated from the schemas the server registers (`src/index.ts`); do not edit by hand. Regenerate with `pnpm docs:tools`. A test fails when this file and the schemas disagree.
 
-53 tools.
+54 tools.
 
 ## extension_analyze
 
-Analyze what extension_build wrote for {browser}. Answers total and shippable sizes, entry points, permissions, reviewRisks and storeReadiness; extension_builds_read and extension_builds_act cover builds on extension.dev. A dev build gets a note to run extension_build first.
+Analyze what extension_build wrote for {browser}. Answers total and shippable sizes, entry points, permissions, reviewRisks and storeReadiness; extension_builds_read and extension_builds_act cover builds on extension.dev.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -22,12 +22,12 @@ List the open approvals this login asked for on extension.dev, or read one. Answ
 | --- | --- | --- | --- | --- |
 | `action` | "list" \| "status" | no | `"list"` | list: the open approvals (the default with no approvalId); status: one approval. |
 | `approvalId` | string | no |  | The apr_ id; status needs it. |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_approvals_request
 
-Request a workspace owner's approval of one act on extension.dev: a store submit, a release, a public visibility or channel, a slug rename or a share revoke. Nothing runs until the owner approves it. Answers value.approvalId, value.approvalUrl and value.runWhenApproved, the call to make once approved; extension_submit and extension_release_promote run acts, extension_release_read reads.
+Request a workspace owner's approval of one act on extension.dev: a store submit, a release, a public visibility or channel, a slug rename or a share revoke. Answers value.approvalId, value.approvalUrl and value.runWhenApproved, the call to make once approved; extension_submit and extension_release_promote run acts, extension_release_read reads.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -42,8 +42,8 @@ Revoke an approval granted by mistake on extension.dev (owner token). Answers th
 | --- | --- | --- | --- | --- |
 | `action` | "revoke" | no | `"revoke"` | revoke: one approval. |
 | `approvalId` | string | no |  | The apr_ id to revoke. |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_assert
 
@@ -63,15 +63,15 @@ Sign in to an extension.dev project (a code on the linked device page, then devi
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `action` | "login" \| "logout" | no | `"login"` | login signs in; logout deletes only the local login. |
-| `project` | string | no |  | '{workspace}/{project}', the slugs the console shows for the project. |
+| `project` | string | no |  | '{workspace}/{project}', the slugs the console shows. |
 | `projectPath` | string | no |  | login: the directory whose GitHub origin names the project. |
 | `projects` | array \| string | no |  | login: 1 to 20 existing projects of one workspace, at most 48 characters each, or "*" with workspace. |
 | `workspace` | string | no |  | login: every project of this workspace, as projects: "*"; logout: every login of it, no other. |
 | `deviceCode` | string | no |  | login: resume token. |
 | `share` | boolean | no |  | login: a share sign-in, any account and no project, that only shares built dists; logout: clear it. |
 | `lifetime` | "hour" \| "day" \| "week" | no | `"week"` | login: how long it lasts. |
-| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at 2m. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending. |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_auth_read
 
@@ -81,11 +81,11 @@ List the extension.dev logins stored on this machine. Answers each login; value.
 | --- | --- | --- | --- | --- |
 | `action` | "status" | no | `"status"` | status: the stored logins. |
 | `project` | string | no |  | '{workspace}/{project}': that login only. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_browsers_install
 
-Install or remove a managed browser Extension.js launches; install downloads hundreds of MB in one blocking call, and uninstall never touches a system install. Answers the binary installed or removed; extension_browsers_read finds them.
+Install or remove a managed browser Extension.js launches; install downloads hundreds of MB in one blocking call; uninstall leaves system installs. Answers the binary installed or removed; extension_browsers_read finds them.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -105,7 +105,7 @@ Find the browsers Extension.js launches, system and managed. Answers each browse
 
 ## extension_build
 
-Build an extension into dist/{browser}/ on this machine, one browser a call. extension_dev or extension_start run it. Installs missing dependencies; manifest errors refuse it unless skipValidation. Answers the output path, warnings and store review risks; extension_analyze reads it. Local only: extension_builds_read and extension_builds_act cover extension.dev. Safari needs macOS with Xcode.
+Build an extension into dist/{browser}/ on this machine, one browser a call. extension_dev or extension_start run it. Manifest errors refuse it unless skipValidation. Answers the output path, warnings and store review risks; extension_analyze reads it. Local only: extension_builds_read and extension_builds_act cover extension.dev. Safari needs macOS with Xcode.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -127,7 +127,7 @@ Build an extension into dist/{browser}/ on this machine, one browser a call. ext
 
 ## extension_builds_act
 
-Rebuild, recheck or configure builds on extension.dev, or set up channels; extension_builds_read reads, extension_build and extension_analyze work locally. A public channel waits on extension_approvals_request. A rebuild spends allowance; a push, only on the build branch when it changes the root directory ([skip build] pushes, docs-only, other branches spend nothing).
+Rebuild, recheck or configure builds on extension.dev, or set up channels; extension_builds_read reads, extension_build and extension_analyze work locally. A public channel waits on extension_approvals_request. A rebuild spends allowance; a push, only on the build branch when it changes the root directory.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -142,9 +142,9 @@ Rebuild, recheck or configure builds on extension.dev, or set up channels; exten
 | `audience` | "public" \| "private" | no |  | private, or public (owner approval); default the project's visibility. |
 | `browser` | string | no |  | recheck: chrome, edge, firefox or safari (default all). |
 | `projectPath` | string | no |  | Project directory; picks its login. |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
 | `waitSeconds` | number | no |  | Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); hosted waits at most 45 and warns. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_builds_download
 
@@ -157,8 +157,8 @@ Download a verified package of an extension.dev build to this machine. Answers t
 | `browser` | string | no |  | chrome, edge, firefox, safari, or source; required. |
 | `projectPath` | string | no |  | Project directory; picks its login. |
 | `to` | string | no |  | download: directory (default the cache). |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_builds_read
 
@@ -171,9 +171,9 @@ Read builds made on extension.dev. Answers rows with env and the channels holdin
 | `browser` | string | no |  | chrome, edge, firefox or safari. |
 | `projectPath` | string | no |  | Project directory; picks its login. |
 | `limit` | number | no |  | list: 1 to 50 (default 10). |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
-| `waitSeconds` | number | no |  | get: seconds to wait for a build's verdict (a rebuild or a push); list: for its newest build, 0 to 600 (omitted: 0); hosted waits at most 45 and warns. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
+| `waitSeconds` | number | no |  | get: seconds to wait for a build's verdict; list: for its newest build, 0 to 600 (omitted: 0); hosted waits at most 45 and warns. |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_create
 
@@ -220,13 +220,13 @@ Run the dev build in a browser with hot reload while it is edited. Answers ready
 
 ## extension_docs_search
 
-Search the Extension.js and extension.dev docs (free) for a WebExtension API, a manifest key, a permission or a browser difference. Answers matching pages with URLs and snippets to cite; extension_templates_read has starter code. An empty answer means the docs hold no match.
+Search the Extension.js and extension.dev docs for a WebExtension API, a manifest key, a permission or a browser difference. Answers matching pages with URLs and snippets to cite; extension_templates_read has starter code. An empty answer means the docs hold no match.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `query` | string | yes |  | Words or a question; an API, manifest key or permission name matches best. |
 | `limit` | number | no | `5` | Most pages to answer. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_doctor
 
@@ -260,7 +260,7 @@ Read the DOM of one open extension surface or targetId, or list what is open (li
 
 ## extension_element_act
 
-Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page, without code or allowEval. Answers the element's state after; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only. Needs a running session; extension_dev starts one.
+Click or fill one element by CSS selector, or send trusted mouse and key input to a surface or page. Answers the element's state after; extension_element_read, extension_dom_snapshot, extension_inspect and extension_logs_read read, extension_eval runs code. Chromium only. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -270,7 +270,7 @@ Click or fill one element by CSS selector, or send trusted mouse and key input t
 | `value` | string | no |  | fill: the value to set. |
 | `x` | number | no |  | press, release, scroll: viewport x in CSS pixels, when no selector. |
 | `y` | number | no |  | The point's y, with x. |
-| `points` | array of object | no |  | move: the path, one trusted mousemove per point; a selector's center goes first. |
+| `points` | array of object | no |  | move: the path, one trusted mousemove per point. |
 | `button` | "left" \| "middle" \| "right" | no |  | press, release: the mouse button (default left). |
 | `text` | string | no |  | type: the characters, one key down and up each; a newline is Enter. |
 | `key` | string | no |  | key: a key name (Enter, Escape, Tab, ArrowDown, F5) or one character. |
@@ -280,7 +280,7 @@ Click or fill one element by CSS selector, or send trusted mouse and key input t
 | `context` | "popup" \| "options" \| "side-panel" \| "newtab" \| "devtools" \| "history" \| "bookmarks" \| "content" \| "page" | no |  | An open surface (extension_open first); content or page: a web page's tab, by url or the one open. |
 | `url` | string | no |  | A web page's tab by url. |
 | `targetId` | string | no |  | Page targetId (extension_open, listTargets); wins over url. |
-| `handle` | string | no |  | value.handle of an extension_element_read answer: its page and selector; a changed page answers E_TARGET_STALE. |
+| `handle` | string | no |  | value.handle of an extension_element_read answer: its page and selector. |
 | `browser` | string | no |  | Session browser if several run. |
 | `timeout` | number | no |  | Timeout ms (default 10000, max 30000). |
 
@@ -311,10 +311,10 @@ Evaluate JavaScript in a background, surface, content script, page or targetId. 
 | `url` | string | no |  | content/page: the tab by url. |
 | `tab` | number | no |  | chrome.tabs id to break a url tie. |
 | `targetId` | string | no |  | Page targetId (extension_open, listTargets); wins over url. |
-| `observe` | boolean \| string | no | `false` | true adds value.observation (settled controls, text); a surface name picks one. |
+| `observe` | boolean \| string | no | `false` | true adds value.observation; a surface name picks one. |
 | `browser` | string | no |  | Session browser if several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
-| `until` | object | no |  | Re-run until the value is truthy; {} for the default interval and limit. |
+| `until` | object | no |  | Re-run until the value is truthy; {} takes the defaults. |
 
 ## extension_feature_plan
 
@@ -338,17 +338,30 @@ Inspect a web page or targetId, opening url in a new tab if none shows it. Answe
 | `probe` | array of string | no |  | CSS selectors to count and sample. |
 | `include` | array of "html" \| "summary" \| "meta" \| "dom_snapshot" \| "console" \| "extension_roots" | no | `["summary","meta","console"]` | Sections to answer. |
 | `browser` | string | no |  | Session browser if several run. |
-| `maxBytes` | number | no | `32768` | Byte cap on the html and on the dom_snapshot rows (0 = none). |
+| `maxBytes` | number | no | `32768` | Byte cap on html and dom_snapshot rows (0 = none). |
 | `deepDom` | boolean | no | `false` | Pierce closed shadow roots; other open roots are not crossed. |
 
 ## extension_installed_read
 
-List the extensions installed in a running session's browser. Answers id, name and version per row, ownExtension:true on the project's own; extension_doctor diagnoses a failing session. Needs a running session; extension_dev starts one.
+List the extensions installed in the session's browser. Answers id, name and version per row, ownExtension:true on the project's own; extension_doctor diagnoses a failing session. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of an extension_dev, extension_start or hand-run CLI session. |
 | `browser` | string | no |  | Session browser if several run. |
+
+## extension_listing_save
+
+Save Chrome, Edge and Firefox listing text on extension.dev; a store gets it only when extension_submit sends a build. No approvalId: an owner's approval link; with it, it saves. Safari's: extension_submit. extension_submission_read reads.
+
+| input | type | required | default | description |
+| --- | --- | --- | --- | --- |
+| `action` | "patch-listing" | no | `"patch-listing"` | patch-listing only. |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
+| `browsers` | array of "chrome" \| "edge" \| "firefox" | no |  | Stores; one call and one approval cover every store named. |
+| `approvalId` | string | no |  | Once approved, the same call with it saves. |
+| `listing` | object | no |  | Only the fields to change, one text for every store in browsers. Fields: title, appStoreName, subtitle, shortDescription, fullDescription, supportEmail, privacyPolicyUrl, homepageUrl, license, singlePurpose, reviewerNotes, releaseNotes, certificationNotes, reviewContactName, reviewContactEmail, reviewContactPhone, supportUrl, visibility, releaseMode, copyright, categories, searchTerms; the last two are lists of strings. Others are refused. |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_logs_read
 
@@ -371,7 +384,7 @@ Read a dev session's console from every context in one timeline, replayed, plus 
 
 ## extension_manifest_validate
 
-Validate manifest.json against each browser: per-browser errors, permissions the code calls but lacks, and buildBlocking errors. Answers valid, errors, warnings and browserSupport; extension_build refuses the same errors, and a theme manifest is extension_theme_verify's. Reads files only.
+Validate manifest.json against each browser: per-browser errors, permissions the code calls but lacks, and buildBlocking errors. Answers valid, errors, warnings and browserSupport; extension_build refuses the same errors, and a theme manifest is extension_theme_verify's.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -380,7 +393,7 @@ Validate manifest.json against each browser: per-browser errors, permissions the
 | `projectPath` | string | no |  | Project root (manifest at root or src/). |
 | `browsers` | array of string | no | `["chrome","firefox","edge"]` | Browsers to validate against. |
 | `browser` | string | no |  | One browser; alias for browsers:[browser]. |
-| `include` | array of "similarTemplates" \| "storeReadiness" | no |  | similarTemplates adds up to five catalog templates with the same surfaces; storeReadiness adds the store listing lines. |
+| `include` | array of "similarTemplates" \| "storeReadiness" | no |  | similarTemplates adds up to five catalog templates; storeReadiness adds the store listing lines. |
 
 ## extension_network_read
 
@@ -422,43 +435,43 @@ Open a surface, a url, a toolbar click, or a replayed menu item or shortcut. It 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of an extension_dev, extension_start or hand-run CLI session. |
-| `surface` | "popup" \| "options" \| "side-panel" \| "devtools" \| "newtab" \| "history" \| "bookmarks" \| "action" \| "command" | no |  | Surface to open. On Chromium, popup and action send Chrome's toolbar click to the active tab, which grants activeTab and can bring a headed window forward; where it cannot be sent, the answer says why and opens a copy (granted: false). command replays; devtools is Chromium only. |
+| `surface` | "popup" \| "options" \| "side-panel" \| "devtools" \| "newtab" \| "history" \| "bookmarks" \| "action" \| "command" | no |  | On Chromium, popup and action send Chrome's toolbar click to the active tab, which grants activeTab and can bring a headed window forward; where it cannot be sent, the answer says why and opens a copy (granted: false). command replays; devtools is Chromium only. |
 | `name` | string | no |  | command: the chrome.commands name. |
 | `menuItemId` | string | no |  | action: replay contextMenus.onClicked for this item instead of the toolbar click (Chromium debug port). |
 | `panel` | string | no |  | devtools: panel title. |
 | `waitMs` | number | no |  | devtools: ms to wait (default 15000). |
-| `reload` | boolean | no | `false` | devtools: reload the inspected tab; popup or url: reload the toolbar popup the person opened, or a tab foreground: true would only raise. |
+| `reload` | boolean | no | `false` | devtools: reload the inspected tab; popup or url: reload the toolbar popup the person opened. |
 | `url` | string | no |  | Url to open (a path resolves to the extension). |
 | `foreground` | boolean | no | `false` | Raise the tab (popup or action: the window, before the click); only for a page the person must act on. |
 | `newTab` | boolean | no | `false` | New tab even if one shows the url or the popup. |
 | `tab` | number | no |  | With url: navigate this chrome.tabs id (not a tab position; from dom_snapshot listTabs: true); with menuItemId, popup or action: the tab the click is for (default active). |
-| `toolbarClick` | boolean | no |  | popup or action: refuse when the toolbar click cannot be sent or opens no popup, with no fallback. A headed window not in front needs foreground: true. |
+| `toolbarClick` | boolean | no |  | popup or action: refuse when the toolbar click cannot be sent or opens no popup. A headed window not in front needs foreground: true. |
 | `asTab` | boolean | no | `false` | Render the surface in a tab: no click, no activeTab; stays open. |
 | `close` | boolean | no |  | Close the tab named by tab or targetId instead; only one this server opened or a popup or side panel copy. |
 | `targetId` | string | no |  | close: the page targetId. |
 | `grantPermissions` | object | no |  | Firefox, a call of its own: grant optional permissions the manifest declares, only in a session this server launched on its own profile. No prompt shows and the extension's own handler does not run; permissions.onAdded fires. |
 | `revokePermissions` | object | no |  | Firefox, a call of its own: revoke optional permissions under grantPermissions' limits; permissions.onRemoved fires. |
-| `observe` | boolean \| string | no | `false` | true adds value.observation (settled controls, text); a surface name picks one. |
+| `observe` | boolean \| string | no | `false` | true adds value.observation; a surface name picks one. |
 | `browser` | string | no |  | Session browser if several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 
 ## extension_preview_web
 
-Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing, on any account's sign-in. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.
+Preview a build in the web emulator; share:true uploads it for previewUrl, a link anyone opens without installing. Else answers localLink, served once from 127.0.0.1. extension_dev or extension_start run it in a real browser; extension_publish adds downloads, extension_shares_manage revokes. Content scripts run only on sample pages, a limit of the preview only.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Folder with manifest.json or package.json. |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
 | `browser` | "chrome" \| "chromium" \| "edge" \| "brave" \| "opera" \| "vivaldi" \| "yandex" \| "firefox" \| "waterfox" \| "librewolf" \| "zen" \| "floorp" \| "safari" | no | `"chrome"` | dist/{browser} to preview; Firefox view for Firefox. |
 | `build` | boolean | no | `true` | Build dist/{browser} first; false previews the dist already there. |
 | `distPath` | string | no |  | Preview this directory; implies build:false. |
-| `hostUrl` | string | no |  | Origin of a local preview dev server instead of localLink, for developing extension.dev itself. |
+| `hostUrl` | string | no |  | A local preview dev server's origin, for developing extension.dev itself. |
 | `probe` | boolean | no | `true` | Check that the preview host or share link loads the build. |
 | `open` | boolean | no | `false` | Also open it in a live session. |
 | `openIn` | "chrome" \| "chromium" \| "edge" \| "brave" \| "opera" \| "vivaldi" \| "yandex" \| "firefox" \| "waterfox" \| "librewolf" \| "zen" \| "floorp" \| "safari" | no |  | Session browser to open in. |
 | `surface` | string | no |  | Page the link opens on: popup, options, side-panel, newtab, devtools, history, bookmarks. |
-| `deviceCode` | string | no |  | share: resume a share sign-in with the deviceCode its first answer gave. |
+| `deviceCode` | string | no |  | share: resume a share sign-in. |
 | `share` | boolean | no | `false` | Upload for previewUrl; holds one of the owner's live shares, and hands over the code. |
 
 ## extension_project_create
@@ -468,8 +481,8 @@ Create an extension.dev project from a folder (projectPath, uploaded, no push) o
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `project` | string | no |  | New '{workspace}/{project}'. |
-| `template` | string | no |  | A slug extension_templates_read lists, such as 'javascript', copied into the project with no GitHub repository. |
-| `projectPath` | string | no |  | Folder holding manifest.json, uploaded as is (absolute or relative to the server cwd; default: the cwd when it holds manifest.json or extension.config.*). node_modules, dist, .git, .extension-dev, .zip, .crx, .xpi, .env*, key files and .gitignore entries stay out; 4 MB zipped at most. On an uploaded project with a login, re-seeds and rebuilds after an approval; extension_builds_act rebuild skips the upload. |
+| `template` | string | no |  | A slug extension_templates_read lists, such as 'javascript'; no GitHub repository. |
+| `projectPath` | string | no |  | Folder holding manifest.json, uploaded as is (default: the cwd when it holds manifest.json or extension.config.*). node_modules, dist, .git, .extension-dev, .zip, .crx, .xpi, .env*, key files and .gitignore entries stay out; 4 MB zipped at most. On an uploaded project with a login, re-seeds and rebuilds after an approval; extension_builds_act rebuild skips the upload. |
 | `repo` | string | no |  | GitHub '{owner}/{repo}' the platform reads the source from, never writes to; instead of projectPath. |
 | `rootDirectory` | string | no |  | Folder inside repo or projectPath to build, e.g. 'packages/extension'. |
 | `workspaceRoot` | string | no |  | With repo: where dependencies install ('.' repo root); default rootDirectory. |
@@ -486,12 +499,12 @@ Create an extension.dev project from a folder (projectPath, uploaded, no push) o
 | `files` | array of object | no |  | Instead of a source: [{path, content, encoding}]. |
 | `projects` | array of object | no |  | Instead of project and its source: 1 to 10 (max 20) { project, repo (and rootDirectory, workspaceRoot, ref) or projectPath } of one workspace, up to 10 per approval, at most 10 per hour, never split silently. |
 | `deviceCode` | string | no |  | Resume token; re-reads the outcome. |
-| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at 2m. |
+| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending. |
 | `login` | boolean | no | `true` | Store the login. |
 | `approvalId` | string | no |  | Re-seed approval. |
 | `newWorkspace` | boolean | no |  | project's workspace is new: one approval creates it, owned by the approver. |
-| `workspaceName` | string | no |  | With newWorkspace: its name on the approval page (default the slug). |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `workspaceName` | string | no |  | With newWorkspace: its name on the approval page. |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_publish
 
@@ -504,13 +517,13 @@ Publish and share a build through extension.dev: answers the tester link, a page
 | `projectPath` | string | no |  | sync-captures: project root. |
 | `dryRun` | boolean | no |  | true sends nothing and answers what the call would send. |
 | `approvalId` | string | no |  | Approved approval id. |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
 | `ttlHours` | number | no |  | Private link lifetime, hours (default 168). |
-| `buildSha` | string | no |  | Build sha, 7 to 40 hex (an unreadable index echoes the sha back unverified); not with channel. |
+| `buildSha` | string | no |  | Build sha, 7 to 40 hex (an unreadable index echoes the sha back); not with channel. |
 | `channel` | string | no |  | Link a channel's newest build instead. |
 | `force` | boolean | no |  | Publish despite failed checks. |
 | `waitSeconds` | number | no |  | Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); hosted waits at most 45 and warns. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_release_promote
 
@@ -519,18 +532,18 @@ Release a build to a channel, cut a version bump, or roll back. Each act needs a
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `action` | "promote" \| "cut" \| "rollback" \| "notes" | no | `"promote"` | promote: channel to buildId; cut: version bump, as a pull request or, for uploaded source, in the stored source with a build; rollback: previous build; notes: replace a channel's releaseNotes. |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
 | `buildId` | string | no |  | Build commit sha (7+ characters). |
 | `channel` | string | no |  | Channel slug, e.g. stable (Everyone), preview (Testers). |
 | `level` | "patch" \| "minor" \| "major" | no |  | cut: version bump (default patch). |
 | `sourceChannel` | string | no |  | Channel to promote from (inferred). |
 | `browsers` | array of string | no |  | Browsers; default the build's index, which falls back to chrome alone. |
 | `version` | string | no |  | Version label; cut: the exact version. |
-| `releaseNotes` | string | no |  | Markdown, shown on the approval page and the build's public What's New, ahead of the store listing's notes. |
+| `releaseNotes` | string | no |  | Markdown, shown on the approval page and the build's public What's New. |
 | `dryRun` | boolean | no |  | true sends nothing and answers what the call would send. |
 | `approvalId` | string | no |  | Approved approval id; every release needs a workspace owner's approval. |
 | `waitSeconds` | number | no |  | Seconds to wait for the result (with approvalId, the approval), 0 to 600 (omitted: 180, no wait for the approval); hosted waits at most 45 and warns. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_release_read
 
@@ -541,25 +554,25 @@ Read a project's channels, builds, stores, history, rollout and listings on exte
 | `include` | array of "releases" \| "stores" \| "history" \| "runs" \| "rollout" \| "cut" \| "listing" \| "audience" | no | `["releases","stores"]` | releases: channels, builds; stores: submissions, reviews; history, runs: owner only; rollout: Chrome; cut: would a release PR build; listing: listings, gaps; audience: who has which build, next step. |
 | `since` | string | no |  | runs: earliest ISO date, within 30 days. |
 | `refresh` | array of "chrome" \| "edge" \| "firefox" \| "safari" | no |  | stores: re-read now (once per 2m). |
-| `waitSeconds` | number | no |  | stores: seconds to wait for a review or signing change, read every 30s (with refresh, the check too), 0 to 600 (omitted: 0); hosted waits at most 45 and warns. |
+| `waitSeconds` | number | no |  | stores: seconds to wait for a review or signing change, read every 30s, 0 to 600 (omitted: 0); hosted waits at most 45 and warns. |
 | `submissionId` | string | no |  | stores: one submission by id or 8-char prefix. |
 | `store` | "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Only this store. |
 | `releaseId` | string | no |  | One release, e.g. chrome-stable. |
 | `workspace` | string | no |  | Workspace slug. |
 | `project` | string | no |  | Project slug. |
 | `projectPath` | string | no |  | Project root; picks its project. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_reload
 
-Reload a running session's background or one tab over the control channel (allowControl); answers once it is back. extension_wait waits for the rebuild after an edit; extension_dev and extension_start launch, extension_open opens a surface, extension_stop ends the session. Needs a running session; extension_dev starts one.
+Reload a session's background or one tab over the control channel (allowControl); answers once it is back. extension_wait waits for the rebuild after an edit; extension_dev and extension_start launch, extension_open opens a surface, extension_stop ends the session. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `projectPath` | string | yes |  | Project root of an extension_dev, extension_start or hand-run CLI session. |
 | `context` | "background" \| "content" \| "page" | no | `"background"` | Background, or a content or page tab. |
 | `tab` | number | no |  | content/page: the tab id. |
-| `observe` | boolean \| string | no | `false` | true adds value.observation (settled controls, text); a surface name picks one. |
+| `observe` | boolean \| string | no | `false` | true adds value.observation; a surface name picks one. |
 | `browser` | string | no |  | Session browser if several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 
@@ -588,7 +601,7 @@ Create or extend an emulator preview link, or revoke a preview or build link; ex
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
 | `kind` | "build-link" \| "preview" \| "both" | no | `"both"` | revoke: build-link, preview or both. |
 | `tokenId` | string | no |  | revoke: a build link's tokenId. |
 | `links` | array of string | no |  | revoke: several, ids or URLs. |
@@ -600,7 +613,7 @@ Create or extend an emulator preview link, or revoke a preview or build link; ex
 | `expiresInDays` | integer | no |  | Days from now (create, extend). |
 | `approvalId` | string | no |  | The approved apr_ id, when the act needs one. |
 | `projectPath` | string | no |  | Project root. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_shares_read
 
@@ -608,13 +621,13 @@ List a project's emulator preview links and build links on extension.dev. Answer
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
 | `kind` | "build-link" \| "preview" \| "both" | no | `"both"` | build-link (extension_publish links), preview (emulator links) or both. |
 | `action` | "list" | no | `"list"` | list: the project's links and their status. |
 | `projectPath` | string | no |  | Project root. |
 | `status` | "all" \| "live" | no | `"all"` | list: all links, or live for only those still open. |
 | `limit` | number | no |  | 1 to 200 (default 100). |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_source_read
 
@@ -622,11 +635,11 @@ Read the source a project stores on extension.dev. Answers each file's path, siz
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
 | `paths` | array of string | no |  | Up to 50 relative paths to read. |
 | `versions` | boolean | no |  | List the kept versions instead. |
 | `to` | string | no |  | New or empty folder to pull the tree into. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_source_write
 
@@ -634,14 +647,14 @@ Change the source a project stores on extension.dev; answers the paths changed a
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
 | `files` | array of object | no |  | Files to add or replace. |
 | `remove` | array of string | no |  | Stored entries to delete. |
 | `from` | string | no |  | Folder to send in place of files and remove. |
 | `baseTreeSha` | string | no |  | treeSha the change was made on. |
 | `approvalId` | string | no |  | Once approved; alone, it writes the approved tree. |
 | `restoreVersionId` | string | no |  | A kept version to put back. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_start
 
@@ -686,7 +699,7 @@ Stop a dev or start session and its browser. Answers the server and browser pid 
 
 ## extension_storage_read
 
-Read extension storage without eval. Answers a key's value, or the whole area as value.items beside value.area; extension_storage_write sets, removes or clears. Needs the control channel (on by default). Needs a running session; extension_dev starts one.
+Read extension storage without eval. Answers a key's value, or the whole area as value.items; extension_storage_write sets, removes or clears. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -694,13 +707,13 @@ Read extension storage without eval. Answers a key's value, or the whole area as
 | `action` | "get" | no | `"get"` | get: a key, or the whole area with no key. |
 | `area` | "local" \| "sync" \| "session" \| "managed" | no | `"local"` | local (this device), sync (the browser account), session (until restart) or managed (policy, read-only). |
 | `key` | string | no |  | Key to read. |
-| `observe` | boolean \| string | no | `false` | true adds value.observation (settled controls, text); a surface name picks one. |
+| `observe` | boolean \| string | no | `false` | true adds value.observation; a surface name picks one. |
 | `browser` | string | no |  | Session browser if several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 
 ## extension_storage_write
 
-Write extension storage without eval. Answers the area read back; extension_storage_read reads. Needs the control channel (on by default). Needs a running session; extension_dev starts one.
+Write extension storage without eval. Answers the area read back; extension_storage_read reads. Needs a running session; extension_dev starts one.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -711,25 +724,25 @@ Write extension storage without eval. Answers the area read back; extension_stor
 | `confirm` | boolean | no |  | clear needs true. |
 | `value` | string \| number \| boolean \| object \| array \| null | no |  | Value to set; null or "": use valueJson. |
 | `valueJson` | string | no |  | Value as JSON text; not with value. |
-| `observe` | boolean \| string | no | `false` | true adds value.observation (settled controls, text); a surface name picks one. |
+| `observe` | boolean \| string | no | `false` | true adds value.observation; a surface name picks one. |
 | `browser` | string | no |  | Session browser if several run. |
 | `timeout` | number | no |  | Timeout ms (default 30000; Firefox 10000; debug port 15000). |
 
 ## extension_submission_read
 
-Read store state. Answers preflight, status or a dry run; extension_approvals_request asks approvals; extension_submit runs them.
+Read store state. Answers preflight, status or a dry run; extension_approvals_request asks approvals; extension_submit runs them; extension_listing_save saves listing text.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `action` | "preflight" \| "status" \| "dry-run" \| "reason" | no | `"preflight"` | preflight: what each store still needs; status: each store's verdict; dry-run: buildSha's store send rehearsed; reason: a rejection's store words, owner-approved. |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
 | `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | The stores to read; without it, Chrome alone, and no other store is in the answer. |
 | `buildSha` | string | no |  | A completed build's sha (extension_builds_read). |
 | `version` | string | no |  | Label; default: manifest version. |
 | `projectPath` | string | no |  | Folder with manifest.json or package.json. |
 | `approvalId` | string | no |  | reason, once approved. |
 | `detail` | boolean \| array | no |  | true or ["chrome"]: full readiness rows. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 | `field` | string | no |  | preflight, one store: one STORE.md field, as chrome.summary. |
 
 ## extension_submit
@@ -738,8 +751,8 @@ Submit an extension.dev build to the stores. A call without approvalId, or exten
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `action` | "submit" \| "sync-listing" \| "patch-listing" \| "cancel" \| "rollout" \| "release" \| "publish" \| "review" \| "configure-store" \| "connect" \| "first-submission" \| "accept-agreement" \| "mint-signing" \| "listing-visibility" | no | `"submit"` | Without approvalId: the approval link, or a client showing it holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: named fields. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: Chrome rollout. connect: key-entry page. first-submission: first listing. mint-signing (Safari): signing assets. listing-visibility: hidden. |
-| `project` | string | no |  | Stored '{workspace}/{project}' login, if several. |
+| `action` | "submit" \| "sync-listing" \| "patch-listing" \| "cancel" \| "rollout" \| "release" \| "publish" \| "review" \| "configure-store" \| "connect" \| "first-submission" \| "accept-agreement" \| "mint-signing" \| "listing-visibility" | no | `"submit"` | Without approvalId: the approval link, or a client showing it holds the call until approved; extension_submission_read answers 'preflight', 'status'. submit: buildSha to the stores. sync-listing: listing from STORE.md. patch-listing: extension_listing_save. publish (alias review): draft to review. release (Safari): approved version on sale. cancel: withdraw from review. rollout: Chrome rollout. connect: key-entry page. first-submission: first listing. mint-signing (Safari): signing assets. listing-visibility: hidden. |
+| `project` | string | no |  | '{workspace}/{project}' login, if several. |
 | `workspace` | string | no |  | connect: a workspace's shared account. |
 | `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | Stores; submit, publish, sync-listing take several per approval. |
 | `buildSha` | string | no |  | A completed build's sha (extension_builds_read). |
@@ -751,7 +764,7 @@ Submit an extension.dev build to the stores. A call without approvalId, or exten
 | `useBuild` | string | no |  | sync-listing: build sha for icons. |
 | `listing` | object | no |  | patch-listing fields. |
 | `detail` | boolean \| array | no |  | true or ["chrome"]: full readiness rows. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 | `store` | "chrome" \| "firefox" \| "edge" \| "safari" | no |  | cancel, rollout, release, configure-store: one store. |
 | `storeSettings` | object | no |  | configure-store: only what changes; publishing modes ask approval; Safari release mode: STORE.md `- Release:`; TestFlight contact: betaReviewContactName, Email, Phone. |
 | `submissionId` | string | no |  | cancel, publish, release: submission; default newest. |
@@ -782,15 +795,15 @@ Browse the template catalog or read a template's files. Answers slugs with surfa
 
 ## extension_theme_verify
 
-Verify a Chrome or Firefox theme manifest. Answers the colors the browser paints, the keys it drops, colors a live session applied and what a person checks; extension_manifest_validate covers extension manifests.
+Verify a Chrome or Firefox theme manifest. Answers the colors the browser paints, the keys it drops and the colors a live session applied; extension_manifest_validate covers extension manifests.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `manifest` | object | no |  | Theme manifest object; or manifestPath. |
 | `manifestPath` | string | no |  | Path to a theme manifest.json. |
 | `browser` | "chrome" \| "firefox" | no |  | Default: from the manifest. |
-| `themeEditorUrl` | string | no |  | share.themeEditorUrl from extension_preview_web share:true; named in the check left for a person. |
-| `sendBack` | string | no |  | Theme editor send-back link or gen_ id: verifies it merged into manifest (pass it to keep name, version); answers files to write. |
+| `themeEditorUrl` | string | no |  | share.themeEditorUrl from extension_preview_web share:true. |
+| `sendBack` | string | no |  | Theme editor send-back link or gen_ id: verifies it merged into manifest; answers files to write. |
 | `takeIcons` | boolean | no | `false` | Takes the sent-back theme's icons; ask the person first. |
 
 ## extension_try
@@ -837,21 +850,21 @@ Change or delete a project: settings, visibility, environment. configure-project
 | `approvalId` | string | no |  | set-visibility public, rename-slug, delete-project. |
 | `workspace` | string | no |  | Slug. |
 | `project` | string | no |  | The project to change. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_workspace_create
 
-Create a missing extension.dev workspace, before extension_project_create; the personal workspace always exists. The first call answers a code and URL, and whoever approves becomes its owner; resume with deviceCode and waitSeconds.
+Create a missing extension.dev workspace, before extension_project_create. The first call answers a code and URL, and whoever approves becomes its owner; resume with deviceCode and waitSeconds.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `workspace` | string | yes |  | New slug (lowercase, digits, hyphens); your personal one exists. |
+| `workspace` | string | yes |  | New slug (lowercase, digits, hyphens). |
 | `displayName` | string | no |  | Human name (default the slug). |
 | `description` | string | no |  | Short description. |
 | `developerUrl` | string | no |  | Public URL. |
 | `deviceCode` | string | no |  | Resume token. |
-| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending, since many clients end a call at 2m. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `waitSeconds` | number | no |  | With deviceCode, seconds the call blocks for approval (0 to 900); pass 60 to 90 and call again with the same deviceCode while pending. |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## extension_workspace_read
 
@@ -863,7 +876,7 @@ Read the extension.dev workspace. Answers the sections asked; extension_workspac
 | `include` | array of "team" \| "members" \| "tokens" \| "apps" \| "activity" \| "environment" \| "storeAccounts" | no |  | Extra read-only sections to answer with the workspace. |
 | `workspace` | string | no |  | Slug. |
 | `project` | string | no |  | Stored login; for settings, the project. |
-| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL, else extension.dev). |
+| `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 
 ## Old names
 
