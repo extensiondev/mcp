@@ -419,7 +419,7 @@ describe("the hosted server offers a prompt only where every tool it names is li
   };
 
   it("answers each prompt's hosted steps, on a stored project, with no folder, no local tool and the person's approval named", () => {
-    expect(offeredPrompts(HOSTED, every).map((prompt) => prompt.name)).toEqual(Object.keys(ARGS));
+    expect(offeredPrompts(HOSTED, every).map((prompt) => prompt.name)).toEqual(["first-extension", ...Object.keys(ARGS)]);
 
     for (const [name, args] of Object.entries(ARGS)) {
       const prompt = offeredPrompts(HOSTED, every).find((entry) => entry.name === name)!;
@@ -436,11 +436,23 @@ describe("the hosted server offers a prompt only where every tool it names is li
     expect(renderPrompt("verify-change", ARGS["verify-change"], HOSTED, every).text).toContain('browser: "chromium"');
   });
 
+  it("lists a no-argument first prompt first, with the connect page's tabs ask, and argument help with no jargon", () => {
+    const offered = offeredPrompts(HOSTED, every);
+    const first = offered[0];
+
+    expect(first).toMatchObject({ name: "first-extension", title: "Make my first extension", arguments: [] });
+    expect(renderPrompt("first-extension", {}, HOSTED, every).text).toBe("Use extension.dev to make me an extension that counts how many tabs I have open");
+    expect(offeredPrompts({ features: ["platform", "local"], noShip: false }).map((prompt) => prompt.name)).not.toContain("first-extension");
+
+    for (const prompt of offered) for (const argument of prompt.arguments) expect(argument.description, `${prompt.name}.${argument.name}`).not.toMatch(/\{workspace\}|cloud browser|chromium/);
+    expect(offered.find((prompt) => prompt.name === "create-extension")!.arguments.find((argument) => argument.name === "project")!.description).toBe("Leave empty and Claude names it.");
+  });
+
   it("drops a prompt that names a tool the server does not list and refuses it by name with the names it does offer", () => {
     const noBrowser = (name: string) => every(name) && !["extension_dev", "extension_assert"].includes(name);
 
-    expect(offeredPrompts(HOSTED, noBrowser).map((prompt) => prompt.name)).toEqual(["prepare-store-submission"]);
-    expect(() => renderPrompt("verify-change", ARGS["verify-change"], HOSTED, noBrowser)).toThrow(/No prompt is named "verify-change"\. Call prompts\/list for the names: prepare-store-submission\./);
+    expect(offeredPrompts(HOSTED, noBrowser).map((prompt) => prompt.name)).toEqual(["first-extension", "prepare-store-submission"]);
+    expect(() => renderPrompt("verify-change", ARGS["verify-change"], HOSTED, noBrowser)).toThrow(/No prompt is named "verify-change"\. Call prompts\/list for the names: first-extension, prepare-store-submission\./);
     expect(offeredPrompts({ features: ["platform"], noShip: false }).map((prompt) => prompt.name)).toEqual([]);
   });
 

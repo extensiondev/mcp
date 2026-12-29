@@ -28,6 +28,7 @@ export interface ServerPrompt extends PromptVariant {
   title: string;
   description: string;
   hosted?: PromptVariant;
+  hostedOnly?: boolean;
 }
 
 export type ListedTool = (name: string) => boolean;
@@ -46,13 +47,13 @@ const BROWSER: PromptArgument = {
 
 const PROJECT: PromptArgument = {
   name: "project",
-  description: "The '{workspace}/{project}' to work on. Left out, the agent uses the one project this connection covers, and asks which when it covers several.",
+  description: "The project to work on. Leave empty for the one this connection covers.",
   required: false,
 };
 
 const HOSTED_BROWSER: PromptArgument = {
   name: "browser",
-  description: "The cloud browser to run it in: chromium (the default), firefox or edge.",
+  description: "Leave empty for Chrome.",
   required: false,
 };
 
@@ -93,7 +94,18 @@ const STORE_REPORT = "Report what each store still needs and give value.trackUrl
 
 const numbered = (steps: string[]): string => steps.map((step, index) => `${index + 1}. ${step}`).join("\n");
 
+const FIRST_EXTENSION = "Use extension.dev to make me an extension that counts how many tabs I have open";
+
 export const PROMPTS: ServerPrompt[] = [
+  {
+    name: "first-extension",
+    title: "Make my first extension",
+    description: "Make a small first extension that counts the tabs you have open.",
+    hostedOnly: true,
+    arguments: [],
+    render: () => FIRST_EXTENSION,
+    hosted: { arguments: [], render: () => FIRST_EXTENSION },
+  },
   {
     name: "create-extension",
     title: "Create and run a new extension",
@@ -119,7 +131,7 @@ export const PROMPTS: ServerPrompt[] = [
     hosted: {
       arguments: [
         { name: "idea", description: "What the extension does, in a sentence.", required: true },
-        { ...PROJECT, description: "The new '{workspace}/{project}' to create. Left out, the agent names one in the workspace this connection covers." },
+        { ...PROJECT, description: "Leave empty and Claude names it." },
         HOSTED_BROWSER,
       ],
       render: (args) =>
@@ -296,7 +308,8 @@ export function namedTools(text: string): string[] {
 
 /* @invariant A PROMPT IS OFFERED ONLY WHERE EVERY TOOL IT NAMES IS LISTED.
  * The hosted server answers a prompt's hosted variant, and a prompt with no
- * hosted variant is not offered there. Either server then renders each
+ * hosted variant is not offered there; a hosted-only prompt is not offered
+ * on the local server. Either server then renders each
  * prompt with its required arguments filled and drops any prompt whose text
  * names a tool the server does not list, so a prompt never sends an agent to
  * a tool it cannot call, and prompts/get refuses a name prompts/list left
@@ -304,7 +317,7 @@ export function namedTools(text: string): string[] {
  */
 export function offeredPrompts(options: ServerOptions, listedTool: ListedTool = (name) => isToolListed(name, options)): ServerPrompt[] {
   return PROMPTS.flatMap((prompt) => {
-    const variant = options.hosted ? prompt.hosted : prompt;
+    const variant = options.hosted ? prompt.hosted : prompt.hostedOnly ? undefined : prompt;
     if (!variant) return [];
 
     const sample = Object.fromEntries(variant.arguments.filter((argument) => argument.required).map((argument) => [argument.name, argument.name]));
