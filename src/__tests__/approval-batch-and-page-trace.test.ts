@@ -166,6 +166,17 @@ describe("a pending approval says when its page was last open, if ever (ledger 1
     expect(JSON.stringify(out)).toContain(said);
   });
 
+  it("carries the platform's readable expiry on a waiting approval in value.expiresAt, out of the hint, and drops an unreadable one", async () => {
+    const readable = await verify(undefined, { expiresAt: "2099-01-01T00:00:00.000Z" });
+    const unreadable = await verify(undefined, { expiresAt: "soon" });
+
+    expect(readable.status).toBe("approval-pending");
+    expect(readable.value.expiresAt).toBe("2099-01-01T00:00:00.000Z");
+    expect(readable.hint).not.toContain("2099");
+    expect(unreadable.status).toBe("approval-pending");
+    expect(unreadable.value).not.toHaveProperty("expiresAt");
+  });
+
   it("says nothing about the page when the platform does not report it", async () => {
     const out = await verify();
 

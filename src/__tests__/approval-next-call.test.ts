@@ -148,6 +148,21 @@ describe("478: the approve step names the call that spends the approval, with it
     expect(out.hint).not.toMatch(/check back/);
   });
 
+  it.each([
+    ["no expiry", undefined],
+    ["an empty expiry", ""],
+    ["an unreadable expiry", "not-a-date"],
+  ])("shows a readable platform expiry in value.expiresAt with the hint unchanged, and leaves the key out given %s", (_label, expiresAt) => {
+    const base = { command: "extension_submit", approvalId: APPROVAL_ID, message: "Approval has not been granted yet.", undone: "Nothing was executed.", api: API };
+    const readable = JSON.parse(pendingApproval({ ...base, expiresAt: "2026-12-30T09:00:00.000Z" }));
+    const left = JSON.parse(pendingApproval({ ...base, expiresAt }));
+
+    expect(readable.value.expiresAt).toBe("2026-12-30T09:00:00.000Z");
+    expect(JSON.parse(pendingApproval({ ...base, expiresAt: " Wed, 30 Dec 2026 09:00:00 GMT " })).value.expiresAt).toBe("2026-12-30T09:00:00.000Z");
+    expect(left.value).not.toHaveProperty("expiresAt");
+    expect(readable.hint).toBe(left.hint);
+  });
+
   it("1359: says the approval's deadline in the machine's local time with its offset and keeps the ISO value for code", () => {
     const zone = process.env.TZ;
     process.env.TZ = "America/Sao_Paulo";

@@ -111,17 +111,25 @@ export interface PendingApproval {
   approvalUrl?: string;
   value?: Record<string, unknown>;
   retryAfterSeconds?: number;
+  expiresAt?: string;
+}
+
+function readableExpiry(expiresAt: unknown): string {
+  const parsed = typeof expiresAt === "string" ? Date.parse(expiresAt.trim()) : Number.NaN;
+
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : "";
 }
 
 export function pendingApproval(input: PendingApproval): string {
   const approvalUrl = input.approvalUrl || approvalUrlFor(input.approvalId, input.api);
   const retryAfterSeconds = input.retryAfterSeconds && input.retryAfterSeconds > 0 ? input.retryAfterSeconds : APPROVAL_PENDING_RETRY_SECONDS;
+  const expiresAt = readableExpiry(input.expiresAt);
 
   return envelope({
     ok: true,
     command: input.command,
     status: APPROVAL_PENDING_STATUS,
-    value: { ...(input.value ?? {}), approvalId: input.approvalId, approvalUrl, retryAfterSeconds },
+    value: { ...(input.value ?? {}), approvalId: input.approvalId, approvalUrl, retryAfterSeconds, ...(expiresAt ? { expiresAt } : {}) },
     hint: `${closed(input.message)} A person approves at the link: ${approvalUrl}. ${closed(input.undone)} Give the person that link and end the turn; once they say it is approved, call again with the same arguments and approvalId ${input.approvalId}. Do not request a fresh approval while this one waits.`,
   });
 }

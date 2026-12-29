@@ -444,6 +444,7 @@ export async function verifyApproval(params: {
         api: input.api,
         approvalUrl: (typeof data.approvalUrl === "string" ? data.approvalUrl.trim() : "") || minted?.approvalUrl || undefined,
         value: { action: input.action, status: status || "pending", ...(lines.length ? { lines } : {}), ...(trace ? { page: trace } : {}) },
+        expiresAt: typeof data.expiresAt === "string" ? data.expiresAt : undefined,
       }),
     };
   }
