@@ -710,7 +710,7 @@ describe("1108: a tool that read and wrote answers as a read twin and a write tw
         value: { ...asked, runWhenApproved: { tool: "extension_submit", arguments: { ...args, approvalId: "apr_1" } } },
       });
     const { ran, call: spied } = spiedDispatch("");
-    ran.mockImplementation(async (args: Record<string, unknown>) => required(args));
+    ran.mockImplementation((async (args: Record<string, unknown>) => required(args)) as unknown as () => Promise<string>);
     const given = { project: "acme/moss-lantern", browsers: ["chrome", "edge"], listing: { fullDescription: "Counts tabs.", categories: ["Tools"] } };
 
     const saved = await spied("extension_listing_save", given);
