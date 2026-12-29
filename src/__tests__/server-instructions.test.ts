@@ -444,6 +444,7 @@ describe("the hosted server offers a prompt only where every tool it names is li
     expect(steps[0]).toContain("only when the person asks for one");
     expect(steps.findIndex((line) => line.includes("extension_templates_read"))).toBe(0);
     expect(text).not.toMatch(/pick the closest template slug/);
+    expect(text).toContain("In the first reply, after what was made and before the link, say in one plain sentence what the extension can see and do in the browser");
   });
 
   it("lists a no-argument first prompt first, with the connect page's tabs ask, and argument help with no jargon", () => {

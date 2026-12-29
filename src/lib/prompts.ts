@@ -94,6 +94,8 @@ const STORE_REPORT = "Report what each store still needs and give value.trackUrl
 
 const numbered = (steps: string[]): string => steps.map((step, index) => `${index + 1}. ${step}`).join("\n");
 
+const FIRST_REPLY_REACH =
+  'In the first reply, after what was made and before the link, say in one plain sentence what the extension can see and do in the browser, in everyday words and not permission names: which sites it runs on, or that it runs on none, and what it can read there; if it runs on every site, say "every site you visit" plainly.';
 const FIRST_EXTENSION = "Use extension.dev to make me an extension that counts how many tabs I have open";
 
 export const PROMPTS: ServerPrompt[] = [
@@ -145,6 +147,7 @@ export const PROMPTS: ServerPrompt[] = [
           ]),
           `${READ_EVERY_ANSWER} ${PERSON_APPROVES} ${DONE_RULE}`,
           "Report what was created and the verdict of each check, then name one next step: extension_stop once the session is no longer needed.",
+          FIRST_REPLY_REACH,
         ].join("\n\n"),
     },
   },
