@@ -3198,7 +3198,7 @@
       "tier": "platform",
       "group": "platform",
       "description": "Read store state. Answers preflight, status or a dry run; extension_approvals_request asks approvals; extension_submit runs them.",
-      "gate": "the server started with --features=local,platform, and a login; dryRun: false, cancel, rollout, release, publish, sync-listing and configure-store need a workspace owner's approval",
+      "gate": "the server started with --features=local,platform, and a login; preflight and status need no approval, and action: \"reason\" needs a workspace owner's approval every time",
       "samplePrompt": "Is my extension ready for the Chrome Web Store?",
       "readOnly": true,
       "destructive": false,

@@ -95,9 +95,14 @@ const TWIN_PROMPTS: Record<string, string> = {
   extension_element_act: "Click the Save button in the popup",
 };
 
+const TWIN_GATES: Record<string, string> = {
+  extension_submission_read: `${LOGIN}; preflight and status need no approval, and action: "reason" needs a workspace owner's approval every time`,
+};
+
 for (const twin of TOOL_TWINS) {
   const base = TOOL_DOCS[twin.of]!;
-  const gate = twin.group === "extras" && !base.gate.includes("extras") ? `${EXTRAS}; ${base.gate}` : base.gate;
+  const own = TWIN_GATES[twin.name] ?? base.gate;
+  const gate = twin.group === "extras" && !own.includes("extras") ? `${EXTRAS}; ${own}` : own;
 
   TOOL_DOCS[twin.name] = { ...base, gate, samplePrompt: TWIN_PROMPTS[twin.name] ?? base.samplePrompt };
 }

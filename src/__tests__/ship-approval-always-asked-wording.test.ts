@@ -56,4 +56,11 @@ describe("a token promote and a real submission always ask a human", () => {
     expect(gates.extension_workspace).toContain("a public visibility needs a workspace owner's approval");
     expect(gates.extension_shares).toContain("any other revoke waits for a workspace member's approval");
   });
+
+  it("the submission read's gate names its own approval, the reason read's, and none of the submit's acts", () => {
+    const gate = TOOL_DOCS.extension_submission_read.gate;
+
+    expect(gate).toContain('action: "reason" needs a workspace owner\'s approval every time');
+    expect(gate).not.toMatch(/dryRun|cancel|rollout|sync-listing|configure-store/);
+  });
 });
