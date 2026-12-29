@@ -26,6 +26,20 @@ describe("the mcp lane's scrub", () => {
     });
   });
 
+  it("drops the fragment from every address, a bare path included, with or without a query to scrub", () => {
+    expect(
+      sanitizeMcpProperties({
+        url: "https://www.extension.dev/a/b#token=sh_secret",
+        referrer: "/new?utm_source=mcp#access_token=x",
+        pathname: "/new?workspace=x&ref=a#y",
+      }),
+    ).toEqual({
+      url: "https://www.extension.dev/a/b",
+      referrer: "/new?utm_source=mcp",
+      pathname: "/new?ref=a",
+    });
+  });
+
   it("leaves every non-string scalar exactly as it arrived", () => {
     expect(
       sanitizeMcpProperties({ draft_id: null, count: 3, ok: true }),

@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-const ADDRESS_KEYS = /url|referrer/i;
+const ADDRESS_KEYS = /url|referrer|pathname/i;
 const KEEP_QUERY = /^(utm_|ref$)/;
 const SCRUB_ORIGIN = "https://www.extension.dev";
 const REPOSITORY_REF = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+@/;
@@ -35,6 +35,11 @@ function scrubUrlProperty(value: unknown): unknown {
     if (KEEP_QUERY.test(key)) continue;
 
     parsed.searchParams.delete(key);
+    changed = true;
+  }
+
+  if (parsed.hash) {
+    parsed.hash = "";
     changed = true;
   }
 
