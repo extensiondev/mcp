@@ -132,7 +132,7 @@ export const schema = {
       },
       template: {
         type: "string",
-        description: "A slug extension_templates_read lists, such as 'javascript'; no GitHub repository.",
+        description: "A slug extension_templates_read lists, e.g. 'javascript'; not a GitHub repo.",
       },
       projectPath: {
         type: "string",
@@ -140,7 +140,7 @@ export const schema = {
       },
       repo: {
         type: "string",
-        description: "GitHub '{owner}/{repo}' the platform reads the source from, never writes to; instead of projectPath.",
+        description: "GitHub '{owner}/{repo}' the platform reads from, never writes to; instead of projectPath.",
       },
       rootDirectory: {
         type: "string",
@@ -190,7 +190,7 @@ export const schema = {
       },
       shareLink: {
         type: "boolean",
-        description: "Plus a preview link.",
+        description: "Only when the person asks to share it: also plans a preview link anyone can open.",
       },
       files: {
         type: "array",

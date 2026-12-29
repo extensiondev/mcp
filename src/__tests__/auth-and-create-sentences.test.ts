@@ -22,6 +22,10 @@ describe("the auth and create tools describe what the platform does", () => {
     expect(createSchema.description).toMatch(/exactly as stored/);
   });
 
+  it("create plans an open preview link only when the person asks to share", () => {
+    expect(createSchema.inputSchema.properties.shareLink.description).toBe("Only when the person asks to share it: also plans a preview link anyone can open.");
+  });
+
   it("the lane hint defers to the platform's message and names the hold's console state", () => {
     const open = laneClosedHint({ subject: "project", message: "Headless project creation is not open on this host yet." });
     expect(open).toMatch(/its own message above says why/);

@@ -220,7 +220,7 @@ Run the dev build in a browser with hot reload while it is edited. Answers ready
 
 ## extension_docs_search
 
-Search the Extension.js and extension.dev docs for a WebExtension API, a manifest key, a permission or a browser difference. Answers matching pages with URLs and snippets to cite; extension_templates_read has starter code. An empty answer means the docs hold no match.
+Search the Extension.js and extension.dev docs for a WebExtension API, a manifest key, a permission or a browser difference. Answers matching pages with URLs and snippets to cite. An empty answer means the docs hold no match.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -481,9 +481,9 @@ Create an extension.dev project from a folder (projectPath, uploaded, no push) o
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `project` | string | no |  | New '{workspace}/{project}'. |
-| `template` | string | no |  | A slug extension_templates_read lists, such as 'javascript'; no GitHub repository. |
+| `template` | string | no |  | A slug extension_templates_read lists, e.g. 'javascript'; not a GitHub repo. |
 | `projectPath` | string | no |  | Folder holding manifest.json, uploaded as is (default: the cwd when it holds manifest.json or extension.config.*). node_modules, dist, .git, .extension-dev, .zip, .crx, .xpi, .env*, key files and .gitignore entries stay out; 4 MB zipped at most. On an uploaded project with a login, re-seeds and rebuilds after an approval; extension_builds_act rebuild skips the upload. |
-| `repo` | string | no |  | GitHub '{owner}/{repo}' the platform reads the source from, never writes to; instead of projectPath. |
+| `repo` | string | no |  | GitHub '{owner}/{repo}' the platform reads from, never writes to; instead of projectPath. |
 | `rootDirectory` | string | no |  | Folder inside repo or projectPath to build, e.g. 'packages/extension'. |
 | `workspaceRoot` | string | no |  | With repo: where dependencies install ('.' repo root); default rootDirectory. |
 | `ref` | string | no |  | With repo: branch, tag or full sha; default the default branch. |
@@ -495,7 +495,7 @@ Create an extension.dev project from a folder (projectPath, uploaded, no push) o
 | `outputDirectory` | string | no | `"dist/<browser>"` | Build output; `<browser>` substituted. |
 | `browsers` | array of "chrome" \| "edge" \| "firefox" | no |  | Omit unless the person narrowed it. |
 | `outputDirectories` | object | no |  | Per-browser output overrides. |
-| `shareLink` | boolean | no |  | Plus a preview link. |
+| `shareLink` | boolean | no |  | Only when the person asks to share it: also plans a preview link anyone can open. |
 | `files` | array of object | no |  | Instead of a source: [{path, content, encoding}]. |
 | `projects` | array of object | no |  | Instead of project and its source: 1 to 10 (max 20) { project, repo (and rootDirectory, workspaceRoot, ref) or projectPath } of one workspace, up to 10 per approval, at most 10 per hour, never split silently. |
 | `deviceCode` | string | no |  | Resume token; re-reads the outcome. |

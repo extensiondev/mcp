@@ -921,7 +921,7 @@
       "name": "extension_docs_search",
       "tier": "build",
       "group": "local",
-      "description": "Search the Extension.js and extension.dev docs for a WebExtension API, a manifest key, a permission or a browser difference. Answers matching pages with URLs and snippets to cite; extension_templates_read has starter code. An empty answer means the docs hold no match.",
+      "description": "Search the Extension.js and extension.dev docs for a WebExtension API, a manifest key, a permission or a browser difference. Answers matching pages with URLs and snippets to cite. An empty answer means the docs hold no match.",
       "gate": "none",
       "samplePrompt": "How does Firefox handle the sidebar API? Search the docs before you answer",
       "readOnly": true,
@@ -2088,7 +2088,7 @@
           "name": "template",
           "type": "string",
           "required": false,
-          "description": "A slug extension_templates_read lists, such as 'javascript'; no GitHub repository."
+          "description": "A slug extension_templates_read lists, e.g. 'javascript'; not a GitHub repo."
         },
         {
           "name": "projectPath",
@@ -2100,7 +2100,7 @@
           "name": "repo",
           "type": "string",
           "required": false,
-          "description": "GitHub '{owner}/{repo}' the platform reads the source from, never writes to; instead of projectPath."
+          "description": "GitHub '{owner}/{repo}' the platform reads from, never writes to; instead of projectPath."
         },
         {
           "name": "rootDirectory",
@@ -2173,7 +2173,7 @@
           "name": "shareLink",
           "type": "boolean",
           "required": false,
-          "description": "Plus a preview link."
+          "description": "Only when the person asks to share it: also plans a preview link anyone can open."
         },
         {
           "name": "files",
