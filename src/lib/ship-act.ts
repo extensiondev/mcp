@@ -73,7 +73,7 @@ export const REFUNDED_SAY =
 
 export const REFUNDED_STEP = { kind: "retry", say: REFUNDED_SAY, url: null } as const;
 
-const ALLOWANCE = new Set(["burst_cap", "monthly_cap", "RATE_LIMITED"]);
+const ALLOWANCE = new Set(["burst_cap", "monthly_cap", "CREDIT_EXHAUSTED", "RATE_LIMITED"]);
 const UNSURE = new Set(["counter_unavailable", "entitlement_unavailable", "kill_switch", "unattributed"]);
 const STORES_READ = "extension_release_read (include: [\"stores\"])";
 const DRAFT_LABELS = { chrome: "Chrome", edge: "Edge", safari: "Safari" } as const;

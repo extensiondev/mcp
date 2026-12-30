@@ -1899,7 +1899,7 @@ describe("extension_project_create", () => {
   });
 
   it("says in its description that the first build spends one of the monthly allowance", () => {
-    expect(schema.description).toContain("The first build is one of the workspace's monthly builds");
+    expect(schema.description).toContain("The first build counts against the plan");
   });
 
   async function createAnswers(create: Route | "no-answer") {

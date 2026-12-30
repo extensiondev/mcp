@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  allowanceRefusal,
   PLATFORM_HOLD_CODE,
   PLATFORM_HOLD_RELAYS_THE_PLATFORM_DATE,
   platformHoldMessage,
@@ -158,5 +159,27 @@ describe("the held answer names the launch, not another host", () => {
     expect(message).toMatch(/extension\.dev does those from one project once it opens/);
     expect(message).toMatch(/zip link[^.]*still downloads/);
     expect(message).not.toMatch(/GitHub Release|email|self-host|Load unpacked/i);
+  });
+});
+
+describe("a spent credit month", () => {
+  it("is answered with its reset and the billing page, never the platform's prices", () => {
+    const priced = "This workspace has used its $1 of free usage for this month, so this did not start. It resets on January 1. Pro includes $8 of usage a month.";
+    const billing = "https://console.extension.dev/acme/settings/billing";
+    const refusal = allowanceRefusal({ code: "CREDIT_EXHAUSTED", message: priced, resetsAt: "2027-01-01T00:00:00.000Z", billingUrl: billing, upgradeUrl: "https://www.extension.dev/pricing" });
+
+    expect(refusal).toEqual({
+      message: `This workspace does not have enough credit left for this, so it was refused and nothing ran. The credit resets at 2027-01-01T00:00:00.000Z. Manage the plan at ${billing}.`,
+      limitReached: "monthly credit",
+      resetsAt: "2027-01-01T00:00:00.000Z",
+      billingUrl: billing,
+    });
+
+    expect(allowanceRefusal({ code: "CREDIT_EXHAUSTED", message: priced })?.message).toBe("This workspace does not have enough credit left for this, so it was refused and nothing ran.");
+
+    for (const foreign of ["https://evil.example/acme/settings/billing", "http://console.extension.dev/acme/settings/billing", "https://console.extension.dev.evil.example/x"]) {
+      expect(allowanceRefusal({ code: "CREDIT_EXHAUSTED", billingUrl: foreign }, "https://console.extension.dev/acme/settings/plan")?.billingUrl).toBe("https://console.extension.dev/acme/settings/plan");
+      expect(allowanceRefusal({ code: "monthly_cap", billingUrl: foreign })?.billingUrl).toBe("");
+    }
   });
 });

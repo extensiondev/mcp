@@ -127,7 +127,7 @@ Build an extension into dist/{browser}/ on this machine, one browser a call. ext
 
 ## extension_builds_act
 
-Rebuild, recheck or configure builds on extension.dev, or set up channels; extension_builds_read reads, extension_build and extension_analyze work locally. A public channel waits on extension_approvals_request. A rebuild spends allowance; a push, only on the build branch when it changes the root directory.
+Rebuild, recheck or configure builds on extension.dev, or set up channels; extension_builds_read reads, extension_build and extension_analyze work locally. A public channel waits on extension_approvals_request. A rebuild uses the plan; a push, only on the build branch when it changes the root directory.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
@@ -476,7 +476,7 @@ Preview a build in the web emulator; share:true uploads it for previewUrl, a lin
 
 ## extension_project_create
 
-Create an extension.dev project from a folder (projectPath, uploaded, no push) or GitHub repo, BEFORE extension_auth_login. It answers a URL a signed-in workspace member approves; deviceCode and waitSeconds resume, storing the login. The first build is one of the workspace's monthly builds, command exactly as stored. extension_create, extension_templates_read and extension_feature_plan are local.
+Create an extension.dev project from a folder (projectPath, uploaded, no push) or GitHub repo, BEFORE extension_auth_login. It answers a URL a signed-in workspace member approves; deviceCode and waitSeconds resume, storing the login. The first build counts against the plan, command exactly as stored. extension_create, extension_templates_read and extension_feature_plan are local.
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |

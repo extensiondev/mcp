@@ -79,7 +79,7 @@ export function badRequest(action: string, name: string, message: string, extra:
   });
 }
 
-const RATE_LIMITED = new Set(["burst_cap", "monthly_cap", "RATE_LIMITED"]);
+const RATE_LIMITED = new Set(["burst_cap", "monthly_cap", "CREDIT_EXHAUSTED", "RATE_LIMITED"]);
 const UNAVAILABLE = new Set(["counter_unavailable", "entitlement_unavailable", "kill_switch", "unattributed"]);
 
 function refusalHint(code: string, retryAfterSeconds?: number, body?: unknown, billing = ""): string | undefined {

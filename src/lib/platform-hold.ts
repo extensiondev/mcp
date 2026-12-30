@@ -8,6 +8,7 @@
 
 import { wwwImportPath } from "@extension.dev/urls/paths";
 
+import { consoleOriginUrl } from "./console-urls";
 import { envelope } from "./envelope";
 import { effectiveApiBase, mcpOrigins } from "./origins";
 import { dropTrailing } from "./linear-text";
@@ -66,7 +67,9 @@ function messageOf(body: unknown): string {
 
 export const ALLOWANCE_REFUSAL_CODE = "monthly_cap";
 
-const SPENT_MONTH_CODES = new Set([ALLOWANCE_REFUSAL_CODE, "BUILD_QUOTA_EXHAUSTED"]);
+export const CREDIT_REFUSAL_CODE = "CREDIT_EXHAUSTED";
+
+const SPENT_MONTH_CODES = new Set([ALLOWANCE_REFUSAL_CODE, "BUILD_QUOTA_EXHAUSTED", CREDIT_REFUSAL_CODE]);
 
 const PLAN_BOUNDARY_CODES: Record<string, string> = {
   MACOS_RUNNER_NOT_INCLUDED: "Safari builds and App Store submissions are not included on this workspace's plan",
@@ -120,7 +123,12 @@ function plainText(value: unknown): string {
  * `monthly_cap`; every lane behind the platform's guard (submit, release,
  * rollback, publish, rollout, cancel, the release PR) sends
  * `BUILD_QUOTA_EXHAUSTED` with the same neutral fields. Reading one name
- * alone relayed the priced sentence for all the others.
+ * alone relayed the priced sentence for all the others. Under the credit
+ * plan the same refusal arrives as `CREDIT_EXHAUSTED` (HTTP 402), whose
+ * message names prices, so it is composed here: not enough credit left, the
+ * reset only when the platform sent one. A billing page from an answer is
+ * said only when it is an https address on the console's own origin;
+ * otherwise the one the kernel built from the workspace stands.
  */
 export function allowanceRefusal(body: unknown, billingUrl = ""): AllowanceRefusal | null {
   const record = asRecord(body);
@@ -129,12 +137,15 @@ export function allowanceRefusal(body: unknown, billingUrl = ""): AllowanceRefus
 
   if (!record || (!SPENT_MONTH_CODES.has(code) && !boundary)) return null;
 
-  const limitReached = plainText(record.limitReached) || boundary || "monthly build limit";
+  const limitReached = plainText(record.limitReached) || boundary || (code === CREDIT_REFUSAL_CODE ? "monthly credit" : "monthly build limit");
   const resetsAt = boundary ? "" : instantOf(record.resetsAt);
-  const billing = httpUrl(record.billingUrl) || httpUrl(billingUrl);
+  const sent = consoleOriginUrl(record.billingUrl);
+  const billing = (PRICE_OR_PITCH.test(sent) ? "" : sent) || httpUrl(billingUrl);
   const composed = boundary
     ? `${limitReached.charAt(0).toUpperCase()}${limitReached.slice(1)}, so this was refused and nothing ran.`
-    : `This workspace reached its ${limitReached}, so this was refused and nothing ran. ${resetsAt ? `The limit resets at ${resetsAt}.` : "The limit resets at the start of next month (UTC)."}`;
+    : code === CREDIT_REFUSAL_CODE
+      ? `This workspace does not have enough credit left for this, so it was refused and nothing ran.${resetsAt ? ` The credit resets at ${resetsAt}.` : ""}`
+      : `This workspace reached its ${limitReached}, so this was refused and nothing ran. ${resetsAt ? `The limit resets at ${resetsAt}.` : "The limit resets at the start of next month (UTC)."}`;
   const said = plainText(record.neutralMessage) || composed;
   const message = billing && !said.includes(billing) ? `${said} Manage the plan at ${billing}.` : said;
 

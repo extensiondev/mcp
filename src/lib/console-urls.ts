@@ -47,3 +47,16 @@ export const ADD_PROJECT_SENTENCE = "This connection does not cover that project
 export function addProjectLink(apiHint?: string): string {
   return `${consoleBase(apiHint)}${ADD_PROJECT_PATH}`;
 }
+
+export function consoleOriginUrl(value: unknown): string {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) return "";
+
+  try {
+    const url = new URL(text);
+
+    return url.protocol === "https:" && url.origin === new URL(mcpOrigins().console).origin ? url.href : "";
+  } catch {
+    return "";
+  }
+}
