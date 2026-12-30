@@ -47,7 +47,7 @@ export const schema = {
       project: PROJECT_TOKEN_INPUT,
       ttlHours: {
         type: "number",
-        description: "Private link lifetime, hours (default 168).",
+        description: "Link hours, 168 if omitted; never above an approved link.",
       },
       buildSha: {
         type: "string",

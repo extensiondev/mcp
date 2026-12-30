@@ -87,6 +87,14 @@ describe("the tools tell an agent which link to send testers", () => {
   });
 });
 
+describe("a private link's hours", () => {
+  it("never ask for a link longer than one the person approved", () => {
+    const ttl = (publishSchema.inputSchema.properties as Record<string, { description?: string }>).ttlHours;
+
+    expect(ttl?.description).toBe("Link hours, 168 if omitted; never above an approved link.");
+  });
+});
+
 describe("extension_release_read carries each channel's audience when the platform records it", () => {
 
   it("says where a build link's validity is read today", () => {

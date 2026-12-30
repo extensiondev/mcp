@@ -518,7 +518,7 @@ Publish and share a build through extension.dev: answers the tester link, a page
 | `dryRun` | boolean | no |  | true sends nothing and answers what the call would send. |
 | `approvalId` | string | no |  | Approved approval id. |
 | `project` | string | no |  | '{workspace}/{project}' login, if several. |
-| `ttlHours` | number | no |  | Private link lifetime, hours (default 168). |
+| `ttlHours` | number | no |  | Link hours, 168 if omitted; never above an approved link. |
 | `buildSha` | string | no |  | Build sha, 7 to 40 hex (an unreadable index echoes the sha back); not with channel. |
 | `channel` | string | no |  | Link a channel's newest build instead. |
 | `force` | boolean | no |  | Publish despite failed checks. |

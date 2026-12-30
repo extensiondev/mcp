@@ -2286,7 +2286,7 @@
           "name": "ttlHours",
           "type": "number",
           "required": false,
-          "description": "Private link lifetime, hours (default 168)."
+          "description": "Link hours, 168 if omitted; never above an approved link."
         },
         {
           "name": "buildSha",
