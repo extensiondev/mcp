@@ -9,6 +9,7 @@ import * as sharesTool from "../tools/shares";
 import { forwardable } from "../lib/hosted-forwarder";
 import { parseArtifactRef } from "../lib/artifacts-api";
 import { uploadPreview } from "../lib/preview-upload";
+import { shareExpirySentence } from "../lib/share-expiry";
 import { recordSharedPreview, sharedPreviewsPath } from "../lib/share-record";
 import { writeShareSignIn } from "../lib/share-sign-in";
 
@@ -135,15 +136,30 @@ describe("extension_shares", () => {
 
       return JSON.parse(String(init?.body)).expiresInDays > 25
         ? new Response(JSON.stringify({ code: "SHARE_EXPIRY_PAST_MAX", message: "At most 25 days.", maxExpiresInDays: 25 }), { status: 409 })
-        : new Response(JSON.stringify({ artifactId: MINE, kind: "dist", live: true, expiresAt: "2026-12-24T09:00:00.000Z", maxExpiresInDays: 25 }), { status: 200 });
+        : new Response(JSON.stringify({ artifactId: MINE, kind: "dist", live: true, expiresAt: "2099-12-24T09:00:00.000Z", maxExpiresInDays: 25 }), { status: 200 });
     }) as unknown as typeof fetch;
 
     const extended = JSON.parse(await handler({ action: "extend", artifactId: MINE, expiresInDays: 14 }));
     const refused = JSON.parse(await handler({ action: "extend", artifactId: MINE, expiresInDays: 30 }));
     const malformed = JSON.parse(await handler({ action: "extend", artifactId: MINE, expiresInDays: 1.5 }));
 
-    expect(extended).toMatchObject({ ok: true, status: "extended", value: { expiresAt: "2026-12-24T09:00:00.000Z", maxExpiresInDays: 25 } });
-    expect(extended.hint).toContain("It expires on 2026-12-24 (UTC)");
+    expect(extended).toMatchObject({ ok: true, status: "extended", value: { expiresAt: "2099-12-24T09:00:00.000Z", maxExpiresInDays: 25 } });
+    expect(extended.hint).toMatch(/It expires in \d+ days;/);
+    expect(extended.hint).not.toContain("UTC");
+
+    for (const [at, room, said] of [
+      ["2026-12-31T09:00:00.000Z", undefined, "It expires in 24 hours."],
+      ["2026-12-30T09:30:00.000Z", undefined, "It expires in under an hour."],
+      ["2027-01-01T20:00:00.000Z", undefined, "It expires in 3 days."],
+      ["2026-12-31T08:24:00.000Z", undefined, "It expires in 24 hours."],
+      ["2027-01-06T09:00:00.000Z", 0, "It expires in 7 days and cannot be extended further on this plan."],
+      ["2027-01-01T09:00:00.000Z", 1, "It expires in 2 days; extension_shares_manage {action: \"extend\", expiresInDays} can move that to at most 1 day from now."],
+      ["2026-12-29T09:00:00.000Z", 25, "It has already expired."],
+      ["not a date", 25, ""],
+    ] as const) {
+      expect(shareExpirySentence(at, room, Date.parse("2026-12-30T09:00:00.000Z"))).toBe(said);
+    }
+
     expect(extended.hint).toContain("at most 25 days from now");
     expect(refused).toMatchObject({ ok: false, status: "extend-failed", value: { maxExpiresInDays: 25 } });
     expect(malformed.status).toBe("bad-request");
@@ -160,7 +176,7 @@ describe("extension_shares", () => {
     const fetchImpl = (async (_url: string, init?: RequestInit) => {
       body = JSON.parse(String(init?.body));
 
-      return new Response(JSON.stringify({ artifactId: FULL_ID, previewUrl: `https://preview.extension.dev/?preview=${FULL_ID}`, expiresAt: "2026-12-24T09:00:00.000Z", maxExpiresInDays: 30 }), { status: 201 });
+      return new Response(JSON.stringify({ artifactId: FULL_ID, previewUrl: `https://preview.extension.dev/?preview=${FULL_ID}`, expiresAt: "2099-12-24T09:00:00.000Z", maxExpiresInDays: 30 }), { status: 201 });
     }) as unknown as typeof fetch;
 
     try {

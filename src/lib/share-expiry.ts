@@ -18,22 +18,38 @@ import type { ArtifactsOutcome, ListedArtifact } from "./artifacts-api";
 
 export type ExtendedShare = ListedArtifact & { maxExpiresInDays?: number };
 
-/* @invariant A SHARE'S EXPIRY IS SAID AS THE PLATFORM WROTE IT (Cezar's
- * ruling of 2026-12-10, "yes, 7 days default with option to extend"). A new
+/* @invariant A SHARE'S EXPIRY IS SAID AS THE TIME LEFT, NEVER AS A CLOCK
+ * (Cezar's ruling of 2026-12-10, "yes, 7 days default with option to
+ * extend"; the hosted "See it" link says its hours since 2026-12-30). A new
  * share lives 7 days unless its creator asks otherwise, and a live one may
  * be moved up to maxExpiresInDays from now, which the platform measures from
- * the share's creation under the plan's window. The sentence names the date
- * and that room only from the answer's own fields, and says nothing about
- * extending when the answer carries no room.
+ * the share's creation under the plan's window. The sentence counts the time
+ * left from the answer's own expiresAt, rounded up so it never says a link
+ * closes sooner than it does, in hours under two days and in days from there, names that room only from the answer's own fields, and says
+ * nothing about extending when the answer carries no room.
  */
-export function shareExpirySentence(expiresAt: unknown, maxExpiresInDays: unknown): string {
-  const day = typeof expiresAt === "string" ? expiresAt.slice(0, 10) : "";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return "";
+function timeLeft(expiresAt: unknown, now: number): string {
+  const at = typeof expiresAt === "string" ? Date.parse(expiresAt) : Number.NaN;
+  if (!Number.isFinite(at)) return "";
 
-  if (typeof maxExpiresInDays !== "number") return `It expires on ${day} (UTC).`;
-  if (maxExpiresInDays < 1) return `It expires on ${day} (UTC) and cannot be extended further on this plan.`;
+  if (at <= now) return "already";
+  if (at - now < 3_600_000) return "in under an hour";
 
-  return `It expires on ${day} (UTC); extension_shares_manage {action: "extend", expiresInDays} can move that to at most ${maxExpiresInDays} ${maxExpiresInDays === 1 ? "day" : "days"} from now.`;
+  const hours = Math.ceil((at - now) / 3_600_000);
+  if (hours < 48) return `in ${hours} ${hours === 1 ? "hour" : "hours"}`;
+
+  return `in ${Math.ceil((at - now) / 86_400_000)} days`;
+}
+
+export function shareExpirySentence(expiresAt: unknown, maxExpiresInDays: unknown, now: number = Date.now()): string {
+  const left = timeLeft(expiresAt, now);
+  if (!left) return "";
+  if (left === "already") return "It has already expired.";
+
+  if (typeof maxExpiresInDays !== "number") return `It expires ${left}.`;
+  if (maxExpiresInDays < 1) return `It expires ${left} and cannot be extended further on this plan.`;
+
+  return `It expires ${left}; extension_shares_manage {action: "extend", expiresInDays} can move that to at most ${maxExpiresInDays} ${maxExpiresInDays === 1 ? "day" : "days"} from now.`;
 }
 
 export async function extendArtifact(options: {

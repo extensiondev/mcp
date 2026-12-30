@@ -1452,7 +1452,8 @@ describe("extension_preview_web", () => {
         expect(out.value.previewUrl).toBe(out.value.share.previewUrl);
         expect(out.value.expiresAt).toBe("2026-08-23T00:00:00.000Z");
         expect(out.hint.startsWith(`${out.value.previewUrl}: anyone with this link opens the build`)).toBe(true);
-        expect(out.hint).toContain("It expires on 2026-08-23 (UTC).");
+        expect(out.hint).toMatch(/It (expires in \d+ (hours|days)|has already expired)\./);
+        expect(out.hint).not.toContain("(UTC)");
         expect(out.value.share.liveShares).toEqual({ used: 3, limit: 50 });
         expect(out.hint).toContain("It holds one of the owner's live shares; extension_shares_manage revokes it early to free it");
         expect(JSON.stringify(out)).not.toMatch(/metered|build allowance/);
