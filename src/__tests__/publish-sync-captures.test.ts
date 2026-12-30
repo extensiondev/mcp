@@ -247,6 +247,22 @@ describe("extension_publish sync-captures sends captures/<browser>/ once, after 
     expect(out.hint).toContain("captures/chrome/ already matches the Chrome captures on record");
   });
 
+  it.each([
+    ["a readable expiresAt", { expiresAt: "2026-12-30T01:00:00.000Z" }, "2026-12-30T01:00:00.000Z"],
+    ["no expiresAt", {}, undefined],
+    ["a junk expiresAt", { expiresAt: 1767056400 }, undefined],
+  ])("answers a platform APPROVAL_PENDING refusal with %s as approval-pending carrying only a readable expiry", async (_label, extra, expiresAt) => {
+    if (process.platform === "win32") return;
+
+    platform.routes[`PUT ${CAPTURES("chrome")}`] = () => ({ status: 403, body: { code: "APPROVAL_PENDING", message: "This approval has not been granted yet.", ...extra } });
+
+    const out = await sync({ projectPath: root, approvalId: "apr_c" });
+
+    expect(out).toMatchObject({ ok: true, status: "approval-pending", value: { approvalId: "apr_c", platformCode: "APPROVAL_PENDING" } });
+    if (expiresAt) expect(out.value.expiresAt).toBe(expiresAt);
+    else expect(out.value).not.toHaveProperty("expiresAt");
+  });
+
   it("relays a per-row platform refusal with its row and code", async () => {
     if (process.platform === "win32") return;
 

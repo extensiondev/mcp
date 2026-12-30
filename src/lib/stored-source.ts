@@ -105,7 +105,7 @@ export function sourceChanged(command: string, value: Row, approvalId: string): 
 
 export function readFailure(api: ProjectApi, command: string, read: ProjectApiRefusal, value: Row, base: string | undefined, approvalId = ""): string {
   if (approvalId && approvalOutcomeKind(read.code)) {
-    return approvalRoundTrip({ command, platformCode: read.code, message: read.message, approvalId, undone: "Nothing was written.", api: base, value, stateRead: `${SOURCE_READ_COMMAND} {project: "${projectOf(api)}"}` }) as string;
+    return approvalRoundTrip({ command, platformCode: read.code, message: read.message, approvalId, undone: "Nothing was written.", api: base, value, stateRead: `${SOURCE_READ_COMMAND} {project: "${projectOf(api)}"}`, expiresAt: isRow(read.body) && typeof read.body.expiresAt === "string" ? read.body.expiresAt : undefined }) as string;
   }
 
   if (read.status === 409 && read.code === "SOURCE_CHANGED") return sourceChanged(command, { ...value, treeSha: isRow(read.body) ? (read.body.treeSha ?? null) : null }, approvalId);

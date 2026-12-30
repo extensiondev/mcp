@@ -145,6 +145,7 @@ export interface ApprovalRoundTrip {
   stateRead?: string;
   next?: Partial<Record<ApprovalOutcomeKind, string>>;
   retryAfterSeconds?: number;
+  expiresAt?: string;
 }
 
 export function approvalRoundTrip(trip: ApprovalRoundTrip): string | undefined {
@@ -162,6 +163,7 @@ export function approvalRoundTrip(trip: ApprovalRoundTrip): string | undefined {
       api: trip.api,
       value: { ...value, platformCode: trip.platformCode },
       retryAfterSeconds: trip.retryAfterSeconds,
+      expiresAt: trip.expiresAt,
     });
   }
 

@@ -11,11 +11,14 @@ import { describe, expect, it } from "vitest";
 import { evaluateApproval, type ApprovalGateInput } from "../lib/approval-gate";
 import { pendingApproval } from "../lib/approval-outcome";
 import { envelope } from "../lib/envelope";
+import { readFailure } from "../lib/stored-source";
 import { withApproveStep } from "../lib/store-connection";
 import { answeredAs } from "../lib/submit-action-safety";
 import { installPlatformKernelHooks } from "../lib/platform-kernel-hooks";
 import { createToolDispatcher } from "../lib/tool-dispatch";
 import { API, PROJECT_ROUTE, useProjectRoutes } from "./fixtures/project-routes";
+
+import type { ProjectApi } from "../lib/project-api";
 
 installPlatformKernelHooks();
 
@@ -161,6 +164,20 @@ describe("478: the approve step names the call that spends the approval, with it
     expect(JSON.parse(pendingApproval({ ...base, expiresAt: " Wed, 30 Dec 2026 09:00:00 GMT " })).value.expiresAt).toBe("2026-12-30T09:00:00.000Z");
     expect(left.value).not.toHaveProperty("expiresAt");
     expect(readable.hint).toBe(left.hint);
+  });
+
+  it.each([
+    ["a readable expiresAt", { expiresAt: "2026-12-30T01:00:00.000Z" }, "2026-12-30T01:00:00.000Z"],
+    ["no expiresAt", {}, undefined],
+    ["a junk expiresAt", { expiresAt: "soon" }, undefined],
+  ])("carries a source write's platform APPROVAL_PENDING refusal with %s into value.expiresAt only when readable", (_label, extra, expiresAt) => {
+    const api = { ref: { workspace: "acme", project: "widget" } } as ProjectApi;
+    const body = { code: "APPROVAL_PENDING", message: "This approval has not been granted yet.", ...extra };
+    const out = JSON.parse(readFailure(api, "extension_source_write", { ok: false, status: 403, code: body.code, message: body.message, held: false, body }, { project: "acme/widget" }, API, APPROVAL_ID));
+
+    expect(out).toMatchObject({ ok: true, status: "approval-pending", value: { approvalId: APPROVAL_ID, platformCode: "APPROVAL_PENDING" } });
+    if (expiresAt) expect(out.value.expiresAt).toBe(expiresAt);
+    else expect(out.value).not.toHaveProperty("expiresAt");
   });
 
   it("1359: says the approval's deadline in the machine's local time with its offset and keeps the ISO value for code", () => {

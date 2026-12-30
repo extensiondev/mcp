@@ -451,6 +451,7 @@ export async function runShipAct(act: ShipAct, api: ProjectApi, renewing?: Expir
     value,
     stateRead: act.stateRead,
     retryAfterSeconds: sent.retryAfterSeconds,
+    expiresAt: isRow(sent.body) && typeof sent.body.expiresAt === "string" ? sent.body.expiresAt : undefined,
   });
 
   if (answered) return { ok: false, out: answered };
