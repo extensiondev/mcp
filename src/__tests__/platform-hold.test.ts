@@ -176,6 +176,7 @@ describe("a spent credit month", () => {
     });
 
     expect(allowanceRefusal({ code: "CREDIT_EXHAUSTED", message: priced })?.message).toBe("This workspace does not have enough credit left for this, so it was refused and nothing ran.");
+    expect(allowanceRefusal({ code: "CREDIT_EXHAUSTED", message: priced, neutralMessage: "Out of credit. Pro includes $8 of usage a month." })?.message).toBe("This workspace does not have enough credit left for this, so it was refused and nothing ran.");
 
     for (const foreign of ["https://evil.example/acme/settings/billing", "http://console.extension.dev/acme/settings/billing", "https://console.extension.dev.evil.example/x"]) {
       expect(allowanceRefusal({ code: "CREDIT_EXHAUSTED", billingUrl: foreign }, "https://console.extension.dev/acme/settings/plan")?.billingUrl).toBe("https://console.extension.dev/acme/settings/plan");
