@@ -285,6 +285,19 @@ type CreateSource =
 
 const TEMPLATE_SLUG = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
+const UNMADE_LINK_HOURS = 24;
+const CREATE_LINK_CHANNELS = new Set(["preview", "stable"]);
+
+function createLinkChannel(channel: unknown): string {
+  return typeof channel === "string" && CREATE_LINK_CHANNELS.has(channel) ? channel : "preview";
+}
+
+function unmadeLinkHours(stated: unknown): number {
+  const hours = Math.floor(Math.min(Number(stated) > 0 ? Number(stated) : UNMADE_LINK_HOURS, UNMADE_LINK_HOURS));
+
+  return Number.isInteger(hours) && hours >= 1 ? hours : UNMADE_LINK_HOURS;
+}
+
 const SHARE_NEEDS_ITS_OWN_APPROVAL =
   "No preview link rode this approval: one approval covers a link only for a project whose files are the extension itself, with no build code or package files, and this one is not. Once the first build succeeds, ask for the link with its own approval: extension_publish with channel 'preview' (the Testers channel) answers the approval page to open.";
 
@@ -301,15 +314,20 @@ function sharedOnCreate(data: Record<string, unknown>, ref: string, unplanned = 
   if (!share) return { value: {}, step: null, sentence: "" };
 
   if (share.made !== true || typeof share.approvalId !== "string") {
-    return { value: { share }, step: null, sentence: ` The preview link the approval named was not made: ${String(share.message || share.code || "the platform recorded no approval for it")}` };
+    const hours = unmadeLinkHours(share.ttlHours);
+    const channel = createLinkChannel(share.channel);
+    const ask = `extension_publish (project: '${ref}', channel: '${channel}', ttlHours: ${hours})`;
+    const why = String(share.message || share.code || "the platform recorded no approval for it").trim();
+
+    return { value: { share }, step: null, sentence: ` The preview link the approval named was not made: ${why}${/[.!?]$/.test(why) ? "" : "."} If the person still wants it, once the first build succeeds ask for it with its own approval and the same ${hours} hours: ${ask}.` };
   }
 
-  const step = `extension_publish (project: '${ref}', channel: '${String(share.channel)}', ttlHours: ${Number(share.ttlHours)}, approvalId: '${share.approvalId}') once the first build succeeds`;
+  const step = `extension_publish (project: '${ref}', channel: '${createLinkChannel(share.channel)}', ttlHours: ${Number(share.ttlHours)}, approvalId: '${share.approvalId}') once the first build succeeds`;
 
   return {
     value: { share },
     step,
-    sentence: ` The same approval covered this: ${typeof share.sentence === "string" ? share.sentence : `A preview link to ${channelPhrase(String(share.channel))} of this project, open until no later than ${String(share.openUntil)}.`} To make it: ${step}.`,
+    sentence: ` The same approval covered this: ${typeof share.sentence === "string" ? share.sentence : `A preview link to ${channelPhrase(createLinkChannel(share.channel))} of this project, open until no later than ${String(share.openUntil)}.`} To make it: ${step}.`,
   };
 }
 

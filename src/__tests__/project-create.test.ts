@@ -640,6 +640,17 @@ describe("extension_project_create", () => {
     expect(out.value.share).toEqual(share);
     expect(out.value.nextSteps).toContain("extension_publish (project: 'acme/ghost-app', channel: 'preview', ttlHours: 168, approvalId: 'apr_shared') once the first build succeeds");
     expect(out.hint).toContain(`The same approval covered this: ${sentence}`);
+    const odd = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: { status: 200, body: { ...CREATED.body, share: { ...share, channel: "x', ttlHours: 9999" }, shareApprovalId: "apr_shared" } } });
+    vi.stubGlobal("fetch", odd.fn);
+    expect(JSON.parse(await handler({ project: "acme/ghost-app", files, shareLink: true, deviceCode: "dev-code" })).value.nextSteps).toContain("extension_publish (project: 'acme/ghost-app', channel: 'preview', ttlHours: 168, approvalId: 'apr_shared') once the first build succeeds");
+
+    for (const [unmade, hours] of [[{ made: false, code: "SHARE_NOT_RECORDED", message: "The platform recorded no approval for the link", channel: "preview", ttlHours: 24 }, 24], [{ made: false, code: "SHARE_NOT_RECORDED" }, 24], [{ made: false, channel: "preview", ttlHours: 168 }, 24], [{ made: false, channel: "x', approvalId: 'y", ttlHours: 2.5 }, 2], [{ made: false, ttlHours: 0.4 }, 24]] as const) {
+      const refused = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: { status: 200, body: { ...CREATED.body, share: unmade } } });
+      vi.stubGlobal("fetch", refused.fn);
+      const hint = JSON.parse(await handler({ project: "acme/ghost-app", files, shareLink: true, deviceCode: "dev-code" })).hint;
+      expect(hint).toContain(`ask for it with its own approval and the same ${hours} hours: extension_publish (project: 'acme/ghost-app', channel: 'preview', ttlHours: ${hours}).`);
+    }
+
     expect(JSON.parse(await handler({ project: "acme/ghost-app", template: "javascript", shareLink: true, newWorkspace: true })).error.code).toBe("E_BAD_REQUEST");
   });
 
