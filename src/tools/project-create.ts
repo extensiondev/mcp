@@ -327,7 +327,7 @@ function sharedOnCreate(data: Record<string, unknown>, ref: string, unplanned = 
   return {
     value: { share },
     step,
-    sentence: ` The same approval covered this: ${typeof share.sentence === "string" ? share.sentence : `A preview link to ${channelPhrase(createLinkChannel(share.channel))} of this project, open until no later than ${String(share.openUntil)}.`} To make it: ${step}.`,
+    sentence: ` The same approval covered this: ${typeof share.sentence === "string" ? share.sentence : `A preview link to ${channelPhrase(createLinkChannel(share.channel))} of this project, open for ${Math.max(1, Math.floor(Number(share.ttlHours)) || UNMADE_LINK_HOURS)} hours.`} To make it: ${step}.`,
   };
 }
 

@@ -640,6 +640,12 @@ describe("extension_project_create", () => {
     expect(out.value.share).toEqual(share);
     expect(out.value.nextSteps).toContain("extension_publish (project: 'acme/ghost-app', channel: 'preview', ttlHours: 168, approvalId: 'apr_shared') once the first build succeeds");
     expect(out.hint).toContain(`The same approval covered this: ${sentence}`);
+    const bare = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: { status: 200, body: { ...CREATED.body, share: { made: true, approvalId: "apr_shared", channel: "preview", ttlHours: 24, openUntil: "2026-12-31T15:28:00.000Z" }, shareApprovalId: "apr_shared" } } });
+    vi.stubGlobal("fetch", bare.fn);
+    const bareHint = JSON.parse(await handler({ project: "acme/ghost-app", files, shareLink: true, deviceCode: "dev-code" })).hint;
+    expect(bareHint).toContain("A preview link to the Testers channel (preview) of this project, open for 24 hours.");
+    expect(bareHint).not.toContain("2026-12-31");
+
     const odd = createFetch({ token: [{ status: 200, body: grantBody }], source: UPLOADED, create: { status: 200, body: { ...CREATED.body, share: { ...share, channel: "x', ttlHours: 9999" }, shareApprovalId: "apr_shared" } } });
     vi.stubGlobal("fetch", odd.fn);
     expect(JSON.parse(await handler({ project: "acme/ghost-app", files, shareLink: true, deviceCode: "dev-code" })).value.nextSteps).toContain("extension_publish (project: 'acme/ghost-app', channel: 'preview', ttlHours: 168, approvalId: 'apr_shared') once the first build succeeds");
