@@ -254,7 +254,8 @@ describe("buildRecipe", () => {
     const goose = new URL(hosted("goose").deeplink!);
     expect([goose.protocol, goose.host, ...goose.searchParams.entries()]).toEqual(["goose:", "extension", ["url", HOSTED_URL], ["type", "streamable_http"], ["id", "extension-dev"], ["name", "extension.dev"], ["description", "Build, run, debug, test and ship browser extensions on extension.dev"]]);
     expect(hosted("chatgpt").steps!.join(" ")).toContain(`Server URL ${HOSTED_URL}`);
-    expect(hosted("chatgpt").steps!.join(" ")).toContain(`Connect to a custom MCP, choose Streamable HTTP and enter ${HOSTED_URL}`);
+    expect(hosted("chatgpt").steps!.join(" ")).not.toContain("desktop app");
+    expect(hosted("chatgpt").note).toContain(`Or, in place of these steps, in the ChatGPT desktop app open Settings > Integrations > Plugins, then the MCPs tab, select Add, then Connect to a custom MCP, choose Streamable HTTP and enter ${HOSTED_URL}.`);
     expect(hosted("chatgpt")).toEqual({ listing: "Custom server, not in OpenAI's directory yet.", steps: hosted("chatgpt").steps, note: expect.stringContaining("shares its MCP list with Codex") });
     expect(hosted("android-studio").config!.path).toBe("<Android Studio configuration directory>/mcp.json");
     expect(hosted("android-studio").steps!.join(" ")).toMatch(/Settings, Tools, AI and MCP Servers.+Add via JSON.+~\/Library\/Application Support\/Google\/AndroidStudio<version>/);

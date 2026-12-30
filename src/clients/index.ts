@@ -348,9 +348,8 @@ function hostedRecipes(): Record<ClientId, HostedRecipe> {
         "Choose OAuth for authentication.",
         "Review the risk warning and select I understand and want to continue.",
         "Select Create as a plugin, then install the plugin and sign in to extension.dev.",
-        `In the ChatGPT desktop app, open Settings > Integrations > Plugins, then the MCPs tab, select Add, then Connect to a custom MCP, choose Streamable HTTP and enter ${HOSTED_URL}.`,
       ],
-      note: "The ChatGPT desktop app shares its MCP list with Codex, so if Codex already runs the local extension.dev server, keep that one or this one, not both. ChatGPT keeps the tool descriptions it read when the plugin was added. After extension.dev updates its tools, open Settings, then Plugins under Integrations, choose the plugin, press Refresh tools under Manage app, and start a new chat.",
+      note: `Or, in place of these steps, in the ChatGPT desktop app open Settings > Integrations > Plugins, then the MCPs tab, select Add, then Connect to a custom MCP, choose Streamable HTTP and enter ${HOSTED_URL}. The ChatGPT desktop app shares its MCP list with Codex, so if Codex already runs the local extension.dev server, keep that one or this one, not both. ChatGPT keeps the tool descriptions it read when the plugin was added. After extension.dev updates its tools, open Settings, then Plugins under Integrations, choose the plugin, press Refresh tools under Manage app, and start a new chat.`,
     },
     devin: {
       command: `devin mcp add ${SERVER_NAME} ${HOSTED_URL}`,
