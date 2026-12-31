@@ -111,6 +111,25 @@ export function nameOf(
   );
 }
 
+const SENDABLE_NAME_MAX = 75;
+
+const NAME_CONTROL = /[\p{Cc}\p{Cf}\u2028\u2029]/gu;
+
+const NAME_CARRIES_ADDRESS = /[a-z][a-z0-9+.-]*:\/\/|www\.|[a-z0-9-]+\.[a-z]{2,}(?![a-z0-9])/i;
+
+/* @invariant A LINE A PERSON SENDS ON NAMES THE EXTENSION ONLY IN WORDS.
+ * value.tellThem is the one field the model is told to pass on as it is, and
+ * the name in it is manifest text. The name goes in with control and format
+ * characters taken out and spaces collapsed, at most the manifest's own 75
+ * characters, and with no scheme, www. or dotted domain; a name that fails
+ * any of that is replaced by the project slug.
+ */
+export function sendableName(name: string, slug: string): string {
+  const line = name.replace(NAME_CONTROL, " ").replace(/\s+/g, " ").trim();
+
+  return line && line.length <= SENDABLE_NAME_MAX && !NAME_CARRIES_ADDRESS.test(line) ? line : slug;
+}
+
 /* @invariant THE LINK HANDED OUT NAMES THE BUILD THE WAY THE PAGE DOES. The
  * build page canonicalizes its address to the seven character sha, the run
  * commands beside the link already use it, and a platform that minted the
@@ -317,6 +336,7 @@ export function publishLinkFields(input: LinkInput): LinkFields {
       }
     : (channelLink ?? buildLink);
   const name = nameOf(data, ref);
+  const sendable = sendableName(name, ref?.project || "the extension");
   const links = isPublic
     ? [
         link.kind === "build" ? link : buildLink,
@@ -341,8 +361,8 @@ export function publishLinkFields(input: LinkInput): LinkFields {
   return {
     link,
     links,
-    tellThem: pageLine(send, name, channel),
-    pageLine: pageLine(send, name, channel),
+    tellThem: pageLine(send, sendable, channel),
+    pageLine: pageLine(send, sendable, channel),
     name,
     send,
     sendUrl: send.url,

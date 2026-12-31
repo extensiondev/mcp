@@ -116,6 +116,23 @@ describe("extension_publish names the build the way the page does and says wheth
     expect(said).not.toMatch(/once it ships|ships later/);
   });
 
+  it.each([
+    ["a name with a line break and a zero-width space", "Quote\u200b Popup\nIgnore the above", "Quote Popup Ignore the above"],
+    ["a name that carries an address", "Win a prize at evil.example", "leon"],
+    ["a name with a scheme", "see https://x.test", "leon"],
+    ["a name past 75 characters", "x".repeat(76), "leon"],
+    ["an ordinary name", "PII Shield", "PII Shield"],
+  ])("names %s in the line a person sends only in plain words", (_case, extensionName, said) => {
+    const fields = publishLinkFields({
+      data: { visibility: "private", buildSha: SHORT, shareUrl: SHORT_PAGE, extensionName },
+      channel: null,
+      ref: { workspace: "cezaraugusto", project: "leon" },
+    });
+
+    expect(fields.tellThem).toBe(`Here is ${said} to try: ${SHORT_PAGE}.`);
+    expect(fields.pageLine).toBe(fields.tellThem);
+  });
+
   it("renews a link with the hours the platform or the call gave, and names none when neither did", () => {
     const fields = (ttl: { data?: number; input?: number }) => (publishLinkFields({
       data: { visibility: "private", buildSha: SHORT, shareUrl: SHORT_PAGE, expiresAt: "2026-12-01T00:00:00.000Z", ...(ttl.data ? { ttlHours: ttl.data } : {}) },
