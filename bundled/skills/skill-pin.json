@@ -1,14 +1,14 @@
 {
   "repository": "https://github.com/extensiondev/skill",
-  "commit": "73dea3b09ae42dacfa1e90477d98a7a8eea23ebf",
+  "commit": "90b5c491f3ed41fb3908d4979acf987584299c9d",
   "skills": {
     "browser-extension": {
       "version": "2.0.2",
-      "bytes": 185753,
+      "bytes": 185895,
       "files": {
         "SKILL.md": {
-          "sha256": "76ba5088bf6d1a0a275429ad6fdff0704a69d1756406c5002502c37316b2af3c",
-          "size": 23986
+          "sha256": "f02d394f4da0d8d7f8a92643deb1f69b095be4051b285513ce066c418f12ceaa",
+          "size": 24000
         },
         "references/api-gotchas.md": {
           "sha256": "99ba53bc6f1c7f11c19447616f632c03dcaf52926311a500446486dd3d4a04f8",
@@ -35,8 +35,8 @@
           "size": 9496
         },
         "references/publishing.md": {
-          "sha256": "11b8cf8f81f48633263fdb120722a70aca9b3d49a4ff269cf8092199ab7a1be7",
-          "size": 33854
+          "sha256": "5b21ef3c766e60edba1730640c161e5aedf219ca421e21088895d514ba180931",
+          "size": 33982
         },
         "references/store-md.md": {
           "sha256": "ecfe87e9d0cdcc57e79d220d49c27324c40b8e709522d0f0a6153ff6b228ed27",
