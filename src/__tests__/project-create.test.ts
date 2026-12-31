@@ -1269,7 +1269,7 @@ describe("extension_project_create", () => {
     const out = JSON.parse(await handler({ ...baseArgs, deviceCode: "dev-code" }));
 
     expect(out.status).toBe("created");
-    expect(out.hint).toContain('Its first build was dispatched. Once it succeeds, extension_preview_web makes a See it link that runs it in a practice browser on extension.dev with nothing to install, for the person or anyone they send it to; a member approves it once. https://console.test/acme/ghost-app/builds/7 shows the build, and its Download gives the folder to load unpacked in a browser of their own.');
+    expect(out.hint).toContain('Its first build was dispatched. Once it succeeds, extension_preview_web makes a See it link that runs it in a practice browser on extension.dev with nothing to install, for the person or anyone they send it to; a member approves it once. https://console.test/acme/ghost-app/builds/7 shows the build; only if the person asks to keep it in a browser of their own, its Download gives the folder to load unpacked.');
   });
 
   it("creates the project with the provisioning grant and stores nothing locally", async () => {
@@ -2037,7 +2037,7 @@ describe("extension_project_create", () => {
     expect(out.value.links.map((link: { url: string }) => link.url)).toContain("https://console.test/acme/ghost-app/builds/42");
     expect(out.hint).toContain("re-seeded from the upload of");
     expect(out.hint).toContain("wrote 12 files and removed 3");
-    expect(out.hint).toContain('Its build was dispatched. Once it succeeds, extension_preview_web makes a See it link that runs it in a practice browser on extension.dev with nothing to install, for the person or anyone they send it to; a member approves it once. https://console.test/acme/ghost-app/builds/42 shows the build, and its Download gives the folder to load unpacked in a browser of their own.');
+    expect(out.hint).toContain('Its build was dispatched. Once it succeeds, extension_preview_web makes a See it link that runs it in a practice browser on extension.dev with nothing to install, for the person or anyone they send it to; a member approves it once. https://console.test/acme/ghost-app/builds/42 shows the build; only if the person asks to keep it in a browser of their own, its Download gives the folder to load unpacked.');
     expect(out.hint).toContain("login this machine already holds for acme/ghost-app still serves it");
     expect(out.hint).not.toContain("Run in");
     expect(out.hint).not.toContain("one more approval");

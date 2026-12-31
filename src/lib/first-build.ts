@@ -104,7 +104,7 @@ export function firstBuildSentence(
 }
 
 function runOnPage(buildUrl: string): string {
-  return `Once it succeeds, extension_preview_web makes a See it link that runs it in a practice browser on extension.dev with nothing to install, for the person or anyone they send it to; a member approves it once. ${buildUrl} shows the build, and its Download gives the folder to load unpacked in a browser of their own.`;
+  return `Once it succeeds, extension_preview_web makes a See it link that runs it in a practice browser on extension.dev with nothing to install, for the person or anyone they send it to; a member approves it once. ${buildUrl} shows the build; only if the person asks to keep it in a browser of their own, its Download gives the folder to load unpacked.`;
 }
 
 export function reseedBuildSentence(
