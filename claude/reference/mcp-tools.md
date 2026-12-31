@@ -605,6 +605,7 @@ Create or extend an emulator preview link, or revoke a preview or build link; ex
 | `kind` | "build-link" \| "preview" \| "both" | no | `"both"` | revoke: build-link, preview or both. |
 | `tokenId` | string | no |  | revoke: a build link's tokenId. |
 | `links` | array of string | no |  | revoke: several, ids or URLs. |
+| `ending` | string | no |  | extend, revoke: a listed link's ending. |
 | `action` | "create" \| "extend" \| "revoke" | no | `"create"` | create: share a build; extend: add days; revoke: for good. |
 | `buildId` | string | no |  | create: build commit sha. |
 | `browser` | string | no |  | create: browser (default chrome). |
@@ -622,10 +623,10 @@ List a project's emulator preview links and build links on extension.dev. Answer
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
 | `project` | string | no |  | '{workspace}/{project}' login, if several. |
-| `kind` | "build-link" \| "preview" \| "both" | no | `"both"` | build-link (extension_publish links), preview (emulator links) or both. |
+| `kind` | "build-link" \| "preview" \| "both" | no | `"both"` | build-link, preview or both. |
 | `action` | "list" | no | `"list"` | list: the project's links and their status. |
 | `projectPath` | string | no |  | Project root. |
-| `status` | "all" \| "live" | no | `"all"` | list: all links, or live for only those still open. |
+| `status` | "all" \| "live" | no | `"all"` | list: all, or live only. |
 | `limit` | number | no |  | 1 to 200 (default 100). |
 | `api` | string | no |  | API URL (EXTENSION_DEV_API_URL). |
 

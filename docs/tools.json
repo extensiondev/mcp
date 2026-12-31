@@ -2679,6 +2679,12 @@
           "description": "revoke: several, ids or URLs."
         },
         {
+          "name": "ending",
+          "type": "string",
+          "required": false,
+          "description": "extend, revoke: a listed link's ending."
+        },
+        {
           "name": "action",
           "type": "\"create\" | \"extend\" | \"revoke\"",
           "required": false,
@@ -2759,7 +2765,7 @@
           "type": "\"build-link\" | \"preview\" | \"both\"",
           "required": false,
           "default": "both",
-          "description": "build-link (extension_publish links), preview (emulator links) or both."
+          "description": "build-link, preview or both."
         },
         {
           "name": "action",
@@ -2779,7 +2785,7 @@
           "type": "\"all\" | \"live\"",
           "required": false,
           "default": "all",
-          "description": "list: all links, or live for only those still open."
+          "description": "list: all, or live only."
         },
         {
           "name": "limit",

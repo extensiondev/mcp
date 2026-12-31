@@ -91,7 +91,7 @@ export const TOOL_TWINS: ToolTwin[] = [
   },
   {
     name: "extension_shares_read",
-    drop: ["tokenId", "links", "artifactId", "url", "approvalId", "buildId", "browser", "expiresInDays"],
+    drop: ["tokenId", "links", "artifactId", "url", "ending", "approvalId", "buildId", "browser", "expiresInDays"],
     of: "extension_shares",
     actions: ["list"],
     group: "platform",

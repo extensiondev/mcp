@@ -95,11 +95,72 @@ describe("extension_shares", () => {
 
     expect(listed.ok).toBe(true);
     expect(listed.value.signIn).toBe("share");
-    expect(listed.value.shares.map((row: { artifactId: string }) => row.artifactId)).toEqual([MINE]);
+    expect(listed.value.shares).toEqual([{ ending: MINE.slice(-6), live: true }]);
     expect(revoked.status).toBe("revoked");
     expect(sent.map((req) => `${req.method} ${new URL(req.url).pathname}`)).toEqual(["GET /api/artifacts", `DELETE /api/artifacts/${MINE}`]);
     expect(sent.every((req) => req.headers.get("authorization") === "Bearer share.sig" && !req.headers.has("x-extensiondev-project"))).toBe(true);
     expect(JSON.stringify([listed, revoked])).not.toContain("share.sig");
+    expect(JSON.stringify([listed, revoked])).not.toContain(MINE);
+  });
+
+  it("extends and revokes a share sign-in's link named by its ending, among the person's own live links only, and refuses a bad, missing or shared ending before any change", async () => {
+    const MINE = `gen_${"a".repeat(26)}Qx7-k2`;
+    const TWIN_A = `gen_${"c".repeat(26)}zz99zz`;
+    const TWIN_B = `gen_${"d".repeat(26)}zz99zz`;
+    delete process.env.EXTENSION_DEV_TOKEN;
+    writeShareSignIn("https://www.extension.dev", { token: "share.sig", expiresAt: Math.floor(Date.now() / 1000) + 3600, tokenKind: "share", login: "stranger" });
+    const sent: string[] = [];
+    global.fetch = (async (input: string, init?: RequestInit) => {
+      const url = new URL(String(input));
+      sent.push(`${init?.method ?? "GET"} ${url.pathname}${url.search}`);
+
+      if (!init?.method || init.method === "GET") return new Response(JSON.stringify({ artifacts: [MINE, TWIN_A, TWIN_B].map((artifactId) => ({ artifactId, live: true })), count: 3 }), { status: 200 });
+
+      const id = url.pathname.split("/").pop();
+
+      return init.method === "DELETE"
+        ? new Response(JSON.stringify({ artifactId: id, revoked: true }), { status: 200 })
+        : new Response(JSON.stringify({ artifactId: id, live: true, expiresAt: "2099-12-24T09:00:00.000Z", maxExpiresInDays: 25 }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const extended = JSON.parse(await handler({ action: "extend", ending: "Qx7-k2", expiresInDays: 3 }));
+    const revoked = JSON.parse(await handler({ action: "revoke", ending: "Qx7-k2" }));
+    const several = JSON.parse(await handler({ action: "revoke", links: ["Qx7-k2"] }));
+
+    expect(extended).toMatchObject({ ok: true, status: "extended", value: { ending: "Qx7-k2" } });
+    expect(extended.hint).toMatch(/^The share link ending Qx7-k2 is extended\./);
+    expect(revoked).toMatchObject({ ok: true, status: "revoked", value: { ending: "Qx7-k2" } });
+    expect(several).toMatchObject({ ok: true, value: { links: [{ ending: "Qx7-k2", revoked: true }] } });
+    expect(sent.filter((line) => !line.startsWith("GET"))).toEqual([`PATCH /api/artifacts/${MINE}`, `DELETE /api/artifacts/${MINE}`, `DELETE /api/artifacts/${MINE}`]);
+    expect(sent.filter((line) => line.startsWith("GET")).every((line) => line.includes("live"))).toBe(true);
+    expect(JSON.stringify([extended, revoked, several])).not.toContain(MINE);
+
+    sent.length = 0;
+    const twin = JSON.parse(await handler({ action: "revoke", ending: "zz99zz" }));
+    const none = JSON.parse(await handler({ action: "extend", ending: "nope00", expiresInDays: 3 }));
+    const bad = JSON.parse(await handler({ action: "revoke", ending: "Qx7" }));
+    const pasted = JSON.parse(await handler({ action: "revoke", links: ["https://acme.extension.dev/alpha?share=Qm9vazEyMzQ"] }));
+
+    expect([twin.error.code, none.error.code, bad.error.code, pasted.status]).toEqual(["LINK_ENDING_AMBIGUOUS", "LINK_ENDING_NOT_FOUND", "LINK_ENDING_INVALID", "bad-request"]);
+    expect(none.hint).toContain("Share links page");
+    expect(sent.every((line) => line.startsWith("GET"))).toBe(true);
+    expect(JSON.stringify([twin, none, bad, pasted])).not.toMatch(new RegExp(`${TWIN_A}|${TWIN_B}|Qm9vazEyMzQ`));
+
+    sent.length = 0;
+    global.fetch = (async (input: string, init?: RequestInit) => {
+      sent.push(`${init?.method ?? "GET"} ${new URL(String(input)).pathname}`);
+
+      return new Response(JSON.stringify({ artifacts: [{ artifactId: MINE, live: true, slug: "pii-shield", owner: { url: `https://preview.extension.dev/?preview=${MINE}` }, sharedBy: { tokenId: "tok_9" }, shareCode: "Qm9vazEyMzQ" }], count: 1, truncated: true }), { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const beyond = JSON.parse(await handler({ action: "revoke", ending: "Qx7-k2" }));
+    const beyondSeveral = JSON.parse(await handler({ action: "revoke", links: ["Qx7-k2"] }));
+    const rows = JSON.parse(await handler({ action: "list" }));
+
+    expect([beyond.error.code, beyondSeveral.error.code]).toEqual(["LINK_ENDING_UNREADABLE", "LINK_ENDING_UNREADABLE"]);
+    expect(beyond.hint).toContain("Share links page");
+    expect(sent.every((line) => line.startsWith("GET"))).toBe(true);
+    expect(rows.value.shares).toEqual([{ ending: "Qx7-k2", slug: "pii-shield", live: true }]);
   });
 
   it("revokes several of a share sign-in's own shares in one call, one DELETE each, and refuses a list with a non-share before sending", async () => {
@@ -272,10 +333,12 @@ describe("extension_shares", () => {
     expect(out.value.platform.loginHint).toContain("extension_auth");
     expect(out.value.server).toBeUndefined();
     expect(out.value.shares).toEqual([]);
-    expect(out.value.localOnly.map((row: { artifactId: string; sharedAt: string; revokeUrl: string }) => [row.artifactId, row.sharedAt, row.revokeUrl])).toEqual([
-      [LOCAL_ID, reshared, `https://www.extension.dev/api/artifacts/${LOCAL_ID}`],
-      [GONE_ID, "2026-07-20T10:00:00.000Z", `https://www.extension.dev/api/artifacts/${GONE_ID}`],
+    expect(out.value.localOnly.map((row: { ending: string; sharedAt: string }) => [row.ending, row.sharedAt])).toEqual([
+      [LOCAL_ID.slice(-6), reshared],
+      [GONE_ID.slice(-6), "2026-07-20T10:00:00.000Z"],
     ]);
+
+    expect(JSON.stringify(out)).not.toMatch(new RegExp(`${LOCAL_ID}|${GONE_ID}`));
 
     expect(out.value.localRecord).toMatchObject({ path: sharedPreviewsPath(dir), exists: true, entries: 3, shares: 2 });
     expect(out.warnings.join(" ")).toContain("The platform was not asked");

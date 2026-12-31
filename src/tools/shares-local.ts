@@ -10,10 +10,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { wwwRevokeUrl } from "../lib/artifacts-api";
 import { resolveCredential } from "../lib/credential-source";
 import { LOGIN_STEPS, NO_TOKEN_MESSAGE, noStoredLoginHint } from "../lib/credentials";
 import { envelope } from "../lib/envelope";
+import { rowByEnding } from "../lib/link-ending";
 import { uploadPreview } from "../lib/preview-upload";
 import { readSharedPreviews, type SharedPreviewEntry } from "../lib/share-record";
 import { unpackZip } from "../lib/zip-entries";
@@ -55,7 +55,7 @@ export function listRecordedShares(args: { projectPath: string; project?: string
       action: "list",
       platform: { listed: false, errorName: "SharesAuthError", reason, loginHint: LOGIN_STEPS },
       shares: [],
-      localOnly: recorded.map((entry) => ({ ...entry, ...(entry.revokeUrl ? { revokeUrl: wwwRevokeUrl(entry.revokeUrl) } : {}) })),
+      localOnly: recorded.map((entry) => rowByEnding({ ...entry })),
       localRecord: {
         path: record.path,
         exists: record.exists,
@@ -66,6 +66,6 @@ export function listRecordedShares(args: { projectPath: string; project?: string
         ...(record.unreadable ? { unreadable: "The file exists but could not be parsed, so no local reconciliation was possible." } : {}),
       },
     },
-    warnings: [`The platform was not asked, so live and dead cannot be told apart here. ${LOGIN_STEPS} localOnly is this project's own record of every link it ever shared, revoke handles included.`],
+    warnings: [`The platform was not asked, so live and dead cannot be told apart here. ${LOGIN_STEPS} localOnly is this project's own record of every link it ever shared, each named by its ending; name a link to the person the same way, never by its address.`],
   });
 }
