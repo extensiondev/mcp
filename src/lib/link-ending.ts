@@ -52,3 +52,30 @@ export function pickByEnding(ids: readonly string[], ending: string, truncated =
     ? { ok: false, code: "LINK_ENDING_AMBIGUOUS", message: "More than one of your links ends that way, so nothing was changed." }
     : { ok: false, code: "LINK_ENDING_NOT_FOUND", message: "None of your live links ends that way, so nothing was changed." };
 }
+
+const ENDING_SCOPE_KEYS: Record<string, readonly string[]> = {
+  "extension_shares.revoke": ["ending", "kind"],
+  "extension_shares.extend": ["ending", "expiresInDays", "kind"],
+};
+
+/* @invariant AN APPROVAL ASKED FOR A LINK BY ITS ENDING IS READ BY THAT
+ * ENDING. www binds the grant to the id the ending resolved to, so its
+ * fingerprint can never equal one taken over { ending, kind }; the grant
+ * instead answers linkEnding { kind, ending }. It matches only for the exact
+ * action, the exact scope keys that action takes and the same kind and
+ * ending. The day count of an extend is not in linkEnding: www checks it
+ * when the grant is spent, against the id and the days.
+ */
+export function isEndingScope(action: string, scope: Record<string, unknown>): boolean {
+  const keys = ENDING_SCOPE_KEYS[action];
+
+  return Boolean(keys) && Object.keys(scope).sort().join(",") === keys!.join(",") && typeof scope.ending === "string" && typeof scope.kind === "string";
+}
+
+export function endingGrantMatches(action: string, scope: Record<string, unknown>, approved: { action: unknown; linkEnding: unknown }): boolean {
+  if (!isEndingScope(action, scope) || approved.action !== action) return false;
+
+  const named = approved.linkEnding as { kind?: unknown; ending?: unknown } | null | undefined;
+
+  return Boolean(named) && typeof named === "object" && named!.kind === scope.kind && named!.ending === scope.ending;
+}

@@ -262,6 +262,33 @@ describe("the approval gate believes only a complete record", () => {
     expect((await verify({ status: "approved", action: "extension_shares.revoke", fingerprint: actionFingerprint(action, scope), expiresAt: future, used: false })).blocked).toBe(true);
   });
 
+  it("reads a grant asked for a link by its ending by that ending and the exact act, and an expired one as expired", async () => {
+    const named = { kind: "share", ending: "Qx7-k2" };
+    const grant = { status: "approved", action: "extension_shares.revoke", fingerprint: "bound-to-the-resolved-id", linkEnding: named, expiresAt: future, used: false };
+    const ask = (askedAction: string, askedScope: Record<string, string>, record: Record<string, unknown>, status = 200) =>
+      evaluateApproval({ command: "extension_shares", action: askedAction, scope: askedScope, description: "Act.", approvalId: "apr_1", token: "tok", enabled: true, fetchImpl: (async () => jsonResponse(record, status)) as unknown as typeof fetch });
+    const said = (gate: { blocked: boolean; envelope?: string }) => (gate.blocked ? JSON.parse(String(gate.envelope)).error.name : "ran");
+
+    expect(said(await ask("extension_shares.revoke", named, grant))).toBe("ran");
+    expect(said(await ask("extension_shares.extend", { ...named, expiresInDays: "3" }, { ...grant, action: "extension_shares.extend" }))).toBe("ran");
+
+    for (const [askedAction, askedScope, record] of [
+      ["extension_shares.revoke", { ...named, ending: "Qx7-k3" }, grant],
+      ["extension_shares.revoke", { ...named, kind: "build" }, grant],
+      ["extension_shares.extend", { ...named, expiresInDays: "3" }, grant],
+      ["extension_shares.revoke", named, { ...grant, linkEnding: undefined }],
+      ["extension_shares.revoke", { ...named, artifactId: "gen_x" }, grant],
+      [action, scope, { ...grant, action }],
+    ] as const) {
+      expect(said(await ask(askedAction, askedScope, record))).toBe("ApprovalScopeMismatch");
+    }
+
+    const lapsed = { code: "APPROVAL_EXPIRED", expiresAt: "2026-12-31T10:00:00.000Z", kind: "extension_shares.revoke", fingerprint: "bound-to-the-resolved-id" };
+
+    expect(said(await ask("extension_shares.revoke", named, lapsed, 410))).toBe("ApprovalExpired");
+    expect(said(await ask("extension_shares.extend", { ...named, expiresInDays: "3" }, lapsed, 410))).toBe("ApprovalScopeMismatch");
+  });
+
   it("says a spent approval may already have run the action, and to read its state first", async () => {
     const fingerprint = actionFingerprint(action, scope);
     const gate = await verify({ status: "approved", fingerprint, expiresAt: future, used: true });

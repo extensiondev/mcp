@@ -86,6 +86,7 @@ export { OWNER_REQUIRED_CODE, loginMissing, openProjectApi, platformApiGet, proj
 export type { ProjectApi, ProjectApiOpen, ProjectApiRead, ProjectApiRefusal } from "./lib/project-api";
 export { BATCH_UNSUPPORTED_MESSAGE, DEFAULT_CREATE_PROJECTS_PER_APPROVAL, MAX_BATCH_PROJECTS, PLATFORM_CREATES_PER_HOUR, WORKSPACE_WILDCARD, createCapNote, createRateLimitNote, parseProjectBatch, sameProjectSet } from "./lib/project-batch";
 export { carriesRegistryToken, carriesShareToken, heldRunLine, longHeldLines, nameMismatchNote, pageLine, publishLinkFields, publishNotes, runCommandsOf, sendableName, shellUrl, shortenPageShas, spokenDate, unshellUrl } from "./lib/publish-link";
+export { endingGrantMatches, isEndingScope, isShareEnding, linkEnding, rowByEnding, shareNamed } from "./lib/link-ending";
 export type { PublishLink, RunCommand } from "./lib/publish-link";
 export { readAudience } from "./lib/release-audience";
 export type { AudienceScope } from "./lib/release-audience";

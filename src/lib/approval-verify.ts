@@ -6,6 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
+import { endingGrantMatches, isEndingScope } from "./link-ending";
 import {
   APPROVAL_DECLINED_STATUS,
   APPROVAL_EXPIRED_STATUS,
@@ -277,7 +278,7 @@ export async function verifyApproval(params: {
     const expiresAt = typeof data.expiresAt === "string" ? data.expiresAt.trim() : "";
     const expiredFingerprint = typeof data.fingerprint === "string" ? data.fingerprint.trim() : "";
 
-    if (expiredFingerprint && expiredFingerprint !== fingerprint) {
+    if (expiredFingerprint && expiredFingerprint !== fingerprint && !(isEndingScope(input.action, input.scope) && data.kind === input.action)) {
       return scopeMismatch(input, approvalId, fingerprint, expiredFingerprint);
     }
 
@@ -358,7 +359,7 @@ export async function verifyApproval(params: {
     );
   }
 
-  if (!lines.length && storedFingerprint && storedFingerprint !== fingerprint) {
+  if (!lines.length && storedFingerprint && storedFingerprint !== fingerprint && !endingGrantMatches(input.action, input.scope, { action: approvedAction, linkEnding: data.linkEnding })) {
     return scopeMismatch(input, approvalId, fingerprint, storedFingerprint);
   }
 
