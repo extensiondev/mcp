@@ -9,7 +9,7 @@
 import { consoleProjectUrl } from "./console-urls";
 import { GRANT_QUERY, REGISTRY_TOKEN_QUERY } from "./package-address";
 import { shellPath, shellUrl, unshellUrl } from "./shell-words";
-import { ruleDeadline } from "./time-rule";
+import { ruleDeadline, ruleStopDay } from "./time-rule";
 
 import type { ProjectRef } from "./registry";
 
@@ -57,6 +57,12 @@ export function expiryOf(value: unknown): {
 
 export function spokenDate(iso: string): string {
   return ruleDeadline(new Date(iso));
+}
+
+function stopsLine(iso: string | null | undefined): string {
+  const at = iso ? new Date(iso) : null;
+
+  return at && Number.isFinite(at.getTime()) ? ` This link stops working on ${ruleStopDay(at)}.` : "";
 }
 
 function text(value: unknown): string {
@@ -148,11 +154,9 @@ export function pageLine(
   const lead = `Here is ${name} to try: ${link.url}.`;
 
   if (link.kind === "channel")
-    {return `${lead} It always opens the newest build on ${channelPhrase(channelOf(link, fallbackChannel))}${link.expiresAt ? `, until ${spokenDate(link.expiresAt)}` : ""}.`;}
+    {return `${lead} It always opens the newest build on ${channelPhrase(channelOf(link, fallbackChannel))}.${stopsLine(link.expiresAt)}`;}
 
-  return link.expiresAt
-    ? `${lead} It works until ${spokenDate(link.expiresAt)}.`
-    : lead;
+  return `${lead}${stopsLine(link.expiresAt)}`;
 }
 
 export interface RunCommand {
@@ -232,9 +236,7 @@ export function longHeldLines(
 
   if (!first) return null;
 
-  const until = link.expiresAt
-    ? ` It works until ${spokenDate(link.expiresAt)}.`
-    : "";
+  const until = stopsLine(link.expiresAt);
   const ask = first.others.length
     ? `\nAsk me for ${first.others.join(" or ")}.`
     : "";
@@ -260,6 +262,7 @@ export function publishLinkFields(input: LinkInput): LinkFields {
     : expiryOf(data.expiresAt);
   const answeredTtl = typeof data.ttlHours === "number" ? data.ttlHours : null;
   const requestedTtl = input.ttlHours ?? null;
+  const knownTtl = answeredTtl ?? requestedTtl;
   const renewBy = isPublic
     ? undefined
     : {
@@ -267,7 +270,7 @@ export function publishLinkFields(input: LinkInput): LinkFields {
         args: {
           ...(input.project ? { project: input.project } : {}),
           ...(sha ? { buildSha: sha } : {}),
-          ttlHours: answeredTtl ?? requestedTtl ?? 168,
+          ...(knownTtl !== null ? { ttlHours: knownTtl } : {}),
         },
       };
   const buildLink: PublishLink = {
@@ -300,7 +303,7 @@ export function publishLinkFields(input: LinkInput): LinkFields {
           args: {
             ...(input.project ? { project: input.project } : {}),
             channel: channelOf(fromPlatform, channel),
-            ttlHours: answeredTtl ?? requestedTtl ?? 168,
+            ...(knownTtl !== null ? { ttlHours: knownTtl } : {}),
           },
         }
       : undefined;
@@ -393,6 +396,9 @@ export function publishNotes(input: {
       : null,
     runs.length
       ? "A URL with ?, & or another shell character is wrapped in double quotes so zsh, bash, PowerShell and cmd pass it whole, in value.previewCommands as in the message; one that holds $, `, \\, \" or ! is wrapped in single quotes instead, which zsh and bash pass whole."
+      : null,
+    !isPublic && data.expiresAt
+      ? "In chat, say how many hours or days the link has left; do not turn its expiry into a clock time. The message for testers keeps the day it stops working."
       : null,
     shareLinksUrl
       ? `Every share link of this project is listed, and can be revoked, on the console Share links page: ${shareLinksUrl}.`

@@ -29,6 +29,10 @@ const WITHHELD_BECAUSE: Record<string, string> = {
   dispatch_failed: "the platform tried to dispatch it and could not",
   project_already_existed:
     "the project already existed, so this call started no build",
+  credit_exhausted:
+    "the workspace does not have enough credit left for it",
+  credit_unreadable:
+    "the platform could not read the workspace's credit just then, so it did not start it; try again shortly",
   already_dispatched:
     "the archive is the same tree the project already built, so the build it has stands",
 };

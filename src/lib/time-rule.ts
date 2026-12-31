@@ -52,6 +52,21 @@ export function ruleCalendarDate(at: Date): string {
   return format({ month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(at);
 }
 
+export function ruleStopDay(at: Date): string {
+  return format({ month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(at);
+}
+
+export function ruleTimeLeft(at: Date, now: Date = new Date()): string {
+  const ms = at.getTime() - now.getTime();
+  if (!Number.isFinite(ms)) return "";
+  if (ms <= 0) return "already";
+  if (ms < HOUR_MS) return "in under an hour";
+
+  const hours = Math.ceil(ms / HOUR_MS);
+
+  return hours < 48 ? `in ${hours} ${hours === 1 ? "hour" : "hours"}` : `in ${Math.ceil(ms / DAY_MS)} days`;
+}
+
 export function ruleClock(at: Date): string {
   return format({ hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(at);
 }

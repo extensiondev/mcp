@@ -2106,6 +2106,23 @@ describe("extension_project_create", () => {
     }
   });
 
+  it.each([
+    ["credit_exhausted", "CREDIT_EXHAUSTED", "the workspace does not have enough credit left for it"],
+    ["credit_unreadable", "CREDIT_UNREADABLE", "the platform could not read the workspace's credit just then, so it did not start it; try again shortly"],
+  ])("a first build withheld for %s says why in its own words and never relays the platform's priced sentence", async (reason, code, words) => {
+    const out = await reseedCall({
+      status: 200,
+      body: {
+        ...RESEEDED.body,
+        initialBuild: { dispatched: false, reason, code, message: "Pro includes $8.00 of usage a month.", resetsAt: "2027-01-01T00:00:00.000Z", plan: "free", upgradeUrl: "https://www.extension.dev/pricing" },
+      },
+    });
+
+    expect(out.value.firstBuild).toEqual({ dispatched: false, reason });
+    expect(out.hint).toContain(words);
+    expect(JSON.stringify(out)).not.toMatch(/\$8|\/pricing|the platform's reason is/);
+  });
+
   it("539: the same archive uploaded twice says the project already built that tree and names the existing build, asking for no upload and no login", async () => {
     const out = await reseedCall(
       {
@@ -2408,7 +2425,7 @@ describe("a create into a workspace at its plan's project limit", () => {
     expect(out.ok).toBe(false);
     expect(out.status).toBe("project-limit");
     expect(out.error.message).toBe("Workspace acme is at its project limit, so acme/second was not created. No approval was requested and nothing was uploaded.");
-    expect(out.hint).toBe(`The plan page at ${PLAN_PAGE} shows the workspace's project limit. To add second now, create it in a new workspace with extension_project_create (project: '<another-workspace>/second', newWorkspace: true) and the same source, which asks one approval for both. The projects acme already holds keep working.`);
+    expect(out.hint).toBe(`The plan page at ${PLAN_PAGE} shows the workspace's project limit. To add second now, create it in a new workspace with extension_project_create (project: '<another-workspace>/second', newWorkspace: true) and the same source, which asks one approval for both. The projects acme already holds keep working. Stop there: do not offer a zip, Load unpacked, developer mode or files on the person's machine instead.`);
     expect(`${out.error.message} ${out.hint}`).not.toMatch(/upgrade|\b\d+ projects?\b/i);
     expect(out.value).toMatchObject({ plan: "free", projects: { used: 2, limit: 2 }, planUrl: PLAN_PAGE, trackUrl: PLAN_PAGE });
     expect(JSON.stringify(out)).not.toContain(PROJECT_PAGE);
@@ -2473,6 +2490,16 @@ describe("a create into a workspace at its plan's project limit", () => {
     expect(out.hint).toContain("extension_project_create (project: '<another-workspace>/second', newWorkspace: true)");
     expect(out.value.trackUrl).toBe(PLAN_PAGE);
     expect(JSON.stringify(out)).not.toContain(PROJECT_PAGE);
+  });
+
+  it("keeps the workspace's project limit when the platform's refusal names the cap without the count", async () => {
+    const { fn } = createFetch({ token: [{ status: 200, body: { ...grantBody, projectSlug: "second" } }], source: UPLOADED, create: { status: 429, body: projectLimitAnswer({ details: { limit: 3 } }) } });
+    vi.stubGlobal("fetch", fn);
+    const args = { project: "acme/second", projectPath: extensionFolder("second"), deviceCode: "dev-code" };
+    const out = JSON.parse(attachTrack("extension_project_create", args, await handler(args)));
+
+    expect(out.status).toBe("project-limit");
+    expect(out.value.projects).toEqual({ limit: 3 });
   });
 
   it.each([

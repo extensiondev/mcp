@@ -13,6 +13,7 @@ import { withoutRedirects } from "./platform-fetch";
 import { platformHoldMessage, sawPlatformHold } from "./platform-hold";
 import { resolveToken } from "./publish";
 import { bearerHeaders } from "./request-fetch";
+import { ruleTimeLeft } from "./time-rule";
 
 import type { ArtifactsOutcome, ListedArtifact } from "./artifacts-api";
 
@@ -30,15 +31,8 @@ export type ExtendedShare = ListedArtifact & { maxExpiresInDays?: number };
  */
 function timeLeft(expiresAt: unknown, now: number): string {
   const at = typeof expiresAt === "string" ? Date.parse(expiresAt) : Number.NaN;
-  if (!Number.isFinite(at)) return "";
 
-  if (at <= now) return "already";
-  if (at - now < 3_600_000) return "in under an hour";
-
-  const hours = Math.ceil((at - now) / 3_600_000);
-  if (hours < 48) return `in ${hours} ${hours === 1 ? "hour" : "hours"}`;
-
-  return `in ${Math.ceil((at - now) / 86_400_000)} days`;
+  return Number.isFinite(at) ? ruleTimeLeft(new Date(at), new Date(now)) : "";
 }
 
 export function shareExpirySentence(expiresAt: unknown, maxExpiresInDays: unknown, now: number = Date.now()): string {

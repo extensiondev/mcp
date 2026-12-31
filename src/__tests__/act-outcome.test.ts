@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   OUTCOME_POLL_MS,
@@ -250,7 +250,12 @@ describe("links name every URL an act made or touched", () => {
       { kind: "share", url: "https://acme.extension.dev/widget/builds/abc?share=k3x9q", audience: "anyone with the link", expiresAt: "2026-10-27T10:00:00.000Z", made: true },
     ]);
 
-    expect(madeSentence(links)).toBe("Made: the tester link (expires Oct 27) and the submission page.");
+    expect(madeSentence(links)).toBe("Made: the tester link (expired) and the submission page.");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-26T10:00:00.000Z") });
+    expect(madeSentence(links)).toBe("Made: the tester link (expires in 24 hours) and the submission page.");
+    vi.setSystemTime(new Date("2026-10-23T09:00:00.000Z"));
+    expect(madeSentence(links)).toBe("Made: the tester link (expires in 5 days) and the submission page.");
+    vi.useRealTimers();
     expect(madeSentence(linksOf([{ kind: "track", url: "https://console.test/x" }]))).toBe("Made: no new links.");
     expect(madeSentence(linksOf([{ kind: "submission", url: "https://console.test/a", made: true }, { kind: "submission", url: "https://console.test/b", made: true }]))).toBe("Made: 2 submission pages.");
   });

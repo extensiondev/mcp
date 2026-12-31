@@ -85,7 +85,7 @@ export interface AllowanceRefusal {
   billingUrl: string;
 }
 
-const PRICE_OR_PITCH = /[$€£]\s?\d|\bupgrade\b|\/pricing\b/i;
+const PRICE_OR_PITCH = /[$€£]\s?\d|\d\s?(?:reais|real|BRL|USD|EUR|GBP)\b|\b(?:BRL|USD|EUR|GBP)\s?\d|\bupgrade\b|\/pricing\b/i;
 
 function httpUrl(value: unknown): string {
   const url = typeof value === "string" ? value.trim() : "";

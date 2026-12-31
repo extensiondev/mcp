@@ -116,11 +116,34 @@ describe("extension_publish names the build the way the page does and says wheth
     expect(said).not.toMatch(/once it ships|ships later/);
   });
 
+  it("renews a link with the hours the platform or the call gave, and names none when neither did", () => {
+    const fields = (ttl: { data?: number; input?: number }) => (publishLinkFields({
+      data: { visibility: "private", buildSha: SHORT, shareUrl: SHORT_PAGE, expiresAt: "2026-12-01T00:00:00.000Z", ...(ttl.data ? { ttlHours: ttl.data } : {}) },
+      channel: null,
+      ref: { workspace: "cezaraugusto", project: "leon" },
+      project: "cezaraugusto/leon",
+      ...(ttl.input ? { ttlHours: ttl.input } : {}),
+    }).link as { renewBy?: { args: Record<string, unknown> } }).renewBy?.args;
+
+    expect(fields({ data: 24, input: 72 })).toMatchObject({ ttlHours: 24 });
+    expect(fields({ input: 72 })).toMatchObject({ ttlHours: 72 });
+    expect(fields({})).not.toHaveProperty("ttlHours");
+  });
+
   it("names the Stable and Preview channels by their display names beside the slug in the tester line", () => {
     const channel = (slug: string) => ({ kind: "channel" as const, url: "https://x.test/c", id: null, expiresAt: null, pointsAt: `latest in ${slug}`, audience: "anyone", scope: null });
 
     expect(pageLine(channel("stable"), "Leon", null)).toBe("Here is Leon to try: https://x.test/c. It always opens the newest build on the Everyone channel (stable).");
     expect(pageLine(channel("preview"), "Leon", null)).toContain("the newest build on the Testers channel (preview).");
     expect(pageLine(channel("beta"), "Leon", null)).toContain("the newest build on the beta channel.");
+  });
+
+  it("says in the tester line the day a link stops working, with its year and no clock", () => {
+    const build = { kind: "build" as const, url: "https://x.test/b", id: null, expiresAt: "2026-12-31T15:00:00.000Z", pointsAt: "this build", audience: "anyone with the link", scope: null };
+    const channel = { ...build, kind: "channel" as const, url: "https://x.test/c", pointsAt: "latest in preview" };
+
+    expect(pageLine(build, "Leon", null)).toBe("Here is Leon to try: https://x.test/b. This link stops working on December 31, 2026.");
+    expect(pageLine(channel, "Leon", null)).toBe("Here is Leon to try: https://x.test/c. It always opens the newest build on the Testers channel (preview). This link stops working on December 31, 2026.");
+    expect(pageLine({ ...build, expiresAt: null }, "Leon", null)).toBe("Here is Leon to try: https://x.test/b.");
   });
 });

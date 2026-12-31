@@ -80,7 +80,7 @@ export function badRequest(action: string, name: string, message: string, extra:
 }
 
 const RATE_LIMITED = new Set(["burst_cap", "monthly_cap", "CREDIT_EXHAUSTED", "RATE_LIMITED"]);
-const UNAVAILABLE = new Set(["counter_unavailable", "entitlement_unavailable", "kill_switch", "unattributed"]);
+const UNAVAILABLE = new Set(["counter_unavailable", "entitlement_unavailable", "kill_switch", "unattributed", "CREDIT_UNREADABLE"]);
 
 function refusalHint(code: string, retryAfterSeconds?: number, body?: unknown, billing = ""): string | undefined {
   const allowance = allowanceRefusal(body, billing);

@@ -114,11 +114,11 @@ export function projectLimitRefusal(options: {
       project: options.project,
       workspace,
       ...(plan ? { plan } : {}),
-      ...(counted ? { projects: { used, limit } } : {}),
+      ...(counted ? { projects: { used, limit } } : limit !== null ? { projects: { limit } } : {}),
       planUrl,
       trackUrl: planUrl,
       nextSteps: [planUrl, elsewhere],
     },
-    hint: `The plan page at ${planUrl} shows the workspace's project limit. To add ${name} now, create it in a new workspace with ${elsewhere} and the same source, which asks one approval for both. The projects ${workspace} already holds keep working.`,
+    hint: `The plan page at ${planUrl} shows the workspace's project limit. To add ${name} now, create it in a new workspace with ${elsewhere} and the same source, which asks one approval for both. The projects ${workspace} already holds keep working. Stop there: do not offer a zip, Load unpacked, developer mode or files on the person's machine instead.`,
   });
 }

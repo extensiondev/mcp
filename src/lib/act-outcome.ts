@@ -15,7 +15,7 @@ import {
   underWaitDeadline,
   waitBound,
 } from "./outcome-clock";
-import { ruleDate } from "./time-rule";
+import { ruleDate, ruleTimeLeft } from "./time-rule";
 import { trackFields } from "./track-url";
 
 export { TRANSIENT_READ_STATUSES, WAIT_SECONDS_DEFAULT, WAIT_SECONDS_MAX, missesSentence, outcomeClock, underWaitDeadline, waitBound };
@@ -279,8 +279,10 @@ function joined(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-function shortDate(iso: string): string {
-  return ruleDate(new Date(iso));
+function expiryWords(iso: string, verb: "expires" | "expire"): string {
+  const left = ruleTimeLeft(new Date(iso));
+
+  return left === "already" ? " (expired)" : ` (${verb} ${left || ruleDate(new Date(iso))})`;
 }
 
 const KIND_PLURALS: Record<LinkKind, string> = {
@@ -308,11 +310,11 @@ export function madeSentence(links: ActLink[]): string {
     if (!first) continue;
 
     if (ofKind.length === 1) {
-      names.push(`${KIND_NAMES[kind]}${first.expiresAt ? ` (expires ${shortDate(first.expiresAt)})` : ""}`);
+      names.push(`${KIND_NAMES[kind]}${first.expiresAt ? expiryWords(first.expiresAt, "expires") : ""}`);
       continue;
     }
 
-    const expiry = first.expiresAt && ofKind.every((link) => link.expiresAt === first.expiresAt) ? ` (expire ${shortDate(first.expiresAt)})` : "";
+    const expiry = first.expiresAt && ofKind.every((link) => link.expiresAt === first.expiresAt) ? expiryWords(first.expiresAt, "expire") : "";
     names.push(`${ofKind.length} ${KIND_PLURALS[kind]}${expiry}`);
   }
 
