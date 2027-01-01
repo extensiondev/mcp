@@ -113,7 +113,6 @@ export function unreachedBy(url: string, err: unknown, boundMs: number): Platfor
   const name = err instanceof Error ? err.name : "";
   const code = causeCode(err);
   const host = hostOf(url);
-  const said = (err instanceof Error ? err.message : String(err)).split(url).join(host);
 
   if (name === "TimeoutError" || code === "UND_ERR_CONNECT_TIMEOUT" || code === "UND_ERR_HEADERS_TIMEOUT") {
     return { kind: "timeout", message: `could not reach ${host}: the platform did not answer within ${ruleDuration(boundMs, { sentence: true })}` };
@@ -127,7 +126,7 @@ export function unreachedBy(url: string, err: unknown, boundMs: number): Platfor
     return { kind: "refused", message: `could not reach ${host}: the connection was refused (${code})` };
   }
 
-  return { kind: "network", message: `could not reach ${host}: ${code ? `${code}, ` : ""}${said}` };
+  return { kind: "network", message: `could not reach ${host}: the request failed before an answer${code ? ` (${code})` : ""}` };
 }
 
 /* @invariant ONE BOUNDED FETCH PER PLATFORM CALL, AND THE BOUND IS THIS

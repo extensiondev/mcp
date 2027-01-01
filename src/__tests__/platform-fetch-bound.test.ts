@@ -108,6 +108,14 @@ describe("every platform call is one bounded fetch", () => {
     });
 
     expect(await platformFetch(WHOAMI, {}, { fetchImpl: failing("ECONNRESET") })).toMatchObject({ ok: false, unreached: { kind: "refused" } });
+
+    const leaky = (async () => {
+      throw Object.assign(new TypeError("fetch failed for WWW.EXTENSION.DEV/api/projects/prj_probe/settings/env?key=API_URL"), { cause: Object.assign(new Error("socket hang up"), { code: "UND_ERR_SOCKET" }) });
+    }) as unknown as typeof fetch;
+    expect(await platformFetch(WHOAMI, {}, { fetchImpl: leaky })).toMatchObject({
+      ok: false,
+      unreached: { kind: "network", message: "could not reach www.extension.dev: the request failed before an answer (UND_ERR_SOCKET)" },
+    });
   });
 
   it("passes a response through untouched", async () => {

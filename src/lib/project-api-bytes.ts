@@ -82,8 +82,8 @@ export async function projectApiBytes(
 
   try {
     bytes = Buffer.from(await res.arrayBuffer());
-  } catch (err: any) {
-    return unreached(url, `Could not read the download from ${platformHost(url)}: ${String(err?.message || err).split(url).join(platformHost(url))}`);
+  } catch {
+    return unreached(url, `Could not read the download from ${platformHost(url)}: the answer stopped before it was complete.`);
   }
 
   if (bytes.length > options.maxBytes) {
