@@ -18,7 +18,7 @@ export { shellPath, shellUrl, unshellUrl };
 export const VISIBILITY_SOURCE = "extension.dev project settings";
 
 export interface PublishLink {
-  kind: "build" | "channel";
+  kind: "build" | "channel" | "preview";
   url: string;
   id: string | null;
   expiresAt: string | null;
@@ -170,7 +170,7 @@ export function pageLine(
   name: string,
   fallbackChannel: string | null,
 ): string {
-  const lead = `Here is ${name} to try: ${link.url}.`;
+  const lead = link.kind === "preview" ? `Here is ${name} to try: ${link.url}.` : `Here is the install page for ${name}: ${link.url}.`;
 
   if (link.kind === "channel")
     {return `${lead} It always opens the newest build on ${channelPhrase(channelOf(link, fallbackChannel))}.${stopsLine(link.expiresAt)}`;}
@@ -388,6 +388,14 @@ export function publishLinkFields(input: LinkInput): LinkFields {
   };
 }
 
+/* @invariant A LINK HANDED OVER TO TRY RUNS THE EXTENSION (Cezar,
+ * 2027-01-01, local too, words only). A build or channel page is the install
+ * page: it shows Install and a run command and runs nothing itself, so the
+ * line for testers calls it that, and the line "to try" is kept for a link
+ * that runs, which extension_preview_web {share: true} makes.
+ */
+const INSTALL_PAGE_NOTE = "value.tellThem hands over the install page, which offers Install and a run command and does not run the extension itself. For someone to try it running, with nothing to install, extension_preview_web {share: true} answers a See it link, or the approval page to open first; send the line it gives instead.";
+
 export function publishNotes(input: {
   data: Record<string, unknown>;
   runs: RunCommand[];
@@ -401,6 +409,7 @@ export function publishNotes(input: {
     { makeEvergreen?: { say?: string; settingsUrl?: string } } | undefined;
   const evergreen = visibility?.makeEvergreen;
   const notes = [
+    INSTALL_PAGE_NOTE,
     held
       ? "extension.dev is not open to the public yet, so the page answers a hold page; it opens at the same address once extension.dev does, and the run command works now."
       : null,

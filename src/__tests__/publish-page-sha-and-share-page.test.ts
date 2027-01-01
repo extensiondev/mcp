@@ -12,7 +12,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { pageLine, pageShaShortened, publishLinkFields } from "../lib/publish-link";
+import { pageLine, pageShaShortened, publishLinkFields, publishNotes } from "../lib/publish-link";
 import { handler } from "../tools/publish";
 
 const FULL = "F25F2B53548B6510836DE8FA675094F92E33F5FB";
@@ -129,7 +129,7 @@ describe("extension_publish names the build the way the page does and says wheth
       ref: { workspace: "cezaraugusto", project: "leon" },
     });
 
-    expect(fields.tellThem).toBe(`Here is ${said} to try: ${SHORT_PAGE}.`);
+    expect(fields.tellThem).toBe(`Here is the install page for ${said}: ${SHORT_PAGE}.`);
     expect(fields.pageLine).toBe(fields.tellThem);
   });
 
@@ -150,7 +150,7 @@ describe("extension_publish names the build the way the page does and says wheth
   it("names the Stable and Preview channels by their display names beside the slug in the tester line", () => {
     const channel = (slug: string) => ({ kind: "channel" as const, url: "https://x.test/c", id: null, expiresAt: null, pointsAt: `latest in ${slug}`, audience: "anyone", scope: null });
 
-    expect(pageLine(channel("stable"), "Leon", null)).toBe("Here is Leon to try: https://x.test/c. It always opens the newest build on the Everyone channel (stable).");
+    expect(pageLine(channel("stable"), "Leon", null)).toBe("Here is the install page for Leon: https://x.test/c. It always opens the newest build on the Everyone channel (stable).");
     expect(pageLine(channel("preview"), "Leon", null)).toContain("the newest build on the Testers channel (preview).");
     expect(pageLine(channel("beta"), "Leon", null)).toContain("the newest build on the beta channel.");
   });
@@ -159,8 +159,10 @@ describe("extension_publish names the build the way the page does and says wheth
     const build = { kind: "build" as const, url: "https://x.test/b", id: null, expiresAt: "2026-12-31T15:00:00.000Z", pointsAt: "this build", audience: "anyone with the link", scope: null };
     const channel = { ...build, kind: "channel" as const, url: "https://x.test/c", pointsAt: "latest in preview" };
 
-    expect(pageLine(build, "Leon", null)).toBe("Here is Leon to try: https://x.test/b. This link stops working on December 31, 2026.");
-    expect(pageLine(channel, "Leon", null)).toBe("Here is Leon to try: https://x.test/c. It always opens the newest build on the Testers channel (preview). This link stops working on December 31, 2026.");
-    expect(pageLine({ ...build, expiresAt: null }, "Leon", null)).toBe("Here is Leon to try: https://x.test/b.");
+    expect(pageLine(build, "Leon", null)).toBe("Here is the install page for Leon: https://x.test/b. This link stops working on December 31, 2026.");
+    expect(pageLine(channel, "Leon", null)).toBe("Here is the install page for Leon: https://x.test/c. It always opens the newest build on the Testers channel (preview). This link stops working on December 31, 2026.");
+    expect(pageLine({ ...build, expiresAt: null }, "Leon", null)).toBe("Here is the install page for Leon: https://x.test/b.");
+    expect(pageLine({ ...build, kind: "preview", expiresAt: null }, "Leon", null)).toBe("Here is Leon to try: https://x.test/b.");
+    expect(publishNotes({ data: {}, runs: [], short: false, held: false, shareLinksUrl: null })).toEqual([expect.stringContaining("does not run the extension itself. For someone to try it running, with nothing to install, extension_preview_web {share: true} answers a See it link, or the approval page to open first")]);
   });
 });
