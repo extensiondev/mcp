@@ -12,6 +12,7 @@ import { consoleOriginUrl } from "./console-urls";
 import { envelope } from "./envelope";
 import { effectiveApiBase, mcpOrigins } from "./origins";
 import { dropTrailing } from "./linear-text";
+import { platformSentence } from "./platform-fetch";
 
 export const PLATFORM_HOLD_CODE = "PLATFORM_NOT_OPEN";
 
@@ -163,7 +164,7 @@ export function allowanceValue(refusal: AllowanceRefusal | null): Record<string,
 }
 
 export function readPlatformMessage(body: unknown): string {
-  return allowanceRefusal(body)?.message ?? messageOf(body);
+  return platformSentence(allowanceRefusal(body)?.message ?? messageOf(body));
 }
 
 export function pricedRefusal(code: string, body: unknown): { hint: string } | null {

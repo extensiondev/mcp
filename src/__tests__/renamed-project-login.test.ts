@@ -231,7 +231,7 @@ describe("a platform refusal that names where the project went", () => {
           ok: false,
           status: 404,
           code: "PROJECT_NOT_FOUND",
-          message: "https://www.extension.dev/api/projects answered 404: The project for this token was not found.",
+          message: "www.extension.dev answered 404: The project for this token was not found.",
           held: false,
           body: { code: "PROJECT_NOT_FOUND" },
         },

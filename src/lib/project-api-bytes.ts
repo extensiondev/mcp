@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { platformFetch } from "./platform-fetch";
+import { platformFetch, platformHost } from "./platform-fetch";
 import { readPlatformCode, readPlatformMessage, sawPlatformHold } from "./platform-hold";
 import { bearerHeaders } from "./request-fetch";
 import { kernelHook } from "./kernel-hooks";
@@ -18,7 +18,7 @@ export type ProjectApiBytes =
   | ProjectApiRefusal;
 
 function unreached(url: string, message: string): ProjectApiRefusal {
-  return { ok: false, status: 0, code: "", message: message || `could not reach ${url}`, held: false, body: null };
+  return { ok: false, status: 0, code: "", message: message || `could not reach ${platformHost(url)}`, held: false, body: null };
 }
 
 /* @invariant A BUILD FILE LEAVES THE PLATFORM THROUGH www, UNDER THE LOGIN'S
@@ -66,7 +66,7 @@ export async function projectApiBytes(
       ok: false,
       status: res.status,
       code: readPlatformCode(body),
-      message: `${url} answered ${res.status}${message ? `: ${message}` : ""}`,
+      message: `${platformHost(url)} answered ${res.status}${message ? `: ${message}` : ""}`,
       held: sawPlatformHold(res, body),
       body,
     };
@@ -75,7 +75,7 @@ export async function projectApiBytes(
   const declared = Number(res.headers?.get?.("content-length") ?? 0);
 
   if (declared > options.maxBytes) {
-    return unreached(url, `${url} is ${declared} bytes, over the ${options.maxBytes} this tool downloads.`);
+    return unreached(url, `The download from ${platformHost(url)} is ${declared} bytes, over the ${options.maxBytes} this tool downloads.`);
   }
 
   let bytes: Buffer;
@@ -83,11 +83,11 @@ export async function projectApiBytes(
   try {
     bytes = Buffer.from(await res.arrayBuffer());
   } catch (err: any) {
-    return unreached(url, `Could not read ${url}: ${err?.message || err}`);
+    return unreached(url, `Could not read the download from ${platformHost(url)}: ${String(err?.message || err).split(url).join(platformHost(url))}`);
   }
 
   if (bytes.length > options.maxBytes) {
-    return unreached(url, `${url} is ${bytes.length} bytes, over the ${options.maxBytes} this tool downloads.`);
+    return unreached(url, `The download from ${platformHost(url)} is ${bytes.length} bytes, over the ${options.maxBytes} this tool downloads.`);
   }
 
   return { ok: true, bytes, headers: res.headers };

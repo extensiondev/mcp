@@ -148,7 +148,7 @@ describe("awaitRecordedOutcome reads the platform's record until it shows the ac
         read: async () => {
           reads += 1;
           if (reads === 1) return missedRead({ status: 0, message: "could not reach https://api.test/api/cli/stores/submissions: the platform did not answer within 15 s" });
-          if (reads === 2) return missedRead({ status: 429, message: "https://api.test/api/cli/stores/submissions answered 429", retryAfterSeconds: 20 });
+          if (reads === 2) return missedRead({ status: 429, message: "api.test answered 429", retryAfterSeconds: 20 });
 
           return { ok: true, record: { status: "failed" } };
         },
@@ -206,13 +206,13 @@ describe("awaitRecordedOutcome reads the platform's record until it shows the ac
       read: async () => {
         reads += 1;
 
-        return missedRead({ status: 401, message: "https://api.test/api/cli/stores/submissions answered 401" });
+        return missedRead({ status: 401, message: "api.test answered 401" });
       },
       judge: () => ({ kind: "waiting" }),
     });
 
     expect(reads).toBe(1);
-    expect(refused.outcome).toMatchObject({ recorded: false, readProblem: "https://api.test/api/cli/stores/submissions answered 401", waitedSeconds: 0 });
+    expect(refused.outcome).toMatchObject({ recorded: false, readProblem: "api.test answered 401", waitedSeconds: 0 });
     expect(refused.outcome.readMisses).toBeUndefined();
   });
 

@@ -74,7 +74,7 @@ export { TRANSIENT_READ_STATUSES, WAIT_SECONDS_DEFAULT, WAIT_SECONDS_MAX, misses
 export type { CallDeadline, WaitCut } from "./lib/outcome-clock";
 export { GRANT_QUERY, REGISTRY_TOKEN_QUERY, artifactWithAddress, channelXpiAddress, isPackageArtifact, packageAddress, packageAddressMode, packageFileOf, shareGrantOf, updateManifestAddress } from "./lib/package-address";
 export type { PackageScope } from "./lib/package-address";
-export { PLATFORM_DISPATCH_TIMEOUT_MS, bearerFetch, platformFetch, withoutRedirects } from "./lib/platform-fetch";
+export { PLATFORM_DISPATCH_TIMEOUT_MS, bearerFetch, platformFetch, platformHost, platformSentence, withoutRedirects } from "./lib/platform-fetch";
 export { PLATFORM_HOLD_CODE, PLATFORM_HOLD_STATUS, PLATFORM_HOLD_STILL_WORKS, allowanceRefusal, allowanceValue, closedForOf, closedForThisAccount, laneClosedFacts, laneClosedHint, platformHoldEnvelope, platformHoldMessage, pricedRefusal, readPlatformCode, readPlatformMessage, refusedAtApproval, sawPlatformHold, templatesOrigin } from "./lib/platform-hold";
 export type { CreatePrefill } from "./lib/platform-hold";
 export { THEME_EDITOR_NOTE, THEME_EDITOR_SOURCE, carriesTheme, themeEditorUrl } from "./lib/theme-editor-link";

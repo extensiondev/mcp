@@ -59,13 +59,37 @@ export function platformBoundMs(kind: PlatformFetchKind): number {
   return kind === "dispatch" ? PLATFORM_DISPATCH_TIMEOUT_MS : PLATFORM_READ_TIMEOUT_MS;
 }
 
-function hostOf(url: string): string {
+const PLATFORM_SENTENCE_MAX = 300;
+
+const SENTENCE_CONTROL = /[\p{Cc}\p{Cf}\u2028\u2029]+/gu;
+
+/* @invariant A PLATFORM SENTENCE REACHES THE PERSON AS ONE BOUNDED LINE.
+ * Every tool relays the platform's message into hint and error text, so it
+ * goes through here: control and format characters (zero-width marks and
+ * direction overrides among them) become a space, runs of space collapse,
+ * and past 300 characters it ends in an ellipsis.
+ */
+export function platformSentence(text: string): string {
+  const flat = text.replace(SENTENCE_CONTROL, " ").replace(/\s+/g, " ").trim();
+  const chars = Array.from(flat);
+
+  return chars.length > PLATFORM_SENTENCE_MAX ? `${chars.slice(0, PLATFORM_SENTENCE_MAX - 1).join("").trimEnd()}…` : flat;
+}
+
+/* @invariant A PLATFORM MESSAGE NAMES THE HOST, NEVER THE ROUTE (ledger
+ * 2309). The route carries project and record ids and the model relays these
+ * messages to people, so a refusal or an unreached read says which host
+ * answered and what it said, and the path and query stay out.
+ */
+export function platformHost(url: string): string {
   try {
-    return new URL(url).host;
+    return new URL(url).host || "the platform";
   } catch {
-    return url;
+    return "the platform";
   }
 }
+
+const hostOf = platformHost;
 
 function causeCode(err: unknown): string {
   const seen = new Set<unknown>();
@@ -89,21 +113,21 @@ export function unreachedBy(url: string, err: unknown, boundMs: number): Platfor
   const name = err instanceof Error ? err.name : "";
   const code = causeCode(err);
   const host = hostOf(url);
-  const said = err instanceof Error ? err.message : String(err);
+  const said = (err instanceof Error ? err.message : String(err)).split(url).join(host);
 
   if (name === "TimeoutError" || code === "UND_ERR_CONNECT_TIMEOUT" || code === "UND_ERR_HEADERS_TIMEOUT") {
-    return { kind: "timeout", message: `could not reach ${url}: the platform did not answer within ${ruleDuration(boundMs, { sentence: true })}` };
+    return { kind: "timeout", message: `could not reach ${host}: the platform did not answer within ${ruleDuration(boundMs, { sentence: true })}` };
   }
 
   if (DNS_CODES.has(code)) {
-    return { kind: "dns", message: `could not reach ${url}: ${host} could not be resolved (DNS ${code})` };
+    return { kind: "dns", message: `could not reach ${host}: the name could not be resolved (DNS ${code})` };
   }
 
   if (REFUSED_CODES.has(code)) {
-    return { kind: "refused", message: `could not reach ${url}: the connection was refused by ${host} (${code})` };
+    return { kind: "refused", message: `could not reach ${host}: the connection was refused (${code})` };
   }
 
-  return { kind: "network", message: `could not reach ${url}: ${code ? `${code}, ` : ""}${said}` };
+  return { kind: "network", message: `could not reach ${host}: ${code ? `${code}, ` : ""}${said}` };
 }
 
 /* @invariant ONE BOUNDED FETCH PER PLATFORM CALL, AND THE BOUND IS THIS

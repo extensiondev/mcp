@@ -24,7 +24,7 @@ import {
   sawPlatformHold,
 } from "./platform-hold";
 import { PROJECT_MOVED_STATUS, readProjectMove, type ProjectMove } from "./project-move";
-import { platformFetch } from "./platform-fetch";
+import { platformFetch, platformHost } from "./platform-fetch";
 import { bearerHeaders } from "./request-fetch";
 import { kernelHook } from "./kernel-hooks";
 import { tokenRefusal } from "./token-refusal";
@@ -192,7 +192,7 @@ async function readProjectId(args: {
   const url = `${base}/api/cli/whoami`;
   const { res, body, error } = await getJson(url, credential.token, args.command, undefined, credential.ref);
 
-  if (!res) return { ok: false, reason: "unreachable", message: error ?? `could not reach ${url}` };
+  if (!res) return { ok: false, reason: "unreachable", message: error ?? `could not reach ${platformHost(url)}` };
 
   if (sawPlatformHold(res, body)) {
     return { ok: false, reason: "held", message: readPlatformMessage(body), body };
@@ -212,7 +212,7 @@ async function readProjectId(args: {
     return {
       ok: false,
       reason: "unreachable",
-      message: `${url} answered ${res.status} without a project id, so the project's platform records cannot be addressed.`,
+      message: `${platformHost(url)} answered ${res.status} without a project id, so the project's platform records cannot be addressed.`,
     };
   }
 
@@ -404,13 +404,13 @@ export async function platformApiGet<T = unknown>(
   const url = `${api.base}${path}${qs ? `?${qs}` : ""}`;
 
   if (send && askOnlyBlocks(send.method, send.body, path)) {
-    return { ok: false, status: 0, code: ASK_ONLY_CODE, message: `A call that only asks for approvals never writes, so the ${send.method} to ${url.split("?")[0]} was not sent. Nothing was executed.`, held: false, body: null };
+    return { ok: false, status: 0, code: ASK_ONLY_CODE, message: `A call that only asks for approvals never writes, so the ${send.method} to ${platformHost(url)} was not sent. Nothing was executed.`, held: false, body: null };
   }
 
   const { res, body, error } = await getJson(url, api.token, api.command, send, api.ref);
 
   if (!res) {
-    return { ok: false, status: 0, code: "", message: error ?? `could not reach ${url}`, held: false, body: null };
+    return { ok: false, status: 0, code: "", message: error ?? `could not reach ${platformHost(url)}`, held: false, body: null };
   }
 
   if (res.ok && body !== null) return { ok: true, json: body as T };
@@ -423,7 +423,7 @@ export async function platformApiGet<T = unknown>(
     ok: false,
     status: res.status,
     code: readPlatformCode(body),
-    message: `${url.split("?")[0]} answered ${res.status}${message ? `: ${message}` : res.ok ? " without a JSON body" : ""}`,
+    message: `${platformHost(url)} answered ${res.status}${message ? `: ${message}` : res.ok ? " without a JSON body" : ""}`,
     held,
     body,
     ...(retryAfterSeconds ? { retryAfterSeconds } : {}),

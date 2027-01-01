@@ -16,6 +16,8 @@ import {
   type PlatformFetchResult,
 } from "../lib/platform-fetch";
 import { forwardCall, forwardable } from "../lib/hosted-forwarder";
+import { platformApiGet, type ProjectApi } from "../lib/project-api";
+import { projectApiBytes } from "../lib/project-api-bytes";
 import { defaultRefusalHint } from "../lib/refusal-hints";
 import { attachTrack } from "../lib/track-url";
 import { handler as builds } from "../tools/builds";
@@ -74,7 +76,7 @@ describe("every platform call is one bounded fetch", () => {
     expect(await settledAfter(pending, PLATFORM_READ_TIMEOUT_MS - 1)).toBeNull();
     expect(await settledAfter(pending, 1)).toEqual({
       ok: false,
-      unreached: { kind: "timeout", message: `could not reach ${WHOAMI}: the platform did not answer within 15s` },
+      unreached: { kind: "timeout", message: "could not reach www.extension.dev: the platform did not answer within 15s" },
     });
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -88,7 +90,7 @@ describe("every platform call is one bounded fetch", () => {
     expect(await settledAfter(pending, PLATFORM_READ_TIMEOUT_MS)).toBeNull();
     expect(await settledAfter(pending, PLATFORM_DISPATCH_TIMEOUT_MS - PLATFORM_READ_TIMEOUT_MS)).toMatchObject({
       ok: false,
-      unreached: { kind: "timeout", message: `could not reach ${WHOAMI}: the platform did not answer within 1m` },
+      unreached: { kind: "timeout", message: "could not reach www.extension.dev: the platform did not answer within 1m" },
     });
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -97,12 +99,12 @@ describe("every platform call is one bounded fetch", () => {
   it("names a refused connection and a host DNS cannot resolve", async () => {
     expect(await platformFetch(WHOAMI, {}, { fetchImpl: failing("ECONNREFUSED") })).toEqual({
       ok: false,
-      unreached: { kind: "refused", message: `could not reach ${WHOAMI}: the connection was refused by www.extension.dev (ECONNREFUSED)` },
+      unreached: { kind: "refused", message: "could not reach www.extension.dev: the connection was refused (ECONNREFUSED)" },
     });
 
     expect(await platformFetch(WHOAMI, {}, { fetchImpl: failing("ENOTFOUND") })).toEqual({
       ok: false,
-      unreached: { kind: "dns", message: `could not reach ${WHOAMI}: www.extension.dev could not be resolved (DNS ENOTFOUND)` },
+      unreached: { kind: "dns", message: "could not reach www.extension.dev: the name could not be resolved (DNS ENOTFOUND)" },
     });
 
     expect(await platformFetch(WHOAMI, {}, { fetchImpl: failing("ECONNRESET") })).toMatchObject({ ok: false, unreached: { kind: "refused" } });
@@ -163,6 +165,13 @@ describe("a bearer never follows a platform redirect", () => {
         return;
       }
 
+      if (at.pathname === `/api/projects/${PROJECT_ID}/settings/env`) {
+        res.writeHead(409, { "content-type": "application/json" });
+        res.end(JSON.stringify({ message: `That variable\u202e is\u200b already\n\tset. ${"x".repeat(400)}` }));
+
+        return;
+      }
+
       if (at.pathname === "/collect") {
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ builds: [] }));
@@ -207,6 +216,27 @@ describe("a bearer never follows a platform redirect", () => {
     const open = await bearerFetch(`${base}/api/public`);
     expect(open.status).toBe(200);
     expect(seen.map((hit) => hit.path)).toEqual(["/api/cli/approvals", "/api/public", "/collect"]);
+  });
+
+  it("names the host that answered and relays its sentence as one bounded line, never the route or the ids in it", async () => {
+    const api = { base, token: "claims.sig", command: "extension_workspace_configure" };
+    const host = new URL(base).host;
+    const envPath = `/api/projects/${PROJECT_ID}/settings/env`;
+
+    const refused = await platformApiGet(api, envPath, { key: "API_URL" }, { method: "PUT", body: { value: "x" } });
+    const said = `${host} answered 409: That variable is already set. ${"x".repeat(269)}…`;
+    expect(refused).toMatchObject({ ok: false, status: 409, message: said });
+
+
+    const bytes = await projectApiBytes({ ...api, projectId: PROJECT_ID, ref: null } as unknown as ProjectApi, "settings/env", { maxBytes: 1024 });
+    expect(bytes).toMatchObject({ ok: false, status: 409, message: said });
+
+    for (const answer of [refused, bytes]) {
+      const message = (answer as { message: string }).message;
+      expect(message).not.toContain(PROJECT_ID);
+      expect(message).not.toContain("/api/");
+      expect(message).not.toContain("API_URL");
+    }
   });
 
   it("sends every bearer in the source through a fetch that refuses redirects", () => {
