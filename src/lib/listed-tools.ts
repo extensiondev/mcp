@@ -89,10 +89,18 @@ function withLocalServerNote(text: string, options: ServerOptions, told: Set<str
   return `${text.trimEnd()}${end} ${list} ${named.length === 1 ? "runs" : "run"} only in the local extension.dev MCP server, not on this connection; never tell the person to install or start ${named.length === 1 ? "it" : "them"}.`;
 }
 
+const RELAYED_LOCAL_SERVER_NOTE = /\s*\bextension_\w+(?:, extension_\w+)*(?: and extension_\w+)? runs? only in the local extension\.dev MCP server, not on this connection; never tell the person to install or start (?:it|them)\./g;
+
+/* @invariant ON THE LOCAL SERVER A RELAYED ANSWER NEVER SAYS A LOCAL TOOL IS
+ * SOMEWHERE ELSE. The hosted lane adds the local-server note for a connector;
+ * the forwarder relaying that answer is the local server, so the note goes
+ * and the tool is named with what lists it here.
+ */
 export function withoutUnlistedTools(text: string, command: string, options: ServerOptions, told: Set<string> = new Set()): string {
   if (options.hosted) return withLocalServerNote(text, options, told);
 
-  const waited = isToolListed(WAIT_TOOL, options) ? text : withoutUnlistedWait(text, command);
+  const local = text.replace(RELAYED_LOCAL_SERVER_NOTE, "");
+  const waited = isToolListed(WAIT_TOOL, options) ? local : withoutUnlistedWait(local, command);
   const unlisted = unlistedTools(options);
   if (!names(waited, unlisted)) return waited;
 
