@@ -2,9 +2,9 @@
   "schema": "templates-catalog/v1",
   "source": {
     "repo": "extensiondev/templates",
-    "commit": "1e430958e94c7df1e5ee88c29c66f1c9fb103b43"
+    "commit": "f491877d45728a8c5932b676e30a6b868ed5531a"
   },
-  "generatedAt": "2026-12-29T21:01:38.042Z",
+  "generatedAt": "2027-01-01T15:03:14.964Z",
   "workspace": "extension-dev",
   "templates": [
     {
@@ -106,7 +106,8 @@
       ],
       "screenshot": "templates/ai-chat-companion/screenshot.png",
       "icon": "templates/ai-chat-companion/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/ai-chat-companion",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/ai-chat-companion",
+      "planable": false,
       "purpose": "A side panel chat about the current page, using your own API key for the AI provider you pick.",
       "makeItYours": [
         "Add Google Gemini as a third provider next to OpenAI and Anthropic.",
@@ -126,30 +127,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "ai-chat-companion",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_2502e836-ab68-40b3-9164-ba00d2684d7b"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/ai-chat-companion/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/ai-chat-companion/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ai-chat-companion/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "add00d78b19343b9ff54002a278069ab32a663da3762f926e786733c4017bb4f",
-          "size": 23963
+          "sha256": "b2c1c9c9324467eaca9977ba9b60ae1f69dedbfa5d7e353032da205f389f7ad4",
+          "size": 21269
         },
         "edge": {
-          "sha256": "add00d78b19343b9ff54002a278069ab32a663da3762f926e786733c4017bb4f",
-          "size": 23963
+          "sha256": "b2c1c9c9324467eaca9977ba9b60ae1f69dedbfa5d7e353032da205f389f7ad4",
+          "size": 21269
         },
         "firefox": {
-          "sha256": "0f5fb268fdefab936a48ae16007597ab5fe4d38b8ba6f44f55b664c29ca9d1ea",
-          "size": 24027
+          "sha256": "754904783618aaf8ddcfc598e09768a715ae08dcbf7d1504386ce19b25d8f8e8",
+          "size": 21333
         }
       }
     },
@@ -251,7 +252,8 @@
       ],
       "screenshot": "templates/ask-this-page/screenshot.png",
       "icon": "templates/ask-this-page/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/ask-this-page",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/ask-this-page",
+      "planable": false,
       "purpose": "A side panel that summarizes the page you are on or answers your questions about it, using your own Anthropic API key.",
       "makeItYours": [
         "Add a Translate button that rewrites the page summary in the language I pick in Settings.",
@@ -271,30 +273,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "ask-this-page",
-        "buildId": "013bb57",
+        "buildId": "f6fcc48",
         "id": "prj_2a8b46f8-1e76-404d-bf6c-fce0b107d440"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/ask-this-page/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/ask-this-page/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/ask-this-page/builds/013bb57/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/ask-this-page/builds/013bb57/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/ask-this-page/builds/013bb57/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/ask-this-page/builds/f6fcc48/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ask-this-page/builds/f6fcc48/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ask-this-page/builds/f6fcc48/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "916f85a4f5439739801f01cd16ad50da3502b2bfe670075a16b79c744de92b2b",
-          "size": 36240
+          "sha256": "43f8d488b7b2a78538d28975fc8ab10a78addc7a1bcc7dc6282e00c65fa34813",
+          "size": 31204
         },
         "edge": {
-          "sha256": "916f85a4f5439739801f01cd16ad50da3502b2bfe670075a16b79c744de92b2b",
-          "size": 36240
+          "sha256": "43f8d488b7b2a78538d28975fc8ab10a78addc7a1bcc7dc6282e00c65fa34813",
+          "size": 31204
         },
         "firefox": {
-          "sha256": "8340fa98140777615beff0b79c5aba030ef04829d05716296c37ed82cbd7ee74",
-          "size": 36299
+          "sha256": "d20b6d204a3ab76c8ad3a598da6ce42baa583f9522e8476eef64fa570781aad5",
+          "size": 31264
         }
       }
     },
@@ -385,7 +387,8 @@
       ],
       "screenshot": "templates/chess-puzzle-new-tab/screenshot.png",
       "icon": "templates/chess-puzzle-new-tab/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/chess-puzzle-new-tab",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/chess-puzzle-new-tab",
+      "planable": false,
       "purpose": "Replaces the new tab page with the Lichess daily chess puzzle, played right on the page.",
       "makeItYours": [
         "Keep a streak of the days I solved the puzzle and show it above the board.",
@@ -405,30 +408,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "chess-puzzle-new-tab",
-        "buildId": "d177da2",
+        "buildId": "f491877",
         "id": "prj_00ba7429-5f2c-4faf-aa2c-7ca75f345acf"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/chess-puzzle-new-tab/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/chess-puzzle-new-tab/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/chess-puzzle-new-tab/builds/d177da2/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/chess-puzzle-new-tab/builds/d177da2/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/chess-puzzle-new-tab/builds/d177da2/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/chess-puzzle-new-tab/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/chess-puzzle-new-tab/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/chess-puzzle-new-tab/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "566bb422e17c5004f1efd3cffd8e711c1e6cec9d15fe58ce94ca189a507a5bcf",
-          "size": 16975
+          "sha256": "0388b8969d28fa93d2671bd933f0dfa0afd1be2b33c5e5869e4aeed778c0fc6d",
+          "size": 16971
         },
         "edge": {
-          "sha256": "566bb422e17c5004f1efd3cffd8e711c1e6cec9d15fe58ce94ca189a507a5bcf",
-          "size": 16975
+          "sha256": "0388b8969d28fa93d2671bd933f0dfa0afd1be2b33c5e5869e4aeed778c0fc6d",
+          "size": 16971
         },
         "firefox": {
-          "sha256": "506e2042f1736099e3dc884a0c5657758e9795c760e0d8c69593d89c1640dfdd",
-          "size": 17020
+          "sha256": "72e448fdc1bdf597354984e65f1237228ba2959dd2f67c1629f91a7fab9304f7",
+          "size": 17016
         }
       }
     },
@@ -533,7 +536,8 @@
       ],
       "screenshot": "templates/claim-check/screenshot.png",
       "icon": "templates/claim-check/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/claim-check",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/claim-check",
+      "planable": false,
       "purpose": "A side panel that lists the main claims of the page you read and marks those with no source, using your own Anthropic API key.",
       "makeItYours": [
         "Add a Copy button that copies the claims with no source as a list I can paste into a talk page.",
@@ -553,30 +557,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "claim-check",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_62f924d2-751d-4235-8b2a-bd991782529e"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/claim-check/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/claim-check/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/claim-check/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/claim-check/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/claim-check/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/claim-check/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/claim-check/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/claim-check/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "4c8b5ae6c071827f0fb76cfa3acc6c3996a6423d1fb8c0cce133b67efc63490b",
-          "size": 49820
+          "sha256": "867343ea1b343c4626177e93632f4d8c9550640cd7804fd239211b1bfba545ad",
+          "size": 44236
         },
         "edge": {
-          "sha256": "4c8b5ae6c071827f0fb76cfa3acc6c3996a6423d1fb8c0cce133b67efc63490b",
-          "size": 49820
+          "sha256": "867343ea1b343c4626177e93632f4d8c9550640cd7804fd239211b1bfba545ad",
+          "size": 44236
         },
         "firefox": {
-          "sha256": "489da99a10cb0b2ee09482438481c70a93ecfd79919f227af8cb22efd8b3f70f",
-          "size": 49881
+          "sha256": "ea00ac5e9458780cd91acd9022e198f3af9f9d20dd6ea45ed7592a6ba5f9cd5a",
+          "size": 44297
         }
       }
     },
@@ -666,7 +670,8 @@
       ],
       "screenshot": "templates/clean-up-youtube/screenshot.png",
       "icon": "templates/clean-up-youtube/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/clean-up-youtube",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/clean-up-youtube",
+      "planable": false,
       "purpose": "Hides YouTube Shorts, the suggested videos sidebar and comments, with three switches in a popup.",
       "makeItYours": [
         "Hide the whole right column on a watch page, not only the suggested videos.",
@@ -686,29 +691,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "clean-up-youtube",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_cdbf82d4-235b-4edd-b82b-90c1c3054ecf"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/clean-up-youtube/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/clean-up-youtube/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/clean-up-youtube/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "8aec324117649ed5644656ad8507efad7bb4ff39aa2311690d848eb36641e786",
+          "sha256": "73082585910dcf28af5b3f82e1d6413a49ea6eb2df1b2513c45d7b80051fe78b",
           "size": 17522
         },
         "edge": {
-          "sha256": "8aec324117649ed5644656ad8507efad7bb4ff39aa2311690d848eb36641e786",
+          "sha256": "73082585910dcf28af5b3f82e1d6413a49ea6eb2df1b2513c45d7b80051fe78b",
           "size": 17522
         },
         "firefox": {
-          "sha256": "f825822a72f754f81d9956a1eae556f55853d8b5750ab0dd216fe6eb3e78189a",
+          "sha256": "24dc2d6b67e91aadc2a6a3f1ffe7ad2844bcea221e918e2eb4f01336cd325641",
           "size": 17590
         }
       }
@@ -801,7 +806,8 @@
       ],
       "screenshot": "templates/clip-to-markdown/screenshot.png",
       "icon": "templates/clip-to-markdown/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/clip-to-markdown",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/clip-to-markdown",
+      "planable": false,
       "purpose": "Turns the selection or the whole article on a page into Markdown, then copies it or saves a .md file.",
       "makeItYours": [
         "Add YAML front matter with the title, address and date to every clip.",
@@ -821,30 +827,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "clip-to-markdown",
-        "buildId": "ab5fe34",
+        "buildId": "f491877",
         "id": "prj_214a3c63-1a1d-4a0d-9d12-ee431832d88f"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/clip-to-markdown/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/clip-to-markdown/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/ab5fe34/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/ab5fe34/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/ab5fe34/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/clip-to-markdown/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "5463c2d97553b8011c4f77c2dd53490ff7c93a58a3da878169845068cfdbdbce",
-          "size": 14396
+          "sha256": "17924a04023b7ae6e35b7e9f8577c4a804e95b1c65817be9796dc8b212f56660",
+          "size": 12723
         },
         "edge": {
-          "sha256": "5463c2d97553b8011c4f77c2dd53490ff7c93a58a3da878169845068cfdbdbce",
-          "size": 14396
+          "sha256": "17924a04023b7ae6e35b7e9f8577c4a804e95b1c65817be9796dc8b212f56660",
+          "size": 12723
         },
         "firefox": {
-          "sha256": "3bb4a38ef99f823d37f1e379b6814d62372ef4b6b7914ffc334d90e08198f35a",
-          "size": 14442
+          "sha256": "43566a5262ed989c95a522985940b7c04657bb214b025446c2ab85f8055ca46c",
+          "size": 12769
         }
       }
     },
@@ -944,7 +950,8 @@
       ],
       "screenshot": "templates/declutter-reddit/screenshot.png",
       "icon": "templates/declutter-reddit/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/declutter-reddit",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/declutter-reddit",
+      "planable": false,
       "purpose": "Hides promoted posts, the sidebar, Recommended, Popular and chat on Reddit, each behind its own switch.",
       "makeItYours": [
         "Also hide the left navigation menu and the trending searches.",
@@ -964,30 +971,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "declutter-reddit",
-        "buildId": "7a1c9dd",
+        "buildId": "f6fcc48",
         "id": "prj_9c3db686-7e6c-493f-a860-aa5b0366122d"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/declutter-reddit/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/declutter-reddit/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/declutter-reddit/builds/7a1c9dd/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/declutter-reddit/builds/7a1c9dd/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/declutter-reddit/builds/7a1c9dd/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/declutter-reddit/builds/f6fcc48/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/declutter-reddit/builds/f6fcc48/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/declutter-reddit/builds/f6fcc48/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "78f29f916ece8e833824a4ae052a53a1660ce8a332115cd727444515f0bc30e3",
-          "size": 47710
+          "sha256": "61181b3f930d2c5e1e4c72207ec2604aeaf6afc8527d965739dce788d731f1fa",
+          "size": 47712
         },
         "edge": {
-          "sha256": "78f29f916ece8e833824a4ae052a53a1660ce8a332115cd727444515f0bc30e3",
-          "size": 47710
+          "sha256": "61181b3f930d2c5e1e4c72207ec2604aeaf6afc8527d965739dce788d731f1fa",
+          "size": 47712
         },
         "firefox": {
-          "sha256": "355499d49c55f13301f5909e6fd680d44c14bbf0bb633d09146547dcd3e15f4d",
-          "size": 47780
+          "sha256": "bde9a39bb865cda34bccdc53d5c7e145dd7cc943a8a6ebe3599aa5bedc76c60f",
+          "size": 47781
         }
       }
     },
@@ -1091,7 +1098,8 @@
       ],
       "screenshot": "templates/explain-this-code/screenshot.png",
       "icon": "templates/explain-this-code/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/explain-this-code",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/explain-this-code",
+      "planable": false,
       "purpose": "A side panel that explains the GitHub file, pull request or code selection you are reading, using your own Anthropic API key.",
       "makeItYours": [
         "Add an Explain like I'm new button that also defines every library and pattern the code uses.",
@@ -1111,30 +1119,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "explain-this-code",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_f5605e50-e90f-48df-8e7b-50e3af598b3f"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/explain-this-code/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/explain-this-code/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/explain-this-code/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/explain-this-code/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/explain-this-code/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/explain-this-code/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/explain-this-code/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/explain-this-code/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "0643746fda985b80075453a2739a4e004e8628037240e99ee73234920c202522",
-          "size": 24274
+          "sha256": "1478e82b4d356d3ab4f6b124bb19814bd6530e1da47a79da087ce3be47c83027",
+          "size": 21416
         },
         "edge": {
-          "sha256": "0643746fda985b80075453a2739a4e004e8628037240e99ee73234920c202522",
-          "size": 24274
+          "sha256": "1478e82b4d356d3ab4f6b124bb19814bd6530e1da47a79da087ce3be47c83027",
+          "size": 21416
         },
         "firefox": {
-          "sha256": "03d503f587b1978a8d476bf0138c89bcb6b7f59811f98a98ce1a456fe78cfd83",
-          "size": 24337
+          "sha256": "a4774b7de708497aae86db01442f6795b6cd5731bbf99940386454267e3f83be",
+          "size": 21478
         }
       }
     },
@@ -1238,7 +1246,8 @@
       ],
       "screenshot": "templates/explain-this-paper/screenshot.png",
       "icon": "templates/explain-this-paper/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/explain-this-paper",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/explain-this-paper",
+      "planable": false,
       "purpose": "A side panel that explains the arXiv paper you are reading in plain words and answers follow-ups, using your own Anthropic API key.",
       "makeItYours": [
         "Add a Glossary button that lists every technical term in the paper with a one-line meaning.",
@@ -1258,30 +1267,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "explain-this-paper",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_1a40e8a7-202c-4431-a79d-504b73b32818"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/explain-this-paper/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/explain-this-paper/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/explain-this-paper/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/explain-this-paper/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/explain-this-paper/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/explain-this-paper/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/explain-this-paper/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/explain-this-paper/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "bbed32f0062a8782619aab2a4d814d04eed874f80c11ce963205bb9ec1cfdc23",
-          "size": 21195
+          "sha256": "ffe53b55a5ed7bbec41539a37bbb3417c9f807e11e51f71e20fb027af38cc232",
+          "size": 18845
         },
         "edge": {
-          "sha256": "bbed32f0062a8782619aab2a4d814d04eed874f80c11ce963205bb9ec1cfdc23",
-          "size": 21195
+          "sha256": "ffe53b55a5ed7bbec41539a37bbb3417c9f807e11e51f71e20fb027af38cc232",
+          "size": 18845
         },
         "firefox": {
-          "sha256": "30d17fa1b37bd24f2ac99332f5fe5198c31ea0426157c1b2b241230c44e0354e",
-          "size": 21257
+          "sha256": "519ae2eed20771c89287f92a6ee7e87d4370485340e88928c2f34880a0ee9824",
+          "size": 18906
         }
       }
     },
@@ -1380,7 +1389,8 @@
       ],
       "screenshot": "templates/focus-gate/screenshot.png",
       "icon": "templates/focus-gate/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/focus-gate",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/focus-gate",
+      "planable": false,
       "purpose": "Puts a short countdown gate in front of the sites you list, with a popup switch to turn focus on or off.",
       "makeItYours": [
         "Only show the gate between 9 and 5 on weekdays.",
@@ -1400,29 +1410,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "focus-gate",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_90de2cd0-ad9c-4379-a6f5-3affd4e298d9"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/focus-gate/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/focus-gate/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/focus-gate/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/focus-gate/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/focus-gate/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/focus-gate/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/focus-gate/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/focus-gate/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "4c8777aaa75481559a30034be6175fda3263bf429093a63ed5f88810b7ffbd79",
+          "sha256": "bb938219cee4ef482aa18262764e0f0a70123f425cd90e4501ea30da38895d0f",
           "size": 16006
         },
         "edge": {
-          "sha256": "4c8777aaa75481559a30034be6175fda3263bf429093a63ed5f88810b7ffbd79",
+          "sha256": "bb938219cee4ef482aa18262764e0f0a70123f425cd90e4501ea30da38895d0f",
           "size": 16006
         },
         "firefox": {
-          "sha256": "24f41a99a0d82e4d6a8192a643e04456a40e7e97a56900a9759c5719bb2bdd5e",
+          "sha256": "5a4c4d8e495d7f678579923c2c7cef9878921715f05fa660467a42efb49179ce",
           "size": 16077
         }
       }
@@ -1512,7 +1522,8 @@
       ],
       "screenshot": "templates/form-replay/screenshot.png",
       "icon": "templates/form-replay/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/form-replay",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/form-replay",
+      "planable": false,
       "purpose": "Records the values of a form on the current page and fills them back later on the same site, from a popup.",
       "makeItYours": [
         "Let me rename a recording and pick one to replay with a keyboard shortcut.",
@@ -1532,30 +1543,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "form-replay",
-        "buildId": "013bb57",
+        "buildId": "f6fcc48",
         "id": "prj_6448938f-a428-4dc4-9061-6b766d6b9469"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/form-replay/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/form-replay/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/form-replay/builds/013bb57/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/form-replay/builds/013bb57/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/form-replay/builds/013bb57/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/form-replay/builds/f6fcc48/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/form-replay/builds/f6fcc48/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/form-replay/builds/f6fcc48/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "eb40af1e60dc07028159333161cf6602698c9c61ab02c48e2068acafa213a0c4",
-          "size": 20616
+          "sha256": "bccd24e58facd2c1165d70952d37c2993b8bd24535068e0f8c03ba56e2eea633",
+          "size": 20614
         },
         "edge": {
-          "sha256": "eb40af1e60dc07028159333161cf6602698c9c61ab02c48e2068acafa213a0c4",
-          "size": 20616
+          "sha256": "bccd24e58facd2c1165d70952d37c2993b8bd24535068e0f8c03ba56e2eea633",
+          "size": 20614
         },
         "firefox": {
-          "sha256": "f89816d82569a90231335c8f972a473dd644e5a601fab066cd0e32b7ac58be9f",
-          "size": 20682
+          "sha256": "e0dd3ed2b0c6f1e17d6161840f403fed321f5bb4b594b1a1a8f6fe96ace81e53",
+          "size": 20680
         }
       }
     },
@@ -1649,7 +1660,8 @@
       ],
       "screenshot": "templates/gmail-quick-replies/screenshot.png",
       "icon": "templates/gmail-quick-replies/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/gmail-quick-replies",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/gmail-quick-replies",
+      "planable": false,
       "purpose": "Adds a Quick replies button to Gmail's reply box that inserts your saved snippets at the cursor.",
       "makeItYours": [
         "Fill {name} in a snippet with the first name of the person I am replying to.",
@@ -1669,30 +1681,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "gmail-quick-replies",
-        "buildId": "013bb57",
+        "buildId": "f6fcc48",
         "id": "prj_441a3433-4478-4eb5-95b9-304c4c125ee8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/gmail-quick-replies/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/gmail-quick-replies/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/013bb57/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/013bb57/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/013bb57/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/f6fcc48/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/f6fcc48/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/gmail-quick-replies/builds/f6fcc48/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "0fda16a72b57fe2a89c9e19e9fc294e5cfe7b025f7dfc49e6f2a086b4137342e",
-          "size": 23104
+          "sha256": "df39f16d9e6b0145025b871c23f173c5b3d8a1c41e812e5c9f15d9b6f6f83fe8",
+          "size": 23105
         },
         "edge": {
-          "sha256": "0fda16a72b57fe2a89c9e19e9fc294e5cfe7b025f7dfc49e6f2a086b4137342e",
-          "size": 23104
+          "sha256": "df39f16d9e6b0145025b871c23f173c5b3d8a1c41e812e5c9f15d9b6f6f83fe8",
+          "size": 23105
         },
         "firefox": {
-          "sha256": "3e5eeac692b32cc3ebe7ff36041726f07932d8521651092000281987e1afae9f",
-          "size": 23158
+          "sha256": "bd10d3ed24eaaa7aea55a158da57285aaa9002dfb2bdf4bfdab5a59b128371c1",
+          "size": 23157
         }
       }
     },
@@ -1782,7 +1794,8 @@
       ],
       "screenshot": "templates/go-links/screenshot.png",
       "icon": "templates/go-links/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/go-links",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/go-links",
+      "planable": false,
       "purpose": "Opens short go links from the address bar: type go and a name, and the new tab page lists, searches and edits your links.",
       "makeItYours": [
         "Let a link hold a %s that is replaced by what I type after its name, like go/jira 123.",
@@ -1802,30 +1815,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "go-links",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_04c77f32-39bc-4f55-a15f-ee171d5b7730"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/go-links/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/go-links/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/go-links/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/go-links/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/go-links/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/go-links/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/go-links/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/go-links/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "b2824622493b67665d7fc91baa7a0315c0cfedafd91d77aa718a7bbf4e12a036",
-          "size": 15500
+          "sha256": "fb205fe4b06e9367b4bfd47729b1739a29e186274f2d1b1cd642ba82fc80adb0",
+          "size": 15498
         },
         "edge": {
-          "sha256": "b2824622493b67665d7fc91baa7a0315c0cfedafd91d77aa718a7bbf4e12a036",
-          "size": 15500
+          "sha256": "fb205fe4b06e9367b4bfd47729b1739a29e186274f2d1b1cd642ba82fc80adb0",
+          "size": 15498
         },
         "firefox": {
-          "sha256": "6a7383d31db14d0876eec6588c768790ad8d72ccafc2dd1bbc69ee915a02524b",
-          "size": 15548
+          "sha256": "a0f9b54afffecf24b2b995d574e88283de858c9906eda6ee208c7700af4866f3",
+          "size": 15545
         }
       }
     },
@@ -1915,7 +1928,8 @@
       ],
       "screenshot": "templates/hide-private-data/screenshot.png",
       "icon": "templates/hide-private-data/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/hide-private-data",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/hide-private-data",
+      "planable": false,
       "purpose": "Hides emails, phone numbers and card numbers on every page behind one switch in a popup.",
       "makeItYours": [
         "Also hide US Social Security numbers and IBAN bank account numbers.",
@@ -1935,29 +1949,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "hide-private-data",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_bba33b59-5ddc-4549-b2d1-7e6b248e5d96"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/hide-private-data/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/hide-private-data/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/hide-private-data/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/hide-private-data/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/hide-private-data/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/hide-private-data/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/hide-private-data/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/hide-private-data/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "ddeddcf5be668c6796f26f6f88ffd3ae465b741f8ddf894755be1766070091b2",
+          "sha256": "d4fdc77ff0081a3eae317087e2c77b1bb6e2fdb46e1284180e5ee6c18077401a",
           "size": 10606
         },
         "edge": {
-          "sha256": "ddeddcf5be668c6796f26f6f88ffd3ae465b741f8ddf894755be1766070091b2",
+          "sha256": "d4fdc77ff0081a3eae317087e2c77b1bb6e2fdb46e1284180e5ee6c18077401a",
           "size": 10606
         },
         "firefox": {
-          "sha256": "7066b51f4ddccb202e3fc012a8509adeb1a4b5818fa940aa439f09a137000d13",
+          "sha256": "34ba32e8ab52235e87e966c9c1372f3bedffb6e439e12809f48aec9d8559304e",
           "size": 10675
         }
       }
@@ -2061,7 +2075,8 @@
       ],
       "screenshot": "templates/hn-your-way/screenshot.png",
       "icon": "templates/hn-your-way/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/hn-your-way",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/hn-your-way",
+      "planable": false,
       "purpose": "Mutes Hacker News stories by keyword or domain, highlights the ones you watch, and lets you collapse any top level comment thread.",
       "makeItYours": [
         "Also mute stories from users I list, and show their comments collapsed.",
@@ -2081,30 +2096,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "hn-your-way",
-        "buildId": "013bb57",
+        "buildId": "f6fcc48",
         "id": "prj_738edcec-60c7-4ccf-a5f1-20f5a9427d90"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/hn-your-way/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/hn-your-way/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/hn-your-way/builds/013bb57/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/hn-your-way/builds/013bb57/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/hn-your-way/builds/013bb57/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/hn-your-way/builds/f6fcc48/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/hn-your-way/builds/f6fcc48/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/hn-your-way/builds/f6fcc48/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "9fdd55aa05a4f8cca46d6f7cd0b0a6f2363061892699f6288c8d24c68d298610",
-          "size": 19520
+          "sha256": "2e3b4d827b64f93a79f537aa89fb4d5c26f1b5de5ca848b893e7c24027450820",
+          "size": 19521
         },
         "edge": {
-          "sha256": "9fdd55aa05a4f8cca46d6f7cd0b0a6f2363061892699f6288c8d24c68d298610",
-          "size": 19520
+          "sha256": "2e3b4d827b64f93a79f537aa89fb4d5c26f1b5de5ca848b893e7c24027450820",
+          "size": 19521
         },
         "firefox": {
-          "sha256": "a11d21da0dc4300ab4f2c07e085b8a095d181a1efb14a63cfc2e3da3a2bb588a",
-          "size": 19585
+          "sha256": "618a3b28a9c31520fe1c27ae4434fa164941c19c955954bb5de3614b18da28e6",
+          "size": 19586
         }
       }
     },
@@ -2203,7 +2218,8 @@
       ],
       "screenshot": "templates/license-check/screenshot.png",
       "icon": "templates/license-check/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/license-check",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/license-check",
+      "planable": false,
       "purpose": "Checks a license key against your own server and unlocks a paid feature in the popup, with a demo mode that needs no account.",
       "makeItYours": [
         "Point it at my license server at https://api.mysite.com/license and turn demo mode off.",
@@ -2223,30 +2239,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "license-check",
-        "buildId": "013bb57",
+        "buildId": "f6fcc48",
         "id": "prj_b317e675-97e2-44f0-9e8a-a7ec06736c4e"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/license-check/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/license-check/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/license-check/builds/013bb57/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/license-check/builds/013bb57/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/license-check/builds/013bb57/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/license-check/builds/f6fcc48/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/license-check/builds/f6fcc48/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/license-check/builds/f6fcc48/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "18ad620b028b055005510f66baaa726eb086e2eb03c09802544618c243fe6fc9",
+          "sha256": "54b2ddabd2fe7f62561050dd70d548629296a8fe6ebb625b1d398d73fda6b6a6",
           "size": 28303
         },
         "edge": {
-          "sha256": "18ad620b028b055005510f66baaa726eb086e2eb03c09802544618c243fe6fc9",
+          "sha256": "54b2ddabd2fe7f62561050dd70d548629296a8fe6ebb625b1d398d73fda6b6a6",
           "size": 28303
         },
         "firefox": {
-          "sha256": "56e6ee7b69d0a227da4c00a14292429c37cafe6bf2b1b54df071e20fdc02bf21",
-          "size": 28539
+          "sha256": "9e38d31d7dfdca55ae3a844f7cf0a2469e3fb88ed606f64117b2e7fc6bbd41ba",
+          "size": 28538
         }
       }
     },
@@ -2339,7 +2355,8 @@
       ],
       "screenshot": "templates/linkedin-profile-notes/screenshot.png",
       "icon": "templates/linkedin-profile-notes/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/linkedin-profile-notes",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/linkedin-profile-notes",
+      "planable": false,
       "purpose": "Adds private notes and tags to LinkedIn profiles, kept in your browser and exportable as JSON.",
       "makeItYours": [
         "Add an Import button to the options page that reads a JSON export back in.",
@@ -2359,30 +2376,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "linkedin-profile-notes",
-        "buildId": "013bb57",
+        "buildId": "f6fcc48",
         "id": "prj_f9b28437-126c-4a9d-a1b9-284afc212cf9"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/linkedin-profile-notes/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/linkedin-profile-notes/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/013bb57/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/013bb57/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/013bb57/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/f6fcc48/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/f6fcc48/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/linkedin-profile-notes/builds/f6fcc48/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "6749c4639c106fa125f29b72bbcc5e4e4167fa55726c2a6fa1f08a22ebcd1017",
-          "size": 21391
+          "sha256": "363508a3c1e102c03fa90d88c7e2621b480f16c3e9666053bd97588c60da5dc9",
+          "size": 21389
         },
         "edge": {
-          "sha256": "6749c4639c106fa125f29b72bbcc5e4e4167fa55726c2a6fa1f08a22ebcd1017",
-          "size": 21391
+          "sha256": "363508a3c1e102c03fa90d88c7e2621b480f16c3e9666053bd97588c60da5dc9",
+          "size": 21389
         },
         "firefox": {
-          "sha256": "9c3e06ff9d0b8fa245b4431fb7df1a5fe77c53aabf625a4d0d1ba1a0e98904fe",
-          "size": 21462
+          "sha256": "d13da091b3200e6f479dc851627367031f3d4cb370b8f15efa036a0fdc5003f4",
+          "size": 21461
         }
       }
     },
@@ -2474,7 +2491,8 @@
       ],
       "screenshot": "templates/page-notes/screenshot.png",
       "icon": "templates/page-notes/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/page-notes",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/page-notes",
+      "planable": false,
       "purpose": "A side panel that keeps a note for the page you are on and one for the whole site, with a count on the toolbar button.",
       "makeItYours": [
         "Add an Export button that downloads every note as one Markdown file grouped by site.",
@@ -2494,30 +2512,167 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "page-notes",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_5dae8c5e-21c0-4f70-b569-3780e28b1083"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/page-notes/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/page-notes/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/page-notes/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/page-notes/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/page-notes/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/page-notes/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/page-notes/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/page-notes/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "c15c3bef7074d26263f15a969dfe52fe12bd6f1f644d6eb957f2d640c49dfed6",
-          "size": 12937
+          "sha256": "ca28bc8ae155aea4f6319af0678833fd9d0d0884e1d0e8f21a715e2a00d4e719",
+          "size": 11126
         },
         "edge": {
-          "sha256": "c15c3bef7074d26263f15a969dfe52fe12bd6f1f644d6eb957f2d640c49dfed6",
-          "size": 12937
+          "sha256": "ca28bc8ae155aea4f6319af0678833fd9d0d0884e1d0e8f21a715e2a00d4e719",
+          "size": 11126
         },
         "firefox": {
-          "sha256": "9feec4444effe1bfe3a6b36b67541f123abbe707da0cbbe59314222097e5ed3b",
-          "size": 13001
+          "sha256": "02905714353b1ea608170a4460001ec62393326d5e0cc9f04d4998ec7244a107",
+          "size": 11191
+        }
+      }
+    },
+    {
+      "slug": "pause-distracting-sites",
+      "name": "pause-distracting-sites",
+      "title": "Pause distracting sites",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Puts a short countdown in front of the sites you list, with a popup switch to turn it on or off.",
+      "uiContext": [
+        "content",
+        "action",
+        "options"
+      ],
+      "surfaces": [
+        "content",
+        "action",
+        "options"
+      ],
+      "entrypoints": [
+        "action/index.html",
+        "options/index.html",
+        "settings.js",
+        "content/scripts.js",
+        "content/styles.css"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [],
+      "hasBackground": false,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {},
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "productivity",
+        "focus",
+        "content-script",
+        "options-page",
+        "popup",
+        "no-build"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 1,
+      "firstSteps": [
+        "Load the src folder as an unpacked extension, or run npx extension dev",
+        "Open one of the example sites, such as news.ycombinator.com, and meet the countdown",
+        "Change the list of sites and the countdown on the options page"
+      ],
+      "useCases": [
+        "Add a pause before opening sites that pull you away from work",
+        "A first extension you can change from a chat with no install or build",
+        "Cover a page before it paints with a document_start content script"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/pause-distracting-sites/src/action/index.html",
+        "templates/pause-distracting-sites/src/action/scripts.js",
+        "templates/pause-distracting-sites/src/action/styles.css",
+        "templates/pause-distracting-sites/src/content/scripts.js",
+        "templates/pause-distracting-sites/src/content/styles.css",
+        "templates/pause-distracting-sites/src/images/icon-128.png",
+        "templates/pause-distracting-sites/src/images/icon-16.png",
+        "templates/pause-distracting-sites/src/images/icon-32.png",
+        "templates/pause-distracting-sites/src/images/icon-48.png",
+        "templates/pause-distracting-sites/src/images/icon-64.png",
+        "templates/pause-distracting-sites/src/images/icon.png",
+        "templates/pause-distracting-sites/src/manifest.json",
+        "templates/pause-distracting-sites/src/options/index.html",
+        "templates/pause-distracting-sites/src/options/scripts.js",
+        "templates/pause-distracting-sites/src/options/styles.css",
+        "templates/pause-distracting-sites/src/settings.js"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/pause-distracting-sites/screenshot.png",
+      "icon": "templates/pause-distracting-sites/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/pause-distracting-sites",
+      "planable": true,
+      "purpose": "Puts a short countdown in front of the sites you list, with a popup switch to turn it on or off.",
+      "makeItYours": [
+        "Only show the countdown between 9 and 5 on weekdays.",
+        "Make me type why I want to visit before Continue unlocks.",
+        "Count how many times I turned back and show it in the popup."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "standInUrl": null,
+      "target": null,
+      "shelf": "purpose",
+      "builtWith": null,
+      "heroOrder": null,
+      "standInSha256": null,
+      "opensOnStandIn": false,
+      "moreStandIns": [],
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "pause-distracting-sites",
+        "buildId": "f491877",
+        "id": "prj_f2d13032-4e0b-4a0e-93f4-39191ad25119"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/pause-distracting-sites/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/pause-distracting-sites/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/pause-distracting-sites/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/pause-distracting-sites/builds/f491877/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "a3535691e3f68628e6ea8389c854aa8845cbd8ebc81dbbde36a95f27a9616ea8",
+          "size": 13905
+        },
+        "edge": {
+          "sha256": "a3535691e3f68628e6ea8389c854aa8845cbd8ebc81dbbde36a95f27a9616ea8",
+          "size": 13905
+        },
+        "firefox": {
+          "sha256": "72780c3c618578020697e1ffdc8f83ce6407d7d48d8fe28d371d00a23d8425c0",
+          "size": 13979
         }
       }
     },
@@ -2610,7 +2765,8 @@
       ],
       "screenshot": "templates/pull-request-helper/screenshot.png",
       "icon": "templates/pull-request-helper/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/pull-request-helper",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/pull-request-helper",
+      "planable": false,
       "purpose": "Lists the changed files on a GitHub pull request and lets you mark each one as reviewed.",
       "makeItYours": [
         "Keep my ticks in step with GitHub's own Viewed checkbox on each file.",
@@ -2630,30 +2786,159 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "pull-request-helper",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_79ea2a33-cd86-42b6-99e3-83cb557f681e"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/pull-request-helper/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/pull-request-helper/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/pull-request-helper/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/pull-request-helper/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/pull-request-helper/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/pull-request-helper/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/pull-request-helper/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/pull-request-helper/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "5efea1d80c021c1f5b45bf654f48357afeb5c9b58f592b672909c8f52a550076",
+          "sha256": "38bfc54700c5f840a2bf82962d9c219a621c6967f18f9fb827eff1712155d03b",
           "size": 32179
         },
         "edge": {
-          "sha256": "5efea1d80c021c1f5b45bf654f48357afeb5c9b58f592b672909c8f52a550076",
+          "sha256": "38bfc54700c5f840a2bf82962d9c219a621c6967f18f9fb827eff1712155d03b",
           "size": 32179
         },
         "firefox": {
-          "sha256": "7f611fb5b359f63a3cc0be2ae4a546a81881ec508e54e30c27c98a963a476123",
-          "size": 32249
+          "sha256": "12b0c64b3488df437f559f2e3af341936bfba49337117ea78b1b26f9ae12534e",
+          "size": 32248
+        }
+      }
+    },
+    {
+      "slug": "quiet-youtube",
+      "name": "quiet-youtube",
+      "title": "Quiet mode for YouTube",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Hides YouTube Shorts, the suggested videos and comments, with a switch for each in a popup.",
+      "uiContext": [
+        "content",
+        "action"
+      ],
+      "surfaces": [
+        "content",
+        "action"
+      ],
+      "entrypoints": [
+        "action/index.html",
+        "selectors.js",
+        "settings.js",
+        "content/scripts.js"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [],
+      "hasBackground": false,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {},
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [
+        "storage"
+      ],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "youtube",
+        "content-script",
+        "popup",
+        "no-build"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 1,
+      "firstSteps": [
+        "Load the src folder as an unpacked extension, or run npx extension dev",
+        "Open youtube.com and flip a switch in the popup to hide Shorts, the sidebar or comments",
+        "Edit the lists in src/selectors.js to change what each switch hides"
+      ],
+      "useCases": [
+        "Hide parts of a site you visit every day",
+        "A first extension you can change from a chat with no install or build",
+        "A content script that hides elements with CSS and no page reload"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/quiet-youtube/src/action/index.html",
+        "templates/quiet-youtube/src/action/scripts.js",
+        "templates/quiet-youtube/src/action/styles.css",
+        "templates/quiet-youtube/src/content/scripts.js",
+        "templates/quiet-youtube/src/images/icon-128.png",
+        "templates/quiet-youtube/src/images/icon-16.png",
+        "templates/quiet-youtube/src/images/icon-32.png",
+        "templates/quiet-youtube/src/images/icon-48.png",
+        "templates/quiet-youtube/src/images/icon-64.png",
+        "templates/quiet-youtube/src/images/icon.png",
+        "templates/quiet-youtube/src/manifest.json",
+        "templates/quiet-youtube/src/selectors.js",
+        "templates/quiet-youtube/src/settings.js"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/quiet-youtube/screenshot.png",
+      "icon": "templates/quiet-youtube/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/quiet-youtube",
+      "planable": true,
+      "purpose": "Hides YouTube Shorts, the suggested videos and comments, with a switch for each in a popup.",
+      "makeItYours": [
+        "Hide the whole right column on a watch page, not only the suggested videos.",
+        "Add a switch that hides the left navigation menu.",
+        "Turn every switch off by default and give the popup my brand colors."
+      ],
+      "selectors": "templates/quiet-youtube/src/selectors.js",
+      "standIn": "templates/quiet-youtube/stand-in/index.html",
+      "standInUrl": "https://www.youtube.com/watch?v=quartz-movement",
+      "target": "YouTube",
+      "shelf": "purpose",
+      "builtWith": null,
+      "heroOrder": null,
+      "standInSha256": "2e677a73974da89fcdb4d94635210be1628fc1e3ba6bd10e16703a827acb6a12",
+      "opensOnStandIn": false,
+      "moreStandIns": [],
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "quiet-youtube",
+        "buildId": "f491877",
+        "id": "prj_9a70d411-7782-4098-9894-732025a4fc81"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/quiet-youtube/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/quiet-youtube/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/quiet-youtube/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/quiet-youtube/builds/f491877/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "00a4827e9e68fd96668e4231a8392e967827753ac1c11a9a19453fcb52359558",
+          "size": 16247
+        },
+        "edge": {
+          "sha256": "00a4827e9e68fd96668e4231a8392e967827753ac1c11a9a19453fcb52359558",
+          "size": 16247
+        },
+        "firefox": {
+          "sha256": "b91c5b4f69a47a9609c8dc597cd37ebac09107156e4980ac00f57c232821411d",
+          "size": 16320
         }
       }
     },
@@ -2747,7 +3032,8 @@
       ],
       "screenshot": "templates/reading-trail/screenshot.png",
       "icon": "templates/reading-trail/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/reading-trail",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/reading-trail",
+      "planable": false,
       "purpose": "A side panel that draws the trail of pages you followed while reading, as a tree you can click to jump back.",
       "makeItYours": [
         "Add an Export button that saves the trail as a Markdown outline with links.",
@@ -2767,30 +3053,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "reading-trail",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_f6b59023-607d-41a2-99d0-88994dc00a32"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/reading-trail/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/reading-trail/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/reading-trail/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/reading-trail/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/reading-trail/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/reading-trail/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/reading-trail/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/reading-trail/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "d18552423bfed52a9a2de073605e7e268fbc5cfc00c89747dca13e2f253cd289",
-          "size": 45001
+          "sha256": "75e7a8a927d9c8b146b47df88b6a23e9fdf755b56f662569b964c1e369816c6d",
+          "size": 39419
         },
         "edge": {
-          "sha256": "d18552423bfed52a9a2de073605e7e268fbc5cfc00c89747dca13e2f253cd289",
-          "size": 45001
+          "sha256": "75e7a8a927d9c8b146b47df88b6a23e9fdf755b56f662569b964c1e369816c6d",
+          "size": 39419
         },
         "firefox": {
-          "sha256": "8580f344d6b3732dd4ade9c0d60da17c1b5afdb67278304cc159148167287d17",
-          "size": 45063
+          "sha256": "8921fd4ab662cf68c1ec1b8a1e095a39a15d87cc59d243857a80422993d8814b",
+          "size": 39482
         }
       }
     },
@@ -2885,7 +3171,8 @@
       ],
       "screenshot": "templates/salesforce-record-notes/screenshot.png",
       "icon": "templates/salesforce-record-notes/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/salesforce-record-notes",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/salesforce-record-notes",
+      "planable": false,
       "purpose": "Keeps a private note for each Salesforce record in a side panel, saved only in your browser.",
       "makeItYours": [
         "Add a list of every saved note in the side panel, with a link back to each record.",
@@ -2905,30 +3192,154 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "salesforce-record-notes",
-        "buildId": "013bb57",
+        "buildId": "f6fcc48",
         "id": "prj_d6fc29c7-ef8e-41ff-adf9-ee2c82f20f61"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/salesforce-record-notes/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/salesforce-record-notes/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/013bb57/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/013bb57/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/013bb57/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/f6fcc48/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/f6fcc48/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/salesforce-record-notes/builds/f6fcc48/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "01a3d0d69d4956187c3a085fab5af2e3c8976e015c315c629bc18f07362fb837",
-          "size": 21080
+          "sha256": "c0437b8eb5c0649237c242240471248cd98207bb4d1e29578a502ab5c6cff48e",
+          "size": 18615
         },
         "edge": {
-          "sha256": "01a3d0d69d4956187c3a085fab5af2e3c8976e015c315c629bc18f07362fb837",
-          "size": 21080
+          "sha256": "c0437b8eb5c0649237c242240471248cd98207bb4d1e29578a502ab5c6cff48e",
+          "size": 18615
         },
         "firefox": {
-          "sha256": "4080a87ac133bebdb952553143243f0fd3627b2cff57d24945c0590bfad0beb2",
-          "size": 21138
+          "sha256": "e16a953fbd0576a049a3f1a4d3fc358b8b21d3923dbc55cdc2b97703c2c2dde5",
+          "size": 18673
+        }
+      }
+    },
+    {
+      "slug": "tab-counter",
+      "name": "tab-counter",
+      "title": "Count your tabs",
+      "version": "1.0.0",
+      "manifest_version": 3,
+      "description": "Shows how many tabs are open in the current window on the toolbar button, with the count in a small popup.",
+      "uiContext": [
+        "action",
+        "background"
+      ],
+      "surfaces": [
+        "action",
+        "background"
+      ],
+      "entrypoints": [
+        "action/index.html",
+        "background.js"
+      ],
+      "uiFramework": "",
+      "css": "css",
+      "configFiles": [],
+      "hasBackground": true,
+      "hasEnv": false,
+      "setup": {
+        "packageManager": "pnpm",
+        "scripts": {},
+        "env": {
+          "hasEnvExample": false,
+          "hasEnv": false
+        }
+      },
+      "permissions": [],
+      "host_permissions": [],
+      "optional_permissions": [],
+      "featured": false,
+      "tags": [
+        "tabs",
+        "productivity",
+        "background",
+        "popup",
+        "no-build"
+      ],
+      "difficulty": "beginner",
+      "timeToFirstSuccessMinutes": 1,
+      "firstSteps": [
+        "Load the src folder as an unpacked extension, or run npx extension dev",
+        "Open and close a few tabs and watch the number on the toolbar button",
+        "Click the button to see the count for this window and for all windows"
+      ],
+      "useCases": [
+        "Keep an eye on how many tabs you have open",
+        "A first extension you can change from a chat with no install or build",
+        "Starting point for a toolbar badge that a background script keeps current"
+      ],
+      "docsUrl": "https://docs.extension.dev/",
+      "files": [
+        "templates/tab-counter/src/action/index.html",
+        "templates/tab-counter/src/action/scripts.js",
+        "templates/tab-counter/src/action/styles.css",
+        "templates/tab-counter/src/background.js",
+        "templates/tab-counter/src/images/icon-128.png",
+        "templates/tab-counter/src/images/icon-16.png",
+        "templates/tab-counter/src/images/icon-32.png",
+        "templates/tab-counter/src/images/icon-48.png",
+        "templates/tab-counter/src/images/icon-64.png",
+        "templates/tab-counter/src/images/icon.png",
+        "templates/tab-counter/src/manifest.json"
+      ],
+      "browsers": [
+        "chrome",
+        "edge",
+        "firefox"
+      ],
+      "screenshot": "templates/tab-counter/screenshot.png",
+      "icon": "templates/tab-counter/src/images/icon.png",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/tab-counter",
+      "planable": true,
+      "purpose": "Shows how many tabs are open in the current window on the toolbar button, with the count in a small popup.",
+      "makeItYours": [
+        "Turn the badge red when I have more than 20 tabs open.",
+        "Count the tabs in every window on the badge, not only this one.",
+        "List the five sites with the most open tabs in the popup."
+      ],
+      "selectors": null,
+      "standIn": null,
+      "standInUrl": null,
+      "target": null,
+      "shelf": "purpose",
+      "builtWith": null,
+      "heroOrder": null,
+      "standInSha256": null,
+      "opensOnStandIn": false,
+      "moreStandIns": [],
+      "project": {
+        "workspace": "extension-dev",
+        "slug": "tab-counter",
+        "buildId": "f491877",
+        "id": "prj_d4790f11-e394-4f8a-948e-15626f8abd0b"
+      },
+      "sources": {
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/tab-counter/",
+        "files": {}
+      },
+      "downloads": {
+        "chrome": "https://registry.extension.land/extension-dev/tab-counter/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/tab-counter/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/tab-counter/builds/f491877/firefox.zip"
+      },
+      "integrity": {
+        "chrome": {
+          "sha256": "b3d823e624bf5b33f2797af2882447a780affd4cdd01d0741c113a4f177460c2",
+          "size": 11194
+        },
+        "edge": {
+          "sha256": "b3d823e624bf5b33f2797af2882447a780affd4cdd01d0741c113a4f177460c2",
+          "size": 11194
+        },
+        "firefox": {
+          "sha256": "c4960790378f414c3a2c070e383eb579f68912162686746737147898fa5007c2",
+          "size": 11280
         }
       }
     },
@@ -3015,7 +3426,8 @@
       ],
       "screenshot": "templates/tab-tidy/screenshot.png",
       "icon": "templates/tab-tidy/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/tab-tidy",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/tab-tidy",
+      "planable": false,
       "purpose": "Lists the current window's tabs by site, closes duplicate and unused tabs, and groups tabs by site into tab groups.",
       "makeItYours": [
         "Add a 1 month choice to the Close tabs older than select.",
@@ -3035,30 +3447,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "tab-tidy",
-        "buildId": "013bb57",
+        "buildId": "f6fcc48",
         "id": "prj_f6254eeb-53e8-4497-9260-e3f5cd4b0261"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/tab-tidy/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/tab-tidy/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/tab-tidy/builds/013bb57/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/tab-tidy/builds/013bb57/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/tab-tidy/builds/013bb57/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/tab-tidy/builds/f6fcc48/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/tab-tidy/builds/f6fcc48/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/tab-tidy/builds/f6fcc48/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "23b16dc7b8f3113edb5f979b5b7cb8fb06a3f230de869a97bd438a93b40aeb51",
-          "size": 9186
+          "sha256": "f2fb91c671e0b81bbd496c574b1f830a351285e23a78bdd252aa3113fa652ca6",
+          "size": 9185
         },
         "edge": {
-          "sha256": "23b16dc7b8f3113edb5f979b5b7cb8fb06a3f230de869a97bd438a93b40aeb51",
-          "size": 9186
+          "sha256": "f2fb91c671e0b81bbd496c574b1f830a351285e23a78bdd252aa3113fa652ca6",
+          "size": 9185
         },
         "firefox": {
-          "sha256": "9e1ff95850fa7f71a5f92fc561628021f8cc128de117ca01ececc6e2acef39f1",
-          "size": 9246
+          "sha256": "20b5e3bc0fd6db0bbfe7f846b721dd809a597c3113bc134155c708c218e76ef5",
+          "size": 9245
         }
       }
     },
@@ -3150,7 +3562,8 @@
       ],
       "screenshot": "templates/tab-tree/screenshot.png",
       "icon": "templates/tab-tree/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/tab-tree",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/tab-tree",
+      "planable": false,
       "purpose": "A side panel that lists the window's tabs as a tree, each tab under the tab that opened it, with click to switch and close.",
       "makeItYours": [
         "Add a search box at the top that filters the tree by tab title or address.",
@@ -3170,30 +3583,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "tab-tree",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_afce0637-5279-434b-9d7e-5a6c24e30af8"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/tab-tree/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/tab-tree/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/tab-tree/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/tab-tree/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/tab-tree/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/tab-tree/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/tab-tree/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/tab-tree/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "2b532177c9a4d9be43bed75eeb2552b7b57c77ff1f5382e59158a975029a1327",
-          "size": 14108
+          "sha256": "2b2928bff23c3b6077e85396cc1e700b8b9c5085c8e0b6c9bb100f585e2f464a",
+          "size": 11986
         },
         "edge": {
-          "sha256": "2b532177c9a4d9be43bed75eeb2552b7b57c77ff1f5382e59158a975029a1327",
-          "size": 14108
+          "sha256": "2b2928bff23c3b6077e85396cc1e700b8b9c5085c8e0b6c9bb100f585e2f464a",
+          "size": 11986
         },
         "firefox": {
-          "sha256": "fb4d414e9e9453d1ef2017bf7001654d5d994ce4158b1e985b7ccccd7978bab9",
-          "size": 14171
+          "sha256": "1ac7f510da5e9c79c5b9b4f767e8730994698fc7dabc982374f0666020bcff7d",
+          "size": 12048
         }
       }
     },
@@ -3263,7 +3676,8 @@
       ],
       "screenshot": "templates/theme/screenshot.png",
       "icon": "templates/theme/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/theme",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/theme",
+      "planable": false,
       "purpose": "Paints the browser frame, toolbar, tabs and new tab page in your colors on Chrome, Edge and Firefox.",
       "makeItYours": [
         "Make it a dark theme with a blue accent.",
@@ -3283,29 +3697,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "theme",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_c5e7ea63-c16f-4085-9c01-9be1842dca35"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/theme/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/theme/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/theme/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/theme/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/theme/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/theme/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/theme/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/theme/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "0c22054cfe4be4b98046129a2472ca1f910d53d6b4c2b8168697878944e4cdee",
+          "sha256": "a0820734b442d76f2929f8be27d2969aced4e2928334870223c035f270024431",
           "size": 23877
         },
         "edge": {
-          "sha256": "0c22054cfe4be4b98046129a2472ca1f910d53d6b4c2b8168697878944e4cdee",
+          "sha256": "a0820734b442d76f2929f8be27d2969aced4e2928334870223c035f270024431",
           "size": 23877
         },
         "firefox": {
-          "sha256": "32846621dd07e9968a80949017bbbcc8fcade4a04f0f2a78b59aa599e190e0d3",
+          "sha256": "959eef6af36199a2899fa3a9f302299e0410b5b109d2d5ff60f32834ad608abc",
           "size": 23889
         }
       }
@@ -3400,7 +3814,8 @@
       ],
       "screenshot": "templates/ticket-actions/screenshot.png",
       "icon": "templates/ticket-actions/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/ticket-actions",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/ticket-actions",
+      "planable": false,
       "purpose": "Adds an action bar to Jira and Zendesk tickets: copy a Markdown link or a short summary, or open the ticket in a new tab.",
       "makeItYours": [
         "Add the priority and the reporter to the copied summary.",
@@ -3426,29 +3841,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "ticket-actions",
-        "buildId": "013bb57",
+        "buildId": "f6fcc48",
         "id": "prj_e4160c29-5253-4d88-9c05-a883192540b6"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/ticket-actions/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/ticket-actions/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/ticket-actions/builds/013bb57/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/ticket-actions/builds/013bb57/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/ticket-actions/builds/013bb57/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/ticket-actions/builds/f6fcc48/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/ticket-actions/builds/f6fcc48/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/ticket-actions/builds/f6fcc48/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "a11f70acc1ee4be920dc7d144708078ebf7ca4080e968a736bdbdc6290f29267",
+          "sha256": "bac54003ba51b490463493403e1b90ddc7da883a5841d0bbf637b5e940aa5626",
           "size": 25280
         },
         "edge": {
-          "sha256": "a11f70acc1ee4be920dc7d144708078ebf7ca4080e968a736bdbdc6290f29267",
+          "sha256": "bac54003ba51b490463493403e1b90ddc7da883a5841d0bbf637b5e940aa5626",
           "size": 25280
         },
         "firefox": {
-          "sha256": "f7c3c5d804d30ef13f0867ac6ec750cd3bb6892a63ebe48f81ea7180abd88574",
+          "sha256": "b3769151befcc5a1b31ac400798f36ad52265139220c694023d49311dee0c25c",
           "size": 25353
         }
       }
@@ -3542,7 +3957,8 @@
       ],
       "screenshot": "templates/word-saver/screenshot.png",
       "icon": "templates/word-saver/src/images/icon-128.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/word-saver",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/word-saver",
+      "planable": false,
       "purpose": "Saves a word you select on any page with its sentence, and lists your words in a popup with search, CSV export and delete.",
       "makeItYours": [
         "Look up each saved word in a free dictionary API and save its definition.",
@@ -3562,30 +3978,30 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "word-saver",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_a1f0cffe-bb9a-4c6b-a475-3ab7e20e3c74"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/word-saver/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/word-saver/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/word-saver/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/word-saver/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/word-saver/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/word-saver/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/word-saver/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/word-saver/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "564ce6140b9266abc203c02b9569d0df403a03b5e8f8d8ab4d0c621513b0296d",
-          "size": 9081
+          "sha256": "956752040839c4374054c38cedd3d4dd00043036c484900787f87311dbb6ccfc",
+          "size": 8498
         },
         "edge": {
-          "sha256": "564ce6140b9266abc203c02b9569d0df403a03b5e8f8d8ab4d0c621513b0296d",
-          "size": 9081
+          "sha256": "956752040839c4374054c38cedd3d4dd00043036c484900787f87311dbb6ccfc",
+          "size": 8498
         },
         "firefox": {
-          "sha256": "7b921613314e87cc83b18ff822359d3f2ff9502c2901b058f8adc2ea6850e3af",
-          "size": 9126
+          "sha256": "0b03495b871a3efdaa5941870b7d23776ecdc592c5e107402de36b6deacdeac7",
+          "size": 8544
         }
       }
     },
@@ -3683,7 +4099,8 @@
       ],
       "screenshot": "templates/youtube-notes/screenshot.png",
       "icon": "templates/youtube-notes/src/images/icon.png",
-      "repositoryUrl": "https://github.com/extensiondev/templates/tree/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/youtube-notes",
+      "repositoryUrl": "https://github.com/extensiondev/templates/tree/f491877d45728a8c5932b676e30a6b868ed5531a/templates/youtube-notes",
+      "planable": false,
       "purpose": "Shows a YouTube video's transcript in a side panel and keeps timestamped notes for each video.",
       "makeItYours": [
         "Add an Export as Markdown button that copies every note with a link to its moment.",
@@ -3703,29 +4120,29 @@
       "project": {
         "workspace": "extension-dev",
         "slug": "youtube-notes",
-        "buildId": "1e43095",
+        "buildId": "f491877",
         "id": "prj_318f5b38-57bb-415c-8c7c-7a2146031694"
       },
       "sources": {
-        "base": "https://raw.githubusercontent.com/extensiondev/templates/1e430958e94c7df1e5ee88c29c66f1c9fb103b43/templates/youtube-notes/",
+        "base": "https://raw.githubusercontent.com/extensiondev/templates/f491877d45728a8c5932b676e30a6b868ed5531a/templates/youtube-notes/",
         "files": {}
       },
       "downloads": {
-        "chrome": "https://registry.extension.land/extension-dev/youtube-notes/builds/1e43095/chrome.zip",
-        "edge": "https://registry.extension.land/extension-dev/youtube-notes/builds/1e43095/edge.zip",
-        "firefox": "https://registry.extension.land/extension-dev/youtube-notes/builds/1e43095/firefox.zip"
+        "chrome": "https://registry.extension.land/extension-dev/youtube-notes/builds/f491877/chrome.zip",
+        "edge": "https://registry.extension.land/extension-dev/youtube-notes/builds/f491877/edge.zip",
+        "firefox": "https://registry.extension.land/extension-dev/youtube-notes/builds/f491877/firefox.zip"
       },
       "integrity": {
         "chrome": {
-          "sha256": "5ca4bf17d2b263f76593d6e7136dab48abae0c3edb5cf87174db0e6ff7baa66b",
+          "sha256": "7879b65fa2f37522087225f0ab0d25247efc2e17c4c721d72a9af566ba7febba",
           "size": 18633
         },
         "edge": {
-          "sha256": "5ca4bf17d2b263f76593d6e7136dab48abae0c3edb5cf87174db0e6ff7baa66b",
+          "sha256": "7879b65fa2f37522087225f0ab0d25247efc2e17c4c721d72a9af566ba7febba",
           "size": 18633
         },
         "firefox": {
-          "sha256": "fc0e7d5bb3cf895684d48b3fa0d3d5b331cf87affd00aab3b62f96cb36ff88f4",
+          "sha256": "2435d366e468a0bdcef084cf7145a03b1ffecbc37c2e5a45e07a05517741cd9c",
           "size": 18683
         }
       }
