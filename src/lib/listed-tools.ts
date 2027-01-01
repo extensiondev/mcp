@@ -94,7 +94,10 @@ const RELAYED_LOCAL_SERVER_NOTE = /\s*\bextension_\w+(?:, extension_\w+)*(?: and
 /* @invariant ON THE LOCAL SERVER A RELAYED ANSWER NEVER SAYS A LOCAL TOOL IS
  * SOMEWHERE ELSE. The hosted lane adds the local-server note for a connector;
  * the forwarder relaying that answer is the local server, so the note goes
- * and the tool is named with what lists it here.
+ * and the tool is named with what lists it here. The removal never runs on
+ * the hosted server, where the note is what keeps the model from telling a
+ * person to install something, and it runs before any rewrite of a tool
+ * name, because it matches the tool's real name.
  */
 export function withoutUnlistedTools(text: string, command: string, options: ServerOptions, told: Set<string> = new Set()): string {
   if (options.hosted) return withLocalServerNote(text, options, told);
