@@ -163,6 +163,7 @@ describe("extension_publish names the build the way the page does and says wheth
     expect(pageLine(channel, "Leon", null)).toBe("Here is the install page for Leon: https://x.test/c. It always opens the newest build on the Testers channel (preview). This link stops working on December 31, 2026.");
     expect(pageLine({ ...build, expiresAt: null }, "Leon", null)).toBe("Here is the install page for Leon: https://x.test/b.");
     expect(pageLine({ ...build, kind: "preview", expiresAt: null }, "Leon", null)).toBe("Here is Leon to try: https://x.test/b.");
+    expect(publishNotes({ data: {}, runs: [], short: false, held: false, shareLinksUrl: null }).join(" ")).not.toMatch(/run command/);
     expect(publishNotes({ data: {}, runs: [], short: false, held: false, shareLinksUrl: null })).toEqual([expect.stringContaining("does not run the extension itself. For someone to try it running, with nothing to install, extension_preview_web {share: true} answers a See it link, or the approval page to open first")]);
   });
 });

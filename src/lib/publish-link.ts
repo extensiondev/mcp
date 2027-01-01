@@ -390,11 +390,11 @@ export function publishLinkFields(input: LinkInput): LinkFields {
 
 /* @invariant A LINK HANDED OVER TO TRY RUNS THE EXTENSION (Cezar,
  * 2027-01-01, local too, words only). A build or channel page is the install
- * page: it shows Install and a run command and runs nothing itself, so the
+ * page: it runs nothing itself, so the
  * line for testers calls it that, and the line "to try" is kept for a link
  * that runs, which extension_preview_web {share: true} makes.
  */
-const INSTALL_PAGE_NOTE = "value.tellThem hands over the install page, which offers Install and a run command and does not run the extension itself. For someone to try it running, with nothing to install, extension_preview_web {share: true} answers a See it link, or the approval page to open first; send the line it gives instead.";
+const INSTALL_PAGE_NOTE = "value.tellThem hands over the install page, which does not run the extension itself. For someone to try it running, with nothing to install, extension_preview_web {share: true} answers a See it link, or the approval page to open first; send the line it gives instead.";
 
 export function publishNotes(input: {
   data: Record<string, unknown>;
