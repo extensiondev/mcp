@@ -6,7 +6,7 @@
 // ╚═╝     ╚═╝ ╚═════╝╚═╝
 // Apache License 2.0 (c) 2026 Cezar Augusto and the extension.dev collaborators
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { evaluateApproval, type ApprovalGateInput } from "../lib/approval-gate";
 import { pendingApproval } from "../lib/approval-outcome";
@@ -183,6 +183,7 @@ describe("478: the approve step names the call that spends the approval, with it
   it("1359: says the approval's deadline in the machine's local time with its offset and keeps the ISO value for code", () => {
     const zone = process.env.TZ;
     process.env.TZ = "America/Sao_Paulo";
+    vi.useFakeTimers({ now: new Date("2026-12-01T10:00:00.000Z"), toFake: ["Date"] });
 
     try {
       const required = envelope({
@@ -198,6 +199,7 @@ describe("478: the approve step names the call that spends the approval, with it
       expect(out.value.sayToPerson).toMatch(/before (Dec 1, )?8:36 AM GMT-3\./);
       expect(out.value.sayToPerson).not.toContain("T11:36");
     } finally {
+      vi.useRealTimers();
       if (zone === undefined) delete process.env.TZ;
       else process.env.TZ = zone;
     }
