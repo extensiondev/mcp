@@ -735,7 +735,7 @@ Read store state. Answers preflight, status or a dry run; extension_approvals_re
 
 | input | type | required | default | description |
 | --- | --- | --- | --- | --- |
-| `action` | "preflight" \| "status" \| "dry-run" \| "reason" | no | `"preflight"` | preflight: what each store still needs; status: each store's verdict; dry-run: buildSha's store send rehearsed; reason: a rejection's store words, owner-approved. |
+| `action` | "preflight" \| "status" \| "dry-run" \| "reason" | no | `"preflight"` | preflight: what each store still needs; status: each store's stage; dry-run: buildSha's send rehearsed; reason: a rejection's store words if any, owner-approved. |
 | `project` | string | no |  | '{workspace}/{project}' login, if several. |
 | `browsers` | array of "chrome" \| "firefox" \| "edge" \| "safari" | no |  | The stores to read; without it, Chrome alone, and no other store is in the answer. |
 | `buildSha` | string | no |  | A completed build's sha (extension_builds_read). |

@@ -3269,7 +3269,7 @@
           "type": "\"preflight\" | \"status\" | \"dry-run\" | \"reason\"",
           "required": false,
           "default": "preflight",
-          "description": "preflight: what each store still needs; status: each store's verdict; dry-run: buildSha's store send rehearsed; reason: a rejection's store words, owner-approved."
+          "description": "preflight: what each store still needs; status: each store's stage; dry-run: buildSha's send rehearsed; reason: a rejection's store words if any, owner-approved."
         },
         {
           "name": "project",

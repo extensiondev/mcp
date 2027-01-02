@@ -207,7 +207,7 @@ export const TOOL_TWINS: ToolTwin[] = [
     title: "Read a store submission",
     annotations: reads(),
     description: "Read store state. Answers preflight, status or a dry run; extension_approvals_request asks approvals; extension_submit runs them; extension_listing_save saves listing text.",
-    params: { action: { description: "preflight: what each store still needs; status: each store's verdict; dry-run: buildSha's store send rehearsed; reason: a rejection's store words, owner-approved." }, approvalId: { description: "reason, once approved." }, browsers: { description: "The stores to read; without it, Chrome alone, and no other store is in the answer." }, projectPath: PROJECT_PATH },
+    params: { action: { description: "preflight: what each store still needs; status: each store's stage; dry-run: buildSha's send rehearsed; reason: a rejection's store words if any, owner-approved." }, approvalId: { description: "reason, once approved." }, browsers: { description: "The stores to read; without it, Chrome alone, and no other store is in the answer." }, projectPath: PROJECT_PATH },
     adds: { field: { type: "string", description: "preflight, one store: one STORE.md field, as chrome.summary." } },
   },
   LISTING_SAVE_TWIN,
